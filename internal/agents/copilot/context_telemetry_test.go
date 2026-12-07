@@ -117,7 +117,7 @@ func TestCopilotContextTelemetryHistory(t *testing.T) {
 		attrs := cpKVMap(sp.Attributes)
 		op := attrs["gen_ai.operation.name"].GetStringValue()
 		switch {
-		case op == "chat" && attrs[semconv.TermaCallCategoryKey].GetStringValue() == semconv.TermaCallCategoryAuxiliary:
+		case op == "chat" && attrs[semconv.TermaModelCallCategoryKey].GetStringValue() == "auxiliary":
 			compactAuxSpan = sp
 		case op == "chat" && attrs[semconv.TermaAgentIsSubagentKey].GetBoolValue():
 			subSpan = sp
@@ -136,14 +136,14 @@ func TestCopilotContextTelemetryHistory(t *testing.T) {
 		t.Fatalf("expected two main chat spans (before/after compaction), got before=%v after=%v", mainBefore != nil, mainAfter != nil)
 	}
 	beforeAttrs := cpKVMap(mainBefore.Attributes)
-	if got := beforeAttrs[semconv.TermaContextWindowKey].GetIntValue(); got != 200000 {
+	if got := beforeAttrs[semconv.TermaContextWindowSizeKey].GetIntValue(); got != 200000 {
 		t.Fatalf("mainBefore context_window = %d, want 200000", got)
 	}
 	if got := beforeAttrs[semconv.TermaCompactionThresholdKey].GetIntValue(); got != 160000 {
 		t.Fatalf("mainBefore compaction_threshold = %d, want 160000", got)
 	}
-	if got := beforeAttrs[semconv.TermaCallCategoryKey].GetStringValue(); got != semconv.TermaCallCategoryConversation {
-		t.Fatalf("mainBefore call.category = %q, want conversation", got)
+	if _, ok := beforeAttrs[semconv.TermaModelCallCategoryKey]; ok {
+		t.Fatalf("mainBefore model_call.category = %q, want omitted", beforeAttrs[semconv.TermaModelCallCategoryKey].GetStringValue())
 	}
 	if got := beforeAttrs[semconv.TermaContextBreakdownMessagesBytesKey].GetIntValue(); got <= 0 {
 		t.Fatalf("mainBefore messages_bytes = %d, want > 0", got)
@@ -183,6 +183,28 @@ func TestCopilotContextTelemetryHistory(t *testing.T) {
 	auxAttrs := cpKVMap(compactAuxSpan.Attributes)
 	if _, ok := auxAttrs[semconv.TermaContextBreakdownMessagesBytesKey]; ok {
 		t.Fatalf("auxiliary compaction call must not carry main agent byte counters")
+	}
+	var foundRootCost bool
+	for _, sp := range cpAllSpans(segs) {
+		if sp.Name != "invoke_agent" {
+			continue
+		}
+		var interactionID string
+		for _, ev := range sp.Events {
+			if ev.Name == "github.copilot.user.message" {
+				interactionID = cpKVMap(ev.Attributes)["github.copilot.user.message.interaction_id"].GetStringValue()
+			}
+		}
+		if interactionID == "i1" {
+			attrs := cpKVMap(sp.Attributes)
+			if got := attrs["github.copilot.cost"].GetDoubleValue(); got != 2.5 {
+				t.Fatalf("interaction i1 github.copilot.cost = %v, want 2.5 (2.0 main + 0.5 compaction)", got)
+			}
+			foundRootCost = true
+		}
+	}
+	if !foundRootCost {
+		t.Fatalf("missing invoke_agent span for interaction i1")
 	}
 
 	if readToolSpan == nil {
@@ -241,7 +263,7 @@ func TestCopilotContextWindowAbsentWhenUnknown(t *testing.T) {
 	}
 	for _, sp := range cpAllSpans(segs) {
 		attrs := cpKVMap(sp.Attributes)
-		if _, ok := attrs[semconv.TermaContextWindowKey]; ok {
+		if _, ok := attrs[semconv.TermaContextWindowSizeKey]; ok {
 			t.Fatalf("unexpected context_window on span when absent in journal")
 		}
 		if _, ok := attrs[semconv.TermaCompactionThresholdKey]; ok {

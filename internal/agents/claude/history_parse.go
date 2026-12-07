@@ -81,12 +81,13 @@ type claudeHistoryParser struct {
 	lastModel         map[string]string
 	lastContextWindow map[string]int64
 
-	apiReqs  map[string]claudeAPIRequestMeta
-	tools    map[string]claudePendingTool
-	pending  *claudePendingCall
-	held     []claudeHeldPrompt
-	heldSupp []claudeHeldSupp
-	native   bool
+	apiReqs    map[string]claudeAPIRequestMeta
+	tools      map[string]claudePendingTool
+	pendingCmd map[string]string
+	pending    *claudePendingCall
+	held       []claudeHeldPrompt
+	heldSupp   []claudeHeldSupp
+	native     bool
 
 	unmarkedCopies bool
 
@@ -104,6 +105,7 @@ func newClaudeHistoryParser(sessionID string, emit func(agents.HistorySegment) e
 		serviceName:       claudeServiceCLI,
 		apiReqs:           map[string]claudeAPIRequestMeta{},
 		tools:             map[string]claudePendingTool{},
+		pendingCmd:        map[string]string{},
 		lastModel:         map[string]string{},
 		lastContextWindow: map[string]int64{},
 	}
@@ -122,6 +124,7 @@ func (p *claudeHistoryParser) readFile(ctx context.Context, path, defaultAgentID
 		}
 	}
 	p.promptID = ""
+	clear(p.pendingCmd)
 	return readJSONLLines(ctx, path, func(line []byte) error {
 		return p.handleLine(line, defaultAgentID)
 	})
@@ -173,41 +176,6 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	return nil
 }
 
-func (p *claudeHistoryParser) recordAPIRequestMeta(rec *claudeTranscriptLine, defaultAgentID string) {
-	if rec.ID == "" {
-		return
-	}
-	var params struct {
-		Model               string          `json:"model"`
-		System              json.RawMessage `json:"system"`
-		Tools               json.RawMessage `json:"tools"`
-		CompactionThreshold int64           `json:"compaction_threshold"`
-		OutputConfig        struct {
-			Effort string `json:"effort"`
-		} `json:"output_config"`
-	}
-	_ = json.Unmarshal(rec.Params, &params)
-	meta := claudeAPIRequestMeta{
-		QuerySource:         rec.QuerySource,
-		Effort:              params.OutputConfig.Effort,
-		Model:               params.Model,
-		SystemBytes:         int64(len(bytes.TrimSpace(params.System))),
-		ToolsBytes:          int64(len(bytes.TrimSpace(params.Tools))),
-		CompactionThreshold: params.CompactionThreshold,
-	}
-	if len(p.apiReqs) >= 512 {
-		clear(p.apiReqs)
-	}
-	p.apiReqs[rec.ID] = meta
-	if !contexttelemetry.IsAuxiliaryPurpose(rec.QuerySource) {
-		agentID := cmp.Or(rec.AgentID, defaultAgentID)
-		p.bytes.SetSystem(agentID, meta.SystemBytes)
-		if meta.ToolsBytes > 0 && p.bytes.Snapshot(agentID).ToolsBytes == 0 {
-			p.bytes.AddTools(agentID, meta.ToolsBytes)
-		}
-	}
-}
-
 func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgentID string) error {
 	if len(rec.Message) == 0 {
 		return nil
@@ -225,9 +193,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		return nil
 	}
 	if rec.IsMeta || rec.IsVisibleInTranscriptOnly {
-		text, n := extractClaudeTextBytes(msg.Content)
-		p.bytes.AddMessages(agentID, n)
-		return p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts, true)
+		return p.handleMetaUser(rec, sid, agentID, msg.Content, ts)
 	}
 	if rec.PromptID != "" {
 		p.promptID = rec.PromptID
@@ -320,6 +286,7 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 	ts := parseClaudeTime(rec.Timestamp)
 	sid := cmp.Or(p.sessionID, rec.SessionID)
 	agentID := cmp.Or(rec.AgentID, defaultAgentID)
+	delete(p.pendingCmd, agentID)
 	callKey := cmp.Or(rec.RequestID, rec.RequestRef, msg.ID, rec.UUID)
 	if callKey == "" {
 		return nil

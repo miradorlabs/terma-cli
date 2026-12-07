@@ -94,6 +94,9 @@ func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
 		p.firstEffort = cmp.Or(p.firstEffort, e)
 	}
 	if pl.TurnID != "" && pl.TurnID != p.turnID {
+		if err := p.flushPendingCompaction(); err != nil {
+			return err
+		}
 		p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
 		if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
 			p.turnID = pl.TurnID
@@ -129,6 +132,20 @@ func (p *codexHistoryParser) updateContextWindow(windowSize, compactionThreshold
 	}
 }
 
+type codexPendingCompaction struct {
+	itemID        string
+	trigger       string
+	preTokens     int64
+	postTokens    int64
+	durationMs    int64
+	contextWindow int64
+	threshold     int64
+	turnID        string
+	model         string
+	traceBytes    []byte
+	ts            time.Time
+}
+
 func (p *codexHistoryParser) handleCompacted(raw json.RawMessage, ts time.Time) error {
 	var pl struct {
 		Message            string `json:"message"`
@@ -145,42 +162,89 @@ func (p *codexHistoryParser) handleCompacted(raw json.RawMessage, ts time.Time) 
 	_ = json.Unmarshal(raw, &pl)
 	p.updateContextWindow(pl.ModelContextWindow, pl.AutoCompactLimit)
 	summaryBytes := int64(len(pl.Message))
-	if p.compactedInTurn {
-		p.bytes.AddSummary("", summaryBytes)
-		return nil
-	}
 	trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(pl.Trigger, pl.Reason), pl.Auto)
 	pre := cmp.Or(pl.PreTokens, pl.TokensBefore)
 	post := cmp.Or(pl.PostTokens, pl.TokensAfter)
-	return p.emitCompaction("", trigger, pre, post, 0, summaryBytes, ts)
+	p.recordCompaction("", trigger, pre, post, 0, summaryBytes, ts)
+	return nil
 }
 
-func (p *codexHistoryParser) emitCompaction(itemID, trigger string, preTokens, postTokens, durationMs, summaryBytes int64, ts time.Time) error {
+func (p *codexHistoryParser) recordCompaction(itemID, trigger string, preTokens, postTokens, durationMs, summaryBytes int64, ts time.Time) {
+	if p.pendingCompaction != nil {
+		c := p.pendingCompaction
+		if itemID != "" && c.itemID == "" {
+			c.itemID = itemID
+		}
+		c.trigger = cmp.Or(c.trigger, trigger)
+		c.preTokens = cmp.Or(c.preTokens, preTokens)
+		c.postTokens = cmp.Or(c.postTokens, postTokens)
+		c.durationMs = cmp.Or(c.durationMs, durationMs)
+		if p.contextWindow > 0 {
+			c.contextWindow = p.contextWindow
+		}
+		if p.compactionThreshold > 0 {
+			c.threshold = p.compactionThreshold
+		}
+		if c.ts.IsZero() {
+			c.ts = ts
+		}
+		if summaryBytes > 0 {
+			p.bytes.AddSummary("", summaryBytes)
+		}
+		return
+	}
+	if p.compactedInTurn {
+		if summaryBytes > 0 {
+			p.bytes.AddSummary("", summaryBytes)
+		}
+		return
+	}
 	p.bytes.Compact("", summaryBytes)
 	p.compactedInTurn = true
-	p.ensureSegment(ts)
+	p.pendingCompaction = &codexPendingCompaction{
+		itemID:        itemID,
+		trigger:       trigger,
+		preTokens:     preTokens,
+		postTokens:    postTokens,
+		durationMs:    durationMs,
+		contextWindow: p.contextWindow,
+		threshold:     p.compactionThreshold,
+		turnID:        p.turnID,
+		model:         p.model,
+		traceBytes:    p.traceBytes,
+		ts:            ts,
+	}
+}
+
+func (p *codexHistoryParser) flushPendingCompaction() error {
+	c := p.pendingCompaction
+	if c == nil {
+		return nil
+	}
+	p.pendingCompaction = nil
+	p.ensureSegment(c.ts)
 	nanos := uint64(0)
-	if !ts.IsZero() && ts.UnixNano() > 0 {
-		nanos = uint64(ts.UnixNano())
+	if !c.ts.IsZero() && c.ts.UnixNano() > 0 {
+		nanos = uint64(c.ts.UnixNano())
 	}
 	lr := contexttelemetry.BuildCompactionLog(contexttelemetry.CompactionEvent{
 		TimeNano:            nanos,
 		SessionID:           p.sessionID,
 		MainAgent:           codexTool,
 		EvidenceSource:      sourceCodexRollout,
-		ItemID:              itemID,
-		Trigger:             trigger,
-		PreTokens:           preTokens,
-		PostTokens:          postTokens,
-		ContextWindow:       p.contextWindow,
-		CompactionThreshold: p.compactionThreshold,
-		TurnID:              p.turnID,
-		Model:               p.model,
-		DurationMS:          durationMs,
+		ItemID:              c.itemID,
+		Trigger:             c.trigger,
+		PreTokens:           c.preTokens,
+		PostTokens:          c.postTokens,
+		ContextWindow:       c.contextWindow,
+		CompactionThreshold: c.threshold,
+		TurnID:              c.turnID,
+		Model:               c.model,
+		DurationMS:          c.durationMs,
 		Identity:            p.identity,
 		Historical:          true,
 	})
-	lr.TraceId = p.traceBytes
+	lr.TraceId = c.traceBytes
 	p.segSupplements = append(p.segSupplements, lr)
 	return p.maybeFlushSegmentChunk()
 }

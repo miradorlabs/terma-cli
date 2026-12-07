@@ -44,7 +44,7 @@ func antigravityCallEventWithContext(id string, s antigravityStep, turn string, 
 		a[semconv.TermaOperationStatusKey] = "error"
 	}
 	isAux := isAntigravityAuxiliaryStep(s)
-	a[semconv.TermaCallCategoryKey] = contexttelemetry.CallCategory(isAux)
+	contexttelemetry.ApplyCallCategoryMap(a, isAux)
 	if !isAux {
 		contexttelemetry.ApplyContextWindowMap(a, cmp.Or(s.ContextWindow, window), cmp.Or(s.CompactionThreshold, threshold))
 		cb.ApplyMap(a)

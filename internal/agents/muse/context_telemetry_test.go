@@ -3,6 +3,7 @@ package muse
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -50,7 +51,7 @@ func TestMuseFixtureContextTelemetry(t *testing.T) {
 		case semconv.TermaCompactionEvent:
 			compactions = append(compactions, attrs)
 		case semconv.TermaModelCallEvent:
-			if attrs[semconv.TermaCallCategoryKey] == semconv.TermaCallCategoryAuxiliary {
+			if attrs[semconv.TermaModelCallCategoryKey] == semconv.TermaModelCallCategoryAuxiliary {
 				auxModels = append(auxModels, attrs)
 			} else if attrs[semconv.SessionIDKey] == fixtureChild {
 				childModels = append(childModels, attrs)
@@ -100,7 +101,7 @@ func TestMuseFixtureContextTelemetry(t *testing.T) {
 	if compactions[0][semconv.GenAIConversationCompactedKey] != true {
 		t.Fatalf("expected gen_ai.conversation.compacted=true, got %+v", compactions[0])
 	}
-	if _, ok := compactions[0][semconv.TermaContextWindowKey]; ok {
+	if _, ok := compactions[0][semconv.TermaContextWindowSizeKey]; ok {
 		t.Fatalf("unknown context_window must be omitted on compaction: %+v", compactions[0])
 	}
 
@@ -109,7 +110,7 @@ func TestMuseFixtureContextTelemetry(t *testing.T) {
 	}
 	for _, aux := range auxModels {
 		if aux[semconv.TermaModelCallCategoryKey] != semconv.TermaModelCallCategoryAuxiliary {
-			t.Fatalf("auxiliary call missing legacy terma.model_call.category: %+v", aux)
+			t.Fatalf("auxiliary call missing terma.model_call.category: %+v", aux)
 		}
 		for _, k := range []string{
 			semconv.TermaContextBreakdownMessagesBytesKey,
@@ -128,10 +129,10 @@ func TestMuseFixtureContextTelemetry(t *testing.T) {
 		t.Fatalf("expected 4 root model calls (2 completed), got %d (%d completed)", len(rootAllModels), len(rootCompleted))
 	}
 	for _, rm := range rootAllModels {
-		if rm[semconv.TermaCallCategoryKey] != semconv.TermaCallCategoryConversation {
-			t.Fatalf("root model call category = %v, want conversation", rm[semconv.TermaCallCategoryKey])
+		if got, ok := rm[semconv.TermaModelCallCategoryKey]; ok {
+			t.Fatalf("root model call category = %v, want omitted", got)
 		}
-		if _, ok := rm[semconv.TermaContextWindowKey]; ok {
+		if _, ok := rm[semconv.TermaContextWindowSizeKey]; ok {
 			t.Fatalf("unknown context_window must be omitted: %+v", rm)
 		}
 		if _, ok := rm[semconv.TermaCompactionThresholdKey]; ok {
@@ -211,7 +212,7 @@ func TestMuseContextTelemetrySyntheticLimitsCompactionAndSkills(t *testing.T) {
 	if cmp[semconv.TermaCompactionPreTokensKey] != int64(185000) ||
 		cmp[semconv.TermaCompactionPostTokensKey] != int64(42000) ||
 		cmp[semconv.TermaCompactionTriggerKey] != semconv.TermaCompactionTriggerAuto ||
-		cmp[semconv.TermaContextWindowKey] != int64(262144) ||
+		cmp[semconv.TermaContextWindowSizeKey] != int64(262144) ||
 		cmp[semconv.TermaCompactionThresholdKey] != int64(200000) {
 		t.Fatalf("unexpected compaction attrs: %+v", cmp)
 	}
@@ -219,7 +220,7 @@ func TestMuseContextTelemetrySyntheticLimitsCompactionAndSkills(t *testing.T) {
 		t.Fatalf("expected 2 model calls, got %d", len(modelCalls))
 	}
 	first, second := modelCalls[0], modelCalls[1]
-	if first[semconv.TermaContextWindowKey] != int64(262144) ||
+	if first[semconv.TermaContextWindowSizeKey] != int64(262144) ||
 		first[semconv.TermaCompactionThresholdKey] != int64(200000) ||
 		first[semconv.TermaContextBreakdownSystemBytesKey] != int64(len("You are Muse.")) ||
 		first[semconv.TermaContextBreakdownMessagesBytesKey] != int64(len(promptText)) {
@@ -245,5 +246,62 @@ func TestMuseContextTelemetrySyntheticLimitsCompactionAndSkills(t *testing.T) {
 	}
 	if len(withheldModelCalls) != 2 || withheldModelCalls[0][semconv.TermaContextBreakdownMessagesBytesKey] != int64(len(promptText)) {
 		t.Fatalf("withheld prompts must still populate lightweight messages_bytes: %+v", withheldModelCalls)
+	}
+}
+
+func TestMuseWithholdsSkillsForExcludedRepoAndContentGates(t *testing.T) {
+	dir := t.TempDir()
+	sid := fixtureRoot
+	sessDir := filepath.Join(dir, sid)
+	if err := os.MkdirAll(sessDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(sessDir, sessionFile)
+	lines := `{"schema_version":1,"id":"ev-1","stream":{"id":"` + sid + `"},"sequence":1,"recorded_at":1796328388825435,"payload_type":"runtime.session.metadata","payload_schema_version":1,"payload":{"kind":"metadata","record":{"workspace_root":"/work/widgets","model_id":"muse-spark-1.3","provider_id":"meta","build":{"semver":"1.4.25"}}}}
+{"schema_version":1,"id":"ev-2","stream":{"id":"` + sid + `"},"sequence":2,"recorded_at":1796328389255170,"payload_type":"runtime.session","payload_schema_version":1,"payload":{"kind":"run","run_id":"run-1","event":{"kind":"started","prompt":"<skill><name>prompt-secret</name></skill>\nRead skills"}}}
+{"schema_version":1,"id":"ev-3","stream":{"id":"` + sid + `"},"sequence":3,"recorded_at":1796328389300000,"payload_type":"runtime.session","payload_schema_version":1,"payload":{"kind":"run","run_id":"run-1","event":{"kind":"assistant_tool_calls_committed","tool_calls":[{"call_id":"tc-excl","name":"read_file","args":"{\"path\":\"/work/excluded/.agents/skills/excluded-skill/SKILL.md\"}"},{"call_id":"tc-rs","name":"read_skill","args":"{\"name\":\"secret-skill\"}"}]}}}
+{"schema_version":1,"id":"ev-4","stream":{"id":"` + sid + `"},"sequence":4,"recorded_at":1796328389400000,"payload_type":"runtime.session","payload_schema_version":1,"payload":{"kind":"run","run_id":"run-1","event":{"kind":"tool_result_batch_committed","results":[{"tool_call_id":"tc-excl","text":"excluded body"},{"tool_call_id":"tc-rs","text":"<read-skill-result name=\"secret-skill\" status=\"ok\">body</read-skill-result>"}]}}}
+`
+	if err := os.WriteFile(logPath, []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	admitWidgets := func(_, target string, _ bool) bool {
+		return strings.HasPrefix(target, "/work/widgets")
+	}
+	admittedEvs := fullRead(t, contentRule{prompts: true, tools: true, admit: admitWidgets}, logPath)
+	skills := map[string]bool{}
+	var sawExcludedToolCall bool
+	for _, ev := range admittedEvs {
+		if ev.Name == semconv.TermaSkillLoadedEvent {
+			if name, _ := ev.Attrs[semconv.TermaSkillNameKey].(string); name != "" {
+				skills[name] = true
+			}
+		}
+		if ev.Name == semconv.TermaToolCallEvent && ev.Attrs[semconv.GenAIToolCallIDKey] == "tc-excl" {
+			sawExcludedToolCall = true
+			if _, ok := ev.Attrs[semconv.TermaSkillNameKey]; ok {
+				t.Fatalf("excluded-repo read_file must not carry terma.skill.name: %+v", ev.Attrs)
+			}
+		}
+	}
+	if !sawExcludedToolCall {
+		t.Fatalf("expected tc-excl tool call event to be emitted")
+	}
+	if skills["excluded-skill"] {
+		t.Fatalf("excluded-repo read_file must not emit terma.skill.loaded: %+v", skills)
+	}
+	if !skills["prompt-secret"] || !skills["secret-skill"] {
+		t.Fatalf("admitted skills = %+v, want prompt-secret and secret-skill", skills)
+	}
+
+	deniedEvs := fullRead(t, contentRule{prompts: false, tools: false, admit: admitAll}, logPath)
+	for _, ev := range deniedEvs {
+		if ev.Name == semconv.TermaSkillLoadedEvent {
+			t.Fatalf("content-disabled read must not emit terma.skill.loaded: %+v", ev.Attrs)
+		}
+		if _, ok := ev.Attrs[semconv.TermaSkillNameKey]; ok {
+			t.Fatalf("content-disabled read must not carry terma.skill.name: %+v", ev.Attrs)
+		}
 	}
 }

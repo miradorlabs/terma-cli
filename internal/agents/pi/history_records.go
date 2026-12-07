@@ -78,7 +78,7 @@ func (p *parser) customMessage(e *piEntry, n *piNode) {
 	a.integer("pi.prompt.length", int64(utf16Len(text)))
 	a.str("pi.turn.id", turn)
 	p.record(name+".custom_message", cutUTF16(text, maxText), a, ms)
-	p.emitPromptSkills(text, turn, ms, customSkillName(e))
+	p.emitCustomMessageSkills(text, turn, ms, customSkillName(e))
 }
 
 func (p *parser) title(e *piEntry) {
@@ -105,7 +105,6 @@ func (p *parser) chat(e *piEntry, n *piNode) {
 	a.str("gen_ai.operation.name", "chat")
 	a.str("pi.call.id", e.ID)
 	a.str("pi.turn.id", n.turn())
-	a.str(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryConversation)
 	a.str("gen_ai.provider.name", m.Provider)
 	a.str(semconv.GenAIRequestModelKey, m.Model)
 	a.str(semconv.GenAIResponseModelKey, m.ResponseModel)
@@ -312,7 +311,7 @@ func (p *parser) compaction(e *piEntry, n *piNode) {
 	a.str("gen_ai.operation.name", "chat")
 	a.str("pi.call.id", e.ID)
 	a.str("pi.call.kind", "compaction")
-	a.str(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryAuxiliary)
+	a.str(semconv.TermaModelCallCategoryKey, semconv.TermaModelCallCategoryAuxiliary)
 	a.str("gen_ai.provider.name", provider)
 	a.str(semconv.GenAIRequestModelKey, model)
 	a.usage(e.Usage, false)
@@ -342,7 +341,7 @@ func (p *parser) spend(e *piEntry) {
 	a.str("gen_ai.operation.name", "chat")
 	a.str("pi.call.id", e.ID)
 	a.str("pi.call.kind", e.Kind)
-	a.str(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryAuxiliary)
+	a.str(semconv.TermaModelCallCategoryKey, semconv.TermaModelCallCategoryAuxiliary)
 	a.str("gen_ai.provider.name", e.Provider)
 	a.str(semconv.GenAIRequestModelKey, e.Model)
 	a.usage(e.Usage, false)

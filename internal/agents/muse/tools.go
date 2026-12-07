@@ -151,10 +151,10 @@ func (p *parser) calls(name, run string, calls []toolCall) {
 		if tc.CallID == "" || len(s.Calls) >= maxPendingCalls {
 			continue
 		}
-		skill, _ := contexttelemetry.ExtractToolSkill(tc.Name, tc.Args)
-		c := &call{Name: tc.Name, Run: run, Skill: skill, Edits: editPaths(tc.Name, tc.Args, p.c.Workspace)}
+		c := &call{Name: tc.Name, Run: run, Edits: editPaths(tc.Name, tc.Args, p.c.Workspace)}
 		if p.rule.tools && p.admits(tc.Name, tc.Args) {
 			c.Admit, c.Args = true, tc.Args
+			c.Skill, _ = contexttelemetry.ExtractToolSkill(tc.Name, tc.Args)
 		}
 		s.Calls[tc.CallID] = c
 	}
@@ -228,7 +228,11 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 			at = time.UnixMicro(c.Ended).UTC()
 		}
 		status := toolStatus(c, res.Text)
-		skill := cmp.Or(c.Skill, contexttelemetry.ExtractSkillFromResultXML(res.Text))
+		admit := c.Admit && p.rule.tools && p.admits(c.Name, c.Args)
+		skill := ""
+		if admit && status == "completed" {
+			skill = cmp.Or(c.Skill, contexttelemetry.ExtractSkillFromResultXML(res.Text))
+		}
 		attrs := evidenceAttrs()
 		label(attrs, semconv.TermaMainAgentVersionKey, p.c.Version)
 		label(attrs, semconv.GenAIToolCallIDKey, res.CallID)
@@ -237,14 +241,13 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 		label(attrs, semconv.GenAIRequestModelKey, p.model(name))
 		attrs[semconv.TermaOperationStatusKey] = status
 		id.ApplyMap(attrs)
-		if skill != "" && status == "completed" {
+		if skill != "" {
 			attrs[semconv.TermaSkillNameKey] = skill
 			attrs[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
 		}
 		if c.Started > 0 && c.Ended >= c.Started {
 			attrs[semconv.TermaOperationDurationMsKey] = (c.Ended - c.Started) / 1000
 		}
-		admit := c.Admit && p.rule.tools && p.admits(c.Name, c.Args)
 		if admit {
 			if args, ok := cutArguments(c.Args); ok {
 				attrs[semconv.GenAIToolCallArgumentsKey] = args
@@ -267,7 +270,7 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 		} else {
 			s.Bytes.ToolsBytes += int64(len(res.Text))
 		}
-		if skill != "" && status == "completed" {
+		if skill != "" {
 			if !p.emitToolSkill(name, at, skill, c.Name, res.CallID, c.Run) {
 				return false
 			}

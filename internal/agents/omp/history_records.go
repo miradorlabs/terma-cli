@@ -152,7 +152,6 @@ func (p *ompHistoryParser) makeChatSpan(entryID string, msg *ompMessage, blocks 
 		oIntKV("omp.gen_ai.agent.step.number", int64(step)),
 		oStrKV("gen_ai.output.type", "text"),
 		oBoolKV("gen_ai.request.stream", true),
-		oStrKV(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryConversation),
 		oBoolKV(semconv.TermaSessionHistoricalKey, true),
 	}
 	if reqModel != "" {
@@ -281,7 +280,7 @@ func (p *ompHistoryParser) makeAuxiliarySpan(rec *ompLine, start, end time.Time)
 	attrs := []*commonpb.KeyValue{
 		oStrKV("gen_ai.operation.name", op),
 		oStrKV("gen_ai.conversation.id", p.curSessionID),
-		oStrKV(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryAuxiliary),
+		oStrKV(semconv.TermaModelCallCategoryKey, semconv.TermaModelCallCategoryAuxiliary),
 		oBoolKV(semconv.TermaSessionHistoricalKey, true),
 	}
 	if isJudgment {

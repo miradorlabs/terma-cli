@@ -1,12 +1,7 @@
 package claude
 
 import (
-	"bufio"
-	"bytes"
-	"cmp"
 	"encoding/json"
-	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -70,6 +65,9 @@ type claudeAssistantRecord struct {
 	Subtype          string                 `json:"subtype"`
 	UUID             string                 `json:"uuid"`
 	LogicalParentID  string                 `json:"logicalParentUuid"`
+	SessionID        string                 `json:"sessionId"`
+	RequestSessionID string                 `json:"requestSessionId"`
+	ForkedFrom       json.RawMessage        `json:"forkedFrom"`
 	RequestID        string                 `json:"requestId"`
 	RequestRef       string                 `json:"requestRef"`
 	ID               string                 `json:"id"`
@@ -101,6 +99,9 @@ type callResponseState struct {
 	LastModel         string                          `json:"last_model,omitempty"`
 	LastContextWindow int64                           `json:"last_context_window,omitempty"`
 	ToolUses          map[string]claudePendingToolUse `json:"tool_uses,omitempty"`
+	Native            bool                            `json:"native,omitempty"`
+	UnmarkedCopies    bool                            `json:"unmarked_copies,omitempty"`
+	PendingCmd        string                          `json:"pending_cmd,omitempty"`
 }
 
 func captureClaudeCallResponses(e hookrun.Env, r *hookrun.Repo, sessionID, transcript string) {
@@ -126,7 +127,7 @@ func captureClaudeCallResponsesForAgent(e hookrun.Env, r *hookrun.Repo, sessionI
 	if readErr == nil && json.Unmarshal(b, &last) != nil {
 		last = callResponseState{}
 	}
-	scan, err := scanClaudeTranscript(transcript, &last, id.IsSubagent)
+	scan, err := scanClaudeTranscript(transcript, sessionID, &last, id.IsSubagent)
 	if err != nil {
 		e.Logf("call responses: %v", err)
 		return
@@ -183,7 +184,7 @@ func captureClaudeCallResponsesForAgent(e hookrun.Env, r *hookrun.Repo, sessionI
 		contexttelemetry.ApplyContextWindowMap(attrs, contexttelemetry.ClaudeContextWindow(c.Model), c.CompactionThreshold)
 		id.ApplyMap(attrs)
 		isAux := contexttelemetry.IsAuxiliaryPurpose(c.QuerySource) || (c.IsSidechain && !id.IsSubagent)
-		attrs[semconv.TermaCallCategoryKey] = contexttelemetry.CallCategory(isAux)
+		contexttelemetry.ApplyCallCategoryMap(attrs, isAux)
 		if !isAux {
 			c.Bytes.ApplyMap(attrs)
 		}
@@ -203,231 +204,6 @@ func captureClaudeCallResponsesForAgent(e hookrun.Env, r *hookrun.Repo, sessionI
 
 func readCallResponses(path string, offset int64) ([]claudeCallResponse, int64, error) {
 	state := callResponseState{Offset: offset}
-	scan, err := scanClaudeTranscript(path, &state, false)
+	scan, err := scanClaudeTranscript(path, "", &state, false)
 	return scan.Calls, state.Offset, err
-}
-
-func scanClaudeTranscript(path string, state *callResponseState, isSubagent bool) (claudeLiveScan, error) {
-	f, err := os.Open(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return claudeLiveScan{}, nil
-	}
-	if err != nil {
-		return claudeLiveScan{}, err
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		return claudeLiveScan{}, err
-	}
-	if state.Offset > info.Size() {
-		*state = callResponseState{}
-	}
-	if _, err := f.Seek(state.Offset, io.SeekStart); err != nil {
-		return claudeLiveScan{}, err
-	}
-	if state.ToolUses == nil {
-		state.ToolUses = map[string]claudePendingToolUse{}
-	}
-	var out claudeLiveScan
-	index := map[string]int{}
-	apiMeta := map[string]claudeAPIRequestMeta{}
-	br := bufio.NewReader(f)
-	for {
-		line, err := br.ReadBytes('\n')
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return out, nil
-			}
-			return out, err
-		}
-		state.Offset += int64(len(line))
-		trimmed := bytes.TrimSpace(line)
-		if len(trimmed) == 0 || trimmed[0] != '{' {
-			continue
-		}
-		var rec claudeAssistantRecord
-		if json.Unmarshal(trimmed, &rec) != nil {
-			continue
-		}
-		switch rec.Type {
-		case "api-request":
-			if rec.ID != "" {
-				var params struct {
-					Model               string          `json:"model"`
-					System              json.RawMessage `json:"system"`
-					Tools               json.RawMessage `json:"tools"`
-					CompactionThreshold int64           `json:"compaction_threshold"`
-				}
-				_ = json.Unmarshal(rec.Params, &params)
-				meta := claudeAPIRequestMeta{
-					QuerySource:         rec.QuerySource,
-					Model:               params.Model,
-					SystemBytes:         int64(len(bytes.TrimSpace(params.System))),
-					ToolsBytes:          int64(len(bytes.TrimSpace(params.Tools))),
-					CompactionThreshold: params.CompactionThreshold,
-				}
-				if len(apiMeta) >= 256 {
-					clear(apiMeta)
-				}
-				apiMeta[rec.ID] = meta
-				if !contexttelemetry.IsAuxiliaryPurpose(rec.QuerySource) {
-					if meta.SystemBytes > 0 {
-						state.Bytes.SystemBytes = meta.SystemBytes
-					}
-					if meta.ToolsBytes > 0 && state.Bytes.ToolsBytes == 0 {
-						state.Bytes.ToolsBytes = meta.ToolsBytes
-					}
-				}
-			}
-		case "system":
-			if rec.Subtype == "compact_boundary" {
-				sys := state.Bytes.SystemBytes
-				state.Bytes = contexttelemetry.CategoryBytes{SystemBytes: sys}
-				var pre, post int64
-				var trigger string
-				if rec.CompactMetadata != nil {
-					trigger = contexttelemetry.NormalizeCompactionTrigger(rec.CompactMetadata.Trigger, nil)
-					pre = cmp.Or(rec.CompactMetadata.PreTokens, rec.CompactMetadata.PreSnake)
-					post = cmp.Or(rec.CompactMetadata.PostTokens, rec.CompactMetadata.PostSnake)
-				}
-				out.Compactions = append(out.Compactions, claudeTranscriptCompaction{
-					ItemID:        cmp.Or(rec.UUID, rec.LogicalParentID),
-					Trigger:       trigger,
-					PreTokens:     pre,
-					PostTokens:    post,
-					ContextWindow: state.LastContextWindow,
-					Model:         state.LastModel,
-					Time:          rec.Timestamp,
-				})
-			}
-		case "user":
-			if rec.IsCompactSummary {
-				_, n := extractClaudeTextBytes(rec.Message.Content)
-				state.Bytes.SummaryBytes += n
-				continue
-			}
-			if rec.IsMeta || rec.IsVisibleOnly {
-				text, n := extractClaudeTextBytes(rec.Message.Content)
-				state.Bytes.MessagesBytes += n
-				for _, sk := range contexttelemetry.ExtractPromptSkills(text) {
-					out.Skills = append(out.Skills, claudeTranscriptSkill{Name: sk, Source: semconv.TermaSkillSourcePrompt, Time: rec.Timestamp})
-				}
-				continue
-			}
-			raw := bytes.TrimSpace(rec.Message.Content)
-			if len(raw) == 0 {
-				continue
-			}
-			if raw[0] == '"' {
-				var text string
-				if json.Unmarshal(raw, &text) == nil {
-					state.Bytes.MessagesBytes += int64(len(text))
-					for _, sk := range contexttelemetry.ExtractPromptSkills(text) {
-						out.Skills = append(out.Skills, claudeTranscriptSkill{Name: sk, Source: semconv.TermaSkillSourcePrompt, Time: rec.Timestamp})
-					}
-				}
-				continue
-			}
-			if raw[0] == '[' {
-				var blocks []claudeContentBlock
-				if json.Unmarshal(raw, &blocks) == nil {
-					for _, blk := range blocks {
-						switch blk.Type {
-						case "text":
-							state.Bytes.MessagesBytes += int64(len(blk.Text))
-							for _, sk := range contexttelemetry.ExtractPromptSkills(blk.Text) {
-								out.Skills = append(out.Skills, claudeTranscriptSkill{Name: sk, Source: semconv.TermaSkillSourcePrompt, Time: rec.Timestamp})
-							}
-						case "tool_result":
-							n := int64(len(bytes.TrimSpace(blk.Content)))
-							tu := state.ToolUses[blk.ToolUseID]
-							delete(state.ToolUses, blk.ToolUseID)
-							if contexttelemetry.IsFileReadTool(tu.Name) {
-								state.Bytes.FilesBytes += n
-							} else {
-								state.Bytes.ToolsBytes += n
-							}
-							if tu.Skill != "" && !blk.IsError {
-								out.Skills = append(out.Skills, claudeTranscriptSkill{
-									Name: tu.Skill, Source: semconv.TermaSkillSourceTool,
-									ToolCallID: blk.ToolUseID, ToolName: tu.Name, Time: rec.Timestamp,
-								})
-							}
-						}
-					}
-				}
-			}
-		case "assistant":
-			if rec.Message.Model == "<synthetic>" {
-				continue
-			}
-			meta := apiMeta[rec.RequestRef]
-			querySource := cmp.Or(rec.QuerySource, meta.QuerySource)
-			isAux := contexttelemetry.IsAuxiliaryPurpose(querySource) || (rec.IsSidechain && !isSubagent)
-			if !isAux {
-				if m := cmp.Or(rec.Message.Model, meta.Model); m != "" {
-					state.LastModel = m
-					state.LastContextWindow = contexttelemetry.ClaudeContextWindow(m)
-				}
-				raw := bytes.TrimSpace(rec.Message.Content)
-				if len(raw) > 0 && raw[0] == '[' {
-					var blocks []claudeContentBlock
-					if json.Unmarshal(raw, &blocks) == nil {
-						for _, blk := range blocks {
-							switch blk.Type {
-							case "text":
-								state.Bytes.MessagesBytes += int64(len(blk.Text))
-							case "thinking":
-								state.Bytes.MessagesBytes += int64(len(blk.Thinking))
-							case "tool_use":
-								state.Bytes.ToolsBytes += int64(len(compactRawJSON(blk.Input)))
-								if blk.ID != "" {
-									if len(state.ToolUses) >= 256 {
-										clear(state.ToolUses)
-									}
-									sk, _ := contexttelemetry.ExtractToolSkill(blk.Name, string(blk.Input))
-									state.ToolUses[blk.ID] = claudePendingToolUse{Name: blk.Name, Skill: sk}
-								}
-							}
-						}
-					}
-				}
-			}
-			if rec.RequestID == "" || rec.Message.StopReason == "" {
-				continue
-			}
-			i, seen := index[rec.RequestID]
-			if !seen {
-				i = len(out.Calls)
-				index[rec.RequestID] = i
-				out.Calls = append(out.Calls, claudeCallResponse{
-					RequestID:           rec.RequestID,
-					QuerySource:         querySource,
-					IsSidechain:         rec.IsSidechain,
-					CompactionThreshold: meta.CompactionThreshold,
-					Bytes:               state.Bytes,
-					Time:                rec.Timestamp,
-				})
-			}
-			c, u := &out.Calls[i], rec.Message.Usage
-			c.StopReason = rec.Message.StopReason
-			c.Model = cmp.Or(rec.Message.Model, meta.Model, c.Model)
-			c.QuerySource = cmp.Or(querySource, c.QuerySource)
-			if rec.IsSidechain {
-				c.IsSidechain = true
-			}
-			if meta.CompactionThreshold > 0 {
-				c.CompactionThreshold = meta.CompactionThreshold
-			}
-			c.Bytes = state.Bytes
-			c.ServiceTier = cmp.Or(u.ServiceTier, c.ServiceTier)
-			if u.InferenceGeo != claudeInferenceGeoUnknown {
-				c.InferenceGeo = cmp.Or(u.InferenceGeo, c.InferenceGeo)
-			}
-			if d := u.OutputTokensDetails; d != nil && d.ThinkingTokens != nil && *d.ThinkingTokens >= 0 {
-				c.ThinkingTokens = d.ThinkingTokens
-			}
-		}
-	}
 }

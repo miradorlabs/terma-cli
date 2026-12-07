@@ -11,7 +11,7 @@ import (
 var (
 	xmlSkillBlockRE  = regexp.MustCompile(`(?im)^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>\r\n]*)?>\s*<name>([^<\r\n]+)</name>`)
 	xmlSkillAttrRE   = regexp.MustCompile(`(?im)^[ \t]*<(?:skill|read-skill-result)\b[^>\r\n]*\bname\s*=\s*["']([^"'\r\n]+)["']`)
-	commandNameRE    = regexp.MustCompile(`(?im)^[ \t]*<command-name>([^<\r\n]+)</command-name>`)
+	commandNameRE    = regexp.MustCompile(`(?im)(?:^|</command-message>)[ \t]*<command-name>([^<\r\n]+)</command-name>`)
 	skillNameTagRE   = regexp.MustCompile(`(?im)^[ \t]*<skill-name>([^<\r\n]+)</skill-name>`)
 	baseDirSkillRE   = regexp.MustCompile(`(?im)^[ \t]*Base directory for this skill:\s*([^\r\n]+)`)
 	slashSkillRE     = regexp.MustCompile(`(?m)^[ \t]*/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)`)
@@ -55,6 +55,44 @@ func ExtractPromptSkills(text string) []string {
 		add(ExtractSkillFromPath("skill://" + m[1]))
 	}
 	return out
+}
+
+func IsBuiltinSlashCommand(name string) bool {
+	switch strings.ToLower(normalizeSkillName(name)) {
+	case "add-dir", "agents", "branch", "bug", "clear", "compact", "config",
+		"context", "cost", "doctor", "exit", "export", "fast", "fork",
+		"help", "hooks", "ide", "init", "install-github-app", "login",
+		"logout", "mcp", "memory", "model", "output-style", "permissions",
+		"plugin", "quit", "release-notes", "rename", "resume", "rewind",
+		"stats", "status", "statusline", "tasks", "terminal-setup",
+		"theme", "todos", "upgrade", "usage", "vim":
+		return true
+	}
+	return false
+}
+
+func ExtractCommandName(text string) string {
+	m := commandNameRE.FindStringSubmatch(text)
+	if len(m) < 2 {
+		return ""
+	}
+	name := normalizeSkillName(m[1])
+	if name == "" || IsBuiltinSlashCommand(name) {
+		return ""
+	}
+	return name
+}
+
+func ExtractBaseDirSkill(text string) string {
+	m := baseDirSkillRE.FindStringSubmatch(text)
+	if len(m) < 2 {
+		return ""
+	}
+	name := skillNameFromDir(m[1])
+	if name == "" || IsBuiltinSlashCommand(name) {
+		return ""
+	}
+	return name
 }
 
 func ExtractToolSkill(toolName string, input any) (string, bool) {

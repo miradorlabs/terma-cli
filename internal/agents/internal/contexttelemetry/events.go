@@ -153,8 +153,10 @@ func BuildSkillLoadedAttrs(e SkillLoadedEvent) map[string]any {
 		semconv.GenAIMainAgentNameKey:  e.MainAgent,
 		semconv.TermaEvidenceSourceKey: e.EvidenceSource,
 		semconv.TermaSkillNameKey:      e.SkillName,
-		semconv.TermaSkillSourceKey:    e.SkillSource,
 		semconv.TermaSkillTriggerKey:   trigger,
+	}
+	if e.SkillSource != "" {
+		attrs[semconv.TermaSkillSourceKey] = e.SkillSource
 	}
 	if e.HookEvent != "" {
 		attrs[semconv.TermaHookEventKey] = e.HookEvent
@@ -182,8 +184,10 @@ func BuildSkillLoadedLog(e SkillLoadedEvent) *logspb.LogRecord {
 		strKV(semconv.GenAIMainAgentNameKey, e.MainAgent),
 		strKV(semconv.TermaEvidenceSourceKey, e.EvidenceSource),
 		strKV(semconv.TermaSkillNameKey, e.SkillName),
-		strKV(semconv.TermaSkillSourceKey, e.SkillSource),
 		strKV(semconv.TermaSkillTriggerKey, trigger),
+	}
+	if e.SkillSource != "" {
+		attrs = append(attrs, strKV(semconv.TermaSkillSourceKey, e.SkillSource))
 	}
 	if e.HookEvent != "" {
 		attrs = append(attrs, strKV(semconv.TermaHookEventKey, e.HookEvent))

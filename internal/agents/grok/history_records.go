@@ -292,7 +292,7 @@ func (r *grokReplay) usageRecords(done *grokUpdate, lineNo, at int64, model stri
 			grokKV("reasoning_tokens", mu.ReasoningTokens), grokKV("cache_read_tokens", mu.CachedReadTokens),
 			grokKV("cache_creation_tokens", mu.CacheCreationTokens),
 		}
-		attrs = append(attrs, grokKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(aux)))
+		attrs = contexttelemetry.AppendCallCategoryOTLP(attrs, aux)
 		if !aux {
 			attrs = contexttelemetry.AppendContextWindowOTLP(attrs, r.contextWindow, r.compactionThreshold)
 			attrs = snap.AppendOTLP(attrs)

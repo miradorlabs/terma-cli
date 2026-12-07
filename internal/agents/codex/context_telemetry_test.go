@@ -68,9 +68,9 @@ func TestCodexHistoryContextWindowCompactionSkillsBytesAndSources(t *testing.T) 
 	if len(calls) != 2 {
 		t.Fatalf("got %d sse_event records, want 2", len(calls))
 	}
-	if codexAttrInt(calls[0].Attributes, semconv.TermaContextWindowKey) != 272000 ||
+	if codexAttrInt(calls[0].Attributes, semconv.TermaContextWindowSizeKey) != 272000 ||
 		codexAttrInt(calls[0].Attributes, semconv.TermaCompactionThresholdKey) != 200000 ||
-		codexAttrStr(calls[0].Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryConversation ||
+		codexAttrStr(calls[0].Attributes, semconv.TermaModelCallCategoryKey) != "" ||
 		codexAttrInt(calls[0].Attributes, semconv.TermaContextBreakdownSystemBytesKey) <= 0 ||
 		codexAttrInt(calls[0].Attributes, semconv.TermaContextBreakdownFilesBytesKey) <= 0 {
 		t.Fatalf("first model call missing context/byte attrs")
@@ -92,7 +92,7 @@ func TestCodexHistoryContextWindowCompactionSkillsBytesAndSources(t *testing.T) 
 			if codexAttrStr(lr.Attributes, semconv.TermaCompactionTriggerKey) != semconv.TermaCompactionTriggerAuto ||
 				codexAttrInt(lr.Attributes, semconv.TermaCompactionPreTokensKey) != 210000 ||
 				codexAttrInt(lr.Attributes, semconv.TermaCompactionPostTokensKey) != 18000 ||
-				codexAttrInt(lr.Attributes, semconv.TermaContextWindowKey) != 272000 ||
+				codexAttrInt(lr.Attributes, semconv.TermaContextWindowSizeKey) != 272000 ||
 				codexAttrStr(lr.Attributes, semconv.TermaCompactionItemIDKey) != "cmp-1" {
 				t.Errorf("unexpected compaction attrs")
 			}
@@ -151,8 +151,8 @@ func TestCodexHistoryContextWindowCompactionSkillsBytesAndSources(t *testing.T) 
 		t.Fatal(err)
 	}
 	auxCall := auxSegs[0].NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords[1]
-	if codexAttrStr(auxCall.Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryAuxiliary {
-		t.Fatalf("auxiliary rollout missing terma.call.category=auxiliary")
+	if codexAttrStr(auxCall.Attributes, semconv.TermaModelCallCategoryKey) != "auxiliary" {
+		t.Fatalf("auxiliary rollout missing terma.model_call.category=auxiliary")
 	}
 }
 
@@ -198,6 +198,61 @@ func TestCodexTwoTurnSystemBytesNotAccumulated(t *testing.T) {
 		if got := codexAttrInt(call.Attributes, semconv.TermaContextBreakdownSystemBytesKey); got != wantSys {
 			t.Fatalf("turn %d system_bytes = %d, want %d", i+1, got, wantSys)
 		}
+	}
+}
+
+func TestCodexRealRolloutCompactionOrderDeduped(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	rollout := filepath.Join(dir, "rollout-real-compact.jsonl")
+	lines := []string{
+		`{"timestamp":"2026-10-01T10:00:00.000Z","type":"session_meta","payload":{"id":"55555555-5555-5555-5555-555555555555","cwd":"/work/a","originator":"codex_cli_rs"}}`,
+		`{"timestamp":"2026-10-01T10:00:00.100Z","type":"turn_context","payload":{"turn_id":"turn-1","cwd":"/work/a","model":"gpt-5.4","model_context_window":272000}}`,
+		`{"timestamp":"2026-10-01T10:00:01.000Z","type":"compacted","payload":{"message":"COMPACTED_SUMMARY_BODY","trigger":"auto","pre_tokens":205000,"post_tokens":14000}}`,
+		`{"timestamp":"2026-10-01T10:00:01.008Z","type":"event_msg","payload":{"type":"item_completed","started_at_ms":1000,"completed_at_ms":1008,"item":{"type":"ContextCompaction","id":"rs_cmp_real"}}}`,
+		`{"timestamp":"2026-10-01T10:00:01.009Z","type":"event_msg","payload":{"type":"context_compacted","trigger":"auto"}}`,
+		`{"timestamp":"2026-10-01T10:00:02.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":14500,"output_tokens":50,"total_tokens":14550},"last_token_usage":{"input_tokens":14500,"output_tokens":50,"total_tokens":14550}}}}`,
+	}
+	if err := os.WriteFile(rollout, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var segs []agents.HistorySegment
+	if err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{
+		SourceSystem: "codex", SessionID: "55555555-5555-5555-5555-555555555555", Path: rollout,
+	}, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		segs = append(segs, seg)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var comps []*logspb.LogRecord
+	for _, seg := range segs {
+		if seg.SupplementalLogs == nil {
+			continue
+		}
+		for _, lr := range seg.SupplementalLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+			if lr.EventName == semconv.TermaCompactionEvent {
+				comps = append(comps, lr)
+			}
+		}
+	}
+	if len(comps) != 1 {
+		t.Fatalf("compaction records = %d, want 1", len(comps))
+	}
+	if got := codexAttrStr(comps[0].Attributes, semconv.TermaCompactionItemIDKey); got != "rs_cmp_real" {
+		t.Errorf("compaction item_id = %q, want rs_cmp_real", got)
+	}
+	if got := codexAttrInt(comps[0].Attributes, semconv.TermaCompactionPreTokensKey); got != 205000 {
+		t.Errorf("compaction pre_tokens = %d, want 205000", got)
+	}
+	var calls []*logspb.LogRecord
+	for _, lr := range segs[0].NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+		if codexAttrStr(lr.Attributes, "event.name") == "codex.sse_event" {
+			calls = append(calls, lr)
+		}
+	}
+	if len(calls) != 1 || codexAttrInt(calls[0].Attributes, semconv.TermaContextBreakdownSummaryBytesKey) != int64(len("COMPACTED_SUMMARY_BODY")) {
+		t.Fatalf("post-compaction call missing summary bytes: %+v", calls)
 	}
 }
 

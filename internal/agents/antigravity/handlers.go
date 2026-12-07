@@ -239,7 +239,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	}
 	if called {
 		skillName := ""
-		if in.Error == "" && !refused && in.ToolCall != nil {
+		if in.Error == "" && !refused && in.ToolCall != nil && conv.contentFor().tools {
 			if sk, ok := contexttelemetry.ExtractToolSkill(in.ToolCall.Name, in.ToolCall.Args); ok {
 				skillName = sk
 				call[semconv.TermaSkillNameKey] = sk

@@ -131,7 +131,7 @@ func isAntigravityCompactionStep(typ string) bool {
 }
 
 func isAntigravityAuxiliaryStep(s antigravityStep) bool {
-	if strings.EqualFold(s.CallCategory, semconv.TermaCallCategoryAuxiliary) {
+	if strings.EqualFold(s.CallCategory, semconv.TermaModelCallCategoryAuxiliary) {
 		return true
 	}
 	return contexttelemetry.IsAuxiliaryPurpose(s.Purpose)

@@ -128,7 +128,7 @@ func TestOpenCodeV1AndV2HistoryContextTelemetry(t *testing.T) {
 	if a1 == nil {
 		t.Fatal("missing a1 span")
 	}
-	if v, ok := attr(a1.Attributes, semconv.TermaContextWindowKey); !ok || v.GetIntValue() != 200000 {
+	if v, ok := attr(a1.Attributes, semconv.TermaContextWindowSizeKey); !ok || v.GetIntValue() != 200000 {
 		t.Errorf("a1 window = %v (%v), want 200000", v, ok)
 	}
 	if v, ok := attr(a1.Attributes, semconv.TermaCompactionThresholdKey); !ok || v.GetIntValue() != 160000 {
@@ -137,12 +137,12 @@ func TestOpenCodeV1AndV2HistoryContextTelemetry(t *testing.T) {
 	if v, _ := attr(a1.Attributes, semconv.TermaContextBreakdownMessagesBytesKey); v.GetIntValue() <= 0 {
 		t.Errorf("a1 messages_bytes missing")
 	}
-	if attrStr(a1.Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryConversation {
-		t.Errorf("primary call category = %q, want conversation", attrStr(a1.Attributes, semconv.TermaCallCategoryKey))
+	if _, ok := attr(a1.Attributes, semconv.TermaModelCallCategoryKey); ok {
+		t.Errorf("primary call model_call.category = %q, want omitted", attrStr(a1.Attributes, semconv.TermaModelCallCategoryKey))
 	}
 
 	acomp := spanByCall["a_comp"]
-	if acomp == nil || attrStr(acomp.Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryAuxiliary {
+	if acomp == nil || attrStr(acomp.Attributes, semconv.TermaModelCallCategoryKey) != "auxiliary" {
 		t.Fatalf("compaction span missing auxiliary category: %v", acomp)
 	}
 	if _, ok := attr(acomp.Attributes, semconv.TermaContextBreakdownMessagesBytesKey); ok {
@@ -191,7 +191,7 @@ func TestOpenCodeV1AndV2HistoryContextTelemetry(t *testing.T) {
 			v2Calls[id] = s
 		}
 	}
-	if _, ok := attr(v2Calls["a1"].Attributes, semconv.TermaContextWindowKey); ok {
+	if _, ok := attr(v2Calls["a1"].Attributes, semconv.TermaContextWindowSizeKey); ok {
 		t.Errorf("unknown context_window should be omitted before seen")
 	}
 	if v, _ := attr(v2Calls["a1"].Attributes, semconv.TermaContextBreakdownSystemBytesKey); v.GetIntValue() != int64(len(v2SystemPrompt)) {
@@ -200,10 +200,10 @@ func TestOpenCodeV1AndV2HistoryContextTelemetry(t *testing.T) {
 	if v, _ := attr(v2Calls["a2"].Attributes, semconv.TermaContextBreakdownSystemBytesKey); v.GetIntValue() != int64(len(v2SystemPrompt)) {
 		t.Errorf("v2 a2 system_bytes = %v, want %d (must not accumulate across turns)", v, len(v2SystemPrompt))
 	}
-	if attrStr(v2Calls["compaction:c1"].Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryAuxiliary {
+	if attrStr(v2Calls["compaction:c1"].Attributes, semconv.TermaModelCallCategoryKey) != "auxiliary" {
 		t.Errorf("v2 compaction not marked auxiliary")
 	}
-	if v, _ := attr(v2Calls["compaction:c1"].Attributes, semconv.TermaContextWindowKey); v.GetIntValue() != 128000 {
+	if v, _ := attr(v2Calls["compaction:c1"].Attributes, semconv.TermaContextWindowSizeKey); v.GetIntValue() != 128000 {
 		t.Errorf("v2 compaction window = %v, want 128000", v)
 	}
 
@@ -330,21 +330,21 @@ await h.dispose();
 		switch a["opencode.call.id"] {
 		case "a1":
 			foundMain = true
-			if a[semconv.TermaContextWindowKey] != "200000" || a[semconv.TermaCompactionThresholdKey] != "160000" {
+			if a[semconv.TermaContextWindowSizeKey] != "200000" || a[semconv.TermaCompactionThresholdKey] != "160000" {
 				t.Errorf("live a1 context window = %v", a)
 			}
 			if a[semconv.TermaAgentIDKey] != "ses_live" || a[semconv.TermaAgentParentIDKey] != "ses_parent" || a[semconv.TermaAgentIsSubagentKey] != true || a[semconv.TermaAgentTypeKey] != "explore" || a[semconv.GenAIAgentNameKey] != "explore" {
 				t.Errorf("live a1 identity = %v", a)
 			}
-			if a[semconv.TermaCallCategoryKey] != semconv.TermaCallCategoryConversation {
-				t.Errorf("live a1 call category = %v", a)
+			if a[semconv.TermaModelCallCategoryKey] != nil {
+				t.Errorf("live a1 model_call.category = %v, want omitted", a[semconv.TermaModelCallCategoryKey])
 			}
 			if a[semconv.TermaContextBreakdownMessagesBytesKey] == nil || a[semconv.TermaContextBreakdownFilesBytesKey] == nil || a[semconv.TermaContextBreakdownSystemBytesKey] == nil || a[semconv.TermaContextBreakdownToolsBytesKey] == nil || a[semconv.TermaContextBreakdownSummaryBytesKey] == nil {
 				t.Errorf("live a1 byte counters missing: %v", a)
 			}
 		case "ac1":
 			foundComp = true
-			if a[semconv.TermaCallCategoryKey] != semconv.TermaCallCategoryAuxiliary || a["opencode.compaction.reason"] != "auto" {
+			if a[semconv.TermaModelCallCategoryKey] != "auxiliary" || a["opencode.compaction.reason"] != "auto" {
 				t.Errorf("live compaction span = %v", a)
 			}
 			if a[semconv.TermaContextBreakdownMessagesBytesKey] != nil {
@@ -352,7 +352,7 @@ await h.dispose();
 			}
 		case "title:t1":
 			foundTitle = true
-			if a[semconv.TermaCallCategoryKey] != semconv.TermaCallCategoryAuxiliary {
+			if a[semconv.TermaModelCallCategoryKey] != "auxiliary" {
 				t.Errorf("live title span missing auxiliary category: %v", a)
 			}
 		}

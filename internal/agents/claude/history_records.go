@@ -196,7 +196,7 @@ func (p *claudeHistoryParser) makeAPIRequestRecord(c *claudePendingCall, snap co
 	if c.querySource != "" {
 		attrs = append(attrs, strKV("query_source", c.querySource))
 	}
-	attrs = append(attrs, strKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(isAux)))
+	attrs = contexttelemetry.AppendCallCategoryOTLP(attrs, isAux)
 	if !isAux {
 		attrs = snap.AppendOTLP(attrs)
 	}
@@ -244,7 +244,7 @@ func (p *claudeHistoryParser) makeAssistantResponseRecord(c *claudePendingCall, 
 		attrs = append(attrs, strKV("model", c.model))
 	}
 	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, contexttelemetry.ClaudeContextWindow(c.model), c.compactionThreshold)
-	attrs = append(attrs, strKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(isAux)))
+	attrs = contexttelemetry.AppendCallCategoryOTLP(attrs, isAux)
 	if !isAux {
 		attrs = snap.AppendOTLP(attrs)
 	}

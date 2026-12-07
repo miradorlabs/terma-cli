@@ -38,6 +38,7 @@ type codexHistoryParser struct {
 	contextWindow       int64
 	compactionThreshold int64
 	compactedInTurn     bool
+	pendingCompaction   *codexPendingCompaction
 	bytes               contexttelemetry.ByteTracker
 
 	cwd             string
@@ -195,6 +196,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		}
 	case "task_started", "turn_started":
 		if pl.TurnID != p.turnID {
+			if err := p.flushPendingCompaction(); err != nil {
+				return err
+			}
 			p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
 			if len(p.emittedCalls) > 256 {
 				clear(p.emittedCalls)
@@ -211,6 +215,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			p.traceBytes, _ = hex.DecodeString(pl.TraceID)
 		}
 	case "task_complete", "turn_complete", "turn_aborted":
+		if err := p.flushPendingCompaction(); err != nil {
+			return err
+		}
 		p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
 		clear(p.pendingCalls)
 	case "user_message":
@@ -218,10 +225,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			return p.emitUserPrompt(pl.Message, ts)
 		}
 	case "context_compacted":
-		if !p.compactedInTurn {
-			trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(pl.Trigger, pl.Reason), pl.Auto)
-			return p.emitCompaction("", trigger, cmp.Or(pl.PreTokens, pl.TokensBefore), cmp.Or(pl.PostTokens, pl.TokensAfter), 0, 0, ts)
-		}
+		trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(pl.Trigger, pl.Reason), pl.Auto)
+		p.recordCompaction("", trigger, cmp.Or(pl.PreTokens, pl.TokensBefore), cmp.Or(pl.PostTokens, pl.TokensAfter), 0, 0, ts)
+		return nil
 	case "token_count":
 		if pl.Info != nil {
 			p.updateContextWindow(pl.Info.ModelContextWindow, pl.Info.AutoCompactLimit)
@@ -247,7 +253,8 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				durMs = 0
 			}
 			trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(pl.Item.Trigger, pl.Trigger, pl.Reason), pl.Auto)
-			return p.emitCompaction(pl.Item.ID, trigger, cmp.Or(pl.Item.PreTokens, pl.PreTokens), cmp.Or(pl.Item.PostTokens, pl.PostTokens), durMs, 0, ts)
+			p.recordCompaction(pl.Item.ID, trigger, cmp.Or(pl.Item.PreTokens, pl.PreTokens), cmp.Or(pl.Item.PostTokens, pl.PostTokens), durMs, 0, ts)
+			return nil
 		case "UserMessage":
 			var b strings.Builder
 			for _, c := range pl.Item.Content {

@@ -103,30 +103,30 @@ func TestClaudeHistoryContextWindowCompactionSkillsBytesAndIsolation(t *testing.
 		byReq[kvStr(lr.Attributes, "request_id")] = lr
 	}
 	r1 := byReq["req_1"]
-	if kvInt(r1.Attributes, semconv.TermaContextWindowKey) != 1_000_000 {
-		t.Errorf("req_1 context_window = %d, want 1000000", kvInt(r1.Attributes, semconv.TermaContextWindowKey))
+	if kvInt(r1.Attributes, semconv.TermaContextWindowSizeKey) != 1_000_000 {
+		t.Errorf("req_1 context_window = %d, want 1000000", kvInt(r1.Attributes, semconv.TermaContextWindowSizeKey))
 	}
 	if kvInt(r1.Attributes, semconv.TermaCompactionThresholdKey) != 800_000 {
 		t.Errorf("req_1 compaction_threshold = %d, want 800000", kvInt(r1.Attributes, semconv.TermaCompactionThresholdKey))
 	}
-	if kvStr(r1.Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryConversation {
-		t.Errorf("req_1 call.category = %q, want conversation", kvStr(r1.Attributes, semconv.TermaCallCategoryKey))
+	if kvStr(r1.Attributes, semconv.TermaModelCallCategoryKey) != "" {
+		t.Errorf("req_1 model_call.category = %q, want omitted", kvStr(r1.Attributes, semconv.TermaModelCallCategoryKey))
 	}
 	if kvInt(r1.Attributes, semconv.TermaContextBreakdownSystemBytesKey) <= 0 || kvInt(r1.Attributes, semconv.TermaContextBreakdownMessagesBytesKey) <= 0 {
 		t.Errorf("req_1 missing system/messages byte counters")
 	}
 
 	rAux := byReq["req_aux"]
-	if kvStr(rAux.Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryAuxiliary {
-		t.Errorf("req_aux category = %q, want auxiliary", kvStr(rAux.Attributes, semconv.TermaCallCategoryKey))
+	if kvStr(rAux.Attributes, semconv.TermaModelCallCategoryKey) != "auxiliary" {
+		t.Errorf("req_aux category = %q, want auxiliary", kvStr(rAux.Attributes, semconv.TermaModelCallCategoryKey))
 	}
 	if kvInt(rAux.Attributes, semconv.TermaContextBreakdownMessagesBytesKey) != -1 {
 		t.Errorf("auxiliary call should not attach main byte counters")
 	}
 
 	r2 := byReq["req_2"]
-	if kvInt(r2.Attributes, semconv.TermaContextWindowKey) != -1 {
-		t.Errorf("req_2 context_window = %d, want omitted (-1) for bare model name", kvInt(r2.Attributes, semconv.TermaContextWindowKey))
+	if kvInt(r2.Attributes, semconv.TermaContextWindowSizeKey) != -1 {
+		t.Errorf("req_2 context_window = %d, want omitted (-1) for bare model name", kvInt(r2.Attributes, semconv.TermaContextWindowSizeKey))
 	}
 	if kvInt(r2.Attributes, semconv.TermaContextBreakdownSummaryBytesKey) != int64(len("COMPACT_SUMMARY_BODY")) {
 		t.Errorf("req_2 summary_bytes = %d, want %d", kvInt(r2.Attributes, semconv.TermaContextBreakdownSummaryBytesKey), len("COMPACT_SUMMARY_BODY"))
@@ -163,7 +163,7 @@ func TestClaudeHistoryContextWindowCompactionSkillsBytesAndIsolation(t *testing.
 	if kvStr(compRec.Attributes, semconv.TermaCompactionTriggerKey) != semconv.TermaCompactionTriggerAuto ||
 		kvInt(compRec.Attributes, semconv.TermaCompactionPreTokensKey) != 180000 ||
 		kvInt(compRec.Attributes, semconv.TermaCompactionPostTokensKey) != 12000 ||
-		kvInt(compRec.Attributes, semconv.TermaContextWindowKey) != 1_000_000 ||
+		kvInt(compRec.Attributes, semconv.TermaContextWindowSizeKey) != 1_000_000 ||
 		kvStr(compRec.Attributes, semconv.TermaCompactionItemIDKey) == "" {
 		t.Errorf("unexpected compaction attrs")
 	}
@@ -190,7 +190,7 @@ func TestClaudeLiveStatuslineObservationAndSkillHook(t *testing.T) {
 	if obs == nil {
 		t.Fatalf("expected terma.session.observation, got %+v", evs)
 	}
-	if obs.Attrs[semconv.TermaContextWindowKey] != float64(1_000_000) ||
+	if obs.Attrs[semconv.TermaContextWindowSizeKey] != float64(1_000_000) ||
 		obs.Attrs[semconv.TermaCompactionThresholdKey] != float64(800_000) ||
 		obs.Attrs[semconv.TermaContextTokensKey] != float64(425_000) ||
 		obs.Attrs[semconv.TermaContextUsedPercentKey] != float64(42.5) {
@@ -238,11 +238,11 @@ func TestClaudeLiveStatuslineObservationAndSkillHook(t *testing.T) {
 		}
 		if ev.Name == semconv.TermaModelCallResponseEvent && ev.Attrs[semconv.TermaModelCallIDKey] == "req_sub_2" {
 			foundSubResp = true
-			if ev.Attrs[semconv.TermaCallCategoryKey] != semconv.TermaCallCategoryConversation {
-				t.Errorf("live subagent call category = %v, want conversation", ev.Attrs[semconv.TermaCallCategoryKey])
+			if got, ok := ev.Attrs[semconv.TermaModelCallCategoryKey]; ok {
+				t.Errorf("live subagent model_call.category = %v, want omitted", got)
 			}
-			if ev.Attrs[semconv.TermaContextWindowKey] != float64(1_000_000) {
-				t.Errorf("live subagent context window = %v, want 1000000", ev.Attrs[semconv.TermaContextWindowKey])
+			if ev.Attrs[semconv.TermaContextWindowSizeKey] != float64(1_000_000) {
+				t.Errorf("live subagent context window = %v, want 1000000", ev.Attrs[semconv.TermaContextWindowSizeKey])
 			}
 			filesBytes, _ := ev.Attrs[semconv.TermaContextBreakdownFilesBytesKey].(float64)
 			if filesBytes <= 0 {
@@ -271,7 +271,7 @@ func TestClaudeLiveMetaCompactionAndModelSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	var st callResponseState
-	out, err := scanClaudeTranscript(txPath, &st, false)
+	out, err := scanClaudeTranscript(txPath, "", &st, false)
 	if err != nil {
 		t.Fatalf("scanClaudeTranscript: %v", err)
 	}
@@ -365,5 +365,120 @@ func TestClaudeForkSkipsCopiedMetaSkillsAndCompactions(t *testing.T) {
 	}
 	if strings.Join(compactions, ",") != "cb-native" {
 		t.Errorf("fork compactions = %v, want [cb-native]", compactions)
+	}
+}
+
+func TestClaudeRealSlashCommandSkillHistoryAndLive(t *testing.T) {
+	const sid = "33333333-3333-4333-8333-333333333333"
+	lines := []string{
+		`{"type":"user","uuid":"u1","sessionId":"` + sid + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:00Z","message":{"role":"user","content":"<command-message>my-skill</command-message>\n<command-name>/my-skill</command-name>\n<command-args>args</command-args>"}}`,
+		`{"type":"user","uuid":"u2","sessionId":"` + sid + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:01Z","isMeta":true,"message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: /home/u/.claude/skills/my-skill\n\n# My Skill"}]}}`,
+		`{"type":"assistant","uuid":"a1","sessionId":"` + sid + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:02Z","requestId":"req_1","message":{"id":"m1","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"tool_use","content":[{"type":"tool_use","id":"tu1","name":"Skill","input":{"skill":"tool-skill"}}],"usage":{"input_tokens":100,"output_tokens":20}}}`,
+		`{"type":"user","uuid":"u3","sessionId":"` + sid + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:03Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","content":"loaded"}]}}`,
+		`{"type":"user","uuid":"u4","sessionId":"` + sid + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:04Z","isMeta":true,"message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: /home/u/.claude/skills/tool-skill\n\n# Tool Skill"}]}}`,
+		`{"type":"user","uuid":"u5","sessionId":"` + sid + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:05Z","message":{"role":"user","content":"<command-message>compact</command-message>\n<command-name>/compact</command-name>"}}`,
+		`{"type":"user","uuid":"u6","sessionId":"` + sid + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:06Z","message":{"role":"user","content":"<command-message>login</command-message>\n<command-name>/login</command-name>"}}`,
+		`{"type":"assistant","uuid":"a2","sessionId":"` + sid + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:07Z","requestId":"req_2","message":{"id":"m2","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"done"}],"usage":{"input_tokens":120,"output_tokens":10}}}`,
+	}
+	txPath := filepath.Join(t.TempDir(), sid+".jsonl")
+	if err := os.WriteFile(txPath, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var histSkills []string
+	if err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{
+		SourceSystem: "claude", SessionID: sid, Path: txPath,
+	}, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		if seg.SupplementalLogs == nil {
+			return nil
+		}
+		for _, lr := range seg.SupplementalLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+			if lr.EventName == semconv.TermaSkillLoadedEvent {
+				histSkills = append(histSkills, kvStr(lr.Attributes, semconv.TermaSkillNameKey)+":"+kvStr(lr.Attributes, semconv.TermaSkillSourceKey))
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(histSkills, ",") != "my-skill:prompt,tool-skill:tool" {
+		t.Fatalf("history skills = %v, want [my-skill:prompt tool-skill:tool]", histSkills)
+	}
+
+	env := titleEnv(t)
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	captureClaudeCallResponses(env, r, sid, txPath)
+	var liveSkills []string
+	for _, ev := range hookruntest.Spooled(t, env.Spool) {
+		if ev.Name == semconv.TermaSkillLoadedEvent {
+			name, _ := ev.Attrs[semconv.TermaSkillNameKey].(string)
+			src, _ := ev.Attrs[semconv.TermaSkillSourceKey].(string)
+			liveSkills = append(liveSkills, name+":"+src)
+		}
+	}
+	if strings.Join(liveSkills, ",") != "my-skill:prompt,tool-skill:tool" {
+		t.Fatalf("live skills = %v, want [my-skill:prompt tool-skill:tool]", liveSkills)
+	}
+}
+
+func TestClaudeLiveStopForkSkipsCopiedCompactionsAndSkills(t *testing.T) {
+	const (
+		parentID = "11111111-1111-4111-8111-111111111111"
+		forkID   = "22222222-2222-4222-8222-222222222222"
+	)
+	copied := []string{
+		`{"type":"user","uuid":"u-c-meta","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:00Z","isMeta":true,"message":{"role":"user","content":"<command-name>copied-skill</command-name><skill-format>true</skill-format>"}}`,
+		`{"type":"user","uuid":"u-c-1","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:01Z","message":{"role":"user","content":"copied prompt"}}`,
+		`{"type":"assistant","uuid":"a-c-1","sessionId":"` + forkID + `","requestSessionId":"` + parentID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:02Z","requestId":"req_copied","message":{"id":"mc1","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"copied reply"}]}}`,
+		`{"type":"system","subtype":"compact_boundary","uuid":"cb-copied","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:03Z","compactMetadata":{"trigger":"auto","preTokens":150000,"postTokens":10000}}`,
+	}
+	native := []string{
+		`{"type":"user","uuid":"u-n-cmd","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:00Z","message":{"role":"user","content":"<command-message>native-skill</command-message>\n<command-name>/native-skill</command-name>"}}`,
+		`{"type":"user","uuid":"u-n-meta","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:01Z","isMeta":true,"message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: /home/u/.claude/skills/native-skill\n\n# Native"}]}}`,
+		`{"type":"assistant","uuid":"a-n-1","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:02Z","requestId":"req_native","message":{"id":"mn1","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"native reply"}]}}`,
+		`{"type":"system","subtype":"compact_boundary","uuid":"cb-native","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:03Z","compactMetadata":{"trigger":"manual","preTokens":90000,"postTokens":15000}}`,
+	}
+
+	dir := t.TempDir()
+	forkPath := filepath.Join(dir, "fork.jsonl")
+	all := append(append([]string{}, copied...), native...)
+	if err := os.WriteFile(forkPath, []byte(strings.Join(all, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := titleEnv(t)
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	captureClaudeCallResponses(env, r, forkID, forkPath)
+
+	var calls, skills, comps []string
+	for _, ev := range hookruntest.Spooled(t, env.Spool) {
+		switch ev.Name {
+		case semconv.TermaModelCallResponseEvent:
+			if id, _ := ev.Attrs[semconv.TermaModelCallIDKey].(string); id != "" {
+				calls = append(calls, id)
+			}
+		case semconv.TermaSkillLoadedEvent:
+			if sk, _ := ev.Attrs[semconv.TermaSkillNameKey].(string); sk != "" {
+				skills = append(skills, sk)
+			}
+		case semconv.TermaCompactionEvent:
+			if id, _ := ev.Attrs[semconv.TermaCompactionItemIDKey].(string); id != "" {
+				comps = append(comps, id)
+			}
+		}
+	}
+	if strings.Join(calls, ",") != "req_native" {
+		t.Errorf("live fork calls = %v, want [req_native]", calls)
+	}
+	if strings.Join(skills, ",") != "native-skill" {
+		t.Errorf("live fork skills = %v, want [native-skill]", skills)
+	}
+	if strings.Join(comps, ",") != "cb-native" {
+		t.Errorf("live fork compactions = %v, want [cb-native]", comps)
 	}
 }

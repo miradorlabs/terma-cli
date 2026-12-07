@@ -12,6 +12,7 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
+	"github.com/miradorlabs/terma-cli/internal/delivery"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -51,14 +52,14 @@ func TestPiHistoryContextTelemetry(t *testing.T) {
 	if a2 == nil {
 		t.Fatal("missing a2 chat span")
 	}
-	if got := hAttr(a2.Attributes, semconv.TermaContextWindowKey).GetIntValue(); got != 200000 {
+	if got := hAttr(a2.Attributes, semconv.TermaContextWindowSizeKey).GetIntValue(); got != 200000 {
 		t.Errorf("a2 context_window = %d, want 200000", got)
 	}
 	if got := hAttr(a2.Attributes, semconv.TermaCompactionThresholdKey).GetIntValue(); got != 160000 {
 		t.Errorf("a2 compaction_threshold = %d, want 160000", got)
 	}
-	if got := hAttr(a2.Attributes, semconv.TermaCallCategoryKey).GetStringValue(); got != semconv.TermaCallCategoryConversation {
-		t.Errorf("a2 call.category = %q, want conversation", got)
+	if got := hAttr(a2.Attributes, semconv.TermaModelCallCategoryKey); got != nil {
+		t.Errorf("a2 model_call.category = %q, want omitted", got.GetStringValue())
 	}
 	if got := hAttr(a2.Attributes, semconv.TermaContextBreakdownSystemBytesKey).GetIntValue(); got != int64(len("You are Pi.")) {
 		t.Errorf("a2 system_bytes = %d, want %d", got, len("You are Pi."))
@@ -77,7 +78,7 @@ func TestPiHistoryContextTelemetry(t *testing.T) {
 	if k1 == nil {
 		t.Fatal("missing compaction span k1")
 	}
-	if got := hAttr(k1.Attributes, semconv.TermaCallCategoryKey).GetStringValue(); got != semconv.TermaCallCategoryAuxiliary {
+	if got := hAttr(k1.Attributes, semconv.TermaModelCallCategoryKey).GetStringValue(); got != "auxiliary" {
 		t.Errorf("k1 category = %q, want auxiliary", got)
 	}
 	if got := hAttr(k1.Attributes, semconv.TermaCompactionTriggerKey).GetStringValue(); got != semconv.TermaCompactionTriggerAuto {
@@ -97,7 +98,7 @@ func TestPiHistoryContextTelemetry(t *testing.T) {
 	if w1 == nil {
 		t.Fatal("missing spend span w1")
 	}
-	if got := hAttr(w1.Attributes, semconv.TermaCallCategoryKey).GetStringValue(); got != semconv.TermaCallCategoryAuxiliary {
+	if got := hAttr(w1.Attributes, semconv.TermaModelCallCategoryKey).GetStringValue(); got != "auxiliary" {
 		t.Errorf("w1 category = %q, want auxiliary", got)
 	}
 	if hAttr(w1.Attributes, semconv.TermaContextBreakdownMessagesBytesKey) != nil {
@@ -165,8 +166,8 @@ func TestPiHistoryContextTelemetry(t *testing.T) {
 	}
 	wantSkills := map[string]string{
 		"deploy":  semconv.TermaSkillSourcePrompt,
-		"review":  semconv.TermaSkillSourcePrompt,
-		"audit":   semconv.TermaSkillSourcePrompt,
+		"review":  "",
+		"audit":   "",
 		"release": semconv.TermaSkillSourceTool,
 	}
 	for k, want := range wantSkills {
@@ -190,7 +191,7 @@ func TestPiHistoryOmitsUnknownContextWindow(t *testing.T) {
 	if chat == nil {
 		t.Fatal("missing chat span")
 	}
-	if hAttr(chat.Attributes, semconv.TermaContextWindowKey) != nil {
+	if hAttr(chat.Attributes, semconv.TermaContextWindowSizeKey) != nil {
 		t.Errorf("unknown context_window should be omitted")
 	}
 	if hAttr(chat.Attributes, semconv.TermaCompactionThresholdKey) != nil {
@@ -245,7 +246,7 @@ func TestPiReplayContextTelemetry(t *testing.T) {
 	if len(compSpans) != 1 {
 		t.Fatalf("compaction spans = %d, want 1", len(compSpans))
 	}
-	eq(t, "compaction span category", compSpans[0].Attrs.str(semconv.TermaCallCategoryKey), semconv.TermaCallCategoryAuxiliary)
+	eq(t, "compaction span category", compSpans[0].Attrs.str(semconv.TermaModelCallCategoryKey), "auxiliary")
 	if compSpans[0].Attrs.has(semconv.TermaContextBreakdownMessagesBytesKey) {
 		t.Errorf("compaction span should not carry main message bytes")
 	}
@@ -383,10 +384,12 @@ process.stdout.write(JSON.stringify(posts))
 	if len(calls) != 1 {
 		t.Fatalf("main calls = %d, want 1", len(calls))
 	}
-	eq(t, "context_window", intAttr(t, calls[0].Attrs, semconv.TermaContextWindowKey), 200000)
+	eq(t, "context_window", intAttr(t, calls[0].Attrs, semconv.TermaContextWindowSizeKey), 200000)
 	eq(t, "compaction_threshold", intAttr(t, calls[0].Attrs, semconv.TermaCompactionThresholdKey), 160000)
 	eq(t, "system_bytes", intAttr(t, calls[0].Attrs, semconv.TermaContextBreakdownSystemBytesKey), int64(len("System instructions for Pi.")))
-	eq(t, "call category", calls[0].Attrs.str(semconv.TermaCallCategoryKey), semconv.TermaCallCategoryConversation)
+	if calls[0].Attrs.has(semconv.TermaModelCallCategoryKey) {
+		t.Errorf("conversation call model_call.category = %q, want omitted", calls[0].Attrs.str(semconv.TermaModelCallCategoryKey))
+	}
 	eq(t, "agent id", calls[0].Attrs.str(semconv.TermaAgentIDKey), "child-sess")
 	eq(t, "agent parent", calls[0].Attrs.str(semconv.TermaAgentParentIDKey), "parent-sess")
 	eq(t, "agent type", calls[0].Attrs.str(semconv.TermaAgentTypeKey), "subagent")
@@ -422,7 +425,7 @@ process.stdout.write(JSON.stringify(posts))
 	eq(t, "compaction trigger", compRecs[0].Attrs.str(semconv.TermaCompactionTriggerKey), semconv.TermaCompactionTriggerManual)
 	eq(t, "compaction pre_tokens", intAttr(t, compRecs[0].Attrs, semconv.TermaCompactionPreTokensKey), 145000)
 	eq(t, "compaction post_tokens", intAttr(t, compRecs[0].Attrs, semconv.TermaCompactionPostTokensKey), 9500)
-	eq(t, "compaction window", intAttr(t, compRecs[0].Attrs, semconv.TermaContextWindowKey), 200000)
+	eq(t, "compaction window", intAttr(t, compRecs[0].Attrs, semconv.TermaContextWindowSizeKey), 200000)
 	if compRecs[0].Attrs.str(semconv.TermaCompactionItemIDKey) == "" {
 		t.Errorf("compaction missing %s", semconv.TermaCompactionItemIDKey)
 	}
@@ -431,7 +434,7 @@ process.stdout.write(JSON.stringify(posts))
 	if !ok {
 		t.Fatal("missing spend span sp1")
 	}
-	eq(t, "spend category", spend.Attrs.str(semconv.TermaCallCategoryKey), semconv.TermaCallCategoryAuxiliary)
+	eq(t, "spend category", spend.Attrs.str(semconv.TermaModelCallCategoryKey), "auxiliary")
 	if spend.Attrs.has(semconv.TermaContextBreakdownMessagesBytesKey) {
 		t.Errorf("spend span should not carry main message bytes")
 	}
@@ -481,6 +484,42 @@ for (const tc of vec.tool_skills) {
 	cmd := exec.CommandContext(ctx, node, runner, extPath, vectorsPath)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("pi contract vectors failed: %v\n%s", err, out)
+	}
+}
+
+func TestPiCustomMessageSkillPrivacyGating(t *testing.T) {
+	path := hWrite(t, t.TempDir(),
+		hHeader(""),
+		`{"type":"custom_message","id":"cm1","parentId":null,"timestamp":"2026-11-27T15:34:35.930Z","customType":"skill","details":{"name":"audit"},"content":"<skill><name>review</name></skill>"}`,
+	)
+	out, err := hRead(t, path, hSID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, r := range out.supp {
+		if r.EventName != semconv.TermaSkillLoadedEvent {
+			continue
+		}
+		name := hAttr(r.Attributes, semconv.TermaSkillNameKey).GetStringValue()
+		srcAttr := hAttr(r.Attributes, semconv.TermaSkillSourceKey)
+		if srcAttr != nil {
+			t.Errorf("custom_message skill %q has %s=%q, want omitted", name, semconv.TermaSkillSourceKey, srcAttr.GetStringValue())
+		}
+		src := srcAttr.GetStringValue()
+		if !delivery.StripSkillName(src, true, false) {
+			t.Errorf("custom_message skill %q must be stripped when prompts=true, toolContent=false", name)
+		}
+		if !delivery.StripSkillName(src, false, true) {
+			t.Errorf("custom_message skill %q must be stripped when prompts=false, toolContent=true", name)
+		}
+		if delivery.StripSkillName(src, true, true) {
+			t.Errorf("custom_message skill %q must be preserved when prompts=true, toolContent=true", name)
+		}
+		found[name] = true
+	}
+	if !found["audit"] || !found["review"] {
+		t.Fatalf("missing expected custom_message skills: %v", found)
 	}
 }
 

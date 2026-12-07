@@ -894,8 +894,8 @@ function call(s, c) {
     "gen_ai.agent.name": s.parentID && c.agent ? c.agent : undefined,
     "terma.agent.type": s.parentID ? (c.agent || "subagent") : undefined,
     "opencode.compaction.reason": c.compactionReason,
-    "terma.call.category": auxiliary ? "auxiliary" : "conversation",
-    "terma.context.window": positiveInt(c.contextWindow) || s.contextWindow || undefined,
+    "terma.model_call.category": auxiliary ? "auxiliary" : undefined,
+    "terma.context.window_size": positiveInt(c.contextWindow) || s.contextWindow || undefined,
     "terma.compaction.threshold": positiveInt(c.compactionThreshold) || s.compactionThreshold || undefined,
   }
   const used = c.error ? (v) => (num(v) > 0 ? v : undefined) : num
@@ -938,7 +938,7 @@ function call(s, c) {
       "terma.compaction.trigger": normalizeTrigger(c.compactionReason) || undefined,
       "terma.compaction.pre_tokens": positiveInt(c.preTokens) || undefined,
       "terma.compaction.post_tokens": positiveInt(c.postTokens) || undefined,
-      "terma.context.window": positiveInt(c.contextWindow) || s.contextWindow || undefined,
+      "terma.context.window_size": positiveInt(c.contextWindow) || s.contextWindow || undefined,
       "terma.compaction.threshold": positiveInt(c.compactionThreshold) || s.compactionThreshold || undefined,
       "gen_ai.request.model": c.model,
       "gen_ai.agent.name": s.parentID && c.agent ? c.agent : undefined,

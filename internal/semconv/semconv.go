@@ -95,8 +95,6 @@ const (
 	TermaApprovalPermissionModeKey = "terma.approval.permission_mode"
 	// TermaApprovalReasonKey is terma.approval.reason: The agent's description of what an approval request asks to do.
 	TermaApprovalReasonKey = "terma.approval.reason"
-	// TermaCallCategoryKey is terma.call.category: Whether a model call belongs to the main conversation or auxiliary housekeeping.
-	TermaCallCategoryKey = "terma.call.category"
 	// TermaCaptureGapKey is terma.capture.gap: Why an observation stream lost its ordering boundary.
 	TermaCaptureGapKey = "terma.capture.gap"
 	// TermaCaptureSurfaceKey is terma.capture.surface: The capture path the record came from.
@@ -149,8 +147,6 @@ const (
 	TermaContextTokensKey = "terma.context.tokens"
 	// TermaContextUsedPercentKey is terma.context.used_percent: How full the context was, from 0 to 100.
 	TermaContextUsedPercentKey = "terma.context.used_percent"
-	// TermaContextWindowKey is terma.context.window: The context window's size, in tokens.
-	TermaContextWindowKey = "terma.context.window"
 	// TermaContextWindowSizeKey is terma.context.window_size: The context window's size, in tokens.
 	TermaContextWindowSizeKey = "terma.context.window_size"
 	// TermaCreditsBalanceKey is terma.credits.balance: The account's credit balance, a decimal in the provider's own unit.
@@ -427,10 +423,6 @@ const (
 const (
 	// ErrorTypeOther is error.type _OTHER: A fallback error value to be used when the instrumentation doesn't define a custom value.
 	ErrorTypeOther = "_OTHER"
-	// TermaCallCategoryConversation is terma.call.category conversation: A model call made as part of the agent conversation.
-	TermaCallCategoryConversation = "conversation"
-	// TermaCallCategoryAuxiliary is terma.call.category auxiliary: A housekeeping model call outside the conversation, such as compaction, titling, or suggestions.
-	TermaCallCategoryAuxiliary = "auxiliary"
 	// TermaCaptureGapInvalidCheckpoint is terma.capture.gap invalid_checkpoint: The ordering checkpoint was unreadable, so a new stream began.
 	TermaCaptureGapInvalidCheckpoint = "invalid_checkpoint"
 	// TermaCaptureSurfaceDesktop is terma.capture.surface desktop: Records only terma reports for the agent, sent from every surface.

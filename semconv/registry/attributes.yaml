@@ -87,19 +87,6 @@ attributes:
           stability: development
     stability: development
     brief: What kind of model call the record is, absent for a call in the conversation.
-  - key: terma.call.category
-    type:
-      members:
-        - id: conversation
-          value: conversation
-          brief: A model call made as part of the agent conversation.
-          stability: development
-        - id: auxiliary
-          value: auxiliary
-          brief: A housekeeping model call outside the conversation, such as compaction, titling, or suggestions.
-          stability: development
-    stability: development
-    brief: Whether a model call belongs to the main conversation or auxiliary housekeeping.
   - key: terma.response.service_tier
     type: string
     stability: development
@@ -363,10 +350,6 @@ attributes:
     type: int
     stability: development
     brief: The tokens the context held.
-  - key: terma.context.window
-    type: int
-    stability: development
-    brief: The context window's size, in tokens.
   - key: terma.context.window_size
     type: int
     stability: development

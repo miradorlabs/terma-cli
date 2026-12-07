@@ -239,6 +239,9 @@ func (p *parser) prompt(name string, e envelope, id, run, text string) bool {
 		return false
 	}
 	p.c.stream(name).Bytes.MessagesBytes += int64(len(text))
+	if !p.rule.prompts {
+		return true
+	}
 	return p.emitPromptSkills(name, e, run, text)
 }
 
@@ -352,7 +355,6 @@ func (p *parser) auxiliary(name string, e envelope, run string, ev runEvent) boo
 	if _, ok := attrs[semconv.TermaModelCallIDKey]; !ok {
 		return true
 	}
-	attrs[semconv.TermaCallCategoryKey] = semconv.TermaCallCategoryAuxiliary
 	attrs[semconv.TermaModelCallCategoryKey] = semconv.TermaModelCallCategoryAuxiliary
 	attrs[semconv.GenAIProviderNameKey] = p.provider(name)
 	attrs[semconv.TermaOperationStatusKey] = "completed"

@@ -113,6 +113,9 @@ func (p *codexHistoryParser) emitUserPrompt(text string, ts time.Time) error {
 	if p.lastPromptText == text && p.lastPromptTurn == p.turnID {
 		return nil
 	}
+	if err := p.flushPendingCompaction(); err != nil {
+		return err
+	}
 	p.lastPromptText = text
 	p.lastPromptTurn = p.turnID
 	p.compactedInTurn = false
@@ -138,6 +141,9 @@ func (p *codexHistoryParser) emitUserPrompt(text string, ts time.Time) error {
 }
 
 func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) error {
+	if err := p.flushPendingCompaction(); err != nil {
+		return err
+	}
 	p.lastPromptText = ""
 	p.compactedInTurn = false
 	p.ensureSegment(ts)
@@ -158,7 +164,7 @@ func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) er
 		attrs = append(attrs, cStrKV("model_reasoning_effort", p.effort))
 	}
 	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, p.contextWindow, p.compactionThreshold)
-	attrs = append(attrs, cStrKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(p.isAuxiliary)))
+	attrs = contexttelemetry.AppendCallCategoryOTLP(attrs, p.isAuxiliary)
 	if !p.isAuxiliary {
 		attrs = p.bytes.Snapshot("").AppendOTLP(attrs)
 	}
@@ -248,7 +254,7 @@ func (p *codexHistoryParser) emitAssistantReply(msgID, text, phase string, ts ti
 	}
 	attrs = p.identity.AppendOTLP(attrs)
 	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, p.contextWindow, p.compactionThreshold)
-	attrs = append(attrs, cStrKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(p.isAuxiliary)))
+	attrs = contexttelemetry.AppendCallCategoryOTLP(attrs, p.isAuxiliary)
 	if !p.isAuxiliary {
 		attrs = p.bytes.Snapshot("").AppendOTLP(attrs)
 	}
@@ -290,6 +296,9 @@ func (p *codexHistoryParser) commonNativeAttrs(eventName string, ts time.Time) [
 }
 
 func (p *codexHistoryParser) flushSegment() error {
+	if err := p.flushPendingCompaction(); err != nil {
+		return err
+	}
 	return p.flushSegmentWithReset(true)
 }
 

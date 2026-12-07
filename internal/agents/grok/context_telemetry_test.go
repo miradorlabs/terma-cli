@@ -49,20 +49,20 @@ func TestGrokHistoryContextWindowCompactionSkillsBytesAndAuxiliary(t *testing.T)
 		t.Fatalf("api requests = %d, want 3", len(calls))
 	}
 
-	if calls[0].num(semconv.TermaContextWindowKey) != 256000 || calls[0].num(semconv.TermaCompactionThresholdKey) != 200000 {
+	if calls[0].num(semconv.TermaContextWindowSizeKey) != 256000 || calls[0].num(semconv.TermaCompactionThresholdKey) != 200000 {
 		t.Errorf("primary call context window = (%d, %d), want (256000, 200000)",
-			calls[0].num(semconv.TermaContextWindowKey), calls[0].num(semconv.TermaCompactionThresholdKey))
+			calls[0].num(semconv.TermaContextWindowSizeKey), calls[0].num(semconv.TermaCompactionThresholdKey))
 	}
-	if calls[0].str(semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryConversation {
-		t.Errorf("primary call category = %q, want conversation", calls[0].str(semconv.TermaCallCategoryKey))
+	if calls[0].has(semconv.TermaModelCallCategoryKey) {
+		t.Errorf("primary call model_call.category = %q, want omitted", calls[0].str(semconv.TermaModelCallCategoryKey))
 	}
 	if calls[0].num(semconv.TermaContextBreakdownMessagesBytesKey) <= 0 || calls[0].num(semconv.TermaContextBreakdownFilesBytesKey) <= 0 || calls[0].num(semconv.TermaContextBreakdownToolsBytesKey) <= 0 {
 		t.Errorf("primary call missing byte counters: msg=%d files=%d tools=%d",
 			calls[0].num(semconv.TermaContextBreakdownMessagesBytesKey), calls[0].num(semconv.TermaContextBreakdownFilesBytesKey), calls[0].num(semconv.TermaContextBreakdownToolsBytesKey))
 	}
 
-	if calls[1].str(semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryAuxiliary {
-		t.Errorf("secondary helper model call category = %q, want auxiliary", calls[1].str(semconv.TermaCallCategoryKey))
+	if calls[1].str(semconv.TermaModelCallCategoryKey) != "auxiliary" {
+		t.Errorf("secondary helper model call category = %q, want auxiliary", calls[1].str(semconv.TermaModelCallCategoryKey))
 	}
 	if calls[1].has(semconv.TermaContextBreakdownMessagesBytesKey) || calls[1].has(semconv.TermaContextBreakdownFilesBytesKey) {
 		t.Errorf("auxiliary helper call should not carry main byte counters: %v", calls[1].attrs)
@@ -86,7 +86,7 @@ func TestGrokHistoryContextWindowCompactionSkillsBytesAndAuxiliary(t *testing.T)
 	if comps[0].str(semconv.TermaCompactionTriggerKey) != "auto" ||
 		comps[0].num(semconv.TermaCompactionPreTokensKey) != 95000 ||
 		comps[0].num(semconv.TermaCompactionPostTokensKey) != 12000 ||
-		comps[0].num(semconv.TermaContextWindowKey) != 256000 ||
+		comps[0].num(semconv.TermaContextWindowSizeKey) != 256000 ||
 		comps[0].str(semconv.TermaCompactionItemIDKey) == "" {
 		t.Errorf("auto compaction = %v", comps[0].attrs)
 	}
@@ -130,7 +130,7 @@ func TestGrokHistoryOmitsUnknownContextWindowAndWithholdsRawText(t *testing.T) {
 	if len(calls) != 1 {
 		t.Fatalf("calls = %d, want 1", len(calls))
 	}
-	if calls[0].has(semconv.TermaContextWindowKey) || calls[0].has(semconv.TermaCompactionThresholdKey) {
+	if calls[0].has(semconv.TermaContextWindowSizeKey) || calls[0].has(semconv.TermaCompactionThresholdKey) {
 		t.Errorf("unknown context window emitted: %v", calls[0].attrs)
 	}
 	if calls[0].num(semconv.TermaContextBreakdownMessagesBytesKey) <= 0 {

@@ -318,7 +318,9 @@ func (e *encoder) call(c *ocCall) {
 		}
 	}
 	a.str("opencode.compaction.reason", c.compactionReason)
-	a.str(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(aux))
+	if aux {
+		a.str(semconv.TermaModelCallCategoryKey, semconv.TermaModelCallCategoryAuxiliary)
+	}
 	ocAppendContextWindowKVs(&a, max(c.contextWindow, e.contextWindow), max(c.compactionThreshold, e.compactionThreshold))
 	used := func(k string, v *float64) {
 		if v != nil && (c.err == nil || *v > 0) {

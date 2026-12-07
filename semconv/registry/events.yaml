@@ -529,7 +529,6 @@ events:
         note: The agent's word for how the turn ended, such as completed, aborted, error, ok or unknown.
       - ref: terma.loop.count
       - ref: terma.context.tokens
-      - ref: terma.context.window
       - ref: terma.context.window_size
       - ref: terma.context.used_percent
       - ref: terma.compaction.threshold
@@ -608,7 +607,7 @@ events:
       - ref: terma.compaction.trigger
       - ref: terma.compaction.pre_tokens
       - ref: terma.compaction.post_tokens
-      - ref: terma.context.window
+      - ref: terma.context.window_size
       - ref: terma.compaction.threshold
       - ref: terma.turn.id
       - ref: terma.step.index
@@ -699,9 +698,9 @@ events:
       - ref: terma.agent.path
       - ref: terma.agent.is_subagent
       - ref: gen_ai.agent.name
-      - ref: terma.context.window
+      - ref: terma.context.window_size
       - ref: terma.compaction.threshold
-      - ref: terma.call.category
+      - ref: terma.model_call.category
       - ref: terma.context.breakdown.system_bytes
       - ref: terma.context.breakdown.tools_bytes
       - ref: terma.context.breakdown.files_bytes
@@ -808,7 +807,7 @@ events:
           conditionally_required: When the agent recorded the count.
       - ref: terma.response.service_tier
       - ref: terma.response.inference_geo
-      - ref: terma.context.window
+      - ref: terma.context.window_size
       - ref: terma.compaction.threshold
       - ref: terma.context.breakdown.system_bytes
       - ref: terma.context.breakdown.tools_bytes
@@ -821,7 +820,6 @@ events:
       - ref: terma.agent.path
       - ref: terma.agent.is_subagent
       - ref: gen_ai.agent.name
-      - ref: terma.call.category
       - ref: terma.model_call.category
 
   - name: terma.model_call
@@ -865,12 +863,11 @@ events:
         note: Why the call stopped, when the agent recorded it.
       - ref: terma.operation.duration_ms
         note: How long the call took, when the agent recorded it.
-      - ref: terma.call.category
       - ref: terma.model_call.category
         note: Absent for a call in the conversation.
       - ref: terma.operation.status
         note: completed, error, or aborted for a call the developer interrupted.
-      - ref: terma.context.window
+      - ref: terma.context.window_size
       - ref: terma.compaction.threshold
       - ref: terma.context.breakdown.system_bytes
       - ref: terma.context.breakdown.tools_bytes

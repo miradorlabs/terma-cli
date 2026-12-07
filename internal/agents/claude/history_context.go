@@ -1,9 +1,11 @@
 package claude
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -91,6 +93,41 @@ type claudeContentBlock struct {
 	Content   json.RawMessage `json:"content"`
 }
 
+func (p *claudeHistoryParser) recordAPIRequestMeta(rec *claudeTranscriptLine, defaultAgentID string) {
+	if rec.ID == "" {
+		return
+	}
+	var params struct {
+		Model               string          `json:"model"`
+		System              json.RawMessage `json:"system"`
+		Tools               json.RawMessage `json:"tools"`
+		CompactionThreshold int64           `json:"compaction_threshold"`
+		OutputConfig        struct {
+			Effort string `json:"effort"`
+		} `json:"output_config"`
+	}
+	_ = json.Unmarshal(rec.Params, &params)
+	meta := claudeAPIRequestMeta{
+		QuerySource:         rec.QuerySource,
+		Effort:              params.OutputConfig.Effort,
+		Model:               params.Model,
+		SystemBytes:         int64(len(bytes.TrimSpace(params.System))),
+		ToolsBytes:          int64(len(bytes.TrimSpace(params.Tools))),
+		CompactionThreshold: params.CompactionThreshold,
+	}
+	if len(p.apiReqs) >= 512 {
+		clear(p.apiReqs)
+	}
+	p.apiReqs[rec.ID] = meta
+	if !contexttelemetry.IsAuxiliaryPurpose(rec.QuerySource) {
+		agentID := cmp.Or(rec.AgentID, defaultAgentID)
+		p.bytes.SetSystem(agentID, meta.SystemBytes)
+		if meta.ToolsBytes > 0 && p.bytes.Snapshot(agentID).ToolsBytes == 0 {
+			p.bytes.AddTools(agentID, meta.ToolsBytes)
+		}
+	}
+}
+
 func (p *claudeHistoryParser) loadSubagentMeta(subPath, agentID string) {
 	if agentID == "" || !strings.HasSuffix(subPath, ".jsonl") {
 		return
@@ -169,8 +206,28 @@ func (p *claudeHistoryParser) handleSystem(rec *claudeTranscriptLine, defaultAge
 	return p.holdOrAppendSupplemental(rec.Cwd, rec.GitBranch, agentID, lr, true)
 }
 
-func (p *claudeHistoryParser) emitPromptSkills(cwd, branch, sid, agentID, promptID, text string, ts time.Time, hold bool) error {
+func (p *claudeHistoryParser) handleMetaUser(rec *claudeTranscriptLine, sid, agentID string, rawContent json.RawMessage, ts time.Time) error {
+	text, n := extractClaudeTextBytes(rawContent)
+	p.bytes.AddMessages(agentID, n)
 	skills := contexttelemetry.ExtractPromptSkills(text)
+	if rec.IsMeta {
+		if baseDirSkill := contexttelemetry.ExtractBaseDirSkill(text); baseDirSkill != "" {
+			if cmd := p.pendingCmd[agentID]; cmd != "" {
+				delete(p.pendingCmd, agentID)
+				if !slices.Contains(skills, cmd) && !slices.Contains(skills, baseDirSkill) {
+					skills = append(skills, cmd)
+				}
+			}
+		}
+	}
+	return p.emitSkillNames(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, skills, ts, true)
+}
+
+func (p *claudeHistoryParser) emitPromptSkills(cwd, branch, sid, agentID, promptID, text string, ts time.Time, hold bool) error {
+	return p.emitSkillNames(cwd, branch, sid, agentID, promptID, contexttelemetry.ExtractPromptSkills(text), ts, hold)
+}
+
+func (p *claudeHistoryParser) emitSkillNames(cwd, branch, sid, agentID, promptID string, skills []string, ts time.Time, hold bool) error {
 	for _, skill := range skills {
 		lr := contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
 			TimeNano:       claudeTimeNano(ts),

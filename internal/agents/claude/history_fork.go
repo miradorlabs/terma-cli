@@ -5,6 +5,8 @@ import (
 	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 )
 
 type claudeHeldPrompt struct {
@@ -25,23 +27,35 @@ type claudeHeldSupp struct {
 	isCompaction bool
 }
 
-func (p *claudeHistoryParser) copiedFromOtherSession(rec *claudeTranscriptLine) bool {
-	return p.otherSession(rec.SessionID) || p.otherSession(rec.RequestSessionID) || p.forkedFromOtherSession(rec)
+func claudeCopiedFromOtherSession(sessionID, recSessionID, reqSessionID string, forkedFrom json.RawMessage) bool {
+	return claudeOtherSession(sessionID, recSessionID) || claudeOtherSession(sessionID, reqSessionID) || claudeForkedFromOtherSession(sessionID, forkedFrom)
 }
 
-func (p *claudeHistoryParser) forkedFromOtherSession(rec *claudeTranscriptLine) bool {
-	if len(rec.ForkedFrom) == 0 {
+func claudeForkedFromOtherSession(sessionID string, forkedFrom json.RawMessage) bool {
+	if len(forkedFrom) == 0 {
 		return false
 	}
 	var origin struct {
 		SessionID string `json:"sessionId"`
 	}
-	_ = json.Unmarshal(rec.ForkedFrom, &origin)
-	return p.otherSession(origin.SessionID)
+	_ = json.Unmarshal(forkedFrom, &origin)
+	return claudeOtherSession(sessionID, origin.SessionID)
+}
+
+func claudeOtherSession(sessionID, id string) bool {
+	return id != "" && sessionID != "" && id != sessionID
+}
+
+func (p *claudeHistoryParser) copiedFromOtherSession(rec *claudeTranscriptLine) bool {
+	return claudeCopiedFromOtherSession(p.sessionID, rec.SessionID, rec.RequestSessionID, rec.ForkedFrom)
+}
+
+func (p *claudeHistoryParser) forkedFromOtherSession(rec *claudeTranscriptLine) bool {
+	return claudeForkedFromOtherSession(p.sessionID, rec.ForkedFrom)
 }
 
 func (p *claudeHistoryParser) otherSession(id string) bool {
-	return id != "" && p.sessionID != "" && id != p.sessionID
+	return claudeOtherSession(p.sessionID, id)
 }
 
 func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
@@ -51,10 +65,23 @@ func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
 	p.held = nil
 	p.heldSupp = nil
 	p.promptID = ""
+	clear(p.pendingCmd)
 	p.unmarkedCopies = !p.forkedFromOtherSession(rec) && !p.otherSession(rec.SessionID)
 }
 
+func (p *claudeHistoryParser) recordPendingCommand(agentID, text string) {
+	if cmd := contexttelemetry.ExtractCommandName(text); cmd != "" {
+		if p.pendingCmd == nil {
+			p.pendingCmd = map[string]string{}
+		}
+		p.pendingCmd[agentID] = cmd
+		return
+	}
+	delete(p.pendingCmd, agentID)
+}
+
 func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, agentID, text string, ts time.Time) error {
+	p.recordPendingCommand(agentID, text)
 	if agentID != "" {
 		return nil
 	}

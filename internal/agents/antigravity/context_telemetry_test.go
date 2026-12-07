@@ -39,8 +39,8 @@ func TestAntigravityStatusLineContextWindowObservation(t *testing.T) {
 	if len(obs) != 1 {
 		t.Fatalf("expected 1 context observation, got %d", len(obs))
 	}
-	if got := obs[0].Attrs[semconv.TermaContextWindowKey]; got != float64(1048576) {
-		t.Fatalf("context.window = %v, want 1048576", got)
+	if got := obs[0].Attrs[semconv.TermaContextWindowSizeKey]; got != float64(1048576) {
+		t.Fatalf("context.window_size = %v, want 1048576", got)
 	}
 	if got := obs[0].Attrs[semconv.TermaContextTokensKey]; got != float64(8778) {
 		t.Fatalf("context.tokens = %v, want 8778", got)
@@ -102,7 +102,7 @@ func TestAntigravityHistoryContextTelemetry(t *testing.T) {
 		e := &events[i]
 		switch e.Name {
 		case semconv.TermaModelCallEvent:
-			if e.Attrs[semconv.TermaCallCategoryKey] == semconv.TermaCallCategoryAuxiliary {
+			if e.Attrs[semconv.TermaModelCallCategoryKey] == "auxiliary" {
 				auxCall = e
 			} else if mainBefore == nil {
 				mainBefore = e
@@ -123,14 +123,14 @@ func TestAntigravityHistoryContextTelemetry(t *testing.T) {
 	if mainBefore == nil || mainAfter == nil {
 		t.Fatalf("expected mainBefore and mainAfter model calls, got %v %v", mainBefore != nil, mainAfter != nil)
 	}
-	if got := mainBefore.Attrs[semconv.TermaContextWindowKey]; got != int64(1048576) {
+	if got := mainBefore.Attrs[semconv.TermaContextWindowSizeKey]; got != int64(1048576) {
 		t.Fatalf("mainBefore context_window = %v, want 1048576", got)
 	}
 	if got := mainBefore.Attrs[semconv.TermaCompactionThresholdKey]; got != int64(800000) {
 		t.Fatalf("mainBefore compaction_threshold = %v, want 800000", got)
 	}
-	if got := mainBefore.Attrs[semconv.TermaCallCategoryKey]; got != semconv.TermaCallCategoryConversation {
-		t.Fatalf("mainBefore call.category = %v, want conversation", got)
+	if got, ok := mainBefore.Attrs[semconv.TermaModelCallCategoryKey]; ok {
+		t.Fatalf("mainBefore model_call.category = %v, want omitted on conversation call", got)
 	}
 	if got := mainBefore.Attrs[semconv.TermaAgentIsSubagentKey]; got != true {
 		t.Fatalf("mainBefore is_subagent = %v, want true", got)
@@ -257,5 +257,143 @@ func TestAntigravityRefusedPathWithholdsSkill(t *testing.T) {
 	}
 	if !sawLiveToolCall {
 		t.Fatalf("expected live postToolUse to emit terma.tool.call")
+	}
+}
+
+func TestAntigravityMultiFolderWorkspaceWithholdsSkills(t *testing.T) {
+	t.Parallel()
+	root, stateDir, sp := hookruntest.Project(t)
+	excludedRepo := hookruntest.InitRepo(t)
+	hookruntest.WriteFile(t, root, filepath.Join(".agents", "skills", "collected-skill", "SKILL.md"), "ok\n")
+	inside := filepath.Join(root, ".agents", "skills", "collected-skill", "SKILL.md")
+	pol := hookruntest.Admitting(root)
+	pol.IncludePrompts = true
+	pol.IncludeToolContent = true
+
+	payloadBytes, err := json.Marshal(map[string]any{
+		"conversationId": "conv-multi-folder-tool",
+		"cwd":            root,
+		"workspacePaths": []string{root, excludedRepo},
+		"stepIdx":        2,
+		"toolCall": map[string]any{
+			"name": "view_file",
+			"args": map[string]any{"AbsolutePath": inside},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := hookrun.Env{
+		StateDir: stateDir,
+		Now:      time.Date(2026, 11, 20, 18, 0, 0, 0, time.UTC),
+		Cwd:      root,
+		Policy:   pol,
+		Stdin:    bytes.NewReader(payloadBytes),
+		Stdout:   &bytes.Buffer{},
+		Stderr:   &bytes.Buffer{},
+		Spool:    sp,
+	}
+	if err := postToolUse(context.Background(), env); err != nil {
+		t.Fatalf("postToolUse: %v", err)
+	}
+	var sawToolCall bool
+	for _, e := range hookruntest.Spooled(t, sp) {
+		if e.Name == semconv.TermaSkillLoadedEvent {
+			t.Fatalf("multi-folder postToolUse emitted terma.skill.loaded when sibling workspace excluded: %+v", e.Attrs)
+		}
+		if e.Name == semconv.TermaToolCallEvent {
+			sawToolCall = true
+			if _, ok := e.Attrs[semconv.TermaSkillNameKey]; ok {
+				t.Fatalf("multi-folder postToolUse tagged terma.skill.name when sibling workspace excluded: %+v", e.Attrs)
+			}
+		}
+	}
+	if !sawToolCall {
+		t.Fatalf("expected multi-folder postToolUse to emit terma.tool.call")
+	}
+
+	const convID = "conv-multi-folder-tx"
+	txDir := filepath.Join(t.TempDir(), "brain", convID, ".system_generated", "logs")
+	if err := os.MkdirAll(txDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	txPath := filepath.Join(txDir, antigravityTranscriptName)
+	userStep := `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-20T18:01:00Z","content":"<skill><name>prompt-skill</name></skill>\nRead skill"}`
+	if err := os.WriteFile(txPath, []byte(userStep+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	prePayload, err := json.Marshal(map[string]any{
+		"conversationId":  convID,
+		"cwd":             root,
+		"workspacePaths":  []string{root, excludedRepo},
+		"transcriptPath":  txPath,
+		"invocationNum":   0,
+		"initialNumSteps": 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	preEnv := hookrun.Env{
+		StateDir: stateDir,
+		Now:      time.Date(2026, 11, 20, 18, 0, 59, 0, time.UTC),
+		Cwd:      root,
+		Policy:   pol,
+		Stdin:    bytes.NewReader(prePayload),
+		Stdout:   &bytes.Buffer{},
+		Stderr:   &bytes.Buffer{},
+		Spool:    sp,
+	}
+	if err := preInvocation(context.Background(), preEnv); err != nil {
+		t.Fatalf("preInvocation: %v", err)
+	}
+	txLines := strings.Join([]string{
+		userStep,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-20T18:01:01Z","model":"gemini-3-pro","input_tokens":100,"output_tokens":20,"tool_calls":[{"name":"view_file","args":{"AbsolutePath":"` + hookruntest.InJSON(inside) + `"}}]}`,
+		`{"step_index":2,"type":"GENERIC","status":"DONE","created_at":"2026-11-20T18:01:02Z","content":"ok"}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(txPath, []byte(txLines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	respPayload, err := json.Marshal(map[string]any{
+		"conversationId":    convID,
+		"cwd":               root,
+		"workspacePaths":    []string{root, excludedRepo},
+		"transcriptPath":    txPath,
+		"executionNum":      0,
+		"fullyIdle":         true,
+		"terminationReason": "NO_TOOL_CALL",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env2 := hookrun.Env{
+		StateDir: stateDir,
+		Now:      time.Date(2026, 11, 20, 18, 1, 5, 0, time.UTC),
+		Cwd:      root,
+		Policy:   pol,
+		Stdin:    bytes.NewReader(respPayload),
+		Stdout:   &bytes.Buffer{},
+		Stderr:   &bytes.Buffer{},
+		Spool:    sp,
+	}
+	if err := stop(context.Background(), env2); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	var sawModelCall bool
+	for _, e := range hookruntest.Spooled(t, sp) {
+		if e.Name == semconv.TermaModelCallEvent && e.SessionID == convID {
+			sawModelCall = true
+		}
+		if e.Name == semconv.TermaSkillLoadedEvent {
+			t.Fatalf("multi-folder transcript emitted terma.skill.loaded when sibling workspace excluded: %+v", e.Attrs)
+		}
+		if e.Name == semconv.TermaToolCallEvent {
+			if _, ok := e.Attrs[semconv.TermaSkillNameKey]; ok {
+				t.Fatalf("multi-folder transcript tagged terma.skill.name when sibling workspace excluded: %+v", e.Attrs)
+			}
+		}
+	}
+	if !sawModelCall {
+		t.Fatalf("expected multi-folder stop hook to parse transcript and emit terma.model.call")
 	}
 }

@@ -47,7 +47,6 @@ func (p *parser) updateStreamLimits(name string, win, thresh int64) {
 
 func (p *parser) applyContext(name string, attrs map[string]any, includeBytes bool) {
 	p.agentIdentity(name).ApplyMap(attrs)
-	attrs[semconv.TermaCallCategoryKey] = semconv.TermaCallCategoryConversation
 	s := p.c.stream(name)
 	contexttelemetry.ApplyContextWindowMap(attrs, s.ContextWindow, s.CompactionThreshold)
 	if includeBytes {

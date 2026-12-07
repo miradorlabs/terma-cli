@@ -80,6 +80,14 @@ func (p *parser) updateNodeContext(n *piNode, e *piEntry) {
 }
 
 func (p *parser) emitPromptSkills(text, turnID string, ms float64, extra ...string) {
+	p.emitSkills(text, turnID, ms, semconv.TermaSkillSourcePrompt, extra...)
+}
+
+func (p *parser) emitCustomMessageSkills(text, turnID string, ms float64, extra ...string) {
+	p.emitSkills(text, turnID, ms, "", extra...)
+}
+
+func (p *parser) emitSkills(text, turnID string, ms float64, source string, extra ...string) {
 	if !p.supplements {
 		return
 	}
@@ -98,7 +106,8 @@ func (p *parser) emitPromptSkills(text, turnID string, ms float64, extra ...stri
 			MainAgent:      name,
 			EvidenceSource: "pi_history",
 			SkillName:      skill,
-			SkillSource:    semconv.TermaSkillSourcePrompt,
+			SkillSource:    source,
+			SkillTrigger:   semconv.TermaSkillTriggerUser,
 			TurnID:         turnID,
 			Historical:     true,
 		}))

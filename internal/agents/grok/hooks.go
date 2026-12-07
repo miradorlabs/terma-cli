@@ -21,7 +21,7 @@ var grokHooks = []struct {
 }{
 	{"SessionStart", "", eventSessionStart},
 	{"UserPromptSubmit", "", eventUserPromptSubmit},
-	{"PostToolUse", "search_replace|write|read_file|view_file|skill|read_skill|load_skill|spawn_subagent|get_command_or_subagent_output|kill_command_or_subagent", eventPostToolUse},
+	{"PostToolUse", "search_replace|write|spawn_subagent|get_command_or_subagent_output|kill_command_or_subagent", eventPostToolUse},
 	{"SubagentStart", "", eventSubagentStart},
 	{"Stop", "", eventStop},
 	{"SessionEnd", "", eventSessionEnd},

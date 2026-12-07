@@ -130,7 +130,7 @@ func (a AgentIdentity) ApplyMap(attrs map[string]any) {
 
 func AppendContextWindowOTLP(attrs []*commonpb.KeyValue, windowSize, compactionThreshold int64) []*commonpb.KeyValue {
 	if windowSize > 0 {
-		attrs = append(attrs, intKV(semconv.TermaContextWindowKey, windowSize))
+		attrs = append(attrs, intKV(semconv.TermaContextWindowSizeKey, windowSize))
 	}
 	if compactionThreshold > 0 {
 		attrs = append(attrs, intKV(semconv.TermaCompactionThresholdKey, compactionThreshold))
@@ -143,18 +143,24 @@ func ApplyContextWindowMap(attrs map[string]any, windowSize, compactionThreshold
 		return
 	}
 	if windowSize > 0 {
-		attrs[semconv.TermaContextWindowKey] = windowSize
+		attrs[semconv.TermaContextWindowSizeKey] = windowSize
 	}
 	if compactionThreshold > 0 {
 		attrs[semconv.TermaCompactionThresholdKey] = compactionThreshold
 	}
 }
 
-func CallCategory(isAux bool) string {
+func AppendCallCategoryOTLP(attrs []*commonpb.KeyValue, isAux bool) []*commonpb.KeyValue {
 	if isAux {
-		return semconv.TermaCallCategoryAuxiliary
+		return append(attrs, strKV(semconv.TermaModelCallCategoryKey, semconv.TermaModelCallCategoryAuxiliary))
 	}
-	return semconv.TermaCallCategoryConversation
+	return attrs
+}
+
+func ApplyCallCategoryMap(attrs map[string]any, isAux bool) {
+	if isAux && attrs != nil {
+		attrs[semconv.TermaModelCallCategoryKey] = semconv.TermaModelCallCategoryAuxiliary
+	}
 }
 
 func DeriveSkillTrigger(source string, isSubagent bool) string {

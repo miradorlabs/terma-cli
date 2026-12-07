@@ -200,7 +200,7 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 			e.provider, e.model = cmp.Or(e.provider, provider), cmp.Or(e.model, c.model)
 		}
 	}
-	attrs = append(attrs, kvStr(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(isAux)))
+	attrs = contexttelemetry.AppendCallCategoryOTLP(attrs, isAux)
 	if !isAux {
 		attrs = c.bytes.AppendOTLP(attrs)
 	}
@@ -229,11 +229,11 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 		}
 		if u.Cost != nil {
 			attrs = append(attrs, kvDouble("github.copilot.cost", *u.Cost))
-			e.cost = addF(e.cost, *u.Cost, sub || isAux)
+			e.cost = addF(e.cost, *u.Cost, sub)
 		}
 		if n := u.CopilotUsage.TotalNanoAiu; n != nil {
 			attrs = append(attrs, kvDouble("github.copilot.nano_aiu", *n))
-			e.nano = addF(e.nano, *n, sub || isAux)
+			e.nano = addF(e.nano, *n, sub)
 		}
 	} else if c.group != nil {
 		attrs = addStr(attrs, "gen_ai.response.model", c.model)

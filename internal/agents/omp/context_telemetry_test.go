@@ -95,7 +95,7 @@ func TestOmpContextTelemetryHistory(t *testing.T) {
 		attrs := ompKVMap(sp.Attributes)
 		op := attrs["gen_ai.operation.name"].GetStringValue()
 		switch {
-		case attrs[semconv.TermaCallCategoryKey].GetStringValue() == semconv.TermaCallCategoryAuxiliary:
+		case attrs[semconv.TermaModelCallCategoryKey].GetStringValue() == "auxiliary":
 			auxSpan = sp
 		case op == "chat" && attrs[semconv.TermaAgentIsSubagentKey].GetBoolValue():
 			subChat = sp
@@ -114,14 +114,14 @@ func TestOmpContextTelemetryHistory(t *testing.T) {
 		t.Fatalf("expected two main chat spans, got before=%v after=%v", mainBefore != nil, mainAfter != nil)
 	}
 	bAttrs := ompKVMap(mainBefore.Attributes)
-	if got := bAttrs[semconv.TermaContextWindowKey].GetIntValue(); got != 200000 {
+	if got := bAttrs[semconv.TermaContextWindowSizeKey].GetIntValue(); got != 200000 {
 		t.Fatalf("mainBefore context_window = %d, want 200000", got)
 	}
 	if got := bAttrs[semconv.TermaCompactionThresholdKey].GetIntValue(); got != 170000 {
 		t.Fatalf("mainBefore compaction_threshold = %d, want 170000", got)
 	}
-	if got := bAttrs[semconv.TermaCallCategoryKey].GetStringValue(); got != semconv.TermaCallCategoryConversation {
-		t.Fatalf("mainBefore call.category = %q, want conversation", got)
+	if _, ok := bAttrs[semconv.TermaModelCallCategoryKey]; ok {
+		t.Fatalf("mainBefore model_call.category = %q, want omitted", bAttrs[semconv.TermaModelCallCategoryKey].GetStringValue())
 	}
 	if got := bAttrs[semconv.TermaContextBreakdownSystemBytesKey].GetIntValue(); got != int64(len("You are OMP assistant.")) {
 		t.Fatalf("mainBefore system_bytes = %d, want %d", got, len("You are OMP assistant."))
@@ -226,7 +226,7 @@ func TestOmpContextWindowAbsentWhenUnknown(t *testing.T) {
 			for _, ss := range rs.GetScopeSpans() {
 				for _, sp := range ss.GetSpans() {
 					attrs := ompKVMap(sp.Attributes)
-					if _, ok := attrs[semconv.TermaContextWindowKey]; ok {
+					if _, ok := attrs[semconv.TermaContextWindowSizeKey]; ok {
 						t.Fatalf("unexpected context_window when unknown")
 					}
 					if _, ok := attrs[semconv.TermaCompactionThresholdKey]; ok {
@@ -268,8 +268,8 @@ func TestOmpLiveContextHooks(t *testing.T) {
 
 	spooled := hookruntest.Spooled(t, sp)
 	obs := hookruntest.Named(spooled, semconv.TermaSessionObservationEvent)
-	if len(obs) != 1 || obs[0].Attrs[semconv.TermaContextWindowKey] != float64(200000) || obs[0].Attrs[semconv.TermaCompactionThresholdKey] != float64(160000) {
-		t.Fatalf("observations = %+v, want context_window=200000 compaction_threshold=160000", obs)
+	if len(obs) != 1 || obs[0].Attrs[semconv.TermaContextWindowSizeKey] != float64(200000) || obs[0].Attrs[semconv.TermaCompactionThresholdKey] != float64(160000) {
+		t.Fatalf("observations = %+v, want context_window_size=200000 compaction_threshold=160000", obs)
 	}
 	if obs[0].SessionID != "omp-live-1" {
 		t.Fatalf("observation session.id = %q, want omp-live-1", obs[0].SessionID)

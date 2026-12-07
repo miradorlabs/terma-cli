@@ -316,12 +316,6 @@
                   }
                 },
                 {
-                  "key": "terma.call.category",
-                  "value": {
-                    "stringValue": "conversation"
-                  }
-                },
-                {
                   "key": "terma.context.breakdown.files_bytes",
                   "value": {
                     "intValue": "0"
@@ -2974,12 +2968,6 @@
                   }
                 },
                 {
-                  "key": "terma.call.category",
-                  "value": {
-                    "stringValue": "conversation"
-                  }
-                },
-                {
                   "key": "terma.evidence.source",
                   "value": {
                     "stringValue": "muse_session_log"
@@ -3049,12 +3037,6 @@
                   "key": "gen_ai.request.model",
                   "value": {
                     "stringValue": "muse-spark-1.3"
-                  }
-                },
-                {
-                  "key": "terma.call.category",
-                  "value": {
-                    "stringValue": "conversation"
                   }
                 },
                 {
@@ -3151,12 +3133,6 @@
                   "key": "gen_ai.usage.reasoning.output_tokens",
                   "value": {
                     "intValue": "22"
-                  }
-                },
-                {
-                  "key": "terma.call.category",
-                  "value": {
-                    "stringValue": "conversation"
                   }
                 },
                 {
@@ -3382,12 +3358,6 @@
                   }
                 },
                 {
-                  "key": "terma.call.category",
-                  "value": {
-                    "stringValue": "auxiliary"
-                  }
-                },
-                {
                   "key": "terma.evidence.source",
                   "value": {
                     "stringValue": "muse_session_log"
@@ -3475,12 +3445,6 @@
                   "key": "gen_ai.usage.reasoning.output_tokens",
                   "value": {
                     "intValue": "0"
-                  }
-                },
-                {
-                  "key": "terma.call.category",
-                  "value": {
-                    "stringValue": "auxiliary"
                   }
                 },
                 {
@@ -3769,12 +3733,6 @@
                   "key": "terma.agent.type",
                   "value": {
                     "stringValue": "workflow-subagent"
-                  }
-                },
-                {
-                  "key": "terma.call.category",
-                  "value": {
-                    "stringValue": "conversation"
                   }
                 },
                 {
