@@ -169,9 +169,10 @@ func TestAntigravityHistoryCallsThatNeverRanStayOut(t *testing.T) {
 		{"a batch cut short by a new prompt", []string{
 			callLine(1, edit("a.go"), edit("b.go"), edit("c.go"), edit("d.go")),
 			`{"step_index":2,"type":"USER_INPUT","created_at":"2026-11-20T16:00:02Z","content":"made-up"}`,
-			callLine(3, run),
-			toolStepLine(4, "GENERIC", "DONE", `,"content":"made-up"`),
-		}, map[string]string{"step-4": "run_command"}},
+			toolStepLine(3, "GENERIC", "DONE", `,"content":"made-up"`),
+			callLine(4, run),
+			toolStepLine(5, "GENERIC", "DONE", `,"content":"made-up"`),
+		}, map[string]string{"step-5": "run_command"}},
 		{"a system message after an edit that never ran", []string{
 			callLine(1, edit("a.go")),
 			toolStepLine(2, "SYSTEM_MESSAGE", "DONE", ""),
