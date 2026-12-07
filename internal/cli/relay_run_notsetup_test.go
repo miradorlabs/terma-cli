@@ -16,9 +16,9 @@ func TestRelayServiceNotSetUpExitsNonZeroAfterItsHold(t *testing.T) {
 		app := &App{stateDir: t.TempDir(), version: "0.4.0"}
 		var log bytes.Buffer
 		began := time.Now()
-		err := app.serviceNotSetUp(context.Background(), &log)
+		err := app.awaitSetUp(context.Background(), &log)
 		if code, _ := exitCodeOf(err); code != ExitNotSetUp {
-			t.Fatalf("serviceNotSetUp = %v; want exit %d", err, ExitNotSetUp)
+			t.Fatalf("awaitSetUp = %v; want exit %d", err, ExitNotSetUp)
 		}
 		if waited := time.Since(began); waited < notSetUpHold {
 			t.Fatalf("exited after %v; want it to hold %v so the service manager does not restart it in a loop", waited, notSetUpHold)
@@ -29,7 +29,7 @@ func TestRelayServiceNotSetUpExitsNonZeroAfterItsHold(t *testing.T) {
 	})
 }
 
-func TestRelayServiceNotSetUpRestartsOnceSetUp(t *testing.T) {
+func TestRelayServiceNotSetUpRunsOnceSetUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		app := &App{stateDir: t.TempDir(), version: "0.4.0"}
 		go func() {
@@ -37,9 +37,9 @@ func TestRelayServiceNotSetUpRestartsOnceSetUp(t *testing.T) {
 			_ = config.MarkStateReady(app.stateDir)
 		}()
 		began := time.Now()
-		err := app.serviceNotSetUp(context.Background(), &bytes.Buffer{})
-		if code, _ := exitCodeOf(err); code != ExitRestart {
-			t.Fatalf("serviceNotSetUp = %v; want exit %d once `terma setup` wrote the format marker", err, ExitRestart)
+		err := app.awaitSetUp(context.Background(), &bytes.Buffer{})
+		if err != nil {
+			t.Fatalf("awaitSetUp = %v; want the relay to go on running once `terma setup` wrote the format marker", err)
 		}
 		if waited := time.Since(began); waited > time.Minute+2*notSetUpPoll {
 			t.Fatalf("exited %v after setup; want within a poll", waited-time.Minute)
