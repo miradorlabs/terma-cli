@@ -133,6 +133,7 @@ func Inspect(spec Spec) agents.AgentTools {
 		ConfigStatus:         configStatus,
 		Skills:               skills,
 		MCPServers:           MergeMCP(mcpLists...),
+		SkillsInstallDir:     skillsTarget,
 	}
 }
 

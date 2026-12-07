@@ -15,9 +15,12 @@ import (
 )
 
 type cliToolsContract struct {
-	HelpSubcommands []string               `json:"helpSubcommands"`
-	HelpFlags       []string               `json:"helpFlags"`
-	Cases           []cliToolsContractCase `json:"cases"`
+	HelpSubcommands        []string               `json:"helpSubcommands"`
+	HelpFlags              []string               `json:"helpFlags"`
+	InstallHelpSubcommands []string               `json:"installHelpSubcommands"`
+	InstallSkillHelpFlags  []string               `json:"installSkillHelpFlags"`
+	Cases                  []cliToolsContractCase `json:"cases"`
+	InstallCases           []cliToolsContractCase `json:"installCases"`
 }
 
 type cliToolsContractCase struct {
@@ -125,7 +128,7 @@ func TestToolsContractFixtureDecodesAndRoundTrips(t *testing.T) {
 	}
 }
 
-func TestToolsHelpProbesMatchContractAndOmitWriteSubcommands(t *testing.T) {
+func TestToolsHelpProbesMatchContract(t *testing.T) {
 	contract := loadToolsContract(t)
 
 	toolsHelp, stderr, err := termaRun{}.exec(t, "tools", "--help")
@@ -137,9 +140,29 @@ func TestToolsHelpProbesMatchContractAndOmitWriteSubcommands(t *testing.T) {
 			t.Errorf("terma tools --help missing subcommand %q:\n%s", sub, toolsHelp)
 		}
 	}
-	for _, forbidden := range []string{"  install ", "  remove "} {
+	for _, forbidden := range []string{"  remove "} {
 		if strings.Contains(toolsHelp, forbidden) {
 			t.Errorf("terma tools --help unexpectedly exposes %q:\n%s", strings.TrimSpace(forbidden), toolsHelp)
+		}
+	}
+
+	installHelp, stderr, err := termaRun{}.exec(t, "tools", "install", "--help")
+	if err != nil {
+		t.Fatalf("terma tools install --help: %v\nstderr: %s", err, stderr)
+	}
+	for _, sub := range contract.InstallHelpSubcommands {
+		if !strings.Contains(installHelp, "  "+sub+" ") {
+			t.Errorf("terma tools install --help missing subcommand %q:\n%s", sub, installHelp)
+		}
+	}
+
+	installSkillHelp, stderr, err := termaRun{}.exec(t, "tools", "install", "skill", "--help")
+	if err != nil {
+		t.Fatalf("terma tools install skill --help: %v\nstderr: %s", err, stderr)
+	}
+	for _, flag := range contract.InstallSkillHelpFlags {
+		if !strings.Contains(installSkillHelp, flag) {
+			t.Errorf("terma tools install skill --help missing flag %q:\n%s", flag, installSkillHelp)
 		}
 	}
 

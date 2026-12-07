@@ -10,12 +10,32 @@
     "MCP entries emit name, transport (stdio, http, sse, or unknown), source, writable and managed only; env, headers, args and credentialed URLs are never emitted.",
     "Synthetic data only."
   ],
-  "helpSubcommands": ["list"],
-  "helpFlags": ["--json"],
+  "helpSubcommands": [
+    "install",
+    "list"
+  ],
+  "helpFlags": [
+    "--json"
+  ],
+  "installHelpSubcommands": [
+    "skill"
+  ],
+  "installSkillHelpFlags": [
+    "--agent",
+    "--force",
+    "--json",
+    "--skill",
+    "--source",
+    "--version-id"
+  ],
   "cases": [
     {
       "name": "populated_writable",
-      "args": ["tools", "list", "--json"],
+      "args": [
+        "tools",
+        "list",
+        "--json"
+      ],
       "exitCode": 0,
       "output": {
         "schema_version": 1,
@@ -233,7 +253,11 @@
     },
     {
       "name": "empty_machine",
-      "args": ["tools", "list", "--json"],
+      "args": [
+        "tools",
+        "list",
+        "--json"
+      ],
       "exitCode": 0,
       "output": {
         "schema_version": 1,
@@ -351,7 +375,11 @@
     },
     {
       "name": "read_only_agent",
-      "args": ["tools", "list", "--json"],
+      "args": [
+        "tools",
+        "list",
+        "--json"
+      ],
       "exitCode": 0,
       "output": {
         "schema_version": 1,
@@ -507,6 +535,48 @@
             "config_status": "missing",
             "skills": [],
             "mcp_servers": []
+          }
+        ]
+      }
+    }
+  ],
+  "installCases": [
+    {
+      "name": "install_skill_multi_agent",
+      "args": [
+        "tools",
+        "install",
+        "skill",
+        "--source",
+        "https://skills.sh/terma/claude-handoff",
+        "--skill",
+        "claude-handoff",
+        "--version-id",
+        "ver-handoff-1",
+        "--agent",
+        "claude",
+        "--agent",
+        "codex",
+        "--json"
+      ],
+      "exitCode": 0,
+      "output": {
+        "schema_version": 1,
+        "skill": "claude-handoff",
+        "source_url": "https://skills.sh/terma/claude-handoff/claude-handoff",
+        "skill_version_id": "ver-handoff-1",
+        "installed": [
+          {
+            "agent": "claude",
+            "path": "~/.claude/skills/claude-handoff",
+            "managed": true,
+            "skill_version_id": "ver-handoff-1"
+          },
+          {
+            "agent": "codex",
+            "path": "~/.codex/skills/claude-handoff",
+            "managed": true,
+            "skill_version_id": "ver-handoff-1"
           }
         ]
       }

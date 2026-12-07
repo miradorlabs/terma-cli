@@ -24,6 +24,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
+	"github.com/miradorlabs/terma-cli/internal/skillinstall"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 	"github.com/miradorlabs/terma-cli/internal/ui/prompt"
 	"github.com/miradorlabs/terma-cli/internal/ui/spinner"
@@ -235,6 +236,7 @@ type App struct {
 	beforeHoldingsClient func()
 	beforeChunkToken     func()
 	keychainHintDelay    time.Duration
+	skillInstaller       *skillinstall.Installer
 	dirErr               error
 }
 
@@ -256,6 +258,13 @@ func (app *App) startSpinner(w io.Writer) progressSpinner {
 		return app.newSpinner(w)
 	}
 	return spinner.New(w)
+}
+
+func (app *App) skillsInstaller() *skillinstall.Installer {
+	if app.skillInstaller != nil {
+		return app.skillInstaller
+	}
+	return &skillinstall.Installer{}
 }
 
 func (app *App) updateClient() *selfupdate.Client {

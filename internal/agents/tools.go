@@ -2,7 +2,12 @@ package agents
 
 import (
 	"cmp"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 )
 
 const (
@@ -30,6 +35,69 @@ const (
 	ConfigStatusTooLarge   = "too_large"
 )
 
+const (
+	ManagedSkillMetadataFile     = ".terma-managed.json"
+	ManagedSkillTempPrefix       = ".terma-skill-"
+	ManagedSkillMetadataVersion  = 1
+	ManagedSkillMetadataMaxBytes = 64 * 1024
+)
+
+type ManagedSkillMetadata struct {
+	SchemaVersion  int    `json:"schema_version"`
+	SourceURL      string `json:"source_url"`
+	SkillName      string `json:"skill_name"`
+	SkillVersionID string `json:"skill_version_id"`
+	InstalledAt    string `json:"installed_at"`
+	CommitSHA      string `json:"commit_sha,omitempty"`
+	ContentSHA256  string `json:"content_sha256,omitempty"`
+}
+
+func ValidateManagedSkillMetadata(meta ManagedSkillMetadata, expectedSkillName string) bool {
+	if meta.SchemaVersion != ManagedSkillMetadataVersion {
+		return false
+	}
+	if expectedSkillName != "" && !strings.EqualFold(strings.TrimSpace(meta.SkillName), expectedSkillName) {
+		return false
+	}
+	return true
+}
+
+func ParseManagedSkillMetadata(data []byte, expectedSkillName string) (ManagedSkillMetadata, bool) {
+	if len(data) > ManagedSkillMetadataMaxBytes {
+		return ManagedSkillMetadata{}, false
+	}
+	var meta ManagedSkillMetadata
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return ManagedSkillMetadata{}, false
+	}
+	if !ValidateManagedSkillMetadata(meta, expectedSkillName) {
+		return ManagedSkillMetadata{}, false
+	}
+	return meta, true
+}
+
+func ReadManagedSkillMetadata(dir, expectedSkillName string) (ManagedSkillMetadata, bool) {
+	metaPath := filepath.Join(dir, ManagedSkillMetadataFile)
+	info, err := os.Lstat(metaPath)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > ManagedSkillMetadataMaxBytes {
+		return ManagedSkillMetadata{}, false
+	}
+	f, err := os.Open(metaPath)
+	if err != nil {
+		return ManagedSkillMetadata{}, false
+	}
+	defer func() { _ = f.Close() }()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() || !os.SameFile(info, fi) || fi.Size() > ManagedSkillMetadataMaxBytes {
+		return ManagedSkillMetadata{}, false
+	}
+	data, err := io.ReadAll(io.LimitReader(f, ManagedSkillMetadataMaxBytes+1))
+	if err != nil || len(data) > ManagedSkillMetadataMaxBytes {
+		return ManagedSkillMetadata{}, false
+	}
+	return ParseManagedSkillMetadata(data, expectedSkillName)
+}
+
 type Skill struct {
 	Name           string `json:"name"`
 	Path           string `json:"path"`
@@ -56,6 +124,7 @@ type AgentTools struct {
 	ConfigStatus         string      `json:"config_status"`
 	Skills               []Skill     `json:"skills"`
 	MCPServers           []MCPServer `json:"mcp_servers"`
+	SkillsInstallDir     string      `json:"-"`
 }
 
 type ToolsInspector interface {
