@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -161,5 +162,50 @@ func TestAntigravityHistoryJudgesEachPathOnce(t *testing.T) {
 	}
 	if results := byToolCallID(records, semconv.TermaToolResultEvent); len(results) != 5 {
 		t.Errorf("results = %d, want 5", len(results))
+	}
+}
+
+func TestAntigravityHistoryJudgesRelativePathsInEveryRecordedCwd(t *testing.T) {
+	g, root, opts := collectedRig(t)
+	hookruntest.WriteFile(t, root, "x.txt", "made-up\n")
+	hookruntest.WriteFile(t, root, "sub/other.txt", "made-up\n")
+	cases := []refusalCase{
+		{"a relative read", readCall("x.txt"), nil},
+		{"an absolute read", readCall(filepath.Join(root, "x.txt")), always(false)},
+	}
+	g.conversation(histA, refusalConversation(cases)...)
+	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
+	for _, tc := range []struct {
+		name    string
+		meta    string
+		refused bool
+	}{
+		{"no meta", "", false},
+		{"a meta cwd at the workspace", `{"cwd":"` + hookruntest.InJSON(root) + `"}`, false},
+		{"a meta cwd in a subfolder without the file", `{"cwd":"` + hookruntest.InJSON(filepath.Join(root, "sub")) + `"}`, true},
+		{"an unreadable meta", `not json`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.meta == "" {
+				_ = os.Remove(filepath.Join(g.appData, "conversations", histA+".meta"))
+			} else {
+				writeMeta(t, g.appData, histA, tc.meta)
+			}
+			cases[0].refused = always(tc.refused)
+			records, count := g.read(histA, opts)
+			if _, estimate := g.read(histA, planOf(opts)); estimate != count {
+				t.Errorf("pass 1 counted %d, pass 2 sent %d", estimate, count)
+			}
+			calls := byToolCallID(records, semconv.TermaToolCallEvent)
+			results := byToolCallID(records, semconv.TermaToolResultEvent)
+			for i, c := range cases {
+				id := "step-" + strconv.Itoa(2*i+2)
+				_, args := calls[id].attr(semconv.GenAIToolCallArgumentsKey)
+				_, result := results[id]
+				if want := !c.refused(false); args != want || result != want {
+					t.Errorf("%s: arguments sent %v, result sent %v, want %v", c.name, args, result, want)
+				}
+			}
+		})
 	}
 }

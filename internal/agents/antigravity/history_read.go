@@ -47,13 +47,18 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		SourceSystem: Agent{}.Name(), SessionID: file.SessionID,
 		Cwd: place.cwd, FallbackRepoURL: place.repoURL, FallbackBranch: place.branch,
 	}
+	cwds := []string{place.cwd}
+	if cwd, hasMeta, ok := readAntigravityMetaCwd(appData, file.SessionID); hasMeta && (!ok || filepath.Clean(cwd) != filepath.Clean(place.cwd)) {
+		cwds = append(cwds, cwd)
+	}
+	refuses := antigravityHistoryRefuses(cwds, opts.AdmitPath)
 	var title func() (string, bool)
 	if placed {
 		title = func() (string, bool) { return antigravityHistoryTitle(appData, file.SessionID) }
 	}
 	if !opts.IncludeSupplemental {
 		count := 0
-		r := &antigravityReplay{id: file.SessionID, out: func(spool.Event) error { count++; return nil }, refuses: antigravityHistoryRefuses(place.cwd, opts.AdmitPath)}
+		r := &antigravityReplay{id: file.SessionID, out: func(spool.Event) error { count++; return nil }, refuses: refuses}
 		if err := replayAntigravity(ctx, file.Path, r, title); err != nil || count == 0 {
 			return err
 		}
@@ -65,7 +70,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	}
 	r := &antigravityReplay{
 		id: file.SessionID, start: antigravityParentLink(file.SessionID, summary, opts.ParentPresent),
-		refuses: antigravityHistoryRefuses(place.cwd, opts.AdmitPath),
+		refuses: refuses,
 	}
 	var batch []spool.Event
 	flush := func() error {
