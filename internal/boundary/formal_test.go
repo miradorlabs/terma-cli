@@ -3,8 +3,10 @@ package boundary
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -74,8 +76,14 @@ func TestFormalAreasRegistryMatchesTree(t *testing.T) {
 	if !slices.Equal(diskAreas, specAreas) {
 		t.Errorf("tests/formal/areas.json areas = %v, disk areas = %v", specAreas, diskAreas)
 	}
+	checkFormalRunnerAreas(t, filepath.Join(formalDir, "run.sh"), specAreas)
 
 	for _, p := range spec.PropertyChecks {
+		pkgDir := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(p.Package, "./")))
+		propTests, err := filepath.Glob(filepath.Join(pkgDir, "*_property_test.go"))
+		if err != nil || len(propTests) == 0 {
+			t.Errorf("tests/formal/areas.json property check (%s): no *_property_test.go in %s", p.Package, pkgDir)
+		}
 		for _, pat := range p.Files {
 			matches, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(pat)))
 			if err != nil || len(matches) == 0 {
@@ -85,10 +93,70 @@ func TestFormalAreasRegistryMatchesTree(t *testing.T) {
 	}
 }
 
+func TestFormalAffectedScript(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell script")
+	}
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not installed")
+	}
+	script := filepath.Join(repoRoot(t), "tests", "formal", "affected.sh")
+	cases := []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"internal/relay/cutoff.go"}, []string{"tla:relay-fencing"}},
+		{[]string{"internal/history/pacer.go"}, []string{"tla:history-upload", "tla:history-queue"}},
+		{[]string{"internal/routing/route.go"}, []string{"property:./internal/routing/"}},
+	}
+	for _, tc := range cases {
+		out, err := exec.Command(script, tc.args...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("affected.sh %v failed: %v\n%s", tc.args, err, out)
+		}
+		lines := strings.Fields(string(out))
+		for _, want := range tc.want {
+			if !slices.Contains(lines, want) {
+				t.Errorf("affected.sh %v = %v, missing %q", tc.args, lines, want)
+			}
+		}
+	}
+	if out, err := exec.Command(script, "--git", "nonexistent-revision-for-test").CombinedOutput(); err == nil {
+		t.Fatalf("affected.sh --git nonexistent-revision-for-test succeeded with output %q, want error", out)
+	}
+}
+
+var formalRunnerAreasRe = regexp.MustCompile(`(?m)^AREAS="([^"]+)"`)
+
+func checkFormalRunnerAreas(t *testing.T, runPath string, specAreas []string) {
+	t.Helper()
+	data, err := os.ReadFile(runPath)
+	if err != nil {
+		t.Errorf("read tests/formal/run.sh: %v", err)
+		return
+	}
+	m := formalRunnerAreasRe.FindStringSubmatch(string(data))
+	if m == nil {
+		t.Errorf("tests/formal/run.sh: missing AREAS assignment")
+		return
+	}
+	runnerAreas := strings.Fields(m[1])
+	slices.Sort(runnerAreas)
+	if !slices.Equal(runnerAreas, specAreas) {
+		t.Errorf("tests/formal/run.sh AREAS = %v, tests/formal/areas.json = %v", runnerAreas, specAreas)
+	}
+}
+
 type tlaSymbols struct {
 	constants map[string]bool
 	operators map[string]bool
 	strings   map[string]bool
+}
+
+type specRule struct {
+	pattern string
+	module  string
 }
 
 var (
@@ -96,54 +164,88 @@ var (
 	tlaIdent     = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 	tlaStringLit = regexp.MustCompile(`"([^"\\]+)"`)
 	tlaCfgAssign = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|<-)`)
+	specCaseRe   = regexp.MustCompile(`^\s*([A-Za-z0-9_*.-]+)\)\s*echo\s+([A-Za-z0-9_]+)\s*;;`)
 )
 
-func parseAreaTLASymbols(t *testing.T, areaDir, area string) tlaSymbols {
+func parseSpecRules(t *testing.T, areaDir, area string) []specRule {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(areaDir, "run.sh"))
+	if err != nil {
+		t.Errorf("tests/formal/%s/run.sh: %v", area, err)
+		return nil
+	}
+	inSpecOf := false
+	var rules []specRule
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "spec_of()") {
+			inSpecOf = true
+			continue
+		}
+		if !inSpecOf {
+			continue
+		}
+		if trimmed == "}" {
+			break
+		}
+		if m := specCaseRe.FindStringSubmatch(line); m != nil && m[1] != "*" {
+			rules = append(rules, specRule{pattern: m[1], module: m[2]})
+		}
+	}
+	if len(rules) == 0 {
+		t.Errorf("tests/formal/%s/run.sh: no spec_of() mappings found", area)
+	}
+	return rules
+}
+
+func resolveSpecModule(rules []specRule, cfg string) string {
+	for _, r := range rules {
+		if matched, err := filepath.Match(r.pattern, cfg); err == nil && matched {
+			return r.module
+		}
+	}
+	return ""
+}
+
+func parseTLAModuleSymbols(t *testing.T, path, area string) tlaSymbols {
 	t.Helper()
 	syms := tlaSymbols{
 		constants: map[string]bool{},
 		operators: map[string]bool{},
 		strings:   map[string]bool{},
 	}
-	matches, err := filepath.Glob(filepath.Join(areaDir, "*.tla"))
-	if err != nil || len(matches) == 0 {
-		t.Errorf("tests/formal/%s: no .tla files found", area)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Errorf("tests/formal/%s: read %s: %v", area, filepath.Base(path), err)
 		return syms
 	}
-	for _, p := range matches {
-		data, err := os.ReadFile(p)
-		if err != nil {
-			t.Errorf("tests/formal/%s: read %s: %v", area, filepath.Base(p), err)
+	inConstants := false
+	for _, rawLine := range strings.Split(string(data), "\n") {
+		line := stripTLALineComment(rawLine)
+		for _, sm := range tlaStringLit.FindAllStringSubmatch(line, -1) {
+			syms.strings[sm[1]] = true
+		}
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
 			continue
 		}
-		inConstants := false
-		for _, rawLine := range strings.Split(string(data), "\n") {
-			line := stripTLALineComment(rawLine)
-			for _, sm := range tlaStringLit.FindAllStringSubmatch(line, -1) {
-				syms.strings[sm[1]] = true
-			}
-			trimmed := strings.TrimSpace(line)
-			if trimmed == "" {
-				continue
-			}
-			if m := tlaOpDef.FindStringSubmatch(trimmed); m != nil {
-				syms.operators[m[1]] = true
-				inConstants = false
-				continue
-			}
-			if strings.HasPrefix(trimmed, "CONSTANTS") || strings.HasPrefix(trimmed, "CONSTANT") {
-				inConstants = true
-				rest := strings.TrimPrefix(strings.TrimPrefix(trimmed, "CONSTANTS"), "CONSTANT")
-				collectTLAConstants(rest, syms.constants)
-				continue
-			}
-			if isTLASectionStart(trimmed) {
-				inConstants = false
-				continue
-			}
-			if inConstants {
-				collectTLAConstants(trimmed, syms.constants)
-			}
+		if m := tlaOpDef.FindStringSubmatch(trimmed); m != nil {
+			syms.operators[m[1]] = true
+			inConstants = false
+			continue
+		}
+		if strings.HasPrefix(trimmed, "CONSTANTS") || strings.HasPrefix(trimmed, "CONSTANT") {
+			inConstants = true
+			rest := strings.TrimPrefix(strings.TrimPrefix(trimmed, "CONSTANTS"), "CONSTANT")
+			collectTLAConstants(rest, syms.constants)
+			continue
+		}
+		if isTLASectionStart(trimmed) {
+			inConstants = false
+			continue
+		}
+		if inConstants {
+			collectTLAConstants(trimmed, syms.constants)
 		}
 	}
 	return syms
@@ -176,7 +278,22 @@ func isTLASectionStart(trimmed string) bool {
 
 func checkFormalTSVConfigs(t *testing.T, areaDir, area string) {
 	t.Helper()
-	syms := parseAreaTLASymbols(t, areaDir, area)
+	rules := parseSpecRules(t, areaDir, area)
+	modCache := map[string]tlaSymbols{}
+	symsFor := func(cfg string) (tlaSymbols, string, bool) {
+		mod := resolveSpecModule(rules, cfg)
+		if mod == "" {
+			t.Errorf("tests/formal/%s: config %q does not match any spec_of() rule in run.sh", area, cfg)
+			return tlaSymbols{}, "", false
+		}
+		syms, ok := modCache[mod]
+		if !ok {
+			syms = parseTLAModuleSymbols(t, filepath.Join(areaDir, mod+".tla"), area)
+			modCache[mod] = syms
+		}
+		return syms, mod, true
+	}
+
 	expected := map[string]bool{}
 	passCount := 0
 	breakCount := 0
@@ -198,25 +315,29 @@ func checkFormalTSVConfigs(t *testing.T, areaDir, area string) {
 			if _, err := os.Stat(cfgPath); err != nil {
 				t.Errorf("tests/formal/%s/%s:%d references missing config configs/%s.cfg", area, tsv, i+1, cfg)
 			}
+			syms, mod, ok := symsFor(cfg)
+			if !ok {
+				continue
+			}
 			if tsv == "expect.tsv" {
 				expected[cfg+".cfg"] = true
 				if len(fields) >= 2 {
 					if fields[1] == "pass" {
 						passCount++
 					} else if inv, ok := strings.CutPrefix(fields[1], "fail:"); ok && inv != "Deadlock" && !syms.operators[inv] {
-						t.Errorf("tests/formal/%s/expect.tsv:%d names unknown TLA+ operator %q", area, i+1, inv)
+						t.Errorf("tests/formal/%s/expect.tsv:%d names unknown TLA+ operator %q (not in %s.tla)", area, i+1, inv, mod)
 					}
 				}
 				if len(fields) >= 3 && fields[2] != "" && !syms.operators[fields[2]] {
-					t.Errorf("tests/formal/%s/expect.tsv:%d names unknown temporal property %q", area, i+1, fields[2])
+					t.Errorf("tests/formal/%s/expect.tsv:%d names unknown temporal property %q (not in %s.tla)", area, i+1, fields[2], mod)
 				}
 			} else {
 				breakCount++
 				if len(fields) >= 2 && !syms.strings[fields[1]] {
-					t.Errorf("tests/formal/%s/breaks.tsv:%d break %q does not appear as a string literal in any .tla file", area, i+1, fields[1])
+					t.Errorf("tests/formal/%s/breaks.tsv:%d break %q does not appear as a string literal in %s.tla", area, i+1, fields[1], mod)
 				}
 				if len(fields) >= 3 && fields[2] != "NoDeadlock" && !syms.operators[fields[2]] {
-					t.Errorf("tests/formal/%s/breaks.tsv:%d check %q is not defined in any .tla file", area, i+1, fields[2])
+					t.Errorf("tests/formal/%s/breaks.tsv:%d check %q is not defined in %s.tla", area, i+1, fields[2], mod)
 				}
 			}
 		}
@@ -240,11 +361,14 @@ func checkFormalTSVConfigs(t *testing.T, areaDir, area string) {
 		if !expected[e.Name()] {
 			t.Errorf("tests/formal/%s/configs/%s is not listed in expect.tsv", area, e.Name())
 		}
-		checkFormalCfgFile(t, filepath.Join(areaDir, "configs", e.Name()), area, e.Name(), syms)
+		cfg := strings.TrimSuffix(e.Name(), ".cfg")
+		if syms, mod, ok := symsFor(cfg); ok {
+			checkFormalCfgFile(t, filepath.Join(areaDir, "configs", e.Name()), area, e.Name(), mod, syms)
+		}
 	}
 }
 
-func checkFormalCfgFile(t *testing.T, path, area, name string, syms tlaSymbols) {
+func checkFormalCfgFile(t *testing.T, path, area, name, mod string, syms tlaSymbols) {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -263,19 +387,19 @@ func checkFormalCfgFile(t *testing.T, path, area, name string, syms tlaSymbols) 
 		case "CONSTANTS", "CONSTANT":
 			section = "CONSTANTS"
 			if len(fields) > 1 {
-				checkCfgConstant(t, area, name, i+1, strings.TrimSpace(strings.TrimPrefix(trimmed, head)), syms)
+				checkCfgConstant(t, area, name, mod, i+1, strings.TrimSpace(strings.TrimPrefix(trimmed, head)), syms)
 			}
 			continue
 		case "INVARIANTS", "INVARIANT":
 			section = "CHECK"
 			if len(fields) > 1 {
-				checkCfgOp(t, area, name, i+1, fields[1], syms)
+				checkCfgOp(t, area, name, mod, i+1, fields[1], syms)
 			}
 			continue
 		case "PROPERTIES", "PROPERTY":
 			section = "CHECK"
 			if len(fields) > 1 {
-				checkCfgOp(t, area, name, i+1, fields[1], syms)
+				checkCfgOp(t, area, name, mod, i+1, fields[1], syms)
 			}
 			continue
 		case "SPECIFICATION", "INIT", "NEXT", "SYMMETRY", "CONSTRAINT", "ACTION_CONSTRAINT", "VIEW", "CHECK_DEADLOCK", "ALIAS":
@@ -284,23 +408,23 @@ func checkFormalCfgFile(t *testing.T, path, area, name string, syms tlaSymbols) 
 		}
 		switch section {
 		case "CONSTANTS":
-			checkCfgConstant(t, area, name, i+1, trimmed, syms)
+			checkCfgConstant(t, area, name, mod, i+1, trimmed, syms)
 		case "CHECK":
-			checkCfgOp(t, area, name, i+1, head, syms)
+			checkCfgOp(t, area, name, mod, i+1, head, syms)
 		}
 	}
 }
 
-func checkCfgConstant(t *testing.T, area, name string, line int, text string, syms tlaSymbols) {
+func checkCfgConstant(t *testing.T, area, name, mod string, line int, text string, syms tlaSymbols) {
 	t.Helper()
 	if m := tlaCfgAssign.FindStringSubmatch(text); m != nil && !syms.constants[m[1]] {
-		t.Errorf("tests/formal/%s/configs/%s:%d assigns unknown TLA+ constant %q", area, name, line, m[1])
+		t.Errorf("tests/formal/%s/configs/%s:%d assigns unknown TLA+ constant %q (not in %s.tla)", area, name, line, m[1], mod)
 	}
 }
 
-func checkCfgOp(t *testing.T, area, name string, line int, op string, syms tlaSymbols) {
+func checkCfgOp(t *testing.T, area, name, mod string, line int, op string, syms tlaSymbols) {
 	t.Helper()
 	if !syms.operators[op] {
-		t.Errorf("tests/formal/%s/configs/%s:%d checks undefined TLA+ operator %q", area, name, line, op)
+		t.Errorf("tests/formal/%s/configs/%s:%d checks undefined TLA+ operator %q (not in %s.tla)", area, name, line, op, mod)
 	}
 }

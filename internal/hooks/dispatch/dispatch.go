@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -21,6 +23,10 @@ var gitHookEvents = map[string]agents.Event{
 	"prepare-commit-msg": {Handler: hookrun.PrepareCommitMsg},
 	"post-commit":        {Handler: hookrun.PostCommit, Flush: true},
 	"pre-push":           {Handler: hookrun.PrePush},
+}
+
+func GitHookEvents() []string {
+	return slices.Sorted(maps.Keys(gitHookEvents))
 }
 
 type Request struct {

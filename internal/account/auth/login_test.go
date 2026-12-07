@@ -9,6 +9,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -502,7 +505,24 @@ func TestLogin_RefusedCallbacksDoNotCancelThePendingLogin(t *testing.T) {
 }
 
 func TestOpenBrowserIsDisabledInTests(t *testing.T) {
-	t.Parallel()
+	if runtime.GOOS != "windows" {
+		binDir := t.TempDir()
+		marker := filepath.Join(binDir, "launched")
+		script := "#!/bin/sh\necho \"$*\" > " + marker + "\n"
+		for _, name := range []string{"open", "xdg-open"} {
+			if err := os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+		if err := openBrowser("https://example.invalid/cli/auth"); err == nil {
+			t.Fatal("openBrowser succeeded during go test; tests must never launch a browser")
+		}
+		if _, err := os.Stat(marker); err == nil {
+			t.Fatal("openBrowser executed launcher during go test")
+		}
+		return
+	}
 	if err := openBrowser("https://example.invalid/cli/auth"); err == nil {
 		t.Fatal("openBrowser succeeded during go test; tests must never launch a browser")
 	}

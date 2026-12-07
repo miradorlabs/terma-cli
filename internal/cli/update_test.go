@@ -55,7 +55,7 @@ func TestAutomaticUpdatePreference(t *testing.T) {
 func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 	t.Setenv("CI", "")
 	t.Setenv("TERMA_NO_UPDATE_CHECK", "")
-	for _, args := range [][]string{{"hook"}, {"spool"}, {"route"}, {"route", "explain"}, {"update"}, {"version"}, {"completion"}} {
+	for _, args := range [][]string{{"hook"}, {"spool"}, {"route"}, {"route", "explain"}, {"status"}, {"update"}, {"version"}, {"completion"}} {
 		root := testApp.NewRootCommand()
 		root.InitDefaultCompletionCmd()
 		cmd, _, err := root.Find(args)
@@ -66,8 +66,19 @@ func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 			t.Fatalf("updates allowed in %v", args)
 		}
 	}
+	statusRoot := testApp.NewRootCommand()
+	statusCmd, _, err := statusRoot.Find([]string{"status"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !testApp.humanFacing(statusCmd, true) {
+		t.Fatal("status should stay humanFacing for sign-in notices")
+	}
 	root := testApp.NewRootCommand()
-	cmd, _, _ := root.Find([]string{"status"})
+	cmd, _, err := root.Find([]string{"projects"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !testApp.automaticUpdatesAllowed(cmd, true) || testApp.automaticUpdatesAllowed(cmd, false) {
 		t.Fatal("interactive eligibility wrong")
 	}
@@ -97,6 +108,17 @@ func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 	}
 	if testApp.automaticUpdatesAllowed(projectsCmd, true) {
 		t.Fatal("--json flag enabled updates")
+	}
+	historyRoot := testApp.NewRootCommand()
+	historyCmd, _, err := historyRoot.Find([]string{"history", "upload"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := historyCmd.Flags().Set("json-stream", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if testApp.automaticUpdatesAllowed(historyCmd, true) {
+		t.Fatal("--json-stream flag enabled updates")
 	}
 }
 
