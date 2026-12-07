@@ -123,7 +123,7 @@ jobs:
             -p checksums.txt -p checksums.txt.sig -p 'terma_Linux_*.tar.gz' -p 'terma_Darwin_*.tar.gz'
       - name: Verify signature
         run: go run ./scripts/releasesign verify "$GITHUB_REF_NAME" release-assets/checksums.txt release-assets/checksums.txt.sig
-      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
+      - uses: DeterminateSystems/determinate-nix-action@dc616ff0f765e3d16f5719801515cdfbddd37cd2 # v3.24.4
       - name: Prepare sources.json
         id: prepare
         run: |
