@@ -2,11 +2,11 @@
 manifests-accounts-isolation	pass
 manifests-safety-consume-merge-fixed	pass
 manifests-safety-consume-claim-fixed	pass
+manifests-safety-merge-claim-fixed	pass
 manifests-safety-retire-fixed	pass
 manifests-safety-parking	pass
 manifests-liveness	pass	OperationsTerminate
 manifests-chart	pass	OperationsTerminate
 manifests-finding-unlocked-consume-loss	fail:NoLostTouchedFile
 manifests-finding-unlocked-merge-loss	fail:NoLostTouchedFile
-manifests-finding-consume-claim-isolation	fail:StrictAccountIsolation
 manifests-finding-park-retire-enoent	fail:NoRetireClobberingLiveWrite

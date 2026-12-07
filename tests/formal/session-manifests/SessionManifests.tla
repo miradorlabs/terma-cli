@@ -4,11 +4,11 @@
 (* O_EXCL claiming, Consume/Merge/Prune/Retire, and Park/Unpark/Take in    *)
 (* terma-cli (internal/session/ + internal/flock/).                        *)
 (*                                                                         *)
-(* Sync commit: c4832d89fdb67a8bb1509382e79fa69b8a7fc808                   *)
+(* Sync commit: 352c0b4d1263360e17e47713380bb7797f0e54a0                   *)
 (*                                                                         *)
 (* Code map:                                                               *)
-(*   StartOp                 internal/session/session.go:201,485,504,      *)
-(*                           561,573,601,625,656                           *)
+(*   StartOp                 internal/session/session.go:201,496,515,      *)
+(*                           572,584,612,636,667                           *)
 (*   CreateMkdir             internal/session/session.go:178-181           *)
 (*   FlockOpen               internal/flock/flock_unix.go:39-46            *)
 (*                           internal/session/session.go:191-199           *)
@@ -27,30 +27,32 @@
 (*   TouchAfterOwnerDone     internal/session/session.go:238-247           *)
 (*   TouchLockedLoad         internal/session/session.go:249-256,276-292   *)
 (*   TouchLockedWrite        internal/session/session.go:257-265           *)
-(*   ConsumeLoad             internal/session/session.go:490-496           *)
-(*   ConsumeWrite            internal/session/session.go:497-501           *)
-(*   MergeLoadSrc            internal/session/session.go:513-516           *)
-(*   MergeLoadDst            internal/session/session.go:517-537           *)
-(*   MergeAfterClaim         internal/session/session.go:529-537           *)
-(*   MergeWriteInto          internal/session/session.go:538-551           *)
-(*   MergeRemoveFrom         internal/session/session.go:552-558           *)
-(*   PruneSnapshot           internal/session/session.go:705-710           *)
-(*   PruneDeleteManifest     internal/session/session.go:711-717           *)
-(*   PruneDeleteOwner        internal/session/session.go:717-719           *)
+(*   ConsumeLoad             internal/session/session.go:501-507           *)
+(*                           loadClaimed 360-369: load, claim, reload      *)
+(*   ConsumeWrite            internal/session/session.go:508-512           *)
+(*   MergeLoadSrc            internal/session/session.go:524-527           *)
+(*   MergeLoadDst            internal/session/session.go:528-548           *)
+(*                           loadClaimed 360-369: load, claim, reload      *)
+(*   MergeAfterClaim         internal/session/session.go:540-548           *)
+(*   MergeWriteInto          internal/session/session.go:549-562           *)
+(*   MergeRemoveFrom         internal/session/session.go:563-569           *)
+(*   PruneSnapshot           internal/session/session.go:716-721           *)
+(*   PruneDeleteManifest     internal/session/session.go:722-728           *)
+(*   PruneDeleteOwner        internal/session/session.go:728-730           *)
 (*   PruneOwners             internal/session/owner.go:171-207             *)
-(*   RetireCheckEmpty        internal/session/session.go:583-596           *)
-(*   RetireUnlinkLock        internal/session/session.go:597               *)
+(*   RetireCheckEmpty        internal/session/session.go:594-607           *)
+(*   RetireUnlinkLock        internal/session/session.go:608               *)
 (*                           internal/flock/flock.go:47-55                 *)
-(*   RetireUnlock            internal/session/session.go:597               *)
+(*   RetireUnlock            internal/session/session.go:608               *)
 (*                           internal/flock/flock_unix.go:28-31            *)
-(*   RetireRemoveDir         internal/session/session.go:598               *)
-(*   ParkWrite               internal/session/session.go:607-623           *)
-(*   UnparkRead              internal/session/session.go:634-648           *)
-(*   UnparkDeliverOk         internal/session/session.go:649-653           *)
-(*   UnparkDeliverFail       internal/session/session.go:649-651           *)
-(*   TakeRenameAndGlob       internal/session/session.go:665-674           *)
-(*   TakeStepOk              internal/session/session.go:674-680           *)
-(*   TakeStepFail            internal/session/session.go:676-678           *)
+(*   RetireRemoveDir         internal/session/session.go:609               *)
+(*   ParkWrite               internal/session/session.go:618-634           *)
+(*   UnparkRead              internal/session/session.go:645-659           *)
+(*   UnparkDeliverOk         internal/session/session.go:660-664           *)
+(*   UnparkDeliverFail       internal/session/session.go:660-662           *)
+(*   TakeRenameAndGlob       internal/session/session.go:676-685           *)
+(*   TakeStepOk              internal/session/session.go:685-691           *)
+(*   TakeStepFail            internal/session/session.go:687-689           *)
 (*   Terminated              stuttering terminal step (no deadlock)        *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
@@ -76,7 +78,6 @@ CONSTANTS
     MaxCreateRetries,      \* create() retry cap (3 in Go)
     MaxInode,              \* bound on store.lock inode numbers (>= 3)
     FixLockHeld,           \* FALSE = real Go (Consume/Merge ignore !held); TRUE = require held
-    FixConsumeClaimsOwner, \* FALSE = real Go (Consume/Merge skip claiming .owner); TRUE = claim/check .owner
     FixParkMkdir,          \* FALSE = real Go (Park !held has no MkdirAll); TRUE = MkdirAll retry
     Break                  \* "none" or vacuity break name
 
@@ -106,7 +107,6 @@ ASSUME MaxClaimRetries \in Nat \ {0}
 ASSUME MaxCreateRetries \in Nat \ {0}
 ASSUME MaxInode \in Nat \ {0}
 ASSUME FixLockHeld \in BOOLEAN
-ASSUME FixConsumeClaimsOwner \in BOOLEAN
 ASSUME FixParkMkdir \in BOOLEAN
 ASSUME Break \in {
     "none",
@@ -124,7 +124,9 @@ ASSUME Break \in {
     "unparkRemovesOnFail",
     "takeRemovesOnFail",
     "claimInfiniteRetry",
-    "noUnlockOnConflict"
+    "noUnlockOnConflict",
+    "consumeSkipsClaim",
+    "mergeSkipsClaim"
 }
 
 \* Derived per-worker configuration maps
@@ -190,9 +192,11 @@ AllPCs == {
     "touch_locked_load",
     "touch_locked_write",
     "consume_load",
+    "consume_reload",
     "consume_write",
     "merge_load_src",
     "merge_load_dst",
+    "merge_reload_dst",
     "merge_after_claim",
     "merge_write_into",
     "merge_remove_from",
@@ -603,6 +607,12 @@ ClaimExitSuccess(w, acc) ==
             /\ wClaimedOwner' = [wClaimedOwner EXCEPT ![w] = acc]
             /\ pc' = [pc EXCEPT ![w] = "merge_after_claim"]
             /\ UNCHANGED wAfterOwner
+      [] wClaimReturn[w] = "consume_reload" ->
+            /\ pc' = [pc EXCEPT ![w] = "consume_reload"]
+            /\ UNCHANGED <<wClaimedOwner, wAfterOwner>>
+      [] wClaimReturn[w] = "merge_reload_dst" ->
+            /\ pc' = [pc EXCEPT ![w] = "merge_reload_dst"]
+            /\ UNCHANGED <<wClaimedOwner, wAfterOwner>>
 
 ClaimExitError(w) ==
     CASE wClaimReturn[w] = "touch_after" ->
@@ -865,21 +875,27 @@ TouchLockedWrite == \E w \in Workers : TouchLockedWriteW(w)
 (* 5. Consume (session.go:485-502) *)
 
 ConsumeLoadW(w) ==
-    /\ pc[w] = "consume_load"
+    /\ pc[w] \in {"consume_load", "consume_reload"}
     /\ LET k == WorkerSess(w) IN
        IF ~SessionExistsInLoad(k) THEN
           /\ pc' = [pc EXCEPT ![w] = IF OwnerUnreadable(k) THEN "done_err" ELSE "done_ok"]
           /\ UnlockVars(w)
-          /\ UNCHANGED <<wSnapDeltas, wBufFiles, wBufAcc, wBufOld>>
+          /\ UNCHANGED <<wSnapDeltas, wBufFiles, wBufAcc, wBufOld, wClaimTries, wClaimSess, wClaimReturn>>
+       ELSE IF pc[w] = "consume_load" /\ Break # "consumeSkipsClaim" THEN
+          /\ wClaimTries' = [wClaimTries EXCEPT ![w] = 0]
+          /\ wClaimSess' = [wClaimSess EXCEPT ![w] = k]
+          /\ wClaimReturn' = [wClaimReturn EXCEPT ![w] = "consume_reload"]
+          /\ pc' = [pc EXCEPT ![w] = "claim_read_owner"]
+          /\ UNCHANGED <<wOpenInode, wLockInode, wHeld, wInCrit, wSnapDeltas, wBufFiles, wBufAcc, wBufOld>>
        ELSE
           /\ wSnapDeltas' = [wSnapDeltas EXCEPT ![w] = DeltasFor(k)]
           /\ wBufFiles' = [wBufFiles EXCEPT ![w] = EffectiveFiles(k) \ {SeedFile(k)}]
           /\ wBufAcc' = [wBufAcc EXCEPT ![w] = EffectiveAccount(k)]
           /\ wBufOld' = [wBufOld EXCEPT ![w] = EffectiveOld(k)]
           /\ pc' = [pc EXCEPT ![w] = "consume_write"]
-          /\ UNCHANGED <<wOpenInode, wLockInode, wHeld, wInCrit>>
-    /\ UNCHANGED <<diskLockVars, diskManifestVars, diskParkVars, op, wCreateTries, wClaimTries,
-                   wClaimSess, wClaimReturn, wLinkAcc, wClaimedOwner, wAfterOwner,
+          /\ UNCHANGED <<wOpenInode, wLockInode, wHeld, wInCrit, wClaimTries, wClaimSess, wClaimReturn>>
+    /\ UNCHANGED <<diskLockVars, diskManifestVars, diskParkVars, op, wCreateTries,
+                   wLinkAcc, wClaimedOwner, wAfterOwner,
                    wSrcDeltas, wSrcFiles, wSrcAcc, wPruneTargets, wPruneNoDeltas,
                    wReadOpen, wReadClosed, wReadItems, wTakeQueue, ghostVars>>
 
@@ -889,27 +905,16 @@ ConsumeWriteW(w) ==
     /\ pc[w] = "consume_write"
     /\ LET k == WorkerSess(w)
            toDrop == IF Break = "removeAllCurrentDeltas" THEN DeltasFor(k) ELSE wSnapDeltas[w] IN
-       IF FixConsumeClaimsOwner /\ (OwnerUnreadable(k) \/ OwnerConflicts(k, wBufAcc[w])) THEN
-          /\ pc' = [pc EXCEPT ![w] = "done_conflict"]
-          /\ UnlockVars(w)
-          /\ UNCHANGED <<dirExists, ownerFile, ownerOld, manifestExists, manifestAccount,
-                         manifestFiles, manifestOld, deltaExists, consumedFiles>>
-       ELSE
-          /\ dirExists' = TRUE
-          /\ IF FixConsumeClaimsOwner /\ ownerFile[k] = "none" /\ wBufAcc[w] \in Accounts THEN
-                /\ ownerFile' = [ownerFile EXCEPT ![k] = wBufAcc[w]]
-                /\ ownerOld' = [ownerOld EXCEPT ![k] = FALSE]
-             ELSE
-                UNCHANGED <<ownerFile, ownerOld>>
-          /\ manifestExists' = [manifestExists EXCEPT ![k] = TRUE]
-          /\ manifestAccount' = [manifestAccount EXCEPT ![k] = wBufAcc[w]]
-          /\ manifestFiles' = [manifestFiles EXCEPT ![k] = wBufFiles[w]]
-          /\ manifestOld' = [manifestOld EXCEPT ![k] = wBufOld[w]]
-          /\ deltaExists' = [d \in Workers |-> IF d \in toDrop THEN FALSE ELSE deltaExists[d]]
-          /\ consumedFiles' = [consumedFiles EXCEPT ![k] = @ \cup {SeedFile(k)}]
-          /\ pc' = [pc EXCEPT ![w] = "done_ok"]
-          /\ UnlockVars(w)
-    /\ UNCHANGED <<lockInode, lockOld, nextInode, deltaSess, deltaAccount, deltaFiles, deltaOld,
+       /\ dirExists' = TRUE
+       /\ manifestExists' = [manifestExists EXCEPT ![k] = TRUE]
+       /\ manifestAccount' = [manifestAccount EXCEPT ![k] = wBufAcc[w]]
+       /\ manifestFiles' = [manifestFiles EXCEPT ![k] = wBufFiles[w]]
+       /\ manifestOld' = [manifestOld EXCEPT ![k] = wBufOld[w]]
+       /\ deltaExists' = [d \in Workers |-> IF d \in toDrop THEN FALSE ELSE deltaExists[d]]
+       /\ consumedFiles' = [consumedFiles EXCEPT ![k] = @ \cup {SeedFile(k)}]
+       /\ pc' = [pc EXCEPT ![w] = "done_ok"]
+       /\ UnlockVars(w)
+    /\ UNCHANGED <<lockInode, lockOld, nextInode, ownerFile, ownerOld, deltaSess, deltaAccount, deltaFiles, deltaOld,
                    diskParkVars, op, wCreateTries, wClaimTries, wClaimSess, wClaimReturn, wLinkAcc,
                    wClaimedOwner, wAfterOwner, workerDataVars,
                    freshTouchedOk, mergedInto, parkedOk, deliveredItems,
@@ -941,7 +946,7 @@ MergeLoadSrcW(w) ==
 MergeLoadSrc == \E w \in Workers : MergeLoadSrcW(w)
 
 MergeLoadDstW(w) ==
-    /\ pc[w] = "merge_load_dst"
+    /\ pc[w] \in {"merge_load_dst", "merge_reload_dst"}
     /\ LET into == WorkerSess(w) IN
        IF OwnerUnreadable(into) THEN
           /\ pc' = [pc EXCEPT ![w] = "done_conflict"]
@@ -962,6 +967,12 @@ MergeLoadDstW(w) ==
              /\ wClaimReturn' = [wClaimReturn EXCEPT ![w] = "merge_into"]
              /\ pc' = [pc EXCEPT ![w] = "claim_read_owner"]
              /\ UNCHANGED <<wOpenInode, wLockInode, wHeld, wInCrit>>
+       ELSE IF pc[w] = "merge_load_dst" /\ Break # "mergeSkipsClaim" THEN
+          /\ wClaimTries' = [wClaimTries EXCEPT ![w] = 0]
+          /\ wClaimSess' = [wClaimSess EXCEPT ![w] = into]
+          /\ wClaimReturn' = [wClaimReturn EXCEPT ![w] = "merge_reload_dst"]
+          /\ pc' = [pc EXCEPT ![w] = "claim_read_owner"]
+          /\ UNCHANGED <<wOpenInode, wLockInode, wHeld, wInCrit, wSnapDeltas, wBufFiles, wBufAcc>>
        ELSE
           LET dAcc == EffectiveAccount(into) IN
           IF wSrcAcc[w] # dAcc /\ Break # "noMergeAccountCheck" THEN
@@ -1005,28 +1016,17 @@ MergeWriteIntoW(w) ==
            cross == (wBufAcc[w] \in Accounts /\ \E f \in mergedFiles : FileOwner(f) # wBufAcc[w])
                     \/ (ownerFile[into] \in Accounts /\ wSrcAcc[w] \in Accounts /\ wSrcAcc[w] # ownerFile[into])
        IN
-       IF FixConsumeClaimsOwner /\ (OwnerUnreadable(into) \/ OwnerConflicts(into, wBufAcc[w])) THEN
-          /\ pc' = [pc EXCEPT ![w] = "done_conflict"]
-          /\ UnlockVars(w)
-          /\ UNCHANGED <<dirExists, ownerFile, ownerOld, manifestExists, manifestAccount,
-                         manifestFiles, manifestOld, deltaExists, mergedInto, badCrossAccountMerge>>
-       ELSE
-          /\ dirExists' = TRUE
-          /\ IF FixConsumeClaimsOwner /\ ownerFile[into] = "none" /\ wBufAcc[w] \in Accounts THEN
-                /\ ownerFile' = [ownerFile EXCEPT ![into] = wBufAcc[w]]
-                /\ ownerOld' = [ownerOld EXCEPT ![into] = FALSE]
-             ELSE
-                UNCHANGED <<ownerFile, ownerOld>>
-          /\ manifestExists' = [manifestExists EXCEPT ![into] = TRUE]
-          /\ manifestAccount' = [manifestAccount EXCEPT ![into] = wBufAcc[w]]
-          /\ manifestFiles' = [manifestFiles EXCEPT ![into] = mergedFiles]
-          /\ manifestOld' = [manifestOld EXCEPT ![into] = FALSE]
-          /\ deltaExists' = [d \in Workers |-> IF d \in wSnapDeltas[w] THEN FALSE ELSE deltaExists[d]]
-          /\ mergedInto' = [mergedInto EXCEPT ![from] = into]
-          /\ badCrossAccountMerge' = (badCrossAccountMerge \/ cross)
-          /\ pc' = [pc EXCEPT ![w] = "merge_remove_from"]
-          /\ UNCHANGED <<wOpenInode, wLockInode, wHeld, wInCrit>>
-    /\ UNCHANGED <<lockInode, lockOld, nextInode, deltaSess, deltaAccount, deltaFiles, deltaOld,
+       /\ dirExists' = TRUE
+       /\ manifestExists' = [manifestExists EXCEPT ![into] = TRUE]
+       /\ manifestAccount' = [manifestAccount EXCEPT ![into] = wBufAcc[w]]
+       /\ manifestFiles' = [manifestFiles EXCEPT ![into] = mergedFiles]
+       /\ manifestOld' = [manifestOld EXCEPT ![into] = FALSE]
+       /\ deltaExists' = [d \in Workers |-> IF d \in wSnapDeltas[w] THEN FALSE ELSE deltaExists[d]]
+       /\ mergedInto' = [mergedInto EXCEPT ![from] = into]
+       /\ badCrossAccountMerge' = (badCrossAccountMerge \/ cross)
+       /\ pc' = [pc EXCEPT ![w] = "merge_remove_from"]
+       /\ UNCHANGED <<wOpenInode, wLockInode, wHeld, wInCrit>>
+    /\ UNCHANGED <<lockInode, lockOld, nextInode, ownerFile, ownerOld, deltaSess, deltaAccount, deltaFiles, deltaOld,
                    diskParkVars, op, wCreateTries, wClaimTries, wClaimSess, wClaimReturn, wLinkAcc,
                    wClaimedOwner, wAfterOwner, workerDataVars,
                    freshTouchedOk, consumedFiles, parkedOk, deliveredItems,
