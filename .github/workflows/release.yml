@@ -110,6 +110,7 @@ jobs:
           repository: miradorlabs/nix-terma
           ref: main
           path: nix-terma
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
