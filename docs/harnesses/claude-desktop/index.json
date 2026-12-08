@@ -6,23 +6,71 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "18.35363.2",
+    "latest": "18.57950.0",
     "support": "supported",
-    "versions_tracked": 15,
+    "versions_tracked": 16,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "18.35363.0",
-      "to": "18.35363.2",
-      "at": "2026-12-04T17:26:08.416620403Z",
-      "released_at": "2026-12-04T01:52:10.255Z",
-      "changes": 3,
+      "from": "18.35363.2",
+      "to": "18.57950.0",
+      "at": "2026-12-08T14:46:43.629975047Z",
+      "released_at": "2026-12-08T07:18:05.345Z",
+      "changes": 145,
       "categories": {
-        "network": 2,
-        "prompt": 1
+        "binary": 4,
+        "caching": 3,
+        "cli": 17,
+        "config": 5,
+        "hooks": 12,
+        "model": 4,
+        "network": 31,
+        "prompt": 7,
+        "request": 15,
+        "side_requests": 6,
+        "tools": 41
       }
     }
   },
   "versions": [
+    {
+      "version": "18.57950.0",
+      "released_at": "2026-12-08T07:18:05.345Z",
+      "captured_at": "2026-12-08T14:46:43.629975047Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.35363.2",
+      "changes": 145,
+      "categories": {
+        "binary": 4,
+        "caching": 3,
+        "cli": 17,
+        "config": 5,
+        "hooks": 12,
+        "model": 4,
+        "network": 31,
+        "prompt": 7,
+        "request": 15,
+        "side_requests": 6,
+        "tools": 41
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 35,
+        "notable": 110
+      },
+      "undocumented": null,
+      "highlights": [
+        "Max output tokens: 128000 → none",
+        "Model parameter output_config removed",
+        "Model parameter safeguards removed"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-08T14:46:43.629975047Z",
+      "attempts": 1
+    },
     {
       "version": "18.35363.2",
       "released_at": "2026-12-04T01:52:10.255Z",
@@ -174,13 +222,13 @@
       ],
       "support": "supported",
       "previous": "6.28899.6",
-      "changes": 98,
+      "changes": 87,
       "categories": {
         "binary": 4,
         "cli": 18,
         "config": 5,
         "model": 18,
-        "network": 21,
+        "network": 10,
         "prompt": 6,
         "request": 1,
         "tools": 25
@@ -189,7 +237,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 10,
-        "notable": 88
+        "notable": 77
       },
       "undocumented": null,
       "highlights": [

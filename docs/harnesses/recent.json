@@ -1,7 +1,48 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T10:03:00.868653331Z",
+  "generated_at": "2026-12-08T14:46:43.629975047Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "18.57950.0",
+      "released_at": "2026-12-08T07:18:05.345Z",
+      "captured_at": "2026-12-08T14:46:43.629975047Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.35363.2",
+      "changes": 145,
+      "categories": {
+        "binary": 4,
+        "caching": 3,
+        "cli": 17,
+        "config": 5,
+        "hooks": 12,
+        "model": 4,
+        "network": 31,
+        "prompt": 7,
+        "request": 15,
+        "side_requests": 6,
+        "tools": 41
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 35,
+        "notable": 110
+      },
+      "undocumented": null,
+      "highlights": [
+        "Max output tokens: 128000 → none",
+        "Model parameter output_config removed",
+        "Model parameter safeguards removed"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-08T14:46:43.629975047Z",
+      "attempts": 1
+    },
     {
       "harness": "t3",
       "name": "T3 Code",
@@ -1168,13 +1209,13 @@
       ],
       "support": "supported",
       "previous": "6.28899.6",
-      "changes": 98,
+      "changes": 87,
       "categories": {
         "binary": 4,
         "cli": 18,
         "config": 5,
         "model": 18,
-        "network": 21,
+        "network": 10,
         "prompt": 6,
         "request": 1,
         "tools": 25
@@ -1183,7 +1224,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 10,
-        "notable": 88
+        "notable": 77
       },
       "undocumented": null,
       "highlights": [
@@ -6254,30 +6295,6 @@
         "PostModelSwitch hook payload field prompt_id added",
         "New flag `claude --permission-prompts`"
       ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.152.1",
-      "released_at": "2026-09-01T22:36:50.784Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.152.0",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
       "signing": "valid"
     }
   ]
