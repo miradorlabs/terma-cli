@@ -124,6 +124,7 @@ func (t *Projects) owner(enrollment, account string, fresh bool) (pr profileRout
 	read := slices.Collect(maps.Keys(t.profiles))
 	t.mu.Unlock()
 	tried := map[string]bool{}
+	verified := false
 	try := func(names ...string) bool {
 		for _, name := range names {
 			if name == "" || tried[name] {
@@ -138,6 +139,7 @@ func (t *Projects) owner(enrollment, account string, fresh bool) (pr profileRout
 				waits = true
 				continue
 			}
+			verified = true
 			if _, has := pr.st.Project(enrollment); has {
 				t.mu.Lock()
 				t.owners[enrollment] = name
@@ -158,5 +160,5 @@ func (t *Projects) owner(enrollment, account string, fresh bool) (pr profileRout
 	if try(slices.Sorted(slices.Values(read))...) {
 		return pr, true, false
 	}
-	return profileRoute{}, false, waits
+	return profileRoute{}, false, waits || account != "" && !verified
 }

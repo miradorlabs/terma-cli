@@ -114,17 +114,20 @@ vars == <<activeAcc, stateID, stateGen, projStatus, includePrompts, entryReady,
 
 MinOf(S) == CHOOSE x \in S : \A y \in S : x <= y
 
-\* Mirror of profileRoute.mayHold() (daemon/projectprofiles.go): owner() waits on
-\* a profile only while it may still hold account A's enrollment. A profile bound
-\* to another account can never own A's queue, so it no longer sets waits.
-\* Break "otherAccountWaits" restores Finding F1 (c4832d89), where any profile not
-\* verified for A set waits = true. Break "unknownOwnerDiscards" drops the wait
-\* for a profile that may still hold A's enrollment.
+\* Abstraction of profileRoute.mayHold() and the verified-profile check in
+\* Projects.owner() (daemon/projectprofiles.go). Account A's active profile stays
+\* verified for A here, and OtherProfile is a fixed constant, so the model does
+\* not explore a profile switching accounts mid-run or the full mayHold table;
+\* Go tests cover those. owner() waits on another profile only while it may
+\* still hold A's enrollment, so a profile bound to another account no longer
+\* sets waits. Break "otherAccountWaits" restores Finding F1 (c4832d89), where
+\* any profile not verified for A set waits = true. Break "unknownOwnerDiscards"
+\* drops the wait for a profile that may still hold A's enrollment.
 OwnerWaits ==
     \/ (OtherProfile = "sameAccountUnknown" /\ Break # "unknownOwnerDiscards")
     \/ (OtherProfile = "otherAccount" /\ Break = "otherAccountWaits")
 
-\* Exact mirror of Projects.owner() (daemon/projectprofiles.go)
+\* Abstraction of Projects.owner() (daemon/projectprofiles.go)
 \* and Projects.Recheck()/ProjectWaits()/Selected() (daemon/projects.go:124-197).
 OwnerRecheck ==
     IF projStatus = "deselected" THEN

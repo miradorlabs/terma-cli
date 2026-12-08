@@ -192,6 +192,38 @@ func TestProjectsOwnerFindsSelectedProjectBesideOtherProfiles(t *testing.T) {
 	}
 }
 
+func TestProjectsKeepQueueWhenNoProfileIsVerifiedForTheAccount(t *testing.T) {
+	t.Parallel()
+	bob := testAccount("bob")
+	for name, home := range map[string]*sibling{
+		"single profile":              nil,
+		"beside another account":      {configAccount: bob, stateAccount: bob, state: siblingValid},
+		"beside a signed-out profile": {configAccount: "", state: siblingNoState},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			now := time.Now().UTC().Truncate(time.Second)
+			projects, stateDir, alice := multiProfileProjects(t, home, testOTLPURL, now)
+			if !projects.Selected("e-work", alice) {
+				t.Fatal("Selected(e-work) = false before the switch")
+			}
+			writeProfileConfig(t, projects.cfg.Dir, "work", bob, testOTLPURL)
+			writeRoutingState(t, stateDir, routing.State{Profile: "work", Account: bob, Projects: []routing.Project{
+				activeProject("e-bob", "project-bob", testOrgB, false, now, "github.com/b/r1"),
+			}})
+			projects.Invalidate()
+			q := relay.Queued{Profile: "work", Enrollment: "e-work", Project: "project-work", Account: alice, Kind: string(routing.Repository), Repository: "github.com/a/r1"}
+			rc := projects.Recheck("e-work", alice)
+			pw, waits := rc.ProjectWaits()
+			entry := rc.Entry(q)
+			selected := projects.Selected("e-work", alice)
+			if !selected || !waits || pw.Why != relay.WhyNoState || entry.Verdict != relay.Wait {
+				t.Fatalf("Selected=%v ProjectWaits=%v(%+v) Entry=%+v after work switched to another account; want the queue held in Wait(%s)", selected, waits, pw, entry, relay.WhyNoState)
+			}
+		})
+	}
+}
+
 func TestRelayDiscardsDeselectedQueueBesideAnotherAccountsProfile(t *testing.T) {
 	t.Parallel()
 	bob := testAccount("bob")
