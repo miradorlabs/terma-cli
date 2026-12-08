@@ -25,6 +25,11 @@ func TestClient_AStoreThatCannotRecordTheRefreshSendsNothing(t *testing.T) {
 	t.Parallel()
 	var redemptions atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req tokenRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RefreshToken == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		n := redemptions.Add(1)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"access_token": fmt.Sprintf("mir_cli_%d", n), "refresh_token": fmt.Sprintf("mir_clr_%d", n), "expires_in": 3600,
