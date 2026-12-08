@@ -85,7 +85,7 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			}
 			st, err := routing.Replace(app.stateDir, profile, b.expectPrev, account, applyFresh)
 			return st, true, err
-		case b.expectPrev == nil || existing.StateID != b.expectPrev.StateID:
+		case b.expectPrev == nil || existing.StateID != b.expectPrev.StateID || existing.ConsentGeneration != b.state.ConsentGeneration:
 			return routing.State{}, false, routing.ErrStaleGeneration
 		case !sameSingleProject(existing, target):
 			expectPrev := existing.Expect()
@@ -95,7 +95,7 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			}
 			return st, false, err
 		default:
-			st, err := routing.Update(app.stateDir, profile, existing.ExpectConsent(), func(s *routing.State) error {
+			st, err := routing.Update(app.stateDir, profile, b.state.ExpectConsent(), func(s *routing.State) error {
 				if err := app.verifyActiveLane(account); err != nil {
 					return err
 				}

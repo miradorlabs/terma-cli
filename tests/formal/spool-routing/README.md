@@ -7,7 +7,7 @@ Two TLA+ models covering hook event spool delivery (`internal/spool/`, `internal
 
 Why TLA+ / TLC: both areas coordinate multiple processes and goroutines across file locks, CAS generations, HTTP delivery windows, and partial failures whose failure modes depend on exact interleavings that unit tests only sample on chosen schedules.
 
-Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`, plus the Finding 1 fix (the parcel worker re-reads `SignIn.Account()` before each POST, `internal/delivery/routed.go:212-215`).
+Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`, plus the Finding 1 fix (the parcel worker re-reads `SignIn.Account()` before each POST, `internal/delivery/routed.go:212-215`) and the Finding 2 fix (`setup` pins the baseline `ConsentGeneration`, `internal/cli/setup_commit.go:88, 98`).
 
 ## Properties checked
 
@@ -28,7 +28,7 @@ Safety invariants are checked at every step and at **POST admission** (`internal
 | Property | Plain meaning | Harm if broken |
 |---|---|---|
 | `StateCheckAlwaysHolds` | Every committed routing state satisfies `State.check()`: valid account, unique enrollments, personal project last (at most one), non-personal never global, and every project owns its policy. | Corrupt routing state makes hooks and relay fail closed or route to the wrong project. |
-| `NoLostConsentOrAccountClobber` (**confirmed finding** under peer consent) | `setup` (`ExpectConsent`) racing with daemon `refreshProject` (`Expect{Account}`), account switches, teardown, and concurrent `Select`/`Deselect` consent updates never clobbers another account's state or overwrites a concurrent consent change. | Stale `setup` wipes out another account's state or undoes a concurrent project selection/deselection. |
+| `NoLostConsentOrAccountClobber` (Finding 2, **fixed**) | `setup` (`ExpectConsent`) racing with daemon `refreshProject` (`Expect{Account}`), account switches, teardown, and concurrent `Select`/`Deselect` consent updates never clobbers another account's state or overwrites a concurrent consent change. | Stale `setup` wipes out another account's state or undoes a concurrent project selection/deselection. |
 | `MonotonicPolicyRevisionAndEpoch` | Stale-epoch refreshes, stale-epoch `ApplyOrgAccessLost`, and backwards policy revisions never overwrite a newer policy or a re-enrolled project, and per-enrollment `Epoch` and `Policy.Revision` never decrease. | Stale network replies regress policies or wrongly refuse a freshly re-enrolled project. |
 
 ## Code map
@@ -56,9 +56,9 @@ Safety invariants are checked at every step and at **POST admission** (`internal
 
 | Model action / state | Go code (`c4832d89`) |
 |---|---|
-| `SetupLoadBaseline` | `internal/cli/setup_projects.go:84-96`, `internal/cli/setup_commit.go:50, 113-124` (`loadSetupBaseline` sets `b.expectPrev = &Expect{Account, StateID}` without `ConsentGeneration`; `preFetchTarget`) |
+| `SetupLoadBaseline` | `internal/cli/setup_projects.go:84-96`, `internal/cli/setup_commit.go:50, 113-124` (`loadSetupBaseline` keeps the baseline `b.state` and `b.expectPrev = &Expect{Account, StateID}`; `preFetchTarget`) |
 | `SetupLoopRead` | `internal/cli/setup_commit.go:58-62` (3-try loop, `verifyActiveLane(account)`, unlocked `routing.Load`) |
-| `SetupTryCommit` | `internal/cli/setup_commit.go:51-57, 63-110, 126-161`, `internal/routing/store.go:31-62, 100-276`, `internal/routing/state.go:122-154, 215-276` (`ReplaceCorrupt`, `Create`, `Replace`, `Update(existing.ExpectConsent())`, `upsertProject`, `State.check()`) |
+| `SetupTryCommit` | `internal/cli/setup_commit.go:51-57, 63-110, 126-161`, `internal/routing/store.go:31-62, 100-276`, `internal/routing/state.go:122-154, 215-276` (`ReplaceCorrupt`, `Create`, `Replace`, baseline `ConsentGeneration` check at line 88, `Update(b.state.ExpectConsent())`, `upsertProject`, `State.check()`) |
 | `DaemonSnapshot` | `internal/relay/daemon/projectrefresh.go:130-140, 199-208` (`loadCommitted`, org-sibling `epochs` snapshot before network fetch) |
 | `DaemonCommitPolicy` / `DaemonCommitFailure` | `internal/relay/daemon/projectrefresh.go:211, 227-235`, `internal/routing/state.go:115-154`, `internal/routing/store.go:100-150` (`Update(Expect{Account}, ApplyRefresh)`, `sanitizeProjectPolicy`, ownership/revision/epoch checks) |
 | `DaemonCommitOrgAccessLost` | `internal/relay/daemon/projectrefresh.go:213-226`, `internal/routing/state.go:156-187` (`ApplyOrgAccessLost` matching `(orgID, authURL)` and snapshotted `epochs[enrID]`) |
@@ -68,7 +68,7 @@ Safety invariants are checked at every step and at **POST admission** (`internal
 
 ## Confirmed findings on `main` (`c4832d89`)
 
-Both findings below were found by TLC, verified step-by-step against the Go source, and replayed against the real Go code with focused `go test` tests (`TERMA_ENV=dev`). Finding 1 is fixed; its config now passes as a regression check, and the `noSignInRecheck` break puts the old code back. Finding 2 is open; its failing config is kept in `expect.tsv` alongside a sibling must-pass twin.
+Both findings below were found by TLC, verified step-by-step against the Go source, and replayed against the real Go code with focused `go test` tests (`TERMA_ENV=dev`). Both are fixed: each finding's config now passes as a regression check, and a break puts the old code back (`noSignInRecheck` for Finding 1, `noBaselineConsentPin` for Finding 2).
 
 ### Finding 1 (fixed): Stale cached `userKey` admits parcel POST after mid-flush sign-in switch (`flush-finding-stale-signin`)
 
@@ -86,7 +86,7 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
 - **Fix:** the parcel worker (`internal/delivery/routed.go:212-215`) now re-reads `p.r.SignIn.Account()` under `mu.Lock()` as the last step before every parcel POST in user sign-in mode, after `revalidate` and the `EnrolledUser` lookup. When it no longer equals `p.account`, every event the parcel would have sent is reheld and stays in the spool; the next flush runs in the new account's lane, where these events are held as another account's. The model's `RevalidateParcel` reholds the same way, after `revalidate` has dropped or reheld what routing no longer allows, so `flush-finding-stale-signin` and `flush-safety` now check `NoPostWithStaleSignIn` and pass. The `noSignInRecheck` break removes the recheck, and both configs fail `NoPostWithStaleSignIn` again. The recheck also blocks every trace that the token account check in `SignIn.Token` blocks, so the `noTokenAccountCheck` break now removes both checks. The old must-pass twin `flush-twin-revalidate-signin` modeled this fix and is now the default model, so it was removed.
 - **Regression tests (`internal/delivery/signin_test.go`):** `TestASignInSwitchMidFlushHoldsTheParcelsNotYetSent` queues two Alice parcels to two projects with `maxConcurrency = 1` and switches the sign-in to Bob when the first parcel reaches the test server. Before the fix both parcels left with Alice's token; now only the first one does, and the second stays queued. `TestASignInSwitchWhileNamingTheUserHoldsTheParcel` switches the sign-in during the `EnrolledUser` lookup; the parcel stays queued instead of leaving with Alice's token and no `terma.user.id`.
 
-### Finding 2: `commitRoutingStateLocked` overwrites concurrent same-`StateID` consent updates (`cas-finding-consent-clobber`)
+### Finding 2 (fixed): `commitRoutingStateLocked` overwrites concurrent same-`StateID` consent updates (`cas-finding-consent-clobber`)
 
 - **Violated property:** `NoLostConsentOrAccountClobber`.
 - **Root cause (`internal/cli/setup_projects.go:84-96` and `internal/cli/setup_commit.go:88-108`):** `loadSetupBaseline` sets `b.expectPrev = &routing.Expect{Account: st.Account, StateID: st.StateID}` without `ConsentGeneration`. In `commitRoutingStateLocked`, line 88 checks only `existing.StateID != b.expectPrev.StateID`, and line 98 passes `existing.ExpectConsent()` (re-read inside the loop, not `b.state.ExpectConsent()`) with a `continue` retry on `ErrStaleGeneration` (line 104). If a concurrent consent writer commits `routing.Update(ExpectConsent)` calling `Deselect(enr1)` or `Select(p2)` (bumping `ConsentGeneration` `1 -> 2` while keeping `StateID` unchanged), `commitRoutingStateLocked` either enters line 90 (`!sameSingleProject`) immediately on try 1, or fails `ExpectConsent()` on try 1, retries, reloads the mutated state on try 2, enters line 90, and runs `routing.Replace(&existing.Expect(), account, applyFresh)` — silently re-enrolling the deselected project or deleting `p2`.
@@ -96,22 +96,12 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
   2. `PeerConsentDeselect` -> commits `S1` (`StateID = 1, ConsentGen = 2, Projects = []`)
   3. `SetupLoopRead` -> loads `S1` (`StateID = 1`)
   4. `SetupTryCommit` -> passes line 88 (`StateID 1 == 1`), hits line 90 (`!sameSingleProject`), runs `Replace(&S1.Expect())` -> commits `[p1]` (`badLostConsent = TRUE`).
-- **Sibling must-pass twin:** `cas-twin-pin-consent` (`PinBaselineConsent = TRUE`, checking `existing.ConsentGeneration != b.state.ConsentGeneration` at `setup_commit.go:88` and passing `b.state.ExpectConsent()` at line 98) passes all 3 invariants (`8,626` states) while still permitting concurrent daemon refreshes (which bump `Generation` only).
-- **Real-code replay (`TERMA_ENV=dev go test -v ./internal/cli/ -run TestFormalReplayConsentClobber`):**
-  Created `S0` (`[project-a]`), called `testApp.loadSetupBaseline`, ran `routing.Update(s0.ExpectConsent(), ...)` to `Deselect(enr1)` (subtest 1) or `Select(project-b)` (subtest 2), then called `testApp.commitRoutingStateLocked`. Output:
-
-  ```text
-  === RUN   TestFormalReplayConsentClobber
-  === RUN   TestFormalReplayConsentClobber/concurrent_Deselect_overwritten_by_setup_commitRoutingStateLocked
-      formal_replay_consent_clobber_test.go:63: commitRoutingStateLocked clobbered concurrent Deselect (s1 StateID=314af6d2d8687ab16c6807b1caaf04b8 ConsentGen=2 Projects=0): got err=<nil> committed StateID=6fc32d8520aab417c5311c6291616745 ConsentGen=3 Projects=1
-  === RUN   TestFormalReplayConsentClobber/concurrent_Select_of_second_project_overwritten_by_setup_commitRoutingStateLocked
-      formal_replay_consent_clobber_test.go:125: commitRoutingStateLocked clobbered concurrent Select(p2) (s1 StateID=1c821ddf976f82f2def2886b66237a2c ConsentGen=2 Projects=2): got err=<nil> committed StateID=b3cfc672f8c714d12b705632395afe83 ConsentGen=3 Projects=1
-  --- FAIL: TestFormalReplayConsentClobber (0.09s)
-  ```
+- **Fix:** `commitRoutingStateLocked` now also returns `ErrStaleGeneration` at `setup_commit.go:88` when `existing.ConsentGeneration` differs from the baseline `b.state.ConsentGeneration`, and its `Update` at line 98 expects `b.state.ExpectConsent()` instead of the state re-read inside the loop. A concurrent `Select` or `Deselect` therefore makes `setup` fail instead of being overwritten, and the retry can no longer fall through to `Replace`. Daemon `refreshProject` writes bump `Generation` only, so `setup` still retries cleanly across them. The account-switch `Replace` (line 86) is unchanged. In the model, branch 4 of `SetupTryCommit` rejects `consentGen` drift and branch 6 expects the baseline's `consentGen`; `cas-finding-consent-clobber` now passes, and the `noBaselineConsentPin` break restores the old checks and fails `NoLostConsentOrAccountClobber` on both `cas-finding-consent-clobber` and `cas-peer-consent`. The old `PinBaselineConsent` constant is gone, and its must-pass twin `cas-twin-pin-consent` is now `cas-peer-consent`, the all-writers config with concurrent `Select`/`Deselect`.
+- **Regression tests (`internal/cli/setup_consent_race_test.go`):** `TestSetupDoesNotUndoAConcurrentSelect` and `TestSetupDoesNotUndoAConcurrentDeselect` run a real `terma setup --desktop-grant` and commit a `Select` of a second project, or a `Deselect` of the setup's project, while it fetches the policy. Before the fix setup succeeded and dropped the selected project or re-selected the deselected one; now it fails with `ErrStaleGeneration` and the change stays. `TestSetupSucceedsAcrossAConcurrentDaemonRefresh` and `TestSetupSucceedsAcrossADaemonRefreshOfAMultiProjectState` commit a daemon-style `Update(Expect{Account}, ApplyRefresh)` in the same window, and setup still succeeds. `TestSetupCommitNeverLosesARacingConsentChange` runs `commitRoutingStateLocked` and a `Select` from the same baseline in parallel 40 times and checks that a `Select` that committed is never lost.
 
 ## Expected verdicts
 
-`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 21 per-rule vacuity checks (every guarded invariant and temporal property fails on its own mirrored break).
+`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 23 per-rule vacuity checks (every guarded invariant and temporal property fails on its own mirrored break).
 
 | Config | Expect | Purpose |
 |---|---|---|
@@ -122,13 +112,13 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
 | `cas-safety` | `pass` | Current code with production writers (`setup` + daemon `refreshProject` + `OrgAccessLost` + backwards rev + bad policy payloads + account switch + teardown). Proves all 3 CAS invariants and deadlock-freedom. |
 | `cas-account-switch` | `pass` | Current code replacing Bob's baseline state (`bob_p2`) with Alice's state while Bob may re-sign in or replace concurrently. |
 | `cas-corrupt` | `pass` | Current code recovering corrupt state via `ReplaceCorrupt` / `DeleteCorrupt` / `Create` with concurrent teardown and account switches. |
-| `cas-finding-consent-clobber` | `fail:NoLostConsentOrAccountClobber` | Confirmed Finding 2 on `c4832d89`: `setup_commit.go:88-108` overwrites concurrent same-`StateID` `Deselect`/`Select` consent updates via `Replace`. |
-| `cas-twin-pin-consent` | `pass` | Sibling must-pass twin for Finding 2 (`PinBaselineConsent = TRUE`) with all writers including concurrent `Select`/`Deselect`. |
+| `cas-finding-consent-clobber` | `pass` | Regression check for Finding 2 (fixed): one concurrent same-`StateID` `Deselect`/`Select` while `setup` runs. Fails `NoLostConsentOrAccountClobber` under the `noBaselineConsentPin` break. |
+| `cas-peer-consent` | `pass` | All writers, including concurrent `Select`/`Deselect`, daemon refreshes, account switches and teardown. |
 | `cas-chart` | `pass` | Chart-sized config (`439` states <= 500) for `statechart` with `cas-view.mjs`. |
 
-Vacuity breaks in `breaks.tsv` (21 checks, all verified failing on their targeted rule):
+Vacuity breaks in `breaks.tsv` (23 checks, all verified failing on their targeted rule):
 - `SpoolRoutedFlush`: `noFlushLockOnAck`, `noPrefixCheck`, `noLaneCheck`, `noTokenAccountCheck` (also drops the sign-in recheck), `noRevalidate`, `noSignInRecheck` (on `flush-safety` and `flush-finding-stale-signin`), `dropUndeliveredOnPartial`, `dropReheldOnRevalidate`, `dropDeferredOnHeadroom`, `noBudgetCap`, `reverseLockOrder`.
-- `RoutingStateCAS`: `noPersonalLast`, `noGlobalSanitize`, `noPolicyOwnershipCheck`, `noVerifyActiveLane`, `noAccountExpectOnSetup`, `noExpectConsent`, `noEpochCheckOnRefresh`, `noEpochCheckOnOrgLost`, `noRevCheckOnRefresh`.
+- `RoutingStateCAS`: `noPersonalLast`, `noGlobalSanitize`, `noPolicyOwnershipCheck`, `noVerifyActiveLane`, `noAccountExpectOnSetup`, `noExpectConsent`, `noBaselineConsentPin` (on `cas-peer-consent` and `cas-finding-consent-clobber`), `noEpochCheckOnRefresh`, `noEpochCheckOnOrgLost`, `noRevCheckOnRefresh`.
 
 ## Run it
 
