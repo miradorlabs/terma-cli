@@ -47,7 +47,7 @@ func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func
 	switch {
 	case err != nil && guard.heldBack.Load() && !guard.passed.Load():
 		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, errPastBudget)
-	case err != nil && !connected.Load():
+	case err != nil && (!connected.Load() || mayBeSent != nil && !guard.passed.Load()):
 		return nil, notConnectedError{fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, err)}
 	case err != nil:
 		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, err)

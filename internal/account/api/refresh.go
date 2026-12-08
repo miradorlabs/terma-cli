@@ -14,11 +14,11 @@ import (
 )
 
 func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, redeem redeemFunc, tx *auth.Tx) error {
-	if !current.RetiredAt.IsZero() {
-		return fmt.Errorf("%w: %w", auth.ErrSignInRetired, auth.ErrNotLoggedIn)
-	}
 	if !redeem(held, current) {
 		return nil
+	}
+	if !current.RetiredAt.IsZero() {
+		return fmt.Errorf("%w: %w", auth.ErrSignInRetired, auth.ErrNotLoggedIn)
 	}
 	if c.wasRefused(current.RefreshToken) {
 		if tx != nil {

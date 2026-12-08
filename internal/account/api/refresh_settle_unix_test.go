@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -76,5 +77,32 @@ func TestAClearTheStoreRefusesIsReported(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "clear the record of a refresh that spent nothing") {
 		t.Fatalf("Refresh = %v, want the failed clear reported", err)
+	}
+}
+
+func TestARefreshWhoseBodyNeverLeftIsNotInDoubt(t *testing.T) {
+	shortRetries(t, 150*time.Millisecond, 10*time.Millisecond)
+	script := &refreshScript{}
+	srv := httptest.NewServer(http.HandlerFunc(script.serve))
+	t.Cleanup(srv.Close)
+	c := newTestClient(t, srv.URL, &auth.Credential{AccessToken: "access-0", RefreshToken: "refresh-0",
+		ExpiresAt: time.Now().Add(-time.Hour), UserID: "user-1"}, "")
+	var attempts atomic.Int32
+	c.http.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		attempts.Add(1)
+		if trace := httptrace.ContextClientTrace(r.Context()); trace != nil && trace.GotConn != nil {
+			trace.GotConn(httptrace.GotConnInfo{Reused: true, WasIdle: true})
+		}
+		return nil, errors.New("tls: handshake failure on the redial of a closed idle connection")
+	})
+	err := c.Refresh(context.Background())
+	if err == nil || errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("Refresh = %v, want a plain error", err)
+	}
+	if n := attempts.Load(); n != 1 {
+		t.Fatalf("%d attempts, want 1: a refresh whose body never left is not in doubt", n)
+	}
+	if got := storedPair(t, c); got.RefreshToken != "refresh-0" || !got.RefreshInDoubtSince.IsZero() {
+		t.Fatalf("stored %+v, want the pair kept with no doubt", got)
 	}
 }

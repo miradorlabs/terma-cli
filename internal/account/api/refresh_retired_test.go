@@ -39,8 +39,19 @@ func TestASignInRetiredAfterAnotherProcessRotatedItIsNeverPresented(t *testing.T
 		t.Fatal(err)
 	}
 
+	waiting := held.currentGen()
 	if err := held.Refresh(context.Background()); !errors.Is(err, auth.ErrSignInRetired) {
 		t.Errorf("Refresh = %v, want the stored retirement honoured", err)
+	}
+	if err := held.Refresh(context.Background()); !errors.Is(err, auth.ErrSignInRetired) {
+		t.Errorf("a second Refresh = %v, want the stored retirement honoured", err)
+	}
+	expired := func(_, current *auth.Credential) bool { return current.Expired() }
+	if err := held.refreshIfCurrent(context.Background(), waiting, expired); !errors.Is(err, auth.ErrSignInRetired) {
+		t.Errorf("a refresh that waited behind the first = %v, want the stored retirement honoured", err)
+	}
+	if held.Credential().RetiredAt.IsZero() {
+		t.Error("the client does not hold the sign-in retired")
 	}
 	if err := second.Get(context.Background(), "/v1/identity", nil, &struct{}{}); !errors.Is(err, auth.ErrSignInRetired) {
 		t.Errorf("Get = %v, want the stored retirement honoured", err)

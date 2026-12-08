@@ -5,6 +5,7 @@ oauth-liveness	pass	AllRefreshesTerminate
 oauth-chart	pass
 oauth-finding-unsaved-wipe	fail:NoFalseSignOut
 oauth-finding-retired-adopt	pass
+oauth-finding-retired-adopt-shared	pass
 oauth-finding-settle-clear-fail	pass
 oauth-limit-unconsumed-clear-fail	fail:NoFalseSignOut
 keychain-safety	pass

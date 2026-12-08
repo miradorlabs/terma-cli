@@ -188,6 +188,10 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 		default:
 			return err
 		}
+		if !stored.RetiredAt.IsZero() {
+			c.retireHeld()
+			return errRetired
+		}
 		if c.spent(stored.RefreshToken) {
 			if err := c.save(tx, held, ""); err != nil {
 				_ = tx.MarkRefreshInDoubt(c.profile, stored.SessionID, stored.RefreshToken, spentLongAgo)
