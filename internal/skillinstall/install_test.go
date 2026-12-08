@@ -96,6 +96,22 @@ func TestParseSourceValidation(t *testing.T) {
 			wantURL:   "https://skills.sh/terma/handoff-pack/handoff-pack",
 		},
 		{
+			rawSource: "https://www.skills.sh/vercel-labs/skills/find-skills",
+			rawSkill:  "",
+			wantOwner: "vercel-labs",
+			wantRepo:  "skills",
+			wantSkill: "find-skills",
+			wantURL:   "https://skills.sh/vercel-labs/skills/find-skills",
+		},
+		{
+			rawSource: "https://WWW.SKILLS.SH/terma/handoff-pack",
+			rawSkill:  "handoff-pack",
+			wantOwner: "terma",
+			wantRepo:  "handoff-pack",
+			wantSkill: "handoff-pack",
+			wantURL:   "https://skills.sh/terma/handoff-pack/handoff-pack",
+		},
+		{
 			rawSource: "acme/agent-skills",
 			rawSkill:  "review-pr",
 			wantOwner: "acme",
@@ -121,7 +137,10 @@ func TestParseSourceValidation(t *testing.T) {
 	}{
 		{"", "pdf"},
 		{"http://skills.sh/acme/repo/pdf", ""},
+		{"http://www.skills.sh/acme/repo/pdf", ""},
 		{"https://example.com/acme/repo/pdf", ""},
+		{"https://evil.skills.sh/acme/repo/pdf", ""},
+		{"https://www.skills.sh.evil.com/acme/repo/pdf", ""},
 		{"https://skills.sh:443/acme/repo/pdf", ""},
 		{"https://user@skills.sh/acme/repo/pdf", ""},
 		{"https://skills.sh/acme/repo/pdf?x=1", ""},
@@ -134,6 +153,7 @@ func TestParseSourceValidation(t *testing.T) {
 		{"acme/repo", ".hidden"},
 		{"acme/repo", "sub/path"},
 		{"https://skills.sh/site/open.feishu.cn/lark-doc", ""},
+		{"https://www.skills.sh/site/open.feishu.cn/lark-doc", ""},
 	}
 	for _, tc := range invalid {
 		if got, err := ParseSource(tc.rawSource, tc.rawSkill); err == nil {
