@@ -73,7 +73,7 @@ func TestAContendedConsumeKeepsALockedTouch(t *testing.T) {
 		dir := t.TempDir()
 		steady := patient(bound(Open(dir), foldA))
 		hasty := bound(Open(dir), foldA)
-		hasty.lockWait = time.Nanosecond
+		hasty.lockWait = []time.Duration{time.Nanosecond, time.Millisecond}[round%2]
 		if err := steady.Touch(sess, []string{"seed.go"}, now); err != nil {
 			t.Fatal(err)
 		}
@@ -104,7 +104,7 @@ func TestAContendedMergeKeepsALockedTouch(t *testing.T) {
 		dir := t.TempDir()
 		steady := patient(bound(Open(dir), foldA))
 		hasty := bound(Open(dir), foldA)
-		hasty.lockWait = time.Nanosecond
+		hasty.lockWait = []time.Duration{time.Nanosecond, time.Millisecond}[round%2]
 		if err := steady.Touch(child, []string{"seed.go"}, now); err != nil {
 			t.Fatal(err)
 		}
