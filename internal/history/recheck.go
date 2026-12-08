@@ -316,8 +316,8 @@ func measureDryRunSession(
 			return nil
 		}
 		var resumeMax time.Time
-		if prev, ok := st.InProgress[key]; ok && !prev.SourceModTime.IsZero() && f.ModTime.After(prev.SourceModTime) {
-			resumeMax = prev.SourceModTime
+		if prev := st.resumeModTime(key); !prev.IsZero() && f.ModTime.After(prev) {
+			resumeMax = prev
 		}
 		prepared, n := prepareSegmentForUpload(seg, opts.Filter, target.Project.Policy, buildStampOptions(opts, target, userIDFor), resumeMax)
 		if n == 0 || prepared.Empty() {

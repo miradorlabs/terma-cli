@@ -11,9 +11,10 @@ import (
 )
 
 const (
-	UploadWorkers      = 4
-	concurrentQueueMin = 8
-	doneSaveBatch      = 16
+	UploadWorkers         = 4
+	concurrentQueueMin    = 8
+	doneSaveBatch         = 16
+	maxInProgressFailures = 3
 )
 
 var errWorkerStopped = errors.New("another upload worker stopped this project")
@@ -69,8 +70,8 @@ func (l *routeLedger) start(sp *routeSessionPlan, idx, total int, modTime time.T
 	start := sessionEvent(ProgressSessionStart, l.b, sp, "")
 	start.Index, start.Total = idx, total
 	l.report(start)
-	if prev, ok := l.st.InProgress[sp.key]; ok && !prev.SourceModTime.IsZero() && modTime.After(prev.SourceModTime) {
-		return prev.SourceModTime
+	if prev := l.st.resumeModTime(sp.key); !prev.IsZero() && modTime.After(prev) {
+		return prev
 	}
 	return time.Time{}
 }
@@ -100,9 +101,12 @@ func (l *routeLedger) orgAccessLost(opts Options, lost error, orgID, authURL str
 	}
 }
 
-func (l *routeLedger) failed(sp *routeSessionPlan, perm *PermanentError, at time.Time) (*routeStop, error) {
+func (l *routeLedger) failed(ctx context.Context, sp *routeSessionPlan, perm *PermanentError, at time.Time) (*routeStop, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := markSessionFailed(l.stateDir, l.st, l.b, sp, perm, at, l.report, l.sum); err != nil {
 		return nil, err
 	}
@@ -114,6 +118,35 @@ func (l *routeLedger) failed(sp *routeSessionPlan, perm *PermanentError, at time
 		reason := fmt.Sprintf("the server rejected %d sessions in a row (last: %s); fix the cause and run `terma history upload --retry-failed`", l.b.rejected, perm.Reason)
 		return &routeStop{skipReason: SkipSendFailed, reason: reason, settled: true}, nil
 	}
+	return nil, nil
+}
+
+func (l *routeLedger) recordSendFailure(ctx context.Context, sp *routeSessionPlan, sendErr error, at time.Time) (*routeStop, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	rec, ok := l.st.InProgress[sp.key]
+	if !ok || l.b.struck {
+		return &routeStop{skipReason: SkipSendFailed, reason: sendErr.Error()}, nil
+	}
+	rec.Attempts = max(0, rec.Attempts) + 1
+	rec.UpdatedAt = at.UTC()
+	if rec.Attempts < maxInProgressFailures {
+		l.st.InProgress[sp.key] = rec
+		if err := l.save(); err != nil {
+			return nil, err
+		}
+		l.b.struck = true
+		reason := fmt.Sprintf("%s (failed run %d of %d; will be set aside after %d failed runs)", sendErr.Error(), rec.Attempts, maxInProgressFailures, maxInProgressFailures)
+		return &routeStop{skipReason: SkipSendFailed, reason: reason}, nil
+	}
+	if err := markSessionFailed(l.stateDir, l.st, l.b, sp, &PermanentError{Reason: sendErr.Error()}, at, l.report, l.sum); err != nil {
+		return nil, err
+	}
+	l.unsaved = 0
+	l.b.struck = true
 	return nil, nil
 }
 
@@ -143,6 +176,7 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 		}
 	}
 	l.b.rejected = 0
+	l.b.struck = false
 	l.sum.SentSessions++
 	l.sum.SentRecords += records
 	l.sum.SentBytes += bytes
