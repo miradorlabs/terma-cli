@@ -19426,7 +19426,7 @@
         "read": false
       },
       "CLAUDE_CODE_WEBFETCH_SILENCE_MS": {
-        "description": "Upper bound in milliseconds on how long WebFetch waits with no data arriving before the fetch fails with a message such as `No data for 30s`. Set to `0` to turn this limit off. With `0` or a value above `60000`, a fetch can still time out after 60 seconds with no data. Requires Claude Code v2.1.333 or later",
+        "description": "Upper bound in milliseconds on how long WebFetch waits with no data arriving before the fetch fails with a message such as `No data for 30s`. The default is `30000` on v2.1.336 or later. Set to `0` to turn this limit off. With `0` or a value above `60000`, a fetch can still time out after 60 seconds with no data. Requires Claude Code v2.1.333 or later",
         "read": false
       },
       "CLAUDE_CODE_WEB_SEARCH_REFILLS_PER_HOUR": {
@@ -19862,7 +19862,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-08T15:44:23.420767712Z",
+    "fetched_at": "2026-12-08T18:01:53.648828207Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

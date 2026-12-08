@@ -3,6 +3,148 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.123",
+      "previous": "1.0.122",
+      "changes": [
+        {
+          "id": "prompt.context.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+24 −0 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: Anthropic/JS 0.94.0 → copilot-agent-runtime/<version>",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "request.headers.x-stainless-helper-method",
+          "category": "request",
+          "op": "removed",
+          "title": "Header x-stainless-helper-method removed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "request.headers.x-stainless-lang",
+          "category": "request",
+          "op": "removed",
+          "title": "Header x-stainless-lang removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "request.headers.x-stainless-package-version",
+          "category": "request",
+          "op": "removed",
+          "title": "Header x-stainless-package-version removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "request.headers.x-stainless-runtime",
+          "category": "request",
+          "op": "removed",
+          "title": "Header x-stainless-runtime removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.help environment",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `help environment` changed (+829 −389 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.programmaticToolCalling",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: programmaticToolCalling",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_TEST_AUTOPILOT_SANDBOX_DISABLE_FAILURE_ONCE_FILE",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: COPILOT_TEST_AUTOPILOT_SANDBOX_DISABLE_FAILURE_ONCE_FILE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.XDG_STATE_HOME",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: XDG_STATE_HOME",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_TEST_EXTENSION_RELOAD_COMPLETE_FILE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_TEST_EXTENSION_RELOAD_COMPLETE_FILE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_TEST_INITIAL_EXTENSION_CONFIGURE_RETURN_RELEASE_FILE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_TEST_INITIAL_EXTENSION_CONFIGURE_RETURN_RELEASE_FILE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_TEST_INITIAL_EXTENSION_START_RELEASE_FILE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_TEST_INITIAL_EXTENSION_START_RELEASE_FILE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.TESTING_TAR_FAKE_PLATFORM",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: TESTING_TAR_FAKE_PLATFORM",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.__FAKE_FS_O_FILENAME__",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: __FAKE_FS_O_FILENAME__",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.__FAKE_PLATFORM__",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: __FAKE_PLATFORM__",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.0.122",
       "previous": "1.0.121",
       "changes": [

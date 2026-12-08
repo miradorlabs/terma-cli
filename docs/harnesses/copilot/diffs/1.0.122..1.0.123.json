@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "harness": "copilot",
+  "from": "1.0.122",
+  "to": "1.0.123",
+  "generated_at": "2026-12-08T18:01:53.648828207Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
+    "text": "- Copilot CLI warns when skill information is shortened or omitted because it exceeds the prompt budget and points to `SKILL_CHAR_BUDGET` to adjust the limit.\n- Opt in to programmatic tool calling in /settings. It is off by default, and changes take effect after restarting Copilot CLI.\n- The footer no longer flashes the previous branch's pull request number or check counts when you switch branches or repositories.\n- Keep valid generated session titles like \"Bold Title in Android Apps\", both when naming a new session and when running `/rename` without a name.\n- On Linux and macOS, Copilot can find and open files with literal backslashes in their names even when glob and grep results are summarized.\n- In sandboxed CLI sessions, grep and glob can now search extension SDK files and other session paths that were already readable with view.\n- Steering the main conversation no longer causes sub-agents to stop waiting for their shell commands to finish, even if the main turn was waiting on an agent.\n- Granting folder trust for the current session no longer triggers a false managed policy warning or leaves an extra session behind when resuming.\n- Clear the Working indicator when a response finishes, even after conversation compaction.\n- When the content filter stops a reply, the notice that the model returned no content now appears once instead of repeating.\n- Keep distinct pytest warnings and tracebacks in compacted shell output, even when they share the same first line.\n- Show failed tool calls and their error messages in `copilot -p` output and the raw transcript when a tool receives a non-text value where it expects text.\n- Apply normal permission checks when Copilot accesses internal session files instead of automatically trusting them as workspace files.\n- After you trust a folder, automatic MCP reloads no longer retry failed servers with unchanged configurations. Manual reloads still retry them.\n- Pass the live session handle and workingDirectory directly on canvas callback contexts so extension canvases restore reliably on session resume.\n- Dismiss Copilot Fusion feedback, session feedback, and Auto tier recommendation hints with Ctrl+X, then X.\n- Session usage totals include completed background context summaries even if you close the session before the summary is applied\n- Running Copilot CLI sessions keep their custom instructions when you start or resume another session.\n- Keep the \"Disabled tools\" notice out of assistant replies in `copilot --acp` while still reporting unknown tool names.\n- The /model picker shows the active context window in bold, so pressing Tab visibly switches it even when the terminal limits or adjusts colors.\n- Prevent bursts of streamed output from taking hosted sessions offline. If the host stops unexpectedly, the CLI exits with an error so a supervisor can restart it.\n- Hosted and shared sessions (host mode, session sharing and SDK hosts) no longer go offline when tool output, shell output or progress updates arrive faster than the host can acknowledge them.\n- The built-in SQL tool preserves every column and its value in local query results, even when joins or aliases produce duplicate column names.\n- The footer drops the previous branch's pull request tag as soon as you switch branches, instead of showing it next to the new branch until its lookup returns\n- Hide the Enter shortcut hint in the /model picker when the highlighted model cannot be selected.\n- The /model picker shows Tab and left/right arrow shortcuts only when they work on the highlighted row.\n- The CLI footer now shows how much context is still in use immediately after `/rewind` or `/undo`, without waiting for the next prompt.\n- Show a notice when Copilot needs your response while /ask or /btw is open, so you know to close the dialog and respond.\n- Prompts you take back with Esc Esc before the model answers no longer appear in local session search or summaries.\n- Ctrl+C pressed in Autopilot just after one turn ends and before the next continuation starts now stops the request, instead of only showing the exit hint while Autopilot keeps going.\n- Hide the misleading Ctrl+C interrupt hint when Copilot is only waiting for background shells. Use /tasks to stop those shells.\n- Review and approve or reject changes in your connected IDE when Copilot proposes creating an empty file or removing all text from a file.\n- Pressing Ctrl+C before the CLI interface appears no longer leaves stray characters at the shell prompt.\n- Preserve `npm pack` report details, including package size and file count, when Copilot runs it in the same shell command as `npm ci` or `npm install`.\n- Directories added with /add-dir appear immediately when you open the file picker by typing @.\n- Keep prompts and replies from a second terminal in session history when a background shell or agent task finishes in the first terminal.\n- Image reads no longer show an incorrect line count in the CLI.\n- Preserve existing editor keybindings in VS Code, Cursor, and Windsurf when /terminal-setup runs overlap.\n- Keep grep matches tied to the correct files and line numbers when searching dated build logs that contain compiler warnings.\n- Preserve leading asterisks in Markdown code blocks inside bulleted lists instead of turning them into bullets.\n- Press Esc once to cancel tool approval prompts or close pickers like /model and /ide, even when a timeline row has focus.\n- Copilot can create SQLite triggers in the session database, even when the same SQL batch contains other statements.\n- Tool approval prompts and /share exports show large integer arguments exactly, without blanking the terminal or failing to export.\n- A stopped subagent's own view (Enter on its `/tasks` row) shows the command it was running as interrupted instead of still running.\n- Searching the Issues or Pull requests tab for a number with no issue or pull request shows no match instead of \"Search failed.\" with the raw API error.\n- Report the number of skills a plugin actually loads when you install or update it.\n- Copilot reports the recorded exit code when listing completed detached shell commands, so it can tell whether a background command succeeded or failed.\n- Expanded GitHub Code Search results no longer include a redundant result count or repeat the requested repository.\n- Remote access now tells you when you need to sign in or when offline mode makes it unavailable, instead of pointing you to a setting that's already on or a command you can't use.\n- `copilot -p` and sessions resumed with `--resume` now leave the skills listed in `disabledSkills` out of the skill budget warning and the skill list they report.\n- Show previously missing status lines in `copilot -p` when Copilot sends a message to multiple agents or an agent group.\n- Keep your place when you're scrolled up and a large update to a streaming reply redraws the text or table you're reading.\n- Prompts sent after `/cd` wait for slow-starting MCP servers instead of failing after 30 seconds\n- Collapsed tool summaries count each file once, even when Copilot reads it in chunks or reads it again.\n- Show the correct ages for earlier turns in `/rewind` when resuming a session whose event log rotated.\n- Pressing Ctrl+Z when Copilot was started without a job-control shell (for example `tmux new-session copilot` or `ssh -t host copilot`) no longer leaves the terminal unresponsive: the prompt comes back with its draft.\n- `copilot --version` no longer fails with `Resource temporarily unavailable (os error 11)` when its output goes to a pipe that is full until the reader catches up.\n- Custom agents using `file_search` now find both `README` and `README.md` with `README{,.md}` instead of silently omitting `README`.\n- Keep Markdown task list checkboxes on the same line as their labels in prompt mode and /ask, even when blank lines separate the items.\n- Show tool calls under the correct task in the focused timeline when the agent moves from one task to another.\n- Ctrl+T toggles reasoning display even when pressed before the default model finishes loading at startup.\n- Warn when entering Autopilot in another session if its permission policy may automatically deny tool calls.\n- /delegate works with GitHub remotes that use SSH over port 443 (ssh.github.com).\n- The `/settings` map editor (Env, Extra known marketplaces and other map settings) keeps each entry's name whole beside a long value, instead of cutting the name and moving that value out of line.\n- Proxy auto-config scripts and `run_program` use the first occurrence of ambiguous local times when daylight saving time ends\n- Resumed and shared Copilot Fusion transcripts show routing warnings and first-pass previews below the prompt they belong to when Copilot recalls memories.\n- /search scrolls to the selected match after you expand a timeline row in a long session.\n- Show prompts only in the queue while MCP servers start after `/cd`, instead of showing them as both queued and sent.\n- Directories approved for the session at a permission prompt now appear in the @ picker.\n- The session SQL tool no longer skips or splits statements incorrectly when quoted names or aliases contain apostrophes, semicolons, or comment markers.\n- Copilot can accurately report which files it already changed when you cancel a multi-file patch partway through approval\n- Keep the stashed draft when you press Ctrl+S during Ctrl+R history search and then select or run a match.\n- After switching to Autopilot with Shift+Tab, setting an objective with /autopilot or /goal no longer incorrectly reports that the objective was inferred.\n- Use a short session ID with `/resume` to reload the current session even before sending its first prompt.\n- Show the reset date and an upgrade link when Copilot Free users run out of monthly chat requests in the CLI.\n- The SQL tool returns results for valid queries without a space after SELECT, VALUES, or EXPLAIN, such as `SELECT*FROM todos`.\n- When you try to enable Browser Use or Computer Use blocked by your organization, the CLI explains why the plugin stays off and confirms that your preference was saved.\n- `/resume` explains why a saved session can't be loaded instead of reporting it as not found.\n- Retry without images when the model rejects an oversized image, so the session can continue.\n- Conversation compaction retries with less history when it hits the model's context limit, including during /compact and model switches.\n- Signing in to an MCP server whose token never expires no longer asks you to sign in again every time Copilot starts.\n- Install and update commit-pinned plugins when the requested commit is already cached and a stale Git shallow lock is present.\n- Fix /rewind so it can rewind early turns in resumed sessions after compaction and restore their file changes when requested\n- Fix sign-in failures for Microsoft Entra-protected MCP servers that advertise OAuth client ID metadata support.\n- The ci-status statusline item's pull request lookup costs 1 GitHub rate-limit point instead of 5 in the usual case, so open sessions use less of your GitHub API limit.\n- In ACP clients, Copilot shows clear labels when listing shell sessions or reading and stopping PowerShell sessions, and marks PowerShell output reads as read operations.\n- Starting a turn no longer hangs when a plugin reload is stuck in another session on the same profile.\n- Prevent repeated terminal warnings during CLI startup when managed policy fails to apply and the automatic retry also fails\n- Assisted Permissions ask for approval before running commands or transferring files on remote hosts you haven't named, even for read-only commands.\n- Assisted Permissions reviews unrequested searches for private keys and attempts to list or read personal credential stores instead of approving them without review.\n- Assisted Permissions no longer gets stuck on accumulated automatic denials from earlier turns in long-running sessions.\n- Assisted Permissions asks for manual approval less often on Copilot Free and Student plans when Auto selects a model that can't review permission requests.\n- Assisted Permissions no longer treats a command that ran and failed as a prior permission denial when reviewing follow-up actions, such as installing a missing dependency.\n- Path access prompts show the full shell command and what it intends to do before you approve access.\n- Assisted Permissions avoids unnecessary approval prompts for routine actions like requested local Git merges and file renames, while still honoring your restrictions.\n- Expand a completed \"Asked user\" timeline entry to see the full question and the options you were offered.\n- On Windows, start a new local-model chat even if the previous session's model server is still shutting down.\n- On supported Windows hosts, retry sandbox creation with narrower permissions when IT policy blocks it.\n- When the sandbox blocks a command partway through, you can add the path and let Copilot continue without re-running the steps that already ran, and Copilot is told what happened\n- Let agents load, inspect, configure, select, and navigate Session Log Viewer canvases\n- Show loading and error messages in /subagents when looking up the complementary model, and let users back out with Escape.\n- Reduce memory use in long-running Copilot CLI sessions while keeping older session history available on demand.\n- Assisted Permissions asks for approval less often when Copilot chains or pipes read-only shell commands that stay within your workspace.\n- Show Policy Helper diagnostics, and Policy Helper failures that let the session continue, as warnings."
+  },
+  "summary": {
+    "changes": 17,
+    "categories": {
+      "cli": 1,
+      "config": 9,
+      "prompt": 1,
+      "request": 5,
+      "storage": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 16,
+      "notable": 1
+    },
+    "undocumented": 14
+  },
+  "changes": [
+    {
+      "id": "prompt.context.2.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "2",
+        "text"
+      ],
+      "title": "Injected context changed (+24 −0 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -7,4 +7,5 @@\n \n other_tool_ids:\n - \"lexical_code_search\"\n+- \"semantic_code_search\"\n </system_reminder>\n",
+      "stats": {
+        "added_chars": 24,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "request.headers.user-agent",
+      "category": "request",
+      "op": "changed",
+      "path": [
+        "request",
+        "headers",
+        "user-agent"
+      ],
+      "title": "Header user-agent: Anthropic/JS 0.94.0 → copilot-agent-runtime/<version>",
+      "impact": "informational",
+      "before": "Anthropic/JS 0.94.0",
+      "after": "copilot-agent-runtime/<version>",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "request.headers.x-stainless-helper-method",
+      "category": "request",
+      "op": "removed",
+      "path": [
+        "request",
+        "headers",
+        "x-stainless-helper-method"
+      ],
+      "title": "Header x-stainless-helper-method removed",
+      "impact": "informational",
+      "before": "stream",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "request.headers.x-stainless-lang",
+      "category": "request",
+      "op": "removed",
+      "path": [
+        "request",
+        "headers",
+        "x-stainless-lang"
+      ],
+      "title": "Header x-stainless-lang removed",
+      "impact": "informational",
+      "before": "js",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "request.headers.x-stainless-package-version",
+      "category": "request",
+      "op": "removed",
+      "path": [
+        "request",
+        "headers",
+        "x-stainless-package-version"
+      ],
+      "title": "Header x-stainless-package-version removed",
+      "impact": "informational",
+      "before": "0.94.0",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "request.headers.x-stainless-runtime",
+      "category": "request",
+      "op": "removed",
+      "path": [
+        "request",
+        "headers",
+        "x-stainless-runtime"
+      ],
+      "title": "Header x-stainless-runtime removed",
+      "impact": "informational",
+      "before": "node",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.help environment",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "help environment"
+      ],
+      "title": "Full help text of `help environment` changed (+829 −389 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -22,11 +22,12 @@\n `COPILOT_CLI_DIST_DIR` selects an explicit package but does not enable updates for a development-identity package.\n On other standalone-binary installations, disabling it this way or with --no-auto-update also makes launches ignore any newer version already in the package cache and run the version built into the installed binary.\n \n-  `COPILOT_BACKGROUND_COMPACTION_THRESHOLD`: fraction of the model's context window (for example \"0.7\") at which the CLI starts compacting the conversation in the background; defaults to 0.8 (a few models have their own default).\n+  `COPILOT_BACKGROUND_COMPACTION_THRESHOLD`: fraction of the model's context window (for example \"0.7\") at which background compaction starts; defaults to 0.8 (a few models have their own default).\n+For models using Session Memory rollover instead (for example `mai-code-2`), an explicit value sets the rollover reminder threshold, clamped to leave room for checkpoint recovery; it does not start background compaction.\n \n   `COPILOT_BASH_PATH`: path of the bash executable used for the agent's shell commands and for command hooks. By default the first executable of /bin/bash, /usr/bin/bash, /usr/local/bin/bash, and /run/current-system/sw/bin/bash is used, then bash from PATH; on Windows, bash from PATH.\n \n-  `COPILOT_BUFFER_EXHAUSTION_THRESHOLD`: fraction of the model's context window at which compaction blocks the conversation until it finishes; defaults to 0.95.\n+  `COPILOT_BUFFER_EXHAUSTION_THRESHOLD`: fraction of the model's context window at which compaction blocks the conversation until it finishes; defaults to 0.95. Does not apply while Session Memory rollover replaces compaction.\n \n   `COPILOT_CACHE_HOME`: directory for cached data that can be deleted and re-created, such as downloaded CLI versions. Not affected by COPILOT_HOME. Defaults to `~/Library/Caches/copilot` on macOS, `%LOCALAPPDATA%\\copilot` on Windows, and `$XDG_CACHE_HOME/copilot` or `~/.cache/copilot` elsewhere.\n \n@@ -39,6 +40,8 @@\n Device-managed settings take precedence over server-managed settings, and both take precedence over this variable.\n Unrelated managed settings do not suppress this fallback.\n Invalid values log a warning and use the default.\n+\n+  `COPILOT_CLI_POLICY_HELPER_DIAGNOSTICS`: set to \"0\" or \"false\" to ignore the warnings (`diagnostics`) that a Policy Helper reports with its settings. The helper's settings still apply.\n \n   `COPILOT_CLI_VERSION`: override the CLI version used for update comparisons.\n On standalone development builds, a canonical semantic version also opts into release-style cached-package selection and CLI updates, but does not pin cache selection to that exact version or change the version displayed by `--version`.\n",
+      "stats": {
+        "added_chars": 829,
+        "removed_chars": 389
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.programmaticToolCalling",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "programmaticToolCalling"
+      ],
+      "title": "New setting: programmaticToolCalling",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Let the agent call tools from a short program with run_program. Off by default. Set true or false to override any feature flag or experiment. Restart Copilot to apply changes.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_TEST_AUTOPILOT_SANDBOX_DISABLE_FAILURE_ONCE_FILE",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_TEST_AUTOPILOT_SANDBOX_DISABLE_FAILURE_ONCE_FILE"
+      ],
+      "title": "New environment variable: COPILOT_TEST_AUTOPILOT_SANDBOX_DISABLE_FAILURE_ONCE_FILE",
+      "impact": "informational",
+      "before": null,
+      "after": "COPILOT_TEST_AUTOPILOT_SANDBOX_DISABLE_FAILURE_ONCE_FILE",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.XDG_STATE_HOME",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "XDG_STATE_HOME"
+      ],
+      "title": "New environment variable: XDG_STATE_HOME",
+      "impact": "informational",
+      "before": null,
+      "after": "XDG_STATE_HOME",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_TEST_EXTENSION_RELOAD_COMPLETE_FILE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_TEST_EXTENSION_RELOAD_COMPLETE_FILE"
+      ],
+      "title": "Environment variable no longer read: COPILOT_TEST_EXTENSION_RELOAD_COMPLETE_FILE",
+      "impact": "informational",
+      "before": "COPILOT_TEST_EXTENSION_RELOAD_COMPLETE_FILE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_TEST_INITIAL_EXTENSION_CONFIGURE_RETURN_RELEASE_FILE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_TEST_INITIAL_EXTENSION_CONFIGURE_RETURN_RELEASE_FILE"
+      ],
+      "title": "Environment variable no longer read: COPILOT_TEST_INITIAL_EXTENSION_CONFIGURE_RETURN_RELEASE_FILE",
+      "impact": "informational",
+      "before": "COPILOT_TEST_INITIAL_EXTENSION_CONFIGURE_RETURN_RELEASE_FILE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_TEST_INITIAL_EXTENSION_START_RELEASE_FILE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_TEST_INITIAL_EXTENSION_START_RELEASE_FILE"
+      ],
+      "title": "Environment variable no longer read: COPILOT_TEST_INITIAL_EXTENSION_START_RELEASE_FILE",
+      "impact": "informational",
+      "before": "COPILOT_TEST_INITIAL_EXTENSION_START_RELEASE_FILE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.TESTING_TAR_FAKE_PLATFORM",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "TESTING_TAR_FAKE_PLATFORM"
+      ],
+      "title": "Environment variable no longer read: TESTING_TAR_FAKE_PLATFORM",
+      "impact": "informational",
+      "before": "TESTING_TAR_FAKE_PLATFORM",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.__FAKE_FS_O_FILENAME__",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "__FAKE_FS_O_FILENAME__"
+      ],
+      "title": "Environment variable no longer read: __FAKE_FS_O_FILENAME__",
+      "impact": "informational",
+      "before": "__FAKE_FS_O_FILENAME__",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.__FAKE_PLATFORM__",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "__FAKE_PLATFORM__"
+      ],
+      "title": "Environment variable no longer read: __FAKE_PLATFORM__",
+      "impact": "informational",
+      "before": "__FAKE_PLATFORM__",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "storage.logs.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "logs",
+        "path"
+      ],
+      "title": "On-disk logs path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/process-<n>-4515.log",
+      "after": "<home>/.copilot/logs/process-<n>-4292.log",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    }
+  ]
+}

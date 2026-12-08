@@ -7,24 +7,60 @@
     "homepage": "https://github.com/github/copilot-cli",
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
-    "latest": "1.0.122",
+    "latest": "1.0.123",
     "support": "supported",
-    "versions_tracked": 18,
+    "versions_tracked": 19,
     "first_tracked": "2026-10-28",
     "last_change": {
-      "from": "1.0.121",
-      "to": "1.0.122",
-      "at": "2026-12-08T10:03:00.868653331Z",
-      "released_at": "2026-12-07T14:55:52.295Z",
-      "changes": 8,
+      "from": "1.0.122",
+      "to": "1.0.123",
+      "at": "2026-12-08T18:01:53.648828207Z",
+      "released_at": "2026-12-08T17:44:32.553Z",
+      "changes": 17,
       "categories": {
-        "cli": 2,
-        "config": 5,
+        "cli": 1,
+        "config": 9,
+        "prompt": 1,
+        "request": 5,
         "storage": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "1.0.123",
+      "released_at": "2026-12-08T17:44:32.553Z",
+      "captured_at": "2026-12-08T18:01:53.648828207Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.122",
+      "changes": 17,
+      "categories": {
+        "cli": 1,
+        "config": 9,
+        "prompt": 1,
+        "request": 5,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 16,
+        "notable": 1
+      },
+      "undocumented": 14,
+      "highlights": [
+        "Injected context changed (+24 −0 chars)",
+        "Header user-agent: Anthropic/JS 0.94.0 → copilot-agent-runtime/<version>",
+        "Header x-stainless-helper-method removed"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-08T18:01:53.648828207Z",
+      "attempts": 1
+    },
     {
       "version": "1.0.122",
       "released_at": "2026-12-07T14:55:52.295Z",

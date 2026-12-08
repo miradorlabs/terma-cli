@@ -13761,6 +13761,61 @@
     "test": "TestRelayCopilotToolsGetNoExporter/v1.0.122"
   },
   {
+    "harness": "copilot",
+    "version": "1.0.123",
+    "platform": "darwin/arm64",
+    "capability": "relay.content_allowed",
+    "result": "pass",
+    "last_run": "2026-12-08T18:00:08.015002Z",
+    "first_passed": "2026-12-08T18:00:08.015002Z",
+    "terma": "terma version dev",
+    "test": "TestRelayCopilot/v1.0.123/content"
+  },
+  {
+    "harness": "copilot",
+    "version": "1.0.123",
+    "platform": "darwin/arm64",
+    "capability": "relay.content_withheld",
+    "result": "pass",
+    "last_run": "2026-12-08T18:00:30.662413Z",
+    "first_passed": "2026-12-08T18:00:30.662413Z",
+    "terma": "terma version dev",
+    "test": "TestRelayCopilot/v1.0.123/withheld"
+  },
+  {
+    "harness": "copilot",
+    "version": "1.0.123",
+    "platform": "darwin/arm64",
+    "capability": "relay.only_opted_in",
+    "result": "pass",
+    "last_run": "2026-12-08T18:00:46.602591Z",
+    "first_passed": "2026-12-08T18:00:46.602591Z",
+    "terma": "terma version dev",
+    "test": "TestRelayCopilotOutsideARepository/v1.0.123"
+  },
+  {
+    "harness": "copilot",
+    "version": "1.0.123",
+    "platform": "darwin/arm64",
+    "capability": "relay.telemetry",
+    "result": "pass",
+    "last_run": "2026-12-08T18:00:30.66249Z",
+    "first_passed": "2026-12-08T18:00:30.66249Z",
+    "terma": "terma version dev",
+    "test": "TestRelayCopilot/v1.0.123"
+  },
+  {
+    "harness": "copilot",
+    "version": "1.0.123",
+    "platform": "darwin/arm64",
+    "capability": "relay.tools_no_token",
+    "result": "pass",
+    "last_run": "2026-12-08T18:00:59.38397Z",
+    "first_passed": "2026-12-08T18:00:59.38397Z",
+    "terma": "terma version dev",
+    "test": "TestRelayCopilotToolsGetNoExporter/v1.0.123"
+  },
+  {
     "harness": "dsh",
     "version": "0.2.0-rc.2",
     "platform": "darwin/arm64",

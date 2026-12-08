@@ -1,7 +1,43 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T15:44:23.420767712Z",
+  "generated_at": "2026-12-08T18:01:53.648828207Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.123",
+      "released_at": "2026-12-08T17:44:32.553Z",
+      "captured_at": "2026-12-08T18:01:53.648828207Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.122",
+      "changes": 17,
+      "categories": {
+        "cli": 1,
+        "config": 9,
+        "prompt": 1,
+        "request": 5,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 16,
+        "notable": 1
+      },
+      "undocumented": 14,
+      "highlights": [
+        "Injected context changed (+24 −0 chars)",
+        "Header user-agent: Anthropic/JS 0.94.0 → copilot-agent-runtime/<version>",
+        "Header x-stainless-helper-method removed"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-08T18:01:53.648828207Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -6261,39 +6297,6 @@
         "New setting: features.mcp_oauth_refresh_coordination",
         "Default of tui.keymap: {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s… → {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s…",
         "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.259",
-      "released_at": "2026-09-02T21:21:42.115Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.258",
-      "changes": 15,
-      "categories": {
-        "cli": 4,
-        "config": 9,
-        "filesystem": 1,
-        "hooks": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 14,
-        "notable": 1
-      },
-      "undocumented": 10,
-      "highlights": [
-        "Default of `claude ultrareview --timeout`: 30 → 45",
-        "PostModelSwitch hook payload field prompt_id added",
-        "New flag `claude --permission-prompts`"
       ],
       "signing": "valid"
     }

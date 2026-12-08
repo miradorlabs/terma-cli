@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.122",
-    "builds": 18
+    "newest": "1.0.123",
+    "builds": 19
   },
   "items": {
     "cli.commands.copilot app": {
@@ -2867,6 +2867,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.COPILOT_TEST_AUTOPILOT_SANDBOX_DISABLE_FAILURE_ONCE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.123",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.COPILOT_TEST_BACKGROUND_TASK_REFRESH_GATE": {
       "kind": "env_var",
       "ranges": [
@@ -2916,8 +2927,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": null,
-          "removed": null
+          "until": "1.0.122",
+          "removed": "1.0.123"
         }
       ],
       "since_bounded": false
@@ -3037,8 +3048,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": null,
-          "removed": null
+          "until": "1.0.122",
+          "removed": "1.0.123"
         }
       ],
       "since_bounded": false
@@ -3048,8 +3059,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": null,
-          "removed": null
+          "until": "1.0.122",
+          "removed": "1.0.123"
         }
       ],
       "since_bounded": false
@@ -4016,8 +4027,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": null,
-          "removed": null
+          "until": "1.0.122",
+          "removed": "1.0.123"
         }
       ],
       "since_bounded": false
@@ -4198,6 +4209,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.XDG_STATE_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.123",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.ZELLIJ": {
       "kind": "env_var",
       "ranges": [
@@ -4214,8 +4236,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": null,
-          "removed": null
+          "until": "1.0.122",
+          "removed": "1.0.123"
         }
       ],
       "since_bounded": false
@@ -4225,8 +4247,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": null,
-          "removed": null
+          "until": "1.0.122",
+          "removed": "1.0.123"
         }
       ],
       "since_bounded": false
@@ -5561,6 +5583,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.programmaticToolCalling": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.123",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.proxyKerberosServicePrincipal": {
       "kind": "setting",
