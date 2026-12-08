@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "harness": "claude",
+  "from": "2.1.339",
+  "to": "2.1.340",
+  "generated_at": "2026-12-08T20:28:55.310147304Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 14,
+    "categories": {
+      "config": 11,
+      "filesystem": 3
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 14,
+      "notable": 0
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "config.env_vars.CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"
+      ],
+      "title": "New environment variable: CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS",
+      "impact": "informational",
+      "before": null,
+      "after": "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS"
+      ],
+      "title": "New environment variable: CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS",
+      "impact": "informational",
+      "before": null,
+      "after": "CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_CODE_SUBAGENT_MODEL_FORCE"
+      ],
+      "title": "New environment variable: CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
+      "impact": "informational",
+      "before": null,
+      "after": "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.CLAUDE_CODE_USE_COWORK_PLUGINS",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_CODE_USE_COWORK_PLUGINS"
+      ],
+      "title": "New environment variable: CLAUDE_CODE_USE_COWORK_PLUGINS",
+      "impact": "informational",
+      "before": null,
+      "after": "CLAUDE_CODE_USE_COWORK_PLUGINS",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.NODE_ENVhooksModulesWakeBoundhooksModulesSwitchReadisLoadOwedretryUnloadedModuleshooksModulesSwitchFollowingisManagedPendingisPersonsOuthooksModulesSwitchRereadingendWaitersbusySinceidleWaitersvalveTimeredgeAtforeground",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "NODE_ENVhooksModulesWakeBoundhooksModulesSwitchReadisLoadOwedretryUnloadedModuleshooksModulesSwitchFollowingisManagedPendingisPersonsOuthooksModulesSwitchRereadingendWaitersbusySinceidleWaitersvalveTimeredgeAtforeground"
+      ],
+      "title": "New environment variable: NODE_ENVhooksModulesWakeBoundhooksModulesSwitchReadisLoadOwedretryUnloadedModuleshooksModulesSwitchFollowingisManagedPendingisPersonsOuthooksModulesSwitchRereadingendWaitersbusySinceidleWaitersvalveTimeredgeAtforeground",
+      "impact": "informational",
+      "before": null,
+      "after": "NODE_ENVhooksModulesWakeBoundhooksModulesSwitchReadisLoadOwedretryUnloadedModuleshooksModulesSwitchFollowingisManagedPendingisPersonsOuthooksModulesSwitchRereadingendWaitersbusySinceidleWaitersvalveTimeredgeAtforeground",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.CLAUDE_CODE_AUTO_MODE_SERVER",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_CODE_AUTO_MODE_SERVER"
+      ],
+      "title": "Environment variable no longer read: CLAUDE_CODE_AUTO_MODE_SERVER",
+      "impact": "informational",
+      "before": "CLAUDE_CODE_AUTO_MODE_SERVER",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.CLAUDE_CODE_CUSTOM_OAUTH_URL",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_CODE_CUSTOM_OAUTH_URL"
+      ],
+      "title": "Environment variable no longer read: CLAUDE_CODE_CUSTOM_OAUTH_URL",
+      "impact": "informational",
+      "before": "CLAUDE_CODE_CUSTOM_OAUTH_URL",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.CLAUDE_HOOK_GATE_BEFORE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_HOOK_GATE_BEFORE"
+      ],
+      "title": "Environment variable no longer read: CLAUDE_HOOK_GATE_BEFORE",
+      "impact": "informational",
+      "before": "CLAUDE_HOOK_GATE_BEFORE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.CLAUDE_HOOK_GATE_SCRIPT",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_HOOK_GATE_SCRIPT"
+      ],
+      "title": "Environment variable no longer read: CLAUDE_HOOK_GATE_SCRIPT",
+      "impact": "informational",
+      "before": "CLAUDE_HOOK_GATE_SCRIPT",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.NODE_ENVresolveToolJudgesetToolJudgeResolverresolveRawCallRefusalsetRawCallResolverresolveToolCheckpassthroughServingGroupProvidersetToolCheckResolvercompactOutputtypedCommandLineshownOutputlocalCommandOutputslastsavelocalCommandRunownLaunchMarkermeauto_mode_server_fallbackauto_default_nudgesend_to_project_remote_control_offer",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "NODE_ENVresolveToolJudgesetToolJudgeResolverresolveRawCallRefusalsetRawCallResolverresolveToolCheckpassthroughServingGroupProvidersetToolCheckResolvercompactOutputtypedCommandLineshownOutputlocalCommandOutputslastsavelocalCommandRunownLaunchMarkermeauto_mode_server_fallbackauto_default_nudgesend_to_project_remote_control_offer"
+      ],
+      "title": "Environment variable no longer read: NODE_ENVresolveToolJudgesetToolJudgeResolverresolveRawCallRefusalsetRawCallResolverresolveToolCheckpassthroughServingGroupProvidersetToolCheckResolvercompactOutputtypedCommandLineshownOutputlocalCommandOutputslastsavelocalCommandRunownLaunchMarkermeauto_mode_server_fallbackauto_default_nudgesend_to_project_remote_control_offer",
+      "impact": "informational",
+      "before": "NODE_ENVresolveToolJudgesetToolJudgeResolverresolveRawCallRefusalsetRawCallResolverresolveToolCheckpassthroughServingGroupProvidersetToolCheckResolvercompactOutputtypedCommandLineshownOutputlocalCommandOutputslastsavelocalCommandRunownLaunchMarkermeauto_mode_server_fallbackauto_default_nudgesend_to_project_remote_control_offer",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.OTEL_EXPORTER_OTLP_TRACES_INSECURE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "OTEL_EXPORTER_OTLP_TRACES_INSECURE"
+      ],
+      "title": "Environment variable no longer read: OTEL_EXPORTER_OTLP_TRACES_INSECURE",
+      "impact": "informational",
+      "before": "OTEL_EXPORTER_OTLP_TRACES_INSECURE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "filesystem.linux/amd64.paths.<home>/.claude/state/settings-checkout",
+      "category": "filesystem",
+      "op": "added",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "paths",
+        "<home>/.claude/state/settings-checkout"
+      ],
+      "title": "Now looks for ~/.claude/state/settings-checkout (linux/amd64)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "ops": [
+          "probe"
+        ],
+        "phases": [
+          "startup"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "filesystem.linux/amd64.exec./bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; do case \"$__cc_lib_rest\" in '\"'\"''\"'\"') break;; esac; __cc_lib_size=${#__cc_lib_rest}; __cc_lib_entry=\"${__cc_lib_rest%%[:;[:cntrl:]]*}\"; __cc_lib_rest=\"${__cc_lib_rest#\"$__cc_lib_entry\"?}\"; case $((${#__cc_lib_rest} < __cc_lib_size)) in 0*) __cc_lib_drop=1; break;; esac; case \"$__cc_lib_entry\" in …",
+      "category": "filesystem",
+      "op": "changed",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "exec",
+        "/bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; do case \"$__cc_lib_rest\" in '\"'\"''\"'\"') break;; esac; __cc_lib_size=${#__cc_lib_rest}; __cc_lib_entry=\"${__cc_lib_rest%%[:;[:cntrl:]]*}\"; __cc_lib_rest=\"${__cc_lib_rest#\"$__cc_lib_entry\"?}\"; case $((${#__cc_lib_rest} < __cc_lib_size)) in 0*) __cc_lib_drop=1; break;; esac; case \"$__cc_lib_entry\" in …"
+      ],
+      "title": "Command changed: `/bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_L …` (+449 −457 chars) (linux/amd64)",
+      "impact": "informational",
+      "before": "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …",
+      "after": "/bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; do case \"$__cc_lib_rest\" in '\"'\"''\"'\"') break;; esac; __cc_lib_size=${#__cc_lib_rest}; __cc_lib_entry=\"${__cc_lib_rest%%[:;[:cntrl:]]*}\"; __cc_lib_rest=\"${__cc_lib_rest#\"$__cc_lib_entry\"?}\"; case $((${#__cc_lib_rest} < __cc_lib_size)) in 0*) __cc_lib_drop=1; break;; esac; case \"$__cc_lib_entry\" in …",
+      "text_diff": "@@ -1,9 +1,2 @@\n /bin/bash\n--c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && \\builtin shopt\n--u extglob failglob 2>/dev/null || true && { \\builtin unalias\n--- 'which'; \\builtin unset\n--f\n--- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias\n--- 'unsetenv'; \\builtin unset\n--f\n--- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …\n+-c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; do case \"$__cc_lib_rest\" in '\"'\"''\"'\"') break;; esac; __cc_lib_size=${#__cc_lib_rest}; __cc_lib_entry=\"${__cc_lib_rest%%[:;[:cntrl:]]*}\"; __cc_lib_rest=\"${__cc_lib_rest#\"$__cc_lib_entry\"?}\"; case $((${#__cc_lib_rest} < __cc_lib_size)) in 0*) __cc_lib_drop=1; break;; esac; case \"$__cc_lib_entry\" in …\n",
+      "stats": {
+        "added_chars": 449,
+        "removed_chars": 457
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "filesystem.linux/amd64.exec./bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; …",
+      "category": "filesystem",
+      "op": "changed",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "exec",
+        "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; …"
+      ],
+      "title": "Command changed: `/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && …` (+450 −515 chars) (linux/amd64)",
+      "impact": "informational",
+      "before": "/bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; do case \"$__cc_lib_rest\" in '\"'\"''\"'\"') break;; esac; __cc_lib_size=${#__cc_lib_rest}; __cc_lib_entry=\"${__cc_lib_rest%%[:;]*}\"; __cc_lib_rest=\"${__cc_lib_rest#\"$__cc_lib_entry\"?}\"; case $((${#__cc_lib_rest} < __cc_lib_size)) in 0*) __cc_lib_drop=1; break;; esac; case \"$__cc_lib_entry\" in /*|'\"'\"'$ORIGIN'\"'\"'|'\"'\"'$ORIGIN/'\"'\"'*|'\"'\"'${ORIGIN}'\"'\"'|'\"'\"'${ORIGIN}/'\"'\"'*) …",
+      "after": "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; …",
+      "text_diff": "@@ -1,2 +1,9 @@\n /bin/bash\n--c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; do case \"$__cc_lib_rest\" in '\"'\"''\"'\"') break;; esac; __cc_lib_size=${#__cc_lib_rest}; __cc_lib_entry=\"${__cc_lib_rest%%[:;]*}\"; __cc_lib_rest=\"${__cc_lib_rest#\"$__cc_lib_entry\"?}\"; case $((${#__cc_lib_rest} < __cc_lib_size)) in 0*) __cc_lib_drop=1; break;; esac; case \"$__cc_lib_entry\" in /*|'\"'\"'$ORIGIN'\"'\"'|'\"'\"'$ORIGIN/'\"'\"'*|'\"'\"'${ORIGIN}'\"'\"'|'\"'\"'${ORIGIN}/'\"'\"'*) …\n+-c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && \\builtin shopt\n+-u extglob failglob 2>/dev/null || true && { \\builtin unalias\n+-- 'which'; \\builtin unset\n+-f\n+-- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias\n+-- 'unsetenv'; \\builtin unset\n+-f\n+-- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; …\n",
+      "stats": {
+        "added_chars": 450,
+        "removed_chars": 515
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}

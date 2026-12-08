@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T18:01:53.648828207Z",
+  "generated_at": "2026-12-08T20:28:55.310147304Z",
   "harnesses": [
     {
       "id": "claude",
@@ -9,24 +9,19 @@
       "homepage": "https://claude.com/claude-code",
       "source": null,
       "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-      "latest": "2.1.339",
+      "latest": "2.1.340",
       "support": "degraded",
-      "versions_tracked": 119,
+      "versions_tracked": 120,
       "first_tracked": "2026-07-09",
       "last_change": {
-        "from": "2.1.337",
-        "to": "2.1.339",
-        "at": "2026-12-07T20:07:36.188282009Z",
-        "released_at": "2026-12-07T19:41:41.406Z",
-        "changes": 40,
+        "from": "2.1.339",
+        "to": "2.1.340",
+        "at": "2026-12-08T20:28:55.310147304Z",
+        "released_at": "2026-12-08T20:08:00.173Z",
+        "changes": 14,
         "categories": {
-          "binary": 6,
-          "cli": 1,
-          "config": 1,
-          "filesystem": 7,
-          "hooks": 22,
-          "network": 2,
-          "tools": 1
+          "config": 11,
+          "filesystem": 3
         }
       }
     },

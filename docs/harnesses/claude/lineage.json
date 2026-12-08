@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.339",
-    "builds": 119
+    "newest": "2.1.340",
+    "builds": 120
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -5257,8 +5257,8 @@
       "ranges": [
         {
           "since": "2.1.271",
-          "until": null,
-          "removed": null
+          "until": "2.1.339",
+          "removed": "2.1.340"
         }
       ],
       "since_bounded": true
@@ -6302,8 +6302,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.339",
+          "removed": "2.1.340"
         }
       ],
       "since_bounded": false
@@ -6986,6 +6986,11 @@
           "since": "2.1.206",
           "until": "2.1.337",
           "removed": "2.1.339"
+        },
+        {
+          "since": "2.1.340",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -8427,6 +8432,11 @@
           "since": "2.1.305",
           "until": "2.1.337",
           "removed": "2.1.339"
+        },
+        {
+          "since": "2.1.340",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -13700,6 +13710,11 @@
           "since": "2.1.257",
           "until": "2.1.337",
           "removed": "2.1.339"
+        },
+        {
+          "since": "2.1.340",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -14569,6 +14584,11 @@
           "since": "2.1.206",
           "until": "2.1.337",
           "removed": "2.1.339"
+        },
+        {
+          "since": "2.1.340",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -15205,8 +15225,8 @@
       "ranges": [
         {
           "since": "2.1.339",
-          "until": null,
-          "removed": null
+          "until": "2.1.339",
+          "removed": "2.1.340"
         }
       ],
       "since_bounded": true
@@ -15216,8 +15236,8 @@
       "ranges": [
         {
           "since": "2.1.339",
-          "until": null,
-          "removed": null
+          "until": "2.1.339",
+          "removed": "2.1.340"
         }
       ],
       "since_bounded": true
@@ -18098,13 +18118,24 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.NODE_ENVhooksModulesWakeBoundhooksModulesSwitchReadisLoadOwedretryUnloadedModuleshooksModulesSwitchFollowingisManagedPendingisPersonsOuthooksModulesSwitchRereadingendWaitersbusySinceidleWaitersvalveTimeredgeAtforeground": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.340",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.NODE_ENVresolveToolJudgesetToolJudgeResolverresolveRawCallRefusalsetRawCallResolverresolveToolCheckpassthroughServingGroupProvidersetToolCheckResolvercompactOutputtypedCommandLineshownOutputlocalCommandOutputslastsavelocalCommandRunownLaunchMarkermeauto_mode_server_fallbackauto_default_nudgesend_to_project_remote_control_offer": {
       "kind": "env_var",
       "ranges": [
         {
           "since": "2.1.339",
-          "until": null,
-          "removed": null
+          "until": "2.1.339",
+          "removed": "2.1.340"
         }
       ],
       "since_bounded": true
@@ -18422,8 +18453,8 @@
       "ranges": [
         {
           "since": "2.1.339",
-          "until": null,
-          "removed": null
+          "until": "2.1.339",
+          "removed": "2.1.340"
         }
       ],
       "since_bounded": true

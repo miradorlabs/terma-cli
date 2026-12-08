@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T18:01:53.648828207Z",
+  "generated_at": "2026-12-08T20:28:55.310147304Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.340",
+      "released_at": "2026-12-08T20:08:00.173Z",
+      "captured_at": "2026-12-08T20:28:55.310147304Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.339",
+      "changes": 14,
+      "categories": {
+        "config": 11,
+        "filesystem": 3
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 14,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [
+        "New environment variable: CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS",
+        "New environment variable: CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS",
+        "New environment variable: CLAUDE_CODE_SUBAGENT_MODEL_FORCE"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-08T20:28:55.310147304Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -6266,37 +6299,6 @@
         "Caching across_turns.breakpoints: [[],[],[]] → none",
         "Caching across_turns.stable_cache_key: true → none",
         "Caching across_turns.stable_prefix_chars: 972 → none"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.153.0",
-      "released_at": "2026-09-03T01:42:05.774Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.152.1",
-      "changes": 18,
-      "categories": {
-        "cli": 5,
-        "config": 13
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 15,
-        "notable": 3
-      },
-      "undocumented": 11,
-      "highlights": [
-        "New setting: features.mcp_oauth_refresh_coordination",
-        "Default of tui.keymap: {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s… → {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s…",
-        "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…"
       ],
       "signing": "valid"
     }

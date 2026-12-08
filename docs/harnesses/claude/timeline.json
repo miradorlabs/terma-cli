@@ -3,6 +3,124 @@
   "harness": "claude",
   "steps": [
     {
+      "version": "2.1.340",
+      "previous": "2.1.339",
+      "changes": [
+        {
+          "id": "config.env_vars.CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_USE_COWORK_PLUGINS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_USE_COWORK_PLUGINS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.NODE_ENVhooksModulesWakeBoundhooksModulesSwitchReadisLoadOwedretryUnloadedModuleshooksModulesSwitchFollowingisManagedPendingisPersonsOuthooksModulesSwitchRereadingendWaitersbusySinceidleWaitersvalveTimeredgeAtforeground",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: NODE_ENVhooksModulesWakeBoundhooksModulesSwitchReadisLoadOwedretryUnloadedModuleshooksModulesSwitchFollowingisManagedPendingisPersonsOuthooksModulesSwitchRereadingendWaitersbusySinceidleWaitersvalveTimeredgeAtforeground",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_AUTO_MODE_SERVER",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CLAUDE_CODE_AUTO_MODE_SERVER",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_CUSTOM_OAUTH_URL",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CLAUDE_CODE_CUSTOM_OAUTH_URL",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_HOOK_GATE_BEFORE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CLAUDE_HOOK_GATE_BEFORE",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_HOOK_GATE_SCRIPT",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CLAUDE_HOOK_GATE_SCRIPT",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.NODE_ENVresolveToolJudgesetToolJudgeResolverresolveRawCallRefusalsetRawCallResolverresolveToolCheckpassthroughServingGroupProvidersetToolCheckResolvercompactOutputtypedCommandLineshownOutputlocalCommandOutputslastsavelocalCommandRunownLaunchMarkermeauto_mode_server_fallbackauto_default_nudgesend_to_project_remote_control_offer",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: NODE_ENVresolveToolJudgesetToolJudgeResolverresolveRawCallRefusalsetRawCallResolverresolveToolCheckpassthroughServingGroupProvidersetToolCheckResolvercompactOutputtypedCommandLineshownOutputlocalCommandOutputslastsavelocalCommandRunownLaunchMarkermeauto_mode_server_fallbackauto_default_nudgesend_to_project_remote_control_offer",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.OTEL_EXPORTER_OTLP_TRACES_INSECURE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: OTEL_EXPORTER_OTLP_TRACES_INSECURE",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<home>/.claude/state/settings-checkout",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now looks for ~/.claude/state/settings-checkout (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; do case \"$__cc_lib_rest\" in '\"'\"''\"'\"') break;; esac; __cc_lib_size=${#__cc_lib_rest}; __cc_lib_entry=\"${__cc_lib_rest%%[:;[:cntrl:]]*}\"; __cc_lib_rest=\"${__cc_lib_rest#\"$__cc_lib_entry\"?}\"; case $((${#__cc_lib_rest} < __cc_lib_size)) in 0*) __cc_lib_drop=1; break;; esac; case \"$__cc_lib_entry\" in …",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_L …` (+449 −457 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; …",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && …` (+450 −515 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "2.1.339",
       "previous": "2.1.337",
       "changes": [
