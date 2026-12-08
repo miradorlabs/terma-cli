@@ -25,7 +25,7 @@ func antigravityNotifications(ctx context.Context, env hookrun.Env, conversation
 	if !ok {
 		return ""
 	}
-	return notifications.Wrap(notifications.AskInReply, d)
+	return notifications.Wrap(notifications.PlainIntro, d)
 }
 
 func antigravityRespond(env hookrun.Env, model string) {
