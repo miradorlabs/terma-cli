@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -71,10 +72,18 @@ func (n *Notifier) now() time.Time {
 
 func (n *Notifier) Pass(ctx context.Context) {
 	now := n.now()
+	subs := notifications.Subscriptions(n.StateDir, now, notificationsWindow)
+	if len(subs) == 0 || n.Deps.LoadConfig == nil {
+		return
+	}
+	active, err := n.Deps.LoadConfig()
+	if err != nil || active == nil {
+		return
+	}
 	sem := make(chan struct{}, notificationsFetches)
 	var wg sync.WaitGroup
-	for _, sub := range notifications.Subscriptions(n.StateDir, now, notificationsWindow) {
-		job, ok := n.plan(sub, now)
+	for _, sub := range subs {
+		job, ok := n.plan(sub, active, now)
 		if !ok {
 			continue
 		}
@@ -92,17 +101,13 @@ func (n *Notifier) Pass(ctx context.Context) {
 	wg.Wait()
 }
 
-func (n *Notifier) plan(sub notifications.Sub, now time.Time) (notifyJob, bool) {
+func (n *Notifier) plan(sub notifications.Sub, active *config.Config, now time.Time) (notifyJob, bool) {
 	raw, live := claim.Read(n.StateDir, sub.ID, now)
 	if !live || raw.Kind == "" && raw.ProjectID == "" || raw.Account != sub.Account {
 		return notifyJob{}, false
 	}
 	routed := n.Router.Route(relay.Record{Session: sub.ID, Account: sub.Account, Placement: raw, Placed: true, At: now})
-	if routed.Outcome != relay.Send || routed.Queued.Account != sub.Account || n.Deps.LoadConfig == nil {
-		return notifyJob{}, false
-	}
-	active, err := n.Deps.LoadConfig()
-	if err != nil || active == nil {
+	if routed.Outcome != relay.Send || routed.Queued.Account != sub.Account {
 		return notifyJob{}, false
 	}
 	cp, ok := n.Deps.committedFor(routed.Queued.Profile, active)
@@ -118,13 +123,18 @@ func (n *Notifier) plan(sub notifications.Sub, now time.Time) (notifyJob, bool) 
 	if now.Before(n.hostUntil[t.AuthURL]) {
 		return notifyJob{}, false
 	}
-	if stamp, stopped := n.signedOut[cp.cfg.ProfileName]; stopped {
+	key := signedOutKey(cp.cfg.ProfileName, t)
+	if stamp, stopped := n.signedOut[key]; stopped {
 		if stamp == routingStamp(cp.st, t) {
 			return notifyJob{}, false
 		}
-		delete(n.signedOut, cp.cfg.ProfileName)
+		delete(n.signedOut, key)
 	}
 	return notifyJob{sub: sub, cp: cp, project: t}, true
+}
+
+func signedOutKey(profile string, t routing.Project) string {
+	return profile + "\x00" + t.EnrollmentID
 }
 
 func routingStamp(st routing.State, t routing.Project) string {
@@ -169,6 +179,6 @@ func (n *Notifier) refused(err error, j notifyJob) {
 	case notifications.Unsupported:
 		until(notificationsUnsupported)
 	case notifications.SignedOut:
-		n.signedOut[j.cp.cfg.ProfileName] = routingStamp(j.cp.st, j.project)
+		n.signedOut[signedOutKey(j.cp.cfg.ProfileName, j.project)] = routingStamp(j.cp.st, j.project)
 	}
 }
