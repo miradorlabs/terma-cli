@@ -39,24 +39,25 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 	d := Render([]Notification{
 		score("s", 72, &prev, 0),
 		cards("c", 0,
-			Insight{Title: "Run tests", Recommendation: "run tests often", Remediation: "run go test first", RemediationFor: ForAgent, ActionType: "add_rule"},
+			Insight{Title: "Run tests", Recommendation: "run tests often", Remediation: "Add a rule: run go test first", RemediationFor: ForAgent, ActionType: "add_rule"},
 			Insight{Title: "Plan", Recommendation: "outline before editing", RemediationFor: "person"},
-			Insight{Title: "Lint", Recommendation: "use a linter skill", RemediationFor: "person", ActionType: ActionAddSkill,
+			Insight{Title: "Lint", Recommendation: "use a linter", Remediation: "Install the golint skill", ActionType: "fix_tooling",
 				Skill: &Skill{Name: "golint", SourceURL: "https://example.com/golint"}},
-			Insight{Title: "A2", Recommendation: "x", RemediationFor: ForAgent, ActionType: ActionUnspecified},
-			Insight{Title: "A3", Recommendation: "y", RemediationFor: ForAgent},
-			Insight{Title: "A4", Recommendation: "z", RemediationFor: ForAgent},
-			Insight{RemediationFor: ForAgent}),
+			Insight{Title: "A2", Recommendation: "x", Remediation: "do x", ActionType: ActionUnspecified},
+			Insight{Title: "A3", Recommendation: "y", Remediation: "do y"},
+			Insight{Title: "A4", Recommendation: "z", Remediation: "do z"},
+			Insight{Remediation: "untitled"}),
 		tips("p", PromptInsight{Title: "Name files", Tip: "say which file", SuggestedPrompt: "Fix the bug in\nmain.go"},
 			PromptInsight{Title: "T2", Tip: "b"}, PromptInsight{Title: "T3", Tip: "c"}),
 	})
 	want := "Terma items:" +
 		"\n- [SCORE] Session score 72 (was 62): Write the plan first" +
-		"\n- [ASK add_rule] Run tests: run tests often | Apply: run go test first" +
-		"\n- [ASK skill] Lint: use a linter skill | Skill: golint (https://example.com/golint) | Apply: use a linter skill" +
-		"\n- [ASK change] A2: x | Apply: x" +
-		"\n- [ASK prompt] Name files: say which file | Suggested prompt: Fix the bug in main.go" +
+		"\n- [ASK add_rule] Run tests: run tests often | Fix prompt: Add a rule: run go test first" +
+		"\n- [ASK add_skill] Lint: use a linter | Fix prompt: Install the golint skill | Skill: golint (https://example.com/golint)" +
+		"\n- [ASK change] A2: x | Fix prompt: do x" +
+		"\n- [ASK change] A3: y | Fix prompt: do y" +
 		"\n- [HABIT] Plan: outline before editing" +
+		"\n- [TIP] Name files: say which file | Better prompt: Fix the bug in main.go" +
 		"\n- [TIP] T2: b"
 	if d.Context != want {
 		t.Errorf("context =\n%s\nwant\n%s", d.Context, want)
@@ -64,8 +65,8 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 	if len(d.IDs) != 3 {
 		t.Errorf("ids = %v", d.IDs)
 	}
-	if empty := Render([]Notification{cards("e", 0, Insight{RemediationFor: ForAgent})}); !empty.Empty() || len(empty.IDs) != 0 {
-		t.Errorf("an empty card rendered: %+v", empty)
+	if empty := Render([]Notification{cards("e", 0, Insight{Remediation: "x"})}); !empty.Empty() || len(empty.IDs) != 0 {
+		t.Errorf("an untitled card rendered: %+v", empty)
 	}
 	long := strings.Repeat("word ", 400)
 	var many []Insight
@@ -78,10 +79,9 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 	}
 }
 
-func TestWrapPutsTheHarnessAskBetweenTheSharedSteps(t *testing.T) {
-	got := Wrap("ASK-STEP", Delivery{Context: "Terma items:\n- [TIP] T: b"})
-	if !strings.HasPrefix(got, introBefore+"ASK-STEP"+introAfter) || !strings.HasSuffix(got, "\n\nTerma items:\n- [TIP] T: b") ||
-		!strings.Contains(got, "### 🔔 Terma") {
+func TestWrapPutsTheIntroBeforeTheItems(t *testing.T) {
+	got := Wrap(PlainIntro, Delivery{Context: "Terma items:\n- [TIP] T: b"})
+	if !strings.HasPrefix(got, PlainIntro+"\n\nTerma items:") || strings.Contains(got, "AskUserQuestion") || !strings.Contains(got, "### 🔔 Terma") {
 		t.Errorf("wrapped =\n%s", got)
 	}
 }

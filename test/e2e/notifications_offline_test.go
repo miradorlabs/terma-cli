@@ -53,7 +53,7 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 		{"id": "run-score", "type": "session_score", "created_at": at, "harness": "claude", "session_id": session,
 			"session_score": map[string]any{"score": 74, "do_next": "Name the file to change", "previous_score": 60}},
 		{"id": "run-cards", "type": "session_insights", "created_at": at, "harness": "claude", "session_id": session,
-			"session_insights": map[string]any{"cards": []map[string]any{{"id": "c1", "title": "Run the tests", "recommendation": "run them before finishing", "remediation_for": "agent"}}}},
+			"session_insights": map[string]any{"cards": []map[string]any{{"id": "c1", "title": "Run the tests", "recommendation": "run them before finishing", "remediation": "Add a rule to run the tests", "remediation_for": "agent", "action_type": "add_rule"}}}},
 	}})
 	if err := os.WriteFile(filepath.Join(dir, "claude~"+session+".inbox.json"), inbox, 0o600); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 	c := got.HookSpecificOutput.AdditionalContext
 	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### 🔔 Terma") ||
 		!strings.Contains(c, "- [SCORE] Session score 74 (was 60): Name the file to change") ||
-		!strings.Contains(c, "- [ASK change] Run the tests: run them before finishing") || !strings.Contains(c, "AskUserQuestion") ||
+		!strings.Contains(c, "- [ASK add_rule] Run the tests: run them before finishing | Fix prompt: Add a rule to run the tests") || !strings.Contains(c, "AskUserQuestion") ||
 		strings.Contains(out, "systemMessage") {
 		t.Errorf("printed %s", out)
 	}

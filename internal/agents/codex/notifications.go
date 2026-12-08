@@ -29,5 +29,5 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 	if !ok || env.Stdout == nil {
 		return nil
 	}
-	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.Wrap(notifications.AskInReply, d)}})
+	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.Wrap(notifications.PlainIntro, d)}})
 }

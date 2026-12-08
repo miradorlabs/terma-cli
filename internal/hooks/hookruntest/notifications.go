@@ -44,7 +44,7 @@ func SeedInbox(t *testing.T, stateDir, harness, sessionID, account string, at ti
 			SessionScore: &notifications.Score{Score: 71, DoNext: "State the goal first", PreviousScore: &prev}},
 		{ID: "run-cards", Type: notifications.TypeSessionInsights, CreatedAt: at, Harness: harness, SessionID: sessionID,
 			SessionInsights: &notifications.Insights{Cards: []notifications.Insight{
-				{ID: "c1", Title: "Run the tests", Recommendation: "run go test before finishing", RemediationFor: notifications.ForAgent}}}},
+				{ID: "c1", Title: "Run the tests", Recommendation: "run go test before finishing", Remediation: "Add a rule to run go test before finishing", RemediationFor: notifications.ForAgent, ActionType: "add_rule"}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
