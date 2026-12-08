@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -107,27 +106,8 @@ func classifyClaudeUserText(text string, afterCaveat bool) (claudeUserTextKind, 
 }
 
 func extractClaudeMetaContent(raw json.RawMessage) claudeMetaContent {
-	_, n := extractClaudeTextBytes(raw)
+	texts, n := extractClaudeTextBytes(raw)
 	meta := claudeMetaContent{rawBytes: n}
-	var texts []string
-	trimmed := bytes.TrimSpace(raw)
-	switch {
-	case len(trimmed) == 0:
-	case trimmed[0] == '"':
-		var text string
-		if json.Unmarshal(trimmed, &text) == nil {
-			texts = append(texts, text)
-		}
-	case trimmed[0] == '[':
-		var blocks []claudeContentBlock
-		if json.Unmarshal(trimmed, &blocks) == nil {
-			for _, blk := range blocks {
-				if blk.Text != "" {
-					texts = append(texts, blk.Text)
-				}
-			}
-		}
-	}
 	var kept []string
 	sawText, allCaveat := false, true
 	for _, text := range texts {
@@ -185,7 +165,7 @@ func parseClaudeCommandEnvelope(text string) (string, string, bool) {
 		}
 		args = inner[:last]
 	}
-	name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+	name = strings.TrimPrefix(strings.TrimSuffix(strings.TrimSpace(name), " (MCP)"), "/")
 	if name == "" || name == "." || name == ".." || len(name) > 128 ||
 		strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") || strings.ContainsAny(name, " \t\r\n<>") {
 		return "", "", false

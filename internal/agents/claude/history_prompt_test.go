@@ -122,6 +122,14 @@ func claudeNHLive(t *testing.T, lines []string, split int) ([]string, callRespon
 		for _, sk := range scan.Skills {
 			skills = append(skills, sk.Name)
 		}
+		saved, err := json.Marshal(st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st = callResponseState{}
+		if err := json.Unmarshal(saved, &st); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return skills, st
 }
@@ -176,6 +184,9 @@ func TestClaudePromptClassifierMatrix(t *testing.T) {
 		{"<command-name>/review</command-name> trailing", false, claudeUserPrompt, "<command-name>/review</command-name> trailing", ""},
 		{"<command-name>/mirador:council</command-name><command-args>go</command-args>", false, claudeUserCustomCommand, "/mirador:council go", "mirador:council"},
 		{"<command-name>/claude-api</command-name>", false, claudeUserCustomCommand, "/claude-api", "claude-api"},
+		{"<command-message>docs:lookup (MCP)</command-message>\n<command-name>/docs:lookup (MCP)</command-name>\n<command-args>topic</command-args>", false, claudeUserCustomCommand, "/docs:lookup topic", "docs:lookup"},
+		{"<command-message>docs:lookup (MCP)</command-message>\n<command-name>/docs:lookup (MCP)</command-name>", true, claudeUserBuiltinCommand, "", ""},
+		{"<command-name>/docs:lookup  (MCP)</command-name>", false, claudeUserPrompt, "<command-name>/docs:lookup  (MCP)</command-name>", ""},
 		{"<command-name>//</command-name>", false, claudeUserPrompt, "<command-name>//</command-name>", ""},
 		{"<command-name>.</command-name>", false, claudeUserPrompt, "<command-name>.</command-name>", ""},
 		{"<command-name>..</command-name>", false, claudeUserPrompt, "<command-name>..</command-name>", ""},
@@ -433,10 +444,11 @@ func TestClaudeUnmarkedForkNonHumanRows(t *testing.T) {
 		b.copied()
 		b.user("", "<command-message>main</command-message>\n<command-name>/main</command-name>")
 		b.meta(claudeNHCave)
+		b.line("assistant", `,"agentId":"x1","requestId":"req_sub"`, `{"id":"ms","role":"assistant","content":[{"type":"text","text":"sub"}]}`)
 		b.user(`,"agentId":"x1"`, "<command-name>/sub-cmd</command-name>")
 		b.user(`,"agentId":"x1"`, claudeNHModel)
 		b.user(`,"agentId":"x1","isMeta":true`, "skill://sub-skill/SKILL.md")
-		_, st := claudeNHLive(t, b.lines, 3)
+		_, st := claudeNHLive(t, b.lines, 4)
 		if !st.AfterCaveat || st.PendingCmd != "main" || st.HeldPrompts != 1 || len(st.HeldSkills) != 0 {
 			t.Errorf("main live state after inline subagent rows = caveat %v, pending %q, held %d, skills %v", st.AfterCaveat, st.PendingCmd, st.HeldPrompts, st.HeldSkills)
 		}

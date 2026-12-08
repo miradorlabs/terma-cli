@@ -308,17 +308,17 @@ func (p *claudeHistoryParser) appendSupplemental(cwd, branch string, lr *logspb.
 	return nil
 }
 
-func extractClaudeTextBytes(raw json.RawMessage) (string, int64) {
+func extractClaudeTextBytes(raw json.RawMessage) ([]string, int64) {
 	trimmed := strings.TrimSpace(string(raw))
 	if trimmed == "" {
-		return "", 0
+		return nil, 0
 	}
 	if trimmed[0] == '"' {
 		var text string
 		if json.Unmarshal(raw, &text) == nil {
-			return text, int64(len(text))
+			return []string{text}, int64(len(text))
 		}
-		return "", 0
+		return nil, 0
 	}
 	if trimmed[0] == '[' {
 		var blocks []claudeContentBlock
@@ -331,10 +331,10 @@ func extractClaudeTextBytes(raw json.RawMessage) (string, int64) {
 					n += int64(len(b.Text))
 				}
 			}
-			return strings.Join(parts, "\n"), n
+			return parts, n
 		}
 	}
-	return "", int64(len(trimmed))
+	return nil, int64(len(trimmed))
 }
 
 func claudeTimeNano(ts time.Time) uint64 {

@@ -341,7 +341,9 @@ func (s *claudeLiveScanner) handleAssistant(rec *claudeAssistantRecord) {
 	if rec.Message.Model == "<synthetic>" {
 		return
 	}
-	s.state.PendingCmd = ""
+	if !s.inlineSubagent(rec) {
+		s.state.PendingCmd = ""
+	}
 	if rec.Message.Model != "" {
 		s.startNativeTurns()
 	}
