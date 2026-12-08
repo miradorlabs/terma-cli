@@ -5,4 +5,5 @@ fencing-safety-hold-pin	pass
 sender-safety-fences	pass
 sender-liveness-no-stranded	pass	NoStrandedEntries
 sender-liveness-deselect-orgloss	pass	DeselectedOrRefusedEventuallyDiscarded
-sender-finding-multiprofile-deselect	fail:DeselectedOrRefusedEventuallyDiscarded	DeselectedOrRefusedEventuallyDiscarded
+sender-finding-multiprofile-deselect	pass	DeselectedOrRefusedEventuallyDiscarded
+sender-safety-multiprofile-unknown	pass

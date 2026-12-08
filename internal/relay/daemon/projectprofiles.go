@@ -12,12 +12,20 @@ import (
 )
 
 type profileRoute struct {
-	cfg      *config.Config
-	st       routing.State
-	router   *routing.Router
-	exists   bool
-	ok       bool
-	loadedAt time.Time
+	cfg        *config.Config
+	st         routing.State
+	router     *routing.Router
+	ok         bool
+	unreadable bool
+	onDisk     string
+	loadedAt   time.Time
+}
+
+func (pr profileRoute) mayHold(account string) bool {
+	if pr.ok {
+		return pr.st.Account == account
+	}
+	return pr.cfg == nil || pr.unreadable || expectedAccount(pr.cfg) == account || pr.onDisk == account
 }
 
 func expectedAccount(cfg *config.Config) string {
@@ -78,11 +86,11 @@ func (t *Projects) route(profile string, fresh bool) profileRoute {
 	}
 	pr.loadedAt = now
 	if t.cfg.StateDir == "" || profile == "" {
-		pr.st, pr.cfg, pr.router, pr.exists, pr.ok = routing.State{}, nil, nil, false, false
+		pr.st, pr.cfg, pr.router, pr.ok, pr.unreadable, pr.onDisk = routing.State{}, nil, nil, false, false, ""
 		return *pr
 	}
 	st, found, err := routing.Load(t.cfg.StateDir, profile)
-	pr.exists = found || err != nil
+	pr.unreadable, pr.onDisk = err != nil, st.Account
 	cfg := t.profileConfig(profile)
 	want := expectedAccount(cfg)
 	switch {
@@ -116,6 +124,7 @@ func (t *Projects) owner(enrollment, account string, fresh bool) (pr profileRout
 	read := slices.Collect(maps.Keys(t.profiles))
 	t.mu.Unlock()
 	tried := map[string]bool{}
+	verified := false
 	try := func(names ...string) bool {
 		for _, name := range names {
 			if name == "" || tried[name] {
@@ -123,14 +132,14 @@ func (t *Projects) owner(enrollment, account string, fresh bool) (pr profileRout
 			}
 			tried[name] = true
 			pr = t.route(name, fresh)
+			if account != "" && !pr.mayHold(account) {
+				continue
+			}
 			if !pr.ok {
 				waits = true
 				continue
 			}
-			if account != "" && pr.st.Account != account {
-				waits = true
-				continue
-			}
+			verified = true
 			if _, has := pr.st.Project(enrollment); has {
 				t.mu.Lock()
 				t.owners[enrollment] = name
@@ -151,5 +160,5 @@ func (t *Projects) owner(enrollment, account string, fresh bool) (pr profileRout
 	if try(slices.Sorted(slices.Values(read))...) {
 		return pr, true, false
 	}
-	return profileRoute{}, false, waits
+	return profileRoute{}, false, waits || account != "" && !verified
 }
