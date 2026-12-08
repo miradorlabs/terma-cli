@@ -106,7 +106,7 @@ func projectIDs(st routing.State) []string {
 	return ids
 }
 
-func (r consentRace) setupDuringPolicyFetch(t *testing.T, peer func() error) (setupErr error, after routing.State) {
+func (r consentRace) setupDuringPolicyFetch(t *testing.T, peer func() error) (after routing.State, setupErr error) {
 	t.Helper()
 	entered := make(chan struct{})
 	release := make(chan struct{})
@@ -139,12 +139,12 @@ func (r consentRace) setupDuringPolicyFetch(t *testing.T, peer func() error) (se
 	if err != nil || !found {
 		t.Fatalf("routing.Load after setup: found=%v err=%v", found, err)
 	}
-	return setupErr, after
+	return after, setupErr
 }
 
 func TestSetupDoesNotUndoAConcurrentSelect(t *testing.T) {
 	r := newConsentRace(t)
-	setupErr, after := r.setupDuringPolicyFetch(t, func() error {
+	after, setupErr := r.setupDuringPolicyFetch(t, func() error {
 		return r.selectSecond(config.DefaultProfile, r.initial.ExpectConsent())
 	})
 	if !slices.Contains(projectIDs(after), r.second.ProjectID) {
@@ -157,7 +157,7 @@ func TestSetupDoesNotUndoAConcurrentSelect(t *testing.T) {
 
 func TestSetupDoesNotUndoAConcurrentDeselect(t *testing.T) {
 	r := newConsentRace(t)
-	setupErr, after := r.setupDuringPolicyFetch(t, func() error {
+	after, setupErr := r.setupDuringPolicyFetch(t, func() error {
 		return r.deselectTarget(config.DefaultProfile, r.initial.ExpectConsent())
 	})
 	if len(after.Projects) != 0 {
@@ -170,7 +170,7 @@ func TestSetupDoesNotUndoAConcurrentDeselect(t *testing.T) {
 
 func TestSetupSucceedsAcrossAConcurrentDaemonRefresh(t *testing.T) {
 	r := newConsentRace(t)
-	setupErr, after := r.setupDuringPolicyFetch(t, func() error {
+	after, setupErr := r.setupDuringPolicyFetch(t, func() error {
 		return r.refreshTarget(config.DefaultProfile, 1)
 	})
 	if setupErr != nil {
@@ -191,7 +191,7 @@ func TestSetupSucceedsAcrossADaemonRefreshOfAMultiProjectState(t *testing.T) {
 	if err != nil || len(two.Projects) != 2 {
 		t.Fatalf("two-project state: %v %+v", err, two)
 	}
-	setupErr, after := r.setupDuringPolicyFetch(t, func() error {
+	after, setupErr := r.setupDuringPolicyFetch(t, func() error {
 		return r.refreshTarget(config.DefaultProfile, 1)
 	})
 	if setupErr != nil {
