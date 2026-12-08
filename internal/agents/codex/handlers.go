@@ -132,15 +132,6 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-func userPromptSubmit(_ context.Context, env hookrun.Env) error { return consumePayload(env) }
-
-func consumePayload(env hookrun.Env) error {
-	if env.Stdin != nil {
-		_, _ = io.CopyN(io.Discard, env.Stdin, hookrun.MaxInput+1)
-	}
-	return nil
-}
-
 func stop(ctx context.Context, env hookrun.Env) error {
 	in, err := readCodexHookInput(env.Stdin)
 	if err != nil {

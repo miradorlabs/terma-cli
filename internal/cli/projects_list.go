@@ -47,6 +47,7 @@ type projectRow struct {
 	Entries      []string             `json:"entries,omitempty"`
 	Collects     string               `json:"collects"`
 	GitHooks     bool                 `json:"git_hooks,omitempty"`
+	Notifies     bool                 `json:"harness_notifications,omitempty"`
 	Unreadable   string               `json:"unreadable,omitempty"`
 }
 
@@ -92,7 +93,7 @@ func (app *App) listProjectsWithClient(ctx context.Context, cfg *config.Config, 
 		case err != nil:
 			row.Unreadable, row.Collects = err.Error(), "its policy could not be read"
 		default:
-			row.Entries, row.Collects, row.GitHooks = pol.Repositories, collectsSummary(pol, true), pol.GitHooks
+			row.Entries, row.Collects, row.GitHooks, row.Notifies = pol.Repositories, collectsSummary(pol, true), pol.GitHooks, pol.HarnessNotifications
 		}
 		v.Organizations = []orgRow{{ID: o.ID, Name: o.Name, Type: o.Type, Projects: []projectRow{row}}}
 	}
@@ -140,7 +141,7 @@ func (v *projectsView) mergeState(st routing.State, names projectNames, now time
 		org := v.org(t.OrganizationID, names)
 		i := slices.IndexFunc(org.Projects, func(r projectRow) bool { return r.ID == t.ProjectID })
 		if i < 0 {
-			org.Projects = append(org.Projects, projectRow{ID: t.ProjectID, Name: names.Projects[t.ProjectID], Entries: t.Policy.Repositories, Collects: collectsSummary(t.Policy, t.Personal), GitHooks: t.Policy.GitHooks})
+			org.Projects = append(org.Projects, projectRow{ID: t.ProjectID, Name: names.Projects[t.ProjectID], Entries: t.Policy.Repositories, Collects: collectsSummary(t.Policy, t.Personal), GitHooks: t.Policy.GitHooks, Notifies: t.Policy.HarnessNotifications})
 			i = len(org.Projects) - 1
 		}
 		row := &org.Projects[i]

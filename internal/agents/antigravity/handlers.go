@@ -90,7 +90,8 @@ func antigravityAck(env hookrun.Env) {
 }
 
 func preInvocation(ctx context.Context, env hookrun.Env) error {
-	defer antigravityAck(env)
+	inject := ""
+	defer func() { antigravityRespond(env, inject) }()
 	in, ok := antigravityInput(env)
 	if !ok {
 		return nil
@@ -105,6 +106,9 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		env.Logf("not in a git repository: %v", err)
 		antigravitySkipCalls(env, in)
 		return nil
+	}
+	if !acp && invocationKnown && invocation == 0 {
+		inject = antigravityNotifications(ctx, env, in.id())
 	}
 	if !acp && invocationKnown && invocation != 0 {
 		return nil

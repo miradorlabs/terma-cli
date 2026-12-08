@@ -18,7 +18,7 @@ var codexHooks = []struct {
 	Matcher string
 }{
 	{"SessionStart", "codex-session-start", false, 10, ""},
-	{"UserPromptSubmit", "codex-user-prompt-submit", true, 10, ""},
+	{"UserPromptSubmit", "codex-user-prompt-submit", false, 10, ""},
 	{"PermissionRequest", "codex-permission-request", false, 10, ""},
 	{"PreToolUse", "codex-pre-tool-use", false, 10, codexShellTool},
 	{"PostToolUse", "codex-post-tool-use", true, 10, ""},

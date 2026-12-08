@@ -1,6 +1,7 @@
 package hookrun
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/session"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -91,11 +93,13 @@ const (
 	legacyRunsStateDir = "runs"
 )
 
-var StateDirs = []string{fundingStateDir, legacyTurnStateDir, legacyRunsStateDir}
+var StateDirs = []string{fundingStateDir, legacyTurnStateDir, legacyRunsStateDir, notifications.DirName}
+
+var stateRetention = map[string]time.Duration{notifications.DirName: notifications.Retention}
 
 func Sweep(dir string, now time.Time, dirs []string) {
 	for _, d := range dirs {
-		PruneState(filepath.Join(dir, d), now.Add(-spool.MaxAge))
+		PruneState(filepath.Join(dir, d), now.Add(-cmp.Or(stateRetention[d], spool.MaxAge)))
 	}
 	workspaces := filepath.Join(dir, project.WorkspacesDir)
 	stores, _ := os.ReadDir(workspaces)

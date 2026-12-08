@@ -1,0 +1,231 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/routing"
+)
+
+const (
+	notifyAcct  = "1111111111111111"
+	notifyOther = "2222222222222222"
+	notifyAuth  = "https://api.example.com"
+	notifyRepo  = "github.com/acme/repo"
+)
+
+type notifyRig struct {
+	t        *testing.T
+	stateDir string
+	now      time.Time
+	n        *Notifier
+	mu       sync.Mutex
+	reqs     []notifications.Request
+	answer   func(notifications.Request) (notifications.Response, error)
+}
+
+func newNotifyRig(t *testing.T, notify bool) *notifyRig {
+	t.Helper()
+	rig := &notifyRig{t: t, stateDir: t.TempDir(), now: time.Now().UTC().Truncate(time.Second)}
+	if _, err := routing.Create(rig.stateDir, "default", notifyAcct, func(s *routing.State) error {
+		_, err := s.Select(routing.Project{OrganizationID: "org-a", AuthURL: notifyAuth, ProjectID: "project-a",
+			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{notifyRepo}, Revision: 1, FetchedAt: rig.now,
+				ProjectID: "project-a", OrganizationID: "org-a", AuthURL: notifyAuth, HarnessNotifications: notify}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{StateDir: rig.stateDir, ProfileName: "default", Account: notifyAcct, AuthURL: notifyAuth}
+	clock := func() time.Time { return rig.now }
+	d := Deps{LoadConfig: func() (*config.Config, error) { return cfg, nil }}
+	d.PendingNotifications = func(_ context.Context, got *config.Config, account string, t routing.Project, req notifications.Request) (notifications.Response, error) {
+		if account != notifyAcct || got.ProfileName != "default" || t.ProjectID != "project-a" {
+			rig.t.Errorf("fetched for %s, %s, %s", account, got.ProfileName, t.ProjectID)
+		}
+		rig.mu.Lock()
+		rig.reqs = append(rig.reqs, req)
+		answer := rig.answer
+		rig.mu.Unlock()
+		if answer == nil {
+			return notifications.Response{}, nil
+		}
+		return answer(req)
+	}
+	router := NewProjects(cfg, ProjectsDeps{Now: clock})
+	rig.n = &Notifier{Deps: d, StateDir: rig.stateDir, Router: router, Now: clock}
+	return rig
+}
+
+func (r *notifyRig) session(id, account string) notifications.Session {
+	r.t.Helper()
+	s := notifications.Session{Harness: "agent", ID: id}
+	claim.Write(r.stateDir, id, claim.Claim{Kind: claim.KindRepository, Repository: config.Repository{Origin: notifyRepo}, Profile: "default", Account: account}, r.now)
+	path := filepath.Join(claim.Dir(r.stateDir), claim.ClaimsDir, id+".json")
+	if err := os.Chtimes(path, r.now, r.now); err != nil {
+		r.t.Fatal(err)
+	}
+	notifications.Take(r.stateDir, s, notifications.Owner{Account: account, Project: "project-a"}, notifications.Both, r.now)
+	return s
+}
+
+func (r *notifyRig) pass(advance time.Duration) int {
+	r.now = r.now.Add(advance)
+	r.mu.Lock()
+	before := len(r.reqs)
+	r.mu.Unlock()
+	r.n.Pass(context.Background())
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.reqs) - before
+}
+
+func refuse(refusal notifications.Refusal, after time.Duration) func(notifications.Request) (notifications.Response, error) {
+	return func(notifications.Request) (notifications.Response, error) {
+		return notifications.Response{}, &notifications.FetchError{Refusal: refusal, RetryAfter: after, Err: errors.New("refused")}
+	}
+}
+
+func TestNotifierRoundTripsTheCursor(t *testing.T) {
+	rig := newNotifyRig(t, true)
+	s := rig.session("sess-1", notifyAcct)
+	since := rig.now
+	rig.answer = func(notifications.Request) (notifications.Response, error) {
+		return notifications.Response{
+			Notifications: []notifications.Notification{{ID: "run-1", Type: notifications.TypeSessionScore, CreatedAt: since,
+				SessionScore: &notifications.Score{Score: 70}}},
+			NextSince: notifications.Cursor{SessionScore: &since},
+		}, nil
+	}
+	if n := rig.pass(time.Second); n != 1 {
+		t.Fatalf("fetched %d times", n)
+	}
+	if rig.reqs[0].Since != nil || rig.reqs[0].Harness != "agent" || rig.reqs[0].SessionID != "sess-1" {
+		t.Errorf("first request = %+v; want no since without a cursor file", rig.reqs[0])
+	}
+	if in, ok := notifications.ReadInbox(rig.stateDir, s); !ok || in.Account != notifyAcct || in.Project != "project-a" || len(in.Notifications) != 1 {
+		t.Errorf("inbox = %+v, %v", in, ok)
+	}
+	rig.pass(time.Minute)
+	if got := rig.reqs[1].Since; got == nil || got.SessionScore == nil || !got.SessionScore.Equal(since) {
+		t.Errorf("second request since = %+v, want the first answer's next_since", got)
+	}
+}
+
+func TestNotifierPollsOnlyFlaggedLiveRecentSessionsOfItsAccount(t *testing.T) {
+	off := newNotifyRig(t, false)
+	off.session("sess-1", notifyAcct)
+	if n := off.pass(time.Second); n != 0 {
+		t.Errorf("polled with the project flag off: %d", n)
+	}
+	rig := newNotifyRig(t, true)
+	rig.session("other", notifyOther)
+	if n := rig.pass(time.Second); n != 0 {
+		t.Errorf("polled a session of another account: %d", n)
+	}
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(3 * time.Hour); n != 0 {
+		t.Errorf("polled a session idle for 3h: %d", n)
+	}
+	rig.session("sess-2", notifyAcct)
+	if n := rig.pass(time.Second); n != 1 {
+		t.Errorf("polled %d sessions, want the one fresh session", n)
+	}
+}
+
+func TestNotifierBacksOffAnOlderPlatform(t *testing.T) {
+	rig := newNotifyRig(t, true)
+	rig.session("sess-1", notifyAcct)
+	rig.answer = refuse(notifications.Unsupported, 0)
+	if n := rig.pass(time.Second); n != 1 {
+		t.Fatalf("fetched %d", n)
+	}
+	rig.now = rig.now.Add(5 * time.Hour)
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(0); n != 0 {
+		t.Errorf("fetched within 6h of a 404/501: %d", n)
+	}
+	rig.now = rig.now.Add(61 * time.Minute)
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(0); n != 1 {
+		t.Errorf("did not retry after 6h: %d", n)
+	}
+}
+
+func TestNotifierHonoursRetryAfter(t *testing.T) {
+	rig := newNotifyRig(t, true)
+	rig.session("sess-1", notifyAcct)
+	rig.answer = refuse(notifications.Throttled, 3*time.Minute)
+	rig.pass(time.Second)
+	if n := rig.pass(2 * time.Minute); n != 0 {
+		t.Errorf("fetched before Retry-After: %d", n)
+	}
+	if n := rig.pass(2 * time.Minute); n != 1 {
+		t.Errorf("did not fetch after Retry-After: %d", n)
+	}
+}
+
+func TestNotifierStopsASignedOutProfileUntilRoutingChanges(t *testing.T) {
+	rig := newNotifyRig(t, true)
+	rig.session("sess-1", notifyAcct)
+	rig.answer = refuse(notifications.SignedOut, 0)
+	rig.pass(time.Second)
+	rig.now = rig.now.Add(24 * time.Hour)
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(0); n != 0 {
+		t.Errorf("polled a signed-out profile: %d", n)
+	}
+	update := func(change func(*routing.Project)) {
+		if _, err := routing.Update(rig.stateDir, "default", routing.Expect{Account: notifyAcct}, func(s *routing.State) error {
+			change(&s.Projects[0])
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	update(func(p *routing.Project) { p.Policy.FetchedAt = rig.now })
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(2 * time.Second); n != 0 {
+		t.Errorf("a periodic policy refresh resumed a signed-out profile: %d", n)
+	}
+	update(func(p *routing.Project) { p.LastError = routing.SignIn })
+	rig.session("sess-1", notifyAcct)
+	rig.answer = nil
+	if n := rig.pass(2 * time.Second); n != 1 {
+		t.Errorf("did not resume after routing changed: %d", n)
+	}
+}
+
+func TestNotifierFetchesAtMostFourAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rig := newNotifyRig(t, true)
+		for i := range 9 {
+			rig.session(fmt.Sprintf("sess-%d", i), notifyAcct)
+		}
+		var inFlight, peak atomic.Int32
+		rig.answer = func(notifications.Request) (notifications.Response, error) {
+			n := inFlight.Add(1)
+			for p := peak.Load(); n > p && !peak.CompareAndSwap(p, n); p = peak.Load() {
+			}
+			time.Sleep(time.Second)
+			inFlight.Add(-1)
+			return notifications.Response{}, nil
+		}
+		if n := rig.pass(time.Second); n != 9 {
+			t.Fatalf("fetched %d, want 9", n)
+		}
+		if p := peak.Load(); p != notificationsFetches {
+			t.Errorf("peak in flight %d, want %d", p, notificationsFetches)
+		}
+	})
+}
