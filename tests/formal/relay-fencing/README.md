@@ -7,7 +7,7 @@ Two TLA+ models covering live relay account-switch fencing, two-file sign-in pai
 
 Why TLA+ / TLC: every guard spans multiple goroutines and external disk writers (concurrent HTTP exports, the 1 s `sweep` ticker, per-project `sender.loop` goroutines, the background policy refresher, and out-of-process CLI sign-in/deselect writes). Failures depend on exact interleavings across locks, buffered-1 channels, and disk reads that unit tests only sample on chosen schedules.
 
-Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` (2026-12-04).
+Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` (2026-12-04), plus the Finding F1 fix (`profileRoute.mayHold` in `internal/relay/daemon/projectprofiles.go`) for `RelayOutboxSender.tla`. Its covered files did not otherwise change through `e9cf8c14`.
 
 ## Properties checked
 
@@ -31,7 +31,7 @@ Safety invariants are checked at **pre-send fence admission** (`send.go:45`, `pr
 | `NoCrossAccountSend` | No batch passes `postBatch` `fence()` with a mismatched token or after an account switch, and an in-flight `SIGN_IN_RETIRED` for account A never retires account B's sign-in. | Cross-account send or cross-account sign-in retirement after a switch. |
 | `NoSendAfterDeselectOrOrgLoss` | Once a project is deselected or `OrgAccessLost` commits before `postBatch` `fence()`, zero further batches pass the fence. | Telemetry sent to a deselected project or an organization the user lost access to. |
 | `NoContentLeakOnPolicyNarrowing` | If policy narrows (e.g., `IncludePrompts: true -> false`, via `Generation` bump or `StateID` replace) between `filterQueued` (`forward.go:200`) and `postBatch` `fence()` (`send.go:45`), the fence aborts the send so wider-filtered data never leaves. | Prompt or tool content leaks after an admin narrows project content policy. |
-| `DeselectedOrRefusedEventuallyDiscarded` (liveness) | Once a project is deselected or `OrgAccessLost` commits while its account is active, all queued outbox entries are eventually discarded. | Queued telemetry for a deselected/revoked project lingers indefinitely in the outbox (confirmed bug F1 in multi-profile configs). |
+| `DeselectedOrRefusedEventuallyDiscarded` (liveness) | Once a project is deselected or `OrgAccessLost` commits while its account is active, all queued outbox entries are eventually discarded. | Queued telemetry for a deselected/revoked project lingers indefinitely in the outbox (Finding F1 in multi-profile configs, fixed). |
 | `NoStrandedEntries` (liveness) | `sender.loop` (`nextBatch` `scanAfter` cursor + `ScanCap` pagination + buffered-1 `stateChange` / `wake` channels + `s.blocked`) never permanently strands an eligible queued entry after its project or entry unblocks or a new entry is enqueued. | Queued telemetry silently stalls in the outbox after transient blocks or policy refreshes. |
 
 ## Code map
@@ -57,7 +57,7 @@ Safety invariants are checked at **pre-send fence admission** (`send.go:45`, `pr
 
 | Model action / state | Go code (`c4832d89`) |
 |---|---|
-| `OwnerRecheck` / `EntryVerdict` | `internal/relay/daemon/projectprofiles.go:113-155` (`Projects.owner`), `internal/relay/daemon/projects.go:124-197` (`Recheck`, `ProjectWaits`, `Entry`, `Selected`), `internal/routing/recheck.go:18-44` (`Router.Recheck`), `internal/routing/state.go:73-85` (`StateAt`) |
+| `OwnerWaits` / `OwnerRecheck` / `EntryVerdict` | `internal/relay/daemon/projectprofiles.go` (`Projects.owner`, `profileRoute.mayHold`), `internal/relay/daemon/projects.go:124-197` (`Recheck`, `ProjectWaits`, `Entry`, `Selected`), `internal/routing/recheck.go:18-44` (`Router.Recheck`), `internal/routing/state.go:73-85` (`StateAt`) |
 | `NextBatch` / `NextBatchSetKeyless` / `ScanLoop` | `internal/relay/forward.go:155-176` (top-of-loop `<-s.stateChange` drain + `resetScan`), `internal/relay/projectsender.go:100-238` (`checkEntry`, `checkProjectWaits`, `nextAfter`, `nextBatch`, `scanAfter`/`scanFound`/`scanWait`, `setKeyless`) |
 | `ResolvePolicy` | `internal/relay/forward.go:177-185`, `internal/relay/projectsender.go:239-245` (`resolveBatchPolicy`), `internal/relay/projects.go:227-248` (`projectReady`), `internal/relay/daemon/projects.go:199-259` (`Resolve`) |
 | `FilterQueued` | `internal/relay/forward.go:200-209`, `internal/relay/send_policy.go:28-65` (`filterQueued`) |
@@ -71,9 +71,9 @@ Safety invariants are checked at **pre-send fence admission** (`send.go:45`, `pr
 | `SweepDropDeselected` | `internal/relay/hold.go:143`, `internal/relay/projectsender.go:279-287` (`dropDeselected`) |
 | `EnqueueNewEntry` | `internal/relay/projectsender.go:34-58` (`enqueueProject`: `s.push`, `s.keyless = s.keyless && blocked`, `if !blocked { s.poke() }`) |
 
-## Confirmed findings on `c4832d89`
+## Findings on `c4832d89`
 
-### Finding F1: Deselecting a project in a multi-profile config never discards its queued outbox entries (`sender-finding-multiprofile-deselect`)
+### Finding F1 (fixed): Deselecting a project in a multi-profile config never discarded its queued outbox entries (`sender-finding-multiprofile-deselect`)
 
 - **Broken property:** `DeselectedOrRefusedEventuallyDiscarded` (Property 2 liveness; safety `NoSendAfterDeselectOrOrgLoss` still holds — zero further batches are sent).
 - **Root cause in Go:** When enrollment `e-work` is deselected from active profile `"work"` (account Alice) while `config.json` also lists another profile `"home"` belonging to account Bob (or lacking a valid routing state file), `Projects.owner("e-work", alice, true)` (`internal/relay/daemon/projectprofiles.go:113-155`):
@@ -83,7 +83,7 @@ Safety invariants are checked at **pre-send fence admission** (`send.go:45`, `pr
   4. `Projects.Recheck` (`internal/relay/daemon/projects.go:124-130`) computes `ok: found || !waits` = `false`, so `ProjectWaits()` (`projects.go:154-157`) returns `Wait(WhyNoState), true` instead of letting `Entry()` return `Discard(WhyDeselected)`.
   5. `Projects.Selected` (`projects.go:194-197`) returns `found || waits` = `true`, so `dropDeselected()` (`projectsender.go:279-287`) never drops the deselected project's queue either.
 - **User-visible harm:** Queued telemetry for a deselected project stays on disk for up to 7 days (until the outbox janitor expires it), while `sender.loop` wakes every `keylessRetry` (1 minute) only to see `Wait(WhyNoState)` and go back to sleep. Pinned holds for that project also wait out the 15-minute `policyHold` and report `policy_timeout` loss instead of `project_deselected`.
-- **Shortest TLC counterexample (`sender-finding-multiprofile-deselect`):**
+- **Shortest TLC counterexample on `c4832d89` (now `sender-finding-multiprofile-deselect+otherAccountWaits`):**
   1. Project `"e-work"` is active for Account A with 1 queued entry (`HasOtherProfile = TRUE`).
   2. User deselects `"e-work"` (`CommitDeselect`), relay notifies sender (`DeliverOnStateChange`).
   3. `NextBatch` calls `OwnerRecheck` -> sees `projectWaits = TRUE` (`WhyNoState`) -> `NextBatchSetKeyless` marks sender blocked and sleeps `keylessRetry`.
@@ -96,11 +96,14 @@ Safety invariants are checked at **pre-send fence admission** (`send.go:45`, `pr
       repro_finding_tmp_test.go:166: CONFIRMED BUG: multi-profile deselect leaves Selected=true ProjectWaits=true("no_routing_state") queuedAfter=1 deselectedDrops=0
   --- FAIL: TestReproMultiProfileDeselectStrandsQueuedEntries (2.54s)
   ```
+- **Fix:** `Projects.owner` now asks `profileRoute.mayHold(account)` before it lets a profile set `waits`. A profile whose routing state is verified for another account, or whose config is bound to another account (or signed out) with no readable routing state for this account, can never own this account's enrollment, so it is skipped. A profile still makes `owner` wait when its config does not load, its routing state is unreadable, or its config or routing state names this account but the two do not verify together. The model mirrors this as `OwnerWaits`; `OtherProfile = "otherAccount"` now passes, and break `otherAccountWaits` restores the old rule and fails `DeselectedOrRefusedEventuallyDiscarded` again.
+- **Go regression tests:** `internal/relay/daemon/projects_deselect_test.go`: `TestProjectsDeselectWithOtherProfilesDiscardsOrWaits` (11 sibling shapes, discard or wait), `TestProjectsOwnerFindsSelectedProjectBesideOtherProfiles`, and `TestRelayDiscardsDeselectedQueueBesideAnotherAccountsProfile` (real `relay.New`, a queued entry after a 503, deselection, `OnStateChange`, `dropped.project_deselected.logs = 1`, empty outbox). On `e9cf8c14` the three other-account and signed-out cases and the relay test fail.
+- **Fail-closed twin:** `sender-safety-multiprofile-unknown` (`OtherProfile = "sameAccountUnknown"`) keeps the queue waiting after deselection and still passes every safety invariant. `DeselectedOrRefusedEventuallyDiscarded` is not claimed for it: the queue waits until that profile's state is readable again or the outbox janitor expires it.
 - **Sibling must-pass twin:** `sender-liveness-deselect-orgloss` (`HasOtherProfile = FALSE`) proves that single-profile deselection and `OrgAccessLost` (including 403 `ORG_NOT_ACCESSIBLE` -> `nudgeRefresh` -> `OnStateChange`) both block sends and discard every queued entry cleanly.
 
 ## Expected verdicts
 
-`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 14 per-rule vacuity checks. All 21 checks finish in ~21 s on a `large` Boat sandbox (excluding sandbox boot and OpenJDK install).
+`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 15 per-rule vacuity checks. All 23 checks finish in ~21 s on a `large` Boat sandbox (excluding sandbox boot and OpenJDK install).
 
 | Config | Expect | States | Time | Purpose |
 |---|---|---:|---:|---|

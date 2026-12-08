@@ -4,7 +4,8 @@
 \* pre-send fence, deselection/OrgAccessLost discard, and Projects.owner
 \* multi-profile resolution in terma-cli.
 \*
-\* Sync commit: c4832d89fdb67a8bb1509382e79fa69b8a7fc808
+\* Sync commit: c4832d89fdb67a8bb1509382e79fa69b8a7fc808 plus the Finding F1 fix
+\* (profileRoute.mayHold); the covered files did not otherwise change through e9cf8c14.
 \* Covered Go files:
 \*   - internal/relay/forward.go (sender.loop, resetScan, sleep, filterQueued, setKeyless)
 \*   - internal/relay/projectsender.go (enqueueProject, checkEntry, checkProjectWaits,
@@ -25,8 +26,12 @@ CONSTANTS
     ScanCap,             \* Scaled max(limit*4, maxMergeFiles) scan budget per nextBatch call
     MaxBatch,            \* Scaled maxMergeFiles batch size
     MaxChanges,          \* Bound on background routing/policy/account updates
-    HasOtherProfile,     \* TRUE: another profile in config.json belongs to another account
-                         \*   or lacks routing state (triggers daemon/projectprofiles.go:126-132)
+    OtherProfile,        \* "none" | "otherAccount" | "sameAccountUnknown": what another
+                         \*   profile in config.json is to account A. "otherAccount": bound to
+                         \*   another account (or signed out) by its config and any readable
+                         \*   routing state. "sameAccountUnknown": may hold A's projects but its
+                         \*   config or routing state is missing or unreadable
+                         \*   (profileRoute.mayHold, daemon/projectprofiles.go)
     InitBlocked,         \* TRUE: project starts blocked (Expired/Suspended/SignInNeeded)
     AllowPolicyNarrow,   \* TRUE: background refresh can narrow IncludePrompts: TRUE -> FALSE
     AllowStateReplace,   \* TRUE: routing.Replace can swap StateID with same Generation
@@ -41,6 +46,7 @@ CONSTANTS
                          \*        | "noFenceDeselectCheck" | "noFenceLaneCheck"
                          \*        | "noRetiredSessionMatch"
                          \*        | "noScanAfterReset" | "noStateChangeWake" | "noPokeOnEnqueue"
+                         \*        | "otherAccountWaits"
 
 Entries == 1..MaxEntries
 Accounts == {"A", "B", "none"}
@@ -106,16 +112,23 @@ vars == <<activeAcc, stateID, stateGen, projStatus, includePrompts, entryReady,
 
 MinOf(S) == CHOOSE x \in S : \A y \in S : x <= y
 
-\* Exact mirror of Projects.owner() (daemon/projectprofiles.go:113-155)
+\* Mirror of profileRoute.mayHold() (daemon/projectprofiles.go): owner() waits on
+\* a profile only while it may still hold account A's enrollment. A profile bound
+\* to another account can never own A's queue, so it no longer sets waits.
+\* Break "otherAccountWaits" restores Finding F1 (c4832d89), where any profile not
+\* verified for A set waits = true.
+OwnerWaits ==
+    \/ OtherProfile = "sameAccountUnknown"
+    \/ (OtherProfile = "otherAccount" /\ Break = "otherAccountWaits")
+
+\* Exact mirror of Projects.owner() (daemon/projectprofiles.go)
 \* and Projects.Recheck()/ProjectWaits()/Selected() (daemon/projects.go:124-197).
 OwnerRecheck ==
     IF projStatus = "deselected" THEN
-        IF HasOtherProfile THEN
-            \* CONFIRMED BUG F1 (daemon/projectprofiles.go:126-132):
-            \* After not finding the deselected enrollment in account A's profile,
-            \* owner() scans config.json's other profiles; seeing a profile for another
-            \* account (or with !pr.ok) sets waits = true -> Recheck.ok = FALSE and
-            \* Selected = TRUE, trapping ProjectWaits() in Wait(WhyNoState)!
+        IF OwnerWaits THEN
+            \* Not found in A's profile while another profile may still hold it:
+            \* waits = true -> Recheck.ok = FALSE and Selected = TRUE, so
+            \* ProjectWaits() returns Wait(WhyNoState) and the queue is kept.
             [ok |-> FALSE, projectWaits |-> TRUE, selected |-> TRUE,
              stateID |-> 0, gen |-> 0, routerNil |-> TRUE]
         ELSE
@@ -769,7 +782,7 @@ Terminated ==
     /\ ~nudgePending
     /\ (~AllowEnqueue \/ enqueuedExtra)
     /\ (queue = {} \/ activeAcc # "A"
-        \/ (projStatus = "deselected" /\ HasOtherProfile)
+        \/ (projStatus = "deselected" /\ OwnerWaits)
         \/ Break # "none")
     /\ UNCHANGED vars
 
