@@ -11,10 +11,10 @@ func TestRenderOrdersScoreThenCardsThenTips(t *testing.T) {
 		tips("p", PromptInsight{Title: "Tip", Tip: "say which file"}),
 		cards("c", time.Minute, Insight{Title: "Card", Recommendation: "outline first", RemediationFor: "person"}),
 		score("s", 72, nil, time.Hour),
-	}, Both)
-	score, card, tip := strings.Index(d.Person, "Session score"), strings.Index(d.Person, "Card:"), strings.Index(d.Person, "Tip:")
+	})
+	score, card, tip := strings.Index(d.Model, "Session score"), strings.Index(d.Model, "- Card:"), strings.Index(d.Model, "- Tip:")
 	if score < 0 || card < score || tip < card {
-		t.Errorf("person lines out of order:\n%s", d.Person)
+		t.Errorf("model lines out of order:\n%s", d.Model)
 	}
 }
 
@@ -24,7 +24,7 @@ func TestRenderSkipsANotificationWithoutItsPayload(t *testing.T) {
 		{ID: "c", Type: TypeSessionInsights},
 		{ID: "p", Type: TypePromptInsights},
 		score("ok", 70, nil, 0),
-	}, Both)
+	})
 	if len(d.IDs) != 1 || d.IDs[0] != "ok" {
 		t.Errorf("ids = %v; want only the notification that carries a payload", d.IDs)
 	}

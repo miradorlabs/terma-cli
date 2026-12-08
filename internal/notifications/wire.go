@@ -54,6 +54,7 @@ type Insight struct {
 	ID             string `json:"id"`
 	Title          string `json:"title"`
 	Recommendation string `json:"recommendation"`
+	Remediation    string `json:"remediation"`
 	RemediationFor string `json:"remediation_for"`
 }
 
@@ -62,9 +63,10 @@ type PromptInsights struct {
 }
 
 type PromptInsight struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Tip   string `json:"tip"`
+	ID              string `json:"id"`
+	Title           string `json:"title"`
+	Tip             string `json:"tip"`
+	SuggestedPrompt string `json:"suggested_prompt"`
 }
 
 type Refusal int

@@ -39,10 +39,11 @@ func TestClaudePromptShowsNotificationsOnce(t *testing.T) {
 		t.Fatalf("%v: %q", err, out.String())
 	}
 	if got.HookSpecificOutput == nil || got.HookSpecificOutput.HookEventName != "UserPromptSubmit" ||
-		!strings.Contains(got.HookSpecificOutput.AdditionalContext, "Run the tests: run go test before finishing") {
+		!strings.Contains(got.HookSpecificOutput.AdditionalContext, "- Execute this recommendation: Run the tests: run go test before finishing") ||
+		!strings.Contains(got.HookSpecificOutput.AdditionalContext, "- Session score 71 (was 55): State the goal first") {
 		t.Errorf("model context = %+v", got.HookSpecificOutput)
 	}
-	if !strings.Contains(got.SystemMessage, "Session score 71 (was 55): State the goal first") {
+	if got.SystemMessage != "Terma: Session score 71 (was 55): State the goal first" {
 		t.Errorf("system message = %q", got.SystemMessage)
 	}
 	out.Reset()

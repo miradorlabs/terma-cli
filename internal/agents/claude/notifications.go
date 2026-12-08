@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 type promptContext struct {
@@ -25,8 +25,11 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
+	if harnessTurn(in.Prompt) {
+		return nil
+	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID, notifications.Both)
+	d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID)
 	if !ok || env.Stdout == nil {
 		return nil
 	}
@@ -35,4 +38,9 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		out.HookSpecificOutput = &promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: d.Model}
 	}
 	return json.NewEncoder(env.Stdout).Encode(out)
+}
+
+func harnessTurn(prompt string) bool {
+	p := strings.TrimSpace(prompt)
+	return strings.HasPrefix(p, "<task-notification>") || strings.HasPrefix(p, "<system-reminder>")
 }

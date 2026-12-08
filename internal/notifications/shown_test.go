@@ -8,13 +8,13 @@ import (
 
 func TestShownKeepsAnUnchangedRunWhileOthersChurn(t *testing.T) {
 	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
-	if _, ok := Take(dir, s, acct, Both, at); ok {
+	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
 	if err := Deliver(dir, s, acct, []Notification{score("kept", 70, nil, time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := Take(dir, s, acct, Both, at); !ok {
+	if _, ok := Take(dir, s, acct, at); !ok {
 		t.Fatal("did not show the score")
 	}
 	for i := range 70 {
@@ -23,7 +23,7 @@ func TestShownKeepsAnUnchangedRunWhileOthersChurn(t *testing.T) {
 		if err := Deliver(dir, s, acct, []Notification{run}); err != nil {
 			t.Fatal(err)
 		}
-		d, ok := Take(dir, s, acct, Both, at)
+		d, ok := Take(dir, s, acct, at)
 		if !ok || len(d.IDs) != 1 || d.IDs[0] != run.ID {
 			t.Fatalf("prompt %d showed %+v, %v; want only %s", i, d, ok, run.ID)
 		}

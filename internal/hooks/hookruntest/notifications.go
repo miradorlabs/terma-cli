@@ -35,7 +35,7 @@ func SeedInbox(t *testing.T, stateDir, harness, sessionID, account string, at ti
 	t.Helper()
 	s := notifications.Session{Harness: harness, ID: sessionID}
 	owner := notifications.Owner{Account: account, Project: ProjectID}
-	if _, ok := notifications.Take(stateDir, s, owner, notifications.Both, at); ok {
+	if _, ok := notifications.Take(stateDir, s, owner, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
 	prev := 55.0

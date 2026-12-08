@@ -33,7 +33,7 @@ func TestNotificationsFollowTheProjectFlag(t *testing.T) {
 				c.edit(&env)
 			}
 			hookruntest.SeedInbox(t, stateDir, "agent", "sess-1", hookruntest.NotifyAccount, now)
-			d, ok := env.TakeNotifications(context.Background(), "agent", "sess-1", notifications.Both)
+			d, ok := env.TakeNotifications(context.Background(), "agent", "sess-1")
 			if ok != c.wantTaken {
 				t.Fatalf("taken = %v (%+v), want %v", ok, d, c.wantTaken)
 			}
@@ -43,7 +43,7 @@ func TestNotificationsFollowTheProjectFlag(t *testing.T) {
 			if d.Model == "" || d.Person == "" {
 				t.Errorf("delivery = %+v", d)
 			}
-			if _, again := env.TakeNotifications(context.Background(), "agent", "sess-1", notifications.Both); again {
+			if _, again := env.TakeNotifications(context.Background(), "agent", "sess-1"); again {
 				t.Error("taken twice")
 			}
 		})
@@ -55,7 +55,7 @@ func TestNotificationsOffWritesNoSubscription(t *testing.T) {
 	root, stateDir := hookruntest.InitRepo(t), t.TempDir()
 	st := hookruntest.NotifyingState(t, stateDir, root, false, now)
 	env := Env{StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: NewRouting("default", &st), Now: now}
-	if _, ok := env.TakeNotifications(context.Background(), "agent", "sess-1", notifications.Both); ok {
+	if _, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); ok {
 		t.Fatal("taken with the flag off")
 	}
 	if _, err := os.Stat(notifications.Dir(stateDir)); !os.IsNotExist(err) {
