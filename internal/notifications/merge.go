@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-const maxShown = 64
-
 func Merge(have, add []Notification) []Notification {
 	latest := map[string]Notification{}
 	for _, n := range slices.Concat(have, add) {
@@ -85,11 +83,13 @@ func Take(stateDir string, s Session, o Owner, ch Channels, now time.Time) (Deli
 	if d.Empty() {
 		return Delivery{}, false
 	}
-	all := append(slices.Clone(shown.IDs), d.IDs...)
-	if len(all) > maxShown {
-		all = all[len(all)-maxShown:]
+	var keep []string
+	for _, id := range ids(in.Notifications) {
+		if slices.Contains(shown.IDs, id) || slices.Contains(d.IDs, id) {
+			keep = append(keep, id)
+		}
 	}
-	if write(shownPath, shownFile{IDs: all}) != nil {
+	if write(shownPath, shownFile{IDs: keep}) != nil {
 		return Delivery{}, false
 	}
 	return d, true
