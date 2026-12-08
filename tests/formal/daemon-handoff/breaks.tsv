@@ -4,6 +4,7 @@ handoff-safety-core	gateSkipsLock	RoutingGateExclusive	fail:RoutingGateExclusive
 handoff-safety-core	noSettleCheck	NoWrongPIDSignaled	fail:NoWrongPIDSignaled	invariant
 handoff-safety-core	noRequestedPidCheck	NoWrongPIDSignaled	fail:NoWrongPIDSignaled	invariant
 handoff-finding-gate-stale-pid	gateKeepsStaleRunFile	NoWrongPIDSignaled	fail:NoWrongPIDSignaled	invariant
+handoff-finding-ensure-wrong-pid	ensureSignalsAnyRelay	NoWrongPIDSignaled	fail:NoWrongPIDSignaled	invariant
 handoff-twin-follow-handoff	noFollowOnSupersede	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
 handoff-liveness-service	noServiceRestartOnReplaced	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
 handoff-twin-update-gate-handoff	noAfterRelaySpawn	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
