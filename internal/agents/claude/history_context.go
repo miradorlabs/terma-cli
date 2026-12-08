@@ -171,6 +171,8 @@ func (p *claudeHistoryParser) agentIdentity(agentID string) contexttelemetry.Age
 }
 
 func (p *claudeHistoryParser) handleSystem(rec *claudeTranscriptLine, defaultAgentID string) error {
+	agentID := cmp.Or(rec.AgentID, defaultAgentID)
+	p.setCaveat(agentID, false)
 	if rec.Subtype != "compact_boundary" {
 		return nil
 	}
@@ -179,7 +181,6 @@ func (p *claudeHistoryParser) handleSystem(rec *claudeTranscriptLine, defaultAge
 	}
 	ts := parseClaudeTime(rec.Timestamp)
 	sid := cmp.Or(p.sessionID, rec.SessionID)
-	agentID := cmp.Or(rec.AgentID, defaultAgentID)
 	p.bytes.Compact(agentID, 0)
 	var pre, post int64
 	var trigger string
@@ -207,11 +208,15 @@ func (p *claudeHistoryParser) handleSystem(rec *claudeTranscriptLine, defaultAge
 }
 
 func (p *claudeHistoryParser) handleMetaUser(rec *claudeTranscriptLine, sid, agentID string, rawContent json.RawMessage, ts time.Time) error {
-	text, n := extractClaudeTextBytes(rawContent)
-	p.bytes.AddMessages(agentID, n)
-	skills := contexttelemetry.ExtractPromptSkills(text)
+	meta := extractClaudeMetaContent(rawContent)
+	p.bytes.AddMessages(agentID, meta.rawBytes)
+	p.setCaveat(agentID, rec.IsMeta && meta.isCaveat)
+	if meta.skillText == "" {
+		return nil
+	}
+	skills := contexttelemetry.ExtractPromptSkills(meta.skillText)
 	if rec.IsMeta {
-		if baseDirSkill := contexttelemetry.ExtractBaseDirSkill(text); baseDirSkill != "" {
+		if baseDirSkill := contexttelemetry.ExtractBaseDirSkill(meta.skillText); baseDirSkill != "" {
 			if cmd := p.pendingCmd[agentID]; cmd != "" {
 				delete(p.pendingCmd, agentID)
 				if !slices.Contains(skills, cmd) && !slices.Contains(skills, baseDirSkill) {
@@ -221,10 +226,6 @@ func (p *claudeHistoryParser) handleMetaUser(rec *claudeTranscriptLine, sid, age
 		}
 	}
 	return p.emitSkillNames(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, skills, ts, true)
-}
-
-func (p *claudeHistoryParser) emitPromptSkills(cwd, branch, sid, agentID, promptID, text string, ts time.Time, hold bool) error {
-	return p.emitSkillNames(cwd, branch, sid, agentID, promptID, contexttelemetry.ExtractPromptSkills(text), ts, hold)
 }
 
 func (p *claudeHistoryParser) emitSkillNames(cwd, branch, sid, agentID, promptID string, skills []string, ts time.Time, hold bool) error {
