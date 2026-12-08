@@ -506,6 +506,9 @@ func TestClaudeNonHumanKeepsTurnIDsAndCountsInterruptBytesOnce(t *testing.T) {
 	if !slices.Equal(compactTurns, []string{"p-compact"}) {
 		t.Errorf("compaction turn ids = %q, want [p-compact]", compactTurns)
 	}
+	if got := msgBytes["req_x"]; got != int64(len("go")) {
+		t.Errorf("interrupted call messages bytes = %d, want %d (only the prompt after the compaction)", got, len("go"))
+	}
 	if got, want := msgBytes["req_y"]-msgBytes["req_x"], int64(len(interrupt)+len("ok")+len("next")); got != want {
 		t.Errorf("messages bytes between the interrupted call and the next one = %d, want %d (interrupt counted once, on the next request)", got, want)
 	}
@@ -519,5 +522,11 @@ func TestClaudeNonHumanLocalOnlySessionUploadsNothing(t *testing.T) {
 	_, segs := readClaudeTestEvents(t, agents.HistoryFile{SourceSystem: "claude", SessionID: claudeNHSID, Path: claudeNHWrite(t, b.lines)})
 	if len(segs) != 0 {
 		t.Errorf("segments = %d, want none for a session with only a local command", len(segs))
+	}
+	b.user("", "real question")
+	b.reply("")
+	events, segs := readClaudeTestEvents(t, agents.HistoryFile{SourceSystem: "claude", SessionID: claudeNHSID, Path: claudeNHWrite(t, b.lines)})
+	if counts := countClaudeEvents(events, ""); len(segs) != 1 || counts["user_prompt"] != 1 {
+		t.Errorf("with a real prompt added: segments = %d, events = %v, want one segment with one user_prompt", len(segs), counts)
 	}
 }
