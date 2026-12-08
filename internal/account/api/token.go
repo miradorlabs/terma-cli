@@ -129,6 +129,9 @@ func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeem
 	}
 	defer unlock()
 	if c.currentGen() != gen {
+		if c.retired() {
+			return errRetired
+		}
 		return nil
 	}
 	return c.refresh(ctx, redeem)

@@ -66,6 +66,28 @@ func TestASignInRetiredAfterAnotherProcessRotatedItIsNeverPresented(t *testing.T
 	}
 }
 
+func TestARefreshThatWaitedBehindARetiredAnswerIsRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(`{"error":{"code":"UNAUTHENTICATED","reason":"SIGN_IN_RETIRED","message":"retired"}}`))
+	}))
+	t.Cleanup(srv.Close)
+	held := newTestClient(t, srv.URL, &auth.Credential{AccessToken: "access-0", RefreshToken: "refresh-0",
+		ExpiresAt: time.Now().Add(-time.Hour), UserID: "user-1"}, "")
+	if err := auth.UpdateCredential(held.dir, config.DefaultProfile, &auth.Credential{AccessToken: "access-x", RefreshToken: "refresh-x",
+		ExpiresAt: time.Now().Add(-time.Minute), SessionID: "session-test", AuthURL: srv.URL, UserID: "user-1"}); err != nil {
+		t.Fatal(err)
+	}
+	waiting := held.currentGen()
+	if err := held.Refresh(context.Background()); !errors.Is(err, auth.ErrSignInRetired) {
+		t.Fatalf("Refresh = %v, want the retired answer", err)
+	}
+	expired := func(_, current *auth.Credential) bool { return current.Expired() }
+	if err := held.refreshIfCurrent(context.Background(), waiting, expired); !errors.Is(err, auth.ErrSignInRetired) {
+		t.Fatalf("a refresh that waited behind the first = %v, want retired", err)
+	}
+}
+
 func newTestClientInDir(t *testing.T, dir, url string) *Client {
 	t.Helper()
 	c, err := New(&config.Config{Dir: dir, ProfileName: config.DefaultProfile, APIURL: url, AuthURL: url}, Options{Version: "test"})
