@@ -42,6 +42,7 @@ type SessionRecord struct {
 	Records       int              `json:"records,omitempty"`
 	Bytes         int64            `json:"bytes,omitempty"`
 	StreamOffsets map[string]int64 `json:"stream_offsets,omitempty"`
+	Attempts      int              `json:"attempts,omitempty"`
 }
 
 type FailedRecord struct {
@@ -50,6 +51,7 @@ type FailedRecord struct {
 	FailedAt        time.Time `json:"failed_at"`
 	Reason          string    `json:"reason"`
 	RejectedRecords int64     `json:"rejected_records,omitempty"`
+	SourceModTime   time.Time `json:"source_mod_time,omitempty"`
 }
 
 func SessionKey(sourceSystem, sessionID string) string {
@@ -171,11 +173,16 @@ func (s *RouteState) MarkInProgress(sourceSystem, sessionID string, at time.Time
 		s.InProgress = map[string]SessionRecord{}
 	}
 	k := SessionKey(sourceSystem, sessionID)
+	frec, wasFailed := s.Failed[k]
 	delete(s.Failed, k)
 	var mod time.Time
-	if prev, ok := s.InProgress[k]; ok && !prev.SourceModTime.IsZero() {
-		mod = prev.SourceModTime
-	} else if len(sourceModTime) > 0 && !sourceModTime[0].IsZero() {
+	attempts := 0
+	if prev, ok := s.InProgress[k]; ok {
+		mod, attempts = prev.SourceModTime, max(0, prev.Attempts)
+	} else if wasFailed {
+		mod, attempts = frec.SourceModTime, maxInProgressFailures-1
+	}
+	if mod.IsZero() && len(sourceModTime) > 0 && !sourceModTime[0].IsZero() {
 		mod = sourceModTime[0].UTC()
 	}
 	s.InProgress[k] = SessionRecord{
@@ -185,6 +192,7 @@ func (s *RouteState) MarkInProgress(sourceSystem, sessionID string, at time.Time
 		SourceModTime: mod,
 		Records:       records,
 		Bytes:         bytes,
+		Attempts:      attempts,
 	}
 }
 
@@ -250,6 +258,7 @@ func (s *RouteState) MarkFailed(sourceSystem, sessionID string, at time.Time, re
 		s.Failed = map[string]FailedRecord{}
 	}
 	k := SessionKey(sourceSystem, sessionID)
+	mod := s.resumeModTime(k)
 	delete(s.InProgress, k)
 	s.Failed[k] = FailedRecord{
 		SourceSystem:    sourceSystem,
@@ -257,7 +266,15 @@ func (s *RouteState) MarkFailed(sourceSystem, sessionID string, at time.Time, re
 		FailedAt:        at.UTC(),
 		Reason:          reason,
 		RejectedRecords: rejected,
+		SourceModTime:   mod,
 	}
+}
+
+func (s *RouteState) resumeModTime(key string) time.Time {
+	if rec, ok := s.InProgress[key]; ok && !rec.SourceModTime.IsZero() {
+		return rec.SourceModTime
+	}
+	return s.Failed[key].SourceModTime
 }
 
 func (s *RouteState) IsDone(key string) bool {

@@ -3,5 +3,7 @@ queue-safety-chain	pass
 queue-safety-parallel	pass
 queue-liveness	pass	QueueTerminates
 queue-cycle-nodeadlock	pass	QueueTerminates
+queue-poison-peer-stop	pass
+queue-poison-unblocks	pass	HealthySessionsUnblock
 holdings-safety-3w	pass
 holdings-liveness	pass	HoldingsCancelDrainsCleanly

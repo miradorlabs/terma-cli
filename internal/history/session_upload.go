@@ -104,13 +104,14 @@ func uploadOneSession(
 		return nil
 	}
 
-	markedInProgress := false
-	var stateSaveErr error
+	markedInProgress, fromSend := false, false
+	var stateSaveErr, callbackErr error
 	totalRecs := 0
 	var totalBytes int64
 	chunker := NewChunkWriter(maxReqBytes, func(ch Chunk) error {
 		if !markedInProgress {
 			if err := beforeAttempt(ctx); err != nil {
+				callbackErr = err
 				return err
 			}
 			if err := l.markInProgress(sp, nowFn(), preSnap.modTime); err != nil {
@@ -130,6 +131,7 @@ func uploadOneSession(
 			FailOnSignInLost: opts.FailOnSignInLost,
 			CheckSignInLost:  opts.CheckSignInLost,
 		}); err != nil {
+			callbackErr, fromSend = err, true
 			return err
 		}
 		totalBytes += int64(len(ch.Body))
@@ -176,47 +178,63 @@ func uploadOneSession(
 		if stateSaveErr != nil {
 			return nil, stateSaveErr
 		}
-		if errors.Is(streamErr, context.Canceled) {
-			return nil, streamErr
+		err := streamErr
+		if callbackErr != nil {
+			err = callbackErr
 		}
-		if preStop, ok := errors.AsType[*preAttemptStopError](streamErr); ok {
+		if errors.Is(err, context.Canceled) {
+			return nil, err
+		}
+		if preStop, ok := errors.AsType[*preAttemptStopError](err); ok {
 			if preStop.active {
 				l.skip(sp, preStop.skipReason)
 				return nil, nil
 			}
 			return &routeStop{skipReason: preStop.skipReason, reason: preStop.reason}, nil
 		}
-		if changed, ok := errors.AsType[*AccountChangedError](streamErr); ok {
+		if changed, ok := errors.AsType[*AccountChangedError](err); ok {
 			return nil, changed
 		}
-		if retired, ok := errors.AsType[*SignInRetiredError](streamErr); ok {
+		if retired, ok := errors.AsType[*SignInRetiredError](err); ok {
 			return nil, retired
 		}
-		if lost, ok := errors.AsType[*SignInLostError](streamErr); ok {
+		if lost, ok := errors.AsType[*SignInLostError](err); ok {
 			return nil, lost
 		}
-		if lost, ok := errors.AsType[*OrgAccessLostError](streamErr); ok {
+		if lost, ok := errors.AsType[*OrgAccessLostError](err); ok {
 			l.orgAccessLost(opts, lost, lastCheckProject.OrganizationID, lastCheckProject.AuthURL, lastOrgEpochs, nowFn().UTC())
 			return &routeStop{skipReason: SkipOrgAccessLost, reason: lost.Error()}, nil
 		}
-		if routeErr, ok := errors.AsType[*RouteError](streamErr); ok {
+		if routeErr, ok := errors.AsType[*RouteError](err); ok {
 			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error()}, nil
 		}
-		if perm, ok := errors.AsType[*PermanentError](streamErr); ok {
-			return l.failed(sp, perm, nowFn())
+		if perm, ok := errors.AsType[*PermanentError](err); ok {
+			return l.failed(ctx, sp, perm, nowFn())
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		if fromSend {
+			if transErr, ok := errors.AsType[*TransientError](err); ok && transErr.strike && markedInProgress {
+				if skipped, statErr := skipIfTranscriptChanged(ctx, l, sp, preSnap, activeWindow, nowFn); statErr != nil || skipped {
+					return nil, statErr
+				}
+				return l.recordSendFailure(ctx, sp, transErr, nowFn())
+			}
+			return &routeStop{skipReason: SkipSendFailed, reason: err.Error()}, nil
 		}
 		if !markedInProgress {
-			if errors.Is(context.Cause(ctx), errWorkerStopped) {
-				return nil, ctx.Err()
-			}
-			if errors.Is(streamErr, fs.ErrNotExist) {
+			if errors.Is(err, fs.ErrNotExist) {
 				l.skip(sp, SkipMissingFile)
 			} else {
 				l.skip(sp, SkipUnreadable)
 			}
 			return nil, nil
 		}
-		return &routeStop{skipReason: SkipSendFailed, reason: streamErr.Error()}, nil
+		if skipped, statErr := skipIfTranscriptChanged(ctx, l, sp, preSnap, activeWindow, nowFn); statErr != nil || skipped {
+			return nil, statErr
+		}
+		return l.failed(ctx, sp, &PermanentError{Reason: err.Error()}, nowFn())
 	}
 
 	if totalRecs == 0 {
@@ -230,19 +248,26 @@ func uploadOneSession(
 		return nil, l.emptied(sp)
 	}
 
-	postSnap, statSkip, statErr := statSession(ctx, sp.source, sp.file, sp.companions)
-	if statErr != nil {
+	if skipped, statErr := skipIfTranscriptChanged(ctx, l, sp, preSnap, activeWindow, nowFn); statErr != nil || skipped {
 		return nil, statErr
+	}
+	return nil, l.done(sp, idx, total, totalRecs, totalBytes, offsets, nowFn())
+}
+
+func skipIfTranscriptChanged(ctx context.Context, l *routeLedger, sp *routeSessionPlan, preSnap fileSnapshot, activeWindow time.Duration, nowFn func() time.Time) (bool, error) {
+	snap, statSkip, statErr := statSession(ctx, sp.source, sp.file, sp.companions)
+	if statErr != nil {
+		return false, statErr
 	}
 	if statSkip != "" {
 		l.skip(sp, statSkip)
-		return nil, nil
+		return true, nil
 	}
-	if postSnap != preSnap || snapshotActive(nowFn(), postSnap, activeWindow) {
+	if snap != preSnap || snapshotActive(nowFn(), snap, activeWindow) {
 		l.skip(sp, SkipActive)
-		return nil, nil
+		return true, nil
 	}
-	return nil, l.done(sp, idx, total, totalRecs, totalBytes, offsets, nowFn())
+	return false, nil
 }
 
 func changedWithin(now, mod time.Time, window time.Duration) bool {

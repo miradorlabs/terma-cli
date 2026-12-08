@@ -91,7 +91,8 @@ type RouteError struct {
 func (e *RouteError) Error() string { return e.Reason }
 
 type TransientError struct {
-	Err error
+	Err    error
+	strike bool
 }
 
 func (e *TransientError) Error() string { return e.Err.Error() }
@@ -204,7 +205,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 	maxBackoff := cmp.Or(max(t.MaxBackoff, 0), defaultMaxBackoff)
 	maxRetryAfter := cmp.Or(max(t.MaxRetryAfter, 0), defaultMaxRetryAfter)
 	throttle := newThrottleTracker(t.Rand)
-	netRetries, consecutive401 := 0, false
+	netRetries, consecutive401, hadNonStrikeRetry := 0, false, false
 	body, gzipped := req.Body, false
 	if t.Compress {
 		body, gzipped = gzipBody(req.Body)
@@ -277,6 +278,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			if errors.Is(ctx.Err(), context.Canceled) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				return ctx.Err()
 			}
+			hadNonStrikeRetry = true
 			if err := retryNetwork(&TransientError{Err: fmt.Errorf("post %s: %w", path, doErr)}, 0, 0); err != nil {
 				return err
 			}
@@ -293,6 +295,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			if done {
 				return final
 			}
+			hadNonStrikeRetry = true
 			if err := retryNetwork(&TransientError{Err: final}, 0, status); err != nil {
 				return err
 			}
@@ -303,6 +306,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			consecutive401 = true
 			t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { t.SignIn.Refused(ctx, bearer) })
 		case actionRetryThrottle:
+			hadNonStrikeRetry = true
 			wait, ok := throttle.next(parseRetryAfter(retryAfterVal, t.now(), retryAfterCeiling))
 			if !ok {
 				p.gate.bump()
@@ -315,7 +319,8 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			}
 			p.gate.passed(resumeAt)
 		case actionRetryNetwork:
-			final := &TransientError{Err: fmt.Errorf("ingest returned HTTP %d after %d attempts", status, netRetries+1)}
+			hadNonStrikeRetry = hadNonStrikeRetry || status == http.StatusNetworkAuthenticationRequired
+			final := &TransientError{Err: fmt.Errorf("ingest returned HTTP %d after %d attempts", status, netRetries+1), strike: !hadNonStrikeRetry}
 			if err := retryNetwork(final, parseRetryAfter(retryAfterVal, t.now(), maxRetryAfter), status); err != nil {
 				return err
 			}

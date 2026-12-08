@@ -117,6 +117,7 @@ type routeBucket struct {
 	label    string
 	sessions map[string]*routeSessionPlan
 	rejected int
+	struck   bool
 }
 
 func Upload(ctx context.Context, opts Options) (Summary, error) {
