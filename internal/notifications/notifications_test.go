@@ -80,8 +80,8 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 }
 
 func TestWrapPutsTheIntroBeforeTheItems(t *testing.T) {
-	got := Wrap(PlainIntro, Delivery{Context: "Terma items:\n- [TIP] T: b"})
-	if !strings.HasPrefix(got, PlainIntro+"\n\nTerma items:") || strings.Contains(got, "AskUserQuestion") || !strings.Contains(got, "### 🔔 Terma") {
+	got := Wrap(Intro(InstructionFiles, AskInText), Delivery{Context: "Terma items:\n- [TIP] T: b"})
+	if !strings.HasPrefix(got, Intro(InstructionFiles, AskInText)+"\n\nTerma items:") || strings.Contains(got, "AskUserQuestion") || !strings.Contains(got, "### 🔔 Terma") {
 		t.Errorf("wrapped =\n%s", got)
 	}
 }
