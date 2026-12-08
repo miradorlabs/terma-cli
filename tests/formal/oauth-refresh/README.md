@@ -7,7 +7,7 @@ Two TLA+ models covering OAuth refresh token rotation, in-doubt tracking, `Refre
 
 Why TLA+ / TLC: both areas are multi-process and multi-goroutine state machines whose failure modes depend on exact interleavings of OS file locks, post-unlock cleanup hooks, in-memory caches (`c.unsaved`, `c.tokenGen`), server token rotation, and partial disk/keychain failures that unit tests rarely reach.
 
-Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` for `OAuthRefresh.tla`; `8ee9054a` plus the `fix/auth-keychain-delete-under-lock` change (F3a/F3b/F3c fixed) for `KeychainDualWrite.tla`. `internal/account/` did not change between those two commits apart from that fix.
+Sync commit: `e9cf8c14` plus the `fix/oauth-refresh-retired-and-settle` change (F2a/F2b fixed) for `OAuthRefresh.tla`; `8ee9054a` plus the `fix/auth-keychain-delete-under-lock` change (F3a/F3b/F3c fixed) for `KeychainDualWrite.tla`. `internal/account/` did not change between `8ee9054a` and `e9cf8c14` apart from the F3 fix.
 
 ## Properties checked
 
@@ -19,7 +19,7 @@ Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` for `OAuthRefresh.tla`; 
 | `NoFalseSignOut` | Transient errors, pre-connect failures (`notSent`), or concurrent refreshers (including a process holding live rotated `R2` in RAM after `c.save` failed leaving `c.unsaved`) never wipe a healthy active sign-in. | Users are falsely signed out of a live session while another process holds the valid token or before any request ever left the machine. |
 | `NoStaleTokenReplay` | Once a rotation is persisted on disk/keychain, no process replays the spent refresh token (nor replays a token already refused by the server). | Replaying a spent refresh token triggers server-side reuse revocation of the whole session family. |
 | `NoPostPastBudget` | `sendGuard` (`token_post.go:72-106`) never puts a refresh token on the wire once wall clock has moved past `RefreshBudget`. | Late retry crosses the server's grace window and triggers reuse revocation. |
-| `NoRetiredTokenAccepted` | `redeem` never returns `nil` (`ok`) on a credential whose `RetiredAt` is set (`refresh.go:16-21`). | Caller treats a retired sign-in as valid and sends the retired access token over HTTP (`client.go:213-218`). |
+| `NoRetiredTokenAccepted` | `redeem` never returns `nil` (`ok`) on a credential whose `RetiredAt` is set (`refresh.go:17-22`). | Caller treats a retired sign-in as valid and sends the retired access token over HTTP (`client.go:210-218`). |
 | `LockConsistency` | `c.mu` is always a leaf lock; every worker in `tx` / `redeem` holds both `c.refreshing` and `auth.Locked`. | Re-entrant lock deadlock or unlocked concurrent mutation of stored credentials. |
 | `AllRefreshesTerminate` (liveness) + deadlock check | Under `LiveSpec`, every refresh terminates within `RefreshBudget` without deadlocking `c.mu`, `c.refreshing`, and `auth.Locked` or livelocking on `409 REFRESH_SUPERSEDED`. | Hung CLI command or hook holding the global credential lock until `lockWait` timeout. |
 
@@ -38,22 +38,23 @@ Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` for `OAuthRefresh.tla`; 
 
 ### `OAuthRefresh.tla`
 
-| Model action / state | Go code (`c4832d89`) |
+| Model action / state | Go code (`e9cf8c14` + the F2a/F2b fix) |
 |---|---|
 | `StartRefresh` / `StartRefreshRefused` | `internal/account/api/token.go:114-123` (`refreshIfNeeded`), `internal/account/api/token.go:148-160` (`RefreshRefused`) |
 | `AcquireRefreshing` | `internal/account/api/token.go:125-144` (`refreshIfCurrent`, `lockRefresh`), `internal/account/api/token.go:169-178` (`held` + `RetiredAt` check) |
 | `AcquireFileLock` | `internal/account/api/token.go:182`, `internal/account/auth/tx.go:25-36` (`auth.Locked`) |
 | `TxLoadAndCheck` | `internal/account/api/token.go:183-201` (`tx.Load`, session check, `c.spent`/`c.unsaved` flush, `spentLongAgo`, `c.replace`), `internal/account/auth/tx.go:44-50,54-84` |
-| `RedeemEntry` | `internal/account/api/refresh.go:15-40` (`!redeem`, `RetiredAt`, `wasRefused`, `!withinBudget`, `first`, `clean`, `superseded`) |
-| `LoopPastBudget` / `LoopMark` | `internal/account/api/refresh.go:41-49,182-192` (`markInDoubt`), `internal/account/auth/tx.go:70-84` (`Tx.MarkRefreshInDoubt`) |
-| `PostHeldBackPastBudget` | `internal/account/api/token_post.go:43-44,72-106` (`sendGuard`, `errPastBudget`), `internal/account/api/refresh.go:90-92,164-169` |
-| `PostRotated` | `internal/account/api/refresh.go:50-56`, `internal/account/api/token.go:205-219,228-239` (`keepRotation`, `save`, `c.unsaved`, `replace`), `internal/account/api/token_post.go:27-70` |
-| `PostSuperseded` | `internal/account/api/refresh.go:69-81` (`refreshSuperseded`: `tx.Load` check, single retry, `endSignIn` -> `tx.DeleteIf`) |
-| `PostInDoubt` | `internal/account/api/refresh.go:82-88,109-117,151-158` (`refreshInDoubt`: `retryWait`, `time.Sleep`, `endSignIn`) |
-| `PostUnspent` | `internal/account/api/refresh.go:89-100,155-169` (`refreshUnspent`: `notSent`, `bare401Error`, `429`, `settle`), `internal/account/api/token_post.go:45-46,59-60` |
-| `PostRetired` | `internal/account/api/refresh.go:57-62,145-146`, `internal/account/api/client.go:269-279` (`retireHeld`), `internal/account/auth/account.go:38-44` (`Tx.MarkRetired`) |
-| `PostOver` | `internal/account/api/refresh.go:63-68,147-148`, `internal/account/api/token.go:241-245`, `internal/account/auth/store.go:252-281` |
-| `WakeSleep` | `internal/account/api/refresh.go:88,95` (`time.Sleep(wait)`) |
+| `RedeemEntry` | `internal/account/api/refresh.go:16-41` (`RetiredAt`, then `!redeem`, `wasRefused`, `!withinBudget`, `first`, `clean`, `superseded`); break `redeemBeforeRetired` asks `!redeem` first |
+| `LoopPastBudget` / `LoopMark` | `internal/account/api/refresh.go:42-54,192-205` (`markInDoubt` in `onConnect`), `internal/account/api/token_post.go:29-36` (`GotConn`), `internal/account/auth/tx.go:70-84` (`Tx.MarkRefreshInDoubt`) |
+| `PostNotConnected` | `internal/account/api/refresh.go:46-60,100-106` and `internal/account/api/token_post.go:27-51` (dial, DNS or TLS fails before `GotConn`: no mark was written, so `settle` has nothing to clear); break `markBeforeConnect` writes the mark before the dial |
+| `PostHeldBackPastBudget` | `internal/account/api/token_post.go:48-49,77-111` (`sendGuard`, `errPastBudget`), `internal/account/api/refresh.go:97-99,171-179` |
+| `PostRotated` | `internal/account/api/refresh.go:55-63`, `internal/account/api/token.go:205-219,228-239` (`keepRotation`, `save`, `c.unsaved`, `replace`), `internal/account/api/token_post.go:27-75` |
+| `PostSuperseded` | `internal/account/api/refresh.go:76-88` (`refreshSuperseded`: `tx.Load` check, single retry, `endSignIn` -> `tx.DeleteIf`) |
+| `PostInDoubt` | `internal/account/api/refresh.go:89-95,116-124,158-165` (`refreshInDoubt`: `retryWait`, `time.Sleep`, `endSignIn`) |
+| `PostUnspent` | `internal/account/api/refresh.go:96-106,162-179` (`refreshUnspent` after connecting: `bare401Error`, `429`, `settle`, which now reports a failed clear), `internal/account/api/token_post.go:64-65`; under break `markBeforeConnect` also the pre-connect `notSent` |
+| `PostRetired` | `internal/account/api/refresh.go:64-69,152-153`, `internal/account/api/client.go:269-279` (`retireHeld`), `internal/account/auth/account.go:38-44` (`Tx.MarkRetired`) |
+| `PostOver` | `internal/account/api/refresh.go:70-75,154-155`, `internal/account/api/token.go:241-245`, `internal/account/auth/store.go:252-281` |
+| `WakeSleep` | `internal/account/api/refresh.go:95,102` (`time.Sleep(wait)`) |
 | `StandaloneDeleteIf` | `internal/account/auth/store.go:248-281` (`DeleteCredentialIf` / `tx.DeleteIf`) |
 | `ExternalRelogin` | `internal/account/auth/store.go:183-230` (`SaveCredential`) |
 | `ExternalRetire` | `internal/account/api/client.go:226-229,262-267`, `internal/account/auth/account.go:34-44` (`auth.MarkRetired`) |
@@ -75,7 +76,7 @@ Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` for `OAuthRefresh.tla`; 
 
 ## Confirmed findings on `c4832d89` (replayed against real Go code)
 
-F1, F2a and F2b are open. F3a, F3b and F3c are fixed (see below). Every finding config below was confirmed against the unmodified Go code at `c4832d89` via a focused `go test` replay (temporary replay tests were run to confirm and then removed so the worktree stays green). Each finding has a sibling must-pass twin with that fault switched off so unrelated regressions stay caught.
+F1 is open. F2a, F2b, F3a, F3b and F3c are fixed (see below). Every finding config below was confirmed against the unmodified Go code at `c4832d89` via a focused `go test` replay (temporary replay tests were run to confirm and then removed so the worktree stays green). Each finding has a sibling must-pass twin with that fault switched off so unrelated regressions stay caught.
 
 ### F1 — `oauth-finding-unsaved-wipe` (`fail:NoFalseSignOut`)
 - **Code:** `internal/account/api/token.go:205-219,228-239`, `internal/account/api/refresh.go:69-81`
@@ -89,8 +90,8 @@ F1, F2a and F2b are open. F3a, F3b and F3c are fixed (see below). Every finding 
     errA2=not logged in: this machine signed out or in again since
   ```
 
-### F2a — `oauth-finding-retired-adopt` (`fail:NoRetiredTokenAccepted`)
-- **Code:** `internal/account/api/refresh.go:15-21`, `internal/account/api/token.go:198-201`, `internal/account/api/client.go:210-218`
+### F2a — `oauth-finding-retired-adopt` (fixed; was `fail:NoRetiredTokenAccepted`)
+- **Code (before the fix):** `internal/account/api/refresh.go:15-21`, `internal/account/api/token.go:198-201`, `internal/account/api/client.go:210-218`
 - **Plain-English trace:** Process B rotates `R1 -> R2` (non-expired `A2`) and saves to disk; the session is then retired (`SIGN_IN_RETIRED` -> `auth.MarkRetired` sets `RetiredAt` on disk). Process A (still holding expired `A1, R1` with `RetiredAt == 0`) calls `Refresh` or `Get`. Inside `refresh`, Process A loads stored `(A2, R2, RetiredAt != 0)`, calls `c.replace(stored)`, and calls `redeem`. Because `refresh.go:16` checks `if !redeem(held, current) { return nil }` **before** checking `if !current.RetiredAt.IsZero()` at line 19, `redeem` sees `!stored.Expired()` and returns `nil`. In `c.do()` (`client.go:210-218`), `c.retired()` already ran before `refreshIfNeeded`, so `c.do()` proceeds straight to `c.attempt()` and sends the retired `Bearer access-1` over HTTP.
 - **Real-code replay proof:** `clientB.Refresh` rotates to fresh `access-1`, `auth.MarkRetired` marks disk retired, then `clientA.Refresh` and `clientAForGet.Get` run:
   ```text
@@ -99,8 +100,12 @@ F1, F2a and F2b are open. F3a, F3b and F3c are fixed (see below). Every finding 
     apiCallsWithRetired=1
   ```
 
-### F2b — `oauth-finding-settle-clear-fail` (`fail:NoFalseSignOut`)
-- **Code:** `internal/account/api/refresh.go:45-49,164-169,28-31`
+- **Fix:** `redeem` checks `RetiredAt` before it asks the redeem rule (`refresh.go:17-22`), so an adopted retired pair ends with `ErrSignInRetired` and `c.do()` never sends it.
+- **Go regression test:** `internal/account/api/refresh_retired_test.go` (`TestASignInRetiredAfterAnotherProcessRotatedItIsNeverPresented` replays the trace above and fails if `Refresh` or `Get` returns `nil` or the server sees any bearer).
+- **Model:** `RedeemEntry` checks `wCurRetired` first. The config passes; break `redeemBeforeRetired` asks the redeem rule first and must fail `NoRetiredTokenAccepted`.
+
+### F2b — `oauth-finding-settle-clear-fail` (fixed; was `fail:NoFalseSignOut`)
+- **Code (before the fix):** `internal/account/api/refresh.go:45-49,164-169,28-31`
 - **Plain-English trace:** Process A persists `RefreshInDoubtSince = t0`, then `postToken` fails before connecting (`notSent` / `net.OpError{Op: "dial"}` — zero bytes leave the machine). `settle` calls `_, _ = c.markInDoubt(tx, current, time.Time{})` (`refresh.go:166`) and discards any write error. If that clear write fails transiently, `RefreshInDoubtSince = t0` stays on disk; once `RefreshBudget` elapses, the next refresh hits `refresh.go:29` (`!withinBudget(first, 0)`) and calls `endSignIn` -> `tx.DeleteIf`, wiping a completely unspent sign-in.
 - **Real-code replay proof:** `shortRetries(t, 120ms, 20ms)`, transport `chmod 0o500`s `dir` and returns `&net.OpError{Op: "dial"}`, restore `0o700`, sleep `160ms`, call `clientB.Refresh`:
   ```text
@@ -110,6 +115,10 @@ F1, F2a and F2b are open. F3a, F3b and F3c are fixed (see below). Every finding 
     errB=not logged in: the sign-in could not be renewed; run `terma setup` to sign in again
     loadAfter=not logged in
   ```
+- **Fix:** the in-doubt mark is written once a connection to the auth host exists (`GotConn`, `token_post.go:29-36`, `refresh.go:46-54`) and before the body, which holds the refresh token, is written. The body guard sends nothing until the mark is on disk, and a failed mark ends the refresh with nothing sent. A dial, DNS or TLS failure therefore leaves nothing to clear. When a clear after a refresh that did connect fails (a 429 or a bare 401), `settle` now returns that error with the answer instead of dropping it (`refresh.go:171-179`).
+- **Go regression tests:** `internal/account/api/refresh_settle_unix_test.go` (`TestARefreshThatNeverConnectedSurvivesAStoreThatCannotBeWritten` replays the trace above and requires a later refresh to renew the sign-in; `TestAClearTheStoreRefusesIsReported` requires the failed clear in the error). `TestClient_AStoreThatCannotRecordTheRefreshSendsNothing` now counts only requests that carry a refresh token: a store that cannot take the mark lets the connection open, so the server may see a request with headers and no body, as with `errPastBudget`.
+- **Model:** `PostNotConnected` writes no mark. The config passes; break `markBeforeConnect` writes the mark before the dial and must fail `NoFalseSignOut`.
+- **Known limit:** `oauth-limit-unconsumed-clear-fail` (`fail:NoFalseSignOut`). After a 429 or a bare 401 the token was sent but not spent, so the mark must be cleared. If that clear fails, the disk recovers, and no refresh runs within `RefreshBudget`, a later refresh still ends the unspent sign-in. While the disk refuses writes nothing can record that the token is unspent, so no order of writes avoids it; the error now says the clear failed.
 
 ### F3a / F3b / F3c — `keychain-finding-{delete,aftersave,relocate}-race` (fixed; were `fail:NoCrossSessionKeychainDelete`)
 - **Code:**
@@ -146,13 +155,14 @@ F1, F2a and F2b are open. F3a, F3b and F3c are fixed (see below). Every finding 
 
 | Config | Expect | Purpose |
 |---|---|---|
-| `oauth-safety-2p` | `pass` | Must-pass twin (F1/F2a/F2b off): 2 processes under transient 5xx/lost-reply/429/bare401/notSent/409, process crash, server revocation, concurrent re-login (`s2`), and standalone `DeleteCredentialIf`. All 6 safety invariants + deadlock-freedom pass. |
+| `oauth-safety-2p` | `pass` | Must-pass twin (F1 and the settle-fail faults off): 2 processes under transient 5xx/lost-reply/429/bare401/notSent/409, process crash, server revocation, concurrent re-login (`s2`), and standalone `DeleteCredentialIf`. All 6 safety invariants + deadlock-freedom pass. |
 | `oauth-safety-3w-mixed` | `pass` | Must-pass twin: 3 workers (`w1, w2` sharing Process 1's `c.mu`/`c.refreshing`/`c.tokenGen` single-flight; `w3` in Process 2 contending on `auth.Locked`) + concurrent re-login and transient faults. |
 | `oauth-liveness` | `pass` (`AllRefreshesTerminate`) | `LiveSpec` (no symmetry): every refresh terminates within `RefreshBudget` with zero deadlock or livelock under transient faults, server revocation, and re-login. |
 | `oauth-chart` | `pass` | Chart-sized clean `OAuthRefresh` config (156 states, <=500 states for `statechart`). |
 | `oauth-finding-unsaved-wipe` | `fail:NoFalseSignOut` | Confirmed finding F1: failed `c.save` leaves `R1` on disk with `RefreshInDoubtSince`; peer replays `R1`, gets 2x `409`, wipes sign-in while Process A holds live `R2`. |
-| `oauth-finding-retired-adopt` | `fail:NoRetiredTokenAccepted` | Confirmed finding F2a: `redeem` returns `nil` on adopted fresh retired credential before checking `RetiredAt`. |
-| `oauth-finding-settle-clear-fail` | `fail:NoFalseSignOut` | Confirmed finding F2b: `settle` ignores `markInDoubt(zero)` clear failure after `notSent`, wiping unspent sign-in once `RefreshBudget` elapses. |
+| `oauth-finding-retired-adopt` | `pass` | Regression for fixed F2a: `redeem` checks `RetiredAt` before the redeem rule. Break `redeemBeforeRetired` must fail. |
+| `oauth-finding-settle-clear-fail` | `pass` | Regression for fixed F2b: a refresh that never connected wrote no mark, so a failed disk leaves nothing behind. Break `markBeforeConnect` must fail. |
+| `oauth-limit-unconsumed-clear-fail` | `fail:NoFalseSignOut` | Known limit: a failed clear after a 429 / bare 401 (sent, not spent) still lets a later refresh end the sign-in once `RefreshBudget` elapses. |
 | `keychain-safety` | `pass` | Must-pass config on fixed code: 2 concurrent processes across `SaveCredential`, `UpdateCredential`, `DeleteCredential`, `DeleteIf`/`SignOutIf`, `Relocate`, `sweepStale`, disk/keychain failures, `MayLand` late-landing writes, and crashes. All 6 safety invariants + deadlock-freedom pass. |
 | `keychain-chart` | `pass` | Chart-sized clean `KeychainDualWrite` config (260 states, <=500 states for `statechart`). |
 | `keychain-finding-delete-race` | `pass` | Regression for fixed F3a: `DeleteCredential` runs `forget` (`secret.Delete`) under `auth.Locked`. Break `unlockedForget` must fail. |
@@ -160,7 +170,7 @@ F1, F2a and F2b are open. F3a, F3b and F3c are fixed (see below). Every finding 
 | `keychain-finding-relocate-race` | `pass` | Regression for fixed F3c: a failed `Relocate` takes its keychain copy back under `auth.Locked`. Break `unlockedRelocRollback` must fail. |
 
 Vacuity breaks in `breaks.tsv` prove every guarded invariant, temporal property, and deadlock check fails on its own mirrored break:
-- `OAuthRefresh.tla`: `noDeleteIfCheck` (`NoCrossSessionDelete`), `noCleanResetOnUnspent` (`NoFalseSignOut`), `noReloadStored` (`NoStaleTokenReplay`), `noSendGuard` (`NoPostPastBudget`), `noSupersededCap` (`AllRefreshesTerminate`), `reentrantMarkRetired` (`Deadlock`).
+- `OAuthRefresh.tla`: `noDeleteIfCheck` (`NoCrossSessionDelete`), `noCleanResetOnUnspent` and `markBeforeConnect` (`NoFalseSignOut`), `redeemBeforeRetired` (`NoRetiredTokenAccepted`), `noReloadStored` (`NoStaleTokenReplay`), `noSendGuard` (`NoPostPastBudget`), `noSupersededCap` (`AllRefreshesTerminate`), `reentrantMarkRetired` (`Deadlock`).
 - `KeychainDualWrite.tla`: `noSessionIdCheck` (`FailClosedOnKeychainMismatch`), `noTombstoneGen` and `noGenIncrement` (`MonotonicGenerationOnAccountChange`), `noDeleteIfCheck` (`NoCrossSessionDelete`), `noUnreadReplaceGuard` (`UnreadKeychainBlocksReplace`), and `unlockedForget`, `unlockedAfterSave`, `unlockedRelocRollback` (`NoCrossSessionKeychainDelete`, one per fixed F3 path).
 
 ## Run it
@@ -176,7 +186,7 @@ tests/formal/run.sh oauth-refresh one oauth-finding-unsaved-wipe
 
 ## Bounds and assumptions
 
-- **`OAuthRefresh.tla`:** 2 processes (`w1, w2`) in `oauth-safety-2p`, `oauth-liveness`, and finding configs; 3 workers (`w1, w2` sharing Process 1 + `w3` in Process 2) in `oauth-safety-3w-mixed`; `MaxTok = 2` (rotation `R1 -> R2` plus `s2` token `ReloginTok = 3`); `RefreshBudget = 50s` scaled to `Budget = 2..4` ticks with `Margin = 1` tick (`RefreshBudget/10`) and `RetryStep = 1` tick; `MaxTransients = 0..2`; `MaxDiskFails = 0..1`.
+- **`OAuthRefresh.tla`:** 2 processes (`w1, w2`) in `oauth-safety-2p`, `oauth-liveness`, and finding configs; 3 workers (`w1, w2` sharing Process 1 + `w3` in Process 2) in `oauth-safety-3w-mixed`; `MaxTok = 2` (rotation `R1 -> R2` plus `s2` token `ReloginTok = 3`); `RefreshBudget = 50s` scaled to `Budget = 2..4` ticks with `Margin = 1` tick (`RefreshBudget/10`) and `RetryStep = 1` tick; `MaxTransients = 0..2`; `MaxDiskFails = 0..1`. `AllowSettleFail` only acts under break `markBeforeConnect`; `AllowUnconsumedClearFail` lets the clear after a 429 / bare 401 fail.
 - **Network transit boundary (`sendGuard`):** `PostHeldBackPastBudget` checks `WithinBudget` at the moment `guardedBody.Read` (`token_post.go:95`) decides whether to send. In real networks, a request admitted just before `RefreshBudget` expires can still arrive at the server slightly later, which the server's grace window (>50s) and `retryWait`'s 10% margin absorb.
 - **`OAuthRefresh.tla` left out:** `c.profile == ""` anonymous/in-memory mode, caller `ctx` cancellation mid-`lockRefresh` or before `exchange := context.WithoutCancel(ctx)`, `RefreshRefused` SHA-256 hashing details, `ErrWrongEnvironment` checks, and `flock` lock-wait timeout (`lockWait = 5m`).
 - **`KeychainDualWrite.tla`:** single profile (`default`), 2 concurrent processes (`p1, p2`), 3 sessions (`s1`, `s3` on Account A; `s2` on Account B), token versions `1..2`, `MaxOps = 2..3`, at most 1 in-flight timed-out `MayLand` write (`kcLatePending`) and 1 `InsecureStorage` mode toggle.

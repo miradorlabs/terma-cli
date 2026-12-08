@@ -40,13 +40,14 @@ const labels = {
   TxLoadAndCheck: "process loads stored credential",
   RedeemEntry: "process checks expiry, retirement, and budget",
   LoopPastBudget: "in-doubt refresh past budget ends sign-in",
-  LoopMark: "process marks refresh in-doubt on disk",
+  LoopMark: "process connects and marks refresh in-doubt on disk",
+  PostNotConnected: "dial fails before connecting (nothing marked)",
   PostHeldBackPastBudget: "sendGuard holds back past-budget POST",
   PostHeldBack: "sendGuard holds back past-budget POST",
   PostRotated: "server rotates refresh token (200 OK)",
   PostSuperseded: "server returns 409 REFRESH_SUPERSEDED",
   PostInDoubt: "server 5xx or lost reply leaves refresh in doubt",
-  PostUnspent: "pre-connect or 429/bare-401 error (unspent)",
+  PostUnspent: "429 or bare 401 after connecting (unspent)",
   PostRetired: "server answers SIGN_IN_RETIRED",
   PostOver: "server rejects refresh token (401)",
   WakeSleep: "retry backoff sleep completes",
@@ -78,7 +79,7 @@ export const step = (action, from, to) => {
   }
   if (base === "PostUnspent" && from && to) {
     if (to.storeInDoubtSince >= 0 && from.storeInDoubtSince >= 0 && to.diskFailsLeft < from.diskFailsLeft) {
-      return "pre-connect notSent fails; settle fails to clear in-doubt mark";
+      return "unspent answer; settle fails to clear in-doubt mark";
     }
   }
   if (base === "RedeemEntry" && from && to) {

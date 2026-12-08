@@ -419,7 +419,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 func TestATokenHeldBackPastTheBudgetIsNotSent(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
-	_, err := c.postToken(context.Background(), func() bool { return false },
+	_, err := c.postToken(context.Background(), nil, func() bool { return false },
 		tokenRequest{GrantType: "refresh_token", RefreshToken: "refresh-0"})
 	if !errors.Is(err, errPastBudget) {
 		t.Fatalf("postToken = %v, want held back", err)

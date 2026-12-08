@@ -70,7 +70,7 @@ func (c *Client) exchangeCode(ctx context.Context, code, verifier string, port i
 	if c.installationID == "" {
 		return nil, errors.New("signing in needs this installation's id")
 	}
-	resp, err := c.postToken(ctx, nil, tokenRequest{
+	resp, err := c.postToken(ctx, nil, nil, tokenRequest{
 		GrantType:      "authorization_code",
 		Code:           code,
 		CodeVerifier:   verifier,
