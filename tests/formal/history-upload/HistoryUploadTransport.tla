@@ -5,33 +5,33 @@
 (* byte-pacing RoutePacer, and project route cancellation on policy        *)
 (* change.                                                                 *)
 (*                                                                         *)
-(* Sync commit: e986edf814631375a3f85e4aa80a4755e4ca0faa (PR #260).        *)
+(* Sync commit: 72cddbb6c9f9b3aa9e1f71d3acfca3490f58814c.                  *)
 (*                                                                         *)
 (* Code map:                                                               *)
-(*   EnterTop             internal/history/transport.go:224-234            *)
+(*   EnterTop             internal/history/transport.go:225-235            *)
 (*                        internal/history/pacer.go:67-71                  *)
-(*   GateSleepWake        internal/history/transport.go:228-234            *)
-(*   RunBeforeAttempt     internal/history/transport.go:235-239            *)
+(*   GateSleepWake        internal/history/transport.go:229-235            *)
+(*   RunBeforeAttempt     internal/history/transport.go:236-240            *)
 (*                        internal/history/session_upload.go:74-105        *)
 (*                        internal/history/recheck.go:146-208              *)
-(*   CredentialDone       internal/history/transport.go:241-247            *)
-(*   ReserveSlot          internal/history/transport.go:248-252            *)
+(*   CredentialDone       internal/history/transport.go:242-248            *)
+(*   ReserveSlot          internal/history/transport.go:249-253            *)
 (*                        internal/history/pacer.go:23-39                  *)
-(*   ReleaseGatedSlot     internal/history/transport.go:249-252            *)
+(*   ReleaseGatedSlot     internal/history/transport.go:250-253            *)
 (*                        internal/history/pacer.go:48-54                  *)
-(*   PaceSleepWake        internal/history/transport.go:253-258            *)
-(*   AdmitOrRetryPost     internal/history/transport.go:259-274            *)
+(*   PaceSleepWake        internal/history/transport.go:254-259            *)
+(*   AdmitOrRetryPost     internal/history/transport.go:260-275            *)
 (*                        (admission decision at line 259; client.Do at    *)
 (*                         line 418 runs after p.gate.mu is released)      *)
-(*   PostResp200          internal/history/transport.go:290-294            *)
-(*   PostResp429          internal/history/transport.go:305-315            *)
+(*   PostResp200          internal/history/transport.go:292-296            *)
+(*   PostResp429          internal/history/transport.go:308-319            *)
 (*                        internal/history/retry_wait.go:104-116           *)
 (*                        internal/history/pacer.go:73-86                  *)
-(*   ThrottleSleepWake    internal/history/transport.go:313-316            *)
+(*   ThrottleSleepWake    internal/history/transport.go:317-320            *)
 (*                        internal/history/pacer.go:88-94                  *)
-(*   PropagateRouteStop   internal/history/session_upload.go:182-188,219   *)
+(*   PropagateRouteStop   internal/history/session_upload.go:188-194,224   *)
 (*                        internal/history/session_queue.go:276-295        *)
-(*   CancelActiveWorker   internal/history/transport.go:225,230,254,277,313*)
+(*   CancelActiveWorker   internal/history/transport.go:226,231,255,278,317*)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
@@ -94,7 +94,7 @@ VARIABLES
     slotEnd,                   \* [Workers -> Nat] reserved.end (0 when no slot held)
     holdUntil,                 \* [Workers -> Nat] resumeAt for pauseGate.passed
     throttleCount,             \* [Workers -> 0..ThrottleBudget]
-    seenEpoch,                 \* [Workers -> 0..Max429] gateEpoch snapshot at transport.go:228
+    seenEpoch,                 \* [Workers -> 0..Max429] gateEpoch snapshot at transport.go:229
     checkedEpoch,              \* [Workers -> -1..Max429] ghost: trueGateEpoch at last BeforeAttempt
     checkedWhileGated,         \* [Workers -> BOOLEAN] ghost: now < trueGateUntil at last BeforeAttempt
     lastPostTime,              \* ghost: tick of last post admission (-1 before first POST)
@@ -167,25 +167,25 @@ TypeOK ==
     /\ badBeforeAttemptWhileGated \in BOOLEAN
 
 -----------------------------------------------------------------------------
-(* Safety invariants (checked at post admission, transport.go:259) *)
+(* Safety invariants (checked at post admission, transport.go:260) *)
 
-\* No worker is admitted past transport.go:259 while a 429 gate is active.
+\* No worker is admitted past transport.go:260 while a 429 gate is active.
 \* Requests already admitted before a peer's 429 hold overlap on the wire.
 NoPostWhileGateActive == ~badPostWhileGated
 
-\* No worker is admitted past transport.go:259 without a fresh BeforeAttempt
+\* No worker is admitted past transport.go:260 without a fresh BeforeAttempt
 \* after any 429 (including over-budget 429s) that occurred while it was
 \* mid-preflight or in pace sleep.
 RecheckAfterMidPreflight429 == ~badPostStaleCheck
 
 \* Once a project policy change happens during an active 429 Retry-After,
-\* zero further POSTs are admitted past transport.go:259 for that project.
+\* zero further POSTs are admitted past transport.go:260 for that project.
 NoPostAfterPolicyChangeDuring429 == ~badPostAfterPolicy429
 
 \* Slow preflight delays cannot collapse paced admissions into a burst (< Pace).
 NoPacingBurst == ~badPacingBurst
 
-\* Top-of-loop gate sleep loops via continue (transport.go:233) so a worker
+\* Top-of-loop gate sleep loops via continue (transport.go:234) so a worker
 \* never enters BeforeAttempt while an overlapping 429 gate is still active.
 NoBeforeAttemptEnteredWhileGated == ~badBeforeAttemptWhileGated
 

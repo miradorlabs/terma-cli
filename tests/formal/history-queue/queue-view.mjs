@@ -8,12 +8,18 @@ const countDone = (tagsMap) =>
 const isDisjoint = (tagsMap) =>
   Object.values(tagsMap).every((t) => !Array.isArray(t) || t.length <= 1);
 
+const attemptsOf = (map, k) => (map && map[k]) || 0;
+
 const crashSafe = (v) => {
   const keys = Object.keys(v.sentData);
   for (const k of keys) {
     const dt = v.diskTags[k] || [];
     if (v.sentData[k] && dt.length === 0) return false;
     if (hasTag(v.memTags[k], "done") && !(hasTag(dt, "done") || hasTag(dt, "in_progress"))) {
+      return false;
+    }
+    if (hasTag(v.memTags[k], "in_progress") &&
+        attemptsOf(v.diskAttempts, k) !== attemptsOf(v.memAttempts, k)) {
       return false;
     }
   }
@@ -23,10 +29,33 @@ const crashSafe = (v) => {
       const m = [...(v.memTags[k] || [])].sort().join(",");
       const d = [...(v.diskTags[k] || [])].sort().join(",");
       if (m !== d) return false;
+      if (attemptsOf(v.diskAttempts, k) !== attemptsOf(v.memAttempts, k)) return false;
     }
   }
   return true;
 };
+
+const attemptsBounded = (v) =>
+  Object.keys(v.memTags || {}).every((k) =>
+    (hasTag(v.memTags[k], "in_progress") || attemptsOf(v.memAttempts, k) === 0) &&
+    (hasTag(v.diskTags[k], "in_progress") || attemptsOf(v.diskAttempts, k) === 0));
+
+const noFalseStrike = (v) =>
+  Object.keys(v.sentData || {}).every((k) => {
+    const kind = (v.failKind && v.failKind[k]) || "none";
+    if (hasTag(v.memTags[k], "failed") && v.sentData[k] && kind === "none") return false;
+    if (hasTag(v.memTags[k], "in_progress") && !v.sentData[k] &&
+        attemptsOf(v.memAttempts, k) !== attemptsOf(v.runInitAttempts, k)) {
+      return false;
+    }
+    return true;
+  });
+
+const poisonQuarantined = (v) =>
+  Object.keys(v.failKind || {}).every((k) =>
+    v.failKind[k] !== "local" || (hasTag(v.memTags[k], "failed") && hasTag(v.diskTags[k], "failed")));
+
+const strikesBounded = (v) => (v.strikesSinceDone ?? 0) <= 1;
 
 const settledAccurate = (v) => {
   if ((v.queuePC === "dispatchDone" || v.queuePC === "flushed") &&
@@ -52,15 +81,20 @@ export const state = (v) => {
   if (!isDisjoint(v.memTags) || !isDisjoint(v.diskTags)) bad.push("overlapping RouteState");
   if (!crashSafe(v)) bad.push("crash loses state");
   if (!noWorkerLeaks(v)) bad.push("leaked worker");
+  if (!attemptsBounded(v)) bad.push("strike count outside InProgress");
+  if (!noFalseStrike(v)) bad.push("strike without a qualifying 5xx failure");
+  if (!poisonQuarantined(v)) bad.push("local error left session unfinished");
+  if (!strikesBounded(v)) bad.push("two strikes without an upload between");
   const badTag = bad.length > 0 ? ` [VIOLATION: ${bad.join(", ")}]` : "";
+  const run = (v.runNum ?? 1) > 1 ? ` (run #${v.runNum})` : "";
 
   if (v.queuePC === "crashed") {
     return `Crashed (disk preserves resumable state)${badTag}`;
   }
   if (v.queuePC === "flushed") {
-    if (v.resultKind === "stopped") return `Finished: route stopped and flushed${badTag}`;
-    if (v.resultKind === "error") return `Finished: aborted on error and flushed${badTag}`;
-    return `Finished: all sessions done and flushed${badTag}`;
+    if (v.resultKind === "stopped") return `Finished: route stopped and flushed${run}${badTag}`;
+    if (v.resultKind === "error") return `Finished: aborted on error and flushed${run}${badTag}`;
+    return `Finished: all sessions done and flushed${run}${badTag}`;
   }
   if (v.queuePC === "dispatchDone") {
     return v.unsaved > 0
@@ -96,11 +130,13 @@ const labels = {
   WorkerPermFail: "permanent error marks failed",
   WorkerPostSendStop: "route stops after send",
   WorkerPostSendFatal: "fatal error after send",
+  WorkerTransientFail: "all retries got 5xx: strike or set aside",
   WorkerRecord: "record outcome and close finished",
   PoolFinish: "join workers and tally remaining",
   RunFlush: "flush buffered done to disk",
   ExternalCancel: "caller cancels context",
   ProcessCrash: "process crashes (SIGKILL)",
+  NextRun: "next history upload run reloads state",
   Terminated: "queue finished",
 };
 
