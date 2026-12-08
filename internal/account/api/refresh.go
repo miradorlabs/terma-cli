@@ -195,7 +195,7 @@ func (c *Client) markInDoubt(tx *auth.Tx, current *auth.Credential, since time.T
 	}
 	if err := tx.MarkRefreshInDoubt(c.profile, current.SessionID, current.RefreshToken, since); err != nil {
 		if since.IsZero() {
-			return current, fmt.Errorf("clear the record of a refresh that spent nothing: %w", err)
+			return current, fmt.Errorf("clear the in-doubt record of this refresh: %w", err)
 		}
 		return current, fmt.Errorf("record the refresh before sending it: %w", err)
 	}

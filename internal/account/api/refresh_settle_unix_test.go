@@ -75,7 +75,7 @@ func TestAClearTheStoreRefusesIsReported(t *testing.T) {
 	if apiErr, ok := errors.AsType[*Error](err); !ok || apiErr.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("Refresh = %v, want the 429 kept", err)
 	}
-	if !strings.Contains(err.Error(), "clear the record of a refresh that spent nothing") {
+	if !strings.Contains(err.Error(), "clear the in-doubt record of this refresh") {
 		t.Fatalf("Refresh = %v, want the failed clear reported", err)
 	}
 }

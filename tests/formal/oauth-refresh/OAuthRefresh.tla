@@ -686,8 +686,8 @@ LoopPastBudget(w) ==
 
 \* refresh.go:46-60 + token_post.go:27-51: the dial, DNS or TLS setup fails before a connection
 \* exists (notSent). The mark is written only once a connection exists (GotConn), so nothing is on
-\* disk to clear. (A reused idle connection that dies before the body starts is also notSent, but
-\* it fired GotConn and wrote the mark first, so it follows PostUnspent.)
+\* disk to clear. (A connection that fails after GotConn but before the body is read is also
+\* notSent, but GotConn wrote the mark first, so it follows PostUnspent.)
 \* Break "markBeforeConnect" restores the old order: the mark is written before the dial, and
 \* PostUnspent models the failed dial with a clear that may fail (AllowSettleFail).
 PostNotConnected(w) ==
