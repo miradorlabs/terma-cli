@@ -6,6 +6,8 @@ manifests-accounts-isolation	noAfterOwnerCheck	NoLostTouchedFile	fail:NoLostTouc
 manifests-safety-consume-merge-fixed	noMergeAccountCheck	StrictAccountIsolation	fail:StrictAccountIsolation	invariant
 manifests-safety-consume-claim-fixed	consumeSkipsClaim	StrictAccountIsolation	fail:StrictAccountIsolation	invariant
 manifests-safety-merge-claim-fixed	mergeSkipsClaim	StrictAccountIsolation	fail:StrictAccountIsolation	invariant
+manifests-safety-consume-held	consumeIgnoresHeld	NoLostTouchedFile	fail:NoLostTouchedFile	invariant
+manifests-safety-merge-held	mergeIgnoresHeld	NoLostTouchedFile	fail:NoLostTouchedFile	invariant
 manifests-safety-retire-fixed	removeAllCurrentDeltas	NoLostTouchedFile	fail:NoLostTouchedFile	invariant
 manifests-safety-retire-fixed	noFlockHeldCheck	NoRetireClobberingLiveWrite	fail:NoRetireClobberingLiveWrite	invariant
 manifests-safety-retire-fixed	retireRemoveAll	NoRetireClobberingLiveWrite	fail:NoRetireClobberingLiveWrite	invariant
