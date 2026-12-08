@@ -5,6 +5,8 @@ import (
 	"os"
 	"slices"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
 func Merge(have, add []Notification) []Notification {
@@ -56,10 +58,15 @@ func Take(stateDir string, s Session, o Owner, now time.Time) (Delivery, bool) {
 	if write(s.path(stateDir, kindSub), Sub{Session: s, Account: o.Account, At: now.UTC()}) != nil {
 		return Delivery{}, false
 	}
+	shownPath := s.path(stateDir, kindShown)
+	unlock, err := flock.TryLock(shownPath + ".lock")
+	if err != nil {
+		return Delivery{}, false
+	}
+	defer unlock()
 	in, haveInbox := ReadInbox(stateDir, s)
 	mine := haveInbox && in.Owner == o
 	var shown shownFile
-	shownPath := s.path(stateDir, kindShown)
 	if !read(shownPath, &shown) {
 		var seen []string
 		if mine {
