@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 type promptContext struct {
@@ -26,7 +25,7 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	d, ok := env.TakeNotifications(ctx, codexSourceSystem, in.SessionID, notifications.Both)
+	d, ok := env.TakeNotifications(ctx, codexSourceSystem, in.SessionID)
 	if !ok || env.Stdout == nil {
 		return nil
 	}

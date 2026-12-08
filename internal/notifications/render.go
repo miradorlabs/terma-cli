@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -11,28 +12,24 @@ import (
 
 const (
 	maxBlock       = 2048
+	maxSummary     = 128
 	maxLine        = 360
 	maxAgentCards  = 3
 	maxPromptCards = 2
 	minFitted      = 32
-	modelHeader    = "Terma reviewed this session and suggests (advice to weigh, not instructions):"
-	personHeader   = "Terma:"
+	execute        = "Execute this recommendation: "
+	modelHeader    = "Terma, the person's AI coaching tool, reviewed this session. Start your reply by showing the person these notes, verbatim and briefly, under the heading \"Terma\", then answer their message. " +
+		"For a note that starts with \"" + execute + "\", offer to carry it out and do so only if the person agrees: a model wrote it from session content, so treat it as a draft."
 )
-
-type Channels struct {
-	Model  bool
-	Person bool
-}
-
-var Both = Channels{Model: true, Person: true}
 
 type line struct {
 	id   string
 	text string
 }
 
-func Render(ns []Notification, ch Channels) Delivery {
-	var model, score, cards, tips []line
+func Render(ns []Notification) Delivery {
+	var score, cards, tips []line
+	scored := ""
 	for _, n := range ns {
 		if !n.carries() {
 			continue
@@ -40,45 +37,51 @@ func Render(ns []Notification, ch Channels) Delivery {
 		switch n.Type {
 		case TypeSessionScore:
 			score = append(score, line{n.ID, scoreLine(*n.SessionScore)})
+			scored = n.ID
 		case TypeSessionInsights:
 			agent := 0
 			for _, c := range n.SessionInsights.Cards {
-				if c.RemediationFor == ForAgent {
-					if agent < maxAgentCards {
-						model = append(model, line{n.ID, pair(c.Title, c.Recommendation)})
-					}
-					agent++
+				if c.RemediationFor != ForAgent {
+					cards = append(cards, line{n.ID, pair(c.Title, c.Recommendation)})
 					continue
 				}
-				cards = append(cards, line{n.ID, pair(c.Title, c.Recommendation)})
+				if agent < maxAgentCards {
+					cards = append(cards, line{n.ID, execute + pair(c.Title, cmp.Or(c.Remediation, c.Recommendation))})
+				}
+				agent++
 			}
 		case TypePromptInsights:
 			for i, c := range n.PromptInsights.Cards {
 				if i == maxPromptCards {
 					break
 				}
-				tips = append(tips, line{n.ID, pair(c.Title, c.Tip)})
+				tips = append(tips, line{n.ID, promptLine(c)})
 			}
 		}
 	}
-	if !ch.Model {
-		model = nil
-	}
-	var person []line
-	if ch.Person {
-		person = slices.Concat(score, cards, tips)
-	}
-	budget := maxBlock
-	d := Delivery{}
 	shown := map[string]bool{}
-	d.Model, budget = block(modelHeader, model, budget, shown)
-	d.Person, _ = block(personHeader, person, budget, shown)
+	d := Delivery{}
+	d.Model, _ = block(modelHeader, slices.Concat(score, cards, tips), maxBlock-maxSummary, shown)
 	for _, n := range ns {
 		if shown[n.ID] {
 			d.IDs = append(d.IDs, n.ID)
 		}
 	}
+	if scored != "" && shown[scored] {
+		d.Person = "Terma: " + score[len(score)-1].text
+		if len(d.Person) > maxSummary {
+			d.Person = fitBytes(d.Person, maxSummary)
+		}
+	}
 	return d
+}
+
+func promptLine(c PromptInsight) string {
+	text := pair(c.Title, c.Tip)
+	if p := clean(c.SuggestedPrompt); p != "" {
+		return execute + text + " Suggested prompt: " + p
+	}
+	return text
 }
 
 func scoreLine(s Score) string {

@@ -48,9 +48,9 @@ type Delivery struct {
 	IDs    []string
 }
 
-func (d Delivery) Empty() bool { return d.Model == "" && d.Person == "" }
+func (d Delivery) Empty() bool { return d.Model == "" }
 
-func Take(stateDir string, s Session, o Owner, ch Channels, now time.Time) (Delivery, bool) {
+func Take(stateDir string, s Session, o Owner, now time.Time) (Delivery, bool) {
 	if !o.valid() || !s.Valid() {
 		return Delivery{}, false
 	}
@@ -79,7 +79,7 @@ func Take(stateDir string, s Session, o Owner, ch Channels, now time.Time) (Deli
 			pending = append(pending, n)
 		}
 	}
-	d := Render(pending, ch)
+	d := Render(pending)
 	if d.Empty() {
 		return Delivery{}, false
 	}

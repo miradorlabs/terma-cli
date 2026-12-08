@@ -75,7 +75,7 @@ func (r *notifyRig) session(id, account string) notifications.Session {
 	if err := os.Chtimes(path, r.now, r.now); err != nil {
 		r.t.Fatal(err)
 	}
-	notifications.Take(r.stateDir, s, notifications.Owner{Account: account, Project: "project-a"}, notifications.Both, r.now)
+	notifications.Take(r.stateDir, s, notifications.Owner{Account: account, Project: "project-a"}, r.now)
 	return s
 }
 

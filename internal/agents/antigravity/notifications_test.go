@@ -37,14 +37,14 @@ func notifyInvocation(t *testing.T, notify bool, seed string, extra string) []st
 	return outs
 }
 
-func TestAntigravityInjectsAgentCardsOnceAtATurnsFirstInvocation(t *testing.T) {
+func TestAntigravityInjectsTheCardsOnceAtATurnsFirstInvocation(t *testing.T) {
 	outs := notifyInvocation(t, true, hookruntest.NotifyAccount, `"initialNumSteps":9,"invocationNum":0`)
 	var got antigravityInjection
 	if err := json.Unmarshal([]byte(outs[0]), &got); err != nil {
 		t.Fatalf("%v: %q", err, outs[0])
 	}
-	if len(got.InjectSteps) != 1 || !strings.Contains(got.InjectSteps[0].SystemMessage.SystemMessage, "Run the tests: run go test before finishing") ||
-		strings.Contains(got.InjectSteps[0].SystemMessage.SystemMessage, "Session score") {
+	if len(got.InjectSteps) != 1 || !strings.Contains(got.InjectSteps[0].SystemMessage.SystemMessage, "Execute this recommendation: Run the tests: run go test before finishing") ||
+		!strings.Contains(got.InjectSteps[0].SystemMessage.SystemMessage, "Session score 71 (was 55)") {
 		t.Errorf("injected %+v", got)
 	}
 	if outs[1] != "{}\n" {

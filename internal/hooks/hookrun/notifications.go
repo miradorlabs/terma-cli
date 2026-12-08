@@ -19,11 +19,11 @@ func (e Env) notifyingProject(ctx context.Context) (string, bool) {
 	return t.ProjectID, ok && t.ProjectID != "" && t.Policy.Notifies(e.Time())
 }
 
-func (e Env) TakeNotifications(ctx context.Context, harness, sessionID string, ch notifications.Channels) (notifications.Delivery, bool) {
+func (e Env) TakeNotifications(ctx context.Context, harness, sessionID string) (notifications.Delivery, bool) {
 	project, ok := e.notifyingProject(ctx)
 	if !ok {
 		return notifications.Delivery{}, false
 	}
 	owner := notifications.Owner{Account: e.Account, Project: project}
-	return notifications.Take(e.StateDir, notifications.Session{Harness: harness, ID: sessionID}, owner, ch, e.Time())
+	return notifications.Take(e.StateDir, notifications.Session{Harness: harness, ID: sessionID}, owner, e.Time())
 }

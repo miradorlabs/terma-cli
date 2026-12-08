@@ -34,44 +34,58 @@ func TestMergeKeepsTheNewestRunOfEachTypeOnce(t *testing.T) {
 	}
 }
 
-func TestRenderSplitsByAudienceAndCaps(t *testing.T) {
+func TestRenderSendsEveryCardToTheModel(t *testing.T) {
 	prev := 61.6
 	d := Render([]Notification{
 		score("s", 72, &prev, 0),
 		cards("c", 0,
-			Insight{Title: "Run tests", Recommendation: "run go test first", RemediationFor: ForAgent},
+			Insight{Title: "Run tests", Recommendation: "run tests often", Remediation: "run go test first", RemediationFor: ForAgent},
 			Insight{Title: "Plan", Recommendation: "outline before editing", RemediationFor: "person"},
 			Insight{Title: "A2", Recommendation: "x", RemediationFor: ForAgent},
 			Insight{Title: "A3", Recommendation: "y", RemediationFor: ForAgent},
 			Insight{Title: "A4", Recommendation: "z", RemediationFor: ForAgent}),
-		tips("p", PromptInsight{Title: "Name files", Tip: "say which file"}, PromptInsight{Title: "T2", Tip: "b"}, PromptInsight{Title: "T3", Tip: "c"}),
-	}, Both)
-	if !strings.Contains(d.Model, "- Run tests: run go test first") || strings.Contains(d.Model, "A4") || strings.Contains(d.Model, "Plan") {
-		t.Errorf("model = %q", d.Model)
-	}
-	for _, want := range []string{"Session score 72 (was 62): Write the plan first", "- Plan: outline before editing", "- Name files: say which file", "- T2: b"} {
-		if !strings.Contains(d.Person, want) {
-			t.Errorf("person lacks %q:\n%s", want, d.Person)
+		tips("p", PromptInsight{Title: "Name files", Tip: "say which file", SuggestedPrompt: "Fix the bug in\nmain.go"},
+			PromptInsight{Title: "T2", Tip: "b"}, PromptInsight{Title: "T3", Tip: "c"}),
+	})
+	for _, want := range []string{
+		modelHeader,
+		"- Session score 72 (was 62): Write the plan first",
+		"- Execute this recommendation: Run tests: run go test first",
+		"- Plan: outline before editing",
+		"- Execute this recommendation: Name files: say which file Suggested prompt: Fix the bug in main.go",
+		"- T2: b",
+	} {
+		if !strings.Contains(d.Model, want) {
+			t.Errorf("model lacks %q:\n%s", want, d.Model)
 		}
 	}
-	if strings.Contains(d.Person, "T3") || strings.Contains(d.Person, "Run tests") {
-		t.Errorf("person = %q", d.Person)
+	if strings.Contains(d.Model, "A4") || strings.Contains(d.Model, "T3") {
+		t.Errorf("caps not applied:\n%s", d.Model)
+	}
+	if d.Person != "Terma: Session score 72 (was 62): Write the plan first" {
+		t.Errorf("console summary = %q", d.Person)
+	}
+	if len(d.IDs) != 3 {
+		t.Errorf("ids = %v", d.IDs)
+	}
+	if noScore := Render([]Notification{tips("p", PromptInsight{Title: "T", Tip: "b"})}); noScore.Person != "" {
+		t.Errorf("a console summary without a score: %q", noScore.Person)
 	}
 	long := strings.Repeat("word ", 400)
 	var many []Insight
 	for range 20 {
 		many = append(many, Insight{Title: long, Recommendation: long})
 	}
-	big := Render([]Notification{cards("big", 0, many...), score("s", 1, nil, 0)}, Both)
-	if n := len(big.Model) + len(big.Person); n > maxBlock || big.Person == "" {
-		t.Errorf("rendered %d bytes (cap %d), person %q", n, maxBlock, big.Person)
+	big := Render([]Notification{score("s", 1, nil, time.Hour), cards("big", 0, many...)})
+	if n := len(big.Model) + len(big.Person); n > maxBlock || !strings.Contains(big.Model, "Session score 1") {
+		t.Errorf("rendered %d bytes (cap %d): %q", n, maxBlock, big.Person)
 	}
 }
 
 func TestTakeShowsEachNotificationOnceAndFailsClosed(t *testing.T) {
 	dir := t.TempDir()
 	s := Session{Harness: "agent", ID: "sess-1"}
-	if _, ok := Take(dir, s, acct, Both, at); ok {
+	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("showed something before any inbox")
 	}
 	if subs := Subscriptions(dir, at.Add(time.Minute), time.Hour); len(subs) != 1 || subs[0].Account != acct.Account || subs[0].Session != s {
@@ -84,21 +98,21 @@ func TestTakeShowsEachNotificationOnceAndFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, o := range []Owner{other, moved} {
-		if _, ok := Take(dir, s, o, Both, at); ok {
+		if _, ok := Take(dir, s, o, at); ok {
 			t.Errorf("showed an inbox to %+v", o)
 		}
 	}
-	d, ok := Take(dir, s, acct, Both, at)
-	if !ok || !strings.Contains(d.Person, "Session score 80") || len(d.IDs) != 1 {
+	d, ok := Take(dir, s, acct, at)
+	if !ok || !strings.Contains(d.Model, "Session score 80") || len(d.IDs) != 1 {
 		t.Fatalf("take = %+v, %v", d, ok)
 	}
-	if _, ok := Take(dir, s, acct, Both, at); ok {
+	if _, ok := Take(dir, s, acct, at); ok {
 		t.Error("showed the same notification twice")
 	}
 	if err := Deliver(dir, s, acct, []Notification{score("r2", 90, nil, -time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
-	if d, ok := Take(dir, s, acct, Both, at); !ok || !strings.Contains(d.Person, "Session score 90") {
+	if d, ok := Take(dir, s, acct, at); !ok || !strings.Contains(d.Model, "Session score 90") {
 		t.Errorf("a newer run was not shown: %+v", d)
 	}
 
@@ -108,10 +122,10 @@ func TestTakeShowsEachNotificationOnceAndFailsClosed(t *testing.T) {
 	if err := os.WriteFile(s.path(dir, kindShown), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := Take(dir, s, acct, Both, at); ok {
+	if _, ok := Take(dir, s, acct, at); ok {
 		t.Error("showed with an unreadable shown file")
 	}
-	if _, ok := Take(dir, s, acct, Both, at); ok {
+	if _, ok := Take(dir, s, acct, at); ok {
 		t.Error("a rewritten shown file did not keep what was pending at the time as seen")
 	}
 }
@@ -142,34 +156,11 @@ func TestCursorIsKeptPerAccount(t *testing.T) {
 func TestInvalidSessionsWriteNothing(t *testing.T) {
 	dir := t.TempDir()
 	for _, s := range []Session{{Harness: "a~b", ID: "x"}, {Harness: "a", ID: "../x"}, {Harness: "", ID: "x"}} {
-		if _, ok := Take(dir, s, acct, Both, at); ok {
+		if _, ok := Take(dir, s, acct, at); ok {
 			t.Errorf("%+v was taken", s)
 		}
 	}
 	if _, err := os.Stat(Dir(dir)); !os.IsNotExist(err) {
 		t.Errorf("wrote a notifications dir: %v", err)
-	}
-}
-
-func TestTakeKeepsWhatAnAgentCannotShow(t *testing.T) {
-	dir := t.TempDir()
-	s := Session{Harness: "agent", ID: "sess-1"}
-	modelOnly := Channels{Model: true}
-	Take(dir, s, acct, modelOnly, at)
-	if err := Deliver(dir, s, acct, []Notification{score("r1", 80, nil, 0)}); err != nil {
-		t.Fatal(err)
-	}
-	if d, ok := Take(dir, s, acct, modelOnly, at); ok {
-		t.Fatalf("a model-only agent took a score: %+v", d)
-	}
-	if err := Deliver(dir, s, acct, []Notification{cards("r2", -time.Minute, Insight{Title: "T", Recommendation: "R", RemediationFor: ForAgent})}); err != nil {
-		t.Fatal(err)
-	}
-	d, ok := Take(dir, s, acct, modelOnly, at)
-	if !ok || d.Person != "" || !strings.Contains(d.Model, "T: R") || len(d.IDs) != 1 || d.IDs[0] != "r2" {
-		t.Fatalf("take = %+v, %v", d, ok)
-	}
-	if d, ok := Take(dir, s, acct, Both, at); !ok || !strings.Contains(d.Person, "Session score 80") || d.Model != "" {
-		t.Errorf("the score was not kept for an agent that shows it: %+v", d)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 type antigravitySystemMessage struct {
@@ -21,7 +20,7 @@ type antigravityInjection struct {
 }
 
 func antigravityNotifications(ctx context.Context, env hookrun.Env, conversation string) string {
-	d, ok := env.TakeNotifications(ctx, Agent{}.SourceSystem(), conversation, notifications.Channels{Model: true})
+	d, ok := env.TakeNotifications(ctx, Agent{}.SourceSystem(), conversation)
 	if !ok {
 		return ""
 	}

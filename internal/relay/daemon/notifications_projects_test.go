@@ -52,7 +52,7 @@ func TestNotifierStopsOnlyTheSignedOutProjectOfAProfile(t *testing.T) {
 			if err := os.Chtimes(filepath.Join(claim.Dir(stateDir), claim.ClaimsDir, sid+".json"), now, now); err != nil {
 				t.Fatal(err)
 			}
-			notifications.Take(stateDir, notifications.Session{Harness: "agent", ID: sid}, notifications.Owner{Account: notifyAcct, Project: id}, notifications.Both, now)
+			notifications.Take(stateDir, notifications.Session{Harness: "agent", ID: sid}, notifications.Owner{Account: notifyAcct, Project: id}, now)
 		}
 	}
 	for range 4 {
