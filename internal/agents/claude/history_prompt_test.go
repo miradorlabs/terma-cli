@@ -454,3 +454,70 @@ func TestClaudeUnmarkedForkNonHumanRows(t *testing.T) {
 		}
 	})
 }
+
+func TestClaudeNonHumanKeepsTurnIDsAndCountsInterruptBytesOnce(t *testing.T) {
+	const interrupt = "[Request interrupted by user for tool use]"
+	b := &claudeNH{}
+	b.user(`,"promptId":"p-init"`, "<command-name>/init</command-name>\n<command-message>init</command-message>\n<command-args></command-args>")
+	b.meta("Please analyze this codebase")
+	b.reply("")
+	b.user(`,"promptId":"p-img"`, []any{map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": "AA=="}}})
+	b.reply("")
+	b.user(`,"promptId":"p-compact"`, "<command-name>/compact</command-name>\n<command-message>compact</command-message>\n<command-args></command-args>")
+	b.line("system", `,"subtype":"compact_boundary","compactMetadata":{"trigger":"manual","preTokens":100,"postTokens":10}`, "")
+	b.user(`,"promptId":"p-go"`, "go")
+	b.line("assistant", `,"requestId":"req_x"`, `{"id":"mx","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"tux","name":"Bash","input":{"command":"ls"}}],"usage":{"input_tokens":10,"output_tokens":1}}`)
+	b.user(`,"promptId":"p-go"`, []any{map[string]any{"type": "tool_result", "tool_use_id": "tux", "content": "out"}, map[string]any{"type": "text", "text": interrupt}})
+	b.line("assistant", `,"requestId":"req_x"`, `{"id":"mx","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":10,"output_tokens":2}}`)
+	b.user(`,"promptId":"p-next"`, "next")
+	b.line("assistant", `,"requestId":"req_y"`, `{"id":"my","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"done"}],"usage":{"input_tokens":10,"output_tokens":2}}`)
+	turns := map[string]string{}
+	msgBytes := map[string]int64{}
+	var compactTurns []string
+	err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{SourceSystem: "claude", SessionID: claudeNHSID, Path: claudeNHWrite(t, b.lines)},
+		agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+			for _, rl := range seg.NativeLogs.GetResourceLogs() {
+				for _, sl := range rl.GetScopeLogs() {
+					for _, lr := range sl.GetLogRecords() {
+						if a := lr.GetAttributes(); kvStr(a, "event.name") == "api_request" {
+							turns[kvStr(a, "request_id")] = kvStr(a, "prompt.id")
+							msgBytes[kvStr(a, "request_id")] = kvInt(a, semconv.TermaContextBreakdownMessagesBytesKey)
+						}
+					}
+				}
+			}
+			for _, rl := range seg.SupplementalLogs.GetResourceLogs() {
+				for _, sl := range rl.GetScopeLogs() {
+					for _, lr := range sl.GetLogRecords() {
+						if lr.GetEventName() == semconv.TermaCompactionEvent {
+							compactTurns = append(compactTurns, kvStr(lr.GetAttributes(), semconv.TermaTurnIDKey))
+						}
+					}
+				}
+			}
+			return nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if turns["req_3"] != "p-init" || turns["req_5"] != "p-img" || turns["req_x"] != "p-go" || turns["req_y"] != "p-next" {
+		t.Errorf("api_request turn ids = %v", turns)
+	}
+	if !slices.Equal(compactTurns, []string{"p-compact"}) {
+		t.Errorf("compaction turn ids = %q, want [p-compact]", compactTurns)
+	}
+	if got, want := msgBytes["req_y"]-msgBytes["req_x"], int64(len(interrupt)+len("ok")+len("next")); got != want {
+		t.Errorf("messages bytes between the interrupted call and the next one = %d, want %d (interrupt counted once, on the next request)", got, want)
+	}
+}
+
+func TestClaudeNonHumanLocalOnlySessionUploadsNothing(t *testing.T) {
+	b := &claudeNH{}
+	b.meta(claudeNHCave)
+	b.user("", "<command-name>/clear</command-name>\n            <command-message>clear</command-message>\n            <command-args></command-args>")
+	b.user("", "<local-command-stdout></local-command-stdout>")
+	_, segs := readClaudeTestEvents(t, agents.HistoryFile{SourceSystem: "claude", SessionID: claudeNHSID, Path: claudeNHWrite(t, b.lines)})
+	if len(segs) != 0 {
+		t.Errorf("segments = %d, want none for a session with only a local command", len(segs))
+	}
+}
