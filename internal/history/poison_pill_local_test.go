@@ -351,3 +351,35 @@ func TestStateFileKeepsStrikesAndCutoffsCompatible(t *testing.T) {
 		t.Fatalf("in-progress record %s, want attempts saved", raw)
 	}
 }
+
+func TestSetAsidePartlySentParentDoesNotHideItsChild(t *testing.T) {
+	t.Parallel()
+	for _, planFirst := range []bool{false, true} {
+		t.Run(fmt.Sprintf("planFirst=%v", planFirst), func(t *testing.T) {
+			t.Parallel()
+			r := newPoisonRig(t, 2, UploadWorkers, func(w http.ResponseWriter, body string) {
+				if strings.Contains(body, "PROMPT_s-01_PART2") {
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+			})
+			twoChunkSessions(t, r, nil)
+			r.src.files[1].ParentSessionID = "s-01"
+			holdings := stubHoldings{heldByProject: map[string]HeldSet{}}
+			r.opts.Holdings = holdings
+			r.opts.PlanFirst = planFirst
+			r.run()
+			held := NewHeldSet()
+			held.Add("claude", "s-01")
+			holdings.heldByProject["project-a"] = held
+			for range maxInProgressFailures + 1 {
+				r.run()
+			}
+			st := r.state()
+			if _, failed := st.IsFailed(SessionKey("claude", "s-01")); !failed || !st.IsDone(SessionKey("claude", "s-02")) {
+				t.Fatalf("parent failed=%v child done=%v, want the parent set aside and its child uploaded", failed, st.IsDone(SessionKey("claude", "s-02")))
+			}
+		})
+	}
+}

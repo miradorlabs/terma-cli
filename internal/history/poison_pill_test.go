@@ -254,7 +254,7 @@ func TestTwoRunOutageRecoversWithoutRetryFailed(t *testing.T) {
 	if sum.SentSessions != 1 || len(st.Failed) != 0 || !st.IsDone(SessionKey("claude", "s-01")) {
 		t.Fatalf("run 3: sent=%d failed=%v, want s-01 done", sum.SentSessions, st.Failed)
 	}
-	if strings.Contains(fmt.Sprint(st.Done), "attempts") {
+	if st.Done[SessionKey("claude", "s-01")].Attempts != 0 {
 		t.Fatal("done record kept a strike count")
 	}
 }

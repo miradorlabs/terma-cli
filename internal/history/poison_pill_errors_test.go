@@ -170,7 +170,9 @@ func TestNeutralFailuresNeverStrikeOrQuarantine(t *testing.T) {
 			}
 			r.seed(func(st *RouteState) { seedStruck(st, "s-01", maxInProgressFailures-1, poisonNow.Add(-47*time.Hour)) })
 			for run := 1; run <= 3; run++ {
-				_, _ = Upload(context.Background(), r.opts)
+				if _, err := Upload(context.Background(), r.opts); err != nil {
+					t.Fatalf("run %d: %v, want a neutral stop", run, err)
+				}
 				assertStillAtTwoStrikes(t, r, run)
 			}
 		})
@@ -203,7 +205,9 @@ func TestFatalSignInErrorsLeaveStrikesAlone(t *testing.T) {
 			_, _ = w.Write([]byte(`{"details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`))
 		})
 		r.seed(func(st *RouteState) { seedStruck(st, "s-01", maxInProgressFailures-1, poisonNow.Add(-47*time.Hour)) })
-		_, _ = Upload(context.Background(), r.opts)
+		if _, err := Upload(context.Background(), r.opts); !errors.As(err, new(*SignInRetiredError)) {
+			t.Fatalf("err = %v, want the retired sign-in", err)
+		}
 		assertStillAtTwoStrikes(t, r, 1)
 	})
 	t.Run("state save fails", func(t *testing.T) {
@@ -262,7 +266,7 @@ func TestCancelRacingTheLastServerFailureLeavesStrikesAlone(t *testing.T) {
 			var ctx context.Context
 			var cancel context.CancelFunc
 			if deadline {
-				ctx, cancel = context.WithTimeout(context.Background(), 3*time.Second)
+				ctx, cancel = context.WithTimeout(context.Background(), 500*time.Millisecond)
 			} else {
 				ctx, cancel = context.WithCancel(context.Background())
 			}
