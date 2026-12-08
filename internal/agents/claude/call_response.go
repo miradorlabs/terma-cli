@@ -68,6 +68,7 @@ type claudeAssistantRecord struct {
 	SessionID        string                 `json:"sessionId"`
 	RequestSessionID string                 `json:"requestSessionId"`
 	ForkedFrom       json.RawMessage        `json:"forkedFrom"`
+	AgentID          string                 `json:"agentId"`
 	RequestID        string                 `json:"requestId"`
 	RequestRef       string                 `json:"requestRef"`
 	ID               string                 `json:"id"`
@@ -104,6 +105,7 @@ type callResponseState struct {
 	PendingCmd        string                          `json:"pending_cmd,omitempty"`
 	HeldPrompts       int                             `json:"held_prompts,omitempty"`
 	HeldSkills        []claudeHeldLiveSkill           `json:"held_skills,omitempty"`
+	AfterCaveat       bool                            `json:"after_caveat,omitempty"`
 }
 
 func captureClaudeCallResponses(e hookrun.Env, r *hookrun.Repo, sessionID, transcript string) {

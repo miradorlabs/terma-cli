@@ -290,6 +290,7 @@ func TestClaudeBranchKeepsEveryNativeEntryBeforeTheFirstReply(t *testing.T) {
 		line("user", `,"uuid":"cu1"`+forked, `{"role":"user","content":"COPIED_PROMPT"}`),
 		line("assistant", `,"uuid":"ca1","requestId":"r-copied"`+forked, `{"id":"cm1","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"COPIED_REPLY"}],"usage":{"input_tokens":1000,"output_tokens":500}}`),
 		line("user", `,"uuid":"cu2"`+forked, `{"role":"user","content":"COPIED_TAIL_PROMPT"}`),
+		line("user", `,"uuid":"nu0"`, `{"role":"user","content":"NATIVE_FIRST_PROMPT"}`),
 		line("user", `,"uuid":"nu1"`, `{"role":"user","content":"<local-command-stdout>NATIVE_COMMAND</local-command-stdout>"}`),
 		line("user", `,"uuid":"nu2"`, `{"role":"user","content":"NATIVE_QUESTION"}`),
 		line("assistant", `,"uuid":"na1","requestId":"r-new"`, `{"id":"nm1","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"NEW_REPLY"}],"usage":{"input_tokens":10,"output_tokens":5}}`),
@@ -301,7 +302,7 @@ func TestClaudeBranchKeepsEveryNativeEntryBeforeTheFirstReply(t *testing.T) {
 			prompts = append(prompts, ev.attrs["prompt"])
 		}
 	}
-	if strings.Join(prompts, ",") != "<local-command-stdout>NATIVE_COMMAND</local-command-stdout>,NATIVE_QUESTION" {
+	if strings.Join(prompts, ",") != "NATIVE_FIRST_PROMPT,NATIVE_QUESTION" {
 		t.Errorf("user prompts = %v, want both native entries and no copied prompt", prompts)
 	}
 }
