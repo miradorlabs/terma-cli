@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T22:02:13.077975129Z",
+  "generated_at": "2026-12-08T03:20:49.875698419Z",
   "versions": [
+    {
+      "harness": "t3",
+      "name": "T3 Code",
+      "version": "0.1.15",
+      "released_at": "2026-12-08T03:14:27.399Z",
+      "captured_at": "2026-12-08T03:20:49.875698419Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.1.14",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-08T03:20:49.875698419Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6250,34 +6276,6 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.258",
-      "released_at": "2026-09-01T22:25:07.449Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.257",
-      "changes": 1,
-      "categories": {
-        "hooks": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 1
-      },
-      "undocumented": 1,
-      "highlights": [
-        "PostModelSwitch hook payload field prompt_id removed"
-      ],
       "signing": "valid"
     }
   ]

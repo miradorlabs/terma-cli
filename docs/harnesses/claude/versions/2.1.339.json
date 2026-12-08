@@ -19418,7 +19418,7 @@
         "read": false
       },
       "CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS": {
-        "description": "Set to the number of milliseconds WebFetch keeps each fetched page cached. The default is `900000`, which is 15 minutes. Takes plain digits only; `0`, a decimal, or any other spelling keeps the default. Claude Code reads the value once per launch, so a change in a settings `env` block applies when you next launch `claude`. Requires Claude Code v2.1.233 or later",
+        "description": "Set to the number of milliseconds WebFetch keeps each fetched page cached. The default is `900000`, which is 15 minutes. Takes plain digits only; `0`, a decimal, or any other spelling keeps the default. Claude Code reads the value once per launch, so a change in a settings `env` block applies when you next launch `claude`",
         "read": false
       },
       "CLAUDE_CODE_WEBFETCH_DEADLINE_MS": {
@@ -19846,7 +19846,7 @@
         "read": false
       },
       "VERTEX_REGION_CLAUDE_FABLE_5_1": {
-        "description": "Override region for Claude Fable 5.1 when using Google Cloud's Agent Platform. Added in v2.1.257",
+        "description": "Override region for Claude Fable 5.1 when using Google Cloud's Agent Platform",
         "read": false
       },
       "VERTEX_REGION_CLAUDE_FABLE_5_2": {
@@ -19862,7 +19862,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-07T22:02:13.077975129Z",
+    "fetched_at": "2026-12-08T03:20:49.875698419Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

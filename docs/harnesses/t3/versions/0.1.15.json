@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "harness": "t3",
+  "version": "0.1.15",
+  "platform": "",
+  "captured_at": "2026-12-08T03:20:49.875698419Z",
+  "capture": {
+    "partial": true,
+    "notes": [
+      "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
+    ],
+    "sections": {
+      "support": "2026-12-08T03:20:49.875698419Z"
+    },
+    "attempted_at": "2026-12-08T03:20:49.875698419Z",
+    "attempts": 1,
+    "announced_at": "2026-12-08T03:20:49.875698419Z"
+  },
+  "side_requests": null,
+  "support": {
+    "capabilities": [
+      {
+        "id": "relay.telemetry",
+        "label": "Telemetry reaches the project through the local relay",
+        "platform": "darwin/arm64",
+        "result": "pass"
+      }
+    ],
+    "status": "supported"
+  }
+}

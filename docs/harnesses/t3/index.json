@@ -11,20 +11,44 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/pingdotgg/t3code/releases",
-    "latest": "0.1.14",
+    "latest": "0.1.15",
     "support": "supported",
-    "versions_tracked": 11,
+    "versions_tracked": 12,
     "first_tracked": "2026-10-02",
     "last_change": {
-      "from": "0.1.13",
-      "to": "0.1.14",
-      "at": "2026-12-05T20:43:45.15147929Z",
-      "released_at": "2026-12-05T20:35:03.439Z",
+      "from": "0.1.14",
+      "to": "0.1.15",
+      "at": "2026-12-08T03:20:49.875698419Z",
+      "released_at": "2026-12-08T03:14:27.399Z",
       "changes": 0,
       "categories": {}
     }
   },
   "versions": [
+    {
+      "version": "0.1.15",
+      "released_at": "2026-12-08T03:14:27.399Z",
+      "captured_at": "2026-12-08T03:20:49.875698419Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.1.14",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-08T03:20:49.875698419Z",
+      "attempts": 1
+    },
     {
       "version": "0.1.14",
       "released_at": "2026-12-05T20:35:03.439Z",
