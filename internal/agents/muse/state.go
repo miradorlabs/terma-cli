@@ -39,15 +39,17 @@ type stream struct {
 }
 
 type call struct {
-	Name    string   `json:"name"`
-	Run     string   `json:"run,omitempty"`
-	Args    string   `json:"args,omitempty"`
-	Skill   string   `json:"skill,omitempty"`
-	Edits   []string `json:"edits,omitempty"`
-	Admit   bool     `json:"admit,omitempty"`
-	Started int64    `json:"started,omitempty"`
-	Ended   int64    `json:"ended,omitempty"`
-	Outcome string   `json:"outcome,omitempty"`
+	Name         string   `json:"name"`
+	Run          string   `json:"run,omitempty"`
+	Args         string   `json:"args,omitempty"`
+	Skill        string   `json:"skill,omitempty"`
+	SkillLoaded  bool     `json:"skill_loaded,omitempty"`
+	PathAdmitted bool     `json:"path_admitted,omitempty"`
+	Edits        []string `json:"edits,omitempty"`
+	Admit        bool     `json:"admit,omitempty"`
+	Started      int64    `json:"started,omitempty"`
+	Ended        int64    `json:"ended,omitempty"`
+	Outcome      string   `json:"outcome,omitempty"`
 }
 
 type child struct {
