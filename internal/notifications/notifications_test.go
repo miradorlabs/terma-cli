@@ -34,30 +34,32 @@ func TestMergeKeepsTheNewestRunOfEachTypeOnce(t *testing.T) {
 	}
 }
 
-func TestRenderShowsThePersonThenWhatToExecute(t *testing.T) {
+func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 	prev := 61.6
 	d := Render([]Notification{
 		score("s", 72, &prev, 0),
 		cards("c", 0,
-			Insight{Title: "Run tests", Recommendation: "run tests often", Remediation: "run go test first", RemediationFor: ForAgent},
+			Insight{Title: "Run tests", Recommendation: "run tests often", Remediation: "run go test first", RemediationFor: ForAgent, ActionType: "add_rule"},
 			Insight{Title: "Plan", Recommendation: "outline before editing", RemediationFor: "person"},
-			Insight{Title: "A2", Recommendation: "x", RemediationFor: ForAgent},
+			Insight{Title: "Lint", Recommendation: "use a linter skill", RemediationFor: "person", ActionType: ActionAddSkill,
+				Skill: &Skill{Name: "golint", SourceURL: "https://example.com/golint"}},
+			Insight{Title: "A2", Recommendation: "x", RemediationFor: ForAgent, ActionType: ActionUnspecified},
 			Insight{Title: "A3", Recommendation: "y", RemediationFor: ForAgent},
-			Insight{Title: "A4", Recommendation: "z", RemediationFor: ForAgent}),
+			Insight{Title: "A4", Recommendation: "z", RemediationFor: ForAgent},
+			Insight{RemediationFor: ForAgent}),
 		tips("p", PromptInsight{Title: "Name files", Tip: "say which file", SuggestedPrompt: "Fix the bug in\nmain.go"},
 			PromptInsight{Title: "T2", Tip: "b"}, PromptInsight{Title: "T3", Tip: "c"}),
 	})
-	for _, want := range []string{
-		intro,
-		"\n\nFor the person:\n- Session score 72 (was 62): Write the plan first\n- Plan: outline before editing\n- T2: b",
-		"\n\nExecute these recommendations (Terma, for the agent):\n- Run tests: run go test first\n- A2: x\n- A3: y\n- Name files: say which file Suggested prompt: Fix the bug in main.go",
-	} {
-		if !strings.Contains(d.Context, want) {
-			t.Errorf("context lacks %q:\n%s", want, d.Context)
-		}
-	}
-	if strings.Contains(d.Context, "A4") || strings.Contains(d.Context, "T3") {
-		t.Errorf("caps not applied:\n%s", d.Context)
+	want := "Terma items:" +
+		"\n- [SCORE] Session score 72 (was 62): Write the plan first" +
+		"\n- [ASK add_rule] Run tests: run tests often | Apply: run go test first" +
+		"\n- [ASK skill] Lint: use a linter skill | Skill: golint (https://example.com/golint) | Apply: use a linter skill" +
+		"\n- [ASK change] A2: x | Apply: x" +
+		"\n- [ASK prompt] Name files: say which file | Suggested prompt: Fix the bug in main.go" +
+		"\n- [HABIT] Plan: outline before editing" +
+		"\n- [TIP] T2: b"
+	if d.Context != want {
+		t.Errorf("context =\n%s\nwant\n%s", d.Context, want)
 	}
 	if len(d.IDs) != 3 {
 		t.Errorf("ids = %v", d.IDs)
@@ -71,8 +73,16 @@ func TestRenderShowsThePersonThenWhatToExecute(t *testing.T) {
 		many = append(many, Insight{Title: long, Recommendation: long})
 	}
 	big := Render([]Notification{score("s", 1, nil, time.Hour), cards("big", 0, many...)})
-	if n := len(big.Context); n > maxBlock || !strings.Contains(big.Context, "Session score 1") {
+	if n := len(big.Context); n > maxBlock || !strings.Contains(big.Context, "[SCORE] Session score 1") {
 		t.Errorf("rendered %d bytes (cap %d)", n, maxBlock)
+	}
+}
+
+func TestWrapPutsTheHarnessAskBetweenTheSharedSteps(t *testing.T) {
+	got := Wrap("ASK-STEP", Delivery{Context: "Terma items:\n- [TIP] T: b"})
+	if !strings.HasPrefix(got, introBefore+"ASK-STEP"+introAfter) || !strings.HasSuffix(got, "\n\nTerma items:\n- [TIP] T: b") ||
+		!strings.Contains(got, "### 🔔 Terma") {
+		t.Errorf("wrapped =\n%s", got)
 	}
 }
 

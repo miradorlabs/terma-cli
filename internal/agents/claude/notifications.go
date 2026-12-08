@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 type promptContext struct {
@@ -32,10 +33,12 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 	if !ok || env.Stdout == nil {
 		return nil
 	}
-	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: d.Context}})
+	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.Wrap(claudeAsk, d)}})
 }
 
 func harnessTurn(prompt string) bool {
 	p := strings.TrimSpace(prompt)
 	return strings.HasPrefix(p, "<task-notification>") || strings.HasPrefix(p, "<system-reminder>")
 }
+
+const claudeAsk = `For every [ASK ...] item, ask the person interactively with the AskUserQuestion tool, one question per item, up to four in one call. Header "Terma". Question: "Terma suggests: <title>. Apply it now?" Give two options: "Apply" (its description says exactly what you will do) and "Skip".`
