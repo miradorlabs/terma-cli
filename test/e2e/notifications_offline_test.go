@@ -63,14 +63,16 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 			HookEventName     string `json:"hookEventName"`
 			AdditionalContext string `json:"additionalContext"`
 		} `json:"hookSpecificOutput"`
-		SystemMessage string `json:"systemMessage"`
 	}
 	out := prompt()
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %q", err, out)
 	}
-	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(got.HookSpecificOutput.AdditionalContext, "Run the tests: run them before finishing") ||
-		!strings.Contains(got.SystemMessage, "Session score 74 (was 60): Name the file to change") {
+	c := got.HookSpecificOutput.AdditionalContext
+	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### 🔔 Terma") ||
+		!strings.Contains(c, "- Session score 74 (was 60): Name the file to change") ||
+		!strings.Contains(c, "Execute these recommendations (Terma, for the agent):\n- Run the tests: run them before finishing") ||
+		strings.Contains(out, "systemMessage") {
 		t.Errorf("printed %s", out)
 	}
 	if again := prompt(); again != "" {

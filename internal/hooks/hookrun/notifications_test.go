@@ -40,7 +40,7 @@ func TestNotificationsFollowTheProjectFlag(t *testing.T) {
 			if !c.wantTaken {
 				return
 			}
-			if d.Model == "" || d.Person == "" {
+			if d.Context == "" || len(d.IDs) != 2 {
 				t.Errorf("delivery = %+v", d)
 			}
 			if _, again := env.TakeNotifications(context.Background(), "agent", "sess-1"); again {

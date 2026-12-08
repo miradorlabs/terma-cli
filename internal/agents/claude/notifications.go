@@ -15,8 +15,7 @@ type promptContext struct {
 }
 
 type promptOutput struct {
-	HookSpecificOutput *promptContext `json:"hookSpecificOutput,omitempty"`
-	SystemMessage      string         `json:"systemMessage,omitempty"`
+	HookSpecificOutput promptContext `json:"hookSpecificOutput"`
 }
 
 func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
@@ -33,11 +32,7 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 	if !ok || env.Stdout == nil {
 		return nil
 	}
-	out := promptOutput{SystemMessage: d.Person}
-	if d.Model != "" {
-		out.HookSpecificOutput = &promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: d.Model}
-	}
-	return json.NewEncoder(env.Stdout).Encode(out)
+	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: d.Context}})
 }
 
 func harnessTurn(prompt string) bool {
