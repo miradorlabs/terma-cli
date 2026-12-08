@@ -1,6 +1,8 @@
 package notifications
 
 import (
+	"cmp"
+	"os"
 	"slices"
 	"time"
 )
@@ -25,19 +27,9 @@ func Merge(have, add []Notification) []Notification {
 		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
 			return c
 		}
-		return compareStrings(a.Type, b.Type)
+		return cmp.Compare(a.Type, b.Type)
 	})
 	return out
-}
-
-func compareStrings(a, b string) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 func (n Notification) carries() bool {
@@ -70,14 +62,16 @@ func Take(stateDir string, s Session, o Owner, ch Channels, now time.Time) (Deli
 	in, haveInbox := ReadInbox(stateDir, s)
 	mine := haveInbox && in.Owner == o
 	var shown shownFile
-	if !read(s.path(stateDir, kindShown), &shown) {
+	shownPath := s.path(stateDir, kindShown)
+	if !read(shownPath, &shown) {
 		var seen []string
 		if mine {
 			seen = ids(in.Notifications)
 		}
-		_ = write(s.path(stateDir, kindShown), shownFile{IDs: seen})
+		_ = write(shownPath, shownFile{IDs: seen})
 		return Delivery{}, false
 	}
+	_ = os.Chtimes(shownPath, now, now)
 	if !mine {
 		return Delivery{}, false
 	}
@@ -95,7 +89,7 @@ func Take(stateDir string, s Session, o Owner, ch Channels, now time.Time) (Deli
 	if len(all) > maxShown {
 		all = all[len(all)-maxShown:]
 	}
-	if write(s.path(stateDir, kindShown), shownFile{IDs: all}) != nil {
+	if write(shownPath, shownFile{IDs: all}) != nil {
 		return Delivery{}, false
 	}
 	return d, true
