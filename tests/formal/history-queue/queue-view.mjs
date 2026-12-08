@@ -19,7 +19,7 @@ const crashSafe = (v) => {
       return false;
     }
     if (hasTag(v.memTags[k], "in_progress") &&
-        attemptsOf(v.diskAttempts, k) !== attemptsOf(v.memAttempts, k)) {
+        (!hasTag(dt, "in_progress") || attemptsOf(v.diskAttempts, k) !== attemptsOf(v.memAttempts, k))) {
       return false;
     }
   }

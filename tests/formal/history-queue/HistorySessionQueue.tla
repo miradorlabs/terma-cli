@@ -7,11 +7,11 @@
 (* disjointness across process crash / restart, and per-session strike     *)
 (* counting across runs (SessionRecord.Attempts, routeBucket.struck).      *)
 (*                                                                         *)
-(* Sync commit: 72cddbb6c9f9b3aa9e1f71d3acfca3490f58814c.                  *)
+(* Sync commit: bebf2e5e2c040678989da465e508d54acf7c62d2.                  *)
 (*                                                                         *)
 (* Code map (files in internal/history/):                                  *)
 (*   WorkerTakeJob        session_queue.go:294-302,332-338                 *)
-(*                        parents.go:74-104                                *)
+(*                        parents.go:83-106                                *)
 (*   WorkerExit           session_queue.go:332,349                         *)
 (*   WorkerWaitParent     session_queue.go:333-338                         *)
 (*   WorkerStartUpload    session_queue.go:339-340                         *)
@@ -30,7 +30,7 @@
 (*   WorkerPermFail       session_upload.go:211-213,234-237                *)
 (*                        session_queue.go:104-122; state.go:256-271       *)
 (*   WorkerPostSendStop   session_upload.go:193,204-210,224                *)
-(*   WorkerTransientFail  transport.go:207,276-325                         *)
+(*   WorkerTransientFail  transport.go:208,277-326                         *)
 (*                        session_upload.go:217-223                        *)
 (*                        session_queue.go:124-151                         *)
 (*   WorkerPostSendFatal  session_upload.go:195-203                        *)
@@ -41,9 +41,10 @@
 (*   ExternalCancel       caller ctx cancel (session_queue_test.go)        *)
 (*   ProcessCrash         abrupt SIGKILL before flush (preloadStates       *)
 (*                        recovery at state.go:295-321)                    *)
-(*   NextRun              next invocation: plan.go:46-74 resumes           *)
-(*                        InProgress first; fresh routeBucket resets       *)
-(*                        struck and rejected                              *)
+(*   NextRun              next invocation (plan.go:46-74) as one queue in  *)
+(*                        index order; Go resumes InProgress first, so     *)
+(*                        queue-poison-unblocks puts the poison session    *)
+(*                        first. Fresh routeBucket resets struck/rejected  *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
@@ -138,7 +139,7 @@ VARIABLES
     extCancelled,         \* external ctx.Err() != nil
     hasFirstErr,          \* firstErr != nil in pool
     hasStop,              \* stop != nil in pool
-    dropped,              \* dropped flag in pool (session_queue.go:273,310,318)
+    dropped,              \* dropped flag in pool (session_queue.go:307,344,352)
     rejected,             \* l.b.rejected consecutive PermanentError counter
     unsaved,              \* l.unsaved buffered Done count since last SaveState
     memTags,              \* [Sessions -> SUBSET StateTags] in-memory RouteState maps
@@ -148,7 +149,7 @@ VARIABLES
     wOutcome,             \* [Workers -> Outcomes]
     queuePC,              \* QueuePCs
     resultKind,           \* ResultKinds
-    remainingReported,    \* remaining passed to q.l.stopRoute (session_queue.go:246-252)
+    remainingReported,    \* remaining passed to q.l.stopRoute (session_queue.go:280-286)
     sentData,             \* [Sessions -> BOOLEAN] ghost: session entered pacer.Send
     accounted,            \* [Sessions -> 0..2] ghost: times session counted in Sent+Skipped+Failed+remaining
     badChildBeforeParent, \* ghost latch: child started upload before parent closed finished[p]
@@ -326,7 +327,7 @@ Init ==
     /\ strikesSinceDone = 0
 
 -----------------------------------------------------------------------------
-(* Worker pool loop: session_queue.go:296-316 *)
+(* Worker pool loop: session_queue.go:330-350 *)
 
 WorkerTakeJobW(w) ==
     /\ queuePC = "running"
@@ -640,7 +641,7 @@ WorkerPostSendFatalW(w) ==
     /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars>>
 
 -----------------------------------------------------------------------------
-(* record(i, s, err) and close(finished[i]): session_queue.go:276-295, 313 *)
+(* record(i, s, err) and close(finished[i]): session_queue.go:310-329, 347 *)
 
 WorkerRecordW(w) ==
     /\ queuePC = "running"
@@ -731,6 +732,8 @@ ProcessCrash ==
 
 \* The next `terma history upload` invocation: a fresh routeBucket (struck and
 \* rejected reset) reloads state.json; Done and Failed sessions are skipped.
+\* The rest run as one queue in index order. Go runs w.resume (InProgress)
+\* before w.upload, so multi-run configs put the poison session first.
 NextRun ==
     /\ queuePC = "flushed"
     /\ runNum < MaxRuns

@@ -7,7 +7,7 @@ Two TLA+ models covering the concurrency gaps left out of `tests/formal/history-
 
 Why TLA+ / TLC: both areas coordinate concurrent workers through channels, mutexes, timers, and `context.WithCancelCause`. Their bugs only appear on specific interleavings of parent waits, early stops, abrupt crashes, and overlapping 429 holds.
 
-Sync commit: `72cddbb6c9f9b3aa9e1f71d3acfca3490f58814c`.
+Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2`.
 
 ## Properties checked
 
@@ -45,7 +45,7 @@ Safety is checked at `getPage` request admission (`holdings.go:207 -> 211`, righ
 
 | Model action / state | Go code (sync commit, all in `internal/history/`) |
 |---|---|
-| `WorkerTakeJob` | `session_queue.go:294-302,332-338`, `parents.go:74-104` (pre-filled FIFO closed `jobs` channel, `orderParentsFirst` ensures `p < i` on acyclic forests, `session_queue.go:333` guards the wait with `ok && p < i`; `PendingJobs` skips sessions a later run starts with as `Done` or `Failed`) |
+| `WorkerTakeJob` | `session_queue.go:294-302,332-338`, `parents.go:83-106` (pre-filled FIFO closed `jobs` channel, `orderParentsFirst` ensures `p < i` on acyclic forests, `session_queue.go:333` guards the wait with `ok && p < i`; `PendingJobs` skips sessions a later run starts with as `Done` or `Failed`) |
 | `WorkerExit` | `session_queue.go:332,349` (`for i := range jobs` exits on closed channel) |
 | `WorkerWaitParent` | `session_queue.go:333-338` (`select { case <-finished[p]: case <-workCtx.Done(): }`) |
 | `WorkerStartUpload` | `session_queue.go:339-340`, `session_upload.go:24-38` (`if workCtx.Err() == nil` enters `uploadOneSession`) |
@@ -60,14 +60,14 @@ Safety is checked at `getPage` request admission (`holdings.go:207 -> 211`, righ
 | `WorkerPostSendSkip` | `session_upload.go:219-221,234-236,251-253,257-271` (`skipIfTranscriptChanged`: a session that changed or vanished after the first chunk stays `InProgress` without a strike) |
 | `WorkerPermFail` | `session_upload.go:211-213,234-237`, `session_queue.go:104-122`, `state.go:256-271` (`isLocal = FALSE`: server `PermanentError`, counts toward `maxConsecutiveRejections`; `isLocal = TRUE`: confirmed reader or encode error after the first chunk, `PermanentError{Status: 0}`, never stops the route) |
 | `WorkerPostSendStop` | `session_upload.go:193,204-210,224` (policy change, `OrgAccessLostError`, `RouteError`, or a non-striking `TransientError` or untyped send error returning unsettled `routeStop`) |
-| `WorkerTransientFail` | `transport.go:207,276-325` (`TransientError.strike` only when every retry got 408/5xx other than 503/511), `session_upload.go:217-223`, `session_queue.go:124-151` (`recordSendFailure` under `l.mu`: `ctx.Err()`, `l.b.struck` guard, strike saved at once, strike `maxInProgressFailures` moves the session to `Failed`) |
+| `WorkerTransientFail` | `transport.go:208,277-326` (`TransientError.strike` only when every retry got 408/5xx other than 503/511), `session_upload.go:217-223`, `session_queue.go:124-151` (`recordSendFailure` under `l.mu`: `ctx.Err()`, `l.b.struck` guard, strike saved at once, strike `maxInProgressFailures` moves the session to `Failed`) |
 | `WorkerPostSendFatal` | `session_upload.go:195-203` |
 | `WorkerRecord` | `session_queue.go:310-329,341,347` (`record(i, s, err)` with `abandoned` filter and unconditional `close(finished[i])`) |
 | `PoolFinish` | `session_queue.go:277-287,351-355` (`wg.Wait()`, `dropped` fallback to `ctx.Err()`, `remaining := q.extraRemaining + count(!settled)`, `q.l.stopRoute`) |
 | `RunFlush` | `session_queue.go:51-58,248-254` (`q.l.flush()` saves any buffered `Done` entries) |
 | `ExternalCancel` | Caller `ctx` cancellation (`session_queue_test.go`) |
 | `ProcessCrash` | Abrupt SIGKILL before flush; recovery via `preloadStates` (`state.go:295-321`) and `prepareRouteWork` (`plan.go:46-74`) |
-| `NextRun` | The next `terma history upload`: `plan.go:46-74` reloads `state.json`, skips `Done` and `Failed`, and resumes `InProgress` sessions first; `uploader.go:115-121,299-304` gives each run a fresh `routeBucket` (`struck` and `rejected` reset) |
+| `NextRun` | The next `terma history upload`: `plan.go:46-74` reloads `state.json` and skips `Done` and `Failed` sessions; the model runs the rest as one queue in index order, while Go runs resumed `InProgress` sessions (`w.resume`) before fresh ones (`w.upload`), so `queue-poison-unblocks` puts the poison session first to match; `uploader.go:115-121,299-304` gives each run a fresh `routeBucket` (`struck` and `rejected` reset) |
 
 ### `HistoryHoldings.tla`
 
@@ -105,7 +105,7 @@ Two code notes verified during modeling:
 | `queue-safety-parallel` | `pass` | 3 workers on two parallel parent-child pairs (`1 -> 2`, `3 -> 4`) with `DoneSaveBatch = 3`, concurrent sibling uploads, `PermanentError` / `Done` / `routeStop` races, cancel, and crash. |
 | `queue-liveness` | `pass` (`QueueTerminates`) | `LiveSpec` (2 workers, no symmetry) on a depth-4 chain (`depth >= |Workers|`): proves deadlock-freedom and termination under normal run, skips, `maxConsecutiveRejections`, route stop, fatal error, and external cancel. |
 | `queue-cycle-nodeadlock` | `pass` (`QueueTerminates`) | `LiveSpec` (2 workers, no symmetry) on cyclic parent metadata (`1 <-> 2` after `orderParentsFirst`): proves `session_queue.go:299`'s `p < i` guard prevents deadlock. |
-| `queue-poison-peer-stop` | `pass` | 2 workers, 3 sessions, a resumed session one strike short of the limit, neutral route stops racing all-5xx strikes in one run; external cancel off so `strikeOnWorkerStopped` can only come from a peer worker's stop. |
+| `queue-poison-peer-stop` | `pass` | 2 workers on one resume queue of 3 `InProgress` sessions (as `w.resume` runs before `w.upload` in Go), one of them one strike short of the limit, neutral route stops racing all-5xx strikes in one run; external cancel off so `strikeOnWorkerStopped` can only come from a peer worker's stop. |
 | `queue-poison-unblocks` | `pass` (`HealthySessionsUnblock`) | `LiveSpec`, 1 worker, 2 sessions, 3 consecutive runs (`MaxSessionFailures = 3`): the poison session is set aside on its third failed run and the healthy session uploads (QA #74 P1-1). |
 | `holdings-safety-3w` | `pass` | 3 workers across 4 filter chunks (2 pages each) sharing one `pauseGate`, with overlapping short (2-tick) and long (4-tick) 429/503 holds, over-budget 429 exhaustion (`Max429 = 2 > ThrottleBudget = 1`), chunk errors, and external cancel. |
 | `holdings-liveness` | `pass` (`HoldingsCancelDrainsCleanly`) | `LiveSpec` (2 workers, no symmetry) across 3 filter chunks (2 pages each): proves termination, deadlock-freedom, `HeldSetIntegrity`, and `ErrorCausePreserved`. |
@@ -130,7 +130,7 @@ tests/formal/run.sh history-queue one queue-safety-chain
 
 - **Strikes:** `MaxSessionFailures` is scaled from 3 to 2 in the single-run configs (with one resumed session starting one strike short) and kept at 3 in `queue-poison-unblocks`. `MaxRuns = 1` everywhere except `queue-poison-unblocks` (3 runs, 1 worker). TLA+ proves the per-run bound (`StrikesSinceDoneAtMostOne`) and cross-run unblocking (`HealthySessionsUnblock`); the cross-run spacing of quarantines during a long outage (at most one per 3 failed runs) and the transport's strike classification (which retry sequences set `TransientError.strike`) are proven by Go tests in `internal/history/poison_pill*_test.go`.
 - **Session queue:** 4 workers in `queue-safety-chain` (matching `UploadWorkers = 4`), 3 workers in `queue-safety-parallel`, 2 workers in `queue-liveness` and `queue-cycle-nodeadlock` (without symmetry for `LiveSpec`); 3 to 4 sessions per queue, `DoneSaveBatch` scaled from 16 to 2 or 3, `MaxConsecReject` scaled from 5 to 2. `SaveState` is modeled as atomic (`config.WriteFileAtomic` at `state.go:166`).
-- **Session queue left out:** the serial fast path (`Workers <= 1 || len(queue) < concurrentQueueMin` at `session_queue.go:225-236`), `StreamOffsets` immediate-save branch (`len(offsets) > 0` at `session_queue.go:140`, which saves strictly more often than batched `Done`), `runRouteLegacy` (`PlanFirst = false` at `plan.go:194-213`, which runs `w.resume` before `filterHeldCandidates` without calling `deferChildrenOfUploads`), and disk I/O errors during `l.done`/`l.flush` saves.
+- **Session queue left out:** the serial fast path (`Workers <= 1 || len(queue) < concurrentQueueMin` at `session_queue.go:259-270`), `StreamOffsets` immediate-save branch (`len(offsets) > 0` at `session_queue.go:173`, which saves strictly more often than batched `Done`), `runRouteLegacy` (`PlanFirst = false` at `plan.go:194-213`, which runs `w.resume` before `filterHeldCandidates` without calling `deferChildrenOfUploads`), and disk I/O errors during `l.done`/`l.flush` saves.
 - **Holdings checker:** 3 workers across 4 filter chunks (2 pages each) in `holdings-safety-3w`, 2 workers across 3 filter chunks (2 pages each) in `holdings-liveness` (without symmetry for `LiveSpec`); `RetryAfterShort = 2`, `RetryAfterLong = 3..4`, `Max429 = 2`, `ThrottleBudget = 1`, `MaxTime = 12`. Time uses urgent-step discrete ticks matching real `sleepContext` monotonic timers (`time.NewTimer` + `time.Until`).
 - **Holdings left out:** the 1-filter fast path (`len(filters) == 1` at `holdings.go:132-134`), `BuildSessionIDFilterChunks` sizing/escaping, `Keepalive` 30 s tick emission, `api.Client.do` internal OAuth `refreshIfNeeded` and 401 retries after `gate.wait` returns (`internal/account/api/client.go:209-250`), and the `holdings.go:207 -> 211` / `218 -> 150` mutex-free unwind windows.
 

@@ -7,13 +7,13 @@ Two TLA+ models covering the concurrent historical upload pipeline introduced in
 
 Why TLA+ / TLC: both areas are multi-goroutine state machines whose failure modes depend on exact interleavings of mutexes, timers, channel handoffs, policy changes, and cancellations that unit tests only sample on chosen schedules.
 
-Sync commit: `72cddbb6c9f9b3aa9e1f71d3acfca3490f58814c` (transport line references; `HistoryDiscoveryScan.tla` code is unchanged since `e986edf8`).
+Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2` (transport line references; `HistoryDiscoveryScan.tla` code is unchanged since `e986edf8`).
 
 ## Properties checked
 
 ### `HistoryUploadTransport.tla`
 
-Safety invariants are checked at **post admission** (`transport.go:260`, the final `p.gate.snapshot()` check before `t.postOnce` / `client.Do` at line 418), plus top-of-loop preflight entry (`transport.go:229-235`). Go releases `p.gate.mu` at line 259 before starting the HTTP request, so a peer's 429 hold arriving after admission overlaps the already-admitted request on the wire, just like an already in-flight POST.
+Safety invariants are checked at **post admission** (`transport.go:260`, the final `p.gate.snapshot()` check before `t.postOnce` / `client.Do` at line 423), plus top-of-loop preflight entry (`transport.go:229-235`). Go releases `p.gate.mu` at line 259 before starting the HTTP request, so a peer's 429 hold arriving after admission overlaps the already-admitted request on the wire, just like an already in-flight POST.
 
 | Property | Plain meaning | Harm if broken |
 |---|---|---|
@@ -49,7 +49,7 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `ReserveSlot` | `internal/history/transport.go:249-253`, `internal/history/pacer.go:23-39` (`RoutePacer.reserve` returns `slot` with `gated` and `epoch`) |
 | `ReleaseGatedSlot` | `internal/history/transport.go:250-253`, `internal/history/pacer.go:48-54` (`RoutePacer.release` fast-path tail refund when `reserved.gated \|\| reserved.epoch != gateEpoch`) |
 | `PaceSleepWake` | `internal/history/transport.go:254-259` (`t.sleep` on pace wait) |
-| `AdmitOrRetryPost` | `internal/history/transport.go:260-275` (`p.gate.snapshot()` checks `until.After(t.now()) \|\| epoch != gateEpoch` before `t.postOnce` / `client.Do` at line 418) |
+| `AdmitOrRetryPost` | `internal/history/transport.go:260-275` (`p.gate.snapshot()` checks `until.After(t.now()) \|\| epoch != gateEpoch` before `t.postOnce` / `client.Do` at line 423) |
 | `PostResp200` | `internal/history/transport.go:292-296` (`actionInspectSuccess`) |
 | `PostResp429` | `internal/history/transport.go:308-319`, `internal/history/retry_wait.go:104-116`, `internal/history/pacer.go:73-86` (`throttle.next`, `p.gate.hold` increments `epoch` and extends `until`; budget exhaustion calls `p.gate.bump()` before returning `TransientError` -> `stopping_budget`) |
 | `ThrottleSleepWake` | `internal/history/transport.go:317-320`, `internal/history/pacer.go:88-94` (`Keepalive.sleep`, `p.gate.passed` clears `until` while preserving `epoch`) |
@@ -115,7 +115,7 @@ tests/formal/run.sh history-upload one transport-bug-no-gate-epoch-pace
 ## Bounds and assumptions
 
 - **Upload transport:** 4 workers in `transport-safety-4w` and `transport-bug-no-gate-epoch-pace`, 3 workers in `transport-safety-3w-overlapping-429`, `transport-liveness-termination`, and `transport-liveness-complete` (without symmetry for `LiveSpec`); 1 chunk per worker, uniform `Pace = 1` tick, `RetryAfter` 2–3 ticks, 1–2 server 429s, `ThrottleBudget` 1–2, at most 2 slow-preflight ticks. Time uses urgent-step discrete ticks: `Tick` advances time while workers sleep or sit in slow preflight I/O (`credential`), but does not insert arbitrary OS preemption pauses between a zero-I/O post-sleep check and admission (so `NoPacingBurst` checks pacer slot spacing rather than OS scheduling jitter).
-- **Admission-time boundary (`transport.go:260 -> 418`):** `p.gate.mu` is released at `transport.go:260` before `t.postOnce` calls `client.Do` at line 418. The model checks safety invariants at that admission decision; a peer 429 hold arriving between line 259 and line 418 overlaps the already-admitted request on the wire and is not preventable without holding the gate mutex across HTTP I/O.
+- **Admission-time boundary (`transport.go:260 -> 423`):** `p.gate.mu` is released at `transport.go:260` before `t.postOnce` calls `client.Do` at line 423. The model checks safety invariants at that admission decision; a peer 429 hold arriving between line 260 and line 423 overlaps the already-admitted request on the wire and is not preventable without holding the gate mutex across HTTP I/O.
 - **Transport left out:** HTTP 401 refresh (`actionRefreshAuth`), 404 legacy path fallback (`actionFallbackLegacy`), 5xx network retries (`actionRetryNetwork`), gzip compression, `Keepalive` 30 s tick emission, `pacer.go:24` reading `p.t.now()` before `p.mu.Lock()`, `holdings.go`'s separate `pauseGate.wait` loop, and parent-before-child ordering in `sessionQueue.pool`.
 - **Parallel discovery:** scales `discoverWorkers = 8, discoverWindow = 16` down to 3 workers / `Window = 6` (`discovery-safety`, 8 files) and 2 workers / `Window = 4` (`discovery-cancel-drain`, `discovery-liveness`, 6 files), preserving the exact `discoverWindow = 2 * discoverWorkers` geometry and `NumFiles > Window` backpressure.
 - **Discovery left out:** the serial `< discoverWorkers` fast path (`discover_scan.go:70-75`), non-cancel `src.ReadHistory` errors (modeled identically to `canceled_read` in terms of retaining `res.companions` inside the bounded window), and multiple sources' `defer scanned.stop()` lifetime inside `discoverAndPlan` (`uploader.go:332`).
