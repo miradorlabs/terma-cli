@@ -15,7 +15,6 @@ type profileRoute struct {
 	cfg        *config.Config
 	st         routing.State
 	router     *routing.Router
-	exists     bool
 	ok         bool
 	unreadable bool
 	onDisk     string
@@ -87,16 +86,11 @@ func (t *Projects) route(profile string, fresh bool) profileRoute {
 	}
 	pr.loadedAt = now
 	if t.cfg.StateDir == "" || profile == "" {
-		pr.st, pr.cfg, pr.router, pr.exists, pr.ok = routing.State{}, nil, nil, false, false
-		pr.unreadable, pr.onDisk = false, ""
+		pr.st, pr.cfg, pr.router, pr.ok, pr.unreadable, pr.onDisk = routing.State{}, nil, nil, false, false, ""
 		return *pr
 	}
 	st, found, err := routing.Load(t.cfg.StateDir, profile)
-	pr.exists = found || err != nil
-	pr.unreadable, pr.onDisk = err != nil, ""
-	if err == nil && found {
-		pr.onDisk = st.Account
-	}
+	pr.unreadable, pr.onDisk = err != nil, st.Account
 	cfg := t.profileConfig(profile)
 	want := expectedAccount(cfg)
 	switch {

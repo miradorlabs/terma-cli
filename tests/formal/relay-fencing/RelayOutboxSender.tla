@@ -46,7 +46,9 @@ CONSTANTS
                          \*        | "noFenceDeselectCheck" | "noFenceLaneCheck"
                          \*        | "noRetiredSessionMatch"
                          \*        | "noScanAfterReset" | "noStateChangeWake" | "noPokeOnEnqueue"
-                         \*        | "otherAccountWaits"
+                         \*        | "otherAccountWaits" | "unknownOwnerDiscards"
+
+ASSUME OtherProfile \in {"none", "otherAccount", "sameAccountUnknown"}
 
 Entries == 1..MaxEntries
 Accounts == {"A", "B", "none"}
@@ -116,9 +118,10 @@ MinOf(S) == CHOOSE x \in S : \A y \in S : x <= y
 \* a profile only while it may still hold account A's enrollment. A profile bound
 \* to another account can never own A's queue, so it no longer sets waits.
 \* Break "otherAccountWaits" restores Finding F1 (c4832d89), where any profile not
-\* verified for A set waits = true.
+\* verified for A set waits = true. Break "unknownOwnerDiscards" drops the wait
+\* for a profile that may still hold A's enrollment.
 OwnerWaits ==
-    \/ OtherProfile = "sameAccountUnknown"
+    \/ (OtherProfile = "sameAccountUnknown" /\ Break # "unknownOwnerDiscards")
     \/ (OtherProfile = "otherAccount" /\ Break = "otherAccountWaits")
 
 \* Exact mirror of Projects.owner() (daemon/projectprofiles.go)
@@ -890,6 +893,11 @@ NoSendAfterDeselectOrOrgLoss == ~badSendAfterDeselectOrOrgLoss
 \* Property 3 (safety): If policy narrows between filterQueued and postBatch fence,
 \* generation/StateID check aborts send so wider-filtered data never passes the fence.
 NoContentLeakOnPolicyNarrowing == ~badContentLeak
+
+\* Fail closed: while another profile may still hold A's enrollment, a project
+\* missing from A's active profile keeps its queue.
+KeepsQueueWhileOwnerUnknown ==
+    (OtherProfile = "sameAccountUnknown" /\ projStatus = "deselected") => discardedEntries = {}
 
 \* Property 2 (liveness): Once deselected or OrgAccessLost commits while account A is active,
 \* all queued entries are eventually discarded.

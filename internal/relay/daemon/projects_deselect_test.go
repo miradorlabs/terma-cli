@@ -173,7 +173,11 @@ func TestProjectsOwnerFindsSelectedProjectBesideOtherProfiles(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			projects, _, _ := multiProfileProjects(t, home, testOTLPURL, now)
+			projects, stateDir, _ := multiProfileProjects(t, home, testOTLPURL, now)
+			if home.holdsWork {
+				deselectProject(t, stateDir, "work", alice, "e-work")
+				projects.Invalidate()
+			}
 			rc := projects.Recheck("e-work", alice)
 			if pw, waits := rc.ProjectWaits(); waits {
 				t.Fatalf("ProjectWaits = %+v for a selected project", pw)
@@ -238,7 +242,7 @@ func TestRelayDiscardsDeselectedQueueBesideAnotherAccountsProfile(t *testing.T) 
 	r.OnStateChange("e-work")
 
 	deadline = time.Now().Add(5 * time.Second)
-	for r.Stats().Snapshot().Counters["dropped.project_deselected.logs"] < 1 && time.Now().Before(deadline) {
+	for (r.Stats().Snapshot().Counters["dropped.project_deselected.logs"] < 1 || len(queuedProjectFiles(t, outboxDir)) > 0) && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if got := r.Stats().Snapshot().Counters["dropped.project_deselected.logs"]; got != 1 {
