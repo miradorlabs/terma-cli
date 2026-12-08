@@ -15017,6 +15017,24 @@
               }
             }
           ]
+        },
+        "1.0.123": {
+          "captured_at": "2026-12-08T18:01:53.648828207Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "claude-sonnet-4.5",
+              "role": "default",
+              "params": {
+                "temperature": 1,
+                "thinking": {
+                  "budget_tokens": 1024,
+                  "display": "summarized",
+                  "type": "enabled"
+                }
+              }
+            }
+          ]
         }
       }
     },
