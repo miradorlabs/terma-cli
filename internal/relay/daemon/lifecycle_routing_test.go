@@ -260,3 +260,39 @@ func TestWithRoutingRelayGateClearsADeadRelaysRecord(t *testing.T) {
 		}
 	})
 }
+
+func TestEnsureRoutingRelayStillStopsAPreRoutingRelayThatOutlivesTheWait(t *testing.T) {
+	origWait, origFollow, origOurs := GateStopWait, follow, serviceRunsThis
+	GateStopWait = 0
+	follow = func(string, string) {}
+	serviceRunsThis = func(string) bool { return false }
+	t.Cleanup(func() { GateStopWait, follow, serviceRunsThis = origWait, origFollow, origOurs })
+
+	stateDir := t.TempDir()
+	dir := claim.Dir(stateDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	old := supervisedChild("wait")
+	if err := old.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = old.Process.Kill() })
+	exited := make(chan struct{})
+	go func() { _ = old.Wait(); close(exited) }()
+	writeRunInfo(t, dir, RunInfo{PID: old.Process.Pid, Version: "0.9.0"})
+
+	if err := EnsureRoutingRelay(stateDir, "2.0.0"); err == nil {
+		t.Fatal("EnsureRoutingRelay = nil while the pre-routing relay's record still holds the lock")
+	}
+	select {
+	case <-exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("EnsureRoutingRelay never sent SIGTERM to the pre-routing relay that outlived the wait")
+	}
+}
