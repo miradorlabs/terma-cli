@@ -3,7 +3,7 @@
   "harness": "gemini",
   "from": "0.72.0",
   "to": "0.72.1",
-  "generated_at": "2026-12-07T22:02:13.077975129Z",
+  "generated_at": "2026-12-08T04:23:39.823851615Z",
   "source": {
     "compare": "https://github.com/google-gemini/gemini-cli/compare/v0.72.0...v0.72.1"
   },
@@ -28,16 +28,16 @@
   },
   "changes": [
     {
-      "id": "hooks.events.AfterModel.matcher",
+      "id": "hooks.events.BeforeModel.matcher",
       "category": "hooks",
       "op": "changed",
       "path": [
         "hooks",
         "events",
-        "AfterModel",
+        "BeforeModel",
         "matcher"
       ],
-      "title": "AfterModel hook takes a matcher: false → true",
+      "title": "BeforeModel hook takes a matcher: false → true",
       "impact": "informational",
       "before": false,
       "after": true,
@@ -47,13 +47,13 @@
         "refs": [
           {
             "path": "packages/core/src/hooks/types.ts",
-            "line": 53,
-            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.72.1/packages/core/src/hooks/types.ts#L53"
+            "line": 52,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.72.1/packages/core/src/hooks/types.ts#L52"
           },
           {
             "path": "packages/core/src/hooks/types.ts",
-            "line": 173,
-            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.72.1/packages/core/src/hooks/types.ts#L173"
+            "line": 171,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.72.1/packages/core/src/hooks/types.ts#L171"
           }
         ],
         "gone": false
@@ -72,7 +72,7 @@
       "title": "On-disk transcript path changed",
       "impact": "informational",
       "before": "<home>/.gemini<tmp><time>d2f69af.jsonl",
-      "after": "<home>/.gemini<tmp><time>-<id>.jsonl",
+      "after": "<home>/.gemini<tmp><time>a8d7178.jsonl",
       "text_diff": null,
       "terma": null,
       "source": null,

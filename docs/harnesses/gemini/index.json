@@ -18,7 +18,7 @@
     "last_change": {
       "from": "0.72.0",
       "to": "0.72.1",
-      "at": "2026-12-07T22:02:13.077975129Z",
+      "at": "2026-12-08T04:23:39.823851615Z",
       "released_at": "2026-12-07T09:25:25.976Z",
       "changes": 3,
       "categories": {
@@ -32,7 +32,7 @@
     {
       "version": "0.72.1",
       "released_at": "2026-12-07T09:25:25.976Z",
-      "captured_at": "2026-12-07T22:02:13.077975129Z",
+      "captured_at": "2026-12-08T04:23:39.823851615Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -52,14 +52,14 @@
       },
       "undocumented": 3,
       "highlights": [
-        "AfterModel hook takes a matcher: false → true",
+        "BeforeModel hook takes a matcher: false → true",
         "On-disk transcript path changed",
         "Binary size: 98,887,897 → 122,296,926 bytes (98.9 MB → 122.3 MB)"
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-07T22:02:13.077975129Z",
-      "attempts": 3
+      "attempted_at": "2026-12-08T04:23:39.823851615Z",
+      "attempts": 4
     },
     {
       "version": "0.72.0",
@@ -70,21 +70,23 @@
       ],
       "support": "supported",
       "previous": "0.71.1",
-      "changes": 2,
+      "changes": 9,
       "categories": {
         "binary": 1,
+        "network": 7,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 2,
-        "notable": 0
+        "notable": 7
       },
-      "undocumented": 1,
+      "undocumented": 8,
       "highlights": [
-        "On-disk transcript path changed",
-        "Binary size: 121,875,875 → 98,887,897 bytes (121.9 MB → 98.9 MB)"
+        "Vendor telemetry event no longer sent: api_request",
+        "Vendor telemetry event no longer sent: api_response",
+        "Vendor telemetry event no longer sent: hook_call"
       ],
       "signing": null,
       "attempted_at": "2026-12-03T01:21:02.901080457Z",
