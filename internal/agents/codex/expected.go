@@ -3,6 +3,7 @@ package codex
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -69,6 +70,7 @@ func settleExpected(e hookrun.Env, r *hookrun.Repo, sessionID string) {
 	dir := filepath.Join(e.StateDir, codexExpectedDir)
 	paths, _ := filepath.Glob(filepath.Join(dir, hookrun.EvidenceID(sessionID)+".*.json"))
 	same := map[string]bool{}
+	var settled []string
 	for _, p := range paths {
 		var call expectedCall
 		b, err := os.ReadFile(p)
@@ -81,7 +83,7 @@ func settleExpected(e hookrun.Env, r *hookrun.Repo, sessionID string) {
 				same[f] = unchanged
 			}
 		}
-		_ = os.Remove(p)
+		settled = append(settled, p)
 	}
 	var unchanged []string
 	for f, ok := range same {
@@ -92,7 +94,13 @@ func settleExpected(e hookrun.Env, r *hookrun.Repo, sessionID string) {
 	if len(unchanged) > 0 {
 		if err := r.Store.Consume(session.Key{Tool: codexTool, ID: sessionID}, unchanged); err != nil {
 			e.Logf("codex expected files: %v", err)
+			if errors.Is(err, session.ErrBusy) {
+				return
+			}
 		}
+	}
+	for _, p := range settled {
+		_ = os.Remove(p)
 	}
 }
 
