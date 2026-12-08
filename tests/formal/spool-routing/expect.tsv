@@ -6,6 +6,6 @@ flush-chart	pass
 cas-safety	pass
 cas-account-switch	pass
 cas-corrupt	pass
-cas-finding-consent-clobber	fail:NoLostConsentOrAccountClobber
-cas-twin-pin-consent	pass
+cas-finding-consent-clobber	pass
+cas-peer-consent	pass
 cas-chart	pass
