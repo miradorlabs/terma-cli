@@ -1,0 +1,77 @@
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not installed")
+	}
+	binary := filepath.Join(t.TempDir(), "terma")
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	build := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/terma")
+	build.Dir = "../.."
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build CLI: %v\n%s", err, out)
+	}
+	t.Setenv("TERMA_E2E", "1")
+	t.Setenv("TERMA_E2E_BINARY", binary)
+	t.Setenv("TERMA_ENV", "dev")
+	sb := New(t, Isolated, WithHarnessNotifications())
+	const session = "e2e-notify-session"
+	prompt := func() string {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, sb.Terma, "hook", "user-prompt-submit")
+		cmd.Dir, cmd.Env = sb.Repo, sb.termaEnv()
+		cmd.Stdin = strings.NewReader(`{"session_id":"` + session + `","cwd":"` + sb.Repo + `","hook_event_name":"UserPromptSubmit","prompt":"hi"}`)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("terma hook user-prompt-submit: %v\n%s", err, out)
+		}
+		return string(out)
+	}
+	if out := prompt(); out != "" {
+		t.Fatalf("the first prompt printed %q before any inbox", out)
+	}
+	dir := filepath.Join(sb.TermaConfig, "notifications")
+	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); err != nil {
+		t.Fatalf("the prompt hook did not subscribe the session: %v", err)
+	}
+	at := time.Now().UTC().Format(time.RFC3339)
+	inbox, _ := json.Marshal(map[string]any{"account": sb.profileLane("default"), "project": sb.ProjectID, "notifications": []map[string]any{
+		{"id": "run-score", "type": "session_score", "created_at": at, "harness": "claude", "session_id": session,
+			"session_score": map[string]any{"score": 74, "do_next": "Name the file to change", "previous_score": 60}},
+		{"id": "run-cards", "type": "session_insights", "created_at": at, "harness": "claude", "session_id": session,
+			"session_insights": map[string]any{"cards": []map[string]any{{"id": "c1", "title": "Run the tests", "recommendation": "run them before finishing", "remediation_for": "agent"}}}},
+	}})
+	if err := os.WriteFile(filepath.Join(dir, "claude~"+session+".inbox.json"), inbox, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		HookSpecificOutput struct {
+			HookEventName     string `json:"hookEventName"`
+			AdditionalContext string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+		SystemMessage string `json:"systemMessage"`
+	}
+	out := prompt()
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v: %q", err, out)
+	}
+	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(got.HookSpecificOutput.AdditionalContext, "Run the tests: run them before finishing") ||
+		!strings.Contains(got.SystemMessage, "Session score 74 (was 60): Name the file to change") {
+		t.Errorf("printed %s", out)
+	}
+	if again := prompt(); again != "" {
+		t.Errorf("the next prompt printed the same notifications again: %q", again)
+	}
+}
