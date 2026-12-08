@@ -124,7 +124,11 @@ func (r consentRace) setupDuringPolicyFetch(t *testing.T, peer func() error) (se
 		_, _, err := runDesktopSetupApp(app2, identityLine(deskUser, orgA().ID), orgA().ID, r.target.ProjectID)
 		done <- err
 	}()
-	<-entered
+	select {
+	case <-entered:
+	case err := <-done:
+		t.Fatalf("setup ended before it fetched the policy: %v", err)
+	}
 	peerErr := peer()
 	close(release)
 	setupErr = <-done
