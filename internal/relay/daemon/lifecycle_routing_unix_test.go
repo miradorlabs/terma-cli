@@ -59,8 +59,9 @@ func TestEnsureRoutingRelaySparesTheRoutingRelayThatTookOver(t *testing.T) {
 	}
 
 	var stop atomic.Bool
-	tookOver := make(chan struct{})
+	tookOver, served := make(chan struct{}), make(chan struct{})
 	go func() {
+		defer close(served)
 		for n := 0; !stop.Load(); n++ {
 			w, err := os.OpenFile(record, os.O_WRONLY, 0)
 			if err != nil {
@@ -74,9 +75,11 @@ func TestEnsureRoutingRelaySparesTheRoutingRelayThatTookOver(t *testing.T) {
 			}
 			_ = os.Rename(next, record)
 			_, _ = w.Write(preRouting)
-			_ = w.Close()
 			if last {
 				close(tookOver)
+			}
+			_ = w.Close()
+			if last {
 				return
 			}
 		}
@@ -86,6 +89,7 @@ func TestEnsureRoutingRelaySparesTheRoutingRelayThatTookOver(t *testing.T) {
 		if r, err := os.OpenFile(record, os.O_RDONLY|unix.O_NONBLOCK, 0); err == nil {
 			_ = r.Close()
 		}
+		<-served
 	})
 
 	if err := EnsureRoutingRelay(stateDir, "2.0.0"); err != nil {

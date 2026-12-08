@@ -5,6 +5,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -289,6 +292,12 @@ func TestEnsureRoutingRelayStillStopsAPreRoutingRelayThatOutlivesTheWait(t *test
 
 	if err := EnsureRoutingRelay(stateDir, "2.0.0"); err == nil {
 		t.Fatal("EnsureRoutingRelay = nil while the pre-routing relay's record still holds the lock")
+	}
+	if runtime.GOOS == "windows" {
+		if data, err := os.ReadFile(filepath.Join(dir, StopFile)); err != nil || strings.TrimSpace(string(data)) != strconv.Itoa(old.Process.Pid) {
+			t.Fatalf("EnsureRoutingRelay did not ask the pre-routing relay that outlived the wait to stop: %q, %v", data, err)
+		}
+		return
 	}
 	select {
 	case <-exited:

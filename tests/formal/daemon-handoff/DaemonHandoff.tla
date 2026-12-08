@@ -6,7 +6,7 @@
 (* graceful shutdown (listener -> fresh conns -> HTTP -> open.Wait ->      *)
 (* engine / outbox senders -> workers.Wait) in terma-cli.                  *)
 (*                                                                         *)
-(* Sync commit: 8ee9054a53fc6cac3600c91f9182f1578252b69f + F4 fix          *)
+(* Sync commit: e9cf8c14 (includes the F4 fix) + F1 fix                    *)
 (*                                                                         *)
 (* Code map:                                                               *)
 (*   RelayInitCheck             internal/relay/daemon/run.go:64-93         *)
@@ -2190,14 +2190,14 @@ GateEnsureWait1Timeout ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:155: settledRelay(dir) reads PID and Routing from one
-\* daemon.json record. Fixed Finding F1: a record with Routing = true is never signaled, so a
-\* routing relay that took the lock after awaitPreRoutingGone timed out is left running.
-\* Break = "ensureSignalsAnyRelay" restores the old relayPID(dir) read that ignored Routing.
+\* internal/relay/daemon/lifecycle.go:63-67,155: settledRelay(dir) first read of daemon.json.
 GateEnsurePidRead ==
     /\ gatePc = "ensure_pid_read"
-    /\ IF ~Running \/ ~runFile.present \/ runFile.pid = 0
-          \/ (runFile.routing /\ Break # "ensureSignalsAnyRelay") THEN
+    /\ IF ~Running \/ ~runFile.present \/ runFile.pid = 0 THEN
+           /\ gateTargetPid' = 0
+           /\ gatePc' = "ensure_wait2"
+           /\ UNCHANGED wrongPidSignaled
+       ELSE IF Break = "noSettleCheck" /\ runFile.routing THEN
            /\ gateTargetPid' = 0
            /\ gatePc' = "ensure_wait2"
            /\ UNCHANGED wrongPidSignaled
@@ -2225,6 +2225,11 @@ GateEnsurePidRead ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
+\* internal/relay/daemon/lifecycle.go:68-77,155: settle(), then the second read must name the
+\* same PID. Fixed Finding F1: EnsureRoutingRelay signals only when that settled record says
+\* Routing = false, so a routing relay that took the lock after awaitPreRoutingGone timed out
+\* is left running. Break = "ensureSignalsAnyRelay" restores the old relayPID(dir) read that
+\* ignored Routing.
 GateEnsurePidSettle ==
     /\ gatePc = "ensure_pid_settle"
     /\ ~DirtyLockHolder
