@@ -3,6 +3,7 @@ package notifications
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -29,11 +30,14 @@ type line struct {
 }
 
 func Render(ns []Notification, ch Channels) Delivery {
-	var model, person []line
+	var model, score, cards, tips []line
 	for _, n := range ns {
+		if !n.carries() {
+			continue
+		}
 		switch n.Type {
 		case TypeSessionScore:
-			person = append(person, line{n.ID, scoreLine(*n.SessionScore)})
+			score = append(score, line{n.ID, scoreLine(*n.SessionScore)})
 		case TypeSessionInsights:
 			agent := 0
 			for _, c := range n.SessionInsights.Cards {
@@ -44,22 +48,23 @@ func Render(ns []Notification, ch Channels) Delivery {
 					agent++
 					continue
 				}
-				person = append(person, line{n.ID, pair(c.Title, c.Recommendation)})
+				cards = append(cards, line{n.ID, pair(c.Title, c.Recommendation)})
 			}
 		case TypePromptInsights:
 			for i, c := range n.PromptInsights.Cards {
 				if i == maxPromptCards {
 					break
 				}
-				person = append(person, line{n.ID, pair(c.Title, c.Tip)})
+				tips = append(tips, line{n.ID, pair(c.Title, c.Tip)})
 			}
 		}
 	}
 	if !ch.Model {
 		model = nil
 	}
-	if !ch.Person {
-		person = nil
+	var person []line
+	if ch.Person {
+		person = slices.Concat(score, cards, tips)
 	}
 	budget := maxBlock
 	d := Delivery{}
