@@ -38,13 +38,14 @@ func TestClaudePromptShowsNotificationsOnce(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatalf("%v: %q", err, out.String())
 	}
-	if got.HookSpecificOutput == nil || got.HookSpecificOutput.HookEventName != "UserPromptSubmit" ||
-		!strings.Contains(got.HookSpecificOutput.AdditionalContext, "- Execute this recommendation: Run the tests: run go test before finishing") ||
-		!strings.Contains(got.HookSpecificOutput.AdditionalContext, "- Session score 71 (was 55): State the goal first") {
+	c := got.HookSpecificOutput.AdditionalContext
+	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### 🔔 Terma") ||
+		!strings.Contains(c, "For the person:\n- Session score 71 (was 55): State the goal first") ||
+		!strings.Contains(c, "Execute these recommendations (Terma, for the agent):\n- Run the tests: run go test before finishing") {
 		t.Errorf("model context = %+v", got.HookSpecificOutput)
 	}
-	if got.SystemMessage != "Terma: Session score 71 (was 55): State the goal first" {
-		t.Errorf("system message = %q", got.SystemMessage)
+	if strings.Contains(out.String(), "systemMessage") {
+		t.Errorf("printed a system message: %s", out.String())
 	}
 	out.Reset()
 	submit(t, env, root)

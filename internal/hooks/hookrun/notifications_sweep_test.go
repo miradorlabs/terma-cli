@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func TestSweepKeepsTheShownListOfAnActiveSession(t *testing.T) {
 			SessionScore: &notifications.Score{Score: 80, DoNext: "Keep going"}}}); err != nil {
 		t.Fatal(err)
 	}
-	if d, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); !ok || d.Person == "" {
+	if d, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); !ok || !strings.Contains(d.Context, "Session score 80") {
 		t.Errorf("a session prompting for over 48h lost its shown list to the sweep: %+v, %v", d, ok)
 	}
 }

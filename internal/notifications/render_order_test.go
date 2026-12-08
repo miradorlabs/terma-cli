@@ -12,9 +12,9 @@ func TestRenderOrdersScoreThenCardsThenTips(t *testing.T) {
 		cards("c", time.Minute, Insight{Title: "Card", Recommendation: "outline first", RemediationFor: "person"}),
 		score("s", 72, nil, time.Hour),
 	})
-	score, card, tip := strings.Index(d.Model, "Session score"), strings.Index(d.Model, "- Card:"), strings.Index(d.Model, "- Tip:")
+	score, card, tip := strings.Index(d.Context, "Session score"), strings.Index(d.Context, "- Card:"), strings.Index(d.Context, "- Tip:")
 	if score < 0 || card < score || tip < card {
-		t.Errorf("model lines out of order:\n%s", d.Model)
+		t.Errorf("model lines out of order:\n%s", d.Context)
 	}
 }
 

@@ -43,7 +43,7 @@ func TestAntigravityInjectsTheCardsOnceAtATurnsFirstInvocation(t *testing.T) {
 	if err := json.Unmarshal([]byte(outs[0]), &got); err != nil {
 		t.Fatalf("%v: %q", err, outs[0])
 	}
-	if len(got.InjectSteps) != 1 || !strings.Contains(got.InjectSteps[0].SystemMessage.SystemMessage, "Execute this recommendation: Run the tests: run go test before finishing") ||
+	if len(got.InjectSteps) != 1 || !strings.Contains(got.InjectSteps[0].SystemMessage.SystemMessage, "Execute these recommendations (Terma, for the agent):\n- Run the tests: run go test before finishing") ||
 		!strings.Contains(got.InjectSteps[0].SystemMessage.SystemMessage, "Session score 71 (was 55)") {
 		t.Errorf("injected %+v", got)
 	}

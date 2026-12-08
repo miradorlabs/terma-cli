@@ -34,7 +34,7 @@ func TestMergeKeepsTheNewestRunOfEachTypeOnce(t *testing.T) {
 	}
 }
 
-func TestRenderSendsEveryCardToTheModel(t *testing.T) {
+func TestRenderShowsThePersonThenWhatToExecute(t *testing.T) {
 	prev := 61.6
 	d := Render([]Notification{
 		score("s", 72, &prev, 0),
@@ -48,28 +48,22 @@ func TestRenderSendsEveryCardToTheModel(t *testing.T) {
 			PromptInsight{Title: "T2", Tip: "b"}, PromptInsight{Title: "T3", Tip: "c"}),
 	})
 	for _, want := range []string{
-		modelHeader,
-		"- Session score 72 (was 62): Write the plan first",
-		"- Execute this recommendation: Run tests: run go test first",
-		"- Plan: outline before editing",
-		"- Execute this recommendation: Name files: say which file Suggested prompt: Fix the bug in main.go",
-		"- T2: b",
+		intro,
+		"\n\nFor the person:\n- Session score 72 (was 62): Write the plan first\n- Plan: outline before editing\n- T2: b",
+		"\n\nExecute these recommendations (Terma, for the agent):\n- Run tests: run go test first\n- A2: x\n- A3: y\n- Name files: say which file Suggested prompt: Fix the bug in main.go",
 	} {
-		if !strings.Contains(d.Model, want) {
-			t.Errorf("model lacks %q:\n%s", want, d.Model)
+		if !strings.Contains(d.Context, want) {
+			t.Errorf("context lacks %q:\n%s", want, d.Context)
 		}
 	}
-	if strings.Contains(d.Model, "A4") || strings.Contains(d.Model, "T3") {
-		t.Errorf("caps not applied:\n%s", d.Model)
-	}
-	if d.Person != "Terma: Session score 72 (was 62): Write the plan first" {
-		t.Errorf("console summary = %q", d.Person)
+	if strings.Contains(d.Context, "A4") || strings.Contains(d.Context, "T3") {
+		t.Errorf("caps not applied:\n%s", d.Context)
 	}
 	if len(d.IDs) != 3 {
 		t.Errorf("ids = %v", d.IDs)
 	}
-	if noScore := Render([]Notification{tips("p", PromptInsight{Title: "T", Tip: "b"})}); noScore.Person != "" {
-		t.Errorf("a console summary without a score: %q", noScore.Person)
+	if empty := Render([]Notification{cards("e", 0, Insight{RemediationFor: ForAgent})}); !empty.Empty() || len(empty.IDs) != 0 {
+		t.Errorf("an empty card rendered: %+v", empty)
 	}
 	long := strings.Repeat("word ", 400)
 	var many []Insight
@@ -77,8 +71,8 @@ func TestRenderSendsEveryCardToTheModel(t *testing.T) {
 		many = append(many, Insight{Title: long, Recommendation: long})
 	}
 	big := Render([]Notification{score("s", 1, nil, time.Hour), cards("big", 0, many...)})
-	if n := len(big.Model) + len(big.Person); n > maxBlock || !strings.Contains(big.Model, "Session score 1") {
-		t.Errorf("rendered %d bytes (cap %d): %q", n, maxBlock, big.Person)
+	if n := len(big.Context); n > maxBlock || !strings.Contains(big.Context, "Session score 1") {
+		t.Errorf("rendered %d bytes (cap %d)", n, maxBlock)
 	}
 }
 
@@ -103,7 +97,7 @@ func TestTakeShowsEachNotificationOnceAndFailsClosed(t *testing.T) {
 		}
 	}
 	d, ok := Take(dir, s, acct, at)
-	if !ok || !strings.Contains(d.Model, "Session score 80") || len(d.IDs) != 1 {
+	if !ok || !strings.Contains(d.Context, "Session score 80") || len(d.IDs) != 1 {
 		t.Fatalf("take = %+v, %v", d, ok)
 	}
 	if _, ok := Take(dir, s, acct, at); ok {
@@ -112,7 +106,7 @@ func TestTakeShowsEachNotificationOnceAndFailsClosed(t *testing.T) {
 	if err := Deliver(dir, s, acct, []Notification{score("r2", 90, nil, -time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
-	if d, ok := Take(dir, s, acct, at); !ok || !strings.Contains(d.Model, "Session score 90") {
+	if d, ok := Take(dir, s, acct, at); !ok || !strings.Contains(d.Context, "Session score 90") {
 		t.Errorf("a newer run was not shown: %+v", d)
 	}
 
