@@ -66,10 +66,14 @@ func (p *parser) emitPromptSkills(name string, e envelope, run, text string) boo
 	id := p.agentIdentity(name)
 	sid := p.sessionOf(name)
 	for _, skill := range skills {
+		skillName := ""
+		if p.rule.prompts {
+			skillName = skill
+		}
 		attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
 			MainAgent:      museTool,
 			EvidenceSource: evidenceSource,
-			SkillName:      skill,
+			SkillName:      skillName,
 			SkillSource:    semconv.TermaSkillSourcePrompt,
 			TurnID:         turn,
 			Identity:       id,
@@ -82,9 +86,6 @@ func (p *parser) emitPromptSkills(name string, e envelope, run, text string) boo
 }
 
 func (p *parser) emitToolSkill(name string, at time.Time, skill, toolName, callID, run string) bool {
-	if skill == "" {
-		return true
-	}
 	turn := ""
 	if name == "" {
 		turn = run

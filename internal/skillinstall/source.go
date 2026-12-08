@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	skillsShHost  = "skills.sh"
-	maxVersionLen = 256
+	skillsShHost    = "skills.sh"
+	wwwSkillsShHost = "www.skills.sh"
+	maxVersionLen   = 256
 )
 
 var (
@@ -41,7 +42,7 @@ func ParseSource(rawSource, rawSkill string) (Source, error) {
 		if !strings.EqualFold(parsed.Scheme, "https") {
 			return Source{}, errors.New("skill source URL must use https")
 		}
-		if !strings.EqualFold(parsed.Hostname(), skillsShHost) {
+		if !isSkillsShHost(parsed.Hostname()) {
 			return Source{}, fmt.Errorf("unsupported skill source host %q: only %s is supported", parsed.Hostname(), skillsShHost)
 		}
 		if parsed.Port() != "" || parsed.User != nil {
@@ -143,6 +144,10 @@ func splitPathSegments(raw string) ([]string, error) {
 		parts = append(parts, seg)
 	}
 	return parts, nil
+}
+
+func isSkillsShHost(host string) bool {
+	return strings.EqualFold(host, skillsShHost) || strings.EqualFold(host, wwwSkillsShHost)
 }
 
 func isValidRepoSegment(s string) bool {
