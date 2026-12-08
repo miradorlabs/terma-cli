@@ -3,6 +3,28 @@
   "harness": "claude-desktop",
   "steps": [
     {
+      "version": "18.57950.1",
+      "previous": "18.57950.0",
+      "changes": [
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_start_wait",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: desktop_ccd_session_start_wait",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_main_event_loop_stall.fields.auth.account_uuid",
+          "category": "network",
+          "op": "added",
+          "title": "desktop_main_event_loop_stall telemetry event field auth.account_uuid added",
+          "impact": "notable",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "18.57950.0",
       "previous": "18.35363.2",
       "changes": [

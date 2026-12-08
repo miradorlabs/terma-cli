@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T20:28:55.310147304Z",
+  "generated_at": "2026-12-08T21:34:53.914298498Z",
   "versions": [
     {
       "harness": "claude",
@@ -33,6 +33,36 @@
       ],
       "signing": "valid",
       "attempted_at": "2026-12-08T20:28:55.310147304Z",
+      "attempts": 1
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "18.57950.1",
+      "released_at": "2026-12-08T19:51:32.348Z",
+      "captured_at": "2026-12-08T21:34:53.914298498Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.57950.0",
+      "changes": 2,
+      "categories": {
+        "network": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 2
+      },
+      "undocumented": null,
+      "highlights": [
+        "Vendor telemetry event no longer sent: desktop_ccd_session_start_wait",
+        "desktop_main_event_loop_stall telemetry event field auth.account_uuid added"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-08T21:34:53.914298498Z",
       "attempts": 1
     },
     {
@@ -6268,37 +6298,6 @@
         "PostModelSwitch hook payload field prompt_id removed",
         "Usage of `claude rm` removed",
         "Usage of `claude rm` added"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.153.1",
-      "released_at": "2026-09-03T21:09:57.109Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.153.0",
-      "changes": 7,
-      "categories": {
-        "caching": 4,
-        "filesystem": 3
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 7
-      },
-      "undocumented": 7,
-      "highlights": [
-        "Caching across_turns.breakpoints: [[],[],[]] → none",
-        "Caching across_turns.stable_cache_key: true → none",
-        "Caching across_turns.stable_prefix_chars: 972 → none"
       ],
       "signing": "valid"
     }
