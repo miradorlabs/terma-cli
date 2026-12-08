@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -32,7 +33,8 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 		t.Helper()
 		cmd := exec.CommandContext(ctx, sb.Terma, "hook", "user-prompt-submit")
 		cmd.Dir, cmd.Env = sb.Repo, sb.termaEnv()
-		cmd.Stdin = strings.NewReader(`{"session_id":"` + session + `","cwd":"` + sb.Repo + `","hook_event_name":"UserPromptSubmit","prompt":"hi"}`)
+		payload, _ := json.Marshal(map[string]string{"session_id": session, "cwd": sb.Repo, "hook_event_name": "UserPromptSubmit", "prompt": "hi"})
+		cmd.Stdin = bytes.NewReader(payload)
 		out, err := cmd.Output()
 		if err != nil {
 			t.Fatalf("terma hook user-prompt-submit: %v\n%s", err, out)

@@ -23,7 +23,8 @@ func promptEnv(t *testing.T, notify bool) (hookrun.Env, string, *bytes.Buffer) {
 
 func submit(t *testing.T, env hookrun.Env, root string) {
 	t.Helper()
-	env.Stdin = strings.NewReader(`{"session_id":"sess-1","cwd":"` + root + `","hook_event_name":"UserPromptSubmit","prompt":"hi"}`)
+	payload, _ := json.Marshal(map[string]string{"session_id": "sess-1", "cwd": root, "hook_event_name": "UserPromptSubmit", "prompt": "hi"})
+	env.Stdin = bytes.NewReader(payload)
 	if err := userPromptSubmit(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
