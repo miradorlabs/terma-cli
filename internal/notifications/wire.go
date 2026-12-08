@@ -10,6 +10,8 @@ const (
 	TypeSessionInsights = "session_insights"
 	TypePromptInsights  = "prompt_insights"
 	ForAgent            = "agent"
+	ActionAddSkill      = "add_skill"
+	ActionUnspecified   = "unspecified"
 )
 
 type Cursor struct {
@@ -56,6 +58,13 @@ type Insight struct {
 	Recommendation string `json:"recommendation"`
 	Remediation    string `json:"remediation"`
 	RemediationFor string `json:"remediation_for"`
+	ActionType     string `json:"action_type"`
+	Skill          *Skill `json:"skill,omitempty"`
+}
+
+type Skill struct {
+	Name      string `json:"name"`
+	SourceURL string `json:"source_url"`
 }
 
 type PromptInsights struct {

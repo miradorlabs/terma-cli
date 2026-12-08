@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 type promptContext struct {
@@ -28,5 +29,5 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 	if !ok || env.Stdout == nil {
 		return nil
 	}
-	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: d.Context}})
+	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.Wrap(notifications.AskInReply, d)}})
 }
