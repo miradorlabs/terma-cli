@@ -3,6 +3,36 @@
   "harness": "gemini",
   "steps": [
     {
+      "version": "0.73.0",
+      "previous": "0.72.1",
+      "changes": [
+        {
+          "id": "hooks.events.BeforeModel.matcher",
+          "category": "hooks",
+          "op": "changed",
+          "title": "BeforeModel hook takes a matcher: true → false",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.transcript.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk transcript path changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "binary.size_bytes",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary size: 122,296,926 → 98,895,589 bytes (122.3 MB → 98.9 MB)",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.72.1",
       "previous": "0.72.0",
       "changes": [

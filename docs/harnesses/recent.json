@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T21:58:55.087543077Z",
+  "generated_at": "2026-12-08T23:02:38.622626311Z",
   "versions": [
+    {
+      "harness": "gemini",
+      "name": "Gemini CLI",
+      "version": "0.73.0",
+      "released_at": "2026-12-08T22:52:23.956Z",
+      "captured_at": "2026-12-08T23:02:38.622626311Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.72.1",
+      "changes": 3,
+      "categories": {
+        "binary": 1,
+        "hooks": 1,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 0
+      },
+      "undocumented": 2,
+      "highlights": [
+        "BeforeModel hook takes a matcher: true → false",
+        "On-disk transcript path changed",
+        "Binary size: 122,296,926 → 98,895,589 bytes (122.3 MB → 98.9 MB)"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-08T23:02:38.622626311Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6266,38 +6300,6 @@
         "Caching across_turns.breakpoints: none → [[],[],[]]",
         "Caching across_turns.stable_cache_key: none → true",
         "Caching across_turns.stable_prefix_chars: none → 972"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.260",
-      "released_at": "2026-09-03T22:32:02.087Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.259",
-      "changes": 6,
-      "categories": {
-        "cli": 3,
-        "config": 2,
-        "hooks": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 4,
-        "notable": 2
-      },
-      "undocumented": 4,
-      "highlights": [
-        "PostModelSwitch hook payload field prompt_id removed",
-        "Usage of `claude rm` removed",
-        "Usage of `claude rm` added"
       ],
       "signing": "valid"
     }

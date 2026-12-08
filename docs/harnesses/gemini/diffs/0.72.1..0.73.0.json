@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "harness": "gemini",
+  "from": "0.72.1",
+  "to": "0.73.0",
+  "generated_at": "2026-12-08T23:02:38.622626311Z",
+  "source": {
+    "compare": "https://github.com/google-gemini/gemini-cli/compare/v0.72.1...v0.73.0"
+  },
+  "changelog": {
+    "url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.73.0",
+    "text": "## What's Changed\n* Changelog for v0.71.0 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30426\n* chore(release): bump version to 0.73.0-nightly.20261123.gaafdfdfb5 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30428\n* fix(core): quote IDE CLI command path on Windows for cmd.exe by @urielefrenvirtusa in https://github.com/google-gemini/gemini-cli/pull/30390\n* fix(core): normalize hook command names with leading environment variable assignments by @jesussamuel-byte in https://github.com/google-gemini/gemini-cli/pull/30448\n* fix(core): inspect shell wrapper variants for command substitution and policy checks by @duvanka-prasad in https://github.com/google-gemini/gemini-cli/pull/30451\n* fix(cli): cover all extension content in install and update consent by @luisfelipe-alt in https://github.com/google-gemini/gemini-cli/pull/30441\n* fix(core): enforce origin consistency and display endpoint origin in MCP OAuth flow by @jvargassanchez-dot in https://github.com/google-gemini/gemini-cli/pull/30454\n* fix(core,cli): consistently support GOOGLE_CLOUD_PROJECT_ID fallback by @azarmajd in https://github.com/google-gemini/gemini-cli/pull/30493\n* fix(acp): implement session/close and advertise capability by @urielefrenvirtusa in https://github.com/google-gemini/gemini-cli/pull/30568\n\n## New Contributors\n* @azarmajd made their first contribution in https://github.com/google-gemini/gemini-cli/pull/30493\n\n**Full Changelog**: https://github.com/google-gemini/gemini-cli/compare/v0.72.1...v0.73.0"
+  },
+  "summary": {
+    "changes": 3,
+    "categories": {
+      "binary": 1,
+      "hooks": 1,
+      "storage": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 3,
+      "notable": 0
+    },
+    "undocumented": 2
+  },
+  "changes": [
+    {
+      "id": "hooks.events.BeforeModel.matcher",
+      "category": "hooks",
+      "op": "changed",
+      "path": [
+        "hooks",
+        "events",
+        "BeforeModel",
+        "matcher"
+      ],
+      "title": "BeforeModel hook takes a matcher: true → false",
+      "impact": "informational",
+      "before": true,
+      "after": false,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/core/src/hooks/types.ts",
+            "line": 52,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.73.0/packages/core/src/hooks/types.ts#L52"
+          },
+          {
+            "path": "packages/core/src/hooks/types.ts",
+            "line": 171,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.73.0/packages/core/src/hooks/types.ts#L171"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "storage.transcript.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "transcript",
+        "path"
+      ],
+      "title": "On-disk transcript path changed",
+      "impact": "informational",
+      "before": "<home>/.gemini<tmp><time>a8d7178.jsonl",
+      "after": "<home>/.gemini<tmp><time>2345cb.jsonl",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "binary.size_bytes",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "size_bytes"
+      ],
+      "title": "Binary size: 122,296,926 → 98,895,589 bytes (122.3 MB → 98.9 MB)",
+      "impact": "informational",
+      "before": 122296926,
+      "after": 98895589,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}
