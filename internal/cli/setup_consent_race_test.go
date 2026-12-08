@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/http"
@@ -9,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 type consentRace struct {
@@ -171,14 +174,17 @@ func TestSetupDoesNotUndoAConcurrentDeselect(t *testing.T) {
 func TestSetupSucceedsAcrossAConcurrentDaemonRefresh(t *testing.T) {
 	r := newConsentRace(t)
 	after, setupErr := r.setupDuringPolicyFetch(t, func() error {
-		return r.refreshTarget(config.DefaultProfile, 1)
+		return r.refreshTarget(config.DefaultProfile, 2)
 	})
 	if setupErr != nil {
 		t.Fatalf("setup after a daemon refresh: %v", setupErr)
 	}
-	if after.StateID != r.initial.StateID || after.ConsentGeneration != r.initial.ConsentGeneration || after.Generation <= r.initial.Generation {
-		t.Fatalf("setup across a daemon refresh: state %s gen %d consent %d, want state %s gen > %d consent %d",
-			after.StateID, after.Generation, after.ConsentGeneration, r.initial.StateID, r.initial.Generation, r.initial.ConsentGeneration)
+	if after.StateID != r.initial.StateID || after.ConsentGeneration != r.initial.ConsentGeneration || len(after.Projects) != 1 {
+		t.Fatalf("setup across a daemon refresh: state %s consent %d projects %v, want state %s consent %d and one project",
+			after.StateID, after.ConsentGeneration, projectIDs(after), r.initial.StateID, r.initial.ConsentGeneration)
+	}
+	if rev := after.Projects[0].Policy.Revision; rev != 2 {
+		t.Fatalf("setup overwrote the refreshed policy: revision %d, want 2", rev)
 	}
 }
 
@@ -239,5 +245,156 @@ func TestSetupCommitNeverLosesARacingConsentChange(t *testing.T) {
 		if peerErr == nil && !slices.Contains(projectIDs(after), r.second.ProjectID) {
 			t.Fatalf("%s: setup (err=%v) overwrote a select that committed after its baseline: projects=%v", profile, setupErr, projectIDs(after))
 		}
+	}
+}
+
+func TestSetupCommitFromTwoProjectsNeverLosesARacingDeselect(t *testing.T) {
+	r := newConsentRace(t)
+	for i := range 40 {
+		profile := fmt.Sprintf("pair%d", i)
+		if _, err := routing.Create(testApp.stateDir, profile, r.initial.Account, func(s *routing.State) error {
+			if _, err := s.Select(r.second); err != nil {
+				return err
+			}
+			_, err := s.Select(r.target)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		app := cloneTestApp()
+		baseline := app.loadSetupBaseline(profile, r.initial.Account)
+		if len(baseline.state.Projects) != 2 {
+			t.Fatalf("%s: baseline projects %v, want 2", profile, projectIDs(baseline.state))
+		}
+		var setupErr, peerErr error
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			_, peerErr = routing.Update(testApp.stateDir, profile, baseline.state.ExpectConsent(), func(s *routing.State) error {
+				for _, p := range s.Projects {
+					if p.ProjectID == r.target.ProjectID {
+						s.Deselect(p.EnrollmentID)
+					}
+				}
+				return nil
+			})
+		})
+		wg.Go(func() {
+			_, _, setupErr = app.commitRoutingStateLocked(profile, r.initial.Account, baseline, r.target)
+		})
+		wg.Wait()
+		after, _, err := routing.Load(testApp.stateDir, profile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range []error{setupErr, peerErr} {
+			if e != nil && !errors.Is(e, routing.ErrStaleGeneration) {
+				t.Fatalf("%s: setup = %v, peer deselect = %v", profile, setupErr, peerErr)
+			}
+		}
+		if (setupErr == nil) == (peerErr == nil) {
+			t.Fatalf("%s: setup = %v and peer deselect = %v, want exactly one to commit", profile, setupErr, peerErr)
+		}
+		want := []string{r.target.ProjectID}
+		if peerErr == nil {
+			want = []string{r.second.ProjectID}
+		}
+		if got := projectIDs(after); !slices.Equal(got, want) {
+			t.Fatalf("%s: setup = %v, peer deselect = %v, projects %v, want %v", profile, setupErr, peerErr, got, want)
+		}
+	}
+}
+
+func TestSetupBaselineCheckRejectsAConsentChangeButNotARefresh(t *testing.T) {
+	r := newConsentRace(t)
+	app := cloneTestApp()
+	baseline := app.loadSetupBaseline(config.DefaultProfile, r.initial.Account)
+	if err := r.refreshTarget(config.DefaultProfile, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.checkSetupBaseline(config.DefaultProfile, r.initial.Account, baseline); err != nil {
+		t.Fatalf("baseline check after a daemon refresh = %v, want nil", err)
+	}
+	cur, _, err := routing.Load(testApp.stateDir, config.DefaultProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.selectSecond(config.DefaultProfile, cur.ExpectConsent()); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.checkSetupBaseline(config.DefaultProfile, r.initial.Account, baseline); !errors.Is(err, routing.ErrStaleGeneration) {
+		t.Fatalf("baseline check after a concurrent select = %v, want ErrStaleGeneration", err)
+	}
+}
+
+func TestServerKeySetupKeepsItsOldKeyWhenTheSelectionChangesMidSetup(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	sandboxMachine(t)
+	t.Setenv("TERMA_POLICY_STUB", "")
+	projectA := projectsIn(orgA().ID)[0].ID
+	projectB := projectsIn(orgB().ID)[0].ID
+	keyOld := "ter" + "_srv_1111aaaa2222bbbb3333cccc"
+	keyNew := "ter" + "_srv_7777aaaa8888bbbb9999cccc"
+	f.serverKeys = map[string]string{keyOld: projectA, keyNew: projectA}
+	f.policyBody = `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`
+
+	t.Setenv("TERMA_API_KEY", keyOld)
+	if out, err := runTerma(t, "setup", "-y", "--relay-service", "off"); err != nil {
+		t.Fatalf("initial server-key setup: %v\n%s", err, out)
+	}
+	if got, err := keystore.Get(testApp.dir, projectA); err != nil || got != keyOld {
+		t.Fatalf("stored key after the first setup = %q, %v", got, err)
+	}
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	f.onPolicy = func(_ http.ResponseWriter, r *http.Request) bool {
+		if r.Header.Get("Authorization") == "Bearer "+keyNew {
+			close(entered)
+			<-release
+		}
+		return false
+	}
+	t.Setenv("TERMA_API_KEY", keyNew)
+	app := cloneTestApp()
+	done := make(chan error, 1)
+	go func() {
+		cmd := app.NewRootCommand()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetErr(&out)
+		cmd.SetArgs([]string{"setup", "-y", "--relay-service", "off"})
+		done <- cmd.Execute()
+	}()
+	select {
+	case <-entered:
+	case err := <-done:
+		t.Fatalf("server-key setup ended before it fetched the policy: %v", err)
+	}
+	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
+	if err != nil || !found || st.Account != sendas.NoPersonLane {
+		close(release)
+		t.Fatalf("server-key routing state: found=%v err=%v account=%s", found, err, st.Account)
+	}
+	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, st.ExpectConsent(), func(s *routing.State) error {
+		_, err := s.Select(routing.Project{OrganizationID: orgB().ID, AuthURL: f.srv.URL, ProjectID: projectB, Policy: config.Policy{
+			Mode: config.ModeRepo, Repositories: []string{"github.com/beta/web"},
+			ProjectID: projectB, OrganizationID: orgB().ID, AuthURL: f.srv.URL, Revision: 1, FetchedAt: time.Now(),
+		}})
+		return err
+	}); err != nil {
+		close(release)
+		t.Fatalf("concurrent select: %v", err)
+	}
+	close(release)
+	if err := <-done; !errors.Is(err, routing.ErrStaleGeneration) {
+		t.Fatalf("server-key setup after a concurrent select = %v, want ErrStaleGeneration", err)
+	}
+	if got, err := keystore.Get(testApp.dir, projectA); err != nil || got != keyOld {
+		t.Fatalf("stored key after the stale setup = %q, %v; want the old key kept", got, err)
+	}
+	after, _, err := routing.Load(testApp.stateDir, config.DefaultProfile)
+	if err != nil || !slices.Contains(projectIDs(after), projectB) {
+		t.Fatalf("concurrent select lost: %v %v", err, projectIDs(after))
 	}
 }

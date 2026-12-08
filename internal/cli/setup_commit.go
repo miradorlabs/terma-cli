@@ -39,7 +39,7 @@ func (app *App) checkSetupBaseline(profile, account string, b setupBaseline) err
 		}
 		return fmt.Errorf("%w: on disk %s, expected %s", routing.ErrAccountMismatch, existing.Account, account)
 	}
-	if b.expectPrev == nil || existing.StateID != b.expectPrev.StateID {
+	if b.expectPrev == nil || existing.StateID != b.expectPrev.StateID || existing.ConsentGeneration != b.state.ConsentGeneration {
 		return routing.ErrStaleGeneration
 	}
 	return nil
