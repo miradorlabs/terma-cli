@@ -28,7 +28,7 @@ function spawnHook(event: string, payload: Record<string, unknown>, untilExit = 
       child = spawn(cmd, [...args, event], { stdio: ["pipe", out ? "pipe" : "ignore", "ignore"], detached: false })
       if (out && child.stdout) {
         let size = 0
-        child.stdout.on("data", (chunk: Buffer) => { size += chunk.length; if (size <= MAX_PROMPT_OUTPUT) out.push(chunk) })
+        child.stdout.on("data", (chunk: Buffer) => { size += chunk.length; if (size > MAX_PROMPT_OUTPUT) out.length = 0; else out.push(chunk) })
         child.stdout.on("error", () => finish(false))
       }
       child.on("error", (err: any) => { if (!child?.pid || err?.code === "ESRCH") markExited(); finish(false) })
@@ -57,8 +57,7 @@ async function hookOutput(event: string, payload: Record<string, unknown>, timeo
   try {
     const out: Buffer[] = []
     if (!(await spawnHook(event, payload, true, timeoutMs, out).result)) return ""
-    const size = out.reduce((n, c) => n + c.length, 0)
-    return size > MAX_PROMPT_OUTPUT ? "" : Buffer.concat(out).toString("utf8").trim()
+    return Buffer.concat(out).toString("utf8").trim()
   } catch {
     return ""
   }
