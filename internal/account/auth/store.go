@@ -2,6 +2,7 @@ package auth
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
@@ -140,6 +142,21 @@ func LoadCredential(dir, profile string) (*Credential, error) {
 	return cred, nil
 }
 
+func Profiles(dir string) ([]string, error) {
+	file, err := loadCredentialFile(dir)
+	if err != nil {
+		return nil, err
+	}
+	profiles := make([]string, 0, len(file))
+	for profile, c := range file {
+		if c.present() {
+			profiles = append(profiles, profile)
+		}
+	}
+	slices.Sort(profiles)
+	return profiles, nil
+}
+
 func AccountAt(dir, profile string) (account string, generation uint64) {
 	file, err := loadCredentialFile(dir)
 	if err != nil {
@@ -234,7 +251,11 @@ func UpdateCredential(dir, profile string, cred *Credential) error {
 }
 
 func DeleteCredential(dir, profile string) error {
-	return lockedWrite(dir, func(tx *Tx) error {
+	return DeleteCredentialContext(context.Background(), dir, profile)
+}
+
+func DeleteCredentialContext(ctx context.Context, dir, profile string) error {
+	return Locked(ctx, dir, func(tx *Tx) error {
 		var gone *Credential
 		err := tx.mutate(func(file credentialFile) {
 			gone = file.get(profile)

@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha1"
 	"errors"
 	"fmt"
 	"os"
@@ -16,11 +17,24 @@ import (
 
 const installationIDFileName = "installation-id"
 
-var installationIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+var installationIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+var installationIDNamespace = [16]byte{
+	0xc8, 0xf3, 0xa1, 0xd4,
+	0x6b, 0x2e,
+	0x4f, 0x90,
+	0x9a, 0x3c,
+	0x5e, 0x7d, 0x2b, 0x1c, 0x8f, 0x40,
+}
+
+var readMachineID = platformMachineID
 
 func PendingInstallationID(dir string) (string, error) {
 	if id, ok := readInstallationID(dir); ok {
 		return id, nil
+	}
+	if machineID := normalizeMachineID(readMachineID()); machineID != "" {
+		return uuidV5(installationIDNamespace, machineID), nil
 	}
 	return newUUID()
 }
@@ -68,6 +82,26 @@ func readInstallationID(dir string) (string, bool) {
 	}
 	id := strings.TrimSpace(string(data))
 	return id, installationIDPattern.MatchString(id)
+}
+
+func normalizeMachineID(raw string) string {
+	id := strings.ToLower(strings.TrimSpace(raw))
+	if id == "" || id == "uninitialized" || strings.Trim(id, "0-") == "" || strings.Trim(id, "f-") == "" {
+		return ""
+	}
+	return id
+}
+
+func uuidV5(namespace [16]byte, name string) string {
+	buf := make([]byte, 0, len(namespace)+len(name))
+	buf = append(buf, namespace[:]...)
+	buf = append(buf, name...)
+	sum := sha1.Sum(buf)
+	var b [16]byte
+	copy(b[:], sum[:])
+	b[6] = b[6]&0x0f | 0x50
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 func newUUID() (string, error) {
