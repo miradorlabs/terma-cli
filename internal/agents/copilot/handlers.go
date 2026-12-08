@@ -60,17 +60,22 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 
 func prompt(ctx context.Context, env hookrun.Env) error {
 	in, ok := readInput(env)
-	if !ok || in.Prompt == "" {
-		return nil
-	}
-	skills := contexttelemetry.ExtractPromptSkills(in.Prompt)
-	if len(skills) == 0 {
+	if !ok {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	promptSkills(ctx, env, in)
+	return showNotifications(ctx, env, in.SessionID)
+}
+
+func promptSkills(ctx context.Context, env hookrun.Env, in *hookInput) {
+	skills := contexttelemetry.ExtractPromptSkills(in.Prompt)
+	if len(skills) == 0 {
+		return
+	}
 	r, err := env.Repo(ctx)
 	if err != nil {
-		return nil
+		return
 	}
 	for _, skill := range skills {
 		attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
@@ -83,7 +88,6 @@ func prompt(ctx context.Context, env hookrun.Env) error {
 		})
 		env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
 	}
-	return nil
 }
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {

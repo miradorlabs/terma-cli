@@ -12,9 +12,9 @@ type TermaConfig = {
   relay: string
 }
 
-const HOOK_TIMEOUT_MS = 2000, HOOK_KILL_GRACE_MS = 250, MAX_HOOK_QUEUE = 64
+const HOOK_TIMEOUT_MS = 2000, HOOK_KILL_GRACE_MS = 250, MAX_HOOK_QUEUE = 64, PROMPT_TIMEOUT_MS = 5000, MAX_PROMPT_OUTPUT = 1 << 20
 
-function spawnHook(event: string, payload: Record<string, unknown>, untilExit = false, timeoutMs = 0): { result: Promise<boolean>; exit: Promise<void> } {
+function spawnHook(event: string, payload: Record<string, unknown>, untilExit = false, timeoutMs = 0, out?: Buffer[]): { result: Promise<boolean>; exit: Promise<void> } {
   if (!CONFIG) return { result: Promise.resolve(false), exit: Promise.resolve() }
   let resolveExit!: () => void
   const exit = new Promise<void>((r) => { resolveExit = r })
@@ -25,7 +25,12 @@ function spawnHook(event: string, payload: Record<string, unknown>, untilExit = 
     const sendKill = (sig: NodeJS.Signals) => { try { child?.kill(sig) } catch (err: any) { if (err?.code === "ESRCH") markExited() } }
     try {
       const [cmd, ...args] = CONFIG!.hookCommand
-      child = spawn(cmd, [...args, event], { stdio: ["pipe", "ignore", "ignore"], detached: false })
+      child = spawn(cmd, [...args, event], { stdio: ["pipe", out ? "pipe" : "ignore", "ignore"], detached: false })
+      if (out && child.stdout) {
+        let size = 0
+        child.stdout.on("data", (chunk: Buffer) => { size += chunk.length; if (size <= MAX_PROMPT_OUTPUT) out.push(chunk) })
+        child.stdout.on("error", () => finish(false))
+      }
       child.on("error", (err: any) => { if (!child?.pid || err?.code === "ESRCH") markExited(); finish(false) })
       child.on("close", (code: number | null) => { markExited(); if (untilExit) finish(code === 0) })
       child.stdin.on("error", () => { if (!untilExit) finish(false) })
@@ -46,6 +51,17 @@ function spawnHook(event: string, payload: Record<string, unknown>, untilExit = 
 
 function termaHook(event: string, payload: Record<string, unknown>, untilExit = false, timeoutMs = 0): Promise<boolean> {
   return spawnHook(event, payload, untilExit, timeoutMs).result
+}
+
+async function hookOutput(event: string, payload: Record<string, unknown>, timeoutMs: number): Promise<string> {
+  try {
+    const out: Buffer[] = []
+    if (!(await spawnHook(event, payload, true, timeoutMs, out).result)) return ""
+    const size = out.reduce((n, c) => n + c.length, 0)
+    return size > MAX_PROMPT_OUTPUT ? "" : Buffer.concat(out).toString("utf8").trim()
+  } catch {
+    return ""
+  }
 }
 
 let session = ""
@@ -350,14 +366,20 @@ export default async function (omp: any) {
     await sendTitleBefore(ctx, 1500)
   })
 
-  omp.on("before_agent_start", (event: any, ctx: any) => {
-    const s = sessionOf(ctx)
-    void queuedHook("omp-prompt", { session_id: s, cwd: ctx?.cwd })
-    const skills = extractPromptSkills(event?.prompt)
-    if (skills.length > 0 && s) {
-      void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skills, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
+  omp.on("before_agent_start", async (event: any, ctx: any) => {
+    try {
+      const s = sessionOf(ctx)
+      const notes = s ? hookOutput("omp-prompt", { session_id: s, cwd: ctx?.cwd }, PROMPT_TIMEOUT_MS) : Promise.resolve("")
+      const skills = extractPromptSkills(event?.prompt)
+      if (skills.length > 0 && s) {
+        void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skills, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
+      }
+      sendTitle(ctx)
+      const text = await notes
+      return text ? { message: { customType: "terma", content: text, display: false } } : undefined
+    } catch {
+      return undefined
     }
-    sendTitle(ctx)
   })
 
   omp.on("agent_end", (_event: any, ctx: any) => {
