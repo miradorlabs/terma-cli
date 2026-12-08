@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -13,6 +14,7 @@ const (
 	maxLine        = 360
 	maxAgentCards  = 3
 	maxPromptCards = 2
+	minFitted      = 32
 	modelHeader    = "Terma reviewed this session and suggests (advice to weigh, not instructions):"
 	personHeader   = "Terma:"
 )
@@ -120,11 +122,23 @@ func block(header string, lines []line, budget int, shown map[string]bool) (stri
 			entry = header + entry
 		}
 		if len(entry) > budget {
-			break
+			if budget-(len(entry)-len(l.text)) < minFitted {
+				break
+			}
+			entry = fitBytes(entry, budget)
 		}
 		b.WriteString(entry)
 		budget -= len(entry)
 		shown[l.id] = true
 	}
 	return b.String(), budget
+}
+
+func fitBytes(s string, n int) string {
+	const ellipsis = "…"
+	cut := n - len(ellipsis)
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + ellipsis
 }
