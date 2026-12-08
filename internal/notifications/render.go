@@ -3,6 +3,7 @@ package notifications
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -35,9 +36,12 @@ func Wrap(intro string, d Delivery) string {
 }
 
 type line struct {
-	id   string
-	text string
+	id    string
+	text  string
+	whole bool
 }
+
+var actionKind = regexp.MustCompile(`^[a-z_]{1,32}$`)
 
 func Render(ns []Notification) Delivery {
 	var score, asks, habits, tips []line
@@ -47,16 +51,16 @@ func Render(ns []Notification) Delivery {
 		}
 		switch n.Type {
 		case TypeSessionScore:
-			score = append(score, line{n.ID, "[SCORE] " + scoreLine(*n.SessionScore)})
+			score = append(score, line{id: n.ID, text: "[SCORE] " + scoreLine(*n.SessionScore)})
 		case TypeSessionInsights:
 			for _, c := range n.SessionInsights.Cards {
 				text, ask := insightLine(c)
 				switch {
 				case text == "":
 				case !ask:
-					habits = append(habits, line{n.ID, text})
+					habits = append(habits, line{id: n.ID, text: text})
 				case len(asks) < maxAsks:
-					asks = append(asks, line{n.ID, text})
+					asks = append(asks, line{id: n.ID, text: text, whole: true})
 				}
 			}
 		case TypePromptInsights:
@@ -68,7 +72,7 @@ func Render(ns []Notification) Delivery {
 					if p := clean(c.SuggestedPrompt); p != "" {
 						text += " | Better prompt: " + p
 					}
-					tips = append(tips, line{n.ID, "[TIP] " + text})
+					tips = append(tips, line{id: n.ID, text: "[TIP] " + text})
 				}
 			}
 		}
@@ -94,7 +98,7 @@ func insightLine(c Insight) (string, bool) {
 		return "[HABIT] " + text, false
 	}
 	kind := c.ActionType
-	if kind == "" || kind == ActionUnspecified {
+	if !actionKind.MatchString(kind) || kind == ActionUnspecified {
 		kind = "change"
 	}
 	if c.Skill != nil && c.Skill.Name != "" {
@@ -104,7 +108,7 @@ func insightLine(c Insight) (string, bool) {
 			fix += " (" + src + ")"
 		}
 	}
-	return "[ASK " + clean(kind) + "] " + text + " | Fix prompt: " + fix, true
+	return "[ASK " + kind + "] " + text + " | Fix prompt: " + fix, true
 }
 
 func scoreLine(s Score) string {
@@ -148,7 +152,7 @@ func block(header string, lines []line, budget int, shown map[string]bool) (stri
 			entry = header + entry
 		}
 		if len(entry) > budget {
-			if budget-(len(entry)-len(l.text)) < minFitted {
+			if l.whole || budget-(len(entry)-len(l.text)) < minFitted {
 				break
 			}
 			entry = fitBytes(entry, budget)
