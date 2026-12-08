@@ -105,7 +105,7 @@ type wrapReader struct {
 
 func (s *wrapReader) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	if err := s.stubHistorySource.ReadHistory(ctx, file, opts, emit); err != nil {
-		return fmt.Errorf("read %s: %v", file.SessionID, err)
+		return errors.New("read " + file.SessionID + ": " + err.Error())
 	}
 	return nil
 }
@@ -286,6 +286,9 @@ func TestCancelRacingTheLastServerFailureLeavesStrikesAlone(t *testing.T) {
 			_, err := Upload(ctx, r.opts)
 			if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("err = %v, want the caller's cancel", err)
+			}
+			if got := posts.Load(); got < 6 {
+				t.Fatalf("%d posts before the cancel, want the sixth failing post in flight", got)
 			}
 			assertStillAtTwoStrikes(t, r, 1)
 		})

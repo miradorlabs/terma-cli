@@ -357,7 +357,7 @@ func TestSetAsidePartlySentParentDoesNotHideItsChild(t *testing.T) {
 	for _, planFirst := range []bool{false, true} {
 		t.Run(fmt.Sprintf("planFirst=%v", planFirst), func(t *testing.T) {
 			t.Parallel()
-			r := newPoisonRig(t, 2, UploadWorkers, func(w http.ResponseWriter, body string) {
+			r := newPoisonRig(t, 3, UploadWorkers, func(w http.ResponseWriter, body string) {
 				if strings.Contains(body, "PROMPT_s-01_PART2") {
 					w.WriteHeader(http.StatusInternalServerError)
 					return
@@ -366,6 +366,9 @@ func TestSetAsidePartlySentParentDoesNotHideItsChild(t *testing.T) {
 			})
 			twoChunkSessions(t, r, nil)
 			r.src.files[1].ParentSessionID = "s-01"
+			r.src.files[2].ParentSessionID = "s-01"
+			later := r.src.files[2]
+			r.src.files = r.src.files[:2]
 			holdings := stubHoldings{heldByProject: map[string]HeldSet{}}
 			r.opts.Holdings = holdings
 			r.opts.PlanFirst = planFirst
@@ -373,12 +376,17 @@ func TestSetAsidePartlySentParentDoesNotHideItsChild(t *testing.T) {
 			held := NewHeldSet()
 			held.Add("claude", "s-01")
 			holdings.heldByProject["project-a"] = held
-			for range maxInProgressFailures + 1 {
+			for range maxInProgressFailures - 1 {
 				r.run()
 			}
 			st := r.state()
 			if _, failed := st.IsFailed(SessionKey("claude", "s-01")); !failed || !st.IsDone(SessionKey("claude", "s-02")) {
-				t.Fatalf("parent failed=%v child done=%v, want the parent set aside and its child uploaded", failed, st.IsDone(SessionKey("claude", "s-02")))
+				t.Fatalf("run 3: parent failed=%v child done=%v, want the parent set aside and its child uploaded", failed, st.IsDone(SessionKey("claude", "s-02")))
+			}
+			r.src.files = append(r.src.files, later)
+			r.run()
+			if st = r.state(); !st.IsDone(SessionKey("claude", "s-03")) {
+				t.Fatal("run 4: a child found after its parent was set aside was skipped as held")
 			}
 		})
 	}

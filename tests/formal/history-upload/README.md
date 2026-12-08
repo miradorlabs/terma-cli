@@ -13,7 +13,7 @@ Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2` (transport line referenc
 
 ### `HistoryUploadTransport.tla`
 
-Safety invariants are checked at **post admission** (`transport.go:260`, the final `p.gate.snapshot()` check before `t.postOnce` / `client.Do` at line 423), plus top-of-loop preflight entry (`transport.go:229-235`). Go releases `p.gate.mu` at line 259 before starting the HTTP request, so a peer's 429 hold arriving after admission overlaps the already-admitted request on the wire, just like an already in-flight POST.
+Safety invariants are checked at **post admission** (`transport.go:260`, the final `p.gate.snapshot()` check before `t.postOnce` / `client.Do` at line 423), plus top-of-loop preflight entry (`transport.go:229-235`). Go releases `p.gate.mu` at line 260 before starting the HTTP request, so a peer's 429 hold arriving after admission overlaps the already-admitted request on the wire, just like an already in-flight POST.
 
 | Property | Plain meaning | Harm if broken |
 |---|---|---|
