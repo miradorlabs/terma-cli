@@ -311,7 +311,7 @@ func (Agent) StatHistorySession(ctx context.Context, file agents.HistoryFile, co
 	return snap, nil
 }
 
-func readNormalizedSession(ctx context.Context, tx *sql.Tx, id string) (*ocSession, error) {
+func readNormalizedSession(ctx context.Context, tx *sql.Tx, id string, scanOnly bool) (*ocSession, error) {
 	schema, err := detectSchema(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -322,9 +322,9 @@ func readNormalizedSession(ctx context.Context, tx *sql.Tx, id string) (*ocSessi
 	}
 	switch st.mode {
 	case "v1":
-		return readV1SessionTx(ctx, tx, id, nil)
+		return readV1SessionTx(ctx, tx, id, nil, scanOnly)
 	case "v2":
-		return readV2SessionTx(ctx, tx, schema, id, nil)
+		return readV2SessionTx(ctx, tx, schema, id, nil, scanOnly)
 	}
 	known, newest := map[string]bool{}, int64(0)
 	if err := eachRow(ctx, tx, `SELECT id, time_created FROM message WHERE session_id = ?`, id, func(rowID string, created int64) {
@@ -338,11 +338,11 @@ func readNormalizedSession(ctx context.Context, tx *sql.Tx, id string) (*ocSessi
 	}); err != nil {
 		return nil, err
 	}
-	legacy, err := readV1SessionTx(ctx, tx, id, survivors)
+	legacy, err := readV1SessionTx(ctx, tx, id, survivors, scanOnly)
 	if err != nil {
 		return nil, err
 	}
-	resumed, err := readV2SessionTx(ctx, tx, schema, id, func(m msgRow) bool { return known[m.id] || m.created <= newest })
+	resumed, err := readV2SessionTx(ctx, tx, schema, id, func(m msgRow) bool { return known[m.id] || m.created <= newest }, scanOnly)
 	if err != nil {
 		return nil, err
 	}

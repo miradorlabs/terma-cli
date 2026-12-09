@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"math"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 )
 
 type toolMeta struct {
@@ -30,11 +32,7 @@ type contentItem struct {
 	Text string `json:"text"`
 }
 
-func joinTexts(raw json.RawMessage, sep string, skipEmpty bool) string {
-	var items []contentItem
-	if len(raw) == 0 || json.Unmarshal(raw, &items) != nil {
-		return ""
-	}
+func joinItems(items []contentItem, sep string, skipEmpty bool) string {
 	var texts []string
 	for _, it := range items {
 		if it.Type == "text" && (!skipEmpty || it.Text != "") {
@@ -44,19 +42,32 @@ func joinTexts(raw json.RawMessage, sep string, skipEmpty bool) string {
 	return strings.Join(texts, sep)
 }
 
+func joinTexts(raw json.RawMessage, sep string, skipEmpty bool) string {
+	var items []contentItem
+	if len(raw) == 0 || json.Unmarshal(raw, &items) != nil {
+		return ""
+	}
+	return joinItems(items, sep, skipEmpty)
+}
+
 func blockedByRule(msg string) bool {
 	return msg == "" || strings.HasPrefix(msg, blockedRefusal) || strings.HasPrefix(msg, ruleRefusal)
 }
 
 func toolOutcome(st toolState) (status, denial, output string) {
 	if st.Status == "completed" {
-		var items []contentItem
-		if json.Unmarshal(st.Content, &items) == nil && len(items) > 0 {
-			return "completed", "", joinTexts(st.Content, "\n", false)
+		if len(st.Content) > 0 {
+			var items []contentItem
+			if json.Unmarshal(st.Content, &items) == nil && len(items) > 0 {
+				return "completed", "", joinItems(items, "\n", false)
+			}
 		}
-		var s string
-		_ = json.Unmarshal(st.Output, &s)
-		return "completed", "", s
+		if len(st.Output) > 0 {
+			var s string
+			_ = json.Unmarshal(st.Output, &s)
+			return "completed", "", s
+		}
+		return "completed", "", ""
 	}
 	var text string
 	if json.Unmarshal(st.Error, &text) == nil {
@@ -82,15 +93,19 @@ func toolOutcome(st toolState) (status, denial, output string) {
 	return "error", "", obj.Message
 }
 
+func toolFilesFromMetadata(name string) bool {
+	return name == "apply_patch" || name == "patch"
+}
+
 func toolRawFiles(name string, input json.RawMessage, meta toolMeta) []string {
 	var raw []string
-	switch name {
-	case "read", "write", "edit":
+	switch {
+	case name == "read" || name == "write" || name == "edit":
 		var in toolInput
 		if json.Unmarshal(input, &in) == nil {
 			raw = append(raw, cmp.Or(in.Path, in.FilePath))
 		}
-	case "apply_patch", "patch":
+	case toolFilesFromMetadata(name):
 		for _, f := range meta.Files {
 			raw = append(raw, f.File, f.FilePath, f.MovePath)
 			if m := patchIndex.FindStringSubmatch(f.Patch); m != nil {
@@ -101,26 +116,45 @@ func toolRawFiles(name string, input json.RawMessage, meta toolMeta) []string {
 	return uniqueRaw(raw)
 }
 
-func buildTool(st toolState, msgID, callID, name, turn, cwd string) *ocTool {
-	status, denial, output := toolOutcome(st)
+func buildTool(st toolState, msgID, callID, name, turn, cwd string, scanOnly bool) *ocTool {
+	var status, denial, output string
+	if scanOnly {
+		if st.Status == "completed" {
+			status = "completed"
+		} else {
+			status = "error"
+		}
+	} else {
+		status, denial, output = toolOutcome(st)
+	}
+	needSkill := status == "completed" && contexttelemetry.MayCarryToolSkill(name)
+	needFiles := status == "completed" && editTool(name)
 	var meta toolMeta
-	_ = json.Unmarshal(st.Metadata, &meta)
+	if len(st.Metadata) > 0 && (!scanOnly || (needFiles && toolFilesFromMetadata(name))) {
+		_ = json.Unmarshal(st.Metadata, &meta)
+	}
 	t := &ocTool{
 		msgID: msgID, callID: callID, name: name, turn: turn,
 		status: status, denial: denial, title: st.Title, output: output,
 	}
-	if len(st.Input) > 0 && string(st.Input) != "null" {
+	if (!scanOnly || needSkill) && len(st.Input) > 0 && string(st.Input) != "null" {
 		t.input = st.Input
 	}
-	if meta.Exit != nil && *meta.Exit == math.Trunc(*meta.Exit) && math.Abs(*meta.Exit) < 1<<53 {
-		v := int64(*meta.Exit)
-		t.exit = &v
+	if !scanOnly {
+		if meta.Exit != nil && *meta.Exit == math.Trunc(*meta.Exit) && math.Abs(*meta.Exit) < 1<<53 {
+			v := int64(*meta.Exit)
+			t.exit = &v
+		}
+		if name == "task" || name == "subagent" {
+			t.subagent = meta.SessionID
+		}
 	}
-	if name == "task" || name == "subagent" {
-		t.subagent = meta.SessionID
+	if !scanOnly || needFiles || needSkill {
+		t.rawFiles = toolRawFiles(name, st.Input, meta)
 	}
-	t.rawFiles = toolRawFiles(name, st.Input, meta)
-	t.files = toolFiles(cwd, t.rawFiles)
+	if !scanOnly || (needSkill && contexttelemetry.IsFileReadTool(name)) {
+		t.files = toolFiles(cwd, t.rawFiles)
+	}
 	return t
 }
 
@@ -130,4 +164,20 @@ func editTool(name string) bool {
 		return true
 	}
 	return false
+}
+
+type lenientToolState struct {
+	v *toolState
+}
+
+func (s *lenientToolState) UnmarshalJSON(b []byte) error {
+	s.v = nil
+	if len(b) == 0 || b[0] != '{' {
+		return nil
+	}
+	var st toolState
+	if json.Unmarshal(b, &st) == nil {
+		s.v = &st
+	}
+	return nil
 }

@@ -31,6 +31,19 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 		return nil
 	}
 	p.pending = nil
+	if p.scanOnly {
+		if c.hasUsage || c.isAPIError {
+			if err := p.appendToSegment(c.cwd, c.branch, nil); err != nil {
+				return err
+			}
+		}
+		if !c.isAPIError && c.hasText {
+			if err := p.appendToSegment(c.cwd, c.branch, nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	if c.requestRef != "" {
 		delete(p.apiReqs, c.requestRef)
 	}
@@ -74,25 +87,31 @@ func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.Log
 	p.segStarted = true
 	p.segCwd = cwd
 	p.segBranch = cmp.Or(p.segBranch, branch)
-	p.segRecords = append(p.segRecords, lr)
-	if len(p.segRecords) >= claudeMaxSegRecords {
+	if !p.scanOnly {
+		p.segRecords = append(p.segRecords, lr)
+	}
+	p.segCount++
+	if p.segCount >= claudeMaxSegRecords {
 		return p.flushSegment()
 	}
 	return nil
 }
 
 func (p *claudeHistoryParser) flushSegment() error {
-	if len(p.segRecords) == 0 && len(p.suppRecords) == 0 {
+	if p.segCount == 0 && p.suppCount == 0 {
 		p.segStarted = false
 		p.segBranch = ""
 		return nil
 	}
 	recs := p.segRecords
 	supp := p.suppRecords
+	count := p.segCount + p.suppCount
 	cwd := p.segCwd
 	branch := p.segBranch
 	p.segRecords = nil
 	p.suppRecords = nil
+	p.segCount = 0
+	p.suppCount = 0
 	p.segStarted = false
 	p.segBranch = ""
 	var logs *logspb.LogsData
@@ -121,7 +140,7 @@ func (p *claudeHistoryParser) flushSegment() error {
 		FallbackBranch:   branch,
 		NativeLogs:       logs,
 		SupplementalLogs: contexttelemetry.WrapSupplementalLogs(supp),
-		RecordCount:      len(recs) + len(supp),
+		RecordCount:      count,
 	})
 }
 
@@ -277,8 +296,8 @@ func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID,
 			intKV("tool_input_size_bytes", int64(len(tool.InputJSON))),
 		)
 	}
-	if n := len(bytes.TrimSpace(blk.Content)); n > 0 {
-		attrs = append(attrs, intKV("tool_result_size_bytes", int64(n)))
+	if blk.Content > 0 {
+		attrs = append(attrs, intKV("tool_result_size_bytes", int64(blk.Content)))
 	}
 	if !tool.At.IsZero() && !ts.IsZero() && !ts.Before(tool.At) {
 		attrs = append(attrs, intKV("duration_ms", ts.Sub(tool.At).Milliseconds()))

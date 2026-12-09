@@ -179,8 +179,9 @@ func peekClaudeSessionID(path string) string {
 	return ""
 }
 
-func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, _ agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newClaudeHistoryParser(file.SessionID, emit)
+	p.scanOnly = opts.ScanOnly
 	if err := p.readFile(ctx, file.Path, ""); err != nil {
 		return err
 	}
@@ -189,14 +190,18 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, _ agents.
 			return err
 		}
 		agentID := claudeSubagentIDFromPath(subPath)
-		p.loadSubagentMeta(subPath, agentID)
+		if !opts.ScanOnly {
+			p.loadSubagentMeta(subPath, agentID)
+		}
 		if err := p.readFile(ctx, subPath, agentID); err != nil {
 			return err
 		}
 		if err := p.flushPendingCall(); err != nil {
 			return err
 		}
-		p.bytes.Delete(agentID)
+		if !opts.ScanOnly {
+			p.bytes.Delete(agentID)
+		}
 	}
 	return p.finish()
 }
@@ -222,11 +227,12 @@ func readJSONLLines(ctx context.Context, path string, handle func(line []byte) e
 		return nil
 	}
 	br := bufio.NewReaderSize(f, 64<<10)
+	var scratch []byte
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, rerr := br.ReadBytes('\n')
+		line, rerr := readLineSlice(br, &scratch)
 		if len(line) > 0 {
 			if err := handle(line); err != nil {
 				return err
@@ -239,4 +245,22 @@ func readJSONLLines(ctx context.Context, path string, handle func(line []byte) e
 			return rerr
 		}
 	}
+}
+
+func readLineSlice(br *bufio.Reader, scratch *[]byte) ([]byte, error) {
+	frag, err := br.ReadSlice('\n')
+	if !errors.Is(err, bufio.ErrBufferFull) {
+		return frag, err
+	}
+	buf := append((*scratch)[:0], frag...)
+	for errors.Is(err, bufio.ErrBufferFull) {
+		frag, err = br.ReadSlice('\n')
+		buf = append(buf, frag...)
+	}
+	if cap(buf) <= 1<<20 {
+		*scratch = buf
+	} else {
+		*scratch = nil
+	}
+	return buf, err
 }

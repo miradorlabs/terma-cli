@@ -44,7 +44,6 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 
 	if seg.NativeLogs != nil {
 		native := proto.CloneOf(seg.NativeLogs)
-		ensureHistorical(native)
 		if filter != nil {
 			filter.FilterLogs(native, prompts, toolContent)
 		}
@@ -61,7 +60,6 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 
 	if seg.NativeTraces != nil {
 		native := proto.CloneOf(seg.NativeTraces)
-		ensureHistoricalTraces(native)
 		if filter != nil {
 			filter.FilterTraces(native, prompts, toolContent)
 		}
@@ -76,7 +74,6 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 	if seg.SupplementalLogs != nil {
 		supp := proto.CloneOf(seg.SupplementalLogs)
 		filterSupplementalLogs(supp, prompts, toolContent)
-		ensureHistorical(supp)
 		stampSupplemental(supp, stamp)
 		ensureHistorical(supp)
 		if n := countLogs(supp); n > 0 {

@@ -101,21 +101,21 @@ func (m *v1Message) failure() *ocError {
 }
 
 type v1Part struct {
-	Type              string          `json:"type"`
-	Text              string          `json:"text"`
-	Synthetic         bool            `json:"synthetic"`
-	Auto              bool            `json:"auto"`
-	CallID            string          `json:"callID"`
-	Tool              string          `json:"tool"`
-	State             json.RawMessage `json:"state"`
-	PreTokens         *float64        `json:"preTokens"`
-	PreTokensSnake    *float64        `json:"pre_tokens"`
-	TokensBefore      *float64        `json:"tokensBefore"`
-	TokensBeforeSnake *float64        `json:"tokens_before"`
-	PostTokens        *float64        `json:"postTokens"`
-	PostTokensSnake   *float64        `json:"post_tokens"`
-	TokensAfter       *float64        `json:"tokensAfter"`
-	TokensAfterSnake  *float64        `json:"tokens_after"`
+	Type              string           `json:"type"`
+	Text              string           `json:"text"`
+	Synthetic         bool             `json:"synthetic"`
+	Auto              bool             `json:"auto"`
+	CallID            string           `json:"callID"`
+	Tool              string           `json:"tool"`
+	State             lenientToolState `json:"state"`
+	PreTokens         *float64         `json:"preTokens"`
+	PreTokensSnake    *float64         `json:"pre_tokens"`
+	TokensBefore      *float64         `json:"tokensBefore"`
+	TokensBeforeSnake *float64         `json:"tokens_before"`
+	PostTokens        *float64         `json:"postTokens"`
+	PostTokensSnake   *float64         `json:"post_tokens"`
+	TokensAfter       *float64         `json:"tokensAfter"`
+	TokensAfterSnake  *float64         `json:"tokens_after"`
 }
 
 type v1CompactionInfo struct {
@@ -235,7 +235,7 @@ func legacyMsgsOf(decoded []v1Decoded) []legacyMsg {
 	return out
 }
 
-func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[string]bool) (*ocSession, error) {
+func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[string]bool, scanOnly bool) (*ocSession, error) {
 	s, msgs, parts, err := loadV1(ctx, tx, id)
 	if err != nil {
 		return nil, err
@@ -293,13 +293,32 @@ func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[s
 				turn = cmp.Or(lastPrompt, turn)
 			}
 			ci := compactions[d.msg.ParentID]
-			if c := v1Call(s, d, parts[d.row.id], turn, ci); c != nil {
+			stepped := false
+			var texts []string
+			var tools []*ocTool
+			for _, p := range parts[d.row.id] {
+				var vp v1Part
+				if json.Unmarshal(p.data, &vp) != nil {
+					continue
+				}
+				switch vp.Type {
+				case "step-start", "step-finish":
+					stepped = true
+				case "text":
+					if !scanOnly && vp.Text != "" {
+						texts = append(texts, vp.Text)
+					}
+				case "tool":
+					if t := v1ToolDecoded(s, d, p, &vp, turn, cwd, scanOnly); t != nil {
+						tools = append(tools, t)
+					}
+				}
+			}
+			if c := v1Call(s, d, stepped, texts, turn, ci); c != nil {
 				out.events = append(out.events, ocEvent{kind: evCall, cwd: cwd, call: c})
 			}
-			for _, p := range parts[d.row.id] {
-				if t := v1Tool(s, d, p, turn, cwd); t != nil {
-					out.events = append(out.events, ocEvent{kind: evTool, cwd: cwd, tool: t})
-				}
+			for _, t := range tools {
+				out.events = append(out.events, ocEvent{kind: evTool, cwd: cwd, tool: t})
 			}
 		}
 	}
@@ -336,28 +355,12 @@ func v1Prompt(s sessionRow, d *v1Decoded, parts []partRow) (*ocPrompt, bool) {
 	return pr, true
 }
 
-func v1Call(s sessionRow, d *v1Decoded, parts []partRow, turn string, ci v1CompactionInfo) *ocCall {
+func v1Call(s sessionRow, d *v1Decoded, stepped bool, texts []string, turn string, ci v1CompactionInfo) *ocCall {
 	m := &d.msg
 	completed := m.Time.get(func(t *msTime) *float64 { return t.Completed })
 	failure := m.failure()
 	if completed <= 0 && failure == nil {
 		return nil
-	}
-	stepped := false
-	var texts []string
-	for _, p := range parts {
-		var vp v1Part
-		if json.Unmarshal(p.data, &vp) != nil {
-			continue
-		}
-		switch vp.Type {
-		case "step-start", "step-finish":
-			stepped = true
-		case "text":
-			if vp.Text != "" {
-				texts = append(texts, vp.Text)
-			}
-		}
 	}
 	if failure == nil && !stepped && !usageAny(m.Tokens, m.Cost) {
 		return nil
@@ -391,15 +394,11 @@ type toolState struct {
 	Time     *msTime         `json:"time"`
 }
 
-func v1Tool(s sessionRow, d *v1Decoded, p partRow, turn, cwd string) *ocTool {
-	var vp v1Part
-	if json.Unmarshal(p.data, &vp) != nil || vp.Type != "tool" {
+func v1ToolDecoded(s sessionRow, d *v1Decoded, p partRow, vp *v1Part, turn, cwd string, scanOnly bool) *ocTool {
+	if vp.Type != "tool" || vp.State.v == nil {
 		return nil
 	}
-	var st toolState
-	if json.Unmarshal(vp.State, &st) != nil {
-		return nil
-	}
+	st := *vp.State.v
 	callID := cmp.Or(vp.CallID, p.id)
 	if callID == "" || st.Status != "completed" && st.Status != "error" {
 		return nil
@@ -408,7 +407,7 @@ func v1Tool(s sessionRow, d *v1Decoded, p partRow, turn, cwd string) *ocTool {
 	if end > 0 && end < s.created {
 		return nil
 	}
-	t := buildTool(st, d.row.id, callID, vp.Tool, turn, cwd)
+	t := buildTool(st, d.row.id, callID, vp.Tool, turn, cwd, scanOnly)
 	t.startMs = cmp.Or(st.Time.get(func(t *msTime) *float64 { return t.Start }), st.Time.get(func(t *msTime) *float64 { return t.Created }), p.created, d.row.created, s.created, 1)
 	t.endMs = max(t.startMs, cmp.Or(end, st.Time.get(func(t *msTime) *float64 { return t.Completed }), p.updated, d.row.updated, t.startMs))
 	return t

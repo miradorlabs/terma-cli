@@ -98,3 +98,40 @@ func TestDiscoveryStopsAndCancelsWithoutLeaks(t *testing.T) {
 		t.Fatalf("goroutines %d after stop, want back to %d", n, baseline)
 	}
 }
+
+type scanOptsRecordingSource struct {
+	*stubHistorySource
+	gotOpts []agents.HistoryReadOptions
+}
+
+func (s *scanOptsRecordingSource) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+	s.gotOpts = append(s.gotOpts, opts)
+	return s.stubHistorySource.ReadHistory(ctx, file, opts, emit)
+}
+
+func TestScanHistoryFilePassesScanOnlyOption(t *testing.T) {
+	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+	base := &stubHistorySource{
+		source: "claude",
+		files: []agents.HistoryFile{{
+			SourceSystem: "claude",
+			SessionID:    "s-scan-1",
+			ModTime:      now.Add(-2 * time.Hour),
+		}},
+		segments: map[string][]agents.HistorySegment{
+			"s-scan-1": {{SourceSystem: "claude", SessionID: "s-scan-1", Cwd: repo, RecordCount: 5}},
+		},
+	}
+	src := &scanOptsRecordingSource{stubHistorySource: base}
+	resolver := newCwdResolver(singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), "", false, "", "", now)
+	scans := scanHistoryFiles(context.Background(), src, src.files, map[string]bool{}, resolver, func(bool) bool { return true })
+	defer scans.stop()
+	res := scans.get(0)
+	if res.err != nil || res.skip != "" || len(res.segs) != 1 || res.segs[0].records != 5 {
+		t.Fatalf("unexpected scan result: %+v", res)
+	}
+	if len(src.gotOpts) != 1 || !src.gotOpts[0].ScanOnly || src.gotOpts[0].IncludeSupplemental {
+		t.Fatalf("ReadHistory opts = %+v, want single call with ScanOnly=true IncludeSupplemental=false", src.gotOpts)
+	}
+}
