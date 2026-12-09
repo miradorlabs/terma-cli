@@ -114,12 +114,38 @@ func (c *Client) currentGen() uint64 {
 func (c *Client) refreshIfNeeded(ctx context.Context) error {
 	c.mu.Lock()
 	needs := c.apiKey == "" && c.credential != nil && c.credential.Expired() && c.credential.RefreshToken != ""
+	pending := c.profile != "" && len(c.unsaved) > 0
 	gen := c.tokenGen
 	c.mu.Unlock()
 	if !needs {
+		if pending {
+			c.saveUnsaved(ctx)
+		}
 		return nil
 	}
 	return c.refreshIfCurrent(ctx, gen, func(_, current *auth.Credential) bool { return current.Expired() })
+}
+
+func (c *Client) saveUnsaved(ctx context.Context) {
+	unlock, err := c.lockRefresh(ctx)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	c.mu.Lock()
+	held := c.credential
+	c.mu.Unlock()
+	_ = auth.Locked(ctx, c.dir, func(tx *auth.Tx) error {
+		stored, err := tx.Load(c.profile)
+		switch {
+		case errors.Is(err, auth.ErrNotLoggedIn) || err == nil && (stored.SessionID != held.SessionID || !c.spent(stored.RefreshToken)):
+			c.dropUnsaved()
+			return nil
+		case err != nil:
+			return err
+		}
+		return c.save(tx, held, "")
+	})
 }
 
 func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeemFunc) error {
@@ -234,20 +260,26 @@ func (c *Client) endSignIn(tx *auth.Tx, current *auth.Credential) error {
 
 func (c *Client) save(tx *auth.Tx, cred *auth.Credential, spent string) error {
 	err := updateCredential(tx, c.profile, cred)
-	var saved []func()
-	c.mu.Lock()
-	switch {
-	case err == nil:
-		c.unsaved = nil
-		saved, c.holds = c.holds, nil
-	case spent != "":
-		c.unsaved = append(c.unsaved, spent)
+	if err == nil {
+		c.dropUnsaved()
+		return nil
 	}
-	c.mu.Unlock()
-	for _, release := range saved {
-		release()
+	if spent != "" {
+		c.mu.Lock()
+		c.unsaved = append(c.unsaved, spent)
+		c.mu.Unlock()
 	}
 	return err
+}
+
+func (c *Client) dropUnsaved() {
+	c.mu.Lock()
+	holds := c.holds
+	c.unsaved, c.holds = nil, nil
+	c.mu.Unlock()
+	for _, release := range holds {
+		release()
+	}
 }
 
 func (c *Client) holdRotation(tx *auth.Tx, refreshToken string) (done func(), err error) {

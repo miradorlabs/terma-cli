@@ -58,14 +58,16 @@ func (s *rotatingServer) sent() []string {
 	return append([]string(nil), s.presented...)
 }
 
-func failOneSave(t *testing.T) {
+func failSaves(t *testing.T, n int) {
 	t.Helper()
 	update := updateCredential
-	var once sync.Once
+	var mu sync.Mutex
 	updateCredential = func(tx *auth.Tx, profile string, cred *auth.Credential) error {
-		failed := false
-		once.Do(func() { failed = true })
-		if failed {
+		mu.Lock()
+		failing := n > 0
+		n--
+		mu.Unlock()
+		if failing {
 			return errors.New("disk full")
 		}
 		return update(tx, profile, cred)
@@ -73,7 +75,7 @@ func failOneSave(t *testing.T) {
 	t.Cleanup(func() { updateCredential = update })
 }
 
-func unsavedRotation(t *testing.T) (a, b *Client, srv *rotatingServer) {
+func unsavedRotation(t *testing.T, failures int) (a, b *Client, srv *rotatingServer) {
 	t.Helper()
 	srv = &rotatingServer{}
 	ts := httptest.NewServer(http.HandlerFunc(srv.serve))
@@ -81,7 +83,7 @@ func unsavedRotation(t *testing.T) (a, b *Client, srv *rotatingServer) {
 	a = newTestClient(t, ts.URL, &auth.Credential{AccessToken: "access-0", RefreshToken: "refresh-0",
 		ExpiresAt: time.Now().Add(-time.Hour), UserID: "user-1"}, "")
 	b = newTestClientInDir(t, a.dir, ts.URL)
-	failOneSave(t)
+	failSaves(t, failures)
 	if err := a.Refresh(context.Background()); err == nil {
 		t.Fatal("the rotation was stored by a store that fails")
 	}
@@ -92,7 +94,7 @@ func unsavedRotation(t *testing.T) (a, b *Client, srv *rotatingServer) {
 }
 
 func TestAPeerNeverEndsASignInAnotherLiveProcessRenewedButCouldNotSave(t *testing.T) {
-	a, b, srv := unsavedRotation(t)
+	a, b, srv := unsavedRotation(t, 1)
 
 	errB := b.Refresh(context.Background())
 	if !errors.Is(errB, auth.ErrRotationHeld) || errors.Is(errB, auth.ErrNotLoggedIn) {
@@ -106,20 +108,45 @@ func TestAPeerNeverEndsASignInAnotherLiveProcessRenewedButCouldNotSave(t *testin
 		t.Fatalf("presented %v, want only the renewing process's refresh-0", sent)
 	}
 
-	if err := a.RefreshRefused(context.Background(), TokenSHA256("access-1")); err != nil {
-		t.Fatalf("the renewing process's next refresh = %v, want its pair saved and renewed", err)
+	if err := a.Refresh(context.Background()); err != nil {
+		t.Fatalf("the renewing process's next call = %v, want its pair saved", err)
 	}
-	if got := storedPair(t, a); got.RefreshToken != "refresh-2" {
-		t.Fatalf("stored %q, want the renewing process's refresh-2", got.RefreshToken)
+	if got := storedPair(t, a); got.RefreshToken != "refresh-1" || !got.RefreshInDoubtSince.IsZero() {
+		t.Fatalf("stored %+v, want the renewing process's refresh-1 with no doubt", got)
 	}
 	if err := b.Refresh(context.Background()); err != nil {
 		t.Fatalf("the peer's later refresh = %v, want the saved pair adopted", err)
 	}
-	if got := b.Credential().RefreshToken; got != "refresh-2" {
-		t.Fatalf("the peer holds %q, want refresh-2", got)
+	if got := b.Credential().RefreshToken; got != "refresh-1" {
+		t.Fatalf("the peer holds %q, want refresh-1", got)
 	}
-	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0", "refresh-1"}) {
-		t.Fatalf("presented %v, want each token once", sent)
+	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0"}) {
+		t.Fatalf("presented %v, want only the first refresh", sent)
+	}
+	if held, _ := filepath.Glob(filepath.Join(a.dir, "refresh-*.lock")); len(held) != 0 {
+		t.Fatalf("left %v behind", held)
+	}
+}
+
+func TestARenewingProcessKeepsWorkingWhileTheStoreStillFails(t *testing.T) {
+	a, b, srv := unsavedRotation(t, 2)
+	if err := a.Refresh(context.Background()); err != nil {
+		t.Fatalf("the renewing process's next call = %v, want it to go on with its live pair", err)
+	}
+	if got := a.Credential().RefreshToken; got != "refresh-1" {
+		t.Fatalf("the renewing process holds %q, want refresh-1", got)
+	}
+	if err := b.Refresh(context.Background()); !errors.Is(err, auth.ErrRotationHeld) {
+		t.Fatalf("the peer's refresh = %v, want it held while the pair is still unsaved", err)
+	}
+	if err := a.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Refresh(context.Background()); err != nil || b.Credential().RefreshToken != "refresh-1" {
+		t.Fatalf("the peer's refresh = %v holding %q, want refresh-1 adopted once the store works", err, b.Credential().RefreshToken)
+	}
+	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0"}) {
+		t.Fatalf("presented %v, want only the first refresh", sent)
 	}
 }
 
@@ -134,7 +161,7 @@ func exitProcess(c *Client) {
 }
 
 func TestASignInRenewedOnlyByAProcessThatExitedEndsOnASecondSupersededAnswer(t *testing.T) {
-	a, b, srv := unsavedRotation(t)
+	a, b, srv := unsavedRotation(t, 1)
 	exitProcess(a)
 
 	if err := b.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
@@ -152,7 +179,7 @@ func TestASignInRenewedOnlyByAProcessThatExitedEndsOnASecondSupersededAnswer(t *
 }
 
 func TestAWorkerSharingTheRenewingClientSavesItsPair(t *testing.T) {
-	a, b, srv := unsavedRotation(t)
+	a, b, srv := unsavedRotation(t, 1)
 	always := func(_, _ *auth.Credential) bool { return true }
 	if err := a.refresh(context.Background(), always); err != nil {
 		t.Fatalf("a second refresh in the renewing process = %v, want its pair saved and renewed", err)
@@ -168,5 +195,22 @@ func TestAWorkerSharingTheRenewingClientSavesItsPair(t *testing.T) {
 	}
 	if held, _ := filepath.Glob(filepath.Join(a.dir, "refresh-*.lock")); len(held) != 0 {
 		t.Fatalf("left %v behind", held)
+	}
+}
+
+func TestARenewingProcessLetsGoOnceTheMachineSignsInAgain(t *testing.T) {
+	a, _, _ := unsavedRotation(t, 1)
+	if _, err := auth.SaveCredential(a.dir, config.DefaultProfile, &auth.Credential{AccessToken: "access-new", RefreshToken: "refresh-new",
+		ExpiresAt: time.Now().Add(time.Hour), SessionID: "session-new", AuthURL: a.authURL, UserID: "user-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if held, _ := filepath.Glob(filepath.Join(a.dir, "refresh-*.lock")); len(held) != 0 {
+		t.Fatalf("kept %v after the machine signed in again", held)
+	}
+	if a.spent("refresh-0") {
+		t.Fatal("refresh-0 is still waiting for a save")
 	}
 }
