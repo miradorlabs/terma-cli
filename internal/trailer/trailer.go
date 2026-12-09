@@ -39,7 +39,7 @@ func Format(t Trailer) []string {
 
 func oneLine(v string) string {
 	if !strings.ContainsAny(v, "\r\n") {
-		return v
+		return strings.TrimSpace(v)
 	}
 	return strings.TrimSpace(strings.NewReplacer("\r", "", "\n", "").Replace(v))
 }
@@ -70,7 +70,11 @@ func Stamp(message string, sessions []Trailer, commentChar string) (string, bool
 	}
 	var lines []string
 	for _, s := range sessions {
-		if s.SessionID == "" || s.SessionID != oneLine(s.SessionID) || present[s.key()] {
+		if strings.ContainsAny(s.SessionID, "\r\n") {
+			continue
+		}
+		s = Trailer{SessionID: oneLine(s.SessionID), Tool: oneLine(s.Tool)}
+		if s.SessionID == "" || present[s.key()] {
 			continue
 		}
 		present[s.key()] = true
