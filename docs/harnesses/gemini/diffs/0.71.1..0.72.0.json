@@ -3,7 +3,7 @@
   "harness": "gemini",
   "from": "0.71.1",
   "to": "0.72.0",
-  "generated_at": "2026-12-08T04:23:39.823851615Z",
+  "generated_at": "2026-12-09T05:25:43.22424307Z",
   "source": {
     "compare": "https://github.com/google-gemini/gemini-cli/compare/v0.71.1...v0.72.0"
   },
@@ -12,224 +12,20 @@
     "text": "## What's Changed\n* Changelog for v0.70.0 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30380\n* fix(core): handle nested .gitignore negations under dir/** patterns by @urielefrenvirtusa in https://github.com/google-gemini/gemini-cli/pull/30370\n* fix(cli): expand Windows home-relative paths using tilde and backslash by @urielefrenvirtusa in https://github.com/google-gemini/gemini-cli/pull/30376\n* fix(cli): resume most recently active session instead of most recently started by @urielefrenvirtusa in https://github.com/google-gemini/gemini-cli/pull/30389\n* fix(a2a-server): enforce bearer token authentication and request input validation by @diegogodinezr in https://github.com/google-gemini/gemini-cli/pull/30420\n* fix(patch): cherry-pick 14459de to release/v0.72.0-preview.0-pr-30390 to patch version v0.72.0-preview.0 and create version 0.72.0-preview.1 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30565\n\n\n**Full Changelog**: https://github.com/google-gemini/gemini-cli/compare/v0.71.1...v0.72.0"
   },
   "summary": {
-    "changes": 9,
+    "changes": 2,
     "categories": {
       "binary": 1,
-      "network": 7,
       "storage": 1
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 2,
-      "notable": 7
+      "notable": 0
     },
-    "undocumented": 8
+    "undocumented": 1
   },
   "changes": [
-    {
-      "id": "network.telemetry.POST play.googleapis.com/log.events.api_request",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST play.googleapis.com/log",
-        "events",
-        "api_request"
-      ],
-      "title": "Vendor telemetry event no longer sent: api_request",
-      "impact": "notable",
-      "before": {
-        "count": 2,
-        "fields": [
-          "application",
-          "client_install_id",
-          "console_type",
-          "event_metadata",
-          "event_name"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "network.telemetry.POST play.googleapis.com/log.events.api_response",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST play.googleapis.com/log",
-        "events",
-        "api_response"
-      ],
-      "title": "Vendor telemetry event no longer sent: api_response",
-      "impact": "notable",
-      "before": {
-        "count": 2,
-        "fields": [
-          "application",
-          "client_install_id",
-          "console_type",
-          "event_metadata",
-          "event_name"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "network.telemetry.POST play.googleapis.com/log.events.hook_call",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST play.googleapis.com/log",
-        "events",
-        "hook_call"
-      ],
-      "title": "Vendor telemetry event no longer sent: hook_call",
-      "impact": "notable",
-      "before": {
-        "count": 2,
-        "fields": [
-          "application",
-          "client_install_id",
-          "console_type",
-          "event_metadata",
-          "event_name"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "network.telemetry.POST play.googleapis.com/log.events.model_routing",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST play.googleapis.com/log",
-        "events",
-        "model_routing"
-      ],
-      "title": "Vendor telemetry event no longer sent: model_routing",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "application",
-          "client_install_id",
-          "console_type",
-          "event_metadata",
-          "event_name"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "network.telemetry.POST play.googleapis.com/log.events.new_prompt",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST play.googleapis.com/log",
-        "events",
-        "new_prompt"
-      ],
-      "title": "Vendor telemetry event no longer sent: new_prompt",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "application",
-          "client_install_id",
-          "console_type",
-          "event_metadata",
-          "event_name"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "network.telemetry.POST play.googleapis.com/log.events.start_session",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST play.googleapis.com/log",
-        "events",
-        "start_session"
-      ],
-      "title": "Vendor telemetry event no longer sent: start_session",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "application",
-          "client_install_id",
-          "console_type",
-          "event_metadata",
-          "event_name"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "network.telemetry.POST play.googleapis.com/log.events.startup_stats",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST play.googleapis.com/log",
-        "events",
-        "startup_stats"
-      ],
-      "title": "Vendor telemetry event no longer sent: startup_stats",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "application",
-          "client_install_id",
-          "console_type",
-          "event_metadata",
-          "event_name"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": false
-    },
     {
       "id": "storage.transcript.path",
       "category": "storage",
