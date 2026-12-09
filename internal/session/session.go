@@ -72,6 +72,7 @@ type Store struct {
 	lockWait       time.Duration
 	emptyOwnerWait func()
 	afterDelta     func()
+	afterMiss      func()
 }
 
 const (
@@ -190,13 +191,25 @@ func (s *Store) create() (unlock func(), held bool, err error) {
 }
 
 func (s *Store) acquire() (unlock func(), held bool) {
+	unlock, err := s.lockOrBusy()
+	return unlock, err == nil
+}
+
+func (s *Store) lockOrBusy() (unlock func(), err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), s.lockWait)
 	defer cancel()
-	unlock, err := flock.Lock(ctx, filepath.Join(s.dir, lockFile))
+	unlock, err = flock.Lock(ctx, filepath.Join(s.dir, lockFile))
 	if err != nil {
-		return func() {}, false
+		return func() {}, fmt.Errorf("%w: %w", ErrBusy, err)
 	}
-	return unlock, true
+	return unlock, nil
+}
+
+func (s *Store) unlessGone(err error) error {
+	if errors.Is(err, fs.ErrNotExist) && s.missing() {
+		return nil
+	}
+	return err
 }
 
 func (s *Store) Touch(sess Session, files []string, at time.Time) error {
@@ -498,10 +511,10 @@ func (s *Store) Consume(k Key, files []string) error {
 	if s.missing() {
 		return nil
 	}
-	unlock, held := s.acquire()
+	unlock, err := s.lockOrBusy()
 	defer unlock()
-	if !held {
-		return ErrBusy
+	if err != nil {
+		return s.unlessGone(err)
 	}
 	m, deltas, err := s.loadClaimed(k)
 	if err != nil || m == nil {
@@ -525,10 +538,10 @@ func (s *Store) Merge(fromID string, into Session, at time.Time) ([]string, erro
 	if !ValidID(fromID) || fromID == into.ID || s.missing() {
 		return nil, nil
 	}
-	unlock, held := s.acquire()
+	unlock, err := s.lockOrBusy()
 	defer unlock()
-	if !held {
-		return nil, ErrBusy
+	if err != nil {
+		return nil, s.unlessGone(err)
 	}
 	src, srcDeltas, err := s.load(from)
 	if err != nil || src == nil {
@@ -625,11 +638,14 @@ func (s *Store) Park(name string, lines []byte) error {
 	}
 	defer unlock()
 	if !held {
+		if s.afterMiss != nil {
+			s.afterMiss()
+		}
 		var b [8]byte
 		if _, err := rand.Read(b[:]); err != nil {
 			return err
 		}
-		return config.WriteFileAtomicNoSync(filepath.Join(s.dir, name+deltaSep+hex.EncodeToString(b[:])+parkedExt), lines, fileMode)
+		return writeFile(filepath.Join(s.dir, name+deltaSep+hex.EncodeToString(b[:])+parkedExt), lines)
 	}
 	f, err := os.OpenFile(filepath.Join(s.dir, name+parkedExt), os.O_CREATE|os.O_WRONLY|os.O_APPEND, fileMode)
 	if err != nil {
@@ -870,12 +886,15 @@ func writeJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
+	return writeFile(path, data)
+}
+
+func writeFile(path string, data []byte) (err error) {
 	for range 3 {
 		if err = os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 			return err
 		}
-		err = config.WriteFileAtomicNoSync(path, data, fileMode)
-		if _, statErr := os.Stat(filepath.Dir(path)); err == nil || !errors.Is(statErr, fs.ErrNotExist) {
+		if err = config.WriteFileAtomicNoSync(path, data, fileMode); !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
