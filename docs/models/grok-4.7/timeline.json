@@ -3,6 +3,33 @@
   "id": "grok-4.7",
   "steps": [
     {
+      "at": "2026-12-09T23:52:42.782498154Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+591 −314 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -8,6 +8,20 @@\n \n If you already have an [API key](https://console.x.ai/team/default/api-keys?utm_source=docs\\&utm_medium=referral\\&utm_campaign=developers-grok-4-7\\&utm_content=api-keys), set the model name to `grok-4.7`:\n \n+```javascript customLanguage=\"javascriptXAI\"\n+import { Grok } from '@grok/sdk';\n+\n+const client = new Grok();\n+\n+const response = await client.responses.create({\n+  model: 'grok-4.7',\n+  input:\n+    'Find and fix the bug, then explain it: function median(a){a.sort();return a[a.length/2]}',\n+});\n+\n+console.log(response.toText());\n+```\n+\n ```javascript customLanguage=\"javascriptAISDK\"\n import { xai } from '@ai-sdk/xai';\n import { generateText } from 'ai';\n@@ -102,17 +116,16 @@\n \n Grok 4.7 Fast is the same model served on faster infrastructure.\n It costs 2x the standard token rates, or 1.5x for long-context requests.\n-It's available only in Cursor and [Grok Build](/build/overview), and is billed through your plan there.\n+It's available only in [Grok Build](/build/overview), and is billed through your plan there.\n It is not included in Grok Build's free tier.\n It is not available on the public Grok API.\n-Rates are on the [Pricing](/developers/pricing#grok-47-fast-pricing-cursor-and-grok-build-only) page.\n+Rates are on the [Pricing](/developers/pricing#grok-47-fast-pricing-grok-build-only) page.\n \n ## Where it runs\n \n * **Grok API**: get a key from the [console](https://console.x.ai/?utm_source=docs\\&utm_medium=referral\\&utm_campaign=developers-grok-4-7\\&utm_content=console-home)\n * **US regional endpoint**: also served at `https://us.api.x.ai/v1`, which keeps inference in the United States, with token usage priced at a 10% premium; see [Regional Endpoints](/developers/advanced-api-usage/regions)\n-* **Grok Build**: the default model of the [coding agent](/build/overview)\n-* **Cursor**: available on all plans\n+* **Grok Build**: the default model of the [coding agent](/build/overview), available on all plans\n * **Model gateways**: OpenRouter, Vercel, and Cloudflare\n \n ## Learn more\n",
+          "stats": {
+            "added_chars": 591,
+            "removed_chars": 314
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-07T21:12:26.650701326Z",
       "event": "changed",
       "changes": [
