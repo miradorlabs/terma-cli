@@ -1,12 +1,14 @@
 package spool
 
 import (
+	"bufio"
 	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -181,25 +183,42 @@ func (s *Spool) readBatch(n int, limit int64, now time.Time) (batch, error) {
 	}
 	defer f.Close()
 
-	data, err := io.ReadAll(f)
+	info, err := f.Stat()
 	if err != nil {
 		return batch{}, err
 	}
-	b.Size = int64(len(data))
+	b.Size = info.Size()
+	if b.Size == 0 {
+		b.Prefix = sha256.Sum256(nil)
+		return b, nil
+	}
+	var r io.Reader = f
+	readSize := b.Size
+	if limit > 0 {
+		r = io.LimitReader(f, limit)
+		readSize = min(readSize, limit)
+	}
+	br := bufio.NewReaderSize(r, int(min(max(readSize, int64(4096)), int64(64<<10))))
+	h := sha256.New()
+	var scratch []byte
 	for len(b.Events) < n {
 		if limit > 0 && b.Consumed >= limit {
 			break
 		}
-		idx := bytes.IndexByte(data[b.Consumed:], '\n')
-		if idx < 0 || (limit > 0 && b.Consumed+int64(idx)+1 > limit) {
+		raw, hasNL, rerr := readRawLine(br, &scratch)
+		if !hasNL {
+			if rerr != nil && !errors.Is(rerr, io.EOF) {
+				return batch{}, rerr
+			}
 			break
 		}
-		line := data[b.Consumed : b.Consumed+int64(idx)]
-		b.Consumed += int64(idx) + 1
-		var e Event
+		b.Consumed += int64(len(raw))
+		_, _ = h.Write(raw)
+		line := raw[:len(raw)-1]
 		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
+		var e Event
 		if err := json.Unmarshal(line, &e); err != nil || e.Account == "" && !e.NoPerson {
 			b.Dropped++
 			continue
@@ -210,8 +229,25 @@ func (s *Spool) readBatch(n int, limit int64, now time.Time) (batch, error) {
 		}
 		b.Events = append(b.Events, e)
 	}
-	b.Prefix = sha256.Sum256(data[:b.Consumed])
+	h.Sum(b.Prefix[:0])
 	return b, nil
+}
+
+func readRawLine(br *bufio.Reader, scratch *[]byte) ([]byte, bool, error) {
+	frag, err := br.ReadSlice('\n')
+	if err == nil {
+		return frag, true, nil
+	}
+	if !errors.Is(err, bufio.ErrBufferFull) {
+		return frag, len(frag) > 0 && frag[len(frag)-1] == '\n', err
+	}
+	buf := append((*scratch)[:0], frag...)
+	for errors.Is(err, bufio.ErrBufferFull) {
+		frag, err = br.ReadSlice('\n')
+		buf = append(buf, frag...)
+	}
+	*scratch = buf
+	return buf, len(buf) > 0 && buf[len(buf)-1] == '\n', err
 }
 
 func (s *Spool) ackBatch(ctx context.Context, consumed int64, prefix [32]byte, held []Event) error {
@@ -220,23 +256,78 @@ func (s *Spool) ackBatch(ctx context.Context, consumed int64, prefix [32]byte, h
 		return err
 	}
 	defer unlock()
-	data, err := os.ReadFile(s.path())
+	f, err := os.Open(s.path())
 	if err != nil {
 		return err
 	}
-	if consumed > int64(len(data)) || sha256.Sum256(data[:consumed]) != prefix {
+	closed := false
+	closeSrc := func() {
+		if !closed {
+			closed = true
+			_ = f.Close()
+		}
+	}
+	defer closeSrc()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if consumed > info.Size() {
 		return errors.New("spool changed during delivery")
 	}
-	tail := bytes.Clone(data[consumed:])
+	h := sha256.New()
+	if n, err := io.CopyN(h, f, consumed); err != nil {
+		if errors.Is(err, io.EOF) {
+			return errors.New("spool changed during delivery")
+		}
+		return err
+	} else if n != consumed {
+		return errors.New("spool changed during delivery")
+	}
+	var got [32]byte
+	h.Sum(got[:0])
+	if got != prefix {
+		return errors.New("spool changed during delivery")
+	}
+	var heldBytes []byte
 	for _, e := range held {
 		line, err := json.Marshal(e)
 		if err != nil {
 			return err
 		}
-		tail = append(tail, line...)
-		tail = append(tail, '\n')
+		heldBytes = append(heldBytes, line...)
+		heldBytes = append(heldBytes, '\n')
 	}
-	return config.WriteFileAtomicNoSync(s.path(), tail, fileMode)
+	tmp, err := os.CreateTemp(s.dir, config.TempPrefix+"*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+	if err := tmp.Chmod(fileMode); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if consumed < info.Size() {
+		if _, err := io.Copy(tmp, f); err != nil {
+			_ = tmp.Close()
+			return err
+		}
+	}
+	closeSrc()
+	if len(heldBytes) > 0 {
+		if _, err := tmp.Write(heldBytes); err != nil {
+			_ = tmp.Close()
+			return err
+		}
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := config.Rename(tmpName, s.path()); err != nil {
+		return fmt.Errorf("replace %s: %w", s.path(), err)
+	}
+	return nil
 }
 
 func (s *Spool) prune() (int, error) {
