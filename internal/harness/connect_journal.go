@@ -71,11 +71,47 @@ func LoadJournal(dir, harness, configPath string) (*Journal, error) {
 			return nil, fmt.Errorf("parse %s: missing previous value for setting %s (repair or remove it explicitly, then retry)", path, key)
 		}
 	}
+	j.separate()
 	return &j, nil
 }
 
 func (j *Journal) Save(dir string) error {
+	j.separate()
 	return config.WriteJSON(JournalPath(dir, j.Harness, j.ConfigPath), j, SettingsMode)
+}
+
+func (j *Journal) separate() {
+	foldCleared(j.Installed, j.Previous, j.Cleared)
+	foldCleared(j.InstalledSettings, j.PreviousSettings, j.ClearedSettings)
+}
+
+func foldCleared(installed map[string]string, previous map[string]*string, cleared map[string]string) {
+	for key, value := range cleared {
+		if _, owned := installed[key]; !owned {
+			continue
+		}
+		if previous[key] == nil {
+			previous[key] = &value
+		}
+		delete(cleared, key)
+	}
+}
+
+func clearOver(installed map[string]string, previous map[string]*string, cleared, clearing map[string]string) {
+	for key, value := range clearing {
+		prior, owned := installed[key]
+		owner := previous[key]
+		delete(installed, key)
+		delete(previous, key)
+		switch {
+		case !owned || value != prior:
+			cleared[key] = value
+		case owner != nil:
+			cleared[key] = *owner
+		default:
+			delete(cleared, key)
+		}
+	}
 }
 
 func DeleteJournal(dir, harness, configPath string) error {
@@ -120,33 +156,28 @@ func NewJournal(
 		}
 	}
 
+	clearOver(j.Installed, j.Previous, j.Cleared, cleared)
+	clearOver(j.InstalledSettings, j.PreviousSettings, j.ClearedSettings, clearedSettings)
+
 	for key, value := range installing {
 		j.Installed[key] = value
+		current, present := existing[key]
+		if !present {
+			current, present = j.Cleared[key]
+		}
+		delete(j.Cleared, key)
 		if previous != nil {
-			if priorInstalled, owned := previous.Installed[key]; owned {
-				current, present := existing[key]
-				if present && current == priorInstalled {
-					j.Previous[key] = CloneString(previous.Previous[key])
-					continue
-				}
-				if present {
-					current := current
-					j.Previous[key] = &current
-				} else {
-					j.Previous[key] = nil
-				}
+			if priorInstalled, owned := previous.Installed[key]; owned && present && current == priorInstalled {
+				j.Previous[key] = CloneString(previous.Previous[key])
 				continue
 			}
 		}
-		if prior, ok := existing[key]; ok {
-			prior := prior
-			j.Previous[key] = &prior
+		if present {
+			j.Previous[key] = &current
 		} else {
 			j.Previous[key] = nil
 		}
 	}
-	maps.Copy(j.Cleared, cleared)
-	maps.Copy(j.ClearedSettings, clearedSettings)
 	return j
 }
 

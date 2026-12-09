@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"unicode/utf8"
 )
 
 func propEnvSnapshot(env map[string]string) map[string]string {
@@ -37,61 +38,98 @@ func propRandomEnv(rng *rand.Rand, keys []string) map[string]string {
 	return env
 }
 
+func propConnectSets(rng *rand.Rand, env map[string]string, keys []string, tag string) (map[string]string, map[string]string) {
+	installing, clearing := map[string]string{}, map[string]string{}
+	for _, k := range keys {
+		if v, ok := env[k]; ok && rng.IntN(3) == 0 {
+			clearing[k] = v
+		}
+		if rng.IntN(2) == 0 {
+			continue
+		}
+		if rng.IntN(5) == 0 {
+			installing[k] = ""
+		} else {
+			installing[k] = fmt.Sprintf("terma-%s-%s", tag, k)
+		}
+	}
+	return installing, clearing
+}
+
+func propConnect(t *testing.T, dir string, m journalModel, j *Journal, env, installing, clearing map[string]string, where string) *Journal {
+	t.Helper()
+	existing := maps.Clone(env)
+	for k := range clearing {
+		delete(existing, k)
+	}
+	j = NewJournal("agent", "/cfg/prop", existing, installing, clearing, nil, j)
+	m.connect(env, installing, clearing)
+	if dir != "" {
+		if err := j.Save(dir); err != nil {
+			t.Fatalf("%s: Save: %v", where, err)
+		}
+		loaded, err := LoadJournal(dir, "agent", "/cfg/prop")
+		if err != nil || loaded == nil {
+			t.Fatalf("%s: LoadJournal = (%+v, %v)", where, loaded, err)
+		}
+		j = loaded
+	}
+	m.check(t, where, j)
+	return j
+}
+
+func propDisconnect(t *testing.T, m journalModel, j *Journal, env map[string]string, where string) *Journal {
+	t.Helper()
+	before := propEnvSnapshot(env)
+	res, remaining := j.Apply(env)
+	checkNoClobber(t, where, j, before, env)
+	want := propEnvSnapshot(before)
+	wantRes := m.disconnect(want)
+	if !maps.Equal(env, want) {
+		t.Fatalf("%s: env after Apply=%#v, model %#v", where, env, want)
+	}
+	slices.Sort(res.Skipped)
+	slices.Sort(wantRes.Skipped)
+	if res.Restored != wantRes.Restored || res.Removed != wantRes.Removed || !slices.Equal(res.Skipped, wantRes.Skipped) {
+		t.Fatalf("%s: result=%+v, model %+v", where, res, wantRes)
+	}
+	if remaining.Empty() {
+		remaining = nil
+	}
+	m.check(t, where+" remaining", remaining)
+	return remaining
+}
+
 func TestJournalCleanConnectReconnectDisconnectRestoresExactEnvProperty(t *testing.T) {
 	t.Parallel()
 	rng := rand.New(rand.NewPCG(0x4a4f5552, 0x0123456789abcdef))
-	installKeys := []string{"K0", "K1", "K2", "K3", "K4"}
-	conflictKeys := []string{"C0", "C1", "C2"}
-	allKeys := slices.Concat(installKeys, conflictKeys, []string{"UNTOUCHED"})
+	keys := []string{"K0", "K1", "K2", "K3", "C0", "C1"}
+	allKeys := slices.Concat(keys, []string{"UNTOUCHED"})
 	dir := t.TempDir()
 
-	for iter := range 200 {
+	for iter := range 400 {
 		origEnv := propRandomEnv(rng, allKeys)
 		env := propEnvSnapshot(origEnv)
-		cfgPath := fmt.Sprintf("/cfg/clean-%d.json", iter)
+		m := journalModel{}
 		var journal *Journal
 
-		reconnects := 1 + rng.IntN(4)
-		for round := range reconnects {
-			installing := map[string]string{}
-			for _, k := range installKeys {
-				if rng.IntN(3) == 0 {
-					continue
-				}
-				if rng.IntN(5) == 0 {
-					installing[k] = ""
-				} else {
-					installing[k] = fmt.Sprintf("terma-%d-%d-%s", iter, round, k)
-				}
+		for round := range 1 + rng.IntN(5) {
+			where := fmt.Sprintf("iter %d round %d", iter, round)
+			installing, clearing := propConnectSets(rng, env, keys, fmt.Sprintf("%d-%d", iter, round))
+			saveDir := ""
+			if rng.IntN(3) == 0 {
+				saveDir = dir
 			}
-			cleared := map[string]string{}
-			for _, ck := range conflictKeys {
-				if v, ok := env[ck]; ok && rng.IntN(2) == 0 {
-					cleared[ck] = v
-					delete(env, ck)
-				}
-			}
-			journal = NewJournal("agent", cfgPath, env, installing, cleared, nil, journal)
-			maps.Copy(env, installing)
-
-			if iter < 20 && round%2 == 0 {
-				if err := journal.Save(dir); err != nil {
-					t.Fatalf("iter %d round %d: Save: %v", iter, round, err)
-				}
-				loaded, err := LoadJournal(dir, "agent", cfgPath)
-				if err != nil || loaded == nil {
-					t.Fatalf("iter %d round %d: LoadJournal = (%+v, %v)", iter, round, loaded, err)
-				}
-				journal = loaded
-			}
-			for k := range journal.Installed {
+			journal = propConnect(t, saveDir, m, journal, env, installing, clearing, where)
+			for k, prev := range journal.Previous {
 				wantOrig, existed := origEnv[k]
-				var wantPtr *string
-				if existed {
-					wantPtr = &wantOrig
+				if want := map[bool]*string{true: &wantOrig}[existed]; !propPtrEqual(prev, want) {
+					t.Fatalf("%s key %s: Previous=%v, want the original %v", where, k, prev, want)
 				}
-				if !propPtrEqual(journal.Previous[k], wantPtr) {
-					t.Fatalf("iter %d round %d key %s: Previous=%v, want %v", iter, round, k, journal.Previous[k], wantPtr)
+			}
+			for k, v := range journal.Cleared {
+				if orig, ok := origEnv[k]; !ok || orig != v {
+					t.Fatalf("%s key %s: Cleared=%q, want the original %q", where, k, v, origEnv[k])
 				}
 			}
 		}
@@ -104,12 +142,10 @@ func TestJournalCleanConnectReconnectDisconnectRestoresExactEnvProperty(t *testi
 			t.Fatalf("iter %d: clean disconnect skipped keys %v", iter, res.Skipped)
 		}
 		if !remaining.Empty() {
-			t.Fatalf("iter %d: clean disconnect left non-empty remaining journal %+v", iter, remaining)
+			t.Fatalf("iter %d: clean disconnect left a journal %+v", iter, remaining)
 		}
-		if iter < 20 {
-			if err := DeleteJournal(dir, "agent", cfgPath); err != nil {
-				t.Fatalf("iter %d: DeleteJournal: %v", iter, err)
-			}
+		if err := DeleteJournal(dir, "agent", "/cfg/prop"); err != nil {
+			t.Fatalf("iter %d: DeleteJournal: %v", iter, err)
 		}
 	}
 }
@@ -117,79 +153,29 @@ func TestJournalCleanConnectReconnectDisconnectRestoresExactEnvProperty(t *testi
 func TestJournalUserEditsAndDeletesNeverClobberedProperty(t *testing.T) {
 	t.Parallel()
 	rng := rand.New(rand.NewPCG(0x55534552, 0xfedcba9876543210))
-	installKeys := []string{"A", "B", "C", "D", "E"}
-	conflictKeys := []string{"X", "Y"}
-	allKeys := slices.Concat(installKeys, conflictKeys, []string{"KEEP"})
+	keys := []string{"A", "B", "C", "X", "Y"}
+	allKeys := slices.Concat(keys, []string{"KEEP"})
+	dir := t.TempDir()
 
-	for iter := range 250 {
-		origEnv := propRandomEnv(rng, allKeys)
-		env := propEnvSnapshot(origEnv)
+	for iter := range 400 {
+		env := propRandomEnv(rng, allKeys)
+		m := journalModel{}
 		var journal *Journal
 
-		expectedPrev := map[string]*string{}
-		expectedCleared := map[string]string{}
-
-		steps := 1 + rng.IntN(12)
-		for step := range steps {
+		for step := range 1 + rng.IntN(14) {
+			where := fmt.Sprintf("iter %d step %d", iter, step)
 			op := rng.IntN(5)
 			if journal == nil {
 				op = 0
 			}
 			switch op {
 			case 0, 1:
-				installing := map[string]string{}
-				for _, k := range installKeys {
-					if rng.IntN(2) == 0 {
-						continue
-					}
-					if rng.IntN(5) == 0 {
-						installing[k] = ""
-					} else {
-						installing[k] = fmt.Sprintf("terma-%d-%d-%s", iter, step, k)
-					}
+				installing, clearing := propConnectSets(rng, env, keys, fmt.Sprintf("%d-%d", iter, step))
+				saveDir := ""
+				if rng.IntN(3) == 0 {
+					saveDir = dir
 				}
-				cleared := map[string]string{}
-				for _, ck := range conflictKeys {
-					if v, ok := env[ck]; ok && rng.IntN(2) == 0 {
-						cleared[ck] = v
-						delete(env, ck)
-					}
-				}
-				for k := range installing {
-					if journal != nil {
-						if prevInst, owned := journal.Installed[k]; owned {
-							cur, present := env[k]
-							if present && cur == prevInst {
-								continue
-							}
-							if present {
-								v := cur
-								expectedPrev[k] = &v
-							} else {
-								expectedPrev[k] = nil
-							}
-							continue
-						}
-					}
-					if cur, present := env[k]; present {
-						v := cur
-						expectedPrev[k] = &v
-					} else {
-						expectedPrev[k] = nil
-					}
-				}
-				maps.Copy(expectedCleared, cleared)
-				journal = NewJournal("agent", "/cfg/prop", env, installing, cleared, nil, journal)
-				maps.Copy(env, installing)
-
-				for k := range journal.Installed {
-					if !propPtrEqual(journal.Previous[k], expectedPrev[k]) {
-						t.Fatalf("iter %d step %d key %s: Previous=%v, oracle=%v", iter, step, k, journal.Previous[k], expectedPrev[k])
-					}
-				}
-				if !maps.Equal(journal.Cleared, expectedCleared) {
-					t.Fatalf("iter %d step %d: Cleared=%v, oracle=%v", iter, step, journal.Cleared, expectedCleared)
-				}
+				journal = propConnect(t, saveDir, m, journal, env, installing, clearing, where)
 			case 2:
 				k := allKeys[rng.IntN(len(allKeys))]
 				if rng.IntN(4) == 0 {
@@ -198,73 +184,9 @@ func TestJournalUserEditsAndDeletesNeverClobberedProperty(t *testing.T) {
 					env[k] = fmt.Sprintf("edited-%d-%d", iter, step)
 				}
 			case 3:
-				k := allKeys[rng.IntN(len(allKeys))]
-				delete(env, k)
+				delete(env, allKeys[rng.IntN(len(allKeys))])
 			case 4:
-				beforeDisconnect := propEnvSnapshot(env)
-				res, remaining := journal.Apply(env)
-
-				wantEnv := propEnvSnapshot(beforeDisconnect)
-				wantSkipped := map[string]bool{}
-				wantRestored, wantRemoved := 0, 0
-				for k, inst := range journal.Installed {
-					cur, present := beforeDisconnect[k]
-					if !present || cur != inst {
-						wantSkipped[k] = true
-						if remaining.Installed[k] != inst || !propPtrEqual(remaining.Previous[k], journal.Previous[k]) {
-							t.Fatalf("iter %d step %d: skipped installed key %s missing from remaining", iter, step, k)
-						}
-						continue
-					}
-					if _, still := remaining.Installed[k]; still {
-						t.Fatalf("iter %d step %d: restored/removed key %s stayed in remaining", iter, step, k)
-					}
-					if prev := journal.Previous[k]; prev != nil {
-						wantEnv[k] = *prev
-						wantRestored++
-					} else {
-						delete(wantEnv, k)
-						wantRemoved++
-					}
-				}
-				for k, val := range journal.Cleared {
-					if _, taken := wantEnv[k]; !taken {
-						wantEnv[k] = val
-						wantRestored++
-						if _, still := remaining.Cleared[k]; still {
-							t.Fatalf("iter %d step %d: restored cleared key %s stayed in remaining", iter, step, k)
-						}
-					} else {
-						wantSkipped[k] = true
-						if remaining.Cleared[k] != val {
-							t.Fatalf("iter %d step %d: skipped cleared key %s missing from remaining", iter, step, k)
-						}
-					}
-				}
-				if !maps.Equal(env, wantEnv) {
-					t.Fatalf("iter %d step %d: env after Apply=%#v, want %#v", iter, step, env, wantEnv)
-				}
-				if res.Restored != wantRestored || res.Removed != wantRemoved || len(res.Skipped) != len(wantSkipped) {
-					t.Fatalf("iter %d step %d: result=%+v, want restored=%d removed=%d skipped=%d", iter, step, res, wantRestored, wantRemoved, len(wantSkipped))
-				}
-				for _, sk := range res.Skipped {
-					if !wantSkipped[sk] {
-						t.Fatalf("iter %d step %d: unexpected skipped key %q", iter, step, sk)
-					}
-				}
-				if remaining.Empty() {
-					journal = nil
-					expectedPrev = map[string]*string{}
-					expectedCleared = map[string]string{}
-				} else {
-					journal = remaining
-					nextPrev := map[string]*string{}
-					for k := range remaining.Installed {
-						nextPrev[k] = CloneString(remaining.Previous[k])
-					}
-					expectedPrev = nextPrev
-					expectedCleared = propEnvSnapshot(remaining.Cleared)
-				}
+				journal = propDisconnect(t, m, journal, env, where)
 			}
 		}
 	}
@@ -274,60 +196,81 @@ func FuzzJournalSequence(f *testing.F) {
 	f.Add([]byte{0, 1, 2, 3, 4}, "orig", "edit")
 	f.Add([]byte{0, 0, 0, 4}, "", "new")
 	f.Add([]byte{0, 3, 0, 4}, "pre", "")
+	f.Add([]byte{5, 0, 3, 4}, "orig", "")
+	f.Add([]byte{0, 5, 4}, "orig", "")
+	f.Add([]byte{6, 3, 4}, "orig", "")
+	f.Add([]byte{0, 2, 5, 7, 4}, "orig", "mine")
 	f.Fuzz(func(t *testing.T, ops []byte, initVal, editVal string) {
 		if len(ops) > 32 {
 			ops = ops[:32]
 		}
+		if !utf8.ValidString(initVal) || !utf8.ValidString(editVal) {
+			t.Skip()
+		}
 		keys := []string{"K0", "K1", "K2"}
 		env := map[string]string{"K0": initVal}
-		if len(ops) > 0 && ops[0]&1 != 0 {
+		if len(ops) > 0 && ops[0]&0x80 != 0 {
 			env["K1"] = ""
 		}
 		origClean := propEnvSnapshot(env)
 		userTouched := false
+		m := journalModel{}
 		var j *Journal
+		dir := ""
 
 		for i, b := range ops {
 			k := keys[int(b>>4)%len(keys)]
-			switch b & 3 {
-			case 0:
-				val := fmt.Sprintf("terma-%d", i)
-				if b&4 != 0 {
-					val = ""
-				}
-				installing := map[string]string{k: val}
-				j = NewJournal("agent", "/cfg/fuzz", env, installing, nil, nil, j)
-				maps.Copy(env, installing)
-			case 1:
-				userTouched = true
-				env[k] = editVal
+			where := fmt.Sprintf("op %d (%#x)", i, b)
+			installing, clearing := map[string]string{}, map[string]string{}
+			switch b & 7 {
+			case 0, 1:
+				installing[k] = map[bool]string{true: "", false: fmt.Sprintf("terma-%d", i)}[b&1 != 0]
 			case 2:
 				userTouched = true
-				delete(env, k)
+				env[k] = editVal
+				continue
 			case 3:
-				if j == nil {
-					continue
-				}
-				before := propEnvSnapshot(env)
-				_, rem := j.Apply(env)
-				for key, inst := range j.Installed {
-					cur, present := before[key]
-					if !present || cur != inst {
-						afterCur, afterPresent := env[key]
-						if afterPresent != present || afterCur != cur {
-							t.Fatalf("Disconnect clobbered user-modified key %s", key)
-						}
+				userTouched = true
+				delete(env, k)
+				continue
+			case 4:
+				if j != nil {
+					j = propDisconnect(t, m, j, env, where)
+					if !userTouched && !maps.Equal(env, origClean) {
+						t.Fatalf("%s: clean disconnect left %#v, want %#v", where, env, origClean)
 					}
 				}
-				if !userTouched && !maps.Equal(env, origClean) {
-					t.Fatalf("clean Connect->Disconnect failed to restore orig=%#v got=%#v", origClean, env)
+				continue
+			case 5, 6:
+				v, ok := env[k]
+				if !ok {
+					continue
 				}
-				if rem.Empty() {
-					j = nil
-				} else {
-					j = rem
+				clearing[k] = v
+				if b&7 == 6 {
+					installing[k] = fmt.Sprintf("terma-%d", i)
+				}
+			case 7:
+				if dir == "" {
+					dir = t.TempDir()
 				}
 			}
+			if b&7 == 7 && j == nil {
+				continue
+			}
+			if b&7 == 7 {
+				if err := j.Save(dir); err != nil {
+					t.Fatal(err)
+				}
+				loaded, err := LoadJournal(dir, "agent", "/cfg/prop")
+				if err != nil || loaded == nil {
+					t.Fatalf("%s: LoadJournal = (%+v, %v)", where, loaded, err)
+				}
+				j = loaded
+				m.check(t, where, j)
+				continue
+			}
+			j = propConnect(t, "", m, j, env, installing, clearing, where)
 		}
 	})
 }
