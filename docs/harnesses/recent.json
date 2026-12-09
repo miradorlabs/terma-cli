@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T21:21:48.91400926Z",
+  "generated_at": "2026-12-09T21:48:06.172129404Z",
   "versions": [
     {
       "harness": "pi",
@@ -115,24 +115,34 @@
       "name": "GitHub Copilot CLI",
       "version": "1.0.124",
       "released_at": "2026-12-09T15:24:34.844Z",
-      "captured_at": "2026-12-09T15:34:14.433092582Z",
-      "platforms": [],
-      "support": "untested",
+      "captured_at": "2026-12-09T21:48:06.172129404Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
       "previous": "1.0.123",
-      "changes": 0,
-      "categories": {},
+      "changes": 26,
+      "categories": {
+        "config": 24,
+        "prompt": 1,
+        "storage": 1
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
-        "notable": 0
+        "informational": 22,
+        "notable": 4
       },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null,
+      "undocumented": 23,
+      "highlights": [
+        "System prompt changed (+524 −0 chars)",
+        "New setting: sandbox.userPolicy.filesystem.platforms.linux.deniedPaths",
+        "New setting: sandbox.userPolicy.filesystem.platforms.macos.deniedPaths"
+      ],
+      "signing": "valid",
       "partial": true,
-      "attempted_at": "2026-12-09T15:34:14.433092582Z",
-      "attempts": 1
+      "attempted_at": "2026-12-09T21:48:06.172129404Z",
+      "attempts": 2
     },
     {
       "harness": "codex-desktop",

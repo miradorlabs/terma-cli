@@ -1910,6 +1910,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.COPILOT_BLIND_MODEL_LABEL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.COPILOT_BROWSER_SESSION_ID": {
       "kind": "env_var",
       "ranges": [
@@ -2339,6 +2350,28 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.COPILOT_EXTENSION_MODULE_SHA256": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_EXTENSION_MODULE_SNAPSHOT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.COPILOT_EXTENSION_PARENT_PID": {
       "kind": "env_var",
       "ranges": [
@@ -2679,6 +2712,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.COPILOT_PROCESS_LOG_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.COPILOT_PROMPT_FRAME": {
       "kind": "env_var",
@@ -5837,6 +5881,138 @@
       ],
       "since_bounded": true
     },
+    "config.options.sandbox.userPolicy.filesystem.platforms.linux.deniedPaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.linux.enumeratePaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.linux.readonlyPaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.linux.readwritePaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.macos.deniedPaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.macos.enumeratePaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.macos.readonlyPaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.macos.readwritePaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.windows.deniedPaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.windows.enumeratePaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.windows.readonlyPaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.sandbox.userPolicy.filesystem.platforms.windows.readwritePaths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.sandbox.userPolicy.filesystem.readonlyPaths": {
       "kind": "setting",
       "ranges": [
@@ -6628,6 +6804,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.voice.language": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.124",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.voice.selectedDevice.name": {
       "kind": "setting",

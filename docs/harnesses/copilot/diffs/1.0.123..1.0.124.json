@@ -3,22 +3,574 @@
   "harness": "copilot",
   "from": "1.0.123",
   "to": "1.0.124",
-  "generated_at": "2026-12-09T15:34:14.433092582Z",
+  "generated_at": "2026-12-09T21:48:06.172129404Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
     "text": "- Use voice dictation to answer free-text prompts when Copilot asks a question or requests more information.\n- Set `voice.language` to tell voice dictation which language to expect instead of relying on automatic detection.\n- Set sandbox filesystem rules separately for Windows, Linux, and macOS using `sandbox.userPolicy.filesystem.platforms` in your CLI settings.\n- Set `oauthScopes` for remote MCP servers without specifying an `oauthClientId`.\n- Computer Use is available on Linux. It turns on the desktop's accessibility setting and leaves it on, starts apps on XWayland under Wayland, and as root starts Chromium browsers without their sandbox\n- Choose a Copilot Fusion tier when launching the CLI in ACP mode with `--fusion-tier` or `--auto-tier`.\n- Keep chat input available when an approved project extension recovers without changes, instead of asking for approval again.\n- Warn when the selected model does not support the reasoning effort in settings.json, and show what the CLI uses instead.\n- A long-running session with enterprise managed settings no longer rejects the next prompt with \"Managed settings could not be confirmed.\" after a routine hourly policy refresh.\n- On Windows, plugin marketplace updates fail faster when a locked cache can't be replaced, without downloading a replacement they can't install.\n- The `/model plan` picker shows the Enter shortcut when you can select Copilot Fusion, even if your saved Fusion tier is unavailable.\n- Fix search progress labels and /share exports that could name a folder Copilot did not search.\n- Show interleaved reasoning and commentary in the correct order in the live timeline, matching what you see after resuming the session.\n- The CLI transcript no longer shows finished background commands as still running once their exit status is reported, even after you resume a session.\n- `/chronicle reindex` no longer skips an entire session when a crash cut the last record of its transcript inside a multibyte character.\n- The collapsed Search summary counts only matching lines, not surrounding context or separators.\n- Copilot is less likely to guess what's in an image it couldn't read or process.\n- /resume no longer lists an unnamed session you closed without sending a message because it was started with --allow-url or --allow-all-urls, or logged a startup warning.\n- On Windows, Assisted Permissions avoids unnecessary approval prompts for eligible read-only commands when using Microsoft Store PowerShell or when PATH has an unused drive-relative entry.\n- Actions approved by Assisted Permissions run in background CLI sessions without waiting for you to switch back.\n- When you return to your session after previewing another in the Sessions sidebar, prompts no longer wait for the other session's MCP servers to reload.\n- Avoid repeating temporary warnings within a session, such as skill budget warnings when skills reload\n- When an agent is working, `/mcp auth` shows which server's sign-in is paused and when to retry instead of spinning indefinitely.\n- Resuming a session no longer shows a stale `/chronicle reindex` progress banner.\n- Copilot CLI starts in interactive and prompt modes even when it can't read your settings.json, leaving the file unchanged.\n- Preserve captured output such as grids and dot rows in pytest reports instead of mistaking it for test progress.\n- Preserve Yarn 4 workspace listings when Copilot chains `yarn workspaces list` and `yarn install` with `&&` in either order.\n- Subcommands such as `copilot version` and `copilot plugin list` no longer log a false \"Failed to inspect settings.json for unknown keys\" warning when settings.json has no unknown keys\n- Keep the selected /search match in view when navigating right after expanding a timeline row.\n- Preserve the next shell command you type when Copilot CLI exits because of an unknown option or argument, a missing option value, or a value that is not one of an option's choices.\n- Show the actual folders searched by grep and glob in the CLI timeline and raw transcript\n- Pressing Esc or Ctrl+C right after accepting a sandbox folder grant stops the turn without losing the grant in the current session.\n- Disabling the built-in GitHub MCP server with a differently cased name no longer causes a 15-second delay or a false failure message at startup or on MCP reload.\n- Copilot keeps output from passing Rust tests run with `--nocapture` or `--show-output` instead of mistaking it for Cargo build progress.\n- In /subagents, show shortcut hints only for actions available on the highlighted row.\n- `/chronicle reindex` shows the progress banner before the completion summary, even when reindexing finishes quickly.\n- Keep the functions and source lines where goroutines are blocked when condensing Go panic and deadlock output, and group only matching stacks from the same creation site.\n- Sandbox proxy authentication works when the username or password entered in /sandbox contains a percent sign.\n- Show a warning when a queued slash or shell command does not run because you switched to another session.\n- Show model refusals and content filter notices in `copilot -p` even after blank streamed output, and put notices on a separate line after cut-off replies.\n- On Linux, Copilot distinguishes folders blocked by the sandbox from missing folders when searching file names or contents.\n- Show quota reset times in the configured time zone on Unix when TZ starts with a colon or points to a time zone file.\n- Keep successful file reads and directory listings correctly labeled and counted in the raw transcript after their paths are deleted or replaced\n- When an MCP server withdraws a sampling request or disconnects while its approval is open, the approval now closes instead of staying on screen and running a model call nobody receives.\n- When the model API or proxy refuses a connection, the CLI retry notice identifies the refusal instead of reporting a server error.\n- Remote sessions can start when the requested repository is already checked out on the host.\n- /resume no longer lists an unnamed session you closed without sending a message after changing its mode, tool permissions or folder, or that ran a session-start hook.\n- The ci-status statusline item checks GitHub less often while nothing changes - every two minutes while checks run and every ten once they have finished - instead of every minute, so many open sessions use far less of your GitHub API rate limit. It still checks a minute after each turn, a branch switch or a change in the checks.\n- Resumed sessions include credits already used by background compaction, even if the session closed before applying its result\n- When /clear interrupts prompt preparation, explain that the session changed instead of incorrectly reporting a plugin policy change.\n- Assisted Permissions avoids unnecessary approval prompts for eligible Git commits and pushes chained with commands like `git --no-pager log -1`.\n- Assisted Permissions in Autopilot can keep reviewing unrelated tool requests after repeated automatic denials, even when no one sends a new message.\n- Autopilot with Assisted Permissions no longer stops when a background refresh blocks unapproved extensions from launching.\n- Assisted Permissions avoids unnecessary approval prompts for routine work with temporary session files and reviews access to sensitive session metadata.\n- Keep answer choices visible when Copilot asks a long question, and use Page Up and Page Down to read the rest.\n- Signing in again with /mcp auth now reconnects an MCP server that rejected your earlier sign-in, instead of retrying with the rejected token until you restart the CLI.\n- Use `/sandbox` to view and edit filesystem rules for Windows, Linux, macOS, or all operating systems without changing rules for other targets\n- Show assistant notes directly in the concise timeline without expanding tool calls\n- Set `COPILOT_BLIND_MODEL_LABEL` to display a custom label instead of \"Model hidden\" when running Copilot CLI with `--blind`.\n- View images up to 20 MiB instead of the previous 10 MiB limit\n- Use the arrow keys in the /model picker to see which Auto and Fusion tiers are unavailable and why.\n- Auto-launch built-in, trusted project, repository-enabled plugin, managed, and SDK-host extensions without a launch prompt\n- Assisted Permissions can ask for approval less often for routine read-only MCP calls and interactions within an app or browser page you've authorized."
   },
   "summary": {
-    "changes": 0,
-    "categories": {},
+    "changes": 26,
+    "categories": {
+      "config": 24,
+      "prompt": 1,
+      "storage": 1
+    },
     "impact": {
       "breaking": 0,
       "degrading": 0,
-      "informational": 0,
-      "notable": 0
+      "informational": 22,
+      "notable": 4
     },
-    "undocumented": 0
+    "undocumented": 23
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "prompt.system.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "0",
+        "text"
+      ],
+      "title": "System prompt changed (+524 −0 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -11,6 +11,10 @@\n # Search and delegation\n * Give sub-agents comprehensive context; response-brevity rules do not apply to their prompts.\n * Search files/text only in the cwd or its descendants unless absolutely necessary. For code, prefer: available code intelligence > available LSP > glob > grep with a glob > bash.\n+* Keep repository-instruction discovery within cwd and its descendants.\n+Use any repository and ancestor instructions already supplied in context; do not search `..`, ancestor directories, or sibling worktrees for `AGENTS.md`, `CLAUDE.md`, or other instruction files unless the user's task explicitly requires it.\n+When the user asks you to work in a specific path outside cwd, read only the instruction files that apply to that path.\n+This limits only instruction discovery, not other task-required reads or searches outside cwd.\n \n # Tool usage efficiency\n CRITICAL: Maximize tool efficiency:\n",
+      "stats": {
+        "added_chars": 524,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.effortLevel.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "effortLevel",
+        "description"
+      ],
+      "title": "effortLevel description changed (+126 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,3 +1,4 @@\n Reasoning effort for models that support it: none, minimal, low, medium, high, xhigh or max.\n Which levels a model offers depends on the model; in the /model picker, left and right arrows step through the highlighted model's levels.\n When unset, the model's own default is used, which is medium for most models.\n+If the selected model does not support a configured level other than none, the CLI warns and uses the model's default instead.\n",
+      "stats": {
+        "added_chars": 126,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.linux.deniedPaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.linux.deniedPaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.linux.deniedPaths",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Linux-only denied paths appended after sandbox.userPolicy.filesystem.deniedPaths when executing on Linux (including native WSL runtimes).",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.linux.enumeratePaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.linux.enumeratePaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.linux.enumeratePaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Linux branch enumerate-only paths (ignored on non-Windows hosts).",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.linux.readonlyPaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.linux.readonlyPaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.linux.readonlyPaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Linux-only read-only paths appended after sandbox.userPolicy.filesystem.readonlyPaths when executing on Linux (including native WSL runtimes).",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.linux.readwritePaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.linux.readwritePaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.linux.readwritePaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Linux-only read/write paths appended after sandbox.userPolicy.filesystem.readwritePaths when executing on Linux (including native WSL runtimes).",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.macos.deniedPaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.macos.deniedPaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.macos.deniedPaths",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "macOS-only denied paths appended after sandbox.userPolicy.filesystem.deniedPaths when executing on macOS.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.macos.enumeratePaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.macos.enumeratePaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.macos.enumeratePaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "macOS branch enumerate-only paths (ignored on non-Windows hosts).",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.macos.readonlyPaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.macos.readonlyPaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.macos.readonlyPaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "macOS-only read-only paths appended after sandbox.userPolicy.filesystem.readonlyPaths when executing on macOS.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.macos.readwritePaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.macos.readwritePaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.macos.readwritePaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "macOS-only read/write paths appended after sandbox.userPolicy.filesystem.readwritePaths when executing on macOS.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.windows.deniedPaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.windows.deniedPaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.windows.deniedPaths",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Windows-only denied paths appended after sandbox.userPolicy.filesystem.deniedPaths when executing on Windows.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.windows.enumeratePaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.windows.enumeratePaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.windows.enumeratePaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Windows-only enumerate-only paths appended after sandbox.userPolicy.filesystem.enumeratePaths when executing on Windows with filesystem enumeration support.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.windows.readonlyPaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.windows.readonlyPaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.windows.readonlyPaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Windows-only read-only paths appended after sandbox.userPolicy.filesystem.readonlyPaths when executing on Windows.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.filesystem.platforms.windows.readwritePaths",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.filesystem.platforms.windows.readwritePaths"
+      ],
+      "title": "New setting: sandbox.userPolicy.filesystem.platforms.windows.readwritePaths",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Windows-only read/write paths appended after sandbox.userPolicy.filesystem.readwritePaths when executing on Windows.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.voice.language",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "voice.language"
+      ],
+      "title": "New setting: voice.language",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Spoken language hint for speech-to-text recognition (for example, \"en\" or \"auto\"). Which language codes are supported depends on the active speech model. When unset or empty, \"auto\" (automatic detection) is used.",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.workflows.defaultLimits.maxAiCredits.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "workflows.defaultLimits.maxAiCredits",
+        "description"
+      ],
+      "title": "workflows.defaultLimits.maxAiCredits description changed (+192 −159 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -2,4 +2,4 @@\n Workflow declarations and per-run overrides take precedence.\n If every source is unset, AI credits are unlimited.\n The value must round to a safe positive integer nano-AIU ceiling.\n-Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, or a custom model provider (BYOK) while signed out of GitHub.\n+Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, a GitHub App installation token, or a custom model provider (BYOK) while signed out of GitHub.\n",
+      "stats": {
+        "added_chars": 192,
+        "removed_chars": 159
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.workflows.defaultLimits.maxConcurrentSubagents.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "workflows.defaultLimits.maxConcurrentSubagents",
+        "description"
+      ],
+      "title": "workflows.defaultLimits.maxConcurrentSubagents description changed (+192 −159 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -2,4 +2,4 @@\n Workflow declarations and per-run overrides take precedence.\n If unset, maxTotalSubagents supplies the bound or concurrency is unlimited.\n Values above 4096 are clamped to 4096.\n-Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, or a custom model provider (BYOK) while signed out of GitHub.\n+Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, a GitHub App installation token, or a custom model provider (BYOK) while signed out of GitHub.\n",
+      "stats": {
+        "added_chars": 192,
+        "removed_chars": 159
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.workflows.defaultLimits.maxTotalSubagents.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "workflows.defaultLimits.maxTotalSubagents",
+        "description"
+      ],
+      "title": "workflows.defaultLimits.maxTotalSubagents description changed (+192 −159 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -2,4 +2,4 @@\n Workflow declarations and per-run overrides take precedence.\n If every source is unset, the total is unlimited.\n Range: positive integer through 4294967295.\n-Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, or a custom model provider (BYOK) while signed out of GitHub.\n+Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, a GitHub App installation token, or a custom model provider (BYOK) while signed out of GitHub.\n",
+      "stats": {
+        "added_chars": 192,
+        "removed_chars": 159
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.workflows.defaultLimits.timeoutSeconds.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "workflows.defaultLimits.timeoutSeconds",
+        "description"
+      ],
+      "title": "workflows.defaultLimits.timeoutSeconds description changed (+192 −159 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -2,4 +2,4 @@\n Workflow declarations and per-run overrides take precedence.\n If every source is unset, active time is unlimited.\n Range: greater than 0 through 2147483.647.\n-Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, or a custom model provider (BYOK) while signed out of GitHub.\n+Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, a GitHub App installation token, or a custom model provider (BYOK) while signed out of GitHub.\n",
+      "stats": {
+        "added_chars": 192,
+        "removed_chars": 159
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.workflows.logPhaseNames.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "workflows.logPhaseNames",
+        "description"
+      ],
+      "title": "workflows.logPhaseNames description changed (+260 −227 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Emit workflow phase names to the session transcript. Default: true. Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, or a custom model provider (BYOK) while signed out of GitHub.\n+Emit workflow phase names to the session transcript. Default: true. Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, a GitHub App installation token, or a custom model provider (BYOK) while signed out of GitHub.\n",
+      "stats": {
+        "added_chars": 260,
+        "removed_chars": 227
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.workflows.maxConcurrentRuns.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "workflows.maxConcurrentRuns",
+        "description"
+      ],
+      "title": "workflows.maxConcurrentRuns description changed (+286 −253 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Maximum number of top-level workflow runs that can run concurrently. Default: 4. Range: 1-16. Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, or a custom model provider (BYOK) while signed out of GitHub.\n+Maximum number of top-level workflow runs that can run concurrently. Default: 4. Range: 1-16. Dynamic workflows need experimental mode and either usage-based billing, a Microsoft 365 account, a GitHub App installation token, or a custom model provider (BYOK) while signed out of GitHub.\n",
+      "stats": {
+        "added_chars": 286,
+        "removed_chars": 253
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_BLIND_MODEL_LABEL",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_BLIND_MODEL_LABEL"
+      ],
+      "title": "New environment variable: COPILOT_BLIND_MODEL_LABEL",
+      "impact": "informational",
+      "before": null,
+      "after": "COPILOT_BLIND_MODEL_LABEL",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.env_vars.COPILOT_EXTENSION_MODULE_SHA256",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_EXTENSION_MODULE_SHA256"
+      ],
+      "title": "New environment variable: COPILOT_EXTENSION_MODULE_SHA256",
+      "impact": "informational",
+      "before": null,
+      "after": "COPILOT_EXTENSION_MODULE_SHA256",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_EXTENSION_MODULE_SNAPSHOT",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_EXTENSION_MODULE_SNAPSHOT"
+      ],
+      "title": "New environment variable: COPILOT_EXTENSION_MODULE_SNAPSHOT",
+      "impact": "informational",
+      "before": null,
+      "after": "COPILOT_EXTENSION_MODULE_SNAPSHOT",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_PROCESS_LOG_FILE",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_PROCESS_LOG_FILE"
+      ],
+      "title": "New environment variable: COPILOT_PROCESS_LOG_FILE",
+      "impact": "informational",
+      "before": null,
+      "after": "COPILOT_PROCESS_LOG_FILE",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "storage.logs.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "logs",
+        "path"
+      ],
+      "title": "On-disk logs path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/process-<n>-4664.log",
+      "after": "<home>/.copilot/logs/process-<n>-4771.log",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    }
+  ]
 }
