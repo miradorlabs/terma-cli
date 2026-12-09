@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-09T05:25:42Z",
+  "generated_at": "2026-12-09T07:00:52Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -14303,7 +14303,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.content_allowed",
       "result": "pass",
-      "last_run": "2026-12-09T00:38:35.915079Z",
+      "last_run": "2026-12-09T06:58:53.657938Z",
       "first_passed": "2026-12-08T18:00:08.015002Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilot/v1.0.123/content"
@@ -14314,7 +14314,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.content_withheld",
       "result": "pass",
-      "last_run": "2026-12-09T00:39:06.073016Z",
+      "last_run": "2026-12-09T06:59:23.425952Z",
       "first_passed": "2026-12-08T18:00:30.662413Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilot/v1.0.123/withheld"
@@ -14325,7 +14325,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.only_opted_in",
       "result": "pass",
-      "last_run": "2026-12-09T00:39:19.888767Z",
+      "last_run": "2026-12-09T06:59:40.185519Z",
       "first_passed": "2026-12-08T18:00:46.602591Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilotOutsideARepository/v1.0.123"
@@ -14336,7 +14336,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.telemetry",
       "result": "pass",
-      "last_run": "2026-12-09T00:39:06.073055Z",
+      "last_run": "2026-12-09T06:59:23.426091Z",
       "first_passed": "2026-12-08T18:00:30.66249Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilot/v1.0.123"
@@ -14347,7 +14347,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.tools_no_token",
       "result": "pass",
-      "last_run": "2026-12-09T00:39:29.127039Z",
+      "last_run": "2026-12-09T06:59:57.180681Z",
       "first_passed": "2026-12-08T18:00:59.38397Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilotToolsGetNoExporter/v1.0.123"
