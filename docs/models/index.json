@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T14:16:49.443367261Z",
+  "generated_at": "2026-12-09T16:43:59.976929522Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -155,7 +155,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-09T14:16:49.443367261Z",
+        "at": "2026-12-09T16:43:59.976929522Z",
         "changes": 1
       },
       "probed": true
@@ -242,8 +242,8 @@
         "claude-desktop"
       ],
       "last_change": {
-        "at": "2026-12-02T05:55:26.034822613Z",
-        "changes": 2
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -288,8 +288,8 @@
         "claude"
       ],
       "last_change": {
-        "at": "2026-12-02T05:55:26.034822613Z",
-        "changes": 3
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -356,7 +356,7 @@
         "claude-desktop"
       ],
       "last_change": {
-        "at": "2026-12-08T17:12:20.606134398Z",
+        "at": "2026-12-09T16:43:59.976929522Z",
         "changes": 1
       },
       "probed": true
@@ -461,8 +461,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-02T05:55:26.034822613Z",
-        "changes": 2
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -503,8 +503,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-02T05:55:26.034822613Z",
-        "changes": 2
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -650,8 +650,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-02T05:55:26.034822613Z",
-        "changes": 2
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -692,8 +692,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-02T05:55:26.034822613Z",
-        "changes": 2
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -713,8 +713,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-02T05:55:26.034822613Z",
-        "changes": 2
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -815,8 +815,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-02T05:55:26.034822613Z",
-        "changes": 2
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -1019,7 +1019,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-20T19:23:57.807121456Z",
+        "at": "2026-12-09T16:43:59.976929522Z",
         "changes": 1
       },
       "probed": true
@@ -1040,7 +1040,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-20T19:23:57.807121456Z",
+        "at": "2026-12-09T16:43:59.976929522Z",
         "changes": 1
       },
       "probed": true
@@ -1121,8 +1121,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-23T18:52:43.50051894Z",
-        "changes": 5
+        "at": "2026-12-09T16:43:59.976929522Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -1163,7 +1163,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-20T19:23:57.807121456Z",
+        "at": "2026-12-09T16:43:59.976929522Z",
         "changes": 1
       },
       "probed": true

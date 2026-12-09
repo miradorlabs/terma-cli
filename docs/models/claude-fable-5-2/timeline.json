@@ -3,6 +3,33 @@
   "id": "claude-fable-5-2",
   "steps": [
     {
+      "at": "2026-12-09T16:43:59.976929522Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "api/listing/capabilities/async_tools",
+          "category": "api",
+          "op": "added",
+          "path": [
+            "api",
+            "listing",
+            "capabilities",
+            "async_tools"
+          ],
+          "title": "API listing capabilities.async_tools: now supported yes",
+          "impact": "informational",
+          "before": null,
+          "after": {
+            "supported": true
+          },
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-09T14:16:49.443367261Z",
       "event": "changed",
       "changes": [

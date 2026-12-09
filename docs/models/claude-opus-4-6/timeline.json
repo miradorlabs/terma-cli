@@ -3,6 +3,33 @@
   "id": "claude-opus-4-6",
   "steps": [
     {
+      "at": "2026-12-09T16:43:59.976929522Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "api/listing/capabilities/async_tools",
+          "category": "api",
+          "op": "added",
+          "path": [
+            "api",
+            "listing",
+            "capabilities",
+            "async_tools"
+          ],
+          "title": "API listing capabilities.async_tools: now supported no",
+          "impact": "informational",
+          "before": null,
+          "after": {
+            "supported": false
+          },
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-20T19:23:57.807121456Z",
       "event": "changed",
       "changes": [

@@ -193,6 +193,9 @@
   "api": {
     "listing": {
       "capabilities": {
+        "async_tools": {
+          "supported": true
+        },
         "batch": {
           "supported": true
         },
