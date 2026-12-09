@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ func awaitFollowing(t *testing.T) func(*relayRun) {
 }
 
 func TestAFollowerWaitingSinceAnEarlierSupersedeTakesOverFromTheRelayANewerTermaReplaces(t *testing.T) {
-	shortFollow(t, 2*time.Second, 4*time.Second)
+	shortFollow(t, 3*time.Second, 3*time.Second)
 	runsThis(t, false)
 	stateDir, dir, token := setUpRelay(t)
 	addr := freeAddr(t)
@@ -48,7 +49,7 @@ func TestAFollowerWaitingSinceAnEarlierSupersedeTakesOverFromTheRelayANewerTerma
 	f.Addr, f.Follow, f.Version = addr, true, "1.2.0"
 	follower := startRun(t, f)
 	waited(follower)
-	time.Sleep(followSlack + replacedMaxWait/2)
+	time.Sleep(replacedMaxWait + followSlack - 2*time.Second)
 
 	Spawn(stateDir, "1.3.0")
 	select {
@@ -121,4 +122,103 @@ func TestAFollowerKeepsWaitingWhenAskedAgainAsItGivesUp(t *testing.T) {
 		t.Fatal("the relay never stepped aside")
 	}
 	follower.await(t, "the follower")
+}
+
+func followingAHeldLock(t *testing.T) string {
+	t.Helper()
+	_, dir, _ := setUpRelay(t)
+	unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(unlock)
+	return dir
+}
+
+func countGiveUps(t *testing.T, then func(n int)) *int {
+	n := 0
+	was := followGaveUp
+	followGaveUp = func() {
+		n++
+		if then != nil {
+			then(n)
+		}
+	}
+	t.Cleanup(func() { followGaveUp = was })
+	return &n
+}
+
+func followUntilItGivesUp(t *testing.T, dir string) {
+	t.Helper()
+	unlock, busy, err := followTurn(t.Context(), dir)
+	if unlock != nil || busy || err != nil {
+		t.Fatalf("followTurn = %v, busy %v, %v; want it to give up", unlock != nil, busy, err)
+	}
+	unfollow, err := flock.TryLock(filepath.Join(dir, FollowLockFile))
+	if err != nil {
+		t.Fatalf("the follower kept %s after it gave up: %v", FollowLockFile, err)
+	}
+	unfollow()
+}
+
+func makeAskUnreadable(t *testing.T, dir string) {
+	t.Helper()
+	path := filepath.Join(dir, FollowAskedFile)
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAFollowerNobodyAsksAgainGivesUpAtItsDeadline(t *testing.T) {
+	shortFollow(t, 0, 50*time.Millisecond)
+	for _, tc := range []struct {
+		name  string
+		asked bool
+	}{
+		{"never asked", false},
+		{"asked before it began", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := followingAHeldLock(t)
+			if tc.asked {
+				askToFollow(dir)
+			}
+			gaveUp := countGiveUps(t, nil)
+			followUntilItGivesUp(t, dir)
+			if *gaveUp != 1 {
+				t.Fatalf("the follower reached its deadline %d times, want once", *gaveUp)
+			}
+		})
+	}
+}
+
+func TestAFollowerThatCannotReadTheAskWaitsAtMostOneMoreRound(t *testing.T) {
+	shortFollow(t, 0, 50*time.Millisecond)
+	t.Run("unreadable throughout", func(t *testing.T) {
+		dir := followingAHeldLock(t)
+		makeAskUnreadable(t, dir)
+		if got := followAsked(dir); got != "unreadable" {
+			t.Fatalf("followAsked = %q, want the unreadable marker", got)
+		}
+		gaveUp := countGiveUps(t, nil)
+		followUntilItGivesUp(t, dir)
+		if *gaveUp != 1 {
+			t.Fatalf("the follower reached its deadline %d times, want once", *gaveUp)
+		}
+	})
+	t.Run("asked unreadably at the deadline", func(t *testing.T) {
+		dir := followingAHeldLock(t)
+		gaveUp := countGiveUps(t, func(n int) {
+			if n == 1 {
+				makeAskUnreadable(t, dir)
+			}
+		})
+		followUntilItGivesUp(t, dir)
+		if *gaveUp != 2 {
+			t.Fatalf("the follower reached its deadline %d times, want twice", *gaveUp)
+		}
+	})
 }
