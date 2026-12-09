@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T02:31:59.817026452Z",
+  "generated_at": "2026-12-09T03:50:43.134557672Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1204.51411",
+      "released_at": "2026-12-09T03:25:16Z",
+      "captured_at": "2026-12-09T03:50:43.134557672Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1201.41126",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-09T03:50:43.134557672Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -6271,38 +6297,6 @@
       "highlights": [
         "Description of `codex mcp-server` changed",
         "Full help text of `mcp-server --help` changed (+88 −0 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.261",
-      "released_at": "2026-09-04T17:49:34.927Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.260",
-      "changes": 9,
-      "categories": {
-        "config": 6,
-        "filesystem": 1,
-        "network": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 6,
-        "notable": 3
-      },
-      "undocumented": 4,
-      "highlights": [
-        "Setting keybindingFlavor deprecated",
-        "New vendor telemetry event: tengu_feature_bad",
-        "New vendor telemetry event: tengu_feature_sad"
       ],
       "signing": "valid"
     }
