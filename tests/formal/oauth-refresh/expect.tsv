@@ -4,8 +4,10 @@ oauth-safety-3w-mixed	pass
 oauth-liveness	pass	AllRefreshesTerminate
 oauth-chart	pass
 oauth-finding-unsaved-wipe	fail:NoFalseSignOut
-oauth-finding-retired-adopt	fail:NoRetiredTokenAccepted
-oauth-finding-settle-clear-fail	fail:NoFalseSignOut
+oauth-finding-retired-adopt	pass
+oauth-finding-retired-adopt-shared	pass
+oauth-finding-settle-clear-fail	pass
+oauth-limit-unconsumed-clear-fail	fail:NoFalseSignOut
 keychain-safety	pass
 keychain-chart	pass
 keychain-finding-delete-race	pass

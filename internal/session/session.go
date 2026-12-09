@@ -95,6 +95,8 @@ func (s *Store) Bind(account string) { s.account = account }
 
 var ErrAccountConflict = errors.New("the session's manifest names another account")
 
+var ErrBusy = errors.New("could not lock the session store")
+
 func conflicts(stored, account string) bool {
 	return stored != "" && account != "" && stored != account
 }
@@ -496,7 +498,11 @@ func (s *Store) Consume(k Key, files []string) error {
 	if s.missing() {
 		return nil
 	}
-	defer s.lock()()
+	unlock, held := s.acquire()
+	defer unlock()
+	if !held {
+		return ErrBusy
+	}
 	m, deltas, err := s.loadClaimed(k)
 	if err != nil || m == nil {
 		return err
@@ -519,7 +525,11 @@ func (s *Store) Merge(fromID string, into Session, at time.Time) ([]string, erro
 	if !ValidID(fromID) || fromID == into.ID || s.missing() {
 		return nil, nil
 	}
-	defer s.lock()()
+	unlock, held := s.acquire()
+	defer unlock()
+	if !held {
+		return nil, ErrBusy
+	}
 	src, srcDeltas, err := s.load(from)
 	if err != nil || src == nil {
 		return nil, err

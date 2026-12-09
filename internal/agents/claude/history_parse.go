@@ -81,13 +81,14 @@ type claudeHistoryParser struct {
 	lastModel         map[string]string
 	lastContextWindow map[string]int64
 
-	apiReqs    map[string]claudeAPIRequestMeta
-	tools      map[string]claudePendingTool
-	pendingCmd map[string]string
-	pending    *claudePendingCall
-	held       []claudeHeldPrompt
-	heldSupp   []claudeHeldSupp
-	native     bool
+	apiReqs     map[string]claudeAPIRequestMeta
+	tools       map[string]claudePendingTool
+	pendingCmd  map[string]string
+	afterCaveat map[string]bool
+	pending     *claudePendingCall
+	held        []claudeHeldPrompt
+	heldSupp    []claudeHeldSupp
+	native      bool
 
 	unmarkedCopies bool
 
@@ -125,6 +126,7 @@ func (p *claudeHistoryParser) readFile(ctx context.Context, path, defaultAgentID
 	}
 	p.promptID = ""
 	clear(p.pendingCmd)
+	clear(p.afterCaveat)
 	return readJSONLLines(ctx, path, func(line []byte) error {
 		return p.handleLine(line, defaultAgentID)
 	})
@@ -177,17 +179,16 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 }
 
 func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgentID string) error {
-	if len(rec.Message) == 0 {
-		return nil
-	}
+	agentID := cmp.Or(rec.AgentID, defaultAgentID)
 	var msg claudeMessageEnvelope
-	if json.Unmarshal(rec.Message, &msg) != nil {
+	if len(rec.Message) == 0 || json.Unmarshal(rec.Message, &msg) != nil {
+		p.setCaveat(agentID, false)
 		return nil
 	}
 	ts := parseClaudeTime(rec.Timestamp)
 	sid := cmp.Or(p.sessionID, rec.SessionID)
-	agentID := cmp.Or(rec.AgentID, defaultAgentID)
 	if rec.IsCompactSummary {
+		p.setCaveat(agentID, false)
 		_, n := extractClaudeTextBytes(msg.Content)
 		p.bytes.AddSummary(agentID, n)
 		return nil
@@ -198,21 +199,14 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	if rec.PromptID != "" {
 		p.promptID = rec.PromptID
 	}
+	afterCaveat := p.consumeCaveat(agentID)
 
 	raw := bytes.TrimSpace(msg.Content)
 	if len(raw) == 0 {
 		return nil
 	}
 	if raw[0] == '"' {
-		var text string
-		if json.Unmarshal(raw, &text) != nil || strings.TrimSpace(text) == "" {
-			return nil
-		}
-		if err := p.flushPendingCall(); err != nil {
-			return err
-		}
-		p.bytes.AddMessages(agentID, int64(len(text)))
-		return p.emitUserPrompt(rec, sid, agentID, text, ts)
+		return p.handleUserRow(rec, sid, agentID, classifyClaudeUserString(raw, afterCaveat), ts)
 	}
 	if raw[0] != '[' {
 		return nil
@@ -221,58 +215,59 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	if json.Unmarshal(raw, &blocks) != nil {
 		return nil
 	}
-	var promptTexts []string
 	for _, blk := range blocks {
-		switch blk.Type {
-		case "text":
-			if strings.TrimSpace(blk.Text) != "" {
-				promptTexts = append(promptTexts, blk.Text)
-			}
-		case "tool_result":
-			if blk.ToolUseID == "" {
-				continue
-			}
-			tool, seenTool := p.tools[blk.ToolUseID]
-			delete(p.tools, blk.ToolUseID)
-			if !seenTool || tool.Cwd != rec.Cwd {
-				continue
-			}
-			promptID := cmp.Or(p.promptID, tool.PromptID)
-			tAgent := cmp.Or(agentID, tool.AgentID)
-			p.bytes.AddToolResult(tAgent, tool.Name, int64(len(bytes.TrimSpace(blk.Content))))
-			denied := rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
-			var skillName string
-			if !blk.IsError && !denied {
-				var err error
-				skillName, err = p.emitToolSkill(rec.Cwd, rec.GitBranch, sid, tAgent, promptID, blk.ToolUseID, tool, ts)
-				if err != nil {
-					return err
-				}
-			}
-			if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
-				decRec := p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)
-				if err := p.appendToSegment(rec.Cwd, rec.GitBranch, decRec); err != nil {
-					return err
-				}
-			}
-			trRec := p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, skillName, ts)
-			if err := p.appendToSegment(rec.Cwd, rec.GitBranch, trRec); err != nil {
+		if blk.Type != "tool_result" || blk.ToolUseID == "" {
+			continue
+		}
+		tool, seenTool := p.tools[blk.ToolUseID]
+		delete(p.tools, blk.ToolUseID)
+		if !seenTool || tool.Cwd != rec.Cwd {
+			continue
+		}
+		promptID := cmp.Or(p.promptID, tool.PromptID)
+		tAgent := cmp.Or(agentID, tool.AgentID)
+		p.bytes.AddToolResult(tAgent, tool.Name, int64(len(bytes.TrimSpace(blk.Content))))
+		denied := rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
+		var skillName string
+		if !blk.IsError && !denied {
+			var err error
+			skillName, err = p.emitToolSkill(rec.Cwd, rec.GitBranch, sid, tAgent, promptID, blk.ToolUseID, tool, ts)
+			if err != nil {
 				return err
 			}
 		}
-	}
-	if len(promptTexts) > 0 {
-		if err := p.flushPendingCall(); err != nil {
+		if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
+			decRec := p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)
+			if err := p.appendToSegment(rec.Cwd, rec.GitBranch, decRec); err != nil {
+				return err
+			}
+		}
+		trRec := p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, skillName, ts)
+		if err := p.appendToSegment(rec.Cwd, rec.GitBranch, trRec); err != nil {
 			return err
 		}
-		text := strings.Join(promptTexts, "\n")
-		p.bytes.AddMessages(agentID, int64(len(text)))
-		return p.emitUserPrompt(rec, sid, agentID, text, ts)
 	}
-	return nil
+	return p.handleUserRow(rec, sid, agentID, classifyClaudeUserBlocks(blocks, afterCaveat), ts)
+}
+
+func (p *claudeHistoryParser) handleUserRow(rec *claudeTranscriptLine, sid, agentID string, row claudeUserRow, ts time.Time) error {
+	if row.displayText == "" {
+		p.bytes.AddMessages(agentID, row.rawBytes)
+		if row.sawBuiltin {
+			p.holdBuiltinTurn(agentID)
+		}
+		return nil
+	}
+	if err := p.flushPendingCall(); err != nil {
+		return err
+	}
+	p.bytes.AddMessages(agentID, row.rawBytes)
+	return p.emitUserPrompt(rec, sid, agentID, row, ts)
 }
 
 func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, defaultAgentID string) error {
+	agentID := cmp.Or(rec.AgentID, defaultAgentID)
+	p.setCaveat(agentID, false)
 	if len(rec.Message) == 0 {
 		return nil
 	}
@@ -285,7 +280,6 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 	}
 	ts := parseClaudeTime(rec.Timestamp)
 	sid := cmp.Or(p.sessionID, rec.SessionID)
-	agentID := cmp.Or(rec.AgentID, defaultAgentID)
 	delete(p.pendingCmd, agentID)
 	callKey := cmp.Or(rec.RequestID, rec.RequestRef, msg.ID, rec.UUID)
 	if callKey == "" {

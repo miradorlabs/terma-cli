@@ -465,6 +465,24 @@ func TestInstallAllowsCanonicalAndLegacySourceURLForms(t *testing.T) {
 		t.Fatalf("re-install over legacy repo-level metadata failed: %v", err)
 	}
 
+	resWWW, err := inst.Install(context.Background(), Request{
+		Source:  "https://www.skills.sh/anthropics/skills/pdf",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	})
+	if err != nil {
+		t.Fatalf("re-install with www.skills.sh failed: %v", err)
+	}
+	if resWWW.SourceURL != "https://skills.sh/anthropics/skills/pdf" {
+		t.Fatalf("SourceURL = %q, want canonical skill URL", resWWW.SourceURL)
+	}
+
+	if _, err := inst.Install(context.Background(), Request{
+		Source:  "https://evil.skills.sh/anthropics/skills/pdf",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	}); err == nil || !strings.Contains(err.Error(), "unsupported skill source host") {
+		t.Fatalf("expected unsupported host error for subdomain, got %v", err)
+	}
+
 	if _, err := inst.Install(context.Background(), Request{
 		Source:  "https://skills.sh/evil/skills/pdf",
 		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},

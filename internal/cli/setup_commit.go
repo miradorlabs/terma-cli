@@ -39,7 +39,7 @@ func (app *App) checkSetupBaseline(profile, account string, b setupBaseline) err
 		}
 		return fmt.Errorf("%w: on disk %s, expected %s", routing.ErrAccountMismatch, existing.Account, account)
 	}
-	if b.expectPrev == nil || existing.StateID != b.expectPrev.StateID {
+	if b.expectPrev == nil || existing.StateID != b.expectPrev.StateID || existing.ConsentGeneration != b.state.ConsentGeneration {
 		return routing.ErrStaleGeneration
 	}
 	return nil
@@ -85,7 +85,7 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			}
 			st, err := routing.Replace(app.stateDir, profile, b.expectPrev, account, applyFresh)
 			return st, true, err
-		case b.expectPrev == nil || existing.StateID != b.expectPrev.StateID:
+		case b.expectPrev == nil || existing.StateID != b.expectPrev.StateID || existing.ConsentGeneration != b.state.ConsentGeneration:
 			return routing.State{}, false, routing.ErrStaleGeneration
 		case !sameSingleProject(existing, target):
 			expectPrev := existing.Expect()
@@ -95,7 +95,7 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			}
 			return st, false, err
 		default:
-			st, err := routing.Update(app.stateDir, profile, existing.ExpectConsent(), func(s *routing.State) error {
+			st, err := routing.Update(app.stateDir, profile, b.state.ExpectConsent(), func(s *routing.State) error {
 				if err := app.verifyActiveLane(account); err != nil {
 					return err
 				}

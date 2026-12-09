@@ -70,7 +70,7 @@ func (c *Client) exchangeCode(ctx context.Context, code, verifier string, port i
 	if c.installationID == "" {
 		return nil, errors.New("signing in needs this installation's id")
 	}
-	resp, err := c.postToken(ctx, nil, tokenRequest{
+	resp, err := c.postToken(ctx, nil, nil, tokenRequest{
 		GrantType:      "authorization_code",
 		Code:           code,
 		CodeVerifier:   verifier,
@@ -129,6 +129,9 @@ func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeem
 	}
 	defer unlock()
 	if c.currentGen() != gen {
+		if c.retired() {
+			return errRetired
+		}
 		return nil
 	}
 	return c.refresh(ctx, redeem)
@@ -187,6 +190,10 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 			return fmt.Errorf("%w: this machine signed out or in again since", auth.ErrNotLoggedIn)
 		default:
 			return err
+		}
+		if !stored.RetiredAt.IsZero() {
+			c.retireHeld()
+			return errRetired
 		}
 		if c.spent(stored.RefreshToken) {
 			if err := c.save(tx, held, ""); err != nil {

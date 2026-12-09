@@ -11,6 +11,16 @@ queue-safety-chain	noDeleteInProgOnDone	RouteStateDisjoint	fail:RouteStateDisjoi
 queue-safety-chain	noWaitGroupWait	NoWorkerLeaks	fail:NoWorkerLeaks	invariant
 queue-liveness	noCloseFinished	QueueTerminates	fail:QueueTerminates	property
 queue-cycle-nodeadlock	waitEvenIfParentAfter	QueueTerminates	fail:QueueTerminates	property
+queue-poison-unblocks	neverQuarantineOnStrike	HealthySessionsUnblock	fail:HealthySessionsUnblock	property
+queue-safety-chain	neverQuarantineOnStrike	PoisonQuarantined	fail:PoisonQuarantined	invariant
+queue-safety-chain	localErrStopsRoute	PoisonQuarantined	fail:PoisonQuarantined	invariant
+queue-safety-chain	resetAttemptsOnResume	NoFalseStrike	fail:NoFalseStrike	invariant
+queue-safety-chain	strikeOnRouteStop	NoFalseStrike	fail:NoFalseStrike	invariant
+queue-safety-chain	quarantineOnRouteStop	NoFalseStrike	fail:NoFalseStrike	invariant
+queue-poison-peer-stop	strikeOnWorkerStopped	NoFalseStrike	fail:NoFalseStrike	invariant
+queue-safety-parallel	strikeEveryRacer	StrikesSinceDoneAtMostOne	fail:StrikesSinceDoneAtMostOne	invariant
+queue-safety-chain	noStruckGuard	StrikesSinceDoneAtMostOne	fail:StrikesSinceDoneAtMostOne	invariant
+queue-safety-chain	noSaveOnStrike	CrashResumeSafe	fail:CrashResumeSafe	invariant
 holdings-safety-3w	noGateHold	NoHoldingsRequestWhileGated	fail:NoHoldingsRequestWhileGated	invariant
 holdings-safety-3w	noGateWaitLoop	NoHoldingsRequestWhileGated	fail:NoHoldingsRequestWhileGated	invariant
 holdings-safety-3w	passedClearsAll	NoHoldingsRequestWhileGated	fail:NoHoldingsRequestWhileGated	invariant

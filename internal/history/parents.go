@@ -59,7 +59,9 @@ func uploadedHereBy(st *RouteState, resumeQueue []*routeSessionPlan) func(key st
 	for _, sp := range resumeQueue {
 		resuming[sp.key] = true
 	}
-	return func(key string) bool { return st.IsDone(key) || st.IsInProgress(key) || resuming[key] }
+	return func(key string) bool {
+		return st.IsDone(key) || st.IsInProgress(key) || resuming[key] || !st.Failed[key].SourceModTime.IsZero()
+	}
 }
 
 func parentPresentFor(st *RouteState, held HeldSet, sourceSystem string) func(string) bool {

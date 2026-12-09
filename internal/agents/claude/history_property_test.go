@@ -103,6 +103,39 @@ func (g *claudePropGen) prompt(toSub bool, cwd, text string, extra map[string]an
 	}
 }
 
+func (g *claudePropGen) nonHumanUser(toSub bool, cwd string, content any, extra map[string]any) {
+	m := map[string]any{"type": "user", "cwd": cwd, "message": map[string]any{"role": "user", "content": content}}
+	for k, v := range extra {
+		m[k] = v
+	}
+	g.add(toSub, m)
+}
+
+func (g *claudePropGen) noise(c claudeChooser, toSub bool, cwd, toolID string) {
+	switch c.IntN(4) {
+	case 0:
+		g.nonHumanUser(toSub, cwd, "<local-command-stdout>NOISE</local-command-stdout>", nil)
+	case 1:
+		g.nonHumanUser(toSub, cwd, "<bash-stdout>NOISE</bash-stdout><bash-stderr></bash-stderr>", nil)
+	case 2:
+		g.nonHumanUser(toSub, cwd, "[Request interrupted by user for tool use]", nil)
+	default:
+		g.nonHumanUser(toSub, cwd, []any{
+			map[string]any{"type": "tool_result", "tool_use_id": toolID, "content": "out"},
+			map[string]any{"type": "text", "text": "[Request interrupted by user for tool use]"},
+		}, nil)
+	}
+}
+
+func (g *claudePropGen) builtin(c claudeChooser, toSub bool, cwd string) {
+	if c.IntN(2) == 0 {
+		g.nonHumanUser(toSub, cwd, "<local-command-caveat>Caveat: local</local-command-caveat>", map[string]any{"isMeta": true})
+		g.nonHumanUser(toSub, cwd, "<command-name>/sandbox</command-name>\n<command-message>sandbox</command-message>\n<command-args></command-args>", nil)
+		return
+	}
+	g.nonHumanUser(toSub, cwd, "<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args></command-args>", nil)
+}
+
 func (g *claudePropGen) toolResult(toSub bool, cwd, toolID string, extra map[string]any) {
 	m := map[string]any{"type": "user", "cwd": cwd, "message": map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": toolID, "content": "out"}}}}
 	for k, v := range extra {
@@ -169,13 +202,17 @@ func genClaudeStream(c claudeChooser) *claudePropGen {
 		for k := range nChunks {
 			if k > 0 {
 				for range c.IntN(3) {
-					switch c.IntN(4) {
+					switch c.IntN(6) {
 					case 0:
 						g.toolResult(toSub, cwd, cmp.Or(lastTool, "tu_unknown"), nil)
 					case 1:
 						g.add(toSub, map[string]any{"type": "user", "isMeta": true, "cwd": cwd, "message": map[string]any{"role": "user", "content": "META"}})
 					case 2:
 						g.add(toSub, map[string]any{"type": "api-request", "id": ref, "params": map[string]any{}})
+					case 3:
+						g.noise(c, toSub, cwd, cmp.Or(lastTool, "tu_unknown"))
+					case 4:
+						g.builtin(c, toSub, cwd)
 					default:
 						g.toolResult(toSub, cwd, "tu_other", map[string]any{"isMeta": true})
 					}
@@ -274,8 +311,14 @@ func genClaudeFork(c claudeChooser) *claudePropGen {
 		if i == 0 && mode == 1 && copies > 0 {
 			nPrompts = 1
 		}
+		if c.IntN(3) == 0 {
+			g.builtin(c, false, cwd)
+		}
 		for p := range nPrompts {
 			g.prompt(false, cwd, fmt.Sprintf("NATIVE_P_%d_%d", i, p), nil)
+		}
+		if c.IntN(3) == 0 {
+			g.noise(c, false, cwd, "tu_none")
 		}
 		if c.IntN(3) == 0 {
 			junk()
@@ -518,6 +561,32 @@ func TestClaudeForkPrefixKnownLimits(t *testing.T) {
 			t.Fatalf("user prompts = %q; after unmarked copies only the last held prompt is kept (accepted in #280); update this pin if the parser can now tell them apart", got)
 		}
 	})
+	model := "<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args></command-args>"
+	for _, reply := range []bool{false, true} {
+		t.Run(fmt.Sprintf("BuiltinAfterNativePrompt/reply=%v", reply), func(t *testing.T) {
+			g := &claudePropGen{exp: claudePropExpect{sid: claudePropSID}}
+			copied(g)
+			g.prompt(false, "/work/a", "NATIVE_N", nil)
+			g.nonHumanUser(false, "/work/a", model, nil)
+			if reply {
+				g.chunk(false, "/work/a", map[string]any{"requestId": "R1"}, "m1", "claude-opus-5-5", claudePropChunk{out: 4, stop: "end_turn"}, "", "r", nil)
+			}
+			if got := claudePropPrompts(t, g); len(got) != 0 {
+				t.Fatalf("user prompts = %q; after unmarked copies a builtin takes the last held slot, so the native prompt before it is dropped like TwoNativePromptsBeforeFirstReply; update this pin if the parser can now tell them apart", got)
+			}
+		})
+	}
+	for _, tail := range []string{"<local-command-stdout>x</local-command-stdout>", "[Request interrupted by user]"} {
+		t.Run("UnmarkedCopiedTailThenNoiseAtEOF/"+tail[:6], func(t *testing.T) {
+			g := &claudePropGen{exp: claudePropExpect{sid: claudePropSID}}
+			copied(g)
+			g.prompt(false, "/work/a", "COPIED_TAIL", nil)
+			g.nonHumanUser(false, "/work/a", tail, nil)
+			if got := claudePropPrompts(t, g); !slices.Equal(got, []string{"COPIED_TAIL"}) {
+				t.Fatalf("user prompts = %q; skipped noise after a held unmarked tail leaves UnmarkedCopiedTailAtEOF unchanged; update this pin if the parser can now tell it apart", got)
+			}
+		})
+	}
 }
 
 func FuzzClaudeForkPrefix(f *testing.F) {

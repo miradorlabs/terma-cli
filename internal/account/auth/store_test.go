@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -400,5 +401,40 @@ func TestASignInWithNoGenerationReadsAtZero(t *testing.T) {
 	}
 	if account, gen := AccountAt(dir, config.DefaultProfile); account != "" || gen != 1 {
 		t.Fatalf("after signing out: AccountAt = %q at %d, want signed out at 1", account, gen)
+	}
+}
+
+func TestProfiles(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	got, err := Profiles(dir)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("Profiles on empty dir = %v, %v; want empty", got, err)
+	}
+
+	if _, err := SaveCredential(dir, "work", sessionCredential("s-work")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SaveCredential(dir, "default", sessionCredential("s-default")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SaveCredential(dir, "gone", sessionCredential("s-gone")); err != nil {
+		t.Fatal(err)
+	}
+	if err := DeleteCredential(dir, "gone"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err = Profiles(dir)
+	if err != nil || !slices.Equal(got, []string{"default", "work"}) {
+		t.Fatalf("Profiles = %v, %v; want [default work]", got, err)
+	}
+
+	corruptDir := t.TempDir()
+	if err := os.WriteFile(config.CredentialsPath(corruptDir), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Profiles(corruptDir); err == nil {
+		t.Fatal("Profiles accepted corrupt JSON")
 	}
 }

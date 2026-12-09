@@ -4,56 +4,7 @@
 (* O_EXCL claiming, Consume/Merge/Prune/Retire, and Park/Unpark/Take in    *)
 (* terma-cli (internal/session/ + internal/flock/).                        *)
 (*                                                                         *)
-(* Sync commit: 352c0b4d1263360e17e47713380bb7797f0e54a0                   *)
-(*                                                                         *)
-(* Code map:                                                               *)
-(*   StartOp                 internal/session/session.go:201,496,515,      *)
-(*                           572,584,612,636,667                           *)
-(*   CreateMkdir             internal/session/session.go:178-181           *)
-(*   FlockOpen               internal/flock/flock_unix.go:39-46            *)
-(*                           internal/session/session.go:191-199           *)
-(*   FlockAcquire            internal/flock/flock_unix.go:13-37,48-68      *)
-(*   FlockTimeout            internal/flock/flock_unix.go:59-62            *)
-(*   CreateCheckMissing      internal/session/session.go:183-188           *)
-(*   ClaimReadOwner          internal/session/owner.go:54-94               *)
-(*   ClaimLoad               internal/session/owner.go:95-102              *)
-(*                           internal/session/session.go:322-358           *)
-(*   ClaimLink               internal/session/owner.go:103-113,116-145     *)
-(*   ClaimLinkOExclCreate    internal/session/owner.go:147-151             *)
-(*   ClaimLinkOExclWrite     internal/session/owner.go:152-164             *)
-(*   TouchCheckOwner         internal/session/session.go:214-223           *)
-(*   TouchUnlockedManifest   internal/session/session.go:224-230           *)
-(*   TouchUnlockedWriteDelta internal/session/session.go:231-237,310-320   *)
-(*   TouchAfterOwnerDone     internal/session/session.go:238-247           *)
-(*   TouchLockedLoad         internal/session/session.go:249-256,276-292   *)
-(*   TouchLockedWrite        internal/session/session.go:257-265           *)
-(*   ConsumeLoad             internal/session/session.go:501-507           *)
-(*                           loadClaimed 360-369: load, claim, reload      *)
-(*   ConsumeWrite            internal/session/session.go:508-512           *)
-(*   MergeLoadSrc            internal/session/session.go:524-527           *)
-(*   MergeLoadDst            internal/session/session.go:528-548           *)
-(*                           loadClaimed 360-369: load, claim, reload      *)
-(*   MergeAfterClaim         internal/session/session.go:540-548           *)
-(*   MergeWriteInto          internal/session/session.go:549-562           *)
-(*   MergeRemoveFrom         internal/session/session.go:563-569           *)
-(*   PruneSnapshot           internal/session/session.go:716-721           *)
-(*   PruneDeleteManifest     internal/session/session.go:722-728           *)
-(*   PruneDeleteOwner        internal/session/session.go:728-730           *)
-(*   PruneOwners             internal/session/owner.go:171-207             *)
-(*   RetireCheckEmpty        internal/session/session.go:594-607           *)
-(*   RetireUnlinkLock        internal/session/session.go:608               *)
-(*                           internal/flock/flock.go:47-55                 *)
-(*   RetireUnlock            internal/session/session.go:608               *)
-(*                           internal/flock/flock_unix.go:28-31            *)
-(*   RetireRemoveDir         internal/session/session.go:609               *)
-(*   ParkWrite               internal/session/session.go:618-634           *)
-(*   UnparkRead              internal/session/session.go:645-659           *)
-(*   UnparkDeliverOk         internal/session/session.go:660-664           *)
-(*   UnparkDeliverFail       internal/session/session.go:660-662           *)
-(*   TakeRenameAndGlob       internal/session/session.go:676-685           *)
-(*   TakeStepOk              internal/session/session.go:685-691           *)
-(*   TakeStepFail            internal/session/session.go:687-689           *)
-(*   Terminated              stuttering terminal step (no deadlock)        *)
+(* Sync commit and code map: see README.md next to this file.              *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
@@ -77,7 +28,6 @@ CONSTANTS
     MaxClaimRetries,       \* claim() retry cap (8 in Go)
     MaxCreateRetries,      \* create() retry cap (3 in Go)
     MaxInode,              \* bound on store.lock inode numbers (>= 3)
-    FixLockHeld,           \* FALSE = real Go (Consume/Merge ignore !held); TRUE = require held
     FixParkMkdir,          \* FALSE = real Go (Park !held has no MkdirAll); TRUE = MkdirAll retry
     Break                  \* "none" or vacuity break name
 
@@ -106,7 +56,6 @@ ASSUME AllowDeliverFail \in BOOLEAN
 ASSUME MaxClaimRetries \in Nat \ {0}
 ASSUME MaxCreateRetries \in Nat \ {0}
 ASSUME MaxInode \in Nat \ {0}
-ASSUME FixLockHeld \in BOOLEAN
 ASSUME FixParkMkdir \in BOOLEAN
 ASSUME Break \in {
     "none",
@@ -126,7 +75,9 @@ ASSUME Break \in {
     "claimInfiniteRetry",
     "noUnlockOnConflict",
     "consumeSkipsClaim",
-    "mergeSkipsClaim"
+    "mergeSkipsClaim",
+    "consumeIgnoresHeld",
+    "mergeIgnoresHeld"
 }
 
 \* Derived per-worker configuration maps
@@ -291,7 +242,7 @@ ghostVars == <<freshTouchedOk, consumedFiles, mergedInto, parkedOk, deliveredIte
 vars == <<diskLockVars, diskManifestVars, diskParkVars, workerCoreVars, workerDataVars, ghostVars>>
 
 -----------------------------------------------------------------------------
-(* Pure helpers mirroring owner.go:23-46 and session.go:99-101,294-358 *)
+(* Pure helpers mirroring owner.go:23-46 and session.go:100-102,295-370 *)
 
 Conflicts(a, b) ==
     a \in Accounts /\ b \in Accounts /\ a # b
@@ -372,9 +323,9 @@ PostAcquirePC(w, held) ==
       [] op[w] = "Park" ->
             IF held THEN "park_write" ELSE "create_check_missing"
       [] op[w] = "Consume" ->
-            IF ~held /\ FixLockHeld THEN "done_ok" ELSE "consume_load"
+            IF held \/ Break = "consumeIgnoresHeld" THEN "consume_load" ELSE "done_err"
       [] op[w] = "Merge" ->
-            IF ~held /\ FixLockHeld THEN "done_ok" ELSE "merge_load_src"
+            IF held \/ Break = "mergeIgnoresHeld" THEN "merge_load_src" ELSE "done_err"
       [] op[w] = "Prune" ->
             IF held THEN "prune_snapshot" ELSE "done_ok"
       [] op[w] = "Retire" ->
@@ -736,7 +687,7 @@ ClaimLinkOExclCreate == \E w \in Workers : ClaimLinkOExclCreateW(w)
 ClaimLinkOExclWrite == \E w \in Workers : ClaimLinkOExclWriteW(w)
 
 -----------------------------------------------------------------------------
-(* 4. Touch (session.go:201-266) *)
+(* 4. Touch (session.go:202-267) *)
 
 TouchCheckOwnerW(w) ==
     /\ pc[w] = "touch_check_owner"
@@ -872,7 +823,7 @@ TouchLockedWriteW(w) ==
 TouchLockedWrite == \E w \in Workers : TouchLockedWriteW(w)
 
 -----------------------------------------------------------------------------
-(* 5. Consume (session.go:360-369,496-513) *)
+(* 5. Consume (session.go:361-370,497-518) *)
 
 ConsumeLoadW(w) ==
     /\ pc[w] \in {"consume_load", "consume_reload"}
@@ -923,7 +874,7 @@ ConsumeWriteW(w) ==
 ConsumeWrite == \E w \in Workers : ConsumeWriteW(w)
 
 -----------------------------------------------------------------------------
-(* 6. Merge (session.go:360-369,515-570) *)
+(* 6. Merge (session.go:361-370,520-579) *)
 
 MergeLoadSrcW(w) ==
     /\ pc[w] = "merge_load_src"
@@ -1051,7 +1002,7 @@ MergeRemoveFromW(w) ==
 MergeRemoveFrom == \E w \in Workers : MergeRemoveFromW(w)
 
 -----------------------------------------------------------------------------
-(* 7. Prune (session.go:572-582,716-751) & Retire (session.go:584-610) *)
+(* 7. Prune (session.go:581-591,725-760) & Retire (session.go:593-619) *)
 
 PruneSnapshotW(w) ==
     /\ pc[w] = "prune_snapshot"
@@ -1198,7 +1149,7 @@ RetireRemoveDirW(w) ==
 RetireRemoveDir == \E w \in Workers : RetireRemoveDirW(w)
 
 -----------------------------------------------------------------------------
-(* 8. Park, Unpark, Take (session.go:612-705) *)
+(* 8. Park, Unpark, Take (session.go:621-714) *)
 
 ParkWriteW(w) ==
     /\ pc[w] = "park_write"

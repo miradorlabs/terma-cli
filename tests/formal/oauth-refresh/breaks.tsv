@@ -4,6 +4,9 @@ oauth-safety-2p	noCleanResetOnUnspent	NoFalseSignOut	fail:NoFalseSignOut	invaria
 oauth-safety-2p	noReloadStored	NoStaleTokenReplay	fail:NoStaleTokenReplay	invariant
 oauth-safety-2p	noSendGuard	NoPostPastBudget	fail:NoPostPastBudget	invariant
 oauth-liveness	noSupersededCap	AllRefreshesTerminate	fail:AllRefreshesTerminate	property
+oauth-finding-retired-adopt	noStoredRetiredCheck	NoRetiredTokenAccepted	fail:NoRetiredTokenAccepted	invariant
+oauth-finding-retired-adopt-shared	noStoredRetiredCheck	NoRetiredTokenAccepted	fail:NoRetiredTokenAccepted	invariant
+oauth-finding-settle-clear-fail	markBeforeConnect	NoFalseSignOut	fail:NoFalseSignOut	invariant
 oauth-finding-retired-adopt	reentrantMarkRetired	NoDeadlock	fail:Deadlock	deadlock
 keychain-safety	noSessionIdCheck	FailClosedOnKeychainMismatch	fail:FailClosedOnKeychainMismatch	invariant
 keychain-safety	noTombstoneGen	MonotonicGenerationOnAccountChange	fail:MonotonicGenerationOnAccountChange	invariant
