@@ -21,6 +21,8 @@ import (
 
 const loginTimeout = 5 * time.Minute
 
+const pastedCodeExchangeTimeout = 30 * time.Second
+
 const maxCallbackBody = 8 << 10
 
 const userProtocol = "user"
@@ -148,14 +150,22 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 
 func loginWithPastedCode(ctx context.Context, exchanger TokenExchanger, in io.Reader, out io.Writer, authURL, verifier string, port int, timeout time.Duration) (*Credential, error) {
 	fmt.Fprintf(out, "Open this URL in a browser on any device to authorize the CLI:\n\n  %s\n\n", authURL)
-	fmt.Fprint(out, "Paste the code the page shows, then press Enter (it works for one minute): ")
+	fmt.Fprint(out, "Paste the code the page shows, then press Enter (it expires one minute after you authorize): ")
 	code, err := readPastedCode(ctx, in, timeout)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	exchangeCtx, cancel := context.WithTimeout(ctx, pastedCodeExchangeTimeout)
 	defer cancel()
-	return exchanger.ExchangeCode(ctx, code, verifier, port)
+	cred, err := exchanger.ExchangeCode(exchangeCtx, code, verifier, port)
+	switch {
+	case err == nil:
+		return cred, nil
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	default:
+		return nil, fmt.Errorf("the sign-in code was not accepted (it may have been mistyped, or pasted over a minute after you authorized): %w", err)
+	}
 }
 
 func readPastedCode(ctx context.Context, in io.Reader, timeout time.Duration) (string, error) {

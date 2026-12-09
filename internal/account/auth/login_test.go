@@ -555,3 +555,12 @@ func TestLogin_WaitingForAPastedCodeTimesOut(t *testing.T) {
 		t.Fatalf("err = %v, exchanged = %v; want a timeout and no exchange", err, exchanger.verifier != "")
 	}
 }
+
+func TestLogin_ARefusedPastedCodeSaysWhyItMayHaveFailed(t *testing.T) {
+	t.Parallel()
+	refused := errors.New("invalid or expired credentials")
+	_, _, err := pasteLogin(t, &recordingExchanger{err: refused}, "mir_cod_late\n")
+	if !errors.Is(err, refused) || !strings.Contains(err.Error(), "over a minute after you authorized") {
+		t.Fatalf("err = %v, want the gateway's refusal with the expiry hint", err)
+	}
+}
