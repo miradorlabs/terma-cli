@@ -11,27 +11,58 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/earendil-works/pi/releases",
-    "latest": "1.8.0",
+    "latest": "1.9.0",
     "support": "supported",
-    "versions_tracked": 10,
+    "versions_tracked": 11,
     "first_tracked": "2026-10-12",
     "last_change": {
-      "from": "1.7.0",
-      "to": "1.8.0",
-      "at": "2026-12-04T07:46:29.333860412Z",
-      "released_at": "2026-12-03T12:40:45.354Z",
-      "changes": 25,
+      "from": "1.8.0",
+      "to": "1.9.0",
+      "at": "2026-12-09T21:21:48.91400926Z",
+      "released_at": "2026-12-09T21:09:27.838Z",
+      "changes": 7,
       "categories": {
-        "config": 2,
-        "telemetry": 23
+        "config": 1,
+        "telemetry": 6
       }
     }
   },
   "versions": [
     {
+      "version": "1.9.0",
+      "released_at": "2026-12-09T21:09:27.838Z",
+      "captured_at": "2026-12-09T21:21:48.91400926Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.8.0",
+      "changes": 7,
+      "categories": {
+        "config": 1,
+        "telemetry": 6
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 1
+      },
+      "undocumented": 6,
+      "highlights": [
+        "Default of codemode.inlineBudget: 3000 → 0",
+        "New telemetry field: terma.context.breakdown.files_bytes on traces/chat {target}",
+        "New telemetry field: terma.context.breakdown.messages_bytes on traces/chat {target}"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-09T21:21:48.91400926Z",
+      "attempts": 1
+    },
+    {
       "version": "1.8.0",
       "released_at": "2026-12-03T12:40:45.354Z",
-      "captured_at": "2026-12-04T07:46:29.333860412Z",
+      "captured_at": "2026-12-09T21:21:48.91400926Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -129,23 +160,24 @@
       ],
       "support": "supported",
       "previous": "1.5.2",
-      "changes": 7,
+      "changes": 24,
       "categories": {
         "binary": 3,
         "cli": 2,
-        "request": 2
+        "request": 2,
+        "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 7,
+        "informational": 24,
         "notable": 0
       },
-      "undocumented": 4,
+      "undocumented": 19,
       "highlights": [
         "Header user-agent: pi/<version> (darwin; node/v24.22.2; arm64) → pi/<version> (darwin; node/v24.22.3; arm64)",
         "Header x-stainless-package-version: 7.19.0 → 7.59.0",
-        "Description of `pi` changed"
+        "New telemetry field: event.name on logs/pi.user_prompt"
       ],
       "signing": null,
       "partial": true,
@@ -155,28 +187,22 @@
     {
       "version": "1.5.2",
       "released_at": "2026-11-10T12:24:55.226Z",
-      "captured_at": "2026-11-13T05:13:29.306022914Z",
+      "captured_at": "2026-12-09T21:21:48.91400926Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.5.1",
-      "changes": 17,
-      "categories": {
-        "telemetry": 17
-      },
+      "changes": 0,
+      "categories": {},
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 17,
+        "informational": 0,
         "notable": 0
       },
-      "undocumented": 17,
-      "highlights": [
-        "New telemetry field: event.name on logs/pi.user_prompt",
-        "New telemetry field: session.id on logs/pi.user_prompt",
-        "New telemetry surface: resource (2 fields)"
-      ],
+      "undocumented": 0,
+      "highlights": [],
       "signing": null
     },
     {

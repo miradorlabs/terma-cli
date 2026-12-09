@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T21:01:21.062900851Z",
+  "generated_at": "2026-12-09T21:21:48.91400926Z",
   "versions": [
+    {
+      "harness": "pi",
+      "name": "Pi",
+      "version": "1.9.0",
+      "released_at": "2026-12-09T21:09:27.838Z",
+      "captured_at": "2026-12-09T21:21:48.91400926Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.8.0",
+      "changes": 7,
+      "categories": {
+        "config": 1,
+        "telemetry": 6
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 1
+      },
+      "undocumented": 6,
+      "highlights": [
+        "Default of codemode.inlineBudget: 3000 → 0",
+        "New telemetry field: terma.context.breakdown.files_bytes on traces/chat {target}",
+        "New telemetry field: terma.context.breakdown.messages_bytes on traces/chat {target}"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-09T21:21:48.91400926Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -737,7 +770,7 @@
       "name": "Pi",
       "version": "1.8.0",
       "released_at": "2026-12-03T12:40:45.354Z",
-      "captured_at": "2026-12-04T07:46:29.333860412Z",
+      "captured_at": "2026-12-09T21:21:48.91400926Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -1792,23 +1825,24 @@
       ],
       "support": "supported",
       "previous": "1.5.2",
-      "changes": 7,
+      "changes": 24,
       "categories": {
         "binary": 3,
         "cli": 2,
-        "request": 2
+        "request": 2,
+        "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 7,
+        "informational": 24,
         "notable": 0
       },
-      "undocumented": 4,
+      "undocumented": 19,
       "highlights": [
         "Header user-agent: pi/<version> (darwin; node/v24.22.2; arm64) → pi/<version> (darwin; node/v24.22.3; arm64)",
         "Header x-stainless-package-version: 7.19.0 → 7.59.0",
-        "Description of `pi` changed"
+        "New telemetry field: event.name on logs/pi.user_prompt"
       ],
       "signing": null,
       "partial": true,
@@ -3107,28 +3141,22 @@
       "name": "Pi",
       "version": "1.5.2",
       "released_at": "2026-11-10T12:24:55.226Z",
-      "captured_at": "2026-11-13T05:13:29.306022914Z",
+      "captured_at": "2026-12-09T21:21:48.91400926Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.5.1",
-      "changes": 17,
-      "categories": {
-        "telemetry": 17
-      },
+      "changes": 0,
+      "categories": {},
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 17,
+        "informational": 0,
         "notable": 0
       },
-      "undocumented": 17,
-      "highlights": [
-        "New telemetry field: event.name on logs/pi.user_prompt",
-        "New telemetry field: session.id on logs/pi.user_prompt",
-        "New telemetry surface: resource (2 fields)"
-      ],
+      "undocumented": 0,
+      "highlights": [],
       "signing": null
     },
     {
@@ -6265,42 +6293,6 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.265",
-      "released_at": "2026-09-08T19:05:16.492Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.263",
-      "changes": 27,
-      "categories": {
-        "behavior": 2,
-        "caching": 1,
-        "cli": 8,
-        "config": 12,
-        "filesystem": 2,
-        "hooks": 1,
-        "network": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 16,
-        "notable": 11
-      },
-      "undocumented": 16,
-      "highlights": [
-        "Caching across_turns.stable_prefix_chars: 834 → 1255",
-        "Behaviour: compaction_command prompt changed",
-        "Behaviour: subagents system 2 text changed"
-      ],
       "signing": "valid"
     }
   ]

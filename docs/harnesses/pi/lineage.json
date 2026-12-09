@@ -3,8 +3,8 @@
   "harness": "pi",
   "window": {
     "oldest": "1.2.0",
-    "newest": "1.8.0",
-    "builds": 10
+    "newest": "1.9.0",
+    "builds": 11
   },
   "items": {
     "cli.commands.pi auth": {

@@ -3,6 +3,68 @@
   "harness": "pi",
   "steps": [
     {
+      "version": "1.9.0",
+      "previous": "1.8.0",
+      "changes": [
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.terma.context.breakdown.files_bytes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: terma.context.breakdown.files_bytes on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.terma.context.breakdown.messages_bytes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: terma.context.breakdown.messages_bytes on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.terma.context.breakdown.summary_bytes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: terma.context.breakdown.summary_bytes on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.terma.context.breakdown.system_bytes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: terma.context.breakdown.system_bytes on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.terma.context.breakdown.tools_bytes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: terma.context.breakdown.tools_bytes on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.terma.context.window_size",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: terma.context.window_size on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.codemode.inlineBudget.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of codemode.inlineBudget: 3000 → 0",
+          "impact": "notable",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.8.0",
       "previous": "1.7.0",
       "changes": [
@@ -361,52 +423,6 @@
           "documented": false
         },
         {
-          "id": "cli.commands.pi.description",
-          "category": "cli",
-          "op": "changed",
-          "title": "Description of `pi` changed",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "cli.help.--help",
-          "category": "cli",
-          "op": "changed",
-          "title": "Full help text of `--help` changed (+355 −158 chars)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "binary.sdk.@google/genai",
-          "category": "binary",
-          "op": "changed",
-          "title": "Binary sdk.@google/genai: 2.21.0 → 2.32.0",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "binary.sdk.openai",
-          "category": "binary",
-          "op": "changed",
-          "title": "Binary sdk.openai: 7.19.0 → 7.59.0",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "binary.size_bytes",
-          "category": "binary",
-          "op": "changed",
-          "title": "Binary size: 115,260,216 → 24,815,212 bytes (115.3 MB → 24.8 MB)",
-          "impact": "informational",
-          "documented": false
-        }
-      ]
-    },
-    {
-      "version": "1.5.2",
-      "previous": "1.5.1",
-      "changes": [
-        {
           "id": "telemetry.surfaces.logs/pi.user_prompt.keys.event.name",
           "category": "telemetry",
           "op": "added",
@@ -428,7 +444,7 @@
           "op": "added",
           "title": "New telemetry surface: resource (2 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.completion",
@@ -436,7 +452,7 @@
           "op": "added",
           "title": "New telemetry field: gen_ai.completion on traces/chat {target}",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.operation.name",
@@ -541,8 +557,53 @@
           "title": "New telemetry surface: traces/execute_tool {target} (6 fields)",
           "impact": "informational",
           "documented": false
+        },
+        {
+          "id": "cli.commands.pi.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `pi` changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+355 −158 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "binary.sdk.@google/genai",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary sdk.@google/genai: 2.21.0 → 2.32.0",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "binary.sdk.openai",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary sdk.openai: 7.19.0 → 7.59.0",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "binary.size_bytes",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary size: 115,260,216 → 24,815,212 bytes (115.3 MB → 24.8 MB)",
+          "impact": "informational",
+          "documented": false
         }
       ]
+    },
+    {
+      "version": "1.5.2",
+      "previous": "1.5.1",
+      "changes": []
     },
     {
       "version": "1.5.1",

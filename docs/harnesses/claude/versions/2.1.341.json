@@ -17834,6 +17834,7 @@
       "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE",
       "CLAUDE_CODE_CONFIG_LOCK_WAIT_MS",
       "CLAUDE_CODE_CONNECT_TIMEOUT_MS",
+      "CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS",
       "CLAUDE_CODE_DEBUG_LOGS_DIR",
       "CLAUDE_CODE_DEBUG_LOG_LEVEL",
       "CLAUDE_CODE_DISABLE_1M_CONTEXT",
@@ -18552,6 +18553,10 @@
       },
       "CLAUDE_CODE_CONNECT_TIMEOUT_MS": {
         "description": "Removed in v2.1.186 and now a no-op. Previously set a separate timeout for the connect, TLS, and response-header phase of a streaming API request. Use `API_TIMEOUT_MS` instead. For the response-header phase of a streaming request, see `CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS`",
+        "read": false
+      },
+      "CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS": {
+        "description": "Interval in milliseconds after which Claude Code refreshes the headers from `customHeadersHelper`. Defaults to `300000`, or five minutes. Requires Claude Code v2.1.341 or later",
         "read": false
       },
       "CLAUDE_CODE_DEBUG_LOGS_DIR": {
@@ -19875,7 +19880,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-09T21:01:21.062900851Z",
+    "fetched_at": "2026-12-09T21:21:48.91400926Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"
