@@ -132,6 +132,7 @@ func supersede(exe, stateDir, version string) {
 	}
 	_ = config.WriteFileAtomicNoSync(filepath.Join(dir, ReplaceFile), []byte(strconv.Itoa(running.PID)+"\n"), 0o600)
 	if !service && (!ours || !serviceWaiting(dir)) {
+		askToFollow(dir)
 		follow(dir, exe)
 	}
 }

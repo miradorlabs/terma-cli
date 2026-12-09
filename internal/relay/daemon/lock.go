@@ -11,7 +11,7 @@ import (
 
 var replacedMaxWait = relay.DefaultHold
 
-const followSlack = 30 * time.Second
+var followSlack = 30 * time.Second
 
 var followWaiting = func() {}
 

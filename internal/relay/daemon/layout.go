@@ -21,6 +21,7 @@ const (
 	StopFile        = "stop"
 	ReplaceFile     = "replace"
 	FollowLockFile  = "follow.lock"
+	FollowAskedFile = "follow-asked"
 	ServiceWaitFile = "service-wait.lock"
 	NoServiceFile   = "no-service"
 	EnvFile         = "env.json"
