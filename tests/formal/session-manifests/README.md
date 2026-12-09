@@ -20,21 +20,21 @@ Sync commit: `3be0da73cdabf05fcbbfd40dd25e6708f740c4ea` (2026-12-09).
 
 | Model action / state | Go code (`3be0da73`) |
 |---|---|
-| `StartOp` | `internal/session/session.go:215` (`Touch`), `510` (`Consume`), `533` (`Merge`), `594` (`Prune`), `606` (`Retire`), `634` (`Park`), `661` (`Unpark`), `692` (`Take`) |
-| `CreateMkdir` / `CreateCheckMissing` | `internal/session/session.go:180-191` (`create`: 3-attempt `os.MkdirAll` + `acquire()` + `!s.missing()`) |
-| `FlockOpen` / `FlockAcquire` / `FlockTimeout` / `LockGonePC` | `internal/session/session.go:193-213` (`acquire`, `lockOrBusy`, `unlessGone`; `Consume` and `Merge` return `ErrBusy` wrapping the lock error on a timeout, and `nil` when the lock open hit `ENOENT` because `Retire` removed `s.dir`, `session.go:514-518,541-545`), `internal/flock/flock_unix.go:13-68` (`lock`, `held`, `lockOnce` with `ctx.Done()` timeout) |
+| `StartOp` | `internal/session/session.go:222` (`Touch`), `572` (`Consume`), `595` (`Merge`), `656` (`Prune`), `668` (`Retire`), `696` (`Park`), `723` (`Unpark`), `754` (`Take`) |
+| `CreateMkdir` / `CreateCheckMissing` | `internal/session/session.go:187-198` (`create`: 3-attempt `os.MkdirAll` + `acquire()` + `!s.missing()`) |
+| `FlockOpen` / `FlockAcquire` / `FlockTimeout` / `LockGonePC` | `internal/session/session.go:200-220` (`acquire`, `lockOrBusy`, `unlessGone`; `Consume` and `Merge` return `ErrBusy` wrapping the lock error on a timeout, and `nil` when the lock open hit `ENOENT` because `Retire` removed `s.dir`, `session.go:576-580,603-607`), `internal/flock/flock_unix.go:13-68` (`lock`, `held`, `lockOnce` with `ctx.Done()` timeout) |
 | `ClaimReadOwner` / `ClaimLoad` / `ClaimLink` | `internal/session/owner.go:54-145` (`owner`, `claim` 8-retry loop + `emptyOwnerWait`, `link` hard-link `os.Link`) |
 | `ClaimLinkOExclCreate` / `ClaimLinkOExclWrite` | `internal/session/owner.go:147-164` (`writeExclusive` 2-step `O_CREATE\|O_EXCL` fallback leaving a transient 0-byte `.owner` between open and write) |
-| `TouchCheckOwner` / `TouchUnlockedManifest` / `TouchUnlockedWriteDelta` / `TouchAfterOwnerDone` | `internal/session/session.go:228-262,324-334,892-907` (`conflicts`, `!held` manifest check, `writeDeltaFile` through `writeFile`'s `MkdirAll` + retry-on-`ENOENT` loop, `afterOwner` recheck + delta rollback) |
-| `TouchLockedLoad` / `TouchLockedWrite` | `internal/session/session.go:263-280,290-306,336-372` (`load`, `fold`, `writeJSON`, `removeAll(deltas)`) |
-| `OwnerAdmits` / `ResolveAccount` / `ClaimedFromDeltas` | `internal/session/owner.go:23-46` (`effective`, `conflicts`, `admits`, `resolveAccount`), `internal/session/session.go:101-103,308-317` (`conflicts`, `claimed`) |
-| `ConsumeLoad` / `ConsumeWrite` | `internal/session/session.go:510-531` (`Consume`: `lockOrBusy()`, `ErrBusy` on a lock failure -> `loadClaimed` -> delete files -> `writeJSON` -> `removeAll`), `session.go:374-383` (`loadClaimed`: `load`, then `claim` and `load` again when the session exists) |
-| `MergeLoadSrc` / `MergeLoadDst` / `MergeAfterClaim` / `MergeWriteInto` / `MergeRemoveFrom` | `internal/session/session.go:533-592` (`Merge`: `lockOrBusy()`, `ErrBusy` on a lock failure -> `load(from)` -> `loadClaimed(into)` -> `claim(into)` when `into` is empty -> account match -> `writeJSON(into)` -> `os.Remove(from)`) |
-| `PruneSnapshot` / `PruneDeleteManifest` / `PruneDeleteOwner` / `PruneOwners` | `internal/session/session.go:594-604,741-776` (`Prune`, `prune`, `!s.hasDeltas`), `internal/session/owner.go:171-207` (`pruneOwners`) |
-| `RetireCheckEmpty` / `RetireUnlinkLock` / `RetireUnlock` / `RetireRemoveDir` | `internal/session/session.go:606-632` (`Retire`), `internal/flock/flock.go:47-55` (`Remove`: unlink before unlock on Unix), `internal/flock/flock_unix.go:28-31` |
-| `ParkWrite` | `internal/session/session.go:634-659,892-907` (`Park`: locked append to `<name>.jsonl` vs `!held` `writeFile` to `<name>~<hex>.jsonl`, which runs `MkdirAll` and the write up to 5 times while either fails with `ENOENT`) |
-| `UnparkRead` / `UnparkDeliverOk` / `UnparkDeliverFail` | `internal/session/session.go:661-690` (`Unpark`: `if !held { return nil }`, read snapshot, `deliver`, `removeAll(read)`) |
-| `TakeRenameAndGlob` / `TakeStepOk` / `TakeStepFail` | `internal/session/session.go:692-717` (`Take`: `if !held { return nil }`, rename open log to `<name>~<hex>.jsonl`, `take(path, id)` per file) |
+| `TouchCheckOwner` / `TouchUnlockedManifest` / `TouchUnlockedWriteDelta` / `TouchAfterOwnerDone` | `internal/session/session.go:235-269,331-341,954-969` (`conflicts`, `!held` manifest check, `writeDeltaFile` through `writeFile`'s `MkdirAll` + retry-on-`ENOENT` loop, `afterOwner` recheck + delta rollback) |
+| `TouchLockedLoad` / `TouchLockedWrite` | `internal/session/session.go:270-287,297-313,343-384` (`load`, `loadWithOwner`, `fold`, `writeJSON`, `removeAll(deltas)`) |
+| `OwnerAdmits` / `ResolveAccount` / `ClaimedFromDeltas` | `internal/session/owner.go:23-46` (`effective`, `conflicts`, `admits`, `resolveAccount`), `internal/session/session.go:100-102,315-324` (`conflicts`, `claimed`) |
+| `ConsumeLoad` / `ConsumeWrite` | `internal/session/session.go:572-593` (`Consume`: `lockOrBusy()`, `ErrBusy` on a lock failure -> `loadClaimed` -> delete files -> `writeJSON` -> `removeAll`), `session.go:386-395` (`loadClaimed`: `loadWithOwner`, returning directly when `o.claimed`, else `claim` and `load` again when the session exists) |
+| `MergeLoadSrc` / `MergeLoadDst` / `MergeAfterClaim` / `MergeWriteInto` / `MergeRemoveFrom` | `internal/session/session.go:595-654` (`Merge`: `lockOrBusy()`, `ErrBusy` on a lock failure -> `load(from)` -> `loadClaimed(into)` -> `claim(into)` when `into` is empty -> account match -> `writeJSON(into)` -> `os.Remove(from)`) |
+| `PruneSnapshot` / `PruneDeleteManifest` / `PruneDeleteOwner` / `PruneOwners` | `internal/session/session.go:656-666,803-838` (`Prune`, `prune`, `!s.hasDeltas`), `internal/session/owner.go:171-207` (`pruneOwners`) |
+| `RetireCheckEmpty` / `RetireUnlinkLock` / `RetireUnlock` / `RetireRemoveDir` | `internal/session/session.go:668-694` (`Retire`), `internal/flock/flock.go:47-55` (`Remove`: unlink before unlock on Unix), `internal/flock/flock_unix.go:28-31` |
+| `ParkWrite` | `internal/session/session.go:696-721,954-969` (`Park`: locked append to `<name>.jsonl` vs `!held` `writeFile` to `<name>~<hex>.jsonl`, which runs `MkdirAll` and the write up to 5 times while either fails with `ENOENT`) |
+| `UnparkRead` / `UnparkDeliverOk` / `UnparkDeliverFail` | `internal/session/session.go:723-752` (`Unpark`: `if !held { return nil }`, read snapshot, `deliver`, `removeAll(read)`) |
+| `TakeRenameAndGlob` / `TakeStepOk` / `TakeStepFail` | `internal/session/session.go:754-779` (`Take`: `if !held { return nil }`, rename open log to `<name>~<hex>.jsonl`, `take(path, id)` per file) |
 
 ## Confirmed findings on `c4832d89` (replayed against real Go code)
 

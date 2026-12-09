@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	toml "github.com/pelletier/go-toml/v2"
 	"github.com/tailscale/hujson"
@@ -22,9 +23,11 @@ const (
 )
 
 var (
-	directHookShape  = regexp.MustCompile(`^([^\s'";&|]+|'(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user ([a-z0-9-]+)$`)
-	hookEventName    = regexp.MustCompile(`^[a-z0-9-]+$`)
-	termaBinaryToken = regexp.MustCompile(`(?:^|[^a-z])terma(?:$|[^a-z])`)
+	directHookShape = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`^([^\s'";&|]+|'(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user ([a-z0-9-]+)$`)
+	})
+	hookEventName    = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9-]+$`) })
+	termaBinaryToken = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`(?:^|[^a-z])terma(?:$|[^a-z])`) })
 )
 
 type managedHookHandler struct {
@@ -128,19 +131,19 @@ func inspectManagedDoc(path string, data []byte) (active, disableAll, managedOnl
 func isManagedHookHandler(command string, args []string) bool {
 	if args != nil {
 		return isLiteralTermaBinary(command) && runnableTermaBinary(command) &&
-			len(args) == 3 && args[0] == "hook" && args[1] == "--user" && hookEventName.MatchString(args[2])
+			len(args) == 3 && args[0] == "hook" && args[1] == "--user" && hookEventName().MatchString(args[2])
 	}
 	command = strings.TrimSpace(command)
 	if strings.HasPrefix(command, "#") {
 		return false
 	}
-	if m := userHookShape.FindStringSubmatch(command); m != nil {
+	if m := userHookShape().FindStringSubmatch(command); m != nil {
 		return m[1] == m[3] && isTermaBinary(m[3])
 	}
-	if m := bareHookParts.FindStringSubmatch(command); m != nil {
+	if m := bareHookParts().FindStringSubmatch(command); m != nil {
 		return m[1] == m[3] && isTermaBinary(m[3])
 	}
-	if m := directHookShape.FindStringSubmatch(command); m != nil {
+	if m := directHookShape().FindStringSubmatch(command); m != nil {
 		return isTermaBinary(m[1])
 	}
 	return false
@@ -157,7 +160,7 @@ func isLiteralTermaBinary(p string) bool {
 		return false
 	}
 	base := strings.TrimSuffix(strings.ToLower(p), ".exe")
-	return termaBinaryToken.MatchString(base)
+	return termaBinaryToken().MatchString(base)
 }
 
 func isTermaBinary(raw string) bool {

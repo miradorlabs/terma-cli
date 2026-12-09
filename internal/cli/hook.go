@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -27,6 +30,52 @@ func HooksDisabled() bool {
 	return os.Getenv("TERMA_HOOKS") == "0"
 }
 
+func parseFastHookArgs(args []string) (event string, rest []string, ok bool) {
+	if len(args) < 2 || args[0] != "hook" {
+		return "", nil, false
+	}
+	i := 1
+	for i < len(args) {
+		if args[i] == "--user" || args[i] == "--user=true" || args[i] == "--user=false" {
+			i++
+			continue
+		}
+		if args[i] == "--" {
+			i++
+			break
+		}
+		if strings.HasPrefix(args[i], "-") {
+			return "", nil, false
+		}
+		break
+	}
+	if i >= len(args) {
+		return "", nil, false
+	}
+	return args[i], args[i+1:], true
+}
+
+func (app *App) runHook(ctx context.Context, event string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	cwd, _ := os.Getwd()
+	return dispatch.Run(ctx, app.hookDeps(), dispatch.Request{
+		Event: event, Args: args,
+		Stdin: stdin, Stdout: stdout, Stderr: stderr,
+		Version: app.version, Debug: os.Getenv("TERMA_DEBUG") != "", HooksOff: HooksDisabled() || !app.stateReady(), Cwd: cwd,
+		Getenv: os.Getenv,
+	})
+}
+
+func (app *App) executeFastHook(dir, stateDir, event string, rest []string) int {
+	if dispatch.IsGitHookEvent(event) {
+		app.dir, app.stateDir = dir, stateDir
+	} else {
+		app.configure(dir, stateDir)
+	}
+	ctx, _, stop := signalContext()
+	defer stop()
+	return app.runHook(ctx, event, rest, os.Stdin, os.Stdout, os.Stderr)
+}
+
 func (app *App) newHookCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    "hook <event> [args...]",
@@ -34,13 +83,7 @@ func (app *App) newHookCommand() *cobra.Command {
 		Hidden: true,
 		Args:   cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cwd, _ := os.Getwd()
-			status := dispatch.Run(cmd.Context(), app.hookDeps(), dispatch.Request{
-				Event: args[0], Args: args[1:],
-				Stdin: cmd.InOrStdin(), Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr(),
-				Version: app.version, Debug: os.Getenv("TERMA_DEBUG") != "", HooksOff: HooksDisabled() || !app.stateReady(), Cwd: cwd,
-				Getenv: os.Getenv,
-			})
+			status := app.runHook(cmd.Context(), args[0], args[1:], cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
 			if status != 0 {
 				return exitWith(status)
 			}

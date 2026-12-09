@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -102,10 +101,18 @@ func conflicts(stored, account string) bool {
 	return stored != "" && account != "" && stored != account
 }
 
-var safeID = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-
 func ValidID(id string) bool {
-	return id != "" && len(id) <= maxIDLen && safeID.MatchString(id) && !strings.HasPrefix(id, ".")
+	if id == "" || len(id) > maxIDLen || id[0] == '.' {
+		return false
+	}
+	for i := range len(id) {
+		switch c := id[i]; {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '.', c == '_', c == '-':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func isMultiline(v string) bool {
@@ -334,13 +341,18 @@ func (s *Store) writeDeltaFile(m *Manifest) (string, error) {
 }
 
 func (s *Store) load(k Key) (*Manifest, []string, error) {
+	m, folded, _, err := s.loadWithOwner(k)
+	return m, folded, err
+}
+
+func (s *Store) loadWithOwner(k Key) (*Manifest, []string, owner, error) {
 	m, err := s.manifest(k)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, owner{}, err
 	}
 	o, err := s.owner(k)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, owner{}, err
 	}
 	stored := m != nil
 	storedAccount := ""
@@ -368,18 +380,68 @@ func (s *Store) load(k Key) (*Manifest, []string, error) {
 	if m != nil {
 		m.Account = o.resolveAccount(stored, storedAccount, claims)
 	}
-	return m, folded, nil
+	return m, folded, o, nil
 }
 
 func (s *Store) loadClaimed(k Key) (*Manifest, []string, error) {
-	m, deltas, err := s.load(k)
-	if err != nil || m == nil {
+	m, deltas, o, err := s.loadWithOwner(k)
+	if err != nil || m == nil || o.claimed {
 		return m, deltas, err
 	}
 	if _, err := s.claim(k); err != nil {
 		return nil, nil, err
 	}
 	return s.load(k)
+}
+
+func (s *Store) HasManifestsSince(cutoff time.Time) bool {
+	tools, err := os.ReadDir(filepath.Join(s.dir, manifestsDir))
+	if err != nil {
+		return false
+	}
+	for _, t := range tools {
+		if !t.IsDir() || !ValidID(t.Name()) {
+			continue
+		}
+		entries, err := os.ReadDir(filepath.Join(s.dir, manifestsDir, t.Name()))
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			name := e.Name()
+			if !strings.HasSuffix(name, manifestExt) && !strings.HasSuffix(name, deltaExt) {
+				continue
+			}
+			if cutoff.IsZero() {
+				return true
+			}
+			info, err := e.Info()
+			if err != nil || !info.ModTime().Before(cutoff) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (s *Store) LoadKey(k Key) (*Manifest, error) {
+	if !k.valid() {
+		return nil, nil
+	}
+	m, _, err := s.load(k)
+	if err != nil || m == nil {
+		return nil, err
+	}
+	if m.Key() != k {
+		return nil, fmt.Errorf("manifest %s/%s names %s/%s", k.Tool, k.ID, m.Tool, m.SessionID)
+	}
+	if isMultiline(m.ToolVersion) {
+		m.ToolVersion = ""
+	}
+	return m, nil
 }
 
 func removeAll(paths []string) {

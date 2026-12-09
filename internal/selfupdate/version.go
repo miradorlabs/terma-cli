@@ -3,15 +3,20 @@ package selfupdate
 import (
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
-var releaseVersion = regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
-var describeVersion = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+.*-[0-9]+-g[0-9a-f]{7,40}(?:-dirty)?$`)
+var releaseVersion = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
+})
+var describeVersion = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+.*-[0-9]+-g[0-9a-f]{7,40}(?:-dirty)?$`)
+})
 
 func IsRelease(version string) bool {
-	parts := releaseVersion.FindStringSubmatch(version)
-	if parts == nil || describeVersion.MatchString(version) || strings.Contains(version, "-next") || strings.HasSuffix(version, "-dirty") {
+	parts := releaseVersion().FindStringSubmatch(version)
+	if parts == nil || describeVersion().MatchString(version) || strings.Contains(version, "-next") || strings.HasSuffix(version, "-dirty") {
 		return false
 	}
 	for part := range strings.SplitSeq(parts[4], ".") {
@@ -26,7 +31,7 @@ func Newer(current, candidate string) bool {
 	if !IsRelease(current) || !IsRelease(candidate) {
 		return false
 	}
-	a, b := releaseVersion.FindStringSubmatch(candidate), releaseVersion.FindStringSubmatch(current)
+	a, b := releaseVersion().FindStringSubmatch(candidate), releaseVersion().FindStringSubmatch(current)
 	for i := 1; i <= 3; i++ {
 		if d := compareNumber(a[i], b[i]); d != 0 {
 			return d > 0
@@ -64,7 +69,7 @@ func Newer(current, candidate string) bool {
 const SoakTime = 24 * time.Hour
 
 func Soaking(current, candidate string, published, now time.Time) bool {
-	a, b := releaseVersion.FindStringSubmatch(current), releaseVersion.FindStringSubmatch(candidate)
+	a, b := releaseVersion().FindStringSubmatch(current), releaseVersion().FindStringSubmatch(candidate)
 	if a == nil || b == nil || a[1] == b[1] && a[2] == b[2] {
 		return false
 	}
