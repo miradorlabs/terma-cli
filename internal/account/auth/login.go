@@ -73,13 +73,7 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 	}
 	if opts.CodeIn != nil {
 		authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseModeCode)
-		fmt.Fprintf(out, "Open this URL in a browser on any device to authorize the CLI:\n\n  %s\n\n", authURL)
-		fmt.Fprint(out, "Paste the code the page shows, then press Enter (it works for one minute): ")
-		code, err := readPastedCode(ctx, opts.CodeIn, timeout)
-		if err != nil {
-			return nil, err
-		}
-		return exchanger.ExchangeCode(ctx, code, pkce.Verifier, port)
+		return loginWithPastedCode(ctx, exchanger, opts.CodeIn, out, authURL, pkce.Verifier, port, timeout)
 	}
 
 	type callback struct {
@@ -150,6 +144,18 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 		}
 		return nil, ctx.Err()
 	}
+}
+
+func loginWithPastedCode(ctx context.Context, exchanger TokenExchanger, in io.Reader, out io.Writer, authURL, verifier string, port int, timeout time.Duration) (*Credential, error) {
+	fmt.Fprintf(out, "Open this URL in a browser on any device to authorize the CLI:\n\n  %s\n\n", authURL)
+	fmt.Fprint(out, "Paste the code the page shows, then press Enter (it works for one minute): ")
+	code, err := readPastedCode(ctx, in, timeout)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return exchanger.ExchangeCode(ctx, code, verifier, port)
 }
 
 func readPastedCode(ctx context.Context, in io.Reader, timeout time.Duration) (string, error) {

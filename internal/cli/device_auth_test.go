@@ -60,3 +60,23 @@ func TestDeviceAuthRefusesACodeTermaDoesNotKnow(t *testing.T) {
 		t.Fatal("nothing should be stored after a refused code")
 	}
 }
+
+func TestSetupDeviceAuthSetsTheMachineUpFromAPastedCode(t *testing.T) {
+	gateway := newFakeAuth(t)
+	setupMachine(t, gateway)
+	if err := auth.DeleteCredential(testApp.dir, config.DefaultProfile); err != nil {
+		t.Fatal(err)
+	}
+	gateway.grantLoopback("mir_cod_pasted", "u-1")
+
+	out, err := termaRun{stdin: strings.NewReader("mir_cod_pasted\n")}.combined(t, "setup", "--harness", "codex", "--yes", "--device-auth")
+	if err != nil {
+		t.Fatalf("setup --device-auth: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "response_mode=code") || !strings.Contains(out, "Paste the code the page shows") {
+		t.Fatalf("--device-auth should print a code-mode URL and ask for the code:\n%s", out)
+	}
+	if stored, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != nil || !strings.HasPrefix(stored.SessionID, "s-granted-") {
+		t.Fatalf("setup should store the session the pasted code bought: %+v, %v", stored, err)
+	}
+}
