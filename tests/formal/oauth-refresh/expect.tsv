@@ -1,9 +1,11 @@
 # config<TAB>expected-verdict<TAB>[temporal-property]
 oauth-safety-2p	pass
 oauth-safety-3w-mixed	pass
+oauth-safety-2p-savefail	pass
+oauth-safety-3w-savefail	pass
 oauth-liveness	pass	AllRefreshesTerminate
 oauth-chart	pass
-oauth-finding-unsaved-wipe	fail:NoFalseSignOut
+oauth-finding-unsaved-wipe	pass
 oauth-finding-retired-adopt	pass
 oauth-finding-retired-adopt-shared	pass
 oauth-finding-settle-clear-fail	pass

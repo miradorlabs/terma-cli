@@ -234,15 +234,44 @@ func (c *Client) endSignIn(tx *auth.Tx, current *auth.Credential) error {
 
 func (c *Client) save(tx *auth.Tx, cred *auth.Credential, spent string) error {
 	err := updateCredential(tx, c.profile, cred)
+	var saved []func()
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	switch {
 	case err == nil:
 		c.unsaved = nil
+		saved, c.holds = c.holds, nil
 	case spent != "":
 		c.unsaved = append(c.unsaved, spent)
 	}
+	c.mu.Unlock()
+	for _, release := range saved {
+		release()
+	}
 	return err
+}
+
+func (c *Client) holdRotation(tx *auth.Tx, refreshToken string) (done func(), err error) {
+	if tx == nil {
+		return func() {}, nil
+	}
+	release, err := tx.HoldRotation(refreshToken)
+	if errors.Is(err, auth.ErrRotationHeld) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, fmt.Errorf("record the refresh before sending it: %w", err)
+	}
+	return func() {
+		c.mu.Lock()
+		keep := slices.Contains(c.unsaved, refreshToken)
+		if keep {
+			c.holds = append(c.holds, release)
+		}
+		c.mu.Unlock()
+		if !keep {
+			release()
+		}
+	}, nil
 }
 
 func (c *Client) refuse(refreshToken string) {

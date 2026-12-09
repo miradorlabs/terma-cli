@@ -1,0 +1,172 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/config"
+)
+
+type rotatingServer struct {
+	mu        sync.Mutex
+	current   int
+	spent     []string
+	presented []string
+}
+
+func (s *rotatingServer) serve(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != tokenPath {
+		w.Write([]byte(`{}`))
+		return
+	}
+	var body tokenRequest
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.presented = append(s.presented, body.RefreshToken)
+	switch {
+	case body.RefreshToken == fmt.Sprintf("refresh-%d", s.current):
+		s.spent = append(s.spent, body.RefreshToken)
+		s.current++
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"access_token": fmt.Sprintf("access-%d", s.current), "refresh_token": fmt.Sprintf("refresh-%d", s.current),
+			"token_type": "Bearer", "expires_in": 3600, "session_id": "session-test", "family_id": "session-test",
+			"user": map[string]string{"id": "user-1"},
+		})
+	case slices.Contains(s.spent, body.RefreshToken):
+		w.WriteHeader(http.StatusConflict)
+		w.Write([]byte(`{"error":{"code":"ABORTED","reason":"REFRESH_SUPERSEDED","message":"superseded"}}`))
+	default:
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(`{"error":{"code":"UNAUTHENTICATED","message":"invalid refresh token"}}`))
+	}
+}
+
+func (s *rotatingServer) sent() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.presented...)
+}
+
+func failOneSave(t *testing.T) {
+	t.Helper()
+	update := updateCredential
+	var once sync.Once
+	updateCredential = func(tx *auth.Tx, profile string, cred *auth.Credential) error {
+		failed := false
+		once.Do(func() { failed = true })
+		if failed {
+			return errors.New("disk full")
+		}
+		return update(tx, profile, cred)
+	}
+	t.Cleanup(func() { updateCredential = update })
+}
+
+func unsavedRotation(t *testing.T) (a, b *Client, srv *rotatingServer) {
+	t.Helper()
+	srv = &rotatingServer{}
+	ts := httptest.NewServer(http.HandlerFunc(srv.serve))
+	t.Cleanup(ts.Close)
+	a = newTestClient(t, ts.URL, &auth.Credential{AccessToken: "access-0", RefreshToken: "refresh-0",
+		ExpiresAt: time.Now().Add(-time.Hour), UserID: "user-1"}, "")
+	b = newTestClientInDir(t, a.dir, ts.URL)
+	failOneSave(t)
+	if err := a.Refresh(context.Background()); err == nil {
+		t.Fatal("the rotation was stored by a store that fails")
+	}
+	if got := a.Credential().RefreshToken; got != "refresh-1" {
+		t.Fatalf("the renewing process holds %q, want the live refresh-1", got)
+	}
+	return a, b, srv
+}
+
+func TestAPeerNeverEndsASignInAnotherLiveProcessRenewedButCouldNotSave(t *testing.T) {
+	a, b, srv := unsavedRotation(t)
+
+	errB := b.Refresh(context.Background())
+	if !errors.Is(errB, auth.ErrRotationHeld) || errors.Is(errB, auth.ErrNotLoggedIn) {
+		t.Fatalf("the peer's refresh = %v, want a retryable error that keeps the sign-in", errB)
+	}
+	stored, err := auth.LoadCredential(a.dir, config.DefaultProfile)
+	if err != nil || stored.RefreshToken != "refresh-0" {
+		t.Fatalf("stored %+v, %v; want the sign-in kept for the process holding refresh-1", stored, err)
+	}
+	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0"}) {
+		t.Fatalf("presented %v, want only the renewing process's refresh-0", sent)
+	}
+
+	if err := a.RefreshRefused(context.Background(), TokenSHA256("access-1")); err != nil {
+		t.Fatalf("the renewing process's next refresh = %v, want its pair saved and renewed", err)
+	}
+	if got := storedPair(t, a); got.RefreshToken != "refresh-2" {
+		t.Fatalf("stored %q, want the renewing process's refresh-2", got.RefreshToken)
+	}
+	if err := b.Refresh(context.Background()); err != nil {
+		t.Fatalf("the peer's later refresh = %v, want the saved pair adopted", err)
+	}
+	if got := b.Credential().RefreshToken; got != "refresh-2" {
+		t.Fatalf("the peer holds %q, want refresh-2", got)
+	}
+	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0", "refresh-1"}) {
+		t.Fatalf("presented %v, want each token once", sent)
+	}
+}
+
+func exitProcess(c *Client) {
+	c.mu.Lock()
+	holds := c.holds
+	c.holds = nil
+	c.mu.Unlock()
+	for _, release := range holds {
+		release()
+	}
+}
+
+func TestASignInRenewedOnlyByAProcessThatExitedEndsOnASecondSupersededAnswer(t *testing.T) {
+	a, b, srv := unsavedRotation(t)
+	exitProcess(a)
+
+	if err := b.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("the peer's refresh = %v, want the sign-in over once refresh-1 left with its process", err)
+	}
+	if _, err := auth.LoadCredential(a.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("the stored sign-in survived: %v", err)
+	}
+	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0", "refresh-0", "refresh-0"}) {
+		t.Fatalf("presented %v, want the peer's superseded refresh-0 twice", sent)
+	}
+	if held, _ := filepath.Glob(filepath.Join(a.dir, "refresh-*.lock")); len(held) != 0 {
+		t.Fatalf("left %v behind", held)
+	}
+}
+
+func TestAWorkerSharingTheRenewingClientSavesItsPair(t *testing.T) {
+	a, b, srv := unsavedRotation(t)
+	always := func(_, _ *auth.Credential) bool { return true }
+	if err := a.refresh(context.Background(), always); err != nil {
+		t.Fatalf("a second refresh in the renewing process = %v, want its pair saved and renewed", err)
+	}
+	if got := storedPair(t, a); got.RefreshToken != "refresh-2" || !got.RefreshInDoubtSince.IsZero() {
+		t.Fatalf("stored %+v, want refresh-2 with no doubt", got)
+	}
+	if err := b.Refresh(context.Background()); err != nil || b.Credential().RefreshToken != "refresh-2" {
+		t.Fatalf("the peer's refresh = %v holding %q, want refresh-2 adopted", err, b.Credential().RefreshToken)
+	}
+	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0", "refresh-1"}) {
+		t.Fatalf("presented %v, want each token once", sent)
+	}
+	if held, _ := filepath.Glob(filepath.Join(a.dir, "refresh-*.lock")); len(held) != 0 {
+		t.Fatalf("left %v behind", held)
+	}
+}

@@ -26,6 +26,11 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		}
 		return errSessionExpired
 	}
+	done, err := c.holdRotation(tx, current.RefreshToken)
+	if err != nil {
+		return err
+	}
+	defer done()
 	first := current.RefreshInDoubtSince
 	if !first.IsZero() && !withinBudget(first, 0) {
 		return c.endSignIn(tx, current)

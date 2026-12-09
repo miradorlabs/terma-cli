@@ -42,6 +42,7 @@ type Client struct {
 	credential *auth.Credential
 	tokenGen   uint64
 	unsaved    []string
+	holds      []func()
 	refused    string
 	refreshing chan struct{}
 

@@ -7,6 +7,8 @@ oauth-liveness	noSupersededCap	AllRefreshesTerminate	fail:AllRefreshesTerminate	
 oauth-finding-retired-adopt	noStoredRetiredCheck	NoRetiredTokenAccepted	fail:NoRetiredTokenAccepted	invariant
 oauth-finding-retired-adopt-shared	noStoredRetiredCheck	NoRetiredTokenAccepted	fail:NoRetiredTokenAccepted	invariant
 oauth-finding-settle-clear-fail	markBeforeConnect	NoFalseSignOut	fail:NoFalseSignOut	invariant
+oauth-finding-unsaved-wipe	noRotationHold	NoFalseSignOut	fail:NoFalseSignOut	invariant
+oauth-safety-2p-savefail	noRotationHold	NoFalseSignOut	fail:NoFalseSignOut	invariant
 oauth-finding-retired-adopt	reentrantMarkRetired	NoDeadlock	fail:Deadlock	deadlock
 keychain-safety	noSessionIdCheck	FailClosedOnKeychainMismatch	fail:FailClosedOnKeychainMismatch	invariant
 keychain-safety	noTombstoneGen	MonotonicGenerationOnAccountChange	fail:MonotonicGenerationOnAccountChange	invariant
