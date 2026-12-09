@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/machine"
@@ -24,6 +25,11 @@ const maxCallbackBody = 8 << 10
 
 const userProtocol = "user"
 
+const (
+	responseFormPost = "form_post"
+	responseCode     = "code"
+)
+
 type TokenExchanger interface {
 	ExchangeCode(ctx context.Context, code, verifier string, port int) (*Credential, error)
 	ExchangeDelegatedCode(ctx context.Context, code, verifier string) (*Credential, error)
@@ -33,6 +39,7 @@ type LoginOptions struct {
 	AppURL    string
 	Label     string
 	NoBrowser bool
+	CodeIn    io.Reader
 	Out       io.Writer
 	Timeout   time.Duration
 }
@@ -59,6 +66,21 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 	defer func() { _ = listener.Close() }()
 
 	port := listener.Addr().(*net.TCPAddr).Port
+
+	timeout := opts.Timeout
+	if timeout == 0 {
+		timeout = loginTimeout
+	}
+	if opts.CodeIn != nil {
+		authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseCode)
+		fmt.Fprintf(out, "Open this URL in a browser on any device to authorize the CLI:\n\n  %s\n\n", authURL)
+		fmt.Fprint(out, "Paste the code the page shows, then press Enter: ")
+		code, err := readPastedCode(ctx, opts.CodeIn, timeout)
+		if err != nil {
+			return nil, err
+		}
+		return exchanger.ExchangeCode(ctx, code, pkce.Verifier, port)
+	}
 
 	type callback struct {
 		code string
@@ -102,7 +124,7 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 		_ = server.Shutdown(shutdownCtx)
 	}()
 
-	authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label)
+	authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseFormPost)
 	if opts.NoBrowser {
 		fmt.Fprintf(out, "Open this URL to authorize the CLI:\n\n  %s\n\n", authURL)
 	} else {
@@ -113,10 +135,6 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 	}
 	fmt.Fprintln(out, "Waiting for authorization...")
 
-	timeout := opts.Timeout
-	if timeout == 0 {
-		timeout = loginTimeout
-	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -132,6 +150,23 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 		}
 		return nil, ctx.Err()
 	}
+}
+
+func readPastedCode(ctx context.Context, in io.Reader, timeout time.Duration) (string, error) {
+	line, err := readGrantLine(ctx, in, timeout)
+	switch {
+	case ctx.Err() != nil:
+		return "", ctx.Err()
+	case errors.Is(err, errGrantTimeout):
+		return "", fmt.Errorf("timed out after %s waiting for the sign-in code", timeout)
+	case err != nil:
+		return "", fmt.Errorf("read the sign-in code: %w", err)
+	}
+	code := strings.TrimSpace(string(line))
+	if code == "" {
+		return "", errors.New("no sign-in code was entered: run `terma setup --device-auth` again")
+	}
+	return code, nil
 }
 
 func callbackParams(w http.ResponseWriter, r *http.Request) (state, code string, ok bool) {
@@ -168,13 +203,13 @@ func isLoopbackRequest(r *http.Request, port int) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func buildAuthorizeURL(appURL, challenge, state string, port int, label string) string {
+func buildAuthorizeURL(appURL, challenge, state string, port int, label, responseMode string) string {
 	u := appURL + "/cli/auth"
 	q := url.Values{}
 	q.Set("challenge", challenge)
 	q.Set("state", state)
 	q.Set("port", strconv.Itoa(port))
-	q.Set("response_mode", "form_post")
+	q.Set("response_mode", responseMode)
 	q.Set("protocol", userProtocol)
 	if label != "" {
 		q.Set("label", label)

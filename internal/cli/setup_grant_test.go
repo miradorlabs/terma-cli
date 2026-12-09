@@ -82,6 +82,7 @@ func TestDesktopGrantTakesOnlyIdsAndNeverAsks(t *testing.T) {
 		{[]string{"-y", "--org", org}, "needs --project"},
 		{[]string{"-y", "--org", org, "--project", "Beta Core"}, "needs --project"},
 		{[]string{"-y", "--org", org, "--project", project, "--no-browser"}, "drop --no-browser"},
+		{[]string{"-y", "--org", org, "--project", project, "--device-auth"}, "drop --device-auth"},
 	} {
 		args := append([]string{"setup", "--desktop-grant", "--harness", "codex"}, tc.args...)
 		stdout, _, err := termaRun{stdin: strings.NewReader(identityLine(deskUser, org))}.exec(t, args...)

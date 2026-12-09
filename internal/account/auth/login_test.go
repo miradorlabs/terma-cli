@@ -500,3 +500,58 @@ func TestLogin_RefusedCallbacksDoNotCancelThePendingLogin(t *testing.T) {
 		t.Errorf("code = %q, want the legitimate one", exchanger.code)
 	}
 }
+
+func pasteLogin(t *testing.T, exchanger TokenExchanger, pasted string) (*Credential, string, error) {
+	t.Helper()
+	var out strings.Builder
+	cred, err := Login(context.Background(), exchanger, LoginOptions{
+		AppURL: "https://app.example.test", CodeIn: strings.NewReader(pasted), Out: &out, Timeout: 10 * time.Second,
+	})
+	return cred, out.String(), err
+}
+
+func TestLogin_ExchangesAPastedCodeWithTheVerifierAndPort(t *testing.T) {
+	t.Parallel()
+	exchanger := &recordingExchanger{}
+	cred, out, err := pasteLogin(t, exchanger, "  mir_cod_pasted \r\nnext prompt's answer\n")
+	if err != nil || cred == nil || cred.AccessToken != "mir_cli_test" {
+		t.Fatalf("Login = %+v, %v\n%s", cred, err, out)
+	}
+	if exchanger.code != "mir_cod_pasted" || exchanger.delegated {
+		t.Errorf("exchanged %q (delegated %v), want the trimmed pasted code as a loopback login", exchanger.code, exchanger.delegated)
+	}
+	query := func() url.Values { u, _ := url.Parse(extractURL(out)); return u.Query() }()
+	if got := query.Get("response_mode"); got != "code" {
+		t.Errorf("response_mode = %q, want code so the page shows the code instead of posting it", got)
+	}
+	sum := sha256.Sum256([]byte(exchanger.verifier))
+	if query.Get("challenge") != base64.RawURLEncoding.EncodeToString(sum[:]) {
+		t.Error("the exchanged verifier does not match the challenge in the URL")
+	}
+	if query.Get("port") != strconv.Itoa(exchanger.port) || exchanger.port < 1024 {
+		t.Errorf("exchanged port %d, URL port %q: the code is bound to the port in the URL", exchanger.port, query.Get("port"))
+	}
+}
+
+func TestLogin_NoPastedCodeNeverExchanges(t *testing.T) {
+	t.Parallel()
+	for _, pasted := range []string{"", "\n", "   \n"} {
+		exchanger := &recordingExchanger{}
+		if _, out, err := pasteLogin(t, exchanger, pasted); err == nil || exchanger.verifier != "" {
+			t.Errorf("pasted %q: err = %v, exchanged = %v; want an error and no exchange\n%s", pasted, err, exchanger.verifier != "", out)
+		}
+	}
+}
+
+func TestLogin_WaitingForAPastedCodeTimesOut(t *testing.T) {
+	t.Parallel()
+	in, feed := io.Pipe()
+	defer func() { _ = feed.Close() }()
+	exchanger := &recordingExchanger{}
+	_, err := Login(context.Background(), exchanger, LoginOptions{
+		AppURL: "https://app.example.test", CodeIn: in, Out: io.Discard, Timeout: 20 * time.Millisecond,
+	})
+	if err == nil || !strings.Contains(err.Error(), "timed out") || exchanger.verifier != "" {
+		t.Fatalf("err = %v, exchanged = %v; want a timeout and no exchange", err, exchanger.verifier != "")
+	}
+}
