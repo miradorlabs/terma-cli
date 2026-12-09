@@ -11,29 +11,56 @@
       "language": "rust"
     },
     "changelog": "https://github.com/openai/codex/releases",
-    "latest": "0.174.0",
+    "latest": "0.175.0",
     "support": "degraded",
-    "versions_tracked": 111,
+    "versions_tracked": 112,
     "first_tracked": "2026-01-25",
     "last_change": {
-      "from": "0.173.0",
-      "to": "0.174.0",
-      "at": "2026-12-04T02:33:27.509079726Z",
-      "released_at": "2026-12-04T02:12:08.941Z",
-      "changes": 93,
+      "from": "0.174.0",
+      "to": "0.175.0",
+      "at": "2026-12-09T02:31:59.817026452Z",
+      "released_at": "2026-12-09T02:00:04.501Z",
+      "changes": 166,
       "categories": {
-        "behavior": 2,
-        "cli": 23,
-        "config": 32,
-        "filesystem": 5,
-        "prompt": 1,
-        "request": 2,
-        "support": 7,
-        "telemetry": 21
+        "cli": 147,
+        "config": 13,
+        "telemetry": 6
       }
     }
   },
   "versions": [
+    {
+      "version": "0.175.0",
+      "released_at": "2026-12-09T02:00:04.501Z",
+      "captured_at": "2026-12-09T02:31:59.817026452Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.174.0",
+      "changes": 166,
+      "categories": {
+        "cli": 147,
+        "config": 13,
+        "telemetry": 6
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 159,
+        "notable": 7
+      },
+      "undocumented": 18,
+      "highlights": [
+        "Command removed: `codex apply`",
+        "Command removed: `codex cloud`",
+        "Command removed: `codex cloud apply`"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-09T02:31:59.817026452Z",
+      "attempts": 1
+    },
     {
       "version": "0.174.0",
       "released_at": "2026-12-04T02:12:08.941Z",
@@ -150,25 +177,25 @@
       ],
       "support": "supported",
       "previous": "0.170.0",
-      "changes": 76,
+      "changes": 266,
       "categories": {
         "cli": 8,
         "config": 40,
         "filesystem": 18,
-        "telemetry": 8,
+        "telemetry": 198,
         "tools": 2
       },
       "impact": {
         "breaking": 0,
-        "degrading": 3,
-        "informational": 58,
-        "notable": 15
+        "degrading": 0,
+        "informational": 255,
+        "notable": 11
       },
-      "undocumented": 53,
+      "undocumented": 220,
       "highlights": [
-        "Telemetry surface no longer sent: traces/built_tools.load_discoverable_tools",
-        "Telemetry surface no longer sent: traces/prepare_tool_recommendations",
-        "Telemetry surface no longer sent: traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs"
+        "exec tool description changed (+50 −85 chars)",
+        "collaboration/spawn_agent tool description changed (+848 −0 chars)",
+        "New setting: features.guardian_nested_approval_context"
       ],
       "signing": "valid",
       "attempted_at": "2026-11-20T01:10:01.695546758Z",
@@ -177,29 +204,28 @@
     {
       "version": "0.170.0",
       "released_at": "2026-11-18T03:45:45.798Z",
-      "captured_at": "2026-12-04T02:33:27.509079726Z",
+      "captured_at": "2026-12-09T02:31:59.817026452Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "0.169.1",
-      "changes": 201,
+      "changes": 3,
       "categories": {
-        "config": 3,
-        "telemetry": 198
+        "config": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 201,
+        "informational": 3,
         "notable": 0
       },
-      "undocumented": 192,
+      "undocumented": 2,
       "highlights": [
-        "New telemetry surface: logs/codex.api_request (19 fields)",
-        "New telemetry surface: logs/codex.conversation_starts (20 fields)",
-        "New telemetry surface: logs/codex.sse_event (19 fields)"
+        "New setting: features.multi_environment_mcp",
+        "New setting: otel.headers_helper",
+        "New setting: otel.headers_helper_refresh_interval_ms"
       ],
       "signing": "valid",
       "attempted_at": "2026-11-18T04:07:23.351960273Z",
@@ -208,7 +234,7 @@
     {
       "version": "0.169.1",
       "released_at": "2026-11-17T22:26:21.61Z",
-      "captured_at": "2026-12-04T02:33:27.509079726Z",
+      "captured_at": "2026-12-09T02:31:59.817026452Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -242,7 +268,7 @@
     {
       "version": "0.169.0",
       "released_at": "2026-11-13T08:43:21.818Z",
-      "captured_at": "2026-12-02T02:42:53.78310152Z",
+      "captured_at": "2026-12-09T02:31:59.817026452Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -277,31 +303,31 @@
     {
       "version": "0.168.0",
       "released_at": "2026-11-13T04:00:31.594Z",
-      "captured_at": "2026-11-24T00:44:18.786549385Z",
+      "captured_at": "2026-12-09T02:31:59.817026452Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "0.167.2",
-      "changes": 46,
+      "changes": 49,
       "categories": {
         "cli": 5,
         "config": 37,
-        "telemetry": 3,
+        "telemetry": 6,
         "tools": 1
       },
       "impact": {
         "breaking": 0,
-        "degrading": 0,
+        "degrading": 3,
         "informational": 40,
         "notable": 6
       },
-      "undocumented": 36,
+      "undocumented": 39,
       "highlights": [
-        "exec tool description changed (+281 −862 chars)",
-        "New setting: features.hosted_search_policy",
-        "Setting no longer read: features.incremental_tools_legacy"
+        "Telemetry surface no longer sent: traces/built_tools.load_discoverable_tools",
+        "Telemetry surface no longer sent: traces/prepare_tool_recommendations",
+        "Telemetry surface no longer sent: traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs"
       ],
       "signing": "valid"
     },

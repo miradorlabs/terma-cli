@@ -3,7 +3,7 @@
   "harness": "codex",
   "version": "0.169.1",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-04T02:33:27.509079726Z",
+  "captured_at": "2026-12-09T02:31:59.817026452Z",
   "capture": {
     "command": [
       "codex",
@@ -49,7 +49,7 @@
       "side_requests": "2026-11-17T22:53:16.748029703Z",
       "storage": "2026-11-17T22:53:16.748029703Z",
       "support": "2026-11-17T22:53:16.748029703Z",
-      "telemetry": "2026-12-04T02:33:27.509079726Z",
+      "telemetry": "2026-12-09T02:31:59.817026452Z",
       "tools": "2026-11-17T22:53:16.748029703Z"
     },
     "attempted_at": "2026-11-17T22:53:16.748029703Z",
@@ -968,124 +968,6 @@
         "temporality": "delta",
         "type": "histogram"
       },
-      "traces/built_tools.load_discoverable_tools": {
-        "keys": {
-          "busy_ns": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "code.file.path": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "code.line.number": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "code.module.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "idle_ns": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "mirador.project.id": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "target": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "thread.id": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "thread.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          }
-        },
-        "parent": "traces/built_tools"
-      },
-      "traces/prepare_tool_recommendations": {
-        "keys": {
-          "busy_ns": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "code.file.path": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "code.line.number": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "code.module.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "idle_ns": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "mirador.project.id": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "target": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "thread.id": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "thread.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          }
-        },
-        "parent": "traces/step_context.capture"
-      },
       "traces/skills.shadow_selection.rank": {
         "keys": {
           "busy_ns": {
@@ -1150,100 +1032,6 @@
           }
         },
         "parent": "traces/build_extension_turn_input_items"
-      },
-      "traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs": {
-        "keys": {
-          "app.version": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "auth_mode": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "code.file.path": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "code.line.number": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "code.module.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "conversation.id": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "duration_ms": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "event.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "event.timestamp": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "level": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "model": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "originator": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "slug": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "target": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "terminal.type": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          }
-        }
       }
     }
   },

@@ -3,6 +3,1340 @@
   "harness": "codex",
   "steps": [
     {
+      "version": "0.175.0",
+      "previous": "0.174.0",
+      "changes": [
+        {
+          "id": "telemetry.surfaces.metrics/codex.cli.config_override.key",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.cli.config_override.key (4 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.cli.config_override.launch",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.cli.config_override.launch (3 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.remote_models.lookup.outcome",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.remote_models.lookup.outcome (3 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/skills.executor.refresh_executor_catalog.parent",
+          "category": "telemetry",
+          "op": "changed",
+          "title": "Telemetry surfaces.traces/skills.executor.refresh_executor_catalog.parent changed: \"traces/step_context.capture\" → \"traces/tool_contributor.prepare_for_step\"",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/skills.host.discover_catalog.parent",
+          "category": "telemetry",
+          "op": "changed",
+          "title": "Telemetry surfaces.traces/skills.host.discover_catalog.parent changed: \"traces/step_context.capture\" → \"traces/tool_contributor.prepare_for_step\"",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/tool_contributor.prepare_for_step",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/tool_contributor.prepare_for_step (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.commands.codex.options.--approve-for-me.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex --approve-for-me`: description changed (+178 −82 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex agents.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex agents --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex agents.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex agents --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex agents.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex agents --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex app.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex app --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex app.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex app --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex app.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex app --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex app-server.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex app-server --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex app-server.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex app-server --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex app-server.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex app-server --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex apply",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `codex apply`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex archive.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex archive --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex archive.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex archive --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex archive.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex archive --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex cloud",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `codex cloud`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex cloud apply",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `codex cloud apply`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex cloud diff",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `codex cloud diff`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex cloud exec",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `codex cloud exec`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex cloud list",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `codex cloud list`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex cloud status",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `codex cloud status`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex completion.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex completion --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex completion.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex completion --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex completion.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex completion --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex debug.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex debug --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex debug.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex debug --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex debug.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex debug --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex delete.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex delete --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex delete.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex delete --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex delete.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex delete --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex doctor.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex doctor --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex doctor.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex doctor --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex doctor.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex doctor --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--cloud",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --cloud`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--env",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --env`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec-server.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec-server --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec-server.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec-server --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec-server.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec-server --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec-server.options.--listen.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec-server --listen`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex features.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex features --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex features.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex features --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex features.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex features --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex fork.options.--approve-for-me.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex fork --approve-for-me`: description changed (+178 −82 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex fork.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex fork --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex fork.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex fork --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex fork.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex fork --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex login.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex login --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex login.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex login --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex login.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex login --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex logout.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex logout --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex logout.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex logout --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex logout.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex logout --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex mcp.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex mcp --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex mcp.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex mcp --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex mcp.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex mcp --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex migrate-nfs-db.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex migrate-nfs-db --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex migrate-nfs-db.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex migrate-nfs-db --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex migrate-nfs-db.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex migrate-nfs-db --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex migrate-rollouts.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex migrate-rollouts --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex migrate-rollouts.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex migrate-rollouts --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex migrate-rollouts.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex migrate-rollouts --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex plugin.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex plugin --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex plugin.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex plugin --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex plugin.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex plugin --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex queue.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex queue --config`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex queue.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex queue --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex queue.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex queue --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex remote-control.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex remote-control --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex remote-control.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex remote-control --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex remote-control.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex remote-control --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex resume.options.--approve-for-me.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex resume --approve-for-me`: description changed (+178 −82 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex resume.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex resume --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex resume.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex resume --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex resume.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex resume --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex review --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex review --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex review --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex sandbox.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex sandbox --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex sandbox.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex sandbox --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex sandbox.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex sandbox --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex unarchive.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex unarchive --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex unarchive.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex unarchive --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex unarchive.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex unarchive --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex update.options.--config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex update --config`: description changed (+206 −383 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex update.options.--disable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex update --disable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex update.options.--enable.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex update --enable`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+520 −915 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.-h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `-h` changed (+342 −769 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.agents --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `agents --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.agents -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `agents -h` changed (+136 −446 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.app --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.app -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app -h` changed (+421 −682 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.app-server --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.app-server -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server -h` changed (+136 −446 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.apply --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `apply --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.apply -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `apply -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.archive --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `archive --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.archive -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `archive -h` changed (+136 −446 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.cloud --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `cloud --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.cloud -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `cloud -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.completion --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `completion --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.completion -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `completion -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.debug --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `debug --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.debug -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `debug -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.delete --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `delete --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.delete -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `delete -h` changed (+136 −446 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.doctor --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `doctor --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.doctor -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `doctor -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec --help` changed (+466 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec -h` changed (+288 −446 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec-server --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec-server --help` changed (+433 −689 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec-server -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec-server -h` changed (+255 −543 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.features --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `features --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.features -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `features -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.fork --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `fork --help` changed (+520 −684 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.fork -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `fork -h` changed (+342 −538 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.login --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `login --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.login -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `login -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.logout --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `logout --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.logout -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `logout -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.mcp --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `mcp --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.mcp -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `mcp -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.migrate-nfs-db --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `migrate-nfs-db --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.migrate-nfs-db -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `migrate-nfs-db -h` changed (+211 −673 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.migrate-rollouts --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `migrate-rollouts --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.migrate-rollouts -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `migrate-rollouts -h` changed (+208 −665 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.plugin --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `plugin --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.plugin -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `plugin -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.queue --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `queue --help` changed (+178 −256 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.queue -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `queue -h` changed (+178 −256 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.remote-control --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `remote-control --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.remote-control -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `remote-control -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.resume --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `resume --help` changed (+520 −684 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.resume -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `resume -h` changed (+342 −538 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.review --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `review --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.review -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `review -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.sandbox --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `sandbox --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.sandbox -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `sandbox -h` changed (+136 −446 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.unarchive --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `unarchive --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.unarchive -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `unarchive -h` changed (+136 −446 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.update --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `update --help` changed (+314 −592 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.update -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `update -h` changed (+190 −563 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.guardianv2.async_classifier_conversation_token_limit.description",
+          "category": "config",
+          "op": "changed",
+          "title": "features.guardianv2.async_classifier_conversation_token_limit description changed (+266 −158 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.mcp_refresh_reason_telemetry",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.mcp_refresh_reason_telemetry",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.multi_agent_v2.disable_direct_message.description",
+          "category": "config",
+          "op": "changed",
+          "title": "features.multi_agent_v2.disable_direct_message description changed (+170 −96 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.pets",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.pets",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.pets_creation",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.pets_creation",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.model_providers.<name>.usage_url",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: model_providers.<name>.usage_url",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.profiles.<name>.approvals_reviewer.description",
+          "category": "config",
+          "op": "changed",
+          "title": "profiles.<name>.approvals_reviewer description changed (+80 −19 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.max_conversation_width",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.max_conversation_width",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.env_vars.CODEX_CLOUD_TASKS_BASE_URL",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_CLOUD_TASKS_BASE_URL",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_CLOUD_TASKS_FORCE_INTERNAL",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_CLOUD_TASKS_FORCE_INTERNAL",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_CLOUD_TASKS_MODE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_CLOUD_TASKS_MODE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_STARTING_DIFF",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_STARTING_DIFF",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_TUI_ROUNDED",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_TUI_ROUNDED",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.174.0",
       "previous": "0.173.0",
       "changes": [
@@ -1409,67 +2743,1587 @@
           "documented": true
         },
         {
-          "id": "telemetry.surfaces.traces/built_tools.load_discoverable_tools",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surface no longer sent: traces/built_tools.load_discoverable_tools",
-          "impact": "degrading",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/plugins_for_config.parents.traces/prepare_tool_recommendations",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surfaces.traces/plugins_for_config.parents.traces/prepare_tool_recommendations removed",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/plugins_for_config.parents.traces/record_context_updates_and_set_reference_context_item",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surfaces.traces/plugins_for_config.parents.traces/record_context_updates_and_set_reference_context_item removed",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/prepare_tool_recommendations",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surface no longer sent: traces/prepare_tool_recommendations",
-          "impact": "degrading",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/record_conversation_items.parent",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surfaces.traces/record_conversation_items.parent removed",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/record_conversation_items.parents",
+          "id": "telemetry.surfaces.logs/codex.api_request",
           "category": "telemetry",
           "op": "added",
-          "title": "Telemetry surfaces.traces/record_conversation_items.parents added",
+          "title": "New telemetry surface: logs/codex.api_request (19 fields)",
           "impact": "informational",
           "documented": false
         },
         {
-          "id": "telemetry.surfaces.traces/send_raw_response_items.parents.traces/handle_output_item_done",
+          "id": "telemetry.surfaces.logs/codex.conversation_starts",
           "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surfaces.traces/send_raw_response_items.parents.traces/handle_output_item_done removed",
-          "impact": "notable",
+          "op": "added",
+          "title": "New telemetry surface: logs/codex.conversation_starts (20 fields)",
+          "impact": "informational",
           "documented": false
         },
         {
-          "id": "telemetry.surfaces.traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs",
+          "id": "telemetry.surfaces.logs/codex.sse_event",
           "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surface no longer sent: traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs",
-          "impact": "degrading",
+          "op": "added",
+          "title": "New telemetry surface: logs/codex.sse_event (19 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/codex.startup_phase",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/codex.startup_phase (12 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/codex.tool_decision",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/codex.tool_decision (14 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/codex.tool_result",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/codex.tool_result (21 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/codex.turn_ttft",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/codex.turn_ttft (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/codex.user_prompt",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/codex.user_prompt (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.api_request",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.api_request (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.api_request.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.api_request.duration_ms (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.auth.selection",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.auth.selection (3 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.auth.selection.duration",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.auth.selection.duration (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.auth_storage.duration",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.auth_storage.duration (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.auth_storage.operation",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.auth_storage.operation (11 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.cloud_config_bundle.load",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.cloud_config_bundle.load (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.conversation.turn.count",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.conversation.turn.count (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.db.backfill",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.db.backfill (1 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.db.backfill.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.db.backfill.duration_ms (1 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.feature.state",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.feature.state (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.guardian.turn.blocking_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.guardian.turn.blocking_ms (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.hooks.run",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.hooks.run (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.hooks.run.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.hooks.run.duration_ms (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.mcp.binding_catalog.raw_definition_json_bytes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.mcp.binding_catalog.raw_definition_json_bytes (1 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.process.start",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.process.start (1 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.responses.reasoning_replay",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.responses.reasoning_replay (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout_compression.materialize",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout_compression.materialize (1 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout_compression.read",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout_compression.read (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout_compression.read.io_duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout_compression.read.io_duration_ms (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.shell_snapshot",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.shell_snapshot (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.shell_snapshot.command",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.shell_snapshot.command (8 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.shell_snapshot.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.shell_snapshot.duration_ms (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.shell_snapshot.wait_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.shell_snapshot.wait_ms (8 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.catalog.entries",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.skills.catalog.entries (7 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.sqlite.init.count",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.sqlite.init.count (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.sqlite.init.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.sqlite.init.duration_ms (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.sse_event",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.sse_event (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.sse_event.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.sse_event.duration_ms (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.startup.phase.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.startup.phase.duration_ms (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.thread.skills.description_truncated_chars",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.thread.skills.description_truncated_chars (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.thread.skills.enabled_total",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.thread.skills.enabled_total (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.thread.skills.kept_total",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.thread.skills.kept_total (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.thread.skills.truncated",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.thread.skills.truncated (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.thread.started",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.thread.started (7 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.thread_history.sqlite_projection",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.thread_history.sqlite_projection (1 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.tool.call",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.tool.call (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.tool.call.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.tool.call.duration_ms (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.tool.unified_exec",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.tool.unified_exec (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.tools.registered",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.tools.registered (8 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.e2e_duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.e2e_duration_ms (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.memory",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.memory (9 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.network_proxy",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.network_proxy (7 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.token_usage",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.token_usage (7 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.tool.call",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.tool.call (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.ttfm.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.ttfm.duration_ms (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.ttft.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.ttft.duration_ms (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.unified_exec.running_processes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.unified_exec.running_processes (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.resource",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: resource (9 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/add_collaboration_tools",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/add_collaboration_tools (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/add_core_tool_sources",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/add_core_tool_sources (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/add_core_utility_tools",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/add_core_utility_tools (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/add_mcp_resource_tools",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/add_mcp_resource_tools (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/add_shell_tools",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/add_shell_tools (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/agents_md.discover",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/agents_md.discover (9 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/agents_md.load",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/agents_md.load (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/agents_md.refresh",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/agents_md.refresh (9 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/app_server.serialized_request_queue",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/app_server.serialized_request_queue (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/app_server.thread_start.attach_listener",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/app_server.thread_start.attach_listener (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/app_server.thread_start.config_snapshot",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/app_server.thread_start.config_snapshot (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/app_server.thread_start.create_thread",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/app_server.thread_start.create_thread (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/app_server.thread_start.notify_started",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/app_server.thread_start.notify_started (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/app_server.thread_start.resolve_status",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/app_server.thread_start.resolve_status (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/app_server.thread_start.send_response",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/app_server.thread_start.send_response (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/app_server.thread_start.upsert_thread",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/app_server.thread_start.upsert_thread (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/append_dynamic_tool_runtimes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/append_dynamic_tool_runtimes (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/append_items",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/append_items (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/append_mcp_tools",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/append_mcp_tools (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/auth",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/auth (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/build_extension_turn_input_items",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/build_extension_turn_input_items (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/build_model_visible_specs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/build_model_visible_specs (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/build_prompt",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/build_prompt (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/build_skill_outcome",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/build_skill_outcome (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/build_skills_and_plugins",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/build_skills_and_plugins (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/build_tool_call",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/build_tool_call (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/build_tool_router",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/build_tool_router (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/built_tools",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/built_tools (12 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/capability_roots.resolve",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/capability_roots.resolve (9 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/capability_roots.snapshot_for_step",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/capability_roots.snapshot_for_step (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/capture_binding_with_metadata",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/capture_binding_with_metadata (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/codex.exec",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/codex.exec (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/codex.hooks.command",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/codex.hooks.command (17 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/codex.process.spawn",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/codex.process.spawn (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/codex.sampling",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/codex.sampling (12 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/codex.tool_blocking",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/codex.tool_blocking (12 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/codex.turn_input",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/codex.turn_input (11 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/collect_explicit_skill_mentions",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/collect_explicit_skill_mentions (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/consume_startup_prewarm_for_regular_turn",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/consume_startup_prewarm_for_regular_turn (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/dispatch_tool_call_with_state",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/dispatch_tool_call_with_state (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/dispatch_tool_call_with_state/events/event otel/src/tool_result.rs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/dispatch_tool_call_with_state/events/event otel/src/tool_result.rs (26 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/drain_in_flight",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/drain_in_flight (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/emit_turn_start_lifecycle",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/emit_turn_start_lifecycle (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/endpoint_session.stream_encoded_json_with",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/endpoint_session.stream_encoded_json_with (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/endpoint_session.stream_encoded_json_with/events/event otel/src/events/session_telemetry.rs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/endpoint_session.stream_encoded_json_with/events/event otel/src/events/session_telemetry.rs (24 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/environments.resolve",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/environments.resolve (12 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/environments.snapshot",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/environments.snapshot (11 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/environments.wait_until_ready",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/environments.wait_until_ready (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/exec_command",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/exec_command (17 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/exec_command/events/codex.tool_result_ready",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/exec_command/events/codex.tool_result_ready (13 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/exec_server.environment.wait_until_ready",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/exec_server.environment.wait_until_ready (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/extension_tool_executors",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/extension_tool_executors (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/finalize_tool_router",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/finalize_tool_router (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/flush_assistant_text_segments_all",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/flush_assistant_text_segments_all (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/flush_assistant_text_segments_for_item",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/flush_assistant_text_segments_for_item (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/fs.get_metadata",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/fs.get_metadata (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/fs.read_file",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/fs.read_file (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/get_default_model",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/get_default_model (12 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/get_model_info",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/get_model_info (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/guardian_scoring_observation",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/guardian_scoring_observation (13 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/handle_output_item_done",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/handle_output_item_done (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/handle_output_item_done/events/codex.tool_call_received",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/handle_output_item_done/events/codex.tool_call_received (12 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/handle_responses",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/handle_responses (19 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/handle_tool_call",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/handle_tool_call (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/handle_tool_call_with_source",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/handle_tool_call_with_source (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/hosted_model_tool_specs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/hosted_model_tool_specs (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/initialize",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/initialize (17 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/instructions.load",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/instructions.load (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/list_models",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/list_models (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/load",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/load (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/load_skill_prompts",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/load_skill_prompts (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/load_with_cli_overrides",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/load_with_cli_overrides (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime.apps_catalog_wait",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.runtime.apps_catalog_wait (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime.refresh",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.runtime.refresh (9 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_if_dirty",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.runtime.refresh_if_dirty (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_wait",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.runtime.refresh_wait (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime.resolve_for_step",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.runtime.resolve_for_step (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime_config.project_for_step",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.runtime_config.project_for_step (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/merge_connector_selection",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/merge_connector_selection (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/merge_into_namespaces",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/merge_into_namespaces (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/model_client.stream_responses_api",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/model_client.stream_responses_api (15 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/op.dispatch.shutdown",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/op.dispatch.shutdown (11 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/op.dispatch.turn_input",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/op.dispatch.turn_input (11 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/persist_rollout_items",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/persist_rollout_items (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/plugins_for_config",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/plugins_for_config (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/realtime_conversation.running_state",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/realtime_conversation.running_state (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/receiving",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/receiving (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/receiving_stream",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/receiving_stream (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/record_context_updates_and_set_reference_context_item",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/record_context_updates_and_set_reference_context_item (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/record_conversation_items",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/record_conversation_items (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/regular_task.prepare_run_turn",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/regular_task.prepare_run_turn (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/render_available_skills",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/render_available_skills (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/responses.stream_request",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/responses.stream_request (12 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_hooks_and_record_inputs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_hooks_and_record_inputs (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_hooks_and_record_inputs/events/event otel/src/events/session_telemetry.rs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_hooks_and_record_inputs/events/event otel/src/events/session_telemetry.rs (18 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_legacy_after_agent_hook",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_legacy_after_agent_hook (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_pending_session_start_hooks",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_pending_session_start_hooks (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_pre_sampling_compact",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_pre_sampling_compact (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_sampling_request",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_sampling_request (12 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_session_end_hooks",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_session_end_hooks (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_turn",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_turn (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_turn.collect_post_sampling_state",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_turn.collect_post_sampling_state (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_turn.prepare_sampling_request_input",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_turn.prepare_sampling_request_input (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/run_turn_stop_hooks",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/run_turn_stop_hooks (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/send_raw_response_items",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/send_raw_response_items (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session.flush_rollout",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session.flush_rollout (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init.auth_mcp",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init.auth_mcp (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init.mcp_manager_init",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init.mcp_manager_init (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init.plugin_skill_warmup",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init.plugin_skill_warmup (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init.required_mcp_wait",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init.required_mcp_wait (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init.state_db",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init.state_db (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init.thread_name_lookup",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init.thread_name_lookup (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init.thread_persistence",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init.thread_persistence (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_init/events/event otel/src/events/session_telemetry.rs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_init/events/event otel/src/events/session_telemetry.rs (25 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_loop",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_loop (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_task.run",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_task.run (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_task.turn",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_task.turn (19 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/session_task.turn/events/codex.turn_profile",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/session_task.turn/events/codex.turn_profile (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/set_previous_turn_settings",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/set_previous_turn_settings (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/shell_snapshot",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/shell_snapshot (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/skills.executor.refresh_executor_catalog",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/skills.executor.refresh_executor_catalog (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/skills_for_config",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/skills_for_config (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/step_context.capture",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/step_context.capture (9 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/stream_request",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/stream_request (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/thread/items/list",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/thread/items/list (17 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/thread/start",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/thread/start (17 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/thread/start/events/event otel/src/events/session_telemetry.rs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/thread/start/events/event otel/src/events/session_telemetry.rs (17 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/thread/unsubscribe",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/thread/unsubscribe (17 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/thread_spawn",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/thread_spawn (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/tool_dispatch.parallel_lock",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/tool_dispatch.parallel_lock (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/track_turn_resolved_config_analytics",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/track_turn_resolved_config_analytics (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/try_run_sampling_request",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/try_run_sampling_request (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/turn/start",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/turn/start (18 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/turn_context.build",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/turn_context.build (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/turn_context.make",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/turn_context.make (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/turn_diff_display_roots",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/turn_diff_display_roots (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/unified_exec.collect_output",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/unified_exec.collect_output (13 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/unified_exec.exec_command",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/unified_exec.exec_command (15 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/unified_exec.open_session",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/unified_exec.open_session (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/world_state.build",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/world_state.build (9 fields)",
+          "impact": "informational",
           "documented": false
         },
         {
@@ -2007,1590 +4861,6 @@
       "previous": "0.169.1",
       "changes": [
         {
-          "id": "telemetry.surfaces.logs/codex.api_request",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.api_request (19 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.logs/codex.conversation_starts",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.conversation_starts (20 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.logs/codex.sse_event",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.sse_event (19 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.logs/codex.startup_phase",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.startup_phase (12 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.logs/codex.tool_decision",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.tool_decision (14 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.logs/codex.tool_result",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.tool_result (21 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.logs/codex.turn_ttft",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.turn_ttft (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.logs/codex.user_prompt",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.user_prompt (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.api_request",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.api_request (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.api_request.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.api_request.duration_ms (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.auth.selection",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.auth.selection (3 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.auth.selection.duration",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.auth.selection.duration (3 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.auth_storage.duration",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.auth_storage.duration (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.auth_storage.operation",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.auth_storage.operation (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.cloud_config_bundle.load",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.cloud_config_bundle.load (3 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.conversation.turn.count",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.conversation.turn.count (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.db.backfill",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.db.backfill (1 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.db.backfill.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.db.backfill.duration_ms (1 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.feature.state",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.feature.state (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.guardian.turn.blocking_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.guardian.turn.blocking_ms (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.hooks.run",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.hooks.run (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.hooks.run.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.hooks.run.duration_ms (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.mcp.binding_catalog.raw_definition_json_bytes",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.mcp.binding_catalog.raw_definition_json_bytes (1 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.process.start",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.process.start (1 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.responses.reasoning_replay",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.responses.reasoning_replay (6 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.rollout_compression.materialize",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.rollout_compression.materialize (1 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.rollout_compression.read",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.rollout_compression.read (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.rollout_compression.read.io_duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.rollout_compression.read.io_duration_ms (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.shell_snapshot",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.shell_snapshot (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.shell_snapshot.command",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.shell_snapshot.command (8 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.shell_snapshot.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.shell_snapshot.duration_ms (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.shell_snapshot.wait_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.shell_snapshot.wait_ms (8 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.skills.catalog.entries",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.skills.catalog.entries (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.sqlite.init.count",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.sqlite.init.count (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.sqlite.init.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.sqlite.init.duration_ms (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.sse_event",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.sse_event (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.sse_event.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.sse_event.duration_ms (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.startup.phase.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.startup.phase.duration_ms (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.thread.skills.description_truncated_chars",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.thread.skills.description_truncated_chars (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.thread.skills.enabled_total",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.thread.skills.enabled_total (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.thread.skills.kept_total",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.thread.skills.kept_total (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.thread.skills.truncated",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.thread.skills.truncated (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.thread.started",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.thread.started (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.thread_history.sqlite_projection",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.thread_history.sqlite_projection (1 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.tool.call",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.tool.call (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.tool.call.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.tool.call.duration_ms (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.tool.unified_exec",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.tool.unified_exec (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.tools.registered",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.tools.registered (8 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.turn.e2e_duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.turn.e2e_duration_ms (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.turn.memory",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.turn.memory (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.turn.network_proxy",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.turn.network_proxy (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.turn.token_usage",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.turn.token_usage (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.turn.tool.call",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.turn.tool.call (6 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.turn.ttfm.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.turn.ttfm.duration_ms (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.turn.ttft.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.turn.ttft.duration_ms (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.turn.unified_exec.running_processes",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.turn.unified_exec.running_processes (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.resource",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: resource (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/add_collaboration_tools",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/add_collaboration_tools (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/add_core_tool_sources",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/add_core_tool_sources (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/add_core_utility_tools",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/add_core_utility_tools (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/add_mcp_resource_tools",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/add_mcp_resource_tools (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/add_shell_tools",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/add_shell_tools (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/agents_md.discover",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/agents_md.discover (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/agents_md.load",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/agents_md.load (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/agents_md.refresh",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/agents_md.refresh (9 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/app_server.serialized_request_queue",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/app_server.serialized_request_queue (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/app_server.thread_start.attach_listener",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/app_server.thread_start.attach_listener (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/app_server.thread_start.config_snapshot",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/app_server.thread_start.config_snapshot (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/app_server.thread_start.create_thread",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/app_server.thread_start.create_thread (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/app_server.thread_start.notify_started",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/app_server.thread_start.notify_started (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/app_server.thread_start.resolve_status",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/app_server.thread_start.resolve_status (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/app_server.thread_start.send_response",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/app_server.thread_start.send_response (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/app_server.thread_start.upsert_thread",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/app_server.thread_start.upsert_thread (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/append_dynamic_tool_runtimes",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/append_dynamic_tool_runtimes (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/append_items",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/append_items (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/append_mcp_tools",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/append_mcp_tools (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/auth",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/auth (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/build_extension_turn_input_items",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/build_extension_turn_input_items (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/build_model_visible_specs",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/build_model_visible_specs (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/build_prompt",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/build_prompt (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/build_skill_outcome",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/build_skill_outcome (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/build_skills_and_plugins",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/build_skills_and_plugins (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/build_tool_call",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/build_tool_call (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/build_tool_router",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/build_tool_router (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/built_tools",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/built_tools (12 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/capability_roots.resolve",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/capability_roots.resolve (9 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/capability_roots.snapshot_for_step",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/capability_roots.snapshot_for_step (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/capture_binding_with_metadata",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/capture_binding_with_metadata (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/codex.exec",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/codex.exec (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/codex.hooks.command",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/codex.hooks.command (17 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/codex.process.spawn",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/codex.process.spawn (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/codex.sampling",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/codex.sampling (12 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/codex.tool_blocking",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/codex.tool_blocking (12 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/codex.turn_input",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/codex.turn_input (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/collect_explicit_skill_mentions",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/collect_explicit_skill_mentions (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/consume_startup_prewarm_for_regular_turn",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/consume_startup_prewarm_for_regular_turn (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/dispatch_tool_call_with_state",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/dispatch_tool_call_with_state (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/dispatch_tool_call_with_state/events/event otel/src/tool_result.rs",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/dispatch_tool_call_with_state/events/event otel/src/tool_result.rs (26 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/drain_in_flight",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/drain_in_flight (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/emit_turn_start_lifecycle",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/emit_turn_start_lifecycle (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/endpoint_session.stream_encoded_json_with",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/endpoint_session.stream_encoded_json_with (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/endpoint_session.stream_encoded_json_with/events/event otel/src/events/session_telemetry.rs",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/endpoint_session.stream_encoded_json_with/events/event otel/src/events/session_telemetry.rs (24 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/environments.resolve",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/environments.resolve (12 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/environments.snapshot",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/environments.snapshot (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/environments.wait_until_ready",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/environments.wait_until_ready (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/exec_command",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/exec_command (17 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/exec_command/events/codex.tool_result_ready",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/exec_command/events/codex.tool_result_ready (13 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/exec_server.environment.wait_until_ready",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/exec_server.environment.wait_until_ready (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/extension_tool_executors",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/extension_tool_executors (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/finalize_tool_router",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/finalize_tool_router (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/flush_assistant_text_segments_all",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/flush_assistant_text_segments_all (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/flush_assistant_text_segments_for_item",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/flush_assistant_text_segments_for_item (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/fs.get_metadata",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/fs.get_metadata (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/fs.read_file",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/fs.read_file (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/get_default_model",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/get_default_model (12 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/get_model_info",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/get_model_info (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/guardian_scoring_observation",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/guardian_scoring_observation (13 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/handle_output_item_done",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/handle_output_item_done (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/handle_output_item_done/events/codex.tool_call_received",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/handle_output_item_done/events/codex.tool_call_received (12 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/handle_responses",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/handle_responses (19 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/handle_tool_call",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/handle_tool_call (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/handle_tool_call_with_source",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/handle_tool_call_with_source (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/hosted_model_tool_specs",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/hosted_model_tool_specs (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/initialize",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/initialize (17 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/instructions.load",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/instructions.load (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/list_models",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/list_models (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/load",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/load (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/load_skill_prompts",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/load_skill_prompts (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/load_with_cli_overrides",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/load_with_cli_overrides (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime.apps_catalog_wait",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.runtime.apps_catalog_wait (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime.refresh",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.runtime.refresh (9 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_if_dirty",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.runtime.refresh_if_dirty (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_wait",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.runtime.refresh_wait (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime.resolve_for_step",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.runtime.resolve_for_step (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime_config.project_for_step",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.runtime_config.project_for_step (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/merge_connector_selection",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/merge_connector_selection (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/merge_into_namespaces",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/merge_into_namespaces (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/model_client.stream_responses_api",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/model_client.stream_responses_api (15 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/op.dispatch.shutdown",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/op.dispatch.shutdown (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/op.dispatch.turn_input",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/op.dispatch.turn_input (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/persist_rollout_items",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/persist_rollout_items (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/plugins_for_config",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/plugins_for_config (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/realtime_conversation.running_state",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/realtime_conversation.running_state (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/receiving",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/receiving (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/receiving_stream",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/receiving_stream (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/record_context_updates_and_set_reference_context_item",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/record_context_updates_and_set_reference_context_item (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/record_conversation_items",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/record_conversation_items (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/regular_task.prepare_run_turn",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/regular_task.prepare_run_turn (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/render_available_skills",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/render_available_skills (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/responses.stream_request",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/responses.stream_request (12 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_hooks_and_record_inputs",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_hooks_and_record_inputs (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_hooks_and_record_inputs/events/event otel/src/events/session_telemetry.rs",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_hooks_and_record_inputs/events/event otel/src/events/session_telemetry.rs (18 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_legacy_after_agent_hook",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_legacy_after_agent_hook (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_pending_session_start_hooks",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_pending_session_start_hooks (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_pre_sampling_compact",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_pre_sampling_compact (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_sampling_request",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_sampling_request (12 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_session_end_hooks",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_session_end_hooks (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_turn",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_turn (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_turn.collect_post_sampling_state",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_turn.collect_post_sampling_state (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_turn.prepare_sampling_request_input",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_turn.prepare_sampling_request_input (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/run_turn_stop_hooks",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/run_turn_stop_hooks (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/send_raw_response_items",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/send_raw_response_items (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session.flush_rollout",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session.flush_rollout (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init.auth_mcp",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init.auth_mcp (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init.mcp_manager_init",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init.mcp_manager_init (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init.plugin_skill_warmup",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init.plugin_skill_warmup (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init.required_mcp_wait",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init.required_mcp_wait (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init.state_db",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init.state_db (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init.thread_name_lookup",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init.thread_name_lookup (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init.thread_persistence",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init.thread_persistence (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_init/events/event otel/src/events/session_telemetry.rs",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_init/events/event otel/src/events/session_telemetry.rs (25 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_loop",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_loop (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_task.run",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_task.run (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_task.turn",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_task.turn (19 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/session_task.turn/events/codex.turn_profile",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/session_task.turn/events/codex.turn_profile (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/set_previous_turn_settings",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/set_previous_turn_settings (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/shell_snapshot",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/shell_snapshot (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/skills.executor.refresh_executor_catalog",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/skills.executor.refresh_executor_catalog (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/skills_for_config",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/skills_for_config (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/step_context.capture",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/step_context.capture (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/stream_request",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/stream_request (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/thread/items/list",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/thread/items/list (17 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/thread/start",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/thread/start (17 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/thread/start/events/event otel/src/events/session_telemetry.rs",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/thread/start/events/event otel/src/events/session_telemetry.rs (17 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/thread/unsubscribe",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/thread/unsubscribe (17 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/thread_spawn",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/thread_spawn (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/tool_dispatch.parallel_lock",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/tool_dispatch.parallel_lock (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/track_turn_resolved_config_analytics",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/track_turn_resolved_config_analytics (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/try_run_sampling_request",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/try_run_sampling_request (11 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/turn/start",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/turn/start (18 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/turn_context.build",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/turn_context.build (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/turn_context.make",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/turn_context.make (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/turn_diff_display_roots",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/turn_diff_display_roots (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/unified_exec.collect_output",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/unified_exec.collect_output (13 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/unified_exec.exec_command",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/unified_exec.exec_command (15 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/unified_exec.open_session",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/unified_exec.open_session (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/world_state.build",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/world_state.build (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
           "id": "config.options.features.multi_environment_mcp",
           "category": "config",
           "op": "added",
@@ -4126,6 +5396,30 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.sandbox_integrity.preparation_ms (3 fields)",
           "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/built_tools.load_discoverable_tools",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: traces/built_tools.load_discoverable_tools",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/prepare_tool_recommendations",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: traces/prepare_tool_recommendations",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs",
+          "impact": "degrading",
           "documented": false
         },
         {

@@ -74371,7 +74371,16 @@
         "listening": {},
         "unix": {}
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "paths": [
+          "<home>/Library",
+          "<home>/Library/Logs",
+          "<home>/Library/Logs/CoreSimulator",
+          "<home>/Library/Logs/CoreSimulator/CoreSimulator.com.apple.dt.xcodebuild.log",
+          "<tmp>/etilqs_<id>"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {
