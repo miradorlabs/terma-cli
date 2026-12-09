@@ -20,7 +20,7 @@ var environments = map[string]Endpoints{
 	EnvProd: {
 		APIURL:  "https://api.terma.ai",
 		AuthURL: "https://auth.terma.ai",
-		AppURL:  "https://app.terma.ai",
+		AppURL:  "https://terma.ai",
 		OTLPURL: "https://otel.terma.ai",
 		MCPURL:  "https://mcp.terma.ai/mcp",
 	},
@@ -43,7 +43,7 @@ var environments = map[string]Endpoints{
 const (
 	DefaultAPIURL  = "https://api.terma.ai"
 	DefaultAuthURL = "https://auth.terma.ai"
-	DefaultAppURL  = "https://app.terma.ai"
+	DefaultAppURL  = "https://terma.ai"
 	DefaultOTLPURL = "https://otel.terma.ai"
 	DefaultMCPURL  = "https://mcp.terma.ai/mcp"
 )
