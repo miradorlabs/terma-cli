@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T15:34:14.433092582Z",
+  "generated_at": "2026-12-09T16:25:51.197374353Z",
   "versions": [
     {
       "harness": "copilot",
@@ -49,8 +49,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-09T10:01:35.343132032Z",
-      "attempts": 2
+      "attempted_at": "2026-12-09T16:25:51.197374353Z",
+      "attempts": 3
     },
     {
       "harness": "codex",
