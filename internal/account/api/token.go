@@ -147,7 +147,7 @@ func (c *Client) saveUnsaved(ctx context.Context) error {
 	_ = auth.Locked(lockCtx, c.dir, func(tx *auth.Tx) error {
 		stored, err := tx.Load(c.profile)
 		switch {
-		case errors.Is(err, auth.ErrNotLoggedIn) || err == nil && (stored.SessionID != held.SessionID || !c.spent(stored.RefreshToken)):
+		case errors.Is(err, auth.ErrNotLoggedIn) || err == nil && stored.SessionID != held.SessionID:
 			c.dropUnsaved()
 			return nil
 		case err != nil:
@@ -156,6 +156,9 @@ func (c *Client) saveUnsaved(ctx context.Context) error {
 			c.retireHeld()
 			c.dropUnsaved()
 			retired = true
+			return nil
+		case !c.spent(stored.RefreshToken):
+			c.dropUnsaved()
 			return nil
 		}
 		return c.save(tx, held, "")
