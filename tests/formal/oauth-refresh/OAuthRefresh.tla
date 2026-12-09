@@ -8,15 +8,15 @@
 (* a rotation holds the spent token's lock until it saves or exits).       *)
 (*                                                                         *)
 (* Code map:                                                               *)
-(*   StartRefresh          internal/account/api/token.go:114-127,177-189   *)
-(*   StartRefreshRefused   internal/account/api/token.go:177-189           *)
-(*   AcquireRefreshing     internal/account/api/token.go:151-173,198-207   *)
-(*   AcquireFileLock       internal/account/api/token.go:211               *)
+(*   StartRefresh          internal/account/api/token.go:116-129,195-207   *)
+(*   StartRefreshRefused   internal/account/api/token.go:195-207           *)
+(*   AcquireRefreshing     internal/account/api/token.go:169-191,216-225   *)
+(*   AcquireFileLock       internal/account/api/token.go:229               *)
 (*                         internal/account/auth/tx.go:25-36               *)
-(*   TxLoadAndCheck        internal/account/api/token.go:212-234           *)
+(*   TxLoadAndCheck        internal/account/api/token.go:230-255           *)
 (*                         internal/account/auth/tx.go:44-50,54-84         *)
 (*   RedeemEntry           internal/account/api/refresh.go:16-46           *)
-(*                         internal/account/api/token.go:285-307           *)
+(*                         internal/account/api/token.go:306-328           *)
 (*                         internal/account/auth/rotation.go:12-23         *)
 (*   LoopPastBudget        internal/account/api/refresh.go:47-50           *)
 (*   PostNotConnected      internal/account/api/refresh.go:51-65,105-111   *)
@@ -27,7 +27,7 @@
 (*   PostHeldBackPastBudget internal/account/api/token_post.go:48-49,77-111*)
 (*                         internal/account/api/refresh.go:102-104,176-184 *)
 (*   PostRotated           internal/account/api/refresh.go:60-68           *)
-(*                         internal/account/api/token.go:238-252,261-307   *)
+(*                         internal/account/api/token.go:259-273,282-328   *)
 (*                         internal/account/api/token_post.go:27-75        *)
 (*   PostSuperseded        internal/account/api/refresh.go:81-93           *)
 (*   PostInDoubt           internal/account/api/refresh.go:94-100,163-170  *)
@@ -46,7 +46,7 @@
 (*   ExternalServerRevoke  server-side session revocation                  *)
 (*   WorkerCrash           process crash releasing OS flock                *)
 (*   ProcessExit           a process that kept a rotation lock exits       *)
-(*   SaveUnsaved           internal/account/api/token.go:114-149           *)
+(*   SaveUnsaved           internal/account/api/token.go:116-167           *)
 (*   Tick                  wall clock advance (time.Since / time.Sleep)    *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
@@ -167,7 +167,7 @@ VARIABLES
     badFalseSignOut,       \* ghost: healthy s1 wiped while live proc holds srvActiveTok or unspent/in-budget
     badStaleTokenReplay,   \* ghost: sent a spent token after successor was persisted (or refused token)
     badPostPastBudget,     \* ghost: postToken sent a token on wire past RefreshBudget
-    badRetiredAccepted     \* ghost: a refresh returned ok while a retired pair is held (token.go:157-162,220-223)
+    badRetiredAccepted     \* ghost: a refresh returned ok while a retired pair is held (token.go:175-180,239-243)
 
 vars == <<
     now, srvActiveTok, srvSpent, srvStatus, srvGraceMatch, sentOnWire,
@@ -212,14 +212,14 @@ EffectiveInDoubtSince ==
     THEN NoMark
     ELSE storeInDoubtSince
 
-\* token.go:261-307 + auth/rotation.go: a process holds the lock of every token in its
+\* token.go:282-328 + auth/rotation.go: a process holds the lock of every token in its
 \* c.unsaved (taken before the send, kept when keepRotation's c.save fails, released when a
 \* later c.save succeeds); the OS drops it when the process exits or crashes.
 RotationHeld(tok) ==
     /\ Break # "noRotationHold"
     /\ \E p \in Procs : ~procCrashed[p] /\ tok \in cUnsaved[p]
 
-\* Whether redeem(held, current) returns TRUE (token.go:126 vs 157-159).
+\* Whether redeem(held, current) returns TRUE (token.go:128 vs 157-159).
 NeedsRedeem(w) ==
     wCurExpired[w] \/ (wRefusedTok[w] # 0 /\ wCurTok[w] = wRefusedTok[w])
 
@@ -319,7 +319,7 @@ NoStaleTokenReplay == ~badStaleTokenReplay
 \*    once wall clock has moved past RefreshBudget.
 NoPostPastBudget == ~badPostPastBudget
 
-\* 5. a refresh never returns ok/nil while the client holds a retired pair (token.go:157-162,220-223).
+\* 5. a refresh never returns ok/nil while the client holds a retired pair (token.go:175-180,239-243).
 NoRetiredTokenAccepted == ~badRetiredAccepted
 
 \* 6. Lock consistency: c.mu is always a leaf lock (never held across states),
@@ -355,7 +355,7 @@ DoDeleteIf(tok, isClean, sentNow) ==
                      storeInDoubtSince, storeInDoubtFor, storeRetired,
                      badCrossSessionDelete, badFalseSignOut>>
 
-\* Models c.replace(cred) at token.go:327-338 (preserves held RetiredAt on same session).
+\* Models c.replace(cred) at token.go:348-359 (preserves held RetiredAt on same session).
 ReplaceProc(p, sess, tok, exp, ret) ==
     LET keepRet == cRetired[p] /\ sess = cSession[p]
         nextGen == IF cTokenGen[p] < 6 THEN cTokenGen[p] + 1 ELSE 6
@@ -431,7 +431,7 @@ Init ==
 -----------------------------------------------------------------------------
 (* Actions — each mapped to exact Go lines in the header *)
 
-\* token.go:114-127: refreshIfNeeded locks c.mu, checks Expired(), reads gen, unlocks c.mu.
+\* token.go:116-129: refreshIfNeeded locks c.mu, checks Expired(), reads gen, unlocks c.mu.
 StartRefresh(w) ==
     LET p == ProcOf(w)
     IN
@@ -458,7 +458,7 @@ StartRefresh(w) ==
                    badCrossSessionDelete, badFalseSignOut, badStaleTokenReplay,
                    badPostPastBudget, badRetiredAccepted>>
 
-\* token.go:177-189: second-pass RefreshRefused (exercises c.unsaved flush & spentLongAgo).
+\* token.go:195-207: second-pass RefreshRefused (exercises c.unsaved flush & spentLongAgo).
 StartRefreshRefused(w) ==
     LET p == ProcOf(w)
     IN
@@ -484,7 +484,7 @@ StartRefreshRefused(w) ==
                    badCrossSessionDelete, badFalseSignOut, badStaleTokenReplay,
                    badPostPastBudget, badRetiredAccepted>>
 
-\* token.go:151-173,181-185,198-207: acquire c.refreshing, recheck tokenGen (for refreshIfCurrent) & held.RetiredAt.
+\* token.go:169-191,199-203,216-225: acquire c.refreshing, recheck tokenGen (for refreshIfCurrent) & held.RetiredAt.
 AcquireRefreshing(w) ==
     LET p == ProcOf(w)
     IN
@@ -492,12 +492,12 @@ AcquireRefreshing(w) ==
     /\ ~procCrashed[p]
     /\ procRefreshing[p] = NoOwner
     /\ IF cRetired[p]
-       THEN \* token.go:158-160,205-207: held marked retired, whether or not tokenGen moved
+       THEN \* token.go:176-178,223-225: held marked retired, whether or not tokenGen moved
             /\ wPC' = [wPC EXCEPT ![w] = "done"]
             /\ wResult' = [wResult EXCEPT ![w] = "err_retired"]
             /\ UNCHANGED <<procRefreshing, wHeldTok, wHeldSession, badRetiredAccepted>>
        ELSE IF wRefusedTok[w] = 0 /\ cTokenGen[p] # wGen[w]
-       THEN \* token.go:157-162: another goroutine in this process already replaced the pair;
+       THEN \* token.go:175-180: another goroutine in this process already replaced the pair;
             \* returning nil with a retired pair held would let c.do send it
             /\ wPC' = [wPC EXCEPT ![w] = "done"]
             /\ wResult' = [wResult EXCEPT ![w] = "ok"]
@@ -519,7 +519,7 @@ AcquireRefreshing(w) ==
                    badCrossSessionDelete, badFalseSignOut, badStaleTokenReplay,
                    badPostPastBudget>>
 
-\* token.go:211, tx.go:25-36: acquire auth.Locked file lock.
+\* token.go:229, tx.go:25-36: acquire auth.Locked file lock.
 AcquireFileLock(w) ==
     LET p == ProcOf(w)
     IN
@@ -540,34 +540,36 @@ AcquireFileLock(w) ==
                    badCrossSessionDelete, badFalseSignOut, badStaleTokenReplay,
                    badPostPastBudget, badRetiredAccepted>>
 
-\* token.go:212-234: tx.Load(profile), session match check, RetiredAt check, c.spent flush, c.replace.
+\* token.go:230-255: tx.Load(profile), session match check, RetiredAt check, c.spent flush, c.replace.
 TxLoadAndCheck(w) ==
     LET p == ProcOf(w)
     IN
     /\ wPC[w] = "in_tx_load"
     /\ fileLock = w
     /\ IF ~storePresent \/ storeSession # wHeldSession[w]
-       THEN \* token.go:215-216: machine signed out or in again as another session
+       THEN \* token.go:233-235: machine signed out or in again as another session; dropUnsaved
+            /\ cUnsaved' = [cUnsaved EXCEPT ![p] = {}]
             /\ ReleaseAllLocks(w)
             /\ wPC' = [wPC EXCEPT ![w] = "done"]
             /\ wResult' = [wResult EXCEPT ![w] = "err_not_logged_in"]
             /\ UNCHANGED <<persistedMaxTok, storePresent, storeSession, storeTok,
                            storeExpired, storeInDoubtSince, storeInDoubtFor, storeRetired,
-                           cSession, cTok, cExpired, cRetired, cTokenGen, cUnsaved,
+                           cSession, cTok, cExpired, cRetired, cTokenGen,
                            wCurTok, wCurSession, wCurExpired, wCurRetired, diskFailsLeft>>
        ELSE IF storeRetired /\ Break # "noStoredRetiredCheck"
-       THEN \* token.go:220-223: the stored sign-in is retired; mark the held pair retired
-            \* (c.retireHeld, no tokenGen bump) and return errRetired before adopting anything
+       THEN \* token.go:239-243: the stored sign-in is retired; mark the held pair retired
+            \* (c.retireHeld, no tokenGen bump), dropUnsaved, and return errRetired before adopting anything
             /\ cRetired' = [cRetired EXCEPT ![p] = TRUE]
+            /\ cUnsaved' = [cUnsaved EXCEPT ![p] = {}]
             /\ ReleaseAllLocks(w)
             /\ wPC' = [wPC EXCEPT ![w] = "done"]
             /\ wResult' = [wResult EXCEPT ![w] = "err_retired"]
             /\ UNCHANGED <<persistedMaxTok, storePresent, storeSession, storeTok,
                            storeExpired, storeInDoubtSince, storeInDoubtFor, storeRetired,
-                           cSession, cTok, cExpired, cTokenGen, cUnsaved,
+                           cSession, cTok, cExpired, cTokenGen,
                            wCurTok, wCurSession, wCurExpired, wCurRetired, diskFailsLeft>>
        ELSE IF storeTok \in cUnsaved[p]
-       THEN \* token.go:224-230: stored token is in this process's c.unsaved
+       THEN \* token.go:244-250: stored token is in this process's c.unsaved
             \/ \* c.save succeeds: flush held to store, clear c.unsaved, enter redeem(held, held)
                /\ storeTok' = wHeldTok[w]
                /\ storeExpired' = cExpired[p]
@@ -582,7 +584,7 @@ TxLoadAndCheck(w) ==
                /\ wPC' = [wPC EXCEPT ![w] = "redeem_entry"]
                /\ UNCHANGED <<storePresent, storeSession, storeRetired, fileLock, procRefreshing,
                               cSession, cTok, cExpired, cRetired, cTokenGen, wResult, diskFailsLeft>>
-            \/ \* c.save fails again: mark spentLongAgo (token.go:226) and return error
+            \/ \* c.save fails again: mark spentLongAgo (token.go:246) and return error
                /\ AllowSaveFail
                /\ diskFailsLeft > 0
                /\ diskFailsLeft' = diskFailsLeft - 1
@@ -595,7 +597,7 @@ TxLoadAndCheck(w) ==
                               storeExpired, storeRetired, cSession, cTok, cExpired,
                               cRetired, cTokenGen, cUnsaved, wCurTok, wCurSession,
                               wCurExpired, wCurRetired>>
-       ELSE \* token.go:231-234: adopt stored pair if different, then enter redeem(held, stored)
+       ELSE \* token.go:251-255: dropUnsaved, adopt stored pair if different, then enter redeem(held, stored)
             LET useTok == IF Break = "noReloadStored" THEN wHeldTok[w] ELSE storeTok
                 useExp == IF Break = "noReloadStored" THEN cExpired[p] ELSE storeExpired
                 useRet == IF Break = "noReloadStored" THEN cRetired[p] ELSE storeRetired
@@ -608,10 +610,11 @@ TxLoadAndCheck(w) ==
             /\ wCurSession' = [wCurSession EXCEPT ![w] = storeSession]
             /\ wCurExpired' = [wCurExpired EXCEPT ![w] = useExp]
             /\ wCurRetired' = [wCurRetired EXCEPT ![w] = useRet]
+            /\ cUnsaved' = [cUnsaved EXCEPT ![p] = {}]
             /\ wPC' = [wPC EXCEPT ![w] = "redeem_entry"]
             /\ UNCHANGED <<persistedMaxTok, storePresent, storeSession, storeTok,
                            storeExpired, storeInDoubtSince, storeInDoubtFor, storeRetired,
-                           fileLock, procRefreshing, cUnsaved, wResult, diskFailsLeft>>
+                           fileLock, procRefreshing, wResult, diskFailsLeft>>
     /\ UNCHANGED <<now, srvActiveTok, srvSpent, srvStatus, srvGraceMatch, sentOnWire,
                    procMu, procCrashed, cRefused, wGen, wRefusedTok, wPasses,
                    wHeldTok, wHeldSession, wFirst, wClean, wSuperseded, wWakeAt,
@@ -801,7 +804,7 @@ PostHeldBackPastBudget(w) ==
                    standaloneDelDone, badStaleTokenReplay, badPostPastBudget,
                    badRetiredAccepted>>
 
-\* refresh.go:60-68 + token.go:238-252,261-307: server answers 200 OK (rotates active token
+\* refresh.go:60-68 + token.go:259-273,282-328: server answers 200 OK (rotates active token
 \* or returns grace-cached rotation), keepRotation updates RAM + attempts c.save.
 PostRotated(w) ==
     LET p == ProcOf(w)
@@ -820,7 +823,7 @@ PostRotated(w) ==
     /\ srvSpent' = IF isFreshRotate THEN srvSpent \cup {tok} ELSE srvSpent
     /\ srvGraceMatch' = 0
     /\ ReplaceProc(p, "s1", newTok, FALSE, FALSE)
-    /\ \/ \* c.save succeeds (token.go:262-266)
+    /\ \/ \* c.save succeeds (token.go:283-287)
           /\ storeTok' = newTok
           /\ storeExpired' = FALSE
           /\ storeInDoubtSince' = NoMark
@@ -831,7 +834,7 @@ PostRotated(w) ==
           /\ wPC' = [wPC EXCEPT ![w] = "done"]
           /\ wResult' = [wResult EXCEPT ![w] = "ok"]
           /\ UNCHANGED diskFailsLeft
-       \/ \* c.save fails (token.go:248-250,267-271): RAM has newTok, c.unsaved gains tok, disk keeps old tok + RefreshInDoubtSince!
+       \/ \* c.save fails (token.go:269-271,288-292): RAM has newTok, c.unsaved gains tok, disk keeps old tok + RefreshInDoubtSince!
           /\ AllowSaveFail
           /\ diskFailsLeft > 0
           /\ diskFailsLeft' = diskFailsLeft - 1
@@ -1187,9 +1190,10 @@ WorkerCrash(w) ==
                    badCrossSessionDelete, badFalseSignOut, badStaleTokenReplay,
                    badPostPastBudget, badRetiredAccepted>>
 
-\* token.go:114-149: a later call on a client whose access token is still fresh saves its
+\* token.go:116-167: a later call on a client whose access token is still fresh saves its
 \* unsaved pair best-effort under c.refreshing and auth.Locked (no token is sent), or drops
-\* its kept locks once the stored sign-in no longer holds the spent token. A failed save
+\* its kept locks once the stored sign-in no longer holds the spent token. A retired stored
+\* sign-in is never overwritten: the held pair is marked retired instead. A failed save
 \* leaves everything as it was, so it is modeled by not taking this step.
 SaveUnsaved(w) ==
     LET p == ProcOf(w)
@@ -1201,7 +1205,8 @@ SaveUnsaved(w) ==
     /\ fileLock = NoOwner
     /\ procRefreshing[p] = NoOwner
     /\ cUnsaved' = [cUnsaved EXCEPT ![p] = {}]
-    /\ IF storePresent /\ storeSession = cSession[p] /\ storeTok \in cUnsaved[p]
+    /\ cRetired' = [cRetired EXCEPT ![p] = @ \/ (storePresent /\ storeSession = cSession[p] /\ storeTok \in cUnsaved[p] /\ storeRetired)]
+    /\ IF storePresent /\ storeSession = cSession[p] /\ storeTok \in cUnsaved[p] /\ ~storeRetired
        THEN /\ storeTok' = cTok[p]
             /\ storeExpired' = cExpired[p]
             /\ storeInDoubtSince' = NoMark
@@ -1210,7 +1215,7 @@ SaveUnsaved(w) ==
        ELSE UNCHANGED <<storeTok, storeExpired, storeInDoubtSince, storeInDoubtFor, persistedMaxTok>>
     /\ UNCHANGED <<now, srvActiveTok, srvSpent, srvStatus, srvGraceMatch, sentOnWire,
                    storePresent, storeSession, storeRetired, fileLock,
-                   procRefreshing, procMu, procCrashed, cSession, cTok, cExpired, cRetired,
+                   procRefreshing, procMu, procCrashed, cSession, cTok, cExpired,
                    cTokenGen, cRefused, wPC, wGen, wRefusedTok, wPasses,
                    wHeldTok, wHeldSession, wCurTok, wCurSession, wCurExpired,
                    wCurRetired, wFirst, wClean, wSuperseded, wWakeAt, wResult,

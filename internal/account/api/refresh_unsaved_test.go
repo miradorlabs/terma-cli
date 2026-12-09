@@ -214,3 +214,73 @@ func TestARenewingProcessLetsGoOnceTheMachineSignsInAgain(t *testing.T) {
 		t.Fatal("refresh-0 is still waiting for a save")
 	}
 }
+
+func TestARetirementMarkedWhileARenewalWasUnsavedIsKept(t *testing.T) {
+	a, _, srv := unsavedRotation(t, 1)
+	if err := auth.MarkRetired(a.dir, config.DefaultProfile, "session-test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Get(context.Background(), "/v1/anything", nil, nil); !errors.Is(err, auth.ErrSignInRetired) {
+		t.Fatalf("Get = %v, want the sign-in retired", err)
+	}
+	if !auth.Retired(a.dir, config.DefaultProfile) {
+		t.Fatal("saving the unsaved pair dropped the stored retirement")
+	}
+	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0"}) {
+		t.Fatalf("presented %v, want only the first refresh", sent)
+	}
+	if held, _ := filepath.Glob(filepath.Join(a.dir, "refresh-*.lock")); len(held) != 0 {
+		t.Fatalf("kept %v for a retired sign-in", held)
+	}
+}
+
+func TestAnExpiredRenewingClientLetsGoOnceTheMachineSignsInAgain(t *testing.T) {
+	a, _, _ := unsavedRotation(t, 1)
+	if _, err := auth.SaveCredential(a.dir, config.DefaultProfile, &auth.Credential{AccessToken: "access-new", RefreshToken: "refresh-new",
+		ExpiresAt: time.Now().Add(time.Hour), SessionID: "session-new", AuthURL: a.authURL, UserID: "user-1"}); err != nil {
+		t.Fatal(err)
+	}
+	expired := *a.Credential()
+	expired.ExpiresAt = time.Now().Add(-time.Hour)
+	a.mu.Lock()
+	a.credential = &expired
+	a.mu.Unlock()
+	if err := a.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("Refresh = %v, want the old sign-in over", err)
+	}
+	if held, _ := filepath.Glob(filepath.Join(a.dir, "refresh-*.lock")); len(held) != 0 {
+		t.Fatalf("kept %v after the machine signed in again", held)
+	}
+}
+
+func TestAPendingSaveNeverStallsACallBehindABusyStore(t *testing.T) {
+	a, _, _ := unsavedRotation(t, 1)
+	wait := unsavedLockWait
+	unsavedLockWait = 50 * time.Millisecond
+	t.Cleanup(func() { unsavedLockWait = wait })
+	held, release := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- auth.Locked(context.Background(), a.dir, func(*auth.Tx) error {
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+	start := time.Now()
+	err := a.Refresh(context.Background())
+	close(release)
+	if err != nil || time.Since(start) > 2*time.Second {
+		t.Fatalf("Refresh = %v after %v, want nil without waiting out the busy store", err, time.Since(start))
+	}
+	if lockErr := <-done; lockErr != nil {
+		t.Fatal(lockErr)
+	}
+	if err := a.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := storedPair(t, a); got.RefreshToken != "refresh-1" {
+		t.Fatalf("stored %q, want refresh-1 saved once the store was free", got.RefreshToken)
+	}
+}

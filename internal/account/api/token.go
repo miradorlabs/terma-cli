@@ -24,6 +24,8 @@ const RefreshBudget = 50 * time.Second
 
 var refreshAttemptBudget = RefreshBudget
 
+var unsavedLockWait = 2 * time.Second
+
 var defaultRetryAfter = 5 * time.Second
 
 var updateCredential = func(tx *auth.Tx, profile string, cred *auth.Credential) error {
@@ -119,23 +121,30 @@ func (c *Client) refreshIfNeeded(ctx context.Context) error {
 	c.mu.Unlock()
 	if !needs {
 		if pending {
-			c.saveUnsaved(ctx)
+			return c.saveUnsaved(ctx)
 		}
 		return nil
 	}
 	return c.refreshIfCurrent(ctx, gen, func(_, current *auth.Credential) bool { return current.Expired() })
 }
 
-func (c *Client) saveUnsaved(ctx context.Context) {
-	unlock, err := c.lockRefresh(ctx)
-	if err != nil {
-		return
+func (c *Client) saveUnsaved(ctx context.Context) error {
+	select {
+	case c.refreshing <- struct{}{}:
+		defer func() { <-c.refreshing }()
+	default:
+		return nil
 	}
-	defer unlock()
 	c.mu.Lock()
-	held := c.credential
+	held, pending := c.credential, len(c.unsaved) > 0
 	c.mu.Unlock()
-	_ = auth.Locked(ctx, c.dir, func(tx *auth.Tx) error {
+	if !pending {
+		return nil
+	}
+	retired := false
+	lockCtx, cancel := context.WithTimeout(ctx, unsavedLockWait)
+	defer cancel()
+	_ = auth.Locked(lockCtx, c.dir, func(tx *auth.Tx) error {
 		stored, err := tx.Load(c.profile)
 		switch {
 		case errors.Is(err, auth.ErrNotLoggedIn) || err == nil && (stored.SessionID != held.SessionID || !c.spent(stored.RefreshToken)):
@@ -143,9 +152,18 @@ func (c *Client) saveUnsaved(ctx context.Context) {
 			return nil
 		case err != nil:
 			return err
+		case !stored.RetiredAt.IsZero():
+			c.retireHeld()
+			c.dropUnsaved()
+			retired = true
+			return nil
 		}
 		return c.save(tx, held, "")
 	})
+	if retired {
+		return errRetired
+	}
+	return nil
 }
 
 func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeemFunc) error {
@@ -213,12 +231,14 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 		switch {
 		case err == nil && stored.SessionID == held.SessionID:
 		case err == nil || errors.Is(err, auth.ErrNotLoggedIn):
+			c.dropUnsaved()
 			return fmt.Errorf("%w: this machine signed out or in again since", auth.ErrNotLoggedIn)
 		default:
 			return err
 		}
 		if !stored.RetiredAt.IsZero() {
 			c.retireHeld()
+			c.dropUnsaved()
 			return errRetired
 		}
 		if c.spent(stored.RefreshToken) {
@@ -228,6 +248,7 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 			}
 			return c.redeem(ctx, held, held, redeem, tx)
 		}
+		c.dropUnsaved()
 		if !samePair(stored, held) {
 			c.replace(stored)
 		}
