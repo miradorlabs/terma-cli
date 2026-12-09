@@ -306,12 +306,12 @@ func TestInstallWritesThroughASymlinkAndKeepsTheMode(t *testing.T) {
 		t.Skip("symlinks and POSIX modes")
 	}
 	dir := t.TempDir()
-	real, link := filepath.Join(dir, "dotfiles", "mcp.json"), filepath.Join(dir, "mcp.json")
-	write(t, real, "{}\n")
-	if err := os.Chmod(real, 0o640); err != nil {
+	target, link := filepath.Join(dir, "dotfiles", "mcp.json"), filepath.Join(dir, "mcp.json")
+	write(t, target, "{}\n")
+	if err := os.Chmod(target, 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := install(t, jsonTarget(link)); err != nil {
@@ -320,12 +320,12 @@ func TestInstallWritesThroughASymlinkAndKeepsTheMode(t *testing.T) {
 	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("the symlink was replaced: %v %v", info, err)
 	}
-	info, err := os.Stat(real)
+	info, err := os.Stat(target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o640 || !strings.Contains(read(t, real), testURL) {
-		t.Fatalf("target mode = %v, content = %q", info.Mode().Perm(), read(t, real))
+	if info.Mode().Perm() != 0o640 || !strings.Contains(read(t, target), testURL) {
+		t.Fatalf("target mode = %v, content = %q", info.Mode().Perm(), read(t, target))
 	}
 }
 
