@@ -3,10 +3,11 @@
 package session
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -47,8 +48,11 @@ func TestAParkThatMissesTheLockSurvivesARetire(t *testing.T) {
 func TestWritesRacingRetireAreAllKept(t *testing.T) {
 	t.Parallel()
 	const rounds, parkers = 1500, 3
+	dir := filepath.Join(t.TempDir(), "store")
 	for round := range rounds {
-		dir := filepath.Join(t.TempDir(), "store")
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.MkdirAll(dir, dirMode); err != nil {
 			t.Fatal(err)
 		}
@@ -91,17 +95,22 @@ func TestWritesRacingRetireAreAllKept(t *testing.T) {
 				t.Fatalf("round %d: park %d racing a retire: %v; want nil", round, p, err)
 			}
 		}
-		var lines int
+		var got []string
 		err := Open(dir).Take("losses", func(path, _ string) error {
 			data, err := os.ReadFile(path)
-			lines += bytes.Count(data, []byte("\n"))
+			got = append(got, strings.Fields(string(data))...)
 			return err
 		})
 		if err != nil {
 			t.Fatalf("round %d: take: %v", round, err)
 		}
-		if lines != parkers {
-			t.Fatalf("round %d: took %d parked lines after a retire; want %d", round, lines, parkers)
+		want := make([]string, parkers)
+		for p := range parkers {
+			want[p] = fmt.Sprintf("r%d-p%d", round, p)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Fatalf("round %d: took %v after a retire; want each of %v once", round, got, want)
 		}
 	}
 }
