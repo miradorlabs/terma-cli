@@ -4,6 +4,7 @@ package session
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -112,5 +113,39 @@ func TestWritesRacingRetireAreAllKept(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Fatalf("round %d: took %v after a retire; want each of %v once", round, got, want)
 		}
+	}
+}
+
+func TestANestedWriteRetriesWhenRetireRemovesItsParents(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "store")
+	path := filepath.Join(dir, manifestsDir, "codex", "s1~00aa"+deltaExt)
+	var calls []string
+	mkdirAll = func(name string, perm fs.FileMode) error {
+		if len(calls) > 0 {
+			calls = append(calls, "mkdir")
+			return os.MkdirAll(name, perm)
+		}
+		parent := filepath.Dir(name)
+		if err := os.MkdirAll(parent, perm); err != nil {
+			return err
+		}
+		for _, d := range []string{parent, dir} {
+			if err := os.Remove(d); err != nil {
+				return err
+			}
+		}
+		err := os.Mkdir(name, perm)
+		calls = append(calls, fmt.Sprintf("mkdir after retire: %v", err))
+		return err
+	}
+	t.Cleanup(func() { mkdirAll = os.MkdirAll })
+	if err := writeJSON(path, Manifest{SessionID: "s1", Tool: "codex"}); err != nil {
+		t.Fatalf("delta write whose parents a retire removed mid-mkdir: %v (calls %q); want nil", err, calls)
+	}
+	if len(calls) != 2 || !strings.Contains(calls[0], "no such file") {
+		t.Errorf("mkdir calls %q; want one that hit ENOENT and one retry", calls)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("the delta is missing after the retry: %v", err)
 	}
 }

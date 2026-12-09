@@ -889,12 +889,17 @@ func writeJSON(path string, v any) error {
 	return writeFile(path, data)
 }
 
+const writeAttempts = 5
+
+var mkdirAll = os.MkdirAll
+
 func writeFile(path string, data []byte) (err error) {
-	for range 3 {
-		if err = os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
-			return err
+	for range writeAttempts {
+		err = mkdirAll(filepath.Dir(path), dirMode)
+		if err == nil {
+			err = config.WriteFileAtomicNoSync(path, data, fileMode)
 		}
-		if err = config.WriteFileAtomicNoSync(path, data, fileMode); !errors.Is(err, fs.ErrNotExist) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
