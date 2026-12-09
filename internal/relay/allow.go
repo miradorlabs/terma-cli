@@ -62,8 +62,7 @@ func setOf(keys ...string) map[string]bool {
 }
 
 func (ru *rules) contentKey(key string) bool {
-	return contains(ru.promptFields, key) || contains(ru.promptDropFields, key) || contains(ru.toolContentFields, key) ||
-		contains(ru.resourcePromptFields, key)
+	return ru.contentKeySet[key]
 }
 
 func (ru *rules) safeKey(key string) bool {
