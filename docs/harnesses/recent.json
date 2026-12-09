@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T17:48:08.394857302Z",
+  "generated_at": "2026-12-09T18:43:36.266313033Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.341",
+      "released_at": "2026-12-09T18:20:46.534Z",
+      "captured_at": "2026-12-09T18:43:36.266313033Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.340",
+      "changes": 12,
+      "categories": {
+        "behavior": 2,
+        "cli": 3,
+        "config": 1,
+        "filesystem": 3,
+        "network": 1,
+        "prompt": 1,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 7,
+        "notable": 5
+      },
+      "undocumented": null,
+      "highlights": [
+        "Interactive session's injected context changed (+111 −0 chars)",
+        "Bash tool parameter run_in_background: description changed (+466 −181 chars)",
+        "Behaviour: compaction prompt changed"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-09T18:43:36.266313033Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -6256,40 +6294,6 @@
       "highlights": [
         "PostModelSwitch hook payload field prompt_id added",
         "New environment variable: CLAUDE_CODE_POLISHED_DEWDROP"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.153.4",
-      "released_at": "2026-09-04T23:31:18.513Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.153.3",
-      "changes": 21,
-      "categories": {
-        "behavior": 10,
-        "cli": 2,
-        "model": 1,
-        "prompt": 4,
-        "tools": 4
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 2,
-        "notable": 19
-      },
-      "undocumented": 19,
-      "highlights": [
-        "Default model: gpt-5.6-sol → gpt-6-astra",
-        "System prompt changed (+17916 −14448 chars)",
-        "System prompt changed (+1310 −2230 chars)"
       ],
       "signing": "valid"
     }

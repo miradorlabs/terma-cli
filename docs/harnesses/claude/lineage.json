@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.340",
-    "builds": 120
+    "newest": "2.1.341",
+    "builds": 121
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -1172,6 +1172,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.claude.options.--allow-account-switch": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "2.1.341",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.claude.options.--allow-dangerously-skip-permissions": {
       "kind": "option",
@@ -18194,6 +18205,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.NODE_PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.341",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.NODE_REPL_EXTERNAL_MODULE": {
       "kind": "env_var",
