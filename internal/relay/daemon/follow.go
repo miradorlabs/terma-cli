@@ -2,6 +2,8 @@ package daemon
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -17,7 +19,10 @@ func askToFollow(dir string) {
 }
 
 func followAsked(dir string) string {
-	data, _ := os.ReadFile(filepath.Join(dir, FollowAskedFile))
+	data, err := os.ReadFile(filepath.Join(dir, FollowAskedFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "unreadable"
+	}
 	return string(data)
 }
 
@@ -33,25 +38,26 @@ func followTurn(ctx context.Context, dir string) (func(), bool, error) {
 	deadline := time.Now().Add(replacedMaxWait + followSlack)
 	followWaiting()
 	for {
+		if ctx.Err() != nil {
+			unfollow()
+			return nil, false, nil
+		}
 		unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
 		if !flock.IsBusy(err) {
 			unfollow()
 			return unlock, false, err
 		}
-		if now := followAsked(dir); now != asked {
-			asked, deadline = now, time.Now().Add(replacedMaxWait+followSlack)
-		}
-		if ctx.Err() == nil && time.Now().Before(deadline) {
+		if time.Now().Before(deadline) {
 			select {
 			case <-ctx.Done():
 			case <-time.After(followPoll):
 			}
 			continue
 		}
-		unfollow()
 		followGaveUp()
+		unfollow()
 		now := followAsked(dir)
-		if ctx.Err() != nil || now == asked {
+		if now == asked {
 			return nil, false, nil
 		}
 		if unfollow, err = flock.TryLock(followLock); err != nil {

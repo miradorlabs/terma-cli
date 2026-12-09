@@ -10,14 +10,14 @@
 (*                                                                         *)
 (* Code map:                                                               *)
 (*   RelayInitCheck             internal/relay/daemon/run.go:63-86         *)
-(*                              internal/relay/daemon/follow.go:26-34      *)
+(*                              internal/relay/daemon/follow.go:31-39      *)
 (*                              internal/relay/daemon/lock.go:23-37        *)
 (*   RelayWaitAcquireLock       internal/relay/daemon/lock.go:32-44        *)
-(*                              internal/relay/daemon/follow.go:35-40      *)
-(*   RelayFollowTimeout         internal/relay/daemon/follow.go:33,41-60   *)
+(*                              internal/relay/daemon/follow.go:41-50      *)
+(*   RelayFollowTimeout         internal/relay/daemon/follow.go:38,51-66   *)
 (*                              internal/relay/daemon/lock.go:39-40        *)
 (*   RelayWaitSigterm           internal/relay/daemon/lock.go:39-40        *)
-(*                              internal/relay/daemon/follow.go:44-55      *)
+(*                              internal/relay/daemon/follow.go:41-44,52-54*)
 (*   RelayClearStaleRunFile     internal/relay/daemon/run.go:91-115        *)
 (*   RelayWriteRunFile          internal/relay/daemon/run.go:121-125       *)
 (*   RelayWatch*                internal/relay/daemon/run.go:289-354       *)
@@ -150,7 +150,7 @@ VARIABLES
     \* Shared OS / filesystem state
     setupPresent,        \* Token(stateDir) succeeds
     lockHolder,          \* NoLock (0) | p \in Procs | GateLock (-1) (daemon.lock)
-    followLockHolder,    \* NoLock (0) | p \in Procs (follow.lock)
+    followLockHolder,    \* NoLock (0) | p \in Procs (follower.lock)
     serviceWaitHolder,   \* NoLock (0) | p \in Procs (service-wait.lock)
     runFile,             \* daemon.json record
     replaceFile,         \* 0 or PID written in replace
@@ -445,7 +445,7 @@ Init ==
 \* 1. RELAY DAEMON LIFECYCLE (run.go, lock.go, cli/relay_run.go)
 \* ===========================================================================
 
-\* internal/relay/daemon/run.go:63-86, follow.go:26-34, lock.go:23-37
+\* internal/relay/daemon/run.go:63-86, follow.go:31-39, lock.go:23-37
 RelayInitCheckP(p) ==
     /\ procPc[p] = "init"
     /\ IF procKind[p] = "service" /\ ~setupPresent THEN
@@ -455,7 +455,7 @@ RelayInitCheckP(p) ==
            /\ procExitRestart' = [procExitRestart EXCEPT ![p] = FALSE]
            /\ UNCHANGED <<lockHolder, followLockHolder, serviceWaitHolder>>
        ELSE IF procKind[p] = "follow" THEN
-           \* follow.go:26-32: --follow takes FollowLockFile, then polls LockFile
+           \* follow.go:31-38: --follow takes FollowLockFile, then polls LockFile
            IF followLockHolder = NoLock THEN
                /\ followLockHolder' = p
                /\ procPc' = [procPc EXCEPT ![p] = "follow_wait"]
@@ -486,7 +486,7 @@ RelayInitCheckP(p) ==
                /\ procStopWhy' = [procStopWhy EXCEPT ![p] = "already_running"]
                /\ procExitRestart' = [procExitRestart EXCEPT ![p] = FALSE]
                /\ UNCHANGED <<lockHolder, followLockHolder, serviceWaitHolder>>
-    \* follow.go:28-33: the wait starts once FollowLockFile is taken, so it covers a
+    \* follow.go:32-38: the wait starts once FollowLockFile is taken, so it covers a
     \* relay already asked to step aside that holds LockFile now.
     /\ procFollowTarget' =
            IF procKind[p] = "follow" /\ followLockHolder = NoLock /\ lockHolder \in Procs
@@ -509,7 +509,7 @@ RelayInitCheckP(p) ==
 
 RelayInitCheck == \E p \in Procs : RelayInitCheckP(p)
 
-\* internal/relay/daemon/lock.go:32-44, follow.go:35-40
+\* internal/relay/daemon/follow.go:45-49
 RelayWaitAcquireLockP(p) ==
     /\ procPc[p] \in {"follow_wait", "service_wait"}
     /\ ~procSigterm[p]
@@ -535,7 +535,7 @@ RelayWaitAcquireLockP(p) ==
 
 RelayWaitAcquireLock == \E p \in Procs : RelayWaitAcquireLockP(p)
 
-\* internal/relay/daemon/follow.go:33-60
+\* internal/relay/daemon/follow.go:38,51-66
 \* A follower's replacedMaxWait + followSlack (2m30s) timeout can expire before
 \* LockFile frees whenever its target was already replaced by another holder
 \* (stale follower holding FollowLockFile while a different relay runs and holds),
@@ -1902,10 +1902,11 @@ HookSupersedeActH(h) ==
            /\ SpawnProc(NextFreeProc, "follow", HookVer(h), hookObsPid[h])
            /\ UNCHANGED followLockHolder
        ELSE IF needFollow /\ Break # "staleFollowerBlocks" /\ followLockHolder \in Procs /\ hookObsPid[h] = lockHolder THEN
-           \* Finding F2 fix (follow.go:15-17, 40-42, 51-60): askToFollow rewrites
-           \* FollowAskedFile before follow() tries FollowLockFile, and the waiting
-           \* follower restarts its replacedMaxWait + followSlack wait for the relay
-           \* now stepping aside. It keeps its own binary and version.
+           \* Finding F2 fix (follow.go:17-19, 56-66): askToFollow rewrites
+           \* FollowAskedFile before follow() tries FollowLockFile. At its deadline the
+           \* waiting follower releases FollowLockFile, rereads FollowAskedFile, and on a
+           \* change takes the lock back for another replacedMaxWait + followSlack, so
+           \* its wait ends at least that long after the ask. It keeps its own binary.
            /\ LET f == followLockHolder IN
               /\ procFollowTarget' = [procFollowTarget EXCEPT ![f] = hookObsPid[h]]
               /\ UNCHANGED <<followLockHolder, procKind, procVer, procPc, procSigterm, procReplacing,

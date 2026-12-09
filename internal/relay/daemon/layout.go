@@ -20,7 +20,7 @@ const (
 	ErrorFile       = "last-error"
 	StopFile        = "stop"
 	ReplaceFile     = "replace"
-	FollowLockFile  = "follow.lock"
+	FollowLockFile  = "follower.lock"
 	FollowAskedFile = "follow-asked"
 	ServiceWaitFile = "service-wait.lock"
 	NoServiceFile   = "no-service"

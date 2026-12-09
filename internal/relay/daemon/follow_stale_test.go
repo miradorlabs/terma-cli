@@ -1,8 +1,12 @@
 package daemon
 
 import (
+	"errors"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
 func shortFollow(t *testing.T, maxWait, slack time.Duration) {
@@ -29,7 +33,7 @@ func awaitFollowing(t *testing.T) func(*relayRun) {
 }
 
 func TestAFollowerWaitingSinceAnEarlierSupersedeTakesOverFromTheRelayANewerTermaReplaces(t *testing.T) {
-	shortFollow(t, time.Second, 2*time.Second)
+	shortFollow(t, time.Second, 4*time.Second)
 	runsThis(t, false)
 	stateDir, dir, token := setUpRelay(t)
 	addr := freeAddr(t)
@@ -73,23 +77,35 @@ func TestAFollowerKeepsWaitingWhenAskedAgainAsItGivesUp(t *testing.T) {
 	held := startRun(t, c)
 	awaitRecord(t, held, dir)
 
-	gaveUp := make(chan struct{}, 4)
+	gaveUp := make(chan error, 4)
 	first := true
 	was := followGaveUp
 	followGaveUp = func() {
-		if first {
-			first = false
-			followSlack = 10 * time.Second
-			askToFollow(dir)
+		if !first {
+			gaveUp <- nil
+			return
 		}
-		gaveUp <- struct{}{}
+		first = false
+		followSlack = 10 * time.Second
+		askToFollow(dir)
+		unfollow, err := flock.TryLock(filepath.Join(dir, FollowLockFile))
+		if err == nil {
+			unfollow()
+			err = errors.New("the follower had released its lock before its last look")
+		} else if flock.IsBusy(err) {
+			err = nil
+		}
+		gaveUp <- err
 	}
 	t.Cleanup(func() { followGaveUp = was })
 	f := runConfig(stateDir, 0, nil)
 	f.Addr, f.Follow = addr, true
 	follower := startRun(t, f)
 	select {
-	case <-gaveUp:
+	case err := <-gaveUp:
+		if err != nil {
+			t.Fatal(err)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the follower never reached its deadline")
 	}
