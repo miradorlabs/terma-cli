@@ -1151,7 +1151,7 @@ RetireRemoveDirW(w) ==
 RetireRemoveDir == \E w \in Workers : RetireRemoveDirW(w)
 
 -----------------------------------------------------------------------------
-(* 8. Park, Unpark, Take (session.go:634-717,892-902) *)
+(* 8. Park, Unpark, Take (session.go:634-717,892-907) *)
 
 ParkWriteW(w) ==
     /\ pc[w] = "park_write"
