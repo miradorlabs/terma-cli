@@ -113,18 +113,34 @@ type MCPServer struct {
 	Managed   bool   `json:"managed"`
 }
 
+const (
+	MCPInstallFormatJSON = "json"
+	MCPInstallFormatTOML = "toml"
+)
+
+type MCPInstallTarget struct {
+	Path      string
+	Format    string
+	Keys      []string
+	NestedKey string
+	URLField  string
+	Extra     map[string]any
+	SignIn    string
+}
+
 type AgentTools struct {
-	Name                 string      `json:"name"`
-	SkillsWritable       bool        `json:"skills_writable"`
-	SkillsReadOnlyKind   string      `json:"skills_read_only_kind"`
-	SkillsReadOnlyReason string      `json:"skills_read_only_reason"`
-	MCPWritable          bool        `json:"mcp_writable"`
-	MCPReadOnlyKind      string      `json:"mcp_read_only_kind"`
-	MCPReadOnlyReason    string      `json:"mcp_read_only_reason"`
-	ConfigStatus         string      `json:"config_status"`
-	Skills               []Skill     `json:"skills"`
-	MCPServers           []MCPServer `json:"mcp_servers"`
-	SkillsInstallDir     string      `json:"-"`
+	Name                 string            `json:"name"`
+	SkillsWritable       bool              `json:"skills_writable"`
+	SkillsReadOnlyKind   string            `json:"skills_read_only_kind"`
+	SkillsReadOnlyReason string            `json:"skills_read_only_reason"`
+	MCPWritable          bool              `json:"mcp_writable"`
+	MCPReadOnlyKind      string            `json:"mcp_read_only_kind"`
+	MCPReadOnlyReason    string            `json:"mcp_read_only_reason"`
+	ConfigStatus         string            `json:"config_status"`
+	Skills               []Skill           `json:"skills"`
+	MCPServers           []MCPServer       `json:"mcp_servers"`
+	SkillsInstallDir     string            `json:"-"`
+	MCPInstall           *MCPInstallTarget `json:"-"`
 }
 
 type ToolsInspector interface {

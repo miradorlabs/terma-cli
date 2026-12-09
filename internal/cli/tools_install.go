@@ -18,9 +18,10 @@ func (app *App) newToolsInstallCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "install",
 		Short: "Install user-level tools for supported coding agents",
-		Long:  "Install user-level skills into writable configuration directories for supported coding agents.",
+		Long:  "Install user-level skills and the Terma MCP server into writable configuration for supported coding agents.",
 	}
 	cmd.AddCommand(app.newToolsInstallSkillCommand())
+	cmd.AddCommand(app.newToolsInstallMCPCommand())
 	return cmd
 }
 

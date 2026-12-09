@@ -29,6 +29,12 @@ func (Agent) DiscoverTools() agents.AgentTools {
 		MCPSources: []tooldiscovery.MCPSource{
 			{Path: filepath.Join(dir, codexConfigFile), Format: tooldiscovery.MCPFormatTOML},
 		},
+		MCPInstall: &agents.MCPInstallTarget{
+			Path:     filepath.Join(dir, codexConfigFile),
+			Format:   agents.MCPInstallFormatTOML,
+			URLField: "url",
+			SignIn:   "codex mcp login {name}",
+		},
 	})
 }
 
