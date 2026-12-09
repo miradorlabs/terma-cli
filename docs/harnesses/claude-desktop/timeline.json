@@ -3,17 +3,407 @@
   "harness": "claude-desktop",
   "steps": [
     {
-      "version": "18.57950.1",
-      "previous": "18.57950.0",
+      "version": "18.57950.2",
+      "previous": "18.57950.1",
       "changes": [
         {
-          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_start_wait",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: desktop_ccd_session_start_wait",
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: claude-cli/2.1.337 (external, claude-desktop-3p, agent-sd… → claude-cli/2.1.341 (external, claude-desktop-3p, agent-sd…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5.system.0.text",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
           "impact": "notable",
           "documented": null
         },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5.system.0.text",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "hooks.source",
+          "category": "hooks",
+          "op": "changed",
+          "title": "Hook events read from: binary → seed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.ConfigChange",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: ConfigChange",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.CwdChanged",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: CwdChanged",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.DirectoryAdded",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: DirectoryAdded",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.Elicitation",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: Elicitation",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.ElicitationResult",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: ElicitationResult",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.FileChanged",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: FileChanged",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.InstructionsLoaded",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: InstructionsLoaded",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.Interrupt",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: Interrupt",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.MessageDisplay",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: MessageDisplay",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.PostModelSwitch",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: PostModelSwitch",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.PostToolBatch",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: PostToolBatch",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.PreModelSwitch",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: PreModelSwitch",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.PreSkillShellCommand",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: PreSkillShellCommand",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.Setup",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: Setup",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.TaskCompleted",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: TaskCompleted",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.TaskCreated",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: TaskCreated",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.TeammateIdle",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: TeammateIdle",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.UserPromptExpansion",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: UserPromptExpansion",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.WorktreeCreate",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: WorktreeCreate",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "hooks.supported.WorktreeRemove",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: WorktreeRemove",
+          "impact": "degrading",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude.options.--allow-account-switch",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `claude --allow-account-switch`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude.options.--teleport.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`claude --teleport`: description changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+361 −58 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.attach --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `attach --help` changed (+237 −230 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CLAUDE_AGENT_SDK_VERSION",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.337 → 0.3.341",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars",
+          "category": "config",
+          "op": "changed",
+          "title": "Environment variables: +4 −1412",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.337/darwin-arm64/claude.app.tar.zst",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: GET downloads.claude.ai/claude-code-releases/2.1.337/darwin-arm64/claude.app.tar.zst",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.341/darwin-arm64/claude.app.tar.zst",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: GET downloads.claude.ai/claude-code-releases/2.1.341/darwin-arm64/claude.app.tar.zst",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_memdir_notes_size",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: tengu_memdir_notes_size",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_reset_pro_to_opus_default",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_reset_pro_to_opus_default",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_shutdown_signal",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: tengu_shutdown_signal",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_start_session_on_demand_conversation",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: desktop_ccd_start_session_on_demand_conversation",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_main_event_loop_stall.fields.auth.account_uuid",
+          "category": "network",
+          "op": "removed",
+          "title": "desktop_main_event_loop_stall telemetry event field auth.account_uuid removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.download",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.download: https://downloads.claude.ai/claude-code-releases/2.1.337/… → https://downloads.claude.ai/claude-code-releases/2.1.341/…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.sdk",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.sdk: @anthropic-ai/claude-agent-sdk 0.3.337 → @anthropic-ai/claude-agent-sdk 0.3.341",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.version",
+          "category": "binary",
+          "op": "changed",
+          "title": "Runs its agent's build 2.1.341 (was 2.1.337)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "binary.heuristic.sdk",
+          "category": "binary",
+          "op": "removed",
+          "title": "Binary heuristic.sdk: sdk → none",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.heuristic.settings_keys",
+          "category": "binary",
+          "op": "removed",
+          "title": "Binary heuristic.settings_keys: settings_keys → none",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.heuristic.settings",
+          "category": "binary",
+          "op": "removed",
+          "title": "Binary heuristic.settings: settings → none",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.node_compat",
+          "category": "binary",
+          "op": "removed",
+          "title": "Binary node_compat: v26.12.1 → none",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.sdk",
+          "category": "binary",
+          "op": "removed",
+          "title": "Binary sdk: {\"@anthropic-ai/sdk\":\"0.128.0\"} → none",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.size_bytes",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary size: 412,399,232 → 313,691,088 bytes (412.4 MB → 313.7 MB)",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
+      "version": "18.57950.1",
+      "previous": "18.57950.0",
+      "changes": [
         {
           "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_main_event_loop_stall.fields.auth.account_uuid",
           "category": "network",

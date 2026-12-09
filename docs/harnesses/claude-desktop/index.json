@@ -6,22 +6,63 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "18.57950.1",
+    "latest": "18.57950.2",
     "support": "supported",
-    "versions_tracked": 17,
+    "versions_tracked": 18,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "18.57950.0",
-      "to": "18.57950.1",
-      "at": "2026-12-08T21:34:53.914298498Z",
-      "released_at": "2026-12-08T19:51:32.348Z",
-      "changes": 2,
+      "from": "18.57950.1",
+      "to": "18.57950.2",
+      "at": "2026-12-09T21:01:21.062900851Z",
+      "released_at": "2026-12-09T20:06:23.018Z",
+      "changes": 49,
       "categories": {
-        "network": 2
+        "binary": 9,
+        "cli": 5,
+        "config": 1,
+        "hooks": 21,
+        "network": 7,
+        "request": 1,
+        "side_requests": 5
       }
     }
   },
   "versions": [
+    {
+      "version": "18.57950.2",
+      "released_at": "2026-12-09T20:06:23.018Z",
+      "captured_at": "2026-12-09T21:01:21.062900851Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.57950.1",
+      "changes": 49,
+      "categories": {
+        "binary": 9,
+        "cli": 5,
+        "config": 1,
+        "hooks": 21,
+        "network": 7,
+        "request": 1,
+        "side_requests": 5
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 20,
+        "informational": 15,
+        "notable": 14
+      },
+      "undocumented": null,
+      "highlights": [
+        "Hook event no longer supported: ConfigChange",
+        "Hook event no longer supported: CwdChanged",
+        "Hook event no longer supported: DirectoryAdded"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-09T21:01:21.062900851Z",
+      "attempts": 1
+    },
     {
       "version": "18.57950.1",
       "released_at": "2026-12-08T19:51:32.348Z",
@@ -31,19 +72,18 @@
       ],
       "support": "supported",
       "previous": "18.57950.0",
-      "changes": 2,
+      "changes": 1,
       "categories": {
-        "network": 2
+        "network": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 2
+        "notable": 1
       },
       "undocumented": null,
       "highlights": [
-        "Vendor telemetry event no longer sent: desktop_ccd_session_start_wait",
         "desktop_main_event_loop_stall telemetry event field auth.account_uuid added"
       ],
       "signing": "valid",

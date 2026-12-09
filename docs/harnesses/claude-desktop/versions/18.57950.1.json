@@ -11060,7 +11060,10 @@
               "properties"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "desktop_ccd_session_start_wait"
+        ]
       }
     }
   },

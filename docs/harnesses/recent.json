@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T18:43:36.266313033Z",
+  "generated_at": "2026-12-09T21:01:21.062900851Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "18.57950.2",
+      "released_at": "2026-12-09T20:06:23.018Z",
+      "captured_at": "2026-12-09T21:01:21.062900851Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.57950.1",
+      "changes": 49,
+      "categories": {
+        "binary": 9,
+        "cli": 5,
+        "config": 1,
+        "hooks": 21,
+        "network": 7,
+        "request": 1,
+        "side_requests": 5
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 20,
+        "informational": 15,
+        "notable": 14
+      },
+      "undocumented": null,
+      "highlights": [
+        "Hook event no longer supported: ConfigChange",
+        "Hook event no longer supported: CwdChanged",
+        "Hook event no longer supported: DirectoryAdded"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-09T21:01:21.062900851Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -202,19 +239,18 @@
       ],
       "support": "supported",
       "previous": "18.57950.0",
-      "changes": 2,
+      "changes": 1,
       "categories": {
-        "network": 2
+        "network": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 2
+        "notable": 1
       },
       "undocumented": null,
       "highlights": [
-        "Vendor telemetry event no longer sent: desktop_ccd_session_start_wait",
         "desktop_main_event_loop_stall telemetry event field auth.account_uuid added"
       ],
       "signing": "valid",
@@ -6264,36 +6300,6 @@
         "Caching across_turns.stable_prefix_chars: 834 → 1255",
         "Behaviour: compaction_command prompt changed",
         "Behaviour: subagents system 2 text changed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.263",
-      "released_at": "2026-09-06T02:07:58.391Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.261",
-      "changes": 2,
-      "categories": {
-        "config": 1,
-        "hooks": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 2,
-        "notable": 0
-      },
-      "undocumented": 2,
-      "highlights": [
-        "PostModelSwitch hook payload field prompt_id added",
-        "New environment variable: CLAUDE_CODE_POLISHED_DEWDROP"
       ],
       "signing": "valid"
     }
