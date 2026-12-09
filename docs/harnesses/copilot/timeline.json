@@ -3,6 +3,11 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.124",
+      "previous": "1.0.123",
+      "changes": []
+    },
+    {
       "version": "1.0.123",
       "previous": "1.0.122",
       "changes": [

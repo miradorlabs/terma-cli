@@ -1,7 +1,31 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T13:25:23.596005391Z",
+  "generated_at": "2026-12-09T15:34:14.433092582Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.124",
+      "released_at": "2026-12-09T15:24:34.844Z",
+      "captured_at": "2026-12-09T15:34:14.433092582Z",
+      "platforms": [],
+      "support": "untested",
+      "previous": "1.0.123",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-09T15:34:14.433092582Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6268,35 +6292,6 @@
         "Default model: gpt-5.6-sol → gpt-6-astra",
         "System prompt changed (+17916 −14448 chars)",
         "System prompt changed (+1310 −2230 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.153.3",
-      "released_at": "2026-09-04T19:07:16.079Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.153.2",
-      "changes": 2,
-      "categories": {
-        "cli": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 2,
-        "notable": 0
-      },
-      "undocumented": 2,
-      "highlights": [
-        "Description of `codex mcp-server` changed",
-        "Full help text of `mcp-server --help` changed (+88 −0 chars)"
       ],
       "signing": "valid"
     }

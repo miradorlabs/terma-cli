@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.123",
-    "builds": 19
+    "newest": "1.0.124",
+    "builds": 20
   },
   "items": {
     "cli.commands.copilot app": {
