@@ -1,6 +1,8 @@
 package opencode
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,9 +27,9 @@ func (Agent) DiscoverTools() agents.AgentTools {
 			filepath.Join(home, ".claude", "skills"),
 		)
 	}
-	configPath := filepath.Join(dir, "opencode.jsonc")
-	if _, statErr := os.Stat(configPath); statErr != nil {
-		configPath = filepath.Join(dir, "opencode.json")
+	configPath, otherConfigPath := filepath.Join(dir, "opencode.jsonc"), filepath.Join(dir, "opencode.json")
+	if _, statErr := os.Stat(configPath); errors.Is(statErr, fs.ErrNotExist) {
+		configPath, otherConfigPath = otherConfigPath, configPath
 	}
 	return tooldiscovery.Inspect(tooldiscovery.Spec{
 		Agent:      name,
@@ -38,13 +40,14 @@ func (Agent) DiscoverTools() agents.AgentTools {
 			{Path: filepath.Join(dir, "opencode.json"), Format: tooldiscovery.MCPFormatJSON, Key: "mcp"},
 		},
 		MCPInstall: &agents.MCPInstallTarget{
-			Path:      configPath,
-			Format:    agents.MCPInstallFormatJSON,
-			Keys:      []string{"mcp"},
-			NestedKey: "servers",
-			URLField:  "url",
-			Extra:     map[string]any{"type": "remote"},
-			SignIn:    "opencode mcp auth {name}",
+			Path:       configPath,
+			OtherPaths: []string{otherConfigPath},
+			Format:     agents.MCPInstallFormatJSON,
+			Keys:       []string{"mcp"},
+			NestedKey:  "servers",
+			URLField:   "url",
+			Extra:      map[string]any{"type": "remote"},
+			SignIn:     "opencode mcp auth {name}",
 		},
 	})
 }

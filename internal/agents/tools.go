@@ -119,13 +119,14 @@ const (
 )
 
 type MCPInstallTarget struct {
-	Path      string
-	Format    string
-	Keys      []string
-	NestedKey string
-	URLField  string
-	Extra     map[string]any
-	SignIn    string
+	Path       string
+	OtherPaths []string
+	Format     string
+	Keys       []string
+	NestedKey  string
+	URLField   string
+	Extra      map[string]any
+	SignIn     string
 }
 
 type AgentTools struct {

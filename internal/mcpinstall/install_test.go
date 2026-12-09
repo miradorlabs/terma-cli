@@ -228,3 +228,148 @@ func TestInstallNeedsAnAgent(t *testing.T) {
 		t.Fatalf("err = %v, want the --agent hint", err)
 	}
 }
+
+func TestInstallKeepsCRLFAndAByteOrderMarkInJSON(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mcp.json")
+	write(t, path, "\xEF\xBB\xBF{\r\n  \"theme\": \"x\"\r\n}\r\n")
+	if _, err := install(t, jsonTarget(path)); err != nil {
+		t.Fatal(err)
+	}
+	want := "\xEF\xBB\xBF{\r\n  \"theme\": \"x\",\r\n  \"mcpServers\": {\r\n    \"terma\": {\r\n      \"type\": \"http\",\r\n      \"url\": \"" + testURL + "\"\r\n    }\r\n  }\r\n}\r\n"
+	if got := read(t, path); got != want {
+		t.Fatalf("file = %q, want %q", got, want)
+	}
+}
+
+func TestInstallDoesNotMistakeAServerNamedLikeTheNestedMap(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	write(t, path, `{"mcp":{"servers":{"type":"local","command":["npx"]}}}`)
+	target := jsonTarget(path)
+	target.Install.Keys = []string{"mcp"}
+	target.Install.NestedKey = "servers"
+	if _, err := install(t, target); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"mcp":{"servers":{"type":"local","command":["npx"]},"terma":{"type":"http","url":"` + testURL + `"}}}` + "\n"
+	if got := read(t, path); got != want {
+		t.Fatalf("file = %q, want %q", got, want)
+	}
+}
+
+func TestInstallUsesTheLastOfDuplicateKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mcp.json")
+	write(t, path, `{"mcpServers":{"a":{"url":"https://a.example.test/mcp"}},"mcpServers":{}}`)
+	if _, err := install(t, jsonTarget(path)); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"mcpServers":{"a":{"url":"https://a.example.test/mcp"}},"mcpServers":{"terma":{"type":"http","url":"` + testURL + `"}}}` + "\n"
+	if got := read(t, path); got != want {
+		t.Fatalf("file = %q, want %q", got, want)
+	}
+}
+
+func TestInstallLooksInTheAgentsOtherConfigFile(t *testing.T) {
+	dir := t.TempDir()
+	main, other := filepath.Join(dir, "config.jsonc"), filepath.Join(dir, "config.json")
+	target := func() Target {
+		tg := jsonTarget(main)
+		tg.Install.OtherPaths = []string{other}
+		return tg
+	}
+	write(t, main, "{}\n")
+
+	write(t, other, `{"mcpServers":{"terma":{"url":"`+testURL+`"}}}`)
+	res, err := install(t, target())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Installed[0]; got.Status != StatusAlreadyInstalled || !strings.HasSuffix(got.Path, "config.json") {
+		t.Fatalf("installed = %+v, want already_installed in the other file", got)
+	}
+	if read(t, main) != "{}\n" {
+		t.Fatal("a second entry was written beside the existing one")
+	}
+
+	write(t, other, `{"mcpServers":{"terma":{"url":"https://elsewhere.example.test/mcp"}}}`)
+	if _, err := install(t, target()); err == nil || !strings.Contains(err.Error(), "config.json: a different MCP server") {
+		t.Fatalf("err = %v, want a refusal naming the other file", err)
+	}
+
+	write(t, other, `{"mcpServers": `)
+	if _, err := install(t, target()); err != nil {
+		t.Fatalf("an unreadable other file blocked the install: %v", err)
+	}
+}
+
+func TestInstallWritesThroughASymlinkAndKeepsTheMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks and POSIX modes")
+	}
+	dir := t.TempDir()
+	real, link := filepath.Join(dir, "dotfiles", "mcp.json"), filepath.Join(dir, "mcp.json")
+	write(t, real, "{}\n")
+	if err := os.Chmod(real, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := install(t, jsonTarget(link)); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the symlink was replaced: %v %v", info, err)
+	}
+	info, err := os.Stat(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o640 || !strings.Contains(read(t, real), testURL) {
+		t.Fatalf("target mode = %v, content = %q", info.Mode().Perm(), read(t, real))
+	}
+}
+
+func TestInstallRefusesAFileThatChangedSinceItWasRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mcp.json")
+	write(t, path, "{}\n")
+	p, err := prepare(jsonTarget(path), "terma", testURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, path, "{\"theme\": \"x\"}\n")
+	if err := p.write(); err == nil || !strings.Contains(err.Error(), "changed while") {
+		t.Fatalf("err = %v, want a refusal to overwrite the newer file", err)
+	}
+	if got := read(t, path); got != "{\"theme\": \"x\"}\n" {
+		t.Fatalf("the newer file was overwritten: %q", got)
+	}
+
+	missing := filepath.Join(t.TempDir(), "mcp.json")
+	p, err = prepare(jsonTarget(missing), "terma", testURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, missing, "{}\n")
+	if err := p.write(); err == nil || !strings.Contains(err.Error(), "changed while") {
+		t.Fatalf("err = %v, want a refusal to replace a file that appeared", err)
+	}
+}
+
+func TestInstallNamesWhatWasAlreadyUpdatedWhenALaterWriteFails(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs POSIX directory permissions")
+	}
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.json")
+	locked := filepath.Join(dir, "locked")
+	second := filepath.Join(locked, "second.json")
+	write(t, second, "{}\n")
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	_, err := install(t, jsonTarget(first), jsonTarget(second))
+	if err == nil || !strings.Contains(err.Error(), "already updated: ") || !strings.Contains(err.Error(), "first.json") {
+		t.Fatalf("err = %v, want it to name the file already updated", err)
+	}
+}

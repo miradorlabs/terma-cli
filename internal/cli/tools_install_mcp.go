@@ -29,7 +29,7 @@ coding agent, so the agent can find and read your past sessions.
 Only the server's name and address are written: no token or credential is
 stored, and the agent signs you in to Terma itself. An agent that already has
 this server is left untouched, and a different server with the same name is
-never replaced. Nothing is written unless every selected agent can be updated.
+never replaced. Every selected agent is checked before any file is written.
 Use --json for machine-readable output.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
