@@ -33,7 +33,7 @@ func awaitFollowing(t *testing.T) func(*relayRun) {
 }
 
 func TestAFollowerWaitingSinceAnEarlierSupersedeTakesOverFromTheRelayANewerTermaReplaces(t *testing.T) {
-	shortFollow(t, time.Second, 4*time.Second)
+	shortFollow(t, 2*time.Second, 4*time.Second)
 	runsThis(t, false)
 	stateDir, dir, token := setUpRelay(t)
 	addr := freeAddr(t)
