@@ -284,3 +284,20 @@ func TestAPendingSaveNeverStallsACallBehindABusyStore(t *testing.T) {
 		t.Fatalf("stored %q, want refresh-1 saved once the store was free", got.RefreshToken)
 	}
 }
+
+func TestARetiredSignInThatMovedOnIsNeverUsedByThePendingSave(t *testing.T) {
+	a, _, srv := unsavedRotation(t, 1)
+	if err := auth.UpdateCredential(a.dir, config.DefaultProfile, &auth.Credential{AccessToken: "access-moved", RefreshToken: "refresh-moved",
+		ExpiresAt: time.Now().Add(time.Hour), SessionID: "session-test", AuthURL: a.authURL, UserID: "user-1", RetiredAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Get(context.Background(), "/v1/anything", nil, nil); !errors.Is(err, auth.ErrSignInRetired) {
+		t.Fatalf("Get = %v, want the sign-in retired", err)
+	}
+	if !auth.Retired(a.dir, config.DefaultProfile) {
+		t.Fatal("the stored retirement was lost")
+	}
+	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0"}) {
+		t.Fatalf("presented %v, want only the first refresh", sent)
+	}
+}
