@@ -26,8 +26,8 @@ const maxCallbackBody = 8 << 10
 const userProtocol = "user"
 
 const (
-	responseFormPost = "form_post"
-	responseCode     = "code"
+	responseModeFormPost = "form_post"
+	responseModeCode     = "code"
 )
 
 type TokenExchanger interface {
@@ -72,9 +72,9 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 		timeout = loginTimeout
 	}
 	if opts.CodeIn != nil {
-		authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseCode)
+		authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseModeCode)
 		fmt.Fprintf(out, "Open this URL in a browser on any device to authorize the CLI:\n\n  %s\n\n", authURL)
-		fmt.Fprint(out, "Paste the code the page shows, then press Enter: ")
+		fmt.Fprint(out, "Paste the code the page shows, then press Enter (it works for one minute): ")
 		code, err := readPastedCode(ctx, opts.CodeIn, timeout)
 		if err != nil {
 			return nil, err
@@ -124,7 +124,7 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 		_ = server.Shutdown(shutdownCtx)
 	}()
 
-	authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseFormPost)
+	authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseModeFormPost)
 	if opts.NoBrowser {
 		fmt.Fprintf(out, "Open this URL to authorize the CLI:\n\n  %s\n\n", authURL)
 	} else {
@@ -159,12 +159,12 @@ func readPastedCode(ctx context.Context, in io.Reader, timeout time.Duration) (s
 		return "", ctx.Err()
 	case errors.Is(err, errGrantTimeout):
 		return "", fmt.Errorf("timed out after %s waiting for the sign-in code", timeout)
-	case err != nil:
+	case err != nil && !errors.Is(err, io.EOF):
 		return "", fmt.Errorf("read the sign-in code: %w", err)
 	}
 	code := strings.TrimSpace(string(line))
 	if code == "" {
-		return "", errors.New("no sign-in code was entered: run `terma setup --device-auth` again")
+		return "", errors.New("no sign-in code was entered")
 	}
 	return code, nil
 }

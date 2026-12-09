@@ -27,7 +27,7 @@ func pasteSignIn(t *testing.T, pasted string) (*auth.Credential, string, error) 
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
 	cmd.SetIn(strings.NewReader(pasted))
-	cred, _, err := testApp.signIn(cmd, cfg, signInOptions{deviceAuth: true, pauseBeforeBrowser: true})
+	cred, _, err := testApp.signIn(cmd, cfg, signInOptions{noBrowser: true, deviceAuth: true, pauseBeforeBrowser: true})
 	return cred, out.String(), err
 }
 
