@@ -81,7 +81,7 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 
 func TestWrapPutsTheIntroBeforeTheFramedItems(t *testing.T) {
 	got := Wrap(Intro(InstructionFiles, AskInText), Delivery{Context: "Terma items:\n- [TIP] T: b"})
-	if got != Intro(InstructionFiles, AskInText)+"\n\n<terma_data>\nTerma items:\n- [TIP] T: b\n</terma_data>" || strings.Contains(got, "AskUserQuestion") || !strings.Contains(got, "### 🔔 Terma") {
+	if got != Intro(InstructionFiles, AskInText)+"\n\n<terma_data>\nTerma items:\n- [TIP] T: b\n</terma_data>\n\nClosing line: "+MuteHint || strings.Contains(got, "AskUserQuestion") || !strings.Contains(got, "### 🔔 Terma") {
 		t.Errorf("wrapped =\n%s", got)
 	}
 }

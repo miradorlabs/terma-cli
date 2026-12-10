@@ -47,6 +47,7 @@ func (n Notification) carries() bool {
 type Delivery struct {
 	Context string
 	IDs     []string
+	Welcome bool
 }
 
 func (d Delivery) Empty() bool { return d.Context == "" }
@@ -108,6 +109,7 @@ func take(stateDir string, s Session, o Owner, now time.Time, m Mute) (Delivery,
 	if write(shownPath, shownFile{IDs: keep}) != nil {
 		return Delivery{}, false
 	}
+	d.Welcome = claimWelcome(stateDir)
 	return d, true
 }
 

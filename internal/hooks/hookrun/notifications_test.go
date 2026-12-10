@@ -68,7 +68,7 @@ func TestSweepKeepsNotificationsTwoDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	for name, age := range map[string]time.Duration{"old.sub.json": 49 * time.Hour, "new.sub.json": 47 * time.Hour, "mute": 30 * 24 * time.Hour} {
+	for name, age := range map[string]time.Duration{"old.sub.json": 49 * time.Hour, "new.sub.json": 47 * time.Hour, "mute": 30 * 24 * time.Hour, "welcomed": 90 * 24 * time.Hour} {
 		path := dir + "/" + name
 		if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
 			t.Fatal(err)
@@ -84,8 +84,10 @@ func TestSweepKeepsNotificationsTwoDays(t *testing.T) {
 	if _, err := os.Stat(dir + "/new.sub.json"); err != nil {
 		t.Errorf("a 47h-old file was swept: %v", err)
 	}
-	if _, err := os.Stat(dir + "/mute"); err != nil {
-		t.Errorf("the mute setting was swept: %v", err)
+	for _, kept := range []string{"mute", "welcomed"} {
+		if _, err := os.Stat(dir + "/" + kept); err != nil {
+			t.Errorf("%s was swept: %v", kept, err)
+		}
 	}
 }
 
