@@ -26,7 +26,6 @@ type codexHistoryParser struct {
 	metaTime      time.Time
 	metaCwd       string
 	metaRepoURL   string
-	metaOnly      bool
 	metaBranch    string
 	originator    string
 	cliVersion    string

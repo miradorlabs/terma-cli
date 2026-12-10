@@ -128,7 +128,7 @@ func (t *Transport) credential(ctx context.Context, req SendRequest) (bearer str
 }
 
 func credentialRetryable(err error) bool {
-	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if err == nil || errors.Is(err, context.Canceled) {
 		return false
 	}
 	if errors.Is(err, auth.ErrNotLoggedIn) || errors.Is(err, auth.ErrSignInRetired) || errors.Is(err, auth.ErrTokensUnreadable) || secret.IsUnavailable(err) {
@@ -143,7 +143,7 @@ func credentialRetryable(err error) bool {
 			return false
 		}
 	}
-	if errors.Is(err, api.ErrCaptivePortal) {
+	if errors.Is(err, api.ErrCaptivePortal) || errors.Is(err, api.ErrRedirectRefused) || errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
 	if apiErr, ok := errors.AsType[*api.Error](err); ok {

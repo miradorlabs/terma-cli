@@ -53,10 +53,21 @@ func TestProgressWriterIsCumulativeWithinAJobAndReportsWireRate(t *testing.T) {
 		t.Fatalf("same job after a restart = %+v, want counts carried over", st)
 	}
 
-	fresh := newProgressWriter(s, 6, 3, now, nil)
+	resumed := newProgressWriter(s, 6, 3, now, nil)
+	resumed.observe(&Summary{SentSessions: 1}, -1, true)
+	if st := read(); st.SessionsDone != 4 || st.WireBytesSent != 4000 || st.SessionsRemaining != 3 {
+		t.Fatalf("after pause and resume = %+v, want counts and remaining carried over", st)
+	}
+
+	done := read()
+	done.State = backfillmeta.StateComplete
+	if err := s.WriteBackfillStatus(context.Background(), done); err != nil {
+		t.Fatal(err)
+	}
+	fresh := newProgressWriter(s, 7, 4, now, nil)
 	fresh.observe(&Summary{SentSessions: 1}, 0, true)
 	if st := read(); st.SessionsDone != 1 || st.WireBytesSent != 0 {
-		t.Fatalf("new job = %+v, want counts restarted", st)
+		t.Fatalf("new job after a completed one = %+v, want counts restarted", st)
 	}
 }
 

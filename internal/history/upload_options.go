@@ -90,6 +90,7 @@ func (opts Options) serialized() Options {
 }
 
 var progressKinds = map[ProgressKind]bool{
+	ProgressDiscover:       true,
 	ProgressSessionDone:    true,
 	ProgressSessionFailed:  true,
 	ProgressSessionSkipped: true,

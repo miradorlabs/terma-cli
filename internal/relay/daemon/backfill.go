@@ -308,7 +308,7 @@ func (b *Backfill) superviseChild(stopCtx context.Context, j backfillmeta.Job, c
 func (b *Backfill) superseded(j backfillmeta.Job) bool {
 	cur, found, err := backfillmeta.LoadJob(b.cfg.StateDir, j.Account, j.Profile)
 	if err != nil {
-		return false
+		return true
 	}
 	return !found || cur.Generation != j.Generation || cur.DesiredState != backfillmeta.DesiredRunning
 }

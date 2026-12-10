@@ -30,8 +30,9 @@ type progressWriter struct {
 func newProgressWriter(store *Store, gen uint64, pid int, now func() time.Time, wire func() int64) *progressWriter {
 	started := now()
 	base := backfillmeta.Status{Generation: gen, State: backfillmeta.StateRunning, StartedAt: started, WorkerPID: pid}
-	if prev, ok, err := store.ReadBackfillStatus(context.Background()); err == nil && ok && prev.Generation == gen {
+	if prev, ok, err := store.ReadBackfillStatus(context.Background()); err == nil && ok && backfillmeta.CarriesCounters(prev, gen) {
 		base.SessionsDone, base.SessionsFailed, base.BytesSent, base.WireBytesSent = prev.SessionsDone, prev.SessionsFailed, prev.BytesSent, prev.WireBytesSent
+		base.SessionsRemaining = prev.SessionsRemaining
 		if !prev.StartedAt.IsZero() {
 			base.StartedAt = prev.StartedAt
 		}
@@ -72,7 +73,9 @@ func (p *progressWriter) observe(sum *Summary, remaining int, force bool) {
 	p.cur.SessionsDone = p.base.SessionsDone + sum.SentSessions
 	p.cur.SessionsFailed = p.base.SessionsFailed + newFailures(sum)
 	p.cur.BytesSent = p.base.BytesSent + sum.SentBytes
-	p.cur.SessionsRemaining = max(0, remaining)
+	if remaining >= 0 {
+		p.cur.SessionsRemaining = remaining
+	}
 	p.flushLocked(force)
 }
 

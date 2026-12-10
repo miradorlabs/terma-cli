@@ -186,6 +186,11 @@ func TestBulkSessionStatsWithoutAMessageSeqColumn(t *testing.T) {
 			if name == "v1+v2" && (stats["ses_old"].token == "" || stats["ses_a"].token == "") {
 				t.Errorf("stats = %+v, want both sessions read", stats)
 			}
+			if name == "v2" || name == "v1+v2" {
+				if _, err := readAll(t, agents.HistoryFile{SourceSystem: Agent{}.SourceSystem(), SessionID: "ses_a", Path: path}, agents.HistoryReadOptions{IncludeSupplemental: true}); err != nil {
+					t.Errorf("reading a session without a seq column: %v", err)
+				}
+			}
 		})
 	}
 }

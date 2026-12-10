@@ -116,6 +116,7 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 	}
 	slices.Sort(names)
 	discoveryEnv := captureDiscoveryEnv(agents.HistoryEnvKeys(app.agents.All()))
+	discoveryCwd, _ := os.Getwd()
 	job, err := backfillmeta.UpdateJob(app.stateDir, lane, cfg.ProfileName, func(j *backfillmeta.Job, _ bool) error {
 		*j = backfillmeta.Job{
 			Environment:      cfg.Environment,
@@ -124,6 +125,7 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 			ServerKeyProject: serverKeyField(serverKey, cfg.Project),
 			ServerKeyAuthURL: serverKeyField(serverKey, cfg.ServerKeyAuthURL),
 			DiscoveryEnv:     discoveryEnv,
+			DiscoveryCwd:     discoveryCwd,
 			DesiredState:     backfillmeta.DesiredRunning,
 			DesiredSince:     args.since,
 			ActiveWindow:     args.activeWindow,

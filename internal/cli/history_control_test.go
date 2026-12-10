@@ -409,8 +409,8 @@ func TestDiscoveryEnvReproducesTheCallersEnvironment(t *testing.T) {
 	t.Setenv("TERMA_TEST_ROOT_SET", "rel/dir")
 	t.Setenv("TERMA_TEST_ROOT_UNSET", "")
 	env := captureDiscoveryEnv([]string{"TERMA_TEST_ROOT_SET", "TERMA_TEST_ROOT_UNSET"})
-	if v := env["TERMA_TEST_ROOT_SET"]; !filepath.IsAbs(v) || !strings.HasSuffix(v, filepath.Join("rel", "dir")) {
-		t.Errorf("captured relative root = %q, want an absolute path", v)
+	if v := env["TERMA_TEST_ROOT_SET"]; v != "rel/dir" {
+		t.Errorf("captured relative root = %q, want it kept as the caller wrote it", v)
 	}
 	if v, ok := env["TERMA_TEST_ROOT_UNSET"]; !ok || v != "" {
 		t.Errorf("unset key captured as %q (present %v), want recorded as unset", v, ok)
@@ -430,5 +430,58 @@ func TestDiscoveryEnvReproducesTheCallersEnvironment(t *testing.T) {
 	}
 	if v := os.Getenv("TERMA_TEST_ROOT_NOTALLOWED"); v != "/keep" {
 		t.Errorf("a key outside the reported list changed to %q", v)
+	}
+}
+
+func TestDiscoveryJobResolvesRelativeRootsLikeTheForeground(t *testing.T) {
+	caller := t.TempDir()
+	other := t.TempDir()
+	t.Chdir(caller)
+	t.Setenv("OPENCODE_DB", "beta.db")
+	t.Setenv("PI_CONFIG_DIR", ".pi-alt")
+	keys := []string{"OPENCODE_DB", "PI_CONFIG_DIR"}
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := backfillmeta.Job{DiscoveryEnv: captureDiscoveryEnv(keys), DiscoveryCwd: wd}
+	t.Chdir(other)
+	t.Setenv("OPENCODE_DB", "/relay/own.db")
+	t.Setenv("PI_CONFIG_DIR", "/relay/pi")
+	applyDiscoveryJob(job, keys)
+	if got := os.Getenv("OPENCODE_DB"); got != "beta.db" {
+		t.Errorf("OPENCODE_DB = %q, want the bare name the harness resolves under its data dir", got)
+	}
+	if got := os.Getenv("PI_CONFIG_DIR"); got != ".pi-alt" {
+		t.Errorf("PI_CONFIG_DIR = %q, want the home-relative value unchanged", got)
+	}
+	got, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want, _ := filepath.EvalSymlinks(caller); got != want && got != caller {
+		t.Errorf("worker cwd = %q, want the caller's %q", got, caller)
+	}
+	t.Chdir(other)
+	applyDiscoveryJob(backfillmeta.Job{DiscoveryCwd: filepath.Join(caller, "gone")}, nil)
+	if got, _ := os.Getwd(); got == filepath.Join(caller, "gone") {
+		t.Error("worker moved into a missing directory")
+	}
+}
+
+func TestSupervisedValidityFailuresStopSending(t *testing.T) {
+	t.Parallel()
+	if err := supervisedValidityError(0); err != nil {
+		t.Fatalf("valid job: %v", err)
+	}
+	if err := supervisedValidityError(ExitYielded); !errors.Is(err, history.ErrYielded) {
+		t.Errorf("paused or replaced job: %v, want ErrYielded", err)
+	}
+	if _, ok := errors.AsType[*history.AccountChangedError](supervisedValidityError(ExitAccountMismatch)); !ok {
+		t.Error("account mismatch is not an AccountChangedError")
+	}
+	he, ok := errors.AsType[*historyError](supervisedValidityError(ExitNotSetUp))
+	if !ok || he.exit != ExitNotSetUp {
+		t.Errorf("missing job: %v, want a not-set-up failure", supervisedValidityError(ExitNotSetUp))
 	}
 }

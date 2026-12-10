@@ -178,7 +178,7 @@ func (p *routePlanner) noteUnrouted(f agents.HistoryFile, key string, rs segSumm
 		return
 	}
 	sum.addSkippedSegment(rs.skipReason, 1)
-	if projectBlocked && !opts.PlanFirst {
+	if projectBlocked && !opts.PlanFirst && retryableStop(rs.skipReason) {
 		sum.RetryableDiscoveryBlocked++
 		sum.addDeferred(DeferredDiscoveryBlocked, f.SourceSystem, eid+"/"+key)
 	}

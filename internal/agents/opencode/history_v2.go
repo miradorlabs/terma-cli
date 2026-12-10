@@ -155,11 +155,11 @@ func loadV2(ctx context.Context, tx *sql.Tx, schema dbSchema, id string) (sessio
 	if err != nil {
 		return s, nil, nil, err
 	}
-	seq := "0"
+	seq, order := "0", "time_created, id"
 	if schema.col("session_message", "seq") {
-		seq = "seq"
+		seq, order = "seq", "seq, time_created, id"
 	}
-	msgs, err := queryMsgs(ctx, tx, `SELECT id, type, `+seq+`, time_created, time_updated, data FROM session_message WHERE session_id = ? ORDER BY `+seq+`, time_created, id`, id)
+	msgs, err := queryMsgs(ctx, tx, `SELECT id, type, `+seq+`, time_created, time_updated, data FROM session_message WHERE session_id = ? ORDER BY `+order, id)
 	if err != nil {
 		return s, nil, nil, err
 	}

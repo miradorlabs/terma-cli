@@ -47,6 +47,9 @@ func classifyHoldingsError(err error) (holdingsFailure, int) {
 	if _, ok := errors.AsType[*url.Error](err); ok {
 		return holdingsOffline, 0
 	}
+	if isNetworkError(err) {
+		return holdingsOffline, 0
+	}
 	return holdingsFailFast, 0
 }
 

@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -224,6 +225,10 @@ func TestCredentialRetryableOnlyForNetworkAndServerErrors(t *testing.T) {
 		{"unexpected eof", fmt.Errorf("token: %w", io.ErrUnexpectedEOF), true},
 		{"server 503", &api.Error{StatusCode: 503}, true},
 		{"captive portal", fmt.Errorf("refresh: %w", api.ErrCaptivePortal), true},
+		{"captive portal redirect", &url.Error{Op: "Post", URL: "https://auth.example.test/token", Err: api.ErrRedirectRefused}, true},
+		{"refresh request timed out", &url.Error{Op: "Post", URL: "https://auth.example.test/token", Err: context.DeadlineExceeded}, true},
+		{"refresh deadline", fmt.Errorf("redeem: %w", context.DeadlineExceeded), true},
+		{"sign-in lost wrapping a timeout", &SignInLostError{Err: context.DeadlineExceeded}, false},
 		{"server 400", &api.Error{StatusCode: 400}, false},
 		{"not logged in", auth.ErrNotLoggedIn, false},
 		{"sign-in retired", auth.ErrSignInRetired, false},

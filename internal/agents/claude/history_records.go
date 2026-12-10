@@ -114,15 +114,6 @@ func (p *claudeHistoryParser) flushSegment() error {
 	p.suppCount = 0
 	p.segStarted = false
 	p.segBranch = ""
-	if p.metaOnly {
-		return p.emit(agents.HistorySegment{
-			SourceSystem:   claudeSourceSystem,
-			SessionID:      p.sessionID,
-			Cwd:            cwd,
-			FallbackBranch: branch,
-			RecordCount:    count,
-		})
-	}
 	var logs *logspb.LogsData
 	if len(recs) > 0 {
 		resAttrs := []*commonpb.KeyValue{

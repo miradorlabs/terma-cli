@@ -305,3 +305,23 @@ func TestRelayIdleExitWaitsForABusyBackfill(t *testing.T) {
 		t.Fatalf("watch stopped for %v while the backfill was busy, want only when asked", why)
 	}
 }
+
+func TestBackfillStopsAWorkerWhoseJobFileBecameUnreadable(t *testing.T) {
+	t.Parallel()
+	stateDir := t.TempDir()
+	j := queueJob(t, stateDir)
+	b := NewBackfill(BackfillConfig{StateDir: stateDir})
+	if b.superseded(j) {
+		t.Fatal("a current running job reads as superseded")
+	}
+	root, err := backfillmeta.Root(stateDir, bfAccount, bfProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, backfillmeta.JobFile), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !b.superseded(j) {
+		t.Error("an unreadable job file let the worker keep running")
+	}
+}

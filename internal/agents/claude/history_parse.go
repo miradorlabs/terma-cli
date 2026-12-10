@@ -93,7 +93,6 @@ type claudeHistoryParser struct {
 	native      bool
 
 	unmarkedCopies bool
-	metaOnly       bool
 
 	segStarted  bool
 	segCwd      string

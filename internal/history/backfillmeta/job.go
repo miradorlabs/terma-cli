@@ -35,6 +35,7 @@ type Job struct {
 	ServerKeyProject string            `json:"server_key_project,omitempty"`
 	ServerKeyAuthURL string            `json:"server_key_auth_url,omitempty"`
 	DiscoveryEnv     map[string]string `json:"discovery_env,omitempty"`
+	DiscoveryCwd     string            `json:"discovery_cwd,omitempty"`
 	DesiredState     string            `json:"desired_state"`
 	DesiredSince     string            `json:"desired_since,omitempty"`
 	ActiveWindow     string            `json:"active_window,omitempty"`

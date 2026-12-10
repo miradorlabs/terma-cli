@@ -73,6 +73,7 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 	if found {
 		out.Queued, out.DesiredState, out.Generation = true, job.DesiredState, job.Generation
 	}
+	current := true
 	if path, err := backfillmeta.DBPath(app.stateDir, account, profile); err == nil {
 		rctx, cancel := context.WithTimeout(ctx, historyStatusRead)
 		st, ok, err := backfillmeta.ReadStatus(rctx, path)
@@ -81,7 +82,13 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 			return out, err
 		}
 		if ok {
+			if found {
+				st, current = backfillmeta.ForGeneration(st, job.Generation)
+			}
 			out.State, out.WorkerPID = st.State, st.WorkerPID
+			if !current {
+				out.State = job.DesiredState
+			}
 			out.SessionsDone, out.SessionsRemaining, out.SessionsFailed = st.SessionsDone, st.SessionsRemaining, st.SessionsFailed
 			out.BytesSent, out.WireBytesSent, out.CurrentRateBps = st.BytesSent, st.WireBytesSent, st.CurrentRateBps
 			out.LastError, out.UpdatedAt = st.LastError, st.UpdatedAt
@@ -91,7 +98,7 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 	switch {
 	case found && job.DesiredState == backfillmeta.DesiredPaused:
 		out.State = backfillmeta.StatePaused
-	case out.State == backfillmeta.StateRunning && !out.WorkerAlive:
+	case current && (out.State == backfillmeta.StateRunning || backfillmeta.Waiting(out.State)) && !out.WorkerAlive:
 		out.State = backfillmeta.StateIdle
 		if found && job.DesiredState == backfillmeta.DesiredRunning {
 			out.State = backfillmeta.StateRetryBackoff

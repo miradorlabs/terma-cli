@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -58,7 +57,7 @@ func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploa
 	if code != 0 {
 		return exitWith(code)
 	}
-	applyDiscoveryEnv(job.DiscoveryEnv, agents.HistoryEnvKeys(app.agents.All()))
+	applyDiscoveryJob(job, agents.HistoryEnvKeys(app.agents.All()))
 	lowPriority := procinfo.SetLowPriority
 	if app.lowPriority != nil {
 		lowPriority = app.lowPriority
@@ -119,15 +118,19 @@ func (app *App) validateSupervisedJob(args historyUploadArgs, env, project, serv
 func captureDiscoveryEnv(keys []string) map[string]string {
 	env := make(map[string]string, len(keys))
 	for _, k := range keys {
-		v := os.Getenv(k)
-		if v != "" && !filepath.IsAbs(v) {
-			if abs, err := filepath.Abs(v); err == nil {
-				v = abs
-			}
-		}
-		env[k] = v
+		env[k] = os.Getenv(k)
 	}
 	return env
+}
+
+func applyDiscoveryJob(job backfillmeta.Job, allowed []string) {
+	applyDiscoveryEnv(job.DiscoveryEnv, allowed)
+	if job.DiscoveryCwd == "" {
+		return
+	}
+	if fi, err := os.Stat(job.DiscoveryCwd); err == nil && fi.IsDir() {
+		_ = os.Chdir(job.DiscoveryCwd)
+	}
 }
 
 func applyDiscoveryEnv(env map[string]string, allowed []string) {
@@ -147,10 +150,21 @@ func (s *supervisedRun) stillValid() error {
 	}
 	lane := s.app.profileLane(cfg)
 	args := historyUploadArgs{expectAccount: s.account, jobGen: s.job.Generation}
-	if _, code := s.app.validateSupervisedJob(args, cfg.Environment, cfg.Project, cfg.ServerKeyAuthURL, cfg.ServerKeySignIn, lane, cfg.ProfileName); code == ExitAccountMismatch {
+	_, code := s.app.validateSupervisedJob(args, cfg.Environment, cfg.Project, cfg.ServerKeyAuthURL, cfg.ServerKeySignIn, lane, cfg.ProfileName)
+	return supervisedValidityError(code)
+}
+
+func supervisedValidityError(code int) error {
+	switch code {
+	case 0:
+		return nil
+	case ExitAccountMismatch:
 		return &history.AccountChangedError{Err: accountChanged("")}
+	case ExitYielded:
+		return history.ErrYielded
+	default:
+		return &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: errors.New("the background upload job is missing or unreadable")}
 	}
-	return nil
 }
 
 func (s *supervisedRun) apply(opts *history.Options, _, _ string) {
@@ -295,7 +309,7 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		return nil
 	}
 	next := prev
-	if !found || prev.Generation != s.job.Generation {
+	if !found || !backfillmeta.CarriesCounters(prev, s.job.Generation) {
 		next = backfillmeta.Status{StartedAt: time.Now().UTC()}
 	}
 	next.Generation = s.job.Generation

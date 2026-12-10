@@ -66,7 +66,11 @@ func (b *Backfill) readStats() *relay.HistoryBackfillStats {
 		st, found, err := backfillmeta.ReadStatus(ctx, path)
 		cancel()
 		if err == nil && found {
-			out.State = st.State
+			var current bool
+			st, current = backfillmeta.ForGeneration(st, j.Generation)
+			if current {
+				out.State = st.State
+			}
 			out.SessionsDone, out.SessionsRemaining, out.SessionsFailed = st.SessionsDone, st.SessionsRemaining, st.SessionsFailed
 			out.BytesSent, out.WireBytesSent, out.CurrentRateBps = st.BytesSent, st.WireBytesSent, st.CurrentRateBps
 			out.LastError, out.StartedAt, out.UpdatedAt = st.LastError, st.StartedAt, st.UpdatedAt
@@ -76,7 +80,7 @@ func (b *Backfill) readStats() *relay.HistoryBackfillStats {
 	case backfillmeta.DesiredPaused:
 		out.State = backfillmeta.StatePaused
 	case backfillmeta.DesiredRunning:
-		if pid != 0 {
+		if pid != 0 && !backfillmeta.Waiting(out.State) {
 			out.State = backfillmeta.StateRunning
 		}
 	}

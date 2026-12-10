@@ -99,7 +99,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			opts.Progress(ev)
 		}
 		if progress != nil && progressKinds[ev.Kind] {
-			remaining := listed - handledSessions(&sum)
+			remaining := max(0, listed-handledSessions(&sum))
 			if planTotal > 0 {
 				remaining = ev.OverallTotal - ev.Overall
 			}
@@ -119,7 +119,11 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		}
 		defer unlock()
 		defer func() {
-			progress.observe(&sum, 0, true)
+			remaining := -1
+			if err == nil && !sum.Interrupted {
+				remaining = 0
+			}
+			progress.observe(&sum, remaining, true)
 			if opts.OnFinish != nil {
 				var status StatusStore
 				if store != nil {
@@ -165,7 +169,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		opts.store = store
 		if opts.Supervised {
 			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), nowFn, opts.Transport.WireBytesSent)
-			progress.observe(&sum, 0, true)
+			progress.observe(&sum, -1, true)
 			defer progress.startTicker()()
 			if t := opts.Transport; t != nil {
 				prevPause := t.OnPauseState
