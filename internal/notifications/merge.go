@@ -91,7 +91,7 @@ func take(stateDir string, s Session, o Owner, now time.Time, m Mute) (Delivery,
 	for _, n := range in.Notifications {
 		switch {
 		case slices.Contains(shown.IDs, n.ID):
-		case m.Active(now) || m.covers(n.CreatedAt):
+		case m.Active(now) || m.silenced(n.CreatedAt):
 			dropped = append(dropped, n)
 		default:
 			pending = append(pending, n)
