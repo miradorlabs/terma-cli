@@ -92,7 +92,7 @@ func Take(stateDir string, s Session, o Owner, now time.Time) (Delivery, bool) {
 	inbox := ids(in.Notifications)
 	var keep []string
 	for _, k := range slices.Concat(shown.IDs, d.IDs) {
-		if slices.Contains(inbox, NotificationOf(k)) && !slices.Contains(keep, k) {
+		if inInbox(k, inbox) && !slices.Contains(keep, k) {
 			keep = append(keep, k)
 		}
 	}
