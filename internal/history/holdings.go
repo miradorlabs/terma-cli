@@ -2,9 +2,7 @@ package history
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -66,12 +64,21 @@ type HoldingsChecker interface {
 }
 
 type APIHoldingsChecker struct {
-	ClientFor      func(projectID string) (*api.Client, error)
-	ChunkSize      int
-	MaxFilterBytes int
-	Keepalive      *Keepalive
-	Sleep          func(context.Context, time.Duration) error
-	Rand           func() float64
+	ClientFor        func(projectID string) (*api.Client, error)
+	ChunkSize        int
+	MaxFilterBytes   int
+	BatchSize        int
+	BatchMaxBytes    int
+	Keepalive        *Keepalive
+	Sleep            func(context.Context, time.Duration) error
+	Rand             func() float64
+	OfflineWait      time.Duration
+	InfiniteOffline  bool
+	InfiniteThrottle bool
+	Now              func() time.Time
+	Recheck          func(context.Context) error
+
+	fallbackLegacyGET sync.Map
 }
 
 type listSessionsResponse struct {
@@ -91,70 +98,37 @@ type listSessionsResponse struct {
 
 func (c *APIHoldingsChecker) Check(ctx context.Context, project routing.Project, sessionIDs []string) (HeldSet, error) {
 	held := NewHeldSet()
-	if len(sessionIDs) == 0 {
+	ids := normalizeHoldingsIDs(sessionIDs)
+	if len(ids) == 0 {
 		return held, nil
 	}
 	if c == nil || c.ClientFor == nil {
 		return HeldSet{}, fmt.Errorf("holdings checker is not configured")
-	}
-	chunkSize := c.ChunkSize
-	if chunkSize <= 0 {
-		chunkSize = HoldingsChunkSize
-	}
-	maxBytes := c.MaxFilterBytes
-	if maxBytes <= 0 {
-		maxBytes = HoldingsMaxFilterBytes
-	}
-	filters, err := BuildSessionIDFilterChunks(sessionIDs, chunkSize, maxBytes)
-	if err != nil {
-		return HeldSet{}, err
 	}
 	client, err := c.ClientFor(project.ProjectID)
 	if err != nil {
 		return HeldSet{}, err
 	}
 	var mu sync.Mutex
+	add := func(sourceSystem, sessionID string) {
+		mu.Lock()
+		defer mu.Unlock()
+		held.Add(sourceSystem, sessionID)
+	}
 	gate := &pauseGate{}
-	err = forEachFilter(ctx, filters, func(ctx context.Context, filter string) error {
-		return c.checkFilter(ctx, client, project, filter, gate, func(sourceSystem, sessionID string) {
-			mu.Lock()
-			defer mu.Unlock()
-			held.Add(sourceSystem, sessionID)
-		})
-	})
+	if c.legacyOnly(client) {
+		err = c.checkAllLegacy(ctx, client, project, ids, gate, add)
+	} else {
+		err = c.checkBatched(ctx, client, project, ids, gate, add)
+	}
 	if err != nil {
 		return HeldSet{}, err
 	}
 	return held, nil
 }
 
-func forEachFilter(ctx context.Context, filters []string, fn func(context.Context, string) error) error {
-	if len(filters) == 1 {
-		return fn(ctx, filters[0])
-	}
-	workCtx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-	jobs := make(chan string, len(filters))
-	for _, f := range filters {
-		jobs <- f
-	}
-	close(jobs)
-	var wg sync.WaitGroup
-	for range min(holdingsWorkers, len(filters)) {
-		wg.Go(func() {
-			for f := range jobs {
-				if workCtx.Err() != nil {
-					return
-				}
-				if err := fn(workCtx, f); err != nil {
-					cancel(err)
-					return
-				}
-			}
-		})
-	}
-	wg.Wait()
-	return context.Cause(workCtx)
+func (c *APIHoldingsChecker) checkAllLegacy(ctx context.Context, client *api.Client, project routing.Project, ids []string, gate *pauseGate, add func(sourceSystem, sessionID string)) error {
+	return c.checkLegacyIDs(ctx, client, project, ids, gate, make(holdingsSlots, holdingsWorkers), add)
 }
 
 func (c *APIHoldingsChecker) checkFilter(ctx context.Context, client *api.Client, project routing.Project, filter string, gate *pauseGate, add func(sourceSystem, sessionID string)) error {
@@ -198,32 +172,10 @@ func (c *APIHoldingsChecker) checkFilter(ctx context.Context, client *api.Client
 }
 
 func (c *APIHoldingsChecker) getPage(ctx context.Context, client *api.Client, q url.Values, out *listSessionsResponse, gate *pauseGate) error {
-	throttle := newThrottleTracker(c.Rand)
-	sleep := c.Sleep
-	if sleep == nil {
-		sleep = sleepContext
-	}
-	for {
-		if err := gate.wait(ctx, sleep); err != nil {
-			return err
-		}
-		var err error
-		c.Keepalive.runInFlight(ctx, RetryPhaseHoldings, func() { err = client.Get(ctx, aiSessionsPath, q, out) })
-		apiErr, ok := errors.AsType[*api.Error](err)
-		if !ok || (apiErr.StatusCode != http.StatusTooManyRequests && apiErr.StatusCode != http.StatusServiceUnavailable) {
-			return err
-		}
-		wait, fits := throttle.next(apiErr.RetryAfter)
-		if !fits {
-			return err
-		}
-		resumeAt := time.Now().Add(wait)
-		gate.hold(resumeAt)
-		if err := c.Keepalive.sleep(ctx, wait, RetryPhaseHoldings, apiErr.StatusCode, sleep); err != nil {
-			return err
-		}
-		gate.passed(resumeAt)
-	}
+	return c.doHoldingsCall(ctx, client, gate, func(ctx context.Context) error {
+		*out = listSessionsResponse{}
+		return client.Get(ctx, aiSessionsPath, q, out)
+	})
 }
 
 func BuildSessionIDFilterChunks(ids []string, maxIDs, maxBytes int) ([]string, error) {

@@ -21,7 +21,7 @@ func TestHoldingsAskForTheBasicViewInParallelChunks(t *testing.T) {
 	var inFlight, peak, calls atomic.Int32
 	var mu sync.Mutex
 	views := map[string]bool{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		cur := inFlight.Add(1)
 		defer inFlight.Add(-1)
@@ -74,7 +74,7 @@ func TestHoldingsAskForTheBasicViewInParallelChunks(t *testing.T) {
 func TestHoldingsReturnTheFailingChunksErrorNotACancel(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		if strings.Contains(r.URL.Query().Get("filter"), "sess-000") {
 			w.WriteHeader(http.StatusForbidden)
@@ -110,7 +110,7 @@ func TestHoldingsChunksWaitOutTheLongestRetryAfter(t *testing.T) {
 	shortArrived := make(chan struct{})
 	retries := map[string]time.Time{}
 	seen := map[string]int{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, r *http.Request) {
 		filter := r.URL.Query().Get("filter")
 		chunk := "other"
 		switch {

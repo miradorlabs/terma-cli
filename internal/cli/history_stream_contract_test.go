@@ -1698,7 +1698,7 @@ func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
 		fx := setupServerKey(t)
 		fx.answer(func(f *historyFixture) {
 			f.holdingsStatus = map[string]int{"": http.StatusOK}
-			f.holdingsBody = map[string]string{"": `{"project_id":"project-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":0,"total_pages":1}}`}
+			f.holdingsBody = map[string]string{"": `{"project_id":"project-a","holdings":[]}`}
 			f.logsStatus = map[string]int{"": http.StatusForbidden, "project-a": http.StatusForbidden}
 			f.logsBody = map[string]string{"": retiredBody, "project-a": retiredBody}
 		})

@@ -173,7 +173,7 @@ func TestHoldingsPageMismatchOrEmptyMiddlePageFailsClosed(t *testing.T) {
 		"empty_middle_page": `{"project_id":"project-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":300,"total_pages":2}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(body))
 			}))

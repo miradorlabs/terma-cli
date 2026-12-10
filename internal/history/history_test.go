@@ -101,7 +101,7 @@ func TestDryRunListsProjectsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
 	networkCalled := false
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 		networkCalled = true
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
@@ -676,7 +676,7 @@ func TestOriginMismatchFailsClosed(t *testing.T) {
 	}
 
 	called := false
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 		called = true
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -720,7 +720,7 @@ func TestLivePolicyRecheckStopsBeforeSendingStaleChunks(t *testing.T) {
 	var posts int
 	var mu sync.Mutex
 	curState := stOpen
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 		mu.Lock()
 		posts++
 		curState = stTight
@@ -786,7 +786,7 @@ func TestResumedFileSkippedAndNotMarkedDoneIfModifiedMidUpload(t *testing.T) {
 	_ = os.Chtimes(f1, now.Add(-5*time.Minute), now.Add(-5*time.Minute))
 
 	posts := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 		posts++
 		_ = os.WriteFile(f2, []byte("{}\n{\"new\":true}\n"), 0o600)
 		_ = os.Chtimes(f2, now.Add(-1*time.Minute), now.Add(-1*time.Minute))
@@ -862,7 +862,7 @@ func TestConcurrentUploadLockAndRouteErrorResumableAndResumeQueueAccounting(t *t
 	}
 
 	denyAuth := true
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 		if denyAuth {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte("invalid token"))
@@ -969,7 +969,7 @@ func TestHoldingsEmptyEnvelopeOrWrongProjectFailsClosed(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
@@ -1005,7 +1005,7 @@ func TestPreAttemptStopsOnRebindAndOnPolicyTightenDuring429Retry(t *testing.T) {
 	var mu sync.Mutex
 	curState := stOpen
 	posts := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 		mu.Lock()
 		posts++
 		attempt := posts
@@ -1231,7 +1231,7 @@ func TestOtherProjectPolicyRefreshClaimingPersonalRepoAbortsRetry(t *testing.T) 
 	var mu sync.Mutex
 	curState := stBefore
 	posts := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 		mu.Lock()
 		posts++
 		p := posts
