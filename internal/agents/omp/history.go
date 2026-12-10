@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -322,6 +323,7 @@ func peekOmpSessionHeader(path string) (ompSessionHeader, error) {
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newOmpHistoryParser(file.SessionID, opts.IncludeSupplemental, emit)
+	p.metaOnly = opts.MetadataOnly
 	pathToID := map[string]string{}
 
 	isSubagent := false
@@ -381,7 +383,10 @@ func readOmpJSONLLines(ctx context.Context, path string, handle func(line []byte
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, rerr := br.ReadBytes('\n')
+		line, over, rerr := pisession.ReadLineBounded(br, ompLineMax)
+		if over {
+			return fmt.Errorf("%s: %w", path, errLineTooLong)
+		}
 		if len(line) > 0 {
 			if err := handle(line); err != nil {
 				return err
@@ -395,5 +400,9 @@ func readOmpJSONLLines(ctx context.Context, path string, handle func(line []byte
 		}
 	}
 }
+
+const ompLineMax = 64 << 20
+
+var errLineTooLong = errors.New("a session line is larger than terma reads")
 
 var _ agents.HistorySource = Agent{}

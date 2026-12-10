@@ -324,6 +324,9 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		seg.FallbackRepoURL = p.metaRepoURL
 		seg.FallbackBranch = p.metaBranch
 	}
+	if p.metaOnly {
+		return p.emit(seg)
+	}
 	if len(nativeRecs) > 0 {
 		resAttrs := []*commonpb.KeyValue{
 			cStrKV("service.name", cmp.Or(p.originator, codexDefaultService)),

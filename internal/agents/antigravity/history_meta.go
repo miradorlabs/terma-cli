@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -32,10 +31,7 @@ type cachedTranscriptChildren struct {
 	children []string
 }
 
-var antigravitySubagentCache = struct {
-	sync.Mutex
-	byPath map[string]cachedTranscriptChildren
-}{byPath: map[string]cachedTranscriptChildren{}}
+var antigravitySubagentCache boundedCache[string, cachedTranscriptChildren]
 
 func validMetaPath(p string) bool {
 	return p != "" && filepath.IsAbs(p) && !slices.Contains(strings.Split(filepath.ToSlash(p), "/"), "..")
@@ -211,8 +207,7 @@ func resolveAntigravityMetaWorkspace(ctx context.Context, appData, sessionID str
 	return antigravityPlace{}, direct, false
 }
 
-func antigravityMetaParents(ctx context.Context, appData string) map[string]string {
-	brain := filepath.Join(appData, "brain")
+func scanAntigravityMetaParents(ctx context.Context, brain string) map[string]string {
 	entries, err := os.ReadDir(brain)
 	if err != nil {
 		return nil
@@ -254,9 +249,7 @@ func antigravityTranscriptChildren(path string) []string {
 		return nil
 	}
 	size, modTime := info.Size(), info.ModTime()
-	antigravitySubagentCache.Lock()
-	hit, ok := antigravitySubagentCache.byPath[path]
-	antigravitySubagentCache.Unlock()
+	hit, ok := antigravitySubagentCache.get(path)
 	if ok && hit.size == size && hit.modTime.Equal(modTime) {
 		return hit.children
 	}
@@ -342,8 +335,6 @@ func antigravityTranscriptChildren(path string) []string {
 			}
 		}
 	}
-	antigravitySubagentCache.Lock()
-	antigravitySubagentCache.byPath[path] = cachedTranscriptChildren{size: finfo.Size(), modTime: finfo.ModTime(), children: children}
-	antigravitySubagentCache.Unlock()
+	antigravitySubagentCache.put(path, cachedTranscriptChildren{size: finfo.Size(), modTime: finfo.ModTime(), children: children})
 	return children
 }

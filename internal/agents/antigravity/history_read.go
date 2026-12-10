@@ -15,6 +15,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/histmeta"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -27,6 +28,7 @@ const (
 )
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+	emit = histmeta.Emit(opts, emit)
 	appData, ok := antigravityHistoryAppData(file.Path, file.SessionID)
 	if !ok {
 		return fmt.Errorf("antigravity history: %w", fs.ErrNotExist)

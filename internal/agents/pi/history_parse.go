@@ -115,6 +115,7 @@ type parser struct {
 	headerMs    float64
 	fork        *forkProvenance
 	supplements bool
+	metaOnly    bool
 	emit        func(agents.HistorySegment) error
 
 	nodes   map[string]*piNode
@@ -295,6 +296,10 @@ func (p *parser) flush() error {
 		SessionID:    p.sessionID,
 		Cwd:          p.cwd,
 		RecordCount:  len(p.spans) + len(p.records) + len(p.supp),
+	}
+	if p.metaOnly {
+		p.spans, p.records, p.supp = nil, nil, nil
+		return p.emit(seg)
 	}
 	if len(p.spans) > 0 {
 		seg.NativeTraces = tracesOf(p.spans)

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -15,10 +16,18 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 const claudeSourceSystem = "claude"
+
+const (
+	claudePeekLineMax = 1 << 20
+	claudeLineMax     = 64 << 20
+)
+
+var errLineTooLong = errors.New("a transcript line is larger than terma reads")
 
 func (Agent) SourceSystem() string { return claudeSourceSystem }
 
@@ -163,7 +172,10 @@ func peekClaudeSessionID(path string) string {
 	defer func() { _ = f.Close() }()
 	br := bufio.NewReader(f)
 	for range 64 {
-		line, err := br.ReadBytes('\n')
+		line, over, err := pisession.ReadLineBounded(br, claudePeekLineMax)
+		if over {
+			return ""
+		}
 		if len(line) > 0 {
 			var rec struct {
 				SessionID string `json:"sessionId"`
@@ -179,8 +191,9 @@ func peekClaudeSessionID(path string) string {
 	return ""
 }
 
-func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, _ agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newClaudeHistoryParser(file.SessionID, emit)
+	p.metaOnly = opts.MetadataOnly
 	if err := p.readFile(ctx, file.Path, ""); err != nil {
 		return err
 	}
@@ -226,7 +239,10 @@ func readJSONLLines(ctx context.Context, path string, handle func(line []byte) e
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, rerr := br.ReadBytes('\n')
+		line, over, rerr := pisession.ReadLineBounded(br, claudeLineMax)
+		if over {
+			return fmt.Errorf("%s: %w", path, errLineTooLong)
+		}
 		if len(line) > 0 {
 			if err := handle(line); err != nil {
 				return err

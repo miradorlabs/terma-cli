@@ -240,9 +240,15 @@ func isObject(raw json.RawMessage) bool {
 }
 
 func ReadLineBounded(r *bufio.Reader, limit int) (line []byte, oversized bool, err error) {
+	line, _, oversized, err = ReadLineBoundedCount(r, limit)
+	return line, oversized, err
+}
+
+func ReadLineBoundedCount(r *bufio.Reader, limit int) (line []byte, bytesRead int64, oversized bool, err error) {
 	var buf []byte
 	for {
 		frag, ferr := r.ReadSlice('\n')
+		bytesRead += int64(len(frag))
 		if !oversized {
 			if len(buf)+len(frag) > limit {
 				oversized = true
@@ -252,10 +258,10 @@ func ReadLineBounded(r *bufio.Reader, limit int) (line []byte, oversized bool, e
 			}
 		}
 		if ferr == nil {
-			return buf, oversized, nil
+			return buf, bytesRead, oversized, nil
 		}
 		if !errors.Is(ferr, bufio.ErrBufferFull) {
-			return buf, oversized, ferr
+			return buf, bytesRead, oversized, ferr
 		}
 	}
 }

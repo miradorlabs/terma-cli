@@ -5,8 +5,11 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -16,10 +19,18 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 const codexSourceSystem = "codex"
+
+const (
+	codexPeekLineMax = 1 << 20
+	codexLineMax     = 64 << 20
+)
+
+var errLineTooLong = errors.New("a rollout line is larger than terma reads")
 
 func (Agent) SourceSystem() string { return codexSourceSystem }
 
@@ -35,11 +46,10 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 	activeWindow := max(0, opts.ActiveWindow)
 
 	bySession := map[string]agents.HistoryFile{}
-	unreadable := ""
+	var unreadable, sentinels []string
 	noteUnreadable := func(path string) {
-		if unreadable == "" {
-			unreadable = path
-		}
+		unreadable = append(unreadable, path)
+		sentinels = append(sentinels, path)
 	}
 	for _, sub := range []string{"sessions", "archived_sessions"} {
 		dir := filepath.Join(home, sub)
@@ -87,13 +97,13 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 			outside := !opts.Since.IsZero() && modTime.Before(opts.Since)
 			sid := codexSessionIDFromFilename(base)
 			metaID, parentID, peekFailed := peekCodexRolloutMeta(path)
-			if peekFailed {
-				noteUnreadable(path)
-			}
 			if metaID != "" {
 				sid = metaID
 			}
 			if !session.ValidID(sid) {
+				if peekFailed {
+					noteUnreadable(path)
+				}
 				return nil
 			}
 			hf := agents.HistoryFile{
@@ -105,6 +115,10 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 				Active:          active,
 				OutsideSince:    outside,
 			}
+			if peekFailed {
+				hf.CompanionReadError = path
+				unreadable = append(unreadable, path)
+			}
 			if prev, exists := bySession[sid]; !exists || hf.ModTime.After(prev.ModTime) {
 				bySession[sid] = hf
 			}
@@ -115,15 +129,32 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 		}
 	}
 
-	out := make([]agents.HistoryFile, 0, len(bySession))
+	out := make([]agents.HistoryFile, 0, len(bySession)+len(unreadable))
 	for _, hf := range bySession {
-		hf.CompanionReadError = unreadable
+		if _, resolved := bySession[hf.ParentSessionID]; hf.CompanionReadError == "" && hf.ParentSessionID != "" && !resolved && len(unreadable) > 0 {
+			hf.CompanionReadError = unreadable[0]
+		}
 		out = append(out, hf)
+	}
+	for _, path := range sentinels {
+		out = append(out, codexUnreadableSentinel(path, now, opts.Since))
 	}
 	slices.SortFunc(out, func(a, b agents.HistoryFile) int {
 		return cmp.Or(a.ModTime.Compare(b.ModTime), strings.Compare(a.SessionID, b.SessionID))
 	})
 	return out, nil
+}
+
+func codexUnreadableSentinel(path string, now, since time.Time) agents.HistoryFile {
+	sum := sha256.Sum256([]byte(path))
+	return agents.HistoryFile{
+		SourceSystem:       codexSourceSystem,
+		SessionID:          "unreadable-" + hex.EncodeToString(sum[:8]),
+		Path:               path,
+		ModTime:            now,
+		OutsideSince:       !since.IsZero() && now.Before(since),
+		CompanionReadError: path,
+	}
 }
 
 func codexSessionIDFromFilename(base string) string {
@@ -142,7 +173,10 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 	defer func() { _ = f.Close() }()
 	br := bufio.NewReader(f)
 	for range 8 {
-		line, err := br.ReadBytes('\n')
+		line, over, err := pisession.ReadLineBounded(br, codexPeekLineMax)
+		if over {
+			return "", "", false
+		}
 		if len(line) > 0 {
 			var rec struct {
 				Type    string `json:"type"`
@@ -184,6 +218,7 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, emit)
+	p.metaOnly = opts.MetadataOnly
 	f, err := os.Open(file.Path)
 	if err != nil {
 		return err
@@ -202,13 +237,16 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, rerr := br.ReadBytes('\n')
+		line, n, over, rerr := pisession.ReadLineBoundedCount(br, codexLineMax)
+		if over {
+			return fmt.Errorf("%s: %w", file.Path, errLineTooLong)
+		}
 		if len(line) > 0 {
 			if err := p.handleLine(line, offset); err != nil {
 				return err
 			}
-			offset += int64(len(line))
 		}
+		offset += n
 		if rerr != nil {
 			if errors.Is(rerr, io.EOF) {
 				break

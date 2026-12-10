@@ -37,6 +37,7 @@ type ompPendingPrompt struct {
 type ompHistoryParser struct {
 	rootSessionID       string
 	includeSupplemental bool
+	metaOnly            bool
 	emit                func(agents.HistorySegment) error
 
 	curSessionID    string
@@ -94,6 +95,7 @@ func (p *ompHistoryParser) resetForFile(sessionID, parentID, agentID string, sub
 	*p = ompHistoryParser{
 		rootSessionID:       p.rootSessionID,
 		includeSupplemental: p.includeSupplemental,
+		metaOnly:            p.metaOnly,
 		emit:                p.emit,
 		pendingTools:        p.pendingTools,
 		curSessionID:        sessionID,
