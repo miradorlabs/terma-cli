@@ -51,13 +51,13 @@ func TestMuteCommandsSayHowToUndoThem(t *testing.T) {
 	if m := ReadMute(dir); !m.Active(at.Add(11*time.Hour)) || m.Active(at.Add(12*time.Hour)) {
 		t.Errorf("a snooze until tomorrow = %+v", m)
 	}
-	if got := run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(time.Minute)); !strings.Contains(got, "until Tue Dec 8 13:01") || !ReadMute(dir).SetAt.Equal(at) {
-		t.Errorf("a second snooze = %q, %+v; want it to keep the first start", got, ReadMute(dir))
+	if got := run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(time.Minute)); !strings.Contains(got, "until Tue Dec 8 13:01") {
+		t.Errorf("a second snooze = %q, %+v", got, ReadMute(dir))
 	}
 	if got := run(Command{Verb: "off"}, at.Add(2*time.Minute)); got != "Terma notifications are off. If you ever want them back, type `terma on`." {
 		t.Errorf("off = %q", got)
 	}
-	if m := ReadMute(dir); !m.Active(at.AddDate(1, 0, 0)) || !m.SetAt.Equal(at) {
+	if m := ReadMute(dir); !m.Active(at.AddDate(1, 0, 0)) {
 		t.Errorf("off = %+v", m)
 	}
 	if got := run(Command{Verb: "status"}, at.Add(time.Hour)); !strings.Contains(got, "are off") {
@@ -66,8 +66,8 @@ func TestMuteCommandsSayHowToUndoThem(t *testing.T) {
 	if got := run(Command{Verb: "on"}, at.Add(time.Hour)); got != "Terma notifications are on." {
 		t.Errorf("on = %q", got)
 	}
-	if m := ReadMute(dir); m.Active(at.Add(time.Hour)) || !m.covers(at.Add(30*time.Minute)) || m.covers(at.Add(time.Hour)) {
-		t.Errorf("after on = %+v; want the window kept and the mute over", m)
+	if m := ReadMute(dir); m.Active(at.Add(time.Hour)) || !m.silenced(at.Add(30*time.Minute)) || m.silenced(at.Add(time.Hour)) {
+		t.Errorf("after on = %+v; want the mute over and what came before it silenced", m)
 	}
 	if got, _ := (Command{Verb: "status"}).Run(dir, at, true, InAgent); !strings.Contains(got, MuteEnv+"=off is set") {
 		t.Errorf("status with the env override = %q", got)
@@ -151,5 +151,29 @@ func TestAMutedTakeKeepsOnlyRunsStillInTheInbox(t *testing.T) {
 	var shown shownFile
 	if !read(s.path(dir, kindShown), &shown) || len(shown.IDs) != 1 || shown.IDs[0] != "run-4" {
 		t.Errorf("shown = %+v; want only the run still in the inbox", shown)
+	}
+}
+
+func TestAnIdleSessionGetsNothingFromAnEarlierMute(t *testing.T) {
+	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	if _, ok := Take(dir, s, acct, at); ok {
+		t.Fatal("a fresh session showed notifications")
+	}
+	run := func(c Command, now time.Time) {
+		t.Helper()
+		if _, err := c.Run(dir, now, false, InAgent); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Deliver(dir, s, acct, []Notification{tips("before", PromptInsight{Title: "Before", Tip: "t"})}); err != nil {
+		t.Fatal(err)
+	}
+	run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(time.Minute))
+	if err := Deliver(dir, s, acct, []Notification{cards("first", -30*time.Minute, Insight{Title: "First", Recommendation: "r"})}); err != nil {
+		t.Fatal(err)
+	}
+	run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(3*time.Hour))
+	if d, ok := Take(dir, s, acct, at.Add(5*time.Hour)); ok {
+		t.Errorf("showed a run from before the last mute ended: %+v", d)
 	}
 }

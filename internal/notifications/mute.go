@@ -14,16 +14,13 @@ const (
 )
 
 type Mute struct {
-	SetAt   time.Time `json:"set_at"`
 	Until   time.Time `json:"until,omitzero"`
 	Forever bool      `json:"forever,omitempty"`
 }
 
 func (m Mute) Active(now time.Time) bool { return m.Forever || now.Before(m.Until) }
 
-func (m Mute) covers(t time.Time) bool {
-	return !m.SetAt.IsZero() && !t.Before(m.SetAt) && (m.Forever || t.Before(m.Until))
-}
+func (m Mute) silenced(t time.Time) bool { return t.Before(m.Until) }
 
 func mutePath(stateDir string) string { return filepath.Join(Dir(stateDir), muteFile) }
 
@@ -77,19 +74,15 @@ func CommandNote(msg string) string {
 
 func (c Command) Run(stateDir string, now time.Time, envOff bool, f Form) (string, error) {
 	m := ReadMute(stateDir)
-	start := now
-	if m.Active(now) && !m.SetAt.IsZero() {
-		start = m.SetAt
-	}
 	var msg string
 	switch c.Verb {
 	case "status":
 		return status(m, now, envOff, f), nil
 	case "off":
-		m, msg = Mute{SetAt: start, Forever: true}, "Terma notifications are off. If you ever want them back, type "+f.cmd("on")+"."
+		m, msg = Mute{Forever: true}, "Terma notifications are off. If you ever want them back, type "+f.cmd("on")+"."
 	case "snooze":
 		until := snoozeUntil(c.Snooze, now)
-		m, msg = Mute{SetAt: start, Until: until}, "Terma notifications muted until "+until.Format("Mon Jan 2 15:04")+". Type "+f.cmd("on")+" to resume sooner."
+		m, msg = Mute{Until: until}, "Terma notifications muted until "+until.Format("Mon Jan 2 15:04")+". Type "+f.cmd("on")+" to resume sooner."
 	case "on":
 		msg = "Terma notifications are on."
 		if m.Active(now) {
