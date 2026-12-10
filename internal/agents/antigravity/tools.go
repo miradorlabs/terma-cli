@@ -31,6 +31,12 @@ func (a Agent) DiscoverTools() agents.AgentTools {
 			{Path: filepath.Join(configDir, "mcp_config.json"), Format: tooldiscovery.MCPFormatJSON, Key: "mcpServers"},
 			{Path: filepath.Join(legacyDir, "mcp_config.json"), Format: tooldiscovery.MCPFormatJSON, Key: "mcpServers", Foreign: true},
 		},
+		MCPInstall: &agents.MCPInstallTarget{
+			Path:     filepath.Join(configDir, "mcp_config.json"),
+			Format:   agents.MCPInstallFormatJSON,
+			Keys:     []string{"mcpServers"},
+			URLField: "serverUrl",
+		},
 	})
 }
 

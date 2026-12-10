@@ -32,6 +32,14 @@ func (Agent) DiscoverTools() agents.AgentTools {
 		MCPSources: []tooldiscovery.MCPSource{
 			{Path: mcpPath, Format: tooldiscovery.MCPFormatJSON, Key: "mcpServers"},
 		},
+		MCPInstall: &agents.MCPInstallTarget{
+			Path:     mcpPath,
+			Format:   agents.MCPInstallFormatJSON,
+			Keys:     []string{"mcpServers"},
+			URLField: "url",
+			Extra:    map[string]any{"type": "http"},
+			SignIn:   "/mcp",
+		},
 	})
 }
 

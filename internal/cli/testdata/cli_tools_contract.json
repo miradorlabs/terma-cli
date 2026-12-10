@@ -6,6 +6,7 @@
     "helpSubcommands: subcommands `terma tools --help` lists for the desktop's capability probe.",
     "helpFlags: flags `terma tools list --help` lists for the desktop's capability probe.",
     "cases: args (argv after `terma`), expected JSON output object, and process exit code.",
+    "installMCPCases: `terma tools install mcp --json` with TERMA_ENV=dev; status is installed or already_installed, and sign_in is what the person types to sign in (empty when the agent asks by itself).",
     "The agents listed are the ones terma supports on macOS and Linux, sorted alphabetically.",
     "MCP entries emit name, transport (stdio, http, sse, or unknown), source, writable and managed only; env, headers, args and credentialed URLs are never emitted.",
     "Synthetic data only."
@@ -18,7 +19,12 @@
     "--json"
   ],
   "installHelpSubcommands": [
+    "mcp",
     "skill"
+  ],
+  "installMCPHelpFlags": [
+    "--agent",
+    "--json"
   ],
   "installSkillHelpFlags": [
     "--agent",
@@ -577,6 +583,41 @@
             "path": "~/.codex/skills/claude-handoff",
             "managed": true,
             "skill_version_id": "ver-handoff-1"
+          }
+        ]
+      }
+    }
+  ],
+  "installMCPCases": [
+    {
+      "name": "install_mcp_multi_agent",
+      "args": [
+        "tools",
+        "install",
+        "mcp",
+        "--agent",
+        "claude",
+        "--agent",
+        "codex",
+        "--json"
+      ],
+      "exitCode": 0,
+      "output": {
+        "schema_version": 1,
+        "server": "terma",
+        "url": "https://mcp-dev.terma.ai/mcp",
+        "installed": [
+          {
+            "agent": "claude",
+            "path": "~/.claude.json",
+            "status": "installed",
+            "sign_in": "/mcp"
+          },
+          {
+            "agent": "codex",
+            "path": "~/.codex/config.toml",
+            "status": "installed",
+            "sign_in": "codex mcp login terma"
           }
         ]
       }
