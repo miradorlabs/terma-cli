@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/sendas"
@@ -20,6 +21,7 @@ const (
 	keepaliveInterval      = 30 * time.Second
 	throttleJitterPct      = 25
 	retryAfterCeiling      = 24 * time.Hour
+	infiniteThrottleCap    = 5 * time.Minute
 	legacyOTLPLogsPath     = "/v1/logs"
 	legacyOTLPTracesPath   = "/v1/traces"
 	reasonOrgNotAccessible = "ORG_NOT_ACCESSIBLE"
@@ -29,6 +31,7 @@ const (
 	RetryPhaseHoldings = "holdings"
 	RetryPhaseUpload   = "upload"
 	RetryPhaseSignIn   = "sign_in"
+	RetryPhaseDiscover = "discover"
 )
 
 type RetryWaitEvent struct {
@@ -88,17 +91,22 @@ func positiveJitter(base time.Duration, pct int, randFloat func() float64) time.
 }
 
 type throttleTracker struct {
-	budget  time.Duration
-	elapsed time.Duration
-	attempt int
-	rand    func() float64
+	budget   time.Duration
+	elapsed  time.Duration
+	attempt  int
+	rand     func() float64
+	infinite bool
 }
 
 func newThrottleTracker(randFloat func() float64) *throttleTracker {
+	return newThrottleTrackerFor(randFloat, false)
+}
+
+func newThrottleTrackerFor(randFloat func() float64, infinite bool) *throttleTracker {
 	if randFloat == nil {
 		randFloat = rand.Float64
 	}
-	return &throttleTracker{budget: throttleWaitBudget, rand: randFloat}
+	return &throttleTracker{budget: throttleWaitBudget, rand: randFloat, infinite: infinite}
 }
 
 func (tt *throttleTracker) next(retryAfter time.Duration) (time.Duration, bool) {
@@ -107,6 +115,9 @@ func (tt *throttleTracker) next(retryAfter time.Duration) (time.Duration, bool) 
 		base = min(defaultThrottleBackoff<<min(tt.attempt, maxFallbackShift), maxFallbackBackoff)
 	}
 	tt.attempt++
+	if tt.infinite {
+		return min(positiveJitter(min(base, infiniteThrottleCap), throttleJitterPct, tt.rand), infiniteThrottleCap), true
+	}
 	wait := positiveJitter(base, throttleJitterPct, tt.rand)
 	if tt.elapsed+wait > tt.budget {
 		return wait, false
@@ -116,12 +127,13 @@ func (tt *throttleTracker) next(retryAfter time.Duration) (time.Duration, bool) 
 }
 
 type Keepalive struct {
-	emit     RetryWaitFunc
-	interval time.Duration
-	now      func() time.Time
-	after    func(time.Duration) (<-chan time.Time, func())
-	mu       sync.Mutex
-	lastEmit time.Time
+	emit        RetryWaitFunc
+	interval    time.Duration
+	now         func() time.Time
+	after       func(time.Duration) (<-chan time.Time, func())
+	mu          sync.Mutex
+	lastEmit    time.Time
+	activeWaits atomic.Int32
 }
 
 func NewKeepalive(emit RetryWaitFunc, every time.Duration) *Keepalive {
@@ -171,13 +183,75 @@ func (k *Keepalive) fire(ev RetryWaitEvent) {
 	}
 }
 
+func (k *Keepalive) ForceBeat(phase string) {
+	if k == nil {
+		return
+	}
+	k.mu.Lock()
+	k.lastEmit = k.now()
+	k.mu.Unlock()
+	k.emit(RetryWaitEvent{Phase: phase})
+}
+
+func (k *Keepalive) ActiveWaits() int {
+	if k == nil {
+		return 0
+	}
+	return int(k.activeWaits.Load())
+}
+
+func (k *Keepalive) StartHeartbeat(ctx context.Context, phase func() string) func() {
+	if k == nil {
+		return func() {}
+	}
+	stop, done := make(chan struct{}), make(chan struct{})
+	start := k.now()
+	go func() {
+		defer close(done)
+		for {
+			d := k.untilDue()
+			if d <= 0 && k.ActiveWaits() > 0 {
+				d = min(k.interval, time.Second)
+			}
+			fired, cancel := k.after(max(d, 0))
+			select {
+			case <-stop:
+				cancel()
+				return
+			case <-ctx.Done():
+				cancel()
+				return
+			case <-fired:
+			}
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if k.ActiveWaits() == 0 {
+				k.fire(RetryWaitEvent{Phase: phase(), Elapsed: k.now().Sub(start)})
+			}
+		}
+	}()
+	return func() {
+		close(stop)
+		<-done
+	}
+}
+
 func (k *Keepalive) sleep(ctx context.Context, total time.Duration, phase string, status int, sleepFn func(context.Context, time.Duration) error) error {
 	if k == nil || total <= 0 {
 		return sleepFn(ctx, total)
 	}
+	k.activeWaits.Add(1)
+	defer k.activeWaits.Add(-1)
+	wallEnd := k.now().Round(0).Add(total)
 	var elapsed time.Duration
 	for {
-		step := total - elapsed
+		step := min(total-elapsed, wallEnd.Sub(k.now().Round(0)))
+		if step <= 0 {
+			return ctx.Err()
+		}
 		gap := k.untilDue()
 		if gap >= step {
 			return sleepFn(ctx, step)
@@ -200,6 +274,8 @@ func (k *Keepalive) runInFlight(ctx context.Context, phase string, fn func()) {
 		fn()
 		return
 	}
+	k.activeWaits.Add(1)
+	defer k.activeWaits.Add(-1)
 	stop, done := make(chan struct{}), make(chan struct{})
 	start := k.now()
 	go func() {

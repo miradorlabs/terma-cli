@@ -12,7 +12,7 @@ import (
 type RoutePacer struct {
 	t           *Transport
 	mu          sync.Mutex
-	nextAllowed time.Time
+	nextAllowed instant
 	gate        pauseGate
 }
 
@@ -20,63 +20,63 @@ func (t *Transport) NewRoutePacer() *RoutePacer {
 	return &RoutePacer{t: t}
 }
 
-func (p *RoutePacer) reserve(n int) (time.Duration, slot) {
-	now := p.t.now()
-	pace := p.t.paceDuration(n)
+func (p *RoutePacer) reserve(decodedBytes, wireBytes int) (time.Duration, slot) {
+	now := p.t.instant()
+	pace := p.t.paceDuration(decodedBytes)
+	wireWait := p.t.wire.debt(now, p.t.WireBytesPerSec)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	start := now
-	if p.nextAllowed.After(start) {
-		start = p.nextAllowed
+	start := laterOf(now, p.nextAllowed)
+	until, epoch := p.gate.snapshotAt()
+	gated := remainingUntil(until, now) > 0
+	start = laterOf(start, until)
+	if wireWait > 0 {
+		start = laterOf(start, now.add(wireWait))
 	}
-	until, epoch := p.gate.snapshot()
-	gated := until.After(now)
-	if until.After(start) {
-		start = until
-	}
-	p.nextAllowed = start.Add(pace)
-	return start.Sub(now), slot{pace: pace, end: p.nextAllowed, gated: gated, epoch: epoch}
+	p.nextAllowed = start.add(pace)
+	return remainingUntil(start, now), slot{pace: pace, end: p.nextAllowed, gated: gated, epoch: epoch, wire: wireBytes}
 }
 
 type slot struct {
 	pace  time.Duration
-	end   time.Time
+	end   instant
 	gated bool
 	epoch uint64
+	wire  int
 }
 
 func (p *RoutePacer) release(s slot) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.nextAllowed.Equal(s.end) {
-		p.nextAllowed = p.nextAllowed.Add(-s.pace)
+	if p.nextAllowed == s.end {
+		p.nextAllowed = p.nextAllowed.add(-s.pace)
 	}
 }
 
 type pauseGate struct {
 	mu    sync.Mutex
-	until time.Time
+	until instant
 	epoch uint64
 }
 
-func (g *pauseGate) get() time.Time {
-	until, _ := g.snapshot()
-	return until
+func (g *pauseGate) snapshot() (time.Time, uint64) {
+	until, epoch := g.snapshotAt()
+	return until.wall, epoch
 }
 
-func (g *pauseGate) snapshot() (time.Time, uint64) {
+func (g *pauseGate) snapshotAt() (instant, uint64) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.until, g.epoch
 }
 
-func (g *pauseGate) hold(until time.Time) {
+func (g *pauseGate) hold(until time.Time) { g.holdAt(instantOf(until)) }
+
+func (g *pauseGate) holdAt(until instant) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.epoch++
-	if until.After(g.until) {
-		g.until = until
-	}
+	g.until = laterOf(g.until, until)
 }
 
 func (g *pauseGate) bump() {
@@ -85,20 +85,34 @@ func (g *pauseGate) bump() {
 	g.epoch++
 }
 
-func (g *pauseGate) passed(until time.Time) {
+func (g *pauseGate) passed(until time.Time) { g.passedAt(instantOf(until)) }
+
+func (g *pauseGate) passedAt(until instant) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.until.Equal(until) {
-		g.until = time.Time{}
+	if g.until == until {
+		g.until = instant{}
 	}
 }
 
+func (g *pauseGate) remaining(now instant) time.Duration {
+	until, _ := g.snapshotAt()
+	return remainingUntil(until, now)
+}
+
 func (g *pauseGate) wait(ctx context.Context, sleep func(context.Context, time.Duration) error) error {
-	var waited time.Time
+	return g.waitNow(ctx, time.Now, sleep)
+}
+
+func (g *pauseGate) waitNow(ctx context.Context, nowFn func() time.Time, sleep func(context.Context, time.Duration) error) error {
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+	var waited instant
 	for {
-		until := g.get()
-		d := time.Until(until)
-		if d <= 0 || !until.After(waited) {
+		until, _ := g.snapshotAt()
+		d := remainingUntil(until, instantOf(nowFn()))
+		if d <= 0 || !waited.isZero() && remainingUntil(until, waited) <= 0 {
 			return nil
 		}
 		if err := sleep(ctx, d); err != nil {

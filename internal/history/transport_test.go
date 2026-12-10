@@ -454,9 +454,9 @@ func TestTransportFallsBackToLegacyPathsOnceWithoutPacingDelay(t *testing.T) {
 	if err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, Path: otlpLogsPath, ProjectID: "p2", Account: "a", Body: []byte("x")}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/v1/historical/logs", "/v1/logs", "/v1/traces", "/v1/logs"}
+	want := []string{"/v1/historical/logs", "/v1/logs", "/v1/historical/traces", "/v1/traces", "/v1/logs"}
 	if got := rec.list(); strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("paths = %v, want %v: one 404 on the historical path, then the legacy path for the rest of the upload", got, want)
+		t.Fatalf("paths = %v, want %v: one 404 per signal on the historical path, then that signal's legacy path for the rest of the upload", got, want)
 	}
 	if len(*sleeps) != 1 || (*sleeps)[0] != 125*time.Millisecond {
 		t.Fatalf("sleeps = %v, want [125ms]: the 404 must not add a pacing delay", *sleeps)
