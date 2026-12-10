@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -498,5 +499,124 @@ func TestLogin_RefusedCallbacksDoNotCancelThePendingLogin(t *testing.T) {
 	}
 	if exchanger.code != "mir_cod_real" {
 		t.Errorf("code = %q, want the legitimate one", exchanger.code)
+	}
+}
+
+func pasteLogin(t *testing.T, exchanger TokenExchanger, pasted string) (*Credential, string, error) {
+	t.Helper()
+	var out strings.Builder
+	cred, err := Login(context.Background(), exchanger, LoginOptions{
+		AppURL: "https://app.example.test", CodeIn: strings.NewReader(pasted), Out: &out, Timeout: 10 * time.Second,
+	})
+	return cred, out.String(), err
+}
+
+func TestLogin_ExchangesAPastedCodeWithTheVerifierAndPort(t *testing.T) {
+	t.Parallel()
+	exchanger := &recordingExchanger{}
+	cred, out, err := pasteLogin(t, exchanger, "  mir_cod_pasted \r\nnext prompt's answer\n")
+	if err != nil || cred == nil || cred.AccessToken != "mir_cli_test" {
+		t.Fatalf("Login = %+v, %v\n%s", cred, err, out)
+	}
+	if exchanger.code != "mir_cod_pasted" || exchanger.delegated {
+		t.Errorf("exchanged %q (delegated %v), want the trimmed pasted code as a loopback login", exchanger.code, exchanger.delegated)
+	}
+	query := func() url.Values { u, _ := url.Parse(extractURL(out)); return u.Query() }()
+	if got := query.Get("response_mode"); got != "code" {
+		t.Errorf("response_mode = %q, want code so the page shows the code instead of posting it", got)
+	}
+	sum := sha256.Sum256([]byte(exchanger.verifier))
+	if query.Get("challenge") != base64.RawURLEncoding.EncodeToString(sum[:]) {
+		t.Error("the exchanged verifier does not match the challenge in the URL")
+	}
+	if query.Get("port") != strconv.Itoa(exchanger.port) || exchanger.port < 1024 {
+		t.Errorf("exchanged port %d, URL port %q: the code is bound to the port in the URL", exchanger.port, query.Get("port"))
+	}
+}
+
+func TestLogin_NoPastedCodeNeverExchanges(t *testing.T) {
+	t.Parallel()
+	for _, pasted := range []string{"", "\n", "   \n"} {
+		exchanger := &recordingExchanger{}
+		if _, out, err := pasteLogin(t, exchanger, pasted); err == nil || exchanger.verifier != "" {
+			t.Errorf("pasted %q: err = %v, exchanged = %v; want an error and no exchange\n%s", pasted, err, exchanger.verifier != "", out)
+		}
+	}
+}
+
+func TestLogin_WaitingForAPastedCodeTimesOut(t *testing.T) {
+	t.Parallel()
+	in, feed := io.Pipe()
+	defer func() { _ = feed.Close() }()
+	exchanger := &recordingExchanger{}
+	_, err := Login(context.Background(), exchanger, LoginOptions{
+		AppURL: "https://app.example.test", CodeIn: in, Out: io.Discard, Timeout: 20 * time.Millisecond,
+	})
+	if err == nil || !strings.Contains(err.Error(), "timed out") || exchanger.verifier != "" {
+		t.Fatalf("err = %v, exchanged = %v; want a timeout and no exchange", err, exchanger.verifier != "")
+	}
+}
+
+type refusedCode struct{}
+
+func (refusedCode) Error() string         { return "invalid or expired credentials" }
+func (refusedCode) Unauthenticated() bool { return true }
+
+type typoExchanger struct {
+	recordingExchanger
+	right string
+	tried []string
+}
+
+func (e *typoExchanger) ExchangeCode(ctx context.Context, code, verifier string, port int) (*Credential, error) {
+	e.tried = append(e.tried, code)
+	if code != e.right {
+		return nil, fmt.Errorf("exchange: %w", refusedCode{})
+	}
+	return e.recordingExchanger.ExchangeCode(ctx, code, verifier, port)
+}
+
+func TestLogin_ARefusedPastedCodeIsAskedForAgain(t *testing.T) {
+	t.Parallel()
+	exchanger := &typoExchanger{right: "K7M2XQ"}
+	cred, out, err := pasteLogin(t, exchanger, "K7M2XO\nK7M2XQ\n")
+	if err != nil || cred == nil {
+		t.Fatalf("Login = %+v, %v\n%s", cred, err, out)
+	}
+	if !slices.Equal(exchanger.tried, []string{"K7M2XO", "K7M2XQ"}) {
+		t.Errorf("tried %q, want the mistyped code then the right one", exchanger.tried)
+	}
+	if !strings.Contains(out, "15 minutes") || !strings.Contains(out, "That code was not accepted") {
+		t.Errorf("output should give the code's lifetime and ask again after a refusal:\n%s", out)
+	}
+}
+
+func TestLogin_PastedCodeStopsAfterFiveRefusals(t *testing.T) {
+	t.Parallel()
+	exchanger := &typoExchanger{right: "K7M2XQ"}
+	_, out, err := pasteLogin(t, exchanger, strings.Repeat("K7M2XO\n", 8))
+	if _, refused := errors.AsType[refusedCode](err); !refused || !strings.Contains(err.Error(), "run the command again") {
+		t.Fatalf("err = %v, want the refusal and a pointer to start over\n%s", err, out)
+	}
+	if len(exchanger.tried) != pastedCodeAttempts {
+		t.Errorf("tried %d codes, want %d: the code is spent after that many", len(exchanger.tried), pastedCodeAttempts)
+	}
+}
+
+func TestLogin_ARefusedPastedCodeWithNoMoreInputReportsTheRefusal(t *testing.T) {
+	t.Parallel()
+	exchanger := &typoExchanger{right: "K7M2XQ"}
+	_, _, err := pasteLogin(t, exchanger, "K7M2XO\n")
+	if _, refused := errors.AsType[refusedCode](err); !refused || len(exchanger.tried) != 1 {
+		t.Fatalf("err = %v after %d exchanges, want the gateway's refusal after one", err, len(exchanger.tried))
+	}
+}
+
+func TestLogin_AFailedExchangeThatIsNotARefusalIsNotRetried(t *testing.T) {
+	t.Parallel()
+	down := errors.New("dial tcp: connection refused")
+	_, out, err := pasteLogin(t, &recordingExchanger{err: down}, "K7M2XQ\nK7M2XQ\n")
+	if !errors.Is(err, down) || strings.Contains(out, "not accepted") {
+		t.Fatalf("err = %v, want the transport failure as is\n%s", err, out)
 	}
 }

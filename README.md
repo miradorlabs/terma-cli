@@ -65,7 +65,7 @@ Non-interactive / CI setup (project server key with **Ingest only** scope — se
 TERMA_API_KEY=ter_srv_… terma setup --yes --harness claude,codex
 ```
 
-Useful setup flags: `--no-browser` (print login URL), `--relay-service off` (start relay on demand instead of as a background service), `--print-config` (emit agent config for declarative config managers without signing in or writing files).
+Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remote machine: open the printed URL in any browser and type the 6-character code it shows), `--relay-service off` (start relay on demand instead of as a background service), `--print-config` (emit agent config for declarative config managers without signing in or writing files).
 
 ## Commands
 

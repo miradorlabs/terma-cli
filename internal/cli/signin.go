@@ -53,6 +53,7 @@ func (r orgRef) names(o organization) bool {
 
 type signInOptions struct {
 	noBrowser          bool
+	deviceAuth         bool
 	pauseBeforeBrowser bool
 	org                orgRef
 	storage            *setupStorage
@@ -107,7 +108,7 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 		return cred, ws, nil
 	}
 
-	if opts.pauseBeforeBrowser && !opts.noBrowser && canPrompt() {
+	if opts.pauseBeforeBrowser && !opts.noBrowser && !opts.deviceAuth && canPrompt() {
 		if err := waitForBrowserEnter(cmd); err != nil {
 			return nil, workspace{}, err
 		}
@@ -117,12 +118,16 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 		return nil, workspace{}, err
 	}
 	client := api.NewSignIn(cfg.AuthURL, app.version, installation)
-	cred, err := auth.Login(ctx, client, auth.LoginOptions{
+	login := auth.LoginOptions{
 		AppURL:    cfg.AppURL,
 		Label:     auth.DefaultLabel(),
 		NoBrowser: opts.noBrowser,
 		Out:       cmd.ErrOrStderr(),
-	})
+	}
+	if opts.deviceAuth {
+		login.CodeIn = cmd.InOrStdin()
+	}
+	cred, err := auth.Login(ctx, client, login)
 	if err != nil {
 		return nil, workspace{}, err
 	}
