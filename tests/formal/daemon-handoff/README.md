@@ -4,7 +4,7 @@ One TLA+ model (`DaemonHandoff.tla`) covering the relay daemon's singleton locki
 
 Why TLA+ / TLC: daemon handoff and shutdown coordinate independent OS processes, file locks (`daemon.lock`, `follower.lock`, `service-wait.lock`, `update/run.lock`), signal/file messages (`SIGTERM`, `daemon.json`, `replace`, `stop`), and concurrent goroutines (HTTP connections, held parts, outbox senders, self-updater). Failures occur only on narrow cross-process and goroutine interleavings that unit tests rarely schedule.
 
-Sync commit: `ad3cf8357` (`main`, which includes the Finding F1 and F4 fixes) plus the Finding F2 fix (a supersede extends the wait of a `--follow` process that already holds the follower lock).
+Sync commit: `b0533ad9` (`main`, which includes the Finding F1, F2 and F4 fixes) plus the Finding F3 fix (a relay that updated itself hands over to a `--follow` relay, which waits out a concurrent `WithRoutingRelayGate`).
 
 ## Properties checked
 
@@ -22,7 +22,7 @@ Sync commit: `ad3cf8357` (`main`, which includes the Finding F1 and F4 fixes) pl
 
 ## Code map
 
-| Model action / state | Go code (`ad3cf835` + F2 fix) |
+| Model action / state | Go code (`b0533ad9` + F3 fix) |
 |---|---|
 | `lockHolder`, `followLockHolder`, `serviceWaitHolder` | `internal/relay/daemon/layout.go:17,23-24,52-58`, `internal/flock/flock_unix.go:70-85` (`LockFile`, `FollowLockFile`, `ServiceWaitFile`, `Running`) |
 | `runFile`, `replaceFile`, `stopFile` | `internal/relay/daemon/layout.go:21-22,27`, `internal/relay/daemon/run.go:121-125,251-276,345-354` |
@@ -34,7 +34,8 @@ Sync commit: `ad3cf8357` (`main`, which includes the Finding F1 and F4 fixes) pl
 | `RelayWatchSetupGone` / `Sigterm` / `StopFile` / `ReplaceFile` | `internal/relay/daemon/run.go:289-320,345-354` (`watch`, `requested`) |
 | `RelayWatchReceiveUpdate` / `UpdateQuiesce` / `ReplaceExit` / `ServeFailed` | `internal/relay/daemon/run.go:301-334`, `internal/relay/run.go:135-170` (`Quiesce`, `QuiesceDroppingPolicyWaits`, `Holding`) |
 | `RelayFastUnlinkRunFile` / `RelayUnlockAndExit` | `internal/relay/daemon/run.go:60-62,90,125` (`Result.Restart()`, LIFO defers `os.Remove(RunFile)` then `unlock()`) |
-| `RelayAfterUpdateSpawn` | `internal/cli/relay_run.go:108-127` (`afterRelay`: `update --refresh` then `spawnRelay` / `SpawnFrom` when `!res.Service`) |
+| `RelayAfterUpdateSpawn` | `internal/cli/relay_run.go:108-127` (`afterRelay`: `update --refresh` then `spawnRelay` when `!res.Service`), `internal/relay/daemon/lifecycle.go:326-336` (`RespawnFrom`: `RunningRelay`, `serviceWaiting`, `askToFollow`, `follow`) |
+| `RelayAfterSupersede` | `internal/relay/daemon/lifecycle.go:328-330, 122-138` (`RespawnFrom` -> `supersede` when a relay is already running) |
 | `HookStart` / `HookTryLock` / `HookSupersedeRead` / `HookSupersedeAct` | `internal/relay/daemon/lifecycle.go:95-138,255-270` (`SpawnFrom`, `supersede`, `askToFollow` in `follow.go:17-19`, `serviceWaiting`, `follow`) |
 | `SupervisorStartChild` / `SupervisorObserveExit` | `internal/relay/daemon/supervise.go:19-71`, `internal/cli/relay_supervise.go:53-70`, `internal/relay/service/launchd.go:36`, `internal/relay/service/systemd.go:18` |
 | `StopStart` / `StopPidRead` / `StopPidSettle` / `StopSendSignal` / `StopWaitFinish` | `internal/relay/daemon/lifecycle.go:25-91` (`Stop`, `relayPID`, `settle`, `recordedPID`) |
@@ -49,7 +50,7 @@ Sync commit: `ad3cf8357` (`main`, which includes the Finding F1 and F4 fixes) pl
 
 ## Confirmed findings on `main` (`c4832d89`)
 
-Four real concurrency bugs were found by TLC on unmodified `main` (`c4832d89`) and confirmed by focused replays against the real Go code in `internal/relay/daemon`. F3 is still open: its failing config stays in `expect.tsv` paired with a sibling must-pass twin. F1, F2 and F4 are fixed: each config now passes and a vacuity break puts the bug back.
+Four real concurrency bugs were found by TLC on unmodified `main` (`c4832d89`) and confirmed by focused replays against the real Go code in `internal/relay/daemon`. All four are fixed and no finding is open: each config now passes and a vacuity break puts the bug back.
 
 ### Finding F1 (`handoff-finding-ensure-wrong-pid`, fixed) — `EnsureRoutingRelay` killed a freshly restarted routing-capable relay
 
@@ -79,13 +80,14 @@ Four real concurrency bugs were found by TLC on unmodified `main` (`c4832d89`) a
   --- PASS: TestFormalReproF2_StaleFollowBlocksNewerSupersedeAndOrphansHandoff (36.00s)
   ```
 
-### Finding F3 (`handoff-finding-update-gate-orphan`, `fail:NoOrphanedHandoff`) — Self-updated hook relay handoff lost to concurrent `WithRoutingRelayGate`
+### Finding F3 (`handoff-finding-update-gate-orphan`, fixed) — Self-updated hook relay handoff lost to concurrent `WithRoutingRelayGate`
 
 - **Where:** `internal/cli/relay_run.go:108-119` (`afterRelay`), `internal/relay/daemon/lifecycle.go:95-110, 122-137, 172-212` (`SpawnFrom`, `supersede`, `WithRoutingRelayGate`).
-- **What happens:** Two interleavings leave telemetry permanently dead after a hook-launched (`Service == false`) relay exits on `stopUpdated` / `stopUpdatedByAnother` (removing `daemon.json` and unlocking `daemon.lock` before `afterRelay` runs):
-  - **F3a:** While `afterRelay` runs `terma update --refresh`, `WithRoutingRelayGate` checks `stoppedRelay := Running(dir)` (`false`) and acquires `daemon.lock` (writing no `daemon.json`). `afterRelay` then calls `SpawnFrom`: `TryLock(LockFile)` returns `IsBusy`, `supersede` sees `RunningRelay(dir) == false` and does not call `follow()`, and `SpawnFrom` returns. `WithRoutingRelayGate` finishes `fn()`, unlocks `daemon.lock`, sees `stoppedRelay == false`, and does not call `restartRelay`.
-  - **F3b (surfaced by TLC):** Even if `afterRelay`'s `SpawnFrom` acquires and releases `daemon.lock` (`lifecycle.go:97-104`) *before* `WithRoutingRelayGate` locks it, `SpawnFrom` launches a non-`--follow` child (`poll = 0`). If `WithRoutingRelayGate` (with `stoppedRelay == false`) grabs `daemon.lock` before that child reaches `daemon.Run`, the child sees `IsBusy` and exits `AlreadyRunning = true`; the gate later unlocks without calling `restartRelay`.
-- **Must-pass twin:** `handoff-twin-update-gate-handoff` (`FixUpdateGateHandoff = TRUE`: `afterRelay` spawns the updated hook relay with `--follow` so it waits cleanly across any concurrent `WithRoutingRelayGate`).
+- **What happened:** Two interleavings left telemetry permanently dead after a hook-launched (`Service == false`) relay exited on `stopUpdated` / `stopUpdatedByAnother` (removing `daemon.json` and unlocking `daemon.lock` before `afterRelay` runs):
+  - **F3a:** While `afterRelay` ran `terma update --refresh`, `WithRoutingRelayGate` checked `stoppedRelay := Running(dir)` (`false`) and acquired `daemon.lock` (writing no `daemon.json`). `afterRelay` then called `SpawnFrom`: `TryLock(LockFile)` returned `IsBusy`, `supersede` saw `RunningRelay(dir) == false` and did not call `follow()`, and `SpawnFrom` returned. `WithRoutingRelayGate` finished `fn()`, unlocked `daemon.lock`, saw `stoppedRelay == false`, and did not call `restartRelay`.
+  - **F3b (surfaced by TLC):** Even if `afterRelay`'s `SpawnFrom` acquired and released `daemon.lock` (`lifecycle.go:97-104`) *before* `WithRoutingRelayGate` locked it, `SpawnFrom` launched a non-`--follow` child (`poll = 0`). If `WithRoutingRelayGate` (with `stoppedRelay == false`) grabbed `daemon.lock` before that child reached `daemon.Run`, the child saw `IsBusy` and exited `AlreadyRunning = true`; the gate later unlocked without calling `restartRelay`.
+- **Fix:** `afterRelay` now calls `daemon.RespawnFrom` (`lifecycle.go:326-336`) instead of `SpawnFrom`. When a relay with a record already runs, it supersedes it as a hook would (`supersede`: nothing if it runs this release or a newer one, otherwise `ReplaceFile`, `askToFollow` and a `--follow` relay). Otherwise, unless a service of this terma waits on `ServiceWaitFile`, it calls `askToFollow` and `follow`, so the new relay is always a `--follow` relay. That relay waits on `daemon.lock` for up to `replacedMaxWait + followSlack` (2 m 30 s) whether the gate held it before `afterRelay` ran (F3a) or took it before the new relay started (F3b), then takes over when the gate lets go. If another follower already holds `follower.lock`, `follow` starts nothing, and the `askToFollow` write extends that follower's wait (the F2 mechanism, `follow.go:56-66`), so it takes over in the updated relay's place (with its own binary; the next hook supersedes it as before). The model makes this the default in `RelayAfterUpdateSpawn` and `RelayAfterSupersede`, so `handoff-finding-update-gate-orphan` now passes `NoOrphanedHandoff`. The `afterRelaySpawnFrom` break in `breaks.tsv` restores the old `SpawnFrom` call and fails it, and `noAfterRelaySpawn` (no replacement at all) now runs on the same config. The must-pass twin `handoff-twin-update-gate-handoff` and the `FixUpdateGateHandoff` constant were removed: the twin's `--follow` spawn is now the default, and the model also covers a relay already running and a waiting service or follower, as the Go code does.
+- **Go regression tests:** in `internal/relay/daemon/respawn_test.go`, `TestAnUpdatedRelaysReplacementWaitsOutARoutingGateThatHeldTheLockFirst` (F3a) calls `RespawnFrom` inside `WithRoutingRelayGate`, and `TestAnUpdatedRelaysReplacementWaitsOutARoutingGateThatTookTheLockBeforeItStarted` (F3b) lets the gate take `daemon.lock` between `RespawnFrom` and the start of the relay it launched. Both run that relay in process through the `start` seam and check that it takes over once the gate lets go. With `afterRelay`'s old `SpawnFrom` call on `b0533ad9`, F3a starts no relay and F3b's relay exits `AlreadyRunning`. Two more tests check that `RespawnFrom` leaves a relay of this release or a newer one alone, supersedes an older one, and starts nothing beside a waiting service or follower (asking the follower to keep waiting).
 - **Real-code replay (confirmed in 0.00 s):**
   Running a real hook relay with `Updater: installsAtOnce()` until `res.Updated == true`, then running `WithRoutingRelayGate(stateDir, "1.3.0", fn)` whose `fn` invokes `SpawnFrom("/nonexistent/terma", stateDir, r.res.Installed)`:
   ```text
@@ -114,7 +116,7 @@ During modeling of `handoff-twin-follow-handoff`, TLC also showed that because `
 
 ## Expected verdicts
 
-`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 17 per-rule vacuity checks.
+`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 18 per-rule vacuity checks.
 
 | Config | Expect | Purpose |
 |---|---|---|
@@ -124,15 +126,14 @@ During modeling of `handoff-twin-follow-handoff`, TLC also showed that because `
 | `handoff-shutdown-update` | `pass` (`GracefulShutdownTerminates`) | `LiveSpec` full graceful shutdown + self-update: `fresh`/`inflight`/`idle_keepalive` HTTP conns, regular + policy-wait holds, `Quiesce`/`QuiesceDroppingPolicyWaits`, sleeping/keyless/backoff/posting outbox senders, `Updater.Run`, external binary replacement, `Stop`, `stopServeFailed`, and `stopSetupGone`. |
 | `handoff-finding-ensure-wrong-pid` | `pass` | Regression for fixed Finding F1: `awaitPreRoutingGone` times out as a routing relay takes over, and `EnsureRoutingRelay` never signals the routing relay. |
 | `handoff-finding-stale-follow-orphan` | `pass` (`NoOrphanedHandoff`) | Regression for fixed Finding F2: a `--follow` process still holds `follower.lock` after another relay took `daemon.lock`, a newer hook supersedes that relay while it holds parts, and the follower extends its wait at its deadline so it takes over. |
-| `handoff-finding-update-gate-orphan` | `fail:NoOrphanedHandoff` | Confirmed Finding F3 on `main`: `stopUpdated` hook relay handoff lost to concurrent `WithRoutingRelayGate`. |
-| `handoff-twin-update-gate-handoff` | `pass` (`NoOrphanedHandoff`) | Sibling must-pass twin for F3 (`FixUpdateGateHandoff = TRUE`). |
+| `handoff-finding-update-gate-orphan` | `pass` (`NoOrphanedHandoff`) | Regression for fixed Finding F3: a `stopUpdated` hook relay exits while `WithRoutingRelayGate` (with `stoppedRelay == false`) takes `daemon.lock` before or after `afterRelay` starts its replacement, and the `--follow` replacement takes over once the gate lets go. |
 | `handoff-finding-gate-stale-pid` | `pass` | Regression for fixed Finding F4: a crashed relay leaves `daemon.json`, `WithRoutingRelayGate` takes `daemon.lock` and clears it, and a concurrent `Stop`/`relayPID` never signals the crashed PID. |
 
 Vacuity breaks in `breaks.tsv` prove each guarded invariant/property fails on its own mirrored break:
 - `noRelayLock` -> `fail:NoSplitBrain`
 - `gateSkipsLock` -> `fail:RoutingGateExclusive`
 - `noSettleCheck`, `noRequestedPidCheck`, `gateKeepsStaleRunFile`, `ensureSignalsAnyRelay` -> `fail:NoWrongPIDSignaled`
-- `noFollowOnSupersede`, `staleFollowerBlocks`, `noServiceRestartOnReplaced`, `noAfterRelaySpawn` -> `fail:NoOrphanedHandoff`
+- `noFollowOnSupersede`, `staleFollowerBlocks`, `noServiceRestartOnReplaced`, `noAfterRelaySpawn`, `afterRelaySpawnFrom` -> `fail:NoOrphanedHandoff`
 - `noSrvCloseOnTimeout`, `noGraceCancel`, `updaterBlockingSend` -> `fail:Deadlock`
 - `noStopChanWake` -> `fail:SleepingSenderExitsBeforeGrace`
 - `cancelBeforeOpenWait` -> `fail:NoPostEngineExport`
@@ -150,12 +151,12 @@ tests/formal/run.sh daemon-handoff breaks       # breaks.tsv only
 tests/formal/run.sh daemon-handoff one handoff-finding-ensure-wrong-pid
 ```
 
-Total runtime across all 9 configs and 17 vacuity breaks is ~1.8 minutes on a `large` Boat sandbox (8 vCPU, 16 GB RAM).
+Total runtime across all 8 configs and 18 vacuity breaks is ~1.8 minutes on a `large` Boat sandbox (8 vCPU, 16 GB RAM).
 
 ## Bounds and assumptions
 
 - **Processes and PIDs:** `MaxProcs` is 1–5 depending on config, with monotonic deterministic PID allocation (each PID spawns at most once; OS PID reuse after `SIGKILL` is represented by checking whether `relayPID` ever returns a crashed relay's stale PID).
-- **Timers abstracted without a global clock:** `lockSettle` (25 ms) is modeled as letting a newly locked relay clear stale `daemon.json` (`run.go:91`) before `settle()` completes (unless `Break = "noSettleCheck"`). The gate's own removal (`lifecycle.go:211`) is modeled as part of taking `daemon.lock`; the real gap is microseconds, and `relayPID` would need both of its reads, 25 ms apart, to land in it. Follower wait timeout (`replacedMaxWait + followSlack` = 2 m 30 s) can fire whenever the follower's target is no longer the lock holder, entered 12 h `updatePauseWait`, or was never asked to step aside (e.g. clobbered `ReplaceFile`). In Go every supersede that finds a follower waiting extends its wait to at least `replacedMaxWait + followSlack` after the ask (`follow.go:56-66`); the model retargets only when the relay the hook read still holds `daemon.lock`, so it allows more follower timeouts than the Go code, never fewer. `Grace` (5 s) fires after `close(r.stopping)` once sleeping senders have woken on `<-r.stopping` (unless `Break = "noStopChanWake"`).
+- **Timers abstracted without a global clock:** `lockSettle` (25 ms) is modeled as letting a newly locked relay clear stale `daemon.json` (`run.go:91`) before `settle()` completes (unless `Break = "noSettleCheck"`). The gate's own removal (`lifecycle.go:211`) is modeled as part of taking `daemon.lock`; the real gap is microseconds, and `relayPID` would need both of its reads, 25 ms apart, to land in it. Follower wait timeout (`replacedMaxWait + followSlack` = 2 m 30 s) can fire whenever the follower's target is no longer the lock holder, entered 12 h `updatePauseWait`, or was never asked to step aside (e.g. clobbered `ReplaceFile`). In Go every supersede that finds a follower waiting extends its wait to at least `replacedMaxWait + followSlack` after the ask (`follow.go:56-66`); the model retargets only when the relay the hook read still holds `daemon.lock`, so it allows more follower timeouts than the Go code, never fewer. A follower cannot time out while `WithRoutingRelayGate` holds `daemon.lock`: the model assumes the gate's `PurgeOldOutbox` and `fn()` (writing routing state in `terma setup` or the server-key migration) finish within the follower's 2 m 30 s wait. `Grace` (5 s) fires after `close(r.stopping)` once sleeping senders have woken on `<-r.stopping` (unless `Break = "noStopChanWake"`).
 - **Shutdown detail split:** Multi-process handoff configs collapse shutdown to the LIFO `os.Remove(RunFile)` -> `unlock()` defer sequence to explore full cross-process interleavings cleanly; `handoff-shutdown-update` expands the full 8-step shutdown (`ln.Close` -> `<-served` -> `accepted.await` -> `srv.Shutdown`/`srv.Close` -> `open.Wait` -> `cancel` -> `<-engine` -> `workers.Wait`) with 2 HTTP connections (`fresh`, `inflight`, `idle_keepalive`), 1 bounded incoming export, regular + policy-wait held parts, 3 outbox senders (`idle`, `keyless`, `backoff`/`posting`), `Updater.Run`, and an external binary installer.
 - **Left out:** `ErrorFile` (`RetryAfter = 1m`) backoff in `SpawnFrom`, Windows named-pipe/file-locking quirks (`flock_windows.go`), `serviceRunsThis == false` pre-routing service loops, `launchctl`/`systemctl` external exit-code quirks, `PolicyRefresher` HTTP refresh internals, `sweepHookState` filesystem sweeps, `selfupdate` Homebrew tap refresh / `Soaking` / `Attempt.landed` timestamp math, and `StopHeartbeat` (`exitBeatWait = 3s`) after `Run` returns.
 
@@ -168,4 +169,4 @@ Total runtime across all 9 configs and 17 vacuity breaks is ~1.8 minutes on a `l
 
 ## Keeping it in step
 
-When covered Go code changes, update the matching actions and code map in `DaemonHandoff.tla` and this README, add a vacuity break for any new guard, rerun the full suite in a `large` Boat sandbox, and advance the sync commit above only once every config and break reports `OK`. Once the open finding F3 is fixed in product code, flip its config to a regression break or verify its must-pass twin replaces it, as F1, F2 and F4 did.
+When covered Go code changes, update the matching actions and code map in `DaemonHandoff.tla` and this README, add a vacuity break for any new guard, rerun the full suite in a `large` Boat sandbox, and advance the sync commit above only once every config and break reports `OK`.

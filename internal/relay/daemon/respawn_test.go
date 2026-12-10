@@ -1,0 +1,199 @@
+package daemon
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/flock"
+)
+
+type spawned struct {
+	mu   sync.Mutex
+	args [][]string
+}
+
+func (s *spawned) all() [][]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.args)
+}
+
+func startsRecorded(t *testing.T) *spawned {
+	s := &spawned{}
+	was := start
+	start = func(_, _ string, args ...string) error {
+		s.mu.Lock()
+		s.args = append(s.args, slices.Clone(args))
+		s.mu.Unlock()
+		return nil
+	}
+	t.Cleanup(func() { start = was })
+	return s
+}
+
+func noGateRestart(t *testing.T) *int {
+	n := 0
+	was := restartRelay
+	restartRelay = func(string, string) { n++ }
+	t.Cleanup(func() { restartRelay = was })
+	return &n
+}
+
+func launch(t *testing.T, stateDir, addr string, args []string) *relayRun {
+	t.Helper()
+	c := runConfig(stateDir, 0, nil)
+	c.Addr, c.Version, c.Follow = addr, "1.3.0", slices.Contains(args, "--follow")
+	return startRun(t, c)
+}
+
+func waitsOrGivesWay(t *testing.T, r *relayRun, waiting <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-waiting:
+	case <-r.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the relay afterRelay started neither waited nor gave way")
+	}
+}
+
+func takesOver(t *testing.T, r *relayRun, dir string, restarts int) {
+	t.Helper()
+	select {
+	case <-r.up:
+	case <-r.done:
+		t.Fatalf("the relay afterRelay started gave way to the routing gate (%+v) and the gate restarted %d relays: Running = %v", r.res, restarts, Running(dir))
+	case <-time.After(5 * time.Second):
+		t.Fatal("no relay took over once the routing gate let go")
+	}
+}
+
+func TestAnUpdatedRelaysReplacementWaitsOutARoutingGateThatHeldTheLockFirst(t *testing.T) {
+	runsThis(t, false)
+	stateDir, dir, _ := setUpRelay(t)
+	addr := freeAddr(t)
+	starts := startsRecorded(t)
+	restarts := noGateRestart(t)
+	waiting := make(chan struct{}, 4)
+	wasWaiting := followWaiting
+	followWaiting = func() { waiting <- struct{}{} }
+	t.Cleanup(func() { followWaiting = wasWaiting })
+
+	var child *relayRun
+	err := WithRoutingRelayGate(stateDir, "1.3.0", func() error {
+		RespawnFrom("", stateDir, "1.3.0")
+		got := starts.all()
+		if len(got) != 1 {
+			t.Errorf("afterRelay started %d relays while the gate held the lock, want 1: %q", len(got), got)
+			return nil
+		}
+		child = launch(t, stateDir, addr, got[0])
+		waitsOrGivesWay(t, child, waiting)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if child == nil {
+		t.Fatalf("no relay runs after the gate let go: the gate restarted %d, Running = %v", *restarts, Running(dir))
+	}
+	takesOver(t, child, dir, *restarts)
+}
+
+func TestAnUpdatedRelaysReplacementWaitsOutARoutingGateThatTookTheLockBeforeItStarted(t *testing.T) {
+	runsThis(t, false)
+	stateDir, dir, _ := setUpRelay(t)
+	addr := freeAddr(t)
+	starts := startsRecorded(t)
+	restarts := noGateRestart(t)
+	waiting := make(chan struct{}, 4)
+	wasWaiting := followWaiting
+	followWaiting = func() { waiting <- struct{}{} }
+	t.Cleanup(func() { followWaiting = wasWaiting })
+
+	RespawnFrom("", stateDir, "1.3.0")
+	got := starts.all()
+	if len(got) != 1 {
+		t.Fatalf("afterRelay started %d relays with the lock free, want 1: %q", len(got), got)
+	}
+	var child *relayRun
+	err := WithRoutingRelayGate(stateDir, "1.3.0", func() error {
+		child = launch(t, stateDir, addr, got[0])
+		waitsOrGivesWay(t, child, waiting)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	takesOver(t, child, dir, *restarts)
+}
+
+func TestAnUpdatedRelaysReplacementLeavesARelayThatAlreadyTookOver(t *testing.T) {
+	for _, tc := range []struct {
+		name, running string
+		follows       bool
+	}{
+		{"the same release", "1.3.0", false},
+		{"a newer release", "1.4.0", false},
+		{"an older release", "1.2.0", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runsThis(t, false)
+			stateDir, dir, _ := setUpRelay(t)
+			starts := startsRecorded(t)
+			c := runConfig(stateDir, 0, nil)
+			c.Version = tc.running
+			r := startRun(t, c)
+			awaitRecord(t, r, dir)
+			info, _ := RunningRelay(dir)
+
+			RespawnFrom("", stateDir, "1.3.0")
+			got := starts.all()
+			var want [][]string
+			if tc.follows {
+				want = [][]string{{"--follow"}}
+			}
+			if !slices.EqualFunc(got, want, slices.Equal) {
+				t.Fatalf("afterRelay with %s running started %q", tc.running, got)
+			}
+			_, err := os.Stat(filepath.Join(dir, ReplaceFile))
+			if asked := err == nil; asked != tc.follows {
+				t.Fatalf("afterRelay with %s (pid %d) running asked it to step aside: %v", tc.running, info.PID, asked)
+			}
+		})
+	}
+}
+
+func TestAnUpdatedRelaysReplacementDefersToAWaitingServiceOrFollower(t *testing.T) {
+	for _, tc := range []struct {
+		name, held string
+		runsThis   bool
+		asks       bool
+	}{
+		{"a service of this terma waits", ServiceWaitFile, true, false},
+		{"a follower waits", FollowLockFile, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runsThis(t, tc.runsThis)
+			stateDir, dir, _ := setUpRelay(t)
+			starts := startsRecorded(t)
+			unlock, err := flock.TryLock(filepath.Join(dir, tc.held))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(unlock)
+			before := followAsked(dir)
+
+			RespawnFrom("", stateDir, "1.3.0")
+			if got := starts.all(); len(got) != 0 {
+				t.Fatalf("afterRelay started %q beside the relay waiting on %s", got, tc.held)
+			}
+			if asked := followAsked(dir) != before; asked != tc.asks {
+				t.Fatalf("afterRelay asked the waiting relay to keep waiting: %v, want %v", asked, tc.asks)
+			}
+		})
+	}
+}

@@ -6,7 +6,7 @@
 (* graceful shutdown (listener -> fresh conns -> HTTP -> open.Wait ->      *)
 (* engine / outbox senders -> workers.Wait) in terma-cli.                  *)
 (*                                                                         *)
-(* Sync commit: ad3cf835 (F1 and F4 fixed) + F2 fix                        *)
+(* Sync commit: b0533ad9 (F1, F2, F4 fixed) + F3 fix                      *)
 (*                                                                         *)
 (* Code map:                                                               *)
 (*   RelayInitCheck             internal/relay/daemon/run.go:63-86         *)
@@ -26,7 +26,8 @@
 (*   RelayUnlockAndExit         internal/relay/daemon/run.go:60-62,90      *)
 (*                              internal/cli/relay_run.go:108-127          *)
 (*   RelayAfterUpdateSpawn      internal/cli/relay_run.go:116-118          *)
-(*                              internal/relay/daemon/lifecycle.go:95-138  *)
+(*                              internal/relay/daemon/lifecycle.go:326-336 *)
+(*   RelayAfterSupersede        internal/relay/daemon/lifecycle.go:122-138 *)
 (*   HookStart / HookTryLock    internal/relay/daemon/lifecycle.go:95-110  *)
 (*   HookSupersedeRead / Act    internal/relay/daemon/lifecycle.go:122-138 *)
 (*                              internal/relay/daemon/lifecycle.go:255-270 *)
@@ -70,7 +71,6 @@ CONSTANTS
     EnableShutdownDetail,     \* TRUE to expand full graceful shutdown + senders + HTTP
     AllowCrash,               \* TRUE to allow SIGKILL crash leaving stale RunFile
     AllowSetupGone,           \* TRUE to allow setup removal (stopSetupGone)
-    FixUpdateGateHandoff,     \* FALSE = real main (Finding F3); TRUE = must-pass twin
     Break                     \* "none" or vacuity break name (see ASSUME)
 
 ASSUME MaxProcs \in Nat \ {0}
@@ -89,7 +89,6 @@ ASSUME EnableExtUpdate \in BOOLEAN
 ASSUME EnableShutdownDetail \in BOOLEAN
 ASSUME AllowCrash \in BOOLEAN
 ASSUME AllowSetupGone \in BOOLEAN
-ASSUME FixUpdateGateHandoff \in BOOLEAN
 ASSUME Break \in {
     "none",
     "noRelayLock",
@@ -102,6 +101,7 @@ ASSUME Break \in {
     "staleFollowerBlocks",
     "noServiceRestartOnReplaced",
     "noAfterRelaySpawn",
+    "afterRelaySpawnFrom",
     "noSrvCloseOnTimeout",
     "noGraceCancel",
     "noStopChanWake",
@@ -123,7 +123,7 @@ ProcPCs == {
     "unspawned", "init", "follow_wait", "service_wait",
     "locked_dirty", "starting", "running",
     "shut_ln", "shut_await_fresh", "shut_http", "shut_engine", "shut_workers",
-    "unlinked_run", "after_update", "exited"
+    "unlinked_run", "after_update", "after_supersede", "exited"
 }
 StopWhys == {
     "none", "asked", "idle", "replaced", "updated", "updated_other",
@@ -1364,20 +1364,50 @@ RelayUnlockAndExitP(p) ==
 
 RelayUnlockAndExit == \E p \in Procs : RelayUnlockAndExitP(p)
 
-\* internal/cli/relay_run.go:116-118 -> daemon.SpawnFrom(install.Terma(), stateDir, installed)
-\* On real main (FixUpdateGateHandoff = FALSE):
-\*   If WithRoutingRelayGate holds LockFile (no RunFile!), TryLock returns IsBusy,
-\*   supersede calls RunningRelay(dir) which returns (_, false), and SpawnFrom returns
-\*   WITHOUT starting a relay or follower! If gate had stoppedRelay = FALSE, telemetry dies.
-\* Under FixUpdateGateHandoff = TRUE:
-\*   afterRelay spawns with --follow (or SpawnFrom spawns --follow when LockFile is busy
-\*   without a RunFile), so the new relay waits for the gate to release LockFile!
+\* internal/cli/relay_run.go:116-118 -> daemon.RespawnFrom (lifecycle.go:326-336)
+\* Finding F3 fix: a relay that is already running (RunningRelay) is superseded as
+\* a hook would (RelayAfterSupersede). Otherwise, unless a service of this terma
+\* waits on ServiceWaitFile, afterRelay asks to follow and starts a --follow relay,
+\* which waits on daemon.lock if WithRoutingRelayGate holds it now (F3a) or takes it
+\* before the new relay starts (F3b). If FollowLockFile is busy, askToFollow
+\* extends the waiting follower's wait instead (follow.go:56-66).
+\* Break "afterRelaySpawnFrom" restores the old SpawnFrom call: a plain relay when
+\* daemon.lock is free, and nothing when the gate holds it without a RunFile.
 RelayAfterUpdateSpawnP(p) ==
     /\ procPc[p] = "after_update"
-    /\ IF FixUpdateGateHandoff /\ followLockHolder = NoLock /\ HasFreeProc THEN
-           \* Must-pass twin for Finding F3 (both F3a and F3b): afterRelay spawns with
-           \* --follow so the replacement waits cleanly if WithRoutingRelayGate holds
-           \* (or grabs before startup) daemon.lock.
+    /\ IF Break = "afterRelaySpawnFrom" THEN
+           IF lockHolder = NoLock /\ HasFreeProc THEN
+               /\ LET q == NextFreeProc IN
+                  /\ procPc' = [procPc EXCEPT ![p] = "exited", ![q] = "init"]
+                  /\ procKind' = [procKind EXCEPT ![q] = "hook"]
+                  /\ procVer' = [procVer EXCEPT ![q] = diskBinaryVer]
+                  /\ procSigterm' = [procSigterm EXCEPT ![q] = FALSE]
+                  /\ procReplacing' = [procReplacing EXCEPT ![q] = FALSE]
+                  /\ procUpgraded' = [procUpgraded EXCEPT ![q] = FALSE]
+                  /\ procUpdatedByOther' = [procUpdatedByOther EXCEPT ![q] = FALSE]
+                  /\ procHolding' = [procHolding EXCEPT ![q] = InitHolding]
+                  /\ procStopWhy' = [procStopWhy EXCEPT ![q] = "none"]
+                  /\ procExitRestart' = [procExitRestart EXCEPT ![q] = FALSE]
+                  /\ procFollowTarget' = [procFollowTarget EXCEPT ![q] = 0]
+           ELSE
+               /\ procPc' = [procPc EXCEPT ![p] = "exited"]
+               /\ UNCHANGED <<procKind, procVer, procSigterm, procReplacing, procUpgraded,
+                              procUpdatedByOther, procHolding, procStopWhy, procExitRestart, procFollowTarget>>
+       ELSE IF RunningRelayOK THEN
+           IF runFile.routing /\ runFile.ver >= diskBinaryVer THEN
+               /\ procPc' = [procPc EXCEPT ![p] = "exited"]
+               /\ UNCHANGED <<procKind, procVer, procSigterm, procReplacing, procUpgraded,
+                              procUpdatedByOther, procHolding, procStopWhy, procExitRestart, procFollowTarget>>
+           ELSE
+               /\ procPc' = [procPc EXCEPT ![p] = "after_supersede"]
+               /\ procFollowTarget' = [procFollowTarget EXCEPT ![p] = runFile.pid]
+               /\ UNCHANGED <<procKind, procVer, procSigterm, procReplacing, procUpgraded,
+                              procUpdatedByOther, procHolding, procStopWhy, procExitRestart>>
+       ELSE IF EnableService /\ ServiceWaiting THEN
+           /\ procPc' = [procPc EXCEPT ![p] = "exited"]
+           /\ UNCHANGED <<procKind, procVer, procSigterm, procReplacing, procUpgraded,
+                          procUpdatedByOther, procHolding, procStopWhy, procExitRestart, procFollowTarget>>
+       ELSE IF followLockHolder = NoLock /\ HasFreeProc THEN
            /\ LET q == NextFreeProc IN
               /\ procPc' = [procPc EXCEPT ![p] = "exited", ![q] = "init"]
               /\ procKind' = [procKind EXCEPT ![q] = "follow"]
@@ -1390,23 +1420,15 @@ RelayAfterUpdateSpawnP(p) ==
               /\ procStopWhy' = [procStopWhy EXCEPT ![q] = "none"]
               /\ procExitRestart' = [procExitRestart EXCEPT ![q] = FALSE]
               /\ procFollowTarget' = [procFollowTarget EXCEPT ![q] = 0]
-       ELSE IF ~FixUpdateGateHandoff /\ lockHolder = NoLock /\ HasFreeProc THEN
-           \* Real main: SpawnFrom unlocks LockFile and starts a non-follow hook relay.
-           /\ LET q == NextFreeProc IN
-              /\ procPc' = [procPc EXCEPT ![p] = "exited", ![q] = "init"]
-              /\ procKind' = [procKind EXCEPT ![q] = "hook"]
-              /\ procVer' = [procVer EXCEPT ![q] = diskBinaryVer]
-              /\ procSigterm' = [procSigterm EXCEPT ![q] = FALSE]
-              /\ procReplacing' = [procReplacing EXCEPT ![q] = FALSE]
-              /\ procUpgraded' = [procUpgraded EXCEPT ![q] = FALSE]
-              /\ procUpdatedByOther' = [procUpdatedByOther EXCEPT ![q] = FALSE]
-              /\ procHolding' = [procHolding EXCEPT ![q] = InitHolding]
-              /\ procStopWhy' = [procStopWhy EXCEPT ![q] = "none"]
-              /\ procExitRestart' = [procExitRestart EXCEPT ![q] = FALSE]
-              /\ procFollowTarget' = [procFollowTarget EXCEPT ![q] = 0]
+       ELSE IF followLockHolder \in Procs THEN
+           \* askToFollow: the waiting follower's wait now ends at least
+           \* replacedMaxWait + followSlack after this ask, so it no longer counts
+           \* on the exited relay it may have named as its target.
+           /\ procPc' = [procPc EXCEPT ![p] = "exited"]
+           /\ procFollowTarget' = [procFollowTarget EXCEPT ![followLockHolder] = 0]
+           /\ UNCHANGED <<procKind, procVer, procSigterm, procReplacing, procUpgraded,
+                          procUpdatedByOther, procHolding, procStopWhy, procExitRestart>>
        ELSE
-           \* Real main: LockFile busy (e.g. gate holds it with no RunFile, or another relay runs).
-           \* supersede() sees !RunningRelay (or same/newer relay) and returns without spawning!
            /\ procPc' = [procPc EXCEPT ![p] = "exited"]
            /\ UNCHANGED <<procKind, procVer, procSigterm, procReplacing, procUpgraded,
                           procUpdatedByOther, procHolding, procStopWhy, procExitRestart, procFollowTarget>>
@@ -1425,6 +1447,55 @@ RelayAfterUpdateSpawnP(p) ==
        >>
 
 RelayAfterUpdateSpawn == \E p \in Procs : RelayAfterUpdateSpawnP(p)
+
+\* internal/relay/daemon/lifecycle.go:328-330 -> supersede (lifecycle.go:122-138), as
+\* HookSupersedeAct does for the relay RelayAfterUpdateSpawn read (kept in
+\* procFollowTarget[p] of the exited relay; a RunInfo's Service matches its kind).
+RelayAfterSupersedeP(p) ==
+    /\ procPc[p] = "after_supersede"
+    /\ LET obs == procFollowTarget[p]
+           needFollow ==
+               /\ procKind[obs] # "service"
+               /\ (~EnableService \/ ~ServiceWaiting)
+       IN
+       /\ replaceFile' = obs
+       /\ IF needFollow /\ followLockHolder = NoLock /\ HasFreeProc THEN
+              /\ LET q == NextFreeProc IN
+                 /\ procPc' = [procPc EXCEPT ![p] = "exited", ![q] = "init"]
+                 /\ procKind' = [procKind EXCEPT ![q] = "follow"]
+                 /\ procVer' = [procVer EXCEPT ![q] = diskBinaryVer]
+                 /\ procSigterm' = [procSigterm EXCEPT ![q] = FALSE]
+                 /\ procReplacing' = [procReplacing EXCEPT ![q] = FALSE]
+                 /\ procUpgraded' = [procUpgraded EXCEPT ![q] = FALSE]
+                 /\ procUpdatedByOther' = [procUpdatedByOther EXCEPT ![q] = FALSE]
+                 /\ procHolding' = [procHolding EXCEPT ![q] = InitHolding]
+                 /\ procStopWhy' = [procStopWhy EXCEPT ![q] = "none"]
+                 /\ procExitRestart' = [procExitRestart EXCEPT ![q] = FALSE]
+                 /\ procFollowTarget' = [procFollowTarget EXCEPT ![q] = obs]
+          ELSE IF needFollow /\ followLockHolder \in Procs /\ obs = lockHolder THEN
+              /\ procPc' = [procPc EXCEPT ![p] = "exited"]
+              /\ procFollowTarget' = [procFollowTarget EXCEPT ![followLockHolder] = obs]
+              /\ UNCHANGED <<procKind, procVer, procSigterm, procReplacing, procUpgraded,
+                             procUpdatedByOther, procHolding, procStopWhy, procExitRestart>>
+          ELSE
+              /\ procPc' = [procPc EXCEPT ![p] = "exited"]
+              /\ UNCHANGED <<procKind, procVer, procSigterm, procReplacing, procUpgraded,
+                             procUpdatedByOther, procHolding, procStopWhy, procExitRestart, procFollowTarget>>
+    /\ UNCHANGED <<
+        setupPresent, lockHolder, followLockHolder, serviceWaitHolder,
+        runFile, stopFile, diskBinaryVer, updateLockHolder, updateCache,
+        svcState, svcChild,
+        gatePc, gateRound, gateStoppedRelay, gateTargetPid, gateSignaled,
+        stopPc, stopTargetPid, hookPc, hookObsPid, hookObsSvc,
+        lnOpen, servedDone, connState, remExports, srvShuttingDown, srvClosed,
+        heldRegular, heldPolicyWait, quietReached, updatePaused, refusing,
+        engineCtxCanceled, stoppingClosed, graceExpired, sendCtxCanceled, engineDone,
+        senderPc, updaterPc, updaterPass, updaterLastVer, updatedChan, relayBinaryVer, extUpdatePc, crashUsed,
+        handoffPending, wrongPidSignaled, postEngineExport,
+        droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
+       >>
+
+RelayAfterSupersede == \E p \in Procs : RelayAfterSupersedeP(p)
 
 \* ===========================================================================
 \* 4. HTTP CONNECTIONS, HELD PARTS & QUIESCE TIMERS (Detail Mode)
@@ -2587,6 +2658,7 @@ Next ==
     \/ ShutWorkersDone
     \/ RelayUnlockAndExit
     \/ RelayAfterUpdateSpawn
+    \/ RelayAfterSupersede
     \/ HttpFreshEnterHandler
     \/ HttpAcceptNew
     \/ HttpFinishExport
@@ -2656,6 +2728,7 @@ Fairness ==
         /\ WF_vars(ShutWorkersDoneP(p))
         /\ WF_vars(RelayUnlockAndExitP(p))
         /\ WF_vars(RelayAfterUpdateSpawnP(p))
+        /\ WF_vars(RelayAfterSupersedeP(p))
     /\ WF_vars(EngineShutdownStart)
     /\ \A s \in Senders :
         /\ WF_vars(SenderWakeOnStopS(s))

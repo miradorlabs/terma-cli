@@ -271,7 +271,7 @@ var follow = func(dir, exe string) {
 
 var serviceRunsThis = func(stateDir string) bool { return CheckService(stateDir).Current }
 
-func start(dir, exe string, args ...string) error {
+var start = func(dir, exe string, args ...string) error {
 	var err error
 	if exe == "" {
 		exe, err = os.Executable()
@@ -320,5 +320,17 @@ func AwaitRelay(dir string, wait time.Duration) bool {
 		if time.Now().After(deadline) {
 			return false
 		}
+	}
+}
+
+func RespawnFrom(exe, stateDir, version string) {
+	dir := claim.Dir(stateDir)
+	if _, ok := RunningRelay(dir); ok {
+		supersede(exe, stateDir, version)
+		return
+	}
+	if !serviceRunsThis(stateDir) || !serviceWaiting(dir) {
+		askToFollow(dir)
+		follow(dir, exe)
 	}
 }
