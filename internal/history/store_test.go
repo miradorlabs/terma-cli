@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -356,5 +357,41 @@ func BenchmarkDoneBoundary(b *testing.B) {
 		if _, ok := DoneBoundary(stateDir, "acc1", "default", "enr-a", "claude", fmt.Sprintf("s-%05d", 1+i%29999)); !ok {
 			b.Fatal("missing boundary")
 		}
+	}
+}
+
+func BenchmarkStoreCommits(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		run  func(s *Store, i int) error
+	}{
+		{"durable_done", func(s *Store, i int) error {
+			return s.PutDone("enr-a", "p-a", SessionRecord{SourceSystem: "claude", SessionID: fmt.Sprintf("d-%d", i), UpdatedAt: storeNow})
+		}},
+		{"checkpoint", func(s *Store, i int) error {
+			return s.UpdateCheckpoint("enr-a", SessionKey("claude", "ip"), i+1, "hash")
+		}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			s, err := OpenStoreForUpload(b.TempDir(), "acc1", "default")
+			if err != nil {
+				b.Fatal(err)
+			}
+			defer s.Close()
+			if err := s.PutInProgress("enr-a", "p-a", SessionRecord{SourceSystem: "claude", SessionID: "ip", UpdatedAt: storeNow}, true); err != nil {
+				b.Fatal(err)
+			}
+			var lat []time.Duration
+			for i := 0; b.Loop(); i++ {
+				start := time.Now()
+				if err := tc.run(s, i); err != nil {
+					b.Fatal(err)
+				}
+				lat = append(lat, time.Since(start))
+			}
+			slices.Sort(lat)
+			b.ReportMetric(float64(lat[len(lat)/2].Microseconds()), "p50-us")
+			b.ReportMetric(float64(lat[len(lat)*99/100].Microseconds()), "p99-us")
+		})
 	}
 }
