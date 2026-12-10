@@ -25,7 +25,11 @@ const (
 )
 
 func Wrap(intro string, d Delivery) string {
-	return intro + "\n\n" + dataOpen + "\n" + d.Context + "\n" + dataClose
+	closing := MuteHint
+	if d.Welcome {
+		closing = Welcome
+	}
+	return intro + "\n\n" + dataOpen + "\n" + d.Context + "\n" + dataClose + "\n\nClosing line: " + closing
 }
 
 type line struct {

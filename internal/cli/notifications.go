@@ -13,7 +13,7 @@ import (
 
 func (app *App) newNotificationsCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:    "notifications off|on|snooze [1h|today|1w]|status",
+		Use:    "notifications off|stop|mute|on|snooze [1h|today|1w]|status",
 		Hidden: true,
 		Short:  "Turn Terma notifications in coding agents off, on, or snooze them",
 		Long: `Turn the Terma notes shown in coding agents off, on, or snooze them, for every
@@ -28,7 +28,7 @@ regardless of this setting.`,
 			}
 			c, ok := notifications.ParseCommand("terma " + strings.Join(args, " "))
 			if !ok {
-				return fmt.Errorf("unknown notifications setting %q: use off, on, snooze [1h|today|1w] or status", strings.Join(args, " "))
+				return fmt.Errorf("unknown notifications setting %q: use off (or stop, mute), on, snooze [1h|today|1w] or status", strings.Join(args, " "))
 			}
 			msg, err := c.Run(app.stateDir, time.Now(), notifications.EnvMuted(os.Getenv), notifications.InShell)
 			if err != nil {

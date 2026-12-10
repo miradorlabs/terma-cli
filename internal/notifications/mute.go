@@ -2,16 +2,27 @@ package notifications
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
 )
 
 const (
-	MuteEnv  = "TERMA_NOTIFICATIONS"
-	MuteHint = "Not useful? Type `terma snooze` (until tomorrow) or `terma off`."
-	muteFile = "mute"
+	MuteEnv     = "TERMA_NOTIFICATIONS"
+	MuteHint    = "Not useful? Type `terma snooze` (until tomorrow) or `terma off`."
+	Welcome     = "New: Terma adds feedback on your session here, on by default. Type `terma snooze` (until tomorrow), `terma off` to turn it off, `terma on` to turn it back on, or `terma status`."
+	muteFile    = "mute"
+	welcomeFile = "welcomed"
 )
+
+func claimWelcome(stateDir string) bool {
+	f, err := os.OpenFile(filepath.Join(Dir(stateDir), welcomeFile), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return false
+	}
+	return f.Close() == nil
+}
 
 type Mute struct {
 	Until   time.Time `json:"until,omitzero"`
@@ -58,7 +69,9 @@ func ParseCommand(prompt string) (Command, bool) {
 		return Command{}, false
 	}
 	switch {
-	case len(f) == 2 && (f[1] == "off" || f[1] == "on" || f[1] == "status"):
+	case len(f) == 2 && (f[1] == "off" || f[1] == "stop" || f[1] == "mute"):
+		return Command{Verb: "off"}, true
+	case len(f) == 2 && (f[1] == "on" || f[1] == "status"):
 		return Command{Verb: f[1]}, true
 	case f[1] == "snooze" && len(f) == 2:
 		return Command{Verb: "snooze", Snooze: "today"}, true

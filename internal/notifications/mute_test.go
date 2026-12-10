@@ -12,6 +12,9 @@ func TestParseCommandMatchesOnlyTheWholePrompt(t *testing.T) {
 		"terma off":            {Verb: "off"},
 		"  Terma ON \n":        {Verb: "on"},
 		"terma status":         {Verb: "status"},
+		"terma stop":           {Verb: "off"},
+		"Terma Mute":           {Verb: "off"},
+		"terma mute 1h":        {},
 		"terma snooze":         {Verb: "snooze", Snooze: "today"},
 		"TERMA  SNOOZE 1h":     {Verb: "snooze", Snooze: "1h"},
 		"terma snooze today":   {Verb: "snooze", Snooze: "today"},
@@ -175,5 +178,43 @@ func TestAnIdleSessionGetsNothingFromAnEarlierMute(t *testing.T) {
 	run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(3*time.Hour))
 	if d, ok := Take(dir, s, acct, at.Add(5*time.Hour)); ok {
 		t.Errorf("showed a run from before the last mute ended: %+v", d)
+	}
+}
+
+func TestTheFirstSectionOnAMachineGetsTheWelcomeOnce(t *testing.T) {
+	dir := t.TempDir()
+	a, b := Session{Harness: "agent", ID: "sess-a"}, Session{Harness: "other", ID: "sess-b"}
+	for _, s := range []Session{a, b} {
+		if _, ok := Take(dir, s, acct, at); ok {
+			t.Fatal("a fresh session showed notifications")
+		}
+	}
+	if d, ok := Take(dir, a, acct, at); ok || d.Welcome {
+		t.Fatalf("an empty inbox took the welcome: %+v", d)
+	}
+	if _, err := (Command{Verb: "off"}).Run(dir, at, false, InAgent); err != nil {
+		t.Fatal(err)
+	}
+	if err := Deliver(dir, a, acct, []Notification{score("muted", 60, nil, -time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := Take(dir, a, acct, at.Add(2*time.Minute)); ok || d.Welcome {
+		t.Fatalf("a muted take took the welcome: %+v", d)
+	}
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(3*time.Minute), false, InAgent); err != nil {
+		t.Fatal(err)
+	}
+	for i, s := range []Session{a, b} {
+		if err := Deliver(dir, s, acct, []Notification{score(fmt.Sprint("run-", i), 70, nil, -time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+		d, ok := Take(dir, s, acct, at.Add(2*time.Hour))
+		if !ok || d.Welcome != (i == 0) {
+			t.Errorf("section %d: taken %v, welcome %v; want the welcome on the first only", i, ok, d.Welcome)
+		}
+		wrapped := Wrap("intro", d)
+		if want := map[bool]string{true: Welcome, false: MuteHint}[i == 0]; !strings.HasSuffix(wrapped, "\n\nClosing line: "+want) {
+			t.Errorf("section %d closes with %q", i, wrapped[strings.LastIndex(wrapped, "\n"):])
+		}
 	}
 }
