@@ -115,12 +115,7 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 		names = append(names, n)
 	}
 	slices.Sort(names)
-	discoveryEnv := map[string]string{}
-	for _, k := range agents.HistoryEnvKeys(app.agents.All()) {
-		if v := os.Getenv(k); v != "" {
-			discoveryEnv[k] = v
-		}
-	}
+	discoveryEnv := captureDiscoveryEnv(agents.HistoryEnvKeys(app.agents.All()))
 	job, err := backfillmeta.UpdateJob(app.stateDir, lane, cfg.ProfileName, func(j *backfillmeta.Job, _ bool) error {
 		*j = backfillmeta.Job{
 			Environment:      cfg.Environment,

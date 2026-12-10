@@ -227,6 +227,33 @@ func TestBackfillNeverSpawnsAJobItsProfileNoLongerMatches(t *testing.T) {
 	}
 }
 
+func TestBackfillBacksOffAFailingPreSpawnCheckUntilNudged(t *testing.T) {
+	stateDir := t.TempDir()
+	marker := filepath.Join(t.TempDir(), "ran")
+	exe := childScript(t, `touch `+marker)
+	queueJob(t, stateDir)
+	var checks atomic.Int32
+	var locked atomic.Bool
+	locked.Store(true)
+	b, _ := newTestBackfill(t, stateDir, exe, func(c *BackfillConfig) {
+		c.Check = func(backfillmeta.Job) error {
+			checks.Add(1)
+			if locked.Load() {
+				return errors.New("keychain locked")
+			}
+			return nil
+		}
+	})
+	waitFor(t, "paused_auth", func() bool { h := holdOf(b); return h != nil && h.state == backfillmeta.StatePausedAuth })
+	time.Sleep(200 * time.Millisecond)
+	if n := checks.Load(); n != 1 {
+		t.Fatalf("pre-spawn check ran %d times within 200ms of 20ms polls, want 1 (held for a minute)", n)
+	}
+	locked.Store(false)
+	b.Nudge()
+	waitFor(t, "the nudged worker after the check passes", func() bool { _, err := os.Stat(marker); return err == nil })
+}
+
 func TestBackfillWaitsWhileAForegroundUploadHoldsTheProfile(t *testing.T) {
 	stateDir := t.TempDir()
 	marker := filepath.Join(t.TempDir(), "ran")

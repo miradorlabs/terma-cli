@@ -49,6 +49,13 @@ func expectedUserFlag(cmd *cobra.Command, value string) (string, error) {
 	return "", errors.New("--expect-user needs the signed-in user's id, without spaces")
 }
 
+func supervisedExpectUser(value string) (string, error) {
+	if strings.ContainsFunc(value, unicode.IsSpace) {
+		return "", errors.New("the queued background upload has an invalid expected user id")
+	}
+	return value, nil
+}
+
 func checkExpectedUser(lane, authURL, env, expect string) error {
 	if expect == "" || lane == "" || lane == sendas.AccountUnreadable {
 		return nil

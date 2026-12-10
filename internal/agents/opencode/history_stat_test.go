@@ -157,3 +157,35 @@ func TestDiscoveryCarriesTheStatTokenAsCacheToken(t *testing.T) {
 		}
 	}
 }
+
+const ddlV2NoSeq = `
+CREATE TABLE session_v2 (id text PRIMARY KEY, project_id text NOT NULL, workspace_id text, parent_id text, fork_session_id text, fork_boundary text, slug text NOT NULL, directory text NOT NULL, path text, title text, version text NOT NULL, cost real DEFAULT 0 NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL, time_idle integer, time_compacting integer, time_archived integer);
+CREATE TABLE session_message (id text PRIMARY KEY, session_id text NOT NULL, type text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL, data text NOT NULL);`
+
+func TestBulkSessionStatsWithoutAMessageSeqColumn(t *testing.T) {
+	for name, ddl := range map[string][]string{
+		"empty":    {ddlV2NoSeq},
+		"v2":       {ddlV2NoSeq},
+		"v1+v2":    {ddlV1, ddlV2NoSeq},
+		"v1 empty": {ddlV1, ddlV2NoSeq},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "opencode.db")
+			f := newFixture(t, path, ddl...)
+			if name == "v2" || name == "v1+v2" {
+				f.v2Session("ses_a", "", "/repo/a", "a", t0, nil)
+				f.exec(`INSERT INTO session_message VALUES ('msg_a', 'ses_a', 'user', ?, ?, ?)`, t0+1, t0+2, js(userMsg(t0+1)))
+				f.exec(`INSERT INTO session_message VALUES ('msg_mv', 'ses_a', 'location-switched', ?, ?, ?)`, t0+3, t0+4, js(obj{"location": obj{"directory": "/repo/b"}}))
+			}
+			if name == "v1+v2" {
+				f.v1Session("ses_old", "", "/repo/a", "old", t0)
+				f.v1Msg("ses_old", "msg_o1", t0+1, userMsg(t0+1))
+			}
+			f.close()
+			stats := bulkVsSingle(t, path)
+			if name == "v1+v2" && (stats["ses_old"].token == "" || stats["ses_a"].token == "") {
+				t.Errorf("stats = %+v, want both sessions read", stats)
+			}
+		})
+	}
+}

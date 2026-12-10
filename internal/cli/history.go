@@ -129,6 +129,9 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		return err
 	}
 	expectUser, err := expectedUserFlag(cmd, args.expectUser)
+	if args.sup != nil {
+		expectUser, err = supervisedExpectUser(args.expectUser)
+	}
 	if err != nil {
 		return err
 	}

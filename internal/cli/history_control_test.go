@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 func noBackfillRelay(t *testing.T) {
@@ -181,7 +184,11 @@ func TestDecideSupervisedOutcome(t *testing.T) {
 		{name: "third unchanged pass converges", sum: unreadable, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: fp, DeferredPasses: 2}, found: true, wantState: backfillmeta.StateCompleteWithIssues, wantIdle: true, passes: 3},
 		{name: "new generation resets", sum: unreadable, prev: backfillmeta.Status{Generation: 0, DeferredFingerprint: fp, DeferredPasses: 2}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 1},
 		{name: "changed fingerprint resets", sum: unreadable, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: "other", DeferredPasses: 2}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 1},
-		{name: "sign-in lost pauses", err: &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: errors.New("signed out")}, wantExit: ExitIncomplete, wantState: backfillmeta.StatePausedAuth},
+		{name: "sign-in lost pauses", err: &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: errors.New("signed out")}, wantExit: ExitSignedOut, wantState: backfillmeta.StatePausedAuth},
+		{name: "mid-run sign-in lost pauses", err: &history.SignInLostError{Err: errors.New("signed out")}, wantExit: ExitSignedOut, wantState: backfillmeta.StatePausedAuth},
+		{name: "mid-run sign-in retired pauses", err: &history.SignInRetiredError{}, wantExit: ExitSignedOut, wantState: backfillmeta.StatePausedAuth},
+		{name: "account changed pauses", err: &history.AccountChangedError{Err: errors.New("x")}, wantExit: ExitAccountMismatch, wantState: backfillmeta.StatePausedAuth},
+		{name: "other error backs off", err: errors.New("disk full"), wantExit: ExitIncomplete, wantState: backfillmeta.StateRetryBackoff},
 		{name: "yield", err: history.ErrYielded, wantExit: ExitYielded, wantState: backfillmeta.StateYielded},
 	}
 	for _, c := range cases {
@@ -345,5 +352,83 @@ func TestSupervisedResultMapsExitCodes(t *testing.T) {
 				t.Fatalf("exit = %d, want %d", got, c.want)
 			}
 		})
+	}
+}
+
+func TestSupervisedEarlyFailuresUseSupervisedExitCodes(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background"); err != nil {
+		t.Fatal(err)
+	}
+	run := func(gen uint64) int {
+		t.Helper()
+		_, _, err := termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", strconv.FormatUint(gen, 10))
+		if err == nil {
+			return 0
+		}
+		code, ok := exitCodeOf(err)
+		if !ok {
+			t.Fatalf("supervised run returned %v without an exit code", err)
+		}
+		return code
+	}
+	job, err := backfillmeta.UpdateJob(fx.stateDir, fx.account, config.DefaultProfile, func(j *backfillmeta.Job, _ bool) error {
+		j.ExpectUser = "someone-else"
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := run(job.Generation); got != ExitAccountMismatch {
+		t.Errorf("queued expect-user for another person: exit %d, want %d", got, ExitAccountMismatch)
+	}
+	job, err = backfillmeta.UpdateJob(fx.stateDir, fx.account, config.DefaultProfile, func(j *backfillmeta.Job, _ bool) error {
+		j.ExpectUser = ""
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := routing.StatePath(fx.stateDir, config.DefaultProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path, path+".gone"); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(job.Generation); got != ExitNotSetUp {
+		t.Errorf("missing routing state: exit %d, want %d", got, ExitNotSetUp)
+	}
+	if fx.receivedBy("project-a")+fx.receivedBy("project-b") != 0 {
+		t.Error("a worker that failed its preflight sent sessions")
+	}
+}
+
+func TestDiscoveryEnvReproducesTheCallersEnvironment(t *testing.T) {
+	t.Setenv("TERMA_TEST_ROOT_SET", "rel/dir")
+	t.Setenv("TERMA_TEST_ROOT_UNSET", "")
+	env := captureDiscoveryEnv([]string{"TERMA_TEST_ROOT_SET", "TERMA_TEST_ROOT_UNSET"})
+	if v := env["TERMA_TEST_ROOT_SET"]; !filepath.IsAbs(v) || !strings.HasSuffix(v, filepath.Join("rel", "dir")) {
+		t.Errorf("captured relative root = %q, want an absolute path", v)
+	}
+	if v, ok := env["TERMA_TEST_ROOT_UNSET"]; !ok || v != "" {
+		t.Errorf("unset key captured as %q (present %v), want recorded as unset", v, ok)
+	}
+	t.Setenv("TERMA_TEST_ROOT_UNSET", "/relay/own/root")
+	t.Setenv("TERMA_TEST_ROOT_OLDJOB", "/relay/other")
+	t.Setenv("TERMA_TEST_ROOT_NOTALLOWED", "/keep")
+	applyDiscoveryEnv(map[string]string{"TERMA_TEST_ROOT_SET": "/abs/root", "TERMA_TEST_ROOT_UNSET": "", "TERMA_TEST_ROOT_NOTALLOWED": "/changed"},
+		[]string{"TERMA_TEST_ROOT_SET", "TERMA_TEST_ROOT_UNSET", "TERMA_TEST_ROOT_OLDJOB"})
+	if v := os.Getenv("TERMA_TEST_ROOT_SET"); v != "/abs/root" {
+		t.Errorf("set key = %q", v)
+	}
+	for _, k := range []string{"TERMA_TEST_ROOT_UNSET", "TERMA_TEST_ROOT_OLDJOB"} {
+		if v, ok := os.LookupEnv(k); ok {
+			t.Errorf("%s = %q inherited from the relay, want unset", k, v)
+		}
+	}
+	if v := os.Getenv("TERMA_TEST_ROOT_NOTALLOWED"); v != "/keep" {
+		t.Errorf("a key outside the reported list changed to %q", v)
 	}
 }
