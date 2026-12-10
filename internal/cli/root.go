@@ -243,7 +243,7 @@ type App struct {
 
 func New(agentsFor func(configDir string) *agents.Registry, version string) *App {
 	app := &App{agentsFor: agentsFor, version: version, binDirs: doctor.WellKnownBinDirs, hookExecutable: procinfo.AbsExecutable,
-		managedRoot: "/", runUpdateStep: runUpdateStep, nateRemoveBinary: removeNateBinary, spawnRelay: daemon.SpawnFrom,
+		managedRoot: "/", runUpdateStep: runUpdateStep, nateRemoveBinary: removeNateBinary, spawnRelay: daemon.RespawnFrom,
 		backgroundStep: runBackgroundStep,
 		canAsk:         canPrompt, runForm: prompt.Run, pickOne: pick,
 		newSpinner: func(w io.Writer) progressSpinner { return spinner.New(w) }, keychainHintDelay: 2 * time.Second}

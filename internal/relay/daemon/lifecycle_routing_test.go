@@ -268,7 +268,7 @@ func TestEnsureRoutingRelayStillStopsAPreRoutingRelayThatOutlivesTheWait(t *test
 	origWait, origFollow, origOurs := GateStopWait, follow, serviceRunsThis
 	GateStopWait = 0
 	follow = func(string, string) {}
-	serviceRunsThis = func(string) bool { return false }
+	serviceRunsThis = func(string, string) bool { return false }
 	t.Cleanup(func() { GateStopWait, follow, serviceRunsThis = origWait, origFollow, origOurs })
 
 	stateDir := t.TempDir()

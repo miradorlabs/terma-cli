@@ -160,25 +160,29 @@ type ServiceState struct {
 	Installed, Current bool
 }
 
-func CheckService(stateDir string) ServiceState {
+func CheckService(stateDir string) ServiceState { return checkServiceOf(stateDir, "") }
+
+func checkServiceOf(stateDir, exe string) ServiceState {
 	dir, err := Dir(stateDir)
 	if err != nil {
 		return ServiceState{}
 	}
-	return checkService(stateDir, relayEnv(dir))
+	return checkService(stateDir, relayEnv(dir), exe)
 }
 
 func CheckServiceHere(stateDir string) ServiceState {
-	return checkService(stateDir, callerEnv())
+	return checkService(stateDir, callerEnv(), "")
 }
 
-func checkService(stateDir string, env map[string]string) ServiceState {
+func checkService(stateDir string, env map[string]string, exe string) ServiceState {
 	m, err := serviceWith(stateDir, env)
 	if err != nil {
 		return ServiceState{}
 	}
-	if m.Exe, err = procinfo.AbsExecutable(); err != nil {
-		return ServiceState{}
+	if m.Exe = exe; exe == "" {
+		if m.Exe, err = procinfo.AbsExecutable(); err != nil {
+			return ServiceState{}
+		}
 	}
 	path, installed := m.Installed()
 	return ServiceState{Path: path, Installed: installed, Current: installed && m.Current()}
@@ -190,7 +194,7 @@ func RefreshService(ctx context.Context, stateDir string) (string, bool, error) 
 		return "", false, err
 	}
 	env := relayEnv(dir)
-	state := checkService(stateDir, env)
+	state := checkService(stateDir, env, "")
 	if !state.Installed || state.Current {
 		return state.Path, false, nil
 	}
