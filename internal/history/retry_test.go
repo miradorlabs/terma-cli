@@ -32,7 +32,7 @@ func numberedSessions(repo string, n int, now time.Time) *stubHistorySource {
 	src := &stubHistorySource{source: "claude", segments: map[string][]agents.HistorySegment{}}
 	for i := 1; i <= n; i++ {
 		id := fmt.Sprintf("s-%02d", i)
-		at := now.Add(-48*time.Hour + time.Duration(i)*time.Minute)
+		at := now.Add(-48*time.Hour - time.Duration(i)*time.Minute)
 		src.files = append(src.files, agents.HistoryFile{SourceSystem: "claude", SessionID: id, ModTime: at})
 		src.segments[id] = []agents.HistorySegment{makeNativeSegment("claude", id, repo, "PROMPT_"+id, at)}
 	}

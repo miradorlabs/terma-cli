@@ -275,25 +275,7 @@ func changedWithin(now, mod time.Time, window time.Duration) bool {
 }
 
 func stopRouteWithIssue(b *routeBucket, remaining int, skipReason, reason, phase string, report func(ProgressEvent), sum *Summary) bool {
-	sum.addSkippedSession(skipReason, remaining)
-	sum.ProjectIssues = append(sum.ProjectIssues, ProjectIssue{
-		EnrollmentID: b.project.EnrollmentID,
-		ProjectID:    b.project.ProjectID,
-		ProjectLabel: b.label,
-		Skipped:      remaining,
-		Reason:       reason,
-	})
-	report(ProgressEvent{
-		Kind:         ProgressRouteBlocked,
-		RouteLabel:   b.label,
-		EnrollmentID: b.project.EnrollmentID,
-		ProjectID:    b.project.ProjectID,
-		Reason:       reason,
-		SkipReason:   skipReason,
-		Phase:        phase,
-		Skipped:      remaining,
-	})
-	return true
+	return stopRouteRetryable(b, remaining, skipReason, reason, phase, retryableStop(skipReason), report, sum)
 }
 
 func markSessionFailed(

@@ -136,7 +136,7 @@ func planRoute(
 		w.resume = nil
 		return w, nil
 	}
-	upload, held, heldSet, orgBlockedRoute, err := filterHeldCandidates(ctx, opts, freshState, b, &w.st, candidateQueue, w.resume, nowFn, report, orgBlocked, sum)
+	upload, held, heldSet, orgBlockedRoute, _, err := filterHeldCandidates(ctx, opts, freshState, b, &w.st, candidateQueue, w.resume, false, nowFn, report, orgBlocked, sum)
 	if err != nil {
 		return nil, err
 	}
@@ -149,69 +149,6 @@ func planRoute(
 	}
 	w.upload = upload
 	return w, nil
-}
-
-func runRouteLegacy(
-	ctx context.Context,
-	opts Options,
-	existingStates map[string]RouteState,
-	b *routeBucket,
-	activeWindow time.Duration,
-	maxReqBytes int,
-	userIDFor func(routing.Project, string) string,
-	nowFn func() time.Time,
-	report func(ProgressEvent),
-	orgBlocked map[string]string,
-	sum *Summary,
-) error {
-	w, candidateQueue, err := prepareRouteWork(opts, existingStates, b, sum)
-	if err != nil {
-		return err
-	}
-	sum.Failed = append(sum.Failed, w.prevFailed...)
-	if opts.DryRun || len(w.resume)+len(candidateQueue) == 0 {
-		return nil
-	}
-	if reason, blocked := orgBlocked[b.project.OrganizationID]; blocked {
-		totalSkip := len(w.resume) + len(candidateQueue)
-		sum.addSkippedSession(SkipOrgAccessLost, totalSkip)
-		sum.ProjectIssues = append(sum.ProjectIssues, ProjectIssue{
-			EnrollmentID: b.project.EnrollmentID, ProjectID: b.project.ProjectID, ProjectLabel: b.label,
-			Skipped: totalSkip, Reason: reason,
-		})
-		return nil
-	}
-
-	pacer := opts.Transport.NewRoutePacer()
-	endpoint := ""
-	if opts.EndpointFor != nil {
-		endpoint = opts.EndpointFor(b.project.ProjectID)
-	}
-	serverKey, keyOK := resolveRouteServerKey(opts, b, len(w.resume)+len(candidateQueue), BlockPhaseUpload, report, sum)
-	if !keyOK {
-		return nil
-	}
-	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, serverKey, activeWindow, maxReqBytes, len(candidateQueue), userIDFor, nowFn, report, orgBlocked, sum, HeldSet{})
-	if err != nil || stopped {
-		return err
-	}
-	if len(candidateQueue) == 0 {
-		return nil
-	}
-	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, nowFn())
-	if fatalErr != nil {
-		return fatalErr
-	}
-	if !routeOK {
-		stopRouteWithIssue(b, len(candidateQueue), checkSkip, checkReason, BlockPhaseUpload, report, sum)
-		return nil
-	}
-	uploadQueue, _, heldSet, _, err := filterHeldCandidates(ctx, opts, freshState, b, &w.st, candidateQueue, nil, nowFn, report, orgBlocked, sum)
-	if err != nil {
-		return err
-	}
-	_, err = uploadSessionQueue(ctx, opts, &w.st, b, uploadQueue, pacer, endpoint, serverKey, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, sum, heldSet)
-	return err
 }
 
 func applyOrgBlocksToPlanned(works []*routeWork, orgBlocked map[string]string, report func(ProgressEvent), sum *Summary) {

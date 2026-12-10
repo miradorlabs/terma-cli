@@ -110,7 +110,9 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := gate.wait(ctx, sleep); err != nil {
+		if err := gate.wait(ctx, func(ctx context.Context, d time.Duration) error {
+			return c.Keepalive.sleep(ctx, d, RetryPhaseHoldings, 0, sleep)
+		}); err != nil {
 			return err
 		}
 		var err error

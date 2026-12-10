@@ -554,14 +554,14 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 	src := &stubHistorySource{
 		source: "claude",
 		files: []agents.HistoryFile{
-			{SourceSystem: "claude", SessionID: "s-interrupted", ModTime: now.Add(-6 * time.Hour)},
+			{SourceSystem: "claude", SessionID: "s-interrupted", ModTime: now.Add(-4 * time.Hour)},
 			{SourceSystem: "claude", SessionID: "s-bad", ModTime: now.Add(-5 * time.Hour)},
-			{SourceSystem: "claude", SessionID: "s-good", ModTime: now.Add(-4 * time.Hour)},
+			{SourceSystem: "claude", SessionID: "s-good", ModTime: now.Add(-6 * time.Hour)},
 		},
 		segments: map[string][]agents.HistorySegment{
 			"s-interrupted": {makeTwoChunkSeg("s-interrupted")},
 			"s-bad":         {makeNativeSegment("claude", "s-bad", repoA, "bad record", now.Add(-5*time.Hour))},
-			"s-good":        {makeNativeSegment("claude", "s-good", repoA, "good record", now.Add(-4*time.Hour))},
+			"s-good":        {makeNativeSegment("claude", "s-good", repoA, "good record", now.Add(-6*time.Hour))},
 		},
 	}
 
