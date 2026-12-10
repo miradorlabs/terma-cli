@@ -146,7 +146,7 @@ func (s *soakServer) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"holdings": out, "project_id": r.Header.Get(sendas.ProjectHeader)})
+		_ = json.NewEncoder(w).Encode(map[string]any{"holdings": out, "project_id": soakProject(r)})
 	case r.Method == http.MethodGet && r.URL.Path == aiSessionsPath:
 		s.mu.Lock()
 		s.gets++
@@ -161,7 +161,7 @@ func (s *soakServer) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"project_id": r.Header.Get(sendas.ProjectHeader),
+			"project_id": soakProject(r),
 			"sessions":   append([]map[string]any{}, sessions...),
 			"pagination": map[string]any{"page": 1, "per_page": 200, "total": len(sessions), "total_pages": 1},
 		})
@@ -218,4 +218,11 @@ func (s *soakServer) wireSoFar() int64 {
 		n += int64(r.wire)
 	}
 	return n
+}
+
+func soakProject(r *http.Request) string {
+	if p := r.Header.Get(sendas.ProjectHeader); p != "" {
+		return p
+	}
+	return strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer sk-")
 }

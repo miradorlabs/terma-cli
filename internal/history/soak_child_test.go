@@ -142,7 +142,7 @@ func runSoakChild(cfg soakCfg) soakMetrics {
 	tr.OfflineWait = cfg.OfflineWait
 	holdings := &APIHoldingsChecker{
 		ClientFor: func(projectID string) (*api.Client, error) {
-			return api.New(&config.Config{APIURL: cfg.URL, AuthURL: cfg.URL, APIKey: "sk"}, api.Options{Version: "soak", ProjectID: projectID})
+			return api.New(&config.Config{APIURL: cfg.URL, AuthURL: cfg.URL, APIKey: "sk-" + projectID}, api.Options{Version: "soak", ProjectID: projectID})
 		},
 		OfflineWait: cfg.OfflineWait,
 	}
