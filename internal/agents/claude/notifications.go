@@ -41,6 +41,6 @@ func harnessTurn(prompt string) bool {
 	return strings.HasPrefix(p, "<task-notification>") || strings.HasPrefix(p, "<system-reminder>")
 }
 
-const claudeAsk = `with the AskUserQuestion tool, one question per item, up to four in one call. Header "Terma". Question: "Terma suggests: <title>. Apply the fix?" Give two options: "Apply" (its description says exactly what you will change, from the fix prompt) and "Skip".`
+const claudeAsk = `with AskUserQuestion, one question per item, up to four per call, header "Terma": "Apply <title>?", options "Apply" (description: one-line change summary) and "Skip". If AskUserQuestion is unavailable (headless, or in a subagent), ` + notifications.TextFallback
 
 const claudeFiles = "the instruction files (AGENTS.md, CLAUDE.md)"

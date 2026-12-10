@@ -85,14 +85,15 @@ func Take(stateDir string, s Session, o Owner, now time.Time) (Delivery, bool) {
 			pending = append(pending, n)
 		}
 	}
-	d := Render(pending)
+	d := Render(pending, shown.IDs, now)
 	if d.Empty() {
 		return Delivery{}, false
 	}
+	inbox := ids(in.Notifications)
 	var keep []string
-	for _, id := range ids(in.Notifications) {
-		if slices.Contains(shown.IDs, id) || slices.Contains(d.IDs, id) {
-			keep = append(keep, id)
+	for _, k := range slices.Concat(shown.IDs, d.IDs) {
+		if slices.Contains(inbox, NotificationOf(k)) && !slices.Contains(keep, k) {
+			keep = append(keep, k)
 		}
 	}
 	if write(shownPath, shownFile{IDs: keep}) != nil {

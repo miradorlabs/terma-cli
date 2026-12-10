@@ -27,6 +27,8 @@ func deliverNotifications(ctx context.Context, env hookrun.Env, in *grokHookInpu
 	if !ok {
 		return nil
 	}
-	intro := notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask_user_question"))
+	intro := notifications.IntroWhen(grokWhen, notifications.InstructionFiles, notifications.AskWithTool("ask_user_question"))
 	return json.NewEncoder(env.Stdout).Encode(notifyOutput{notifyContext{HookEventName: "PostToolUse", AdditionalContext: notifications.Wrap(intro, d)}})
 }
+
+const grokWhen = "This arrived mid-turn, after a tool call: finish the current task first."

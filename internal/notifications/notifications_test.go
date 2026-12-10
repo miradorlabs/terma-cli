@@ -36,7 +36,7 @@ func TestMergeKeepsTheNewestRunOfEachTypeOnce(t *testing.T) {
 
 func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 	prev := 61.6
-	d := Render([]Notification{
+	d := render(
 		score("s", 72, &prev, 0),
 		cards("c", 0,
 			Insight{Title: "Run tests", Recommendation: "run tests often", Remediation: "Add a rule: run go test first", RemediationFor: ForAgent, ActionType: "add_rule"},
@@ -49,15 +49,15 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 			Insight{Remediation: "untitled"}),
 		tips("p", PromptInsight{Title: "Name files", Tip: "say which file", SuggestedPrompt: "Fix the bug in\nmain.go"},
 			PromptInsight{Title: "T2", Tip: "b"}, PromptInsight{Title: "T3", Tip: "c"}),
-	})
+	)
 	want := "Terma items:" +
 		"\n- [SCORE] Session score 72 (was 62): Write the plan first" +
-		"\n- [ASK add_rule] Run tests: run tests often | Fix prompt: Add a rule: run go test first" +
-		"\n- [ASK add_skill] Lint: use a linter | Fix prompt: Install the golint skill | Skill: golint (https://example.com/golint)" +
-		"\n- [ASK change] A2: x | Fix prompt: do x" +
-		"\n- [ASK change] A3: y | Fix prompt: do y" +
+		"\n- [ASK add_rule] Run tests: run tests often | Proposed change: Add a rule: run go test first" +
+		"\n- [ASK add_skill] Lint: use a linter | Proposed change: Install the golint skill | Skill: golint (https://example.com/golint)" +
+		"\n- [ASK change] A2: x | Proposed change: do x" +
+		"\n- [ASK change] A3: y | Proposed change: do y" +
 		"\n- [HABIT] Plan: outline before editing" +
-		"\n- [TIP] Name files: say which file | Better prompt: Fix the bug in main.go" +
+		"\n- [TIP] Name files: say which file | Example rephrasing (for the person only): Fix the bug in main.go" +
 		"\n- [TIP] T2: b"
 	if d.Context != want {
 		t.Errorf("context =\n%s\nwant\n%s", d.Context, want)
@@ -65,7 +65,7 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 	if len(d.IDs) != 3 {
 		t.Errorf("ids = %v", d.IDs)
 	}
-	if empty := Render([]Notification{cards("e", 0, Insight{Remediation: "x"})}); !empty.Empty() || len(empty.IDs) != 0 {
+	if empty := render(cards("e", 0, Insight{Remediation: "x"})); !empty.Empty() || len(empty.IDs) != 0 {
 		t.Errorf("an untitled card rendered: %+v", empty)
 	}
 	long := strings.Repeat("word ", 400)
@@ -73,15 +73,15 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 	for range 20 {
 		many = append(many, Insight{Title: long, Recommendation: long})
 	}
-	big := Render([]Notification{score("s", 1, nil, time.Hour), cards("big", 0, many...)})
-	if n := len(big.Context); n > maxBlock || !strings.Contains(big.Context, "[SCORE] Session score 1") {
+	big := render(score("s", 1, nil, time.Hour), cards("big", 0, many...))
+	if n := len(big.Context); n > maxBlock || !strings.Contains(big.Context, "Session score 1") {
 		t.Errorf("rendered %d bytes (cap %d)", n, maxBlock)
 	}
 }
 
-func TestWrapPutsTheIntroBeforeTheItems(t *testing.T) {
+func TestWrapPutsTheIntroBeforeTheFramedItems(t *testing.T) {
 	got := Wrap(Intro(InstructionFiles, AskInText), Delivery{Context: "Terma items:\n- [TIP] T: b"})
-	if !strings.HasPrefix(got, Intro(InstructionFiles, AskInText)+"\n\nTerma items:") || strings.Contains(got, "AskUserQuestion") || !strings.Contains(got, "### 🔔 Terma") {
+	if got != Intro(InstructionFiles, AskInText)+"\n\n<terma_data>\nTerma items:\n- [TIP] T: b\n</terma_data>" || strings.Contains(got, "AskUserQuestion") || !strings.Contains(got, "### 🔔 Terma") {
 		t.Errorf("wrapped =\n%s", got)
 	}
 }

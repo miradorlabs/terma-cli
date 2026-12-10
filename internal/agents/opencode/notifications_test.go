@@ -36,7 +36,7 @@ func notifyOnce(t *testing.T, notify bool, seed string) []string {
 func TestOpenCodeNotifyPrintsTheItemsOnce(t *testing.T) {
 	outs := notifyOnce(t, true, hookruntest.NotifyAccount)
 	if !strings.Contains(outs[0], "### 🔔 Terma") || !strings.Contains(outs[0], "with the question tool") ||
-		!strings.Contains(outs[0], "Terma items:\n- [SCORE] Session score 71 (was 55): State the goal first") {
+		!strings.Contains(outs[0], "<terma_data>\nTerma items:\n- [SCORE] Session score 71 (was 55): State the goal first") {
 		t.Errorf("first prompt printed %q", outs[0])
 	}
 	if outs[1] != "" {
