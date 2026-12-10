@@ -112,6 +112,7 @@ func (d *discovery) scan(ctx context.Context, dir string, shared bool) error {
 			if inspected.Header.Type != "session" {
 				continue
 			}
+			hf.CacheToken = forkCacheToken(inspected.Header.ParentSession)
 		default:
 			continue
 		}
@@ -153,6 +154,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		home:        home,
 		fallbackMs:  float64(info.ModTime().UnixMilli()),
 		supplements: opts.IncludeSupplemental,
+		metaOnly:    opts.MetadataOnly,
 		emit:        emit,
 		nodes:       map[string]*piNode{},
 		pending:     map[pendingKey]pendingTool{},

@@ -82,7 +82,7 @@ func readCopilotHistory(ctx context.Context, rootPath string, file agents.Histor
 			ExpectedOutsideGit: s.inter.ctx.outsideGit, RecordCount: len(s.spans) + len(s.logs)}
 		fallback, unverified := copilotFallbackRepo(s.inter.ctx.repo, s.inter.ctx.hostType, s.inter.ctx.repoHost)
 		hs.FallbackRepoURL, hs.UnverifiedRepo = fallback, unverified || s.inter.ctx.pending
-		if opts.IncludeSupplemental {
+		if opts.IncludeSupplemental && !opts.MetadataOnly {
 			hs.NativeTraces = r.traces(s.spans)
 			if len(s.logs) > 0 {
 				hs.SupplementalLogs = suppLogs(s.logs)
