@@ -73,3 +73,46 @@ func TestTakeBringsBackCardsThatDidNotFit(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderKeepsTheCapsAcrossPrompts(t *testing.T) {
+	big := strings.Repeat("r", 1100)
+	var cs []Insight
+	for i := range 6 {
+		cs = append(cs, Insight{Title: fmt.Sprintf("Ask%d", i), Recommendation: big, Remediation: "x"})
+	}
+	var ps []PromptInsight
+	for i := range 3 {
+		ps = append(ps, PromptInsight{Title: fmt.Sprintf("Tip%d", i), Tip: big})
+	}
+	ns := []Notification{cards("c", 0, cs...), tips("p", ps...)}
+	var shown []string
+	asks, tipsSeen := 0, 0
+	for range 5 {
+		d := Render(ns, shown, at)
+		if d.Empty() {
+			break
+		}
+		asks += strings.Count(d.Context, "[ASK")
+		tipsSeen += strings.Count(d.Context, "[TIP]")
+		shown = append(shown, d.IDs...)
+	}
+	if asks != maxAsks || tipsSeen != maxPromptCards {
+		t.Errorf("showed %d asks and %d tips over the prompts, want %d and %d", asks, tipsSeen, maxAsks, maxPromptCards)
+	}
+}
+
+func TestTakeKeepsARunWhoseIDHasTheSeparator(t *testing.T) {
+	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	if _, ok := Take(dir, s, acct, at); ok {
+		t.Fatal("a fresh session showed notifications")
+	}
+	if err := Deliver(dir, s, acct, []Notification{score("run#1", 70, nil, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Take(dir, s, acct, at); !ok {
+		t.Fatal("did not show the score")
+	}
+	if d, ok := Take(dir, s, acct, at); ok {
+		t.Errorf("showed the run again: %+v", d)
+	}
+}

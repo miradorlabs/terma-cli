@@ -51,6 +51,7 @@ func Render(ns []Notification, shown []string, now time.Time) Delivery {
 	latest := latestScore(ns)
 	var score, asks, habits, tips []line
 	var picks []*picked
+	nAsks, nTips := 0, 0
 	for _, n := range ns {
 		if !n.carries() || seen[n.ID] {
 			continue
@@ -76,16 +77,18 @@ func Render(ns []Notification, shown []string, now time.Time) Delivery {
 				case text == "":
 				case !ask:
 					add(&habits, cardKey(n.ID, i), text)
-				case len(asks) < maxAsks:
+				case nAsks < maxAsks:
+					nAsks++
 					add(&asks, cardKey(n.ID, i), text)
 				}
 			}
 		case TypePromptInsights:
 			for i, c := range n.PromptInsights.Cards {
 				text := pair(c.Title, c.Tip)
-				if text == "" || len(tips) == maxPromptCards {
+				if text == "" || nTips == maxPromptCards {
 					continue
 				}
+				nTips++
 				if p := clean(c.SuggestedPrompt); p != "" {
 					text += " | Example rephrasing (for the person only): " + p
 				}
@@ -123,9 +126,12 @@ func Render(ns []Notification, shown []string, now time.Time) Delivery {
 	return d
 }
 
-func NotificationOf(key string) string {
-	id, _, _ := strings.Cut(key, cardSep)
-	return id
+func inInbox(key string, inbox []string) bool {
+	if slices.Contains(inbox, key) {
+		return true
+	}
+	i := strings.LastIndex(key, cardSep)
+	return i >= 0 && slices.Contains(inbox, key[:i])
 }
 
 func cardKey(id string, i int) string { return id + cardSep + strconv.Itoa(i) }
