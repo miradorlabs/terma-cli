@@ -377,7 +377,7 @@ func BenchmarkStoreCommits(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			defer s.Close()
+			defer func() { _ = s.Close() }()
 			if err := s.PutInProgress("enr-a", "p-a", SessionRecord{SourceSystem: "claude", SessionID: "ip", UpdatedAt: storeNow}, true); err != nil {
 				b.Fatal(err)
 			}
