@@ -187,14 +187,7 @@ func relInsideRoot(raw, root, realRoot string) (string, bool) {
 }
 
 func setRecordAttr(lr *logspb.LogRecord, key, val string) {
-	v := &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: val}}
-	for _, kv := range lr.Attributes {
-		if kv.GetKey() == key {
-			kv.Value = v
-			return
-		}
-	}
-	lr.Attributes = append(lr.Attributes, &commonpb.KeyValue{Key: key, Value: v})
+	lr.Attributes = upsertAttr(lr.Attributes, key, &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: val}})
 }
 
 func resolvePath(p string) string {

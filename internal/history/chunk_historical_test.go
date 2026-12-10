@@ -166,3 +166,17 @@ func TestSetHistoricalAttrKeepsNilEntriesAndAppendsWhenMissing(t *testing.T) {
 		t.Fatalf("setHistoricalAttr(nil) = %v, want one historical=true", got)
 	}
 }
+
+func TestSetRecordAttrCollapsesDuplicates(t *testing.T) {
+	t.Parallel()
+	lr := &logspb.LogRecord{Attributes: []*commonpb.KeyValue{
+		histKV(semconv.VCSRepositoryURLFullKey, histStr("https://old.example/a")),
+		histKV("a.first", histStr("1")),
+		histKV(semconv.VCSRepositoryURLFullKey, histStr("https://old.example/b")),
+	}}
+	setRecordAttr(lr, semconv.VCSRepositoryURLFullKey, "https://github.com/org-a/app")
+	assertSingleStringAttr(t, lr.Attributes, semconv.VCSRepositoryURLFullKey, "https://github.com/org-a/app")
+	if len(lr.Attributes) != 2 || lr.Attributes[1].GetKey() != "a.first" {
+		t.Fatalf("attrs %v, want the url first and a.first kept", lr.Attributes)
+	}
+}
