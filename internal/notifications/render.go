@@ -3,9 +3,12 @@ package notifications
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -15,93 +18,185 @@ const (
 	maxLine        = 1200
 	maxAsks        = 4
 	maxPromptCards = 2
-	minFitted      = 32
 	header         = "Terma items:"
+	dataOpen       = "<terma_data>"
+	dataClose      = "</terma_data>"
+	cardSep        = "#"
 )
 
 func Wrap(intro string, d Delivery) string {
-	return intro + "\n\n" + d.Context
+	return intro + "\n\n" + dataOpen + "\n" + d.Context + "\n" + dataClose
 }
 
 type line struct {
-	id    string
-	text  string
-	whole bool
+	key  string
+	text string
 }
 
-var actionKind = regexp.MustCompile(`^[a-z_]{1,32}$`)
+type picked struct {
+	id   string
+	keys []string
+}
 
-func Render(ns []Notification) Delivery {
+var (
+	actionKind = regexp.MustCompile(`^[a-z_]{1,32}$`)
+	dataTag    = regexp.MustCompile(`(?i)<(\s*/?\s*terma_data)`)
+)
+
+func Render(ns []Notification, shown []string, now time.Time) Delivery {
+	seen := map[string]bool{}
+	for _, k := range shown {
+		seen[k] = true
+	}
+	latest := latestScore(ns)
 	var score, asks, habits, tips []line
+	var picks []*picked
 	for _, n := range ns {
-		if !n.carries() {
+		if !n.carries() || seen[n.ID] {
 			continue
 		}
+		p := &picked{id: n.ID}
+		picks = append(picks, p)
+		add := func(to *[]line, key, text string) {
+			p.keys = append(p.keys, key)
+			if !seen[key] {
+				*to = append(*to, line{key: key, text: text})
+			}
+		}
+		tag := ageTag(n.CreatedAt, now)
 		switch n.Type {
 		case TypeSessionScore:
-			score = append(score, line{id: n.ID, text: "[SCORE] " + scoreLine(*n.SessionScore)})
+			if n.ID == latest {
+				add(&score, n.ID, capLine("[SCORE]"+tag+" "+scoreLine(*n.SessionScore)))
+			}
 		case TypeSessionInsights:
-			for _, c := range n.SessionInsights.Cards {
-				text, ask := insightLine(c)
+			for i, c := range n.SessionInsights.Cards {
+				text, ask := insightLine(c, tag)
 				switch {
 				case text == "":
 				case !ask:
-					habits = append(habits, line{id: n.ID, text: text})
+					add(&habits, cardKey(n.ID, i), text)
 				case len(asks) < maxAsks:
-					asks = append(asks, line{id: n.ID, text: text, whole: true})
+					add(&asks, cardKey(n.ID, i), text)
 				}
 			}
 		case TypePromptInsights:
 			for i, c := range n.PromptInsights.Cards {
-				if i == maxPromptCards {
-					break
+				text := pair(c.Title, c.Tip)
+				if text == "" || len(tips) == maxPromptCards {
+					continue
 				}
-				if text := pair(c.Title, c.Tip); text != "" {
-					if p := clean(c.SuggestedPrompt); p != "" {
-						text += " | Better prompt: " + p
-					}
-					tips = append(tips, line{id: n.ID, text: "[TIP] " + text})
+				if p := clean(c.SuggestedPrompt); p != "" {
+					text += " | Example rephrasing (for the person only): " + p
 				}
+				add(&tips, cardKey(n.ID, i), capLine("[TIP]"+tag+" "+text))
 			}
 		}
 	}
-	shown := map[string]bool{}
-	text, _ := block(header, slices.Concat(score, asks, habits, tips), maxBlock, shown)
-	d := Delivery{Context: text}
-	for _, n := range ns {
-		if shown[n.ID] {
-			d.IDs = append(d.IDs, n.ID)
+	var b strings.Builder
+	budget := maxBlock - len(header)
+	put := map[string]bool{}
+	for _, l := range slices.Concat(score, asks, habits, tips) {
+		entry := "\n- " + l.text
+		if len(entry) > budget {
+			continue
+		}
+		b.WriteString(entry)
+		budget -= len(entry)
+		put[l.key] = true
+	}
+	if b.Len() == 0 {
+		return Delivery{}
+	}
+	d := Delivery{Context: header + b.String()}
+	for _, p := range picks {
+		if !slices.ContainsFunc(p.keys, func(k string) bool { return !seen[k] && !put[k] }) {
+			d.IDs = append(d.IDs, p.id)
+			continue
+		}
+		for _, k := range p.keys {
+			if put[k] {
+				d.IDs = append(d.IDs, k)
+			}
 		}
 	}
 	return d
 }
 
-func insightLine(c Insight) (string, bool) {
+func NotificationOf(key string) string {
+	id, _, _ := strings.Cut(key, cardSep)
+	return id
+}
+
+func cardKey(id string, i int) string { return id + cardSep + strconv.Itoa(i) }
+
+func latestScore(ns []Notification) string {
+	var id string
+	var at time.Time
+	for _, n := range ns {
+		if n.Type == TypeSessionScore && n.carries() && (id == "" || !n.CreatedAt.Before(at)) {
+			id, at = n.ID, n.CreatedAt
+		}
+	}
+	return id
+}
+
+func ageTag(created, now time.Time) string {
+	d := now.Sub(created)
+	switch {
+	case created.IsZero() || d < time.Minute:
+		return ""
+	case d < time.Hour:
+		return fmt.Sprintf(" (%dm ago)", int(d/time.Minute))
+	case d < 48*time.Hour:
+		return fmt.Sprintf(" (%dh ago)", int(d/time.Hour))
+	}
+	return fmt.Sprintf(" (%dd ago)", int(d/(24*time.Hour)))
+}
+
+func insightLine(c Insight, tag string) (string, bool) {
 	text := pair(c.Title, c.Recommendation)
 	fix := clean(c.Remediation)
 	switch {
 	case text == "":
 		return "", false
 	case fix == "":
-		return "[HABIT] " + text, false
+		return capLine("[HABIT]" + tag + " " + text), false
 	}
 	kind := c.ActionType
 	if !actionKind.MatchString(kind) || kind == ActionUnspecified {
 		kind = "change"
 	}
-	if c.Skill != nil && c.Skill.Name != "" {
+	if c.Skill != nil && clean(c.Skill.Name) != "" {
 		kind = ActionAddSkill
 		fix += " | Skill: " + clean(c.Skill.Name)
-		if src := clean(c.Skill.SourceURL); src != "" {
+		if src := httpsURL(c.Skill.SourceURL); src != "" {
 			fix += " (" + src + ")"
 		}
 	}
-	return "[ASK " + kind + "] " + text + " | Fix prompt: " + fix, true
+	text = "[ASK " + kind + "]" + tag + " " + text + " | Proposed change: " + fix
+	if utf8.RuneCountInString(text) > maxLine {
+		return "", true
+	}
+	return text, true
+}
+
+func httpsURL(s string) string {
+	s = clean(s)
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return ""
+	}
+	return s
 }
 
 func scoreLine(s Score) string {
 	line := fmt.Sprintf("Session score %d", s.Score)
-	if s.PreviousScore != nil {
+	switch {
+	case s.PreviousScore == nil:
+	case int32(math.Round(*s.PreviousScore)) == s.Score:
+		line += " (unchanged)"
+	default:
 		line += fmt.Sprintf(" (was %d)", int(math.Round(*s.PreviousScore)))
 	}
 	if next := clean(s.DoNext); next != "" {
@@ -123,43 +218,12 @@ func pair(title, body string) string {
 
 func clean(s string) string {
 	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }), " ")
+	return dataTag.ReplaceAllString(s, "‹$1")
+}
+
+func capLine(s string) string {
 	if r := []rune(s); len(r) > maxLine {
 		s = string(r[:maxLine-1]) + "…"
 	}
 	return s
-}
-
-func block(header string, lines []line, budget int, shown map[string]bool) (string, int) {
-	var b strings.Builder
-	for _, l := range lines {
-		if l.text == "" {
-			continue
-		}
-		entry := "\n- " + l.text
-		if b.Len() == 0 {
-			entry = header + entry
-		}
-		if len(entry) > budget && l.whole {
-			continue
-		}
-		if len(entry) > budget {
-			if budget-(len(entry)-len(l.text)) < minFitted {
-				break
-			}
-			entry = fitBytes(entry, budget)
-		}
-		b.WriteString(entry)
-		budget -= len(entry)
-		shown[l.id] = true
-	}
-	return b.String(), budget
-}
-
-func fitBytes(s string, n int) string {
-	const ellipsis = "…"
-	cut := n - len(ellipsis)
-	for cut > 0 && !utf8.RuneStart(s[cut]) {
-		cut--
-	}
-	return s[:cut] + ellipsis
 }

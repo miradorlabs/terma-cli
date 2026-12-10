@@ -10,6 +10,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 func promptEnv(t *testing.T, notify bool) (hookrun.Env, string, *bytes.Buffer) {
@@ -39,8 +40,8 @@ func TestClaudePromptShowsNotificationsOnce(t *testing.T) {
 		t.Fatalf("%v: %q", err, out.String())
 	}
 	c := got.HookSpecificOutput.AdditionalContext
-	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### 🔔 Terma") || strings.Contains(c, "AskUserQuestion") != true ||
-		!strings.Contains(c, "Terma items:\n- [SCORE] Session score 71 (was 55): State the goal first\n- [ASK add_rule] Run the tests: run go test before finishing | Fix prompt: Add a rule to run go test before finishing") {
+	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### 🔔 Terma") || strings.Contains(c, "AskUserQuestion") != true || !strings.Contains(c, notifications.AnswerFirst) ||
+		!strings.Contains(c, "<terma_data>\nTerma items:\n- [SCORE] Session score 71 (was 55): State the goal first\n- [ASK add_rule] Run the tests: run go test before finishing | Proposed change: Add a rule to run go test before finishing") {
 		t.Errorf("model context = %+v", got.HookSpecificOutput)
 	}
 	if strings.Contains(out.String(), "systemMessage") {

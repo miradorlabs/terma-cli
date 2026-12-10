@@ -43,8 +43,8 @@ func TestOmpPromptShowsNotificationsOnce(t *testing.T) {
 	sendOmpPrompt(t, env, root)
 	got := out.String()
 	intro := notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask"))
-	if !strings.HasPrefix(got, intro+"\n\nTerma items:\n") || !strings.Contains(got, "with the ask tool") || strings.Contains(got, "AskUserQuestion") ||
-		!strings.Contains(got, "- [SCORE] Session score 71 (was 55): State the goal first\n- [ASK add_rule] Run the tests: run go test before finishing | Fix prompt: Add a rule to run go test before finishing") {
+	if !strings.HasPrefix(got, intro+"\n\n<terma_data>\nTerma items:\n") || !strings.Contains(got, "with the ask tool") || strings.Contains(got, "AskUserQuestion") ||
+		!strings.Contains(got, "- [SCORE] Session score 71 (was 55): State the goal first\n- [ASK add_rule] Run the tests: run go test before finishing | Proposed change: Add a rule to run go test before finishing") {
 		t.Errorf("stdout = %q", got)
 	}
 	if json.Valid(out.Bytes()) {

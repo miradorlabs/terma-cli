@@ -43,8 +43,8 @@ func TestCodexPromptShowsNotificationsOnce(t *testing.T) {
 		t.Fatalf("%v: %q", err, out.String())
 	}
 	c := got.HookSpecificOutput.AdditionalContext
-	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### 🔔 Terma") || strings.Contains(c, "AskUserQuestion") != false ||
-		!strings.Contains(c, "Terma items:\n- [SCORE] Session score 71 (was 55): State the goal first\n- [ASK add_rule] Run the tests: run go test before finishing | Fix prompt: Add a rule to run go test before finishing") {
+	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### 🔔 Terma") || strings.Contains(c, "AskUserQuestion") != false || !strings.Contains(c, "by ending your reply with a numbered list") ||
+		!strings.Contains(c, "<terma_data>\nTerma items:\n- [SCORE] Session score 71 (was 55): State the goal first\n- [ASK add_rule] Run the tests: run go test before finishing | Proposed change: Add a rule to run go test before finishing") {
 		t.Errorf("model context = %+v", got.HookSpecificOutput)
 	}
 	if strings.Contains(out.String(), "systemMessage") {
