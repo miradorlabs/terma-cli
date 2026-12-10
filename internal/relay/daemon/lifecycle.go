@@ -120,9 +120,14 @@ func SpawnFrom(exe, stateDir, version string) {
 func Supersede(stateDir, version string) { supersede("", stateDir, version) }
 
 func supersede(exe, stateDir, version string) {
+	if running, ok := RunningRelay(claim.Dir(stateDir)); ok {
+		supersedeRelay(exe, stateDir, version, running)
+	}
+}
+
+func supersedeRelay(exe, stateDir, version string, running RunInfo) {
 	dir := claim.Dir(stateDir)
-	running, ok := RunningRelay(dir)
-	if !ok || (running.Routing && !selfupdate.Newer(running.Version, version)) {
+	if running.Routing && !selfupdate.Newer(running.Version, version) {
 		return
 	}
 	service := running.Launch == LaunchService
@@ -325,8 +330,8 @@ func AwaitRelay(dir string, wait time.Duration) bool {
 
 func RespawnFrom(exe, stateDir, version string) {
 	dir := claim.Dir(stateDir)
-	if _, ok := RunningRelay(dir); ok {
-		supersede(exe, stateDir, version)
+	if running, ok := RunningRelay(dir); ok {
+		supersedeRelay(exe, stateDir, version, running)
 		return
 	}
 	if !serviceRunsThis(stateDir) || !serviceWaiting(dir) {

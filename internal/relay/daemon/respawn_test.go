@@ -11,6 +11,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
+const updated = "/opt/terma/1.3.0/terma"
+
 type spawned struct {
 	mu   sync.Mutex
 	args [][]string
@@ -25,9 +27,9 @@ func (s *spawned) all() [][]string {
 func startsRecorded(t *testing.T) *spawned {
 	s := &spawned{}
 	was := start
-	start = func(_, _ string, args ...string) error {
+	start = func(_, exe string, args ...string) error {
 		s.mu.Lock()
-		s.args = append(s.args, slices.Clone(args))
+		s.args = append(s.args, append([]string{exe}, args...))
 		s.mu.Unlock()
 		return nil
 	}
@@ -47,6 +49,9 @@ func launch(t *testing.T, stateDir, addr string, args []string) *relayRun {
 	t.Helper()
 	c := runConfig(stateDir, 0, nil)
 	c.Addr, c.Version, c.Follow = addr, "1.3.0", slices.Contains(args, "--follow")
+	if args[0] != updated {
+		t.Errorf("afterRelay started %q, want the updated binary %s", args[0], updated)
+	}
 	return startRun(t, c)
 }
 
@@ -84,7 +89,7 @@ func TestAnUpdatedRelaysReplacementWaitsOutARoutingGateThatHeldTheLockFirst(t *t
 
 	var child *relayRun
 	err := WithRoutingRelayGate(stateDir, "1.3.0", func() error {
-		RespawnFrom("", stateDir, "1.3.0")
+		RespawnFrom(updated, stateDir, "1.3.0")
 		got := starts.all()
 		if len(got) != 1 {
 			t.Errorf("afterRelay started %d relays while the gate held the lock, want 1: %q", len(got), got)
@@ -114,7 +119,7 @@ func TestAnUpdatedRelaysReplacementWaitsOutARoutingGateThatTookTheLockBeforeItSt
 	followWaiting = func() { waiting <- struct{}{} }
 	t.Cleanup(func() { followWaiting = wasWaiting })
 
-	RespawnFrom("", stateDir, "1.3.0")
+	RespawnFrom(updated, stateDir, "1.3.0")
 	got := starts.all()
 	if len(got) != 1 {
 		t.Fatalf("afterRelay started %d relays with the lock free, want 1: %q", len(got), got)
@@ -150,11 +155,11 @@ func TestAnUpdatedRelaysReplacementLeavesARelayThatAlreadyTookOver(t *testing.T)
 			awaitRecord(t, r, dir)
 			info, _ := RunningRelay(dir)
 
-			RespawnFrom("", stateDir, "1.3.0")
+			RespawnFrom(updated, stateDir, "1.3.0")
 			got := starts.all()
 			var want [][]string
 			if tc.follows {
-				want = [][]string{{"--follow"}}
+				want = [][]string{{updated, "--follow"}}
 			}
 			if !slices.EqualFunc(got, want, slices.Equal) {
 				t.Fatalf("afterRelay with %s running started %q", tc.running, got)
@@ -187,7 +192,7 @@ func TestAnUpdatedRelaysReplacementDefersToAWaitingServiceOrFollower(t *testing.
 			t.Cleanup(unlock)
 			before := followAsked(dir)
 
-			RespawnFrom("", stateDir, "1.3.0")
+			RespawnFrom(updated, stateDir, "1.3.0")
 			if got := starts.all(); len(got) != 0 {
 				t.Fatalf("afterRelay started %q beside the relay waiting on %s", got, tc.held)
 			}

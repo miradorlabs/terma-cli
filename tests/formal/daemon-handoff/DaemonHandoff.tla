@@ -26,19 +26,19 @@
 (*   RelayUnlockAndExit         internal/relay/daemon/run.go:60-62,90      *)
 (*                              internal/cli/relay_run.go:108-127          *)
 (*   RelayAfterUpdateSpawn      internal/cli/relay_run.go:116-118          *)
-(*                              internal/relay/daemon/lifecycle.go:326-336 *)
-(*   RelayAfterSupersede        internal/relay/daemon/lifecycle.go:122-138 *)
+(*                              internal/relay/daemon/lifecycle.go:331-341 *)
+(*   RelayAfterSupersede        internal/relay/daemon/lifecycle.go:122-143 *)
 (*   HookStart / HookTryLock    internal/relay/daemon/lifecycle.go:95-110  *)
-(*   HookSupersedeRead / Act    internal/relay/daemon/lifecycle.go:122-138 *)
-(*                              internal/relay/daemon/lifecycle.go:255-270 *)
+(*   HookSupersedeRead / Act    internal/relay/daemon/lifecycle.go:122-143 *)
+(*                              internal/relay/daemon/lifecycle.go:260-275 *)
 (*   SupervisorStart / Restart  internal/relay/daemon/supervise.go:19-71   *)
 (*                              internal/cli/relay_supervise.go:53-70      *)
 (*   StopStart / PidRead /      internal/relay/daemon/lifecycle.go:25-91   *)
 (*     PidSettle / Signal / Wait                                           *)
-(*   GateStart / Ensure*        internal/relay/daemon/lifecycle.go:144-171 *)
-(*                              internal/relay/daemon/lifecycle.go:236-253 *)
-(*   GateTryLock / StopAndLock* internal/relay/daemon/lifecycle.go:173-234 *)
-(*   GateExit / UnlockRestart   internal/relay/daemon/lifecycle.go:204-214 *)
+(*   GateStart / Ensure*        internal/relay/daemon/lifecycle.go:149-176 *)
+(*                              internal/relay/daemon/lifecycle.go:241-258 *)
+(*   GateTryLock / StopAndLock* internal/relay/daemon/lifecycle.go:178-239 *)
+(*   GateExit / UnlockRestart   internal/relay/daemon/lifecycle.go:209-219 *)
 (*   ShutCloseListener / Fresh  internal/relay/daemon/run.go:166-170       *)
 (*                              internal/relay/daemon/accept.go:18-71      *)
 (*   ShutHttp* / OpenDone       internal/relay/daemon/run.go:129-143,171-177*)
@@ -179,7 +179,7 @@ VARIABLES
     \* WithRoutingRelayGate / EnsureRoutingRelay actor
     gatePc,              \* GatePCs
     gateRound,           \* 0..2 (outer for range 2 in WithRoutingRelayGate)
-    gateStoppedRelay,    \* stoppedRelay bool (lifecycle.go:177,192)
+    gateStoppedRelay,    \* stoppedRelay bool (lifecycle.go:182, 197)
     gateTargetPid,       \* 0..MaxProcs
     gateSignaled,        \* 0..MaxProcs (signaled in stopAndLock)
 
@@ -1364,7 +1364,7 @@ RelayUnlockAndExitP(p) ==
 
 RelayUnlockAndExit == \E p \in Procs : RelayUnlockAndExitP(p)
 
-\* internal/cli/relay_run.go:116-118 -> daemon.RespawnFrom (lifecycle.go:326-336)
+\* internal/cli/relay_run.go:116-118 -> daemon.RespawnFrom (lifecycle.go:331-341)
 \* Finding F3 fix: a relay that is already running (RunningRelay) is superseded as
 \* a hook would (RelayAfterSupersede). Otherwise, unless a service of this terma
 \* waits on ServiceWaitFile, afterRelay asks to follow and starts a --follow relay,
@@ -1448,7 +1448,7 @@ RelayAfterUpdateSpawnP(p) ==
 
 RelayAfterUpdateSpawn == \E p \in Procs : RelayAfterUpdateSpawnP(p)
 
-\* internal/relay/daemon/lifecycle.go:328-330 -> supersede (lifecycle.go:122-138), as
+\* internal/relay/daemon/lifecycle.go:333-335 -> supersedeRelay (lifecycle.go:128-143), as
 \* HookSupersedeAct does for the relay RelayAfterUpdateSpawn read (kept in
 \* procFollowTarget[p] of the exited relay; a RunInfo's Service matches its kind).
 RelayAfterSupersedeP(p) ==
@@ -1873,7 +1873,7 @@ SupervisorObserveExit ==
        >>
 
 \* ===========================================================================
-\* 7. HOOK SpawnFrom / supersede / follow (lifecycle.go:95-137, 254-269)
+\* 7. HOOK SpawnFrom / supersede / follow (lifecycle.go:95-142, 259-274)
 \* ===========================================================================
 
 HookStartH(h) ==
@@ -1931,7 +1931,7 @@ HookTryLockH(h) ==
 
 HookTryLock == \E h \in Hooks : HookTryLockH(h)
 
-\* internal/relay/daemon/lifecycle.go:122-132: RunningRelay(dir), version/routing check
+\* internal/relay/daemon/lifecycle.go:122-137: RunningRelay(dir), version/routing check
 HookSupersedeReadH(h) ==
     /\ hookPc[h] = "supersede_read"
     /\ IF ~RunningRelayOK \/ (runFile.routing /\ runFile.ver >= HookVer(h)) THEN
@@ -1959,7 +1959,7 @@ HookSupersedeReadH(h) ==
 
 HookSupersedeRead == \E h \in Hooks : HookSupersedeReadH(h)
 
-\* internal/relay/daemon/lifecycle.go:133-136, 254-269: write ReplaceFile, maybe follow()
+\* internal/relay/daemon/lifecycle.go:138-141, 259-274: write ReplaceFile, maybe follow()
 HookSupersedeActH(h) ==
     /\ hookPc[h] = "supersede_act"
     /\ replaceFile' = hookObsPid[h]
@@ -2138,7 +2138,7 @@ StopWaitFinish ==
        >>
 
 \* ===========================================================================
-\* 9. WithRoutingRelayGate & EnsureRoutingRelay (lifecycle.go:143-252)
+\* 9. WithRoutingRelayGate & EnsureRoutingRelay (lifecycle.go:148-257)
 \* ===========================================================================
 
 GateStart ==
@@ -2163,7 +2163,7 @@ GateStart ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:148-150: if preRoutingGone(dir) return nil
+\* internal/relay/daemon/lifecycle.go:153-155: if preRoutingGone(dir) return nil
 GateEnsureCheck ==
     /\ gatePc = "ensure_check"
     /\ IF PreRoutingGone THEN
@@ -2188,7 +2188,7 @@ GateEnsureCheck ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:151 -> Supersede(stateDir, version)
+\* internal/relay/daemon/lifecycle.go:156 -> Supersede(stateDir, version)
 GateEnsureSupersede ==
     /\ gatePc = "ensure_supersede"
     /\ gatePc' = "ensure_wait1"
@@ -2228,7 +2228,7 @@ GateEnsureSupersede ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:152-154: awaitPreRoutingGone succeeds
+\* internal/relay/daemon/lifecycle.go:157-159: awaitPreRoutingGone succeeds
 GateEnsureWait1Ok ==
     /\ gatePc = "ensure_wait1"
     /\ PreRoutingGone
@@ -2251,7 +2251,7 @@ GateEnsureWait1Ok ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:152: awaitPreRoutingGone(dir, GateStopWait) times out
+\* internal/relay/daemon/lifecycle.go:157: awaitPreRoutingGone(dir, GateStopWait) times out
 \* (pre-routing relay was still holding parts or shutting down when 15s deadline passed!)
 GateEnsureWait1Timeout ==
     /\ gatePc = "ensure_wait1"
@@ -2273,7 +2273,7 @@ GateEnsureWait1Timeout ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:63-67,155: settledRelay(dir) first read of daemon.json.
+\* internal/relay/daemon/lifecycle.go:63-67, 160: settledRelay(dir) first read of daemon.json.
 GateEnsurePidRead ==
     /\ gatePc = "ensure_pid_read"
     /\ IF ~Running \/ ~runFile.present \/ runFile.pid = 0 THEN
@@ -2308,7 +2308,7 @@ GateEnsurePidRead ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:68-77,155: settle(), then the second read must name the
+\* internal/relay/daemon/lifecycle.go:68-77, 160: settle(), then the second read must name the
 \* same PID. Fixed Finding F1: EnsureRoutingRelay signals only when that settled record says
 \* Routing = false, so a routing relay that took the lock after awaitPreRoutingGone timed out
 \* is left running. Break = "ensureSignalsAnyRelay" restores the old relayPID(dir) read that
@@ -2341,7 +2341,7 @@ GateEnsurePidSettle ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:156-160: SIGTERM / StopFile fallback
+\* internal/relay/daemon/lifecycle.go:161-165: SIGTERM / StopFile fallback
 GateEnsureSignal ==
     /\ gatePc = "ensure_signal"
     /\ gateTargetPid \in Procs
@@ -2373,7 +2373,7 @@ GateEnsureSignal ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:161-169
+\* internal/relay/daemon/lifecycle.go:166-174
 GateEnsureWait2 ==
     /\ gatePc = "ensure_wait2"
     /\ PreRoutingGone
@@ -2396,7 +2396,7 @@ GateEnsureWait2 ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:185-195, 210: TryLock(LockFile), else stopAndLock; then os.Remove(RunFile)
+\* internal/relay/daemon/lifecycle.go:190-200, 215: TryLock(LockFile), else stopAndLock; then os.Remove(RunFile)
 \* Fixed Finding F4: runUnderRelayGate removes daemon.json as soon as the gate holds
 \* daemon.lock, so a crashed relay's record never survives settle() in a concurrent
 \* relayPID(dir) (Stop/stopAndLock). Break = "gateKeepsStaleRunFile" restores the bug.
@@ -2428,7 +2428,7 @@ GateTryLock ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:215-232: stopAndLock loop
+\* internal/relay/daemon/lifecycle.go:220-237: stopAndLock loop
 GateStopAndLockTry ==
     /\ gatePc = "stop_and_lock"
     /\ IF lockHolder = NoLock THEN
@@ -2520,7 +2520,7 @@ GateStopAndLockSignal ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:203-213: PurgeOldOutbox + fn() done -> unlock & restartRelay
+\* internal/relay/daemon/lifecycle.go:208-218: PurgeOldOutbox + fn() done -> unlock & restartRelay
 GateFinishAndUnlock ==
     /\ gatePc = "in_gate"
     /\ lockHolder' = IF lockHolder = GateLock THEN NoLock ELSE lockHolder
