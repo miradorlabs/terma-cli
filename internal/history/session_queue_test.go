@@ -258,13 +258,18 @@ func TestConcurrentChildWaitsForItsParentToFinish(t *testing.T) {
 	}
 }
 
-func TestLedgerSavesDoneSessionsInBatchesAndFlushes(t *testing.T) {
+func TestLedgerCommitsEveryDoneSessionImmediately(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
-	st := RouteState{Account: "acc1", Profile: "default", Enrollment: "enr-a", ProjectID: "p-a"}
+	store, err := OpenStoreForUpload(stateDir, "acc1", "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	st := NewRouteState("acc1", "default", "enr-a", "p-a")
 	sum := newSummary(false)
 	b := &routeBucket{project: routing.Project{EnrollmentID: "enr-a", ProjectID: "p-a"}, label: "a"}
-	l := newRouteLedger(Options{StateDir: stateDir}, &st, b, func(ProgressEvent) {}, map[string]string{}, &sum)
+	l := newRouteLedger(Options{StateDir: stateDir, store: store}, &st, b, func(ProgressEvent) {}, map[string]string{}, &sum)
 	onDisk := func() int {
 		got, _, err := LoadState(stateDir, "acc1", "default", "enr-a", "p-a")
 		if err != nil {
@@ -273,39 +278,25 @@ func TestLedgerSavesDoneSessionsInBatchesAndFlushes(t *testing.T) {
 		return len(got.Done)
 	}
 	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	for i := range doneSaveBatch - 1 {
+	for i := range 3 {
 		sp := &routeSessionPlan{key: SessionKey("claude", fmt.Sprint(i)), file: agents.HistoryFile{SourceSystem: "claude", SessionID: fmt.Sprint(i)}}
 		if err := l.done(sp, i+1, 40, 1, 1, nil, at); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if n := onDisk(); n != 0 {
-		t.Fatalf("%d done sessions on disk after %d, want none before the batch fills", n, doneSaveBatch-1)
-	}
-	sp := &routeSessionPlan{key: SessionKey("claude", "last"), file: agents.HistoryFile{SourceSystem: "claude", SessionID: "last"}}
-	if err := l.done(sp, doneSaveBatch, 40, 1, 1, nil, at); err != nil {
-		t.Fatal(err)
-	}
-	if n := onDisk(); n != doneSaveBatch {
-		t.Fatalf("%d done sessions on disk, want %d once the batch fills", n, doneSaveBatch)
-	}
-	extra := &routeSessionPlan{key: SessionKey("claude", "extra"), file: agents.HistoryFile{SourceSystem: "claude", SessionID: "extra"}}
-	if err := l.done(extra, doneSaveBatch+1, 40, 1, 1, nil, at); err != nil {
-		t.Fatal(err)
-	}
-	if err := l.flush(); err != nil {
-		t.Fatal(err)
-	}
-	if n := onDisk(); n != doneSaveBatch+1 {
-		t.Fatalf("%d done sessions on disk after flush, want %d", n, doneSaveBatch+1)
+		if n := onDisk(); n != i+DoneSaveBatch {
+			t.Fatalf("%d done sessions on disk after %d, want every one committed", n, i+1)
+		}
 	}
 	next := &routeSessionPlan{key: SessionKey("claude", "next"), file: agents.HistoryFile{SourceSystem: "claude", SessionID: "next"}}
-	if err := l.markInProgress(next, at, at); err != nil {
+	if err := l.markInProgress(next, at, at, checkpointState{target: TargetChunkBytes, stamp: "v1"}); err != nil {
 		t.Fatal(err)
 	}
-	got, _, _ := LoadState(stateDir, "acc1", "default", "enr-a", "p-a")
-	if !got.IsInProgress(next.key) {
-		t.Fatal("a session must be saved in progress before its first byte is sent")
+	got, _, err := LoadState(stateDir, "acc1", "default", "enr-a", "p-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec, ok := got.InProgress[next.key]; !ok || rec.ChunkTargetBytes != TargetChunkBytes || rec.StampVersion != "v1" {
+		t.Fatalf("in-progress row = %+v (present %v), want chunk settings persisted", rec, ok)
 	}
 }
 

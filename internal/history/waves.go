@@ -178,12 +178,15 @@ func runWaves(
 		listed += len(ds.files)
 	}
 	report(ProgressEvent{Kind: ProgressDiscover, Total: listed, Skips: maps.Clone(sum.SkippedSessions)})
+	cache := newScanCache(ctx, opts, now)
+	completed := false
+	defer func() { cache.finish(completed) }()
 	routes := map[string]*waveRouteState{}
 	orgBlocked := map[string]string{}
 	for _, wave := range sliceWaves(buildFamilies(sources), defaultWaveFamilies, waveSourceByteSoftCap) {
 		p := &routePlanner{
 			opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys,
-			labelFor: labelFor, userIDFor: userIDFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{},
+			labelFor: labelFor, userIDFor: userIDFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
 		}
 		for _, ds := range waveSources(wave) {
 			if err := p.planFiles(ctx, ds.src, ds.files); err != nil {
@@ -210,6 +213,7 @@ func runWaves(
 			}
 		}
 	}
+	completed = true
 	appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, sum)
 	return nil
 }

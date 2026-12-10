@@ -1,0 +1,98 @@
+package history
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/relay"
+	"github.com/miradorlabs/terma-cli/internal/routing"
+)
+
+type Options struct {
+	StateDir         string
+	Profile          string
+	Account          string
+	ServerKey        bool
+	ServerKeyProject string
+	ServerKeyAuthURL string
+	AuthURL          string
+	Version          string
+	State            routing.State
+	ReloadState      func() (routing.State, error)
+	OnOrgAccessLost  func(orgID, authURL string, epochs map[string]int64, at time.Time)
+	Sources          []agents.HistorySource
+	SourcesChosen    bool
+	Filter           *relay.ContentFilter
+	Holdings         HoldingsChecker
+	Transport        *Transport
+	EndpointFor      func(projectID string) string
+	ServerKeyFor     func(projectID string) (string, error)
+	UserIDFor        func(project routing.Project, endpoint string) string
+	ProjectLabel     func(project routing.Project) string
+	Since            time.Time
+	ActiveWindow     *time.Duration
+	MaxReqBytes      int
+	DryRun           bool
+	RetryFailed      bool
+	PlanFirst        bool
+	FailOnSignInLost bool
+	CheckSignInLost  func(ctx context.Context, account string) error
+	Now              func() time.Time
+	Progress         func(ProgressEvent)
+	ConsentFor       func(global bool) hookrun.Consent
+	Workers          int
+	DiscoverWorkers  int
+	Supervised       bool
+	OfflineWait      time.Duration
+	InfiniteOffline  bool
+	InfiniteThrottle bool
+	JobGeneration    uint64
+	AcquireLock      func() (func(), error)
+	OnStoreOpened    func(fenceAndClose func())
+	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
+
+	store     *Store
+	scanCache *scanCache
+}
+
+type StatusStore interface {
+	WriteBackfillStatus(ctx context.Context, st backfillmeta.Status) error
+	ReadBackfillStatus(ctx context.Context) (backfillmeta.Status, bool, error)
+}
+
+func (opts Options) serialized() Options {
+	var mu sync.Mutex
+	if reload := opts.ReloadState; reload != nil {
+		opts.ReloadState = func() (routing.State, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return reload()
+		}
+	}
+	if consent := opts.ConsentFor; consent != nil {
+		opts.ConsentFor = func(global bool) hookrun.Consent {
+			mu.Lock()
+			defer mu.Unlock()
+			return consent(global)
+		}
+	}
+	if check := opts.CheckSignInLost; check != nil {
+		opts.CheckSignInLost = func(ctx context.Context, account string) error {
+			mu.Lock()
+			defer mu.Unlock()
+			return check(ctx, account)
+		}
+	}
+	return opts
+}
+
+var progressKinds = map[ProgressKind]bool{
+	ProgressSessionDone:    true,
+	ProgressSessionFailed:  true,
+	ProgressSessionSkipped: true,
+	ProgressRouteBlocked:   true,
+}

@@ -59,6 +59,7 @@ type routePlanner struct {
 	sum              *Summary
 	buckets          map[string]*routeBucket
 	held             map[string]*heldRoute
+	cache            *scanCache
 }
 
 func (p *routePlanner) addBucketPlan(eid string, project routing.Project, key string, f agents.HistoryFile, companions []agents.HistoryFile, src agents.HistorySource, recs int, bytes int64) {
@@ -93,21 +94,25 @@ func discoverAndPlan(
 	if err != nil {
 		return nil, nil, err
 	}
+	cache := newScanCache(ctx, opts, now)
+	completed := false
+	defer func() { cache.finish(completed) }()
 	p := &routePlanner{
 		opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys,
-		labelFor: labelFor, userIDFor: userIDFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{},
+		labelFor: labelFor, userIDFor: userIDFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
 	}
 	for _, ds := range sources {
 		if err := p.planFiles(ctx, ds.src, ds.files); err != nil {
 			return nil, nil, err
 		}
 	}
+	completed = true
 	return p.buckets, p.held, nil
 }
 
 func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, files []agents.HistoryFile) error {
 	opts, sum := p.opts, p.sum
-	scanned := scanHistoryFiles(ctx, src, files, p.resumableKeys, p.resolver, sourceConsentMemo(src, opts))
+	scanned := scanHistoryFiles(ctx, src, files, p.resumableKeys, p.resolver, sourceConsentMemo(src, opts), p.cache)
 	defer scanned.stop()
 	for i, f := range files {
 		if err := ctx.Err(); err != nil {

@@ -19,7 +19,7 @@ import (
 
 const MaxRequestBytes = 3584 << 10
 
-const TargetChunkBytes = 512 << 10
+const TargetChunkBytes = 256 << 10
 
 type Chunk struct {
 	Path    string
@@ -302,10 +302,17 @@ func singleLogSize(rl *logspb.ResourceLogs, sl *logspb.ScopeLogs, lr *logspb.Log
 }
 
 func NewChunkWriter(maxBytes int, onChunk func(Chunk) error) *ChunkWriter {
+	return newChunkWriterTarget(maxBytes, TargetChunkBytes, onChunk)
+}
+
+func newChunkWriterTarget(maxBytes, targetBytes int, onChunk func(Chunk) error) *ChunkWriter {
 	if maxBytes <= 0 {
 		maxBytes = MaxRequestBytes
 	}
-	target := min(TargetChunkBytes, maxBytes)
+	if targetBytes <= 0 {
+		targetBytes = TargetChunkBytes
+	}
+	target := min(targetBytes, maxBytes)
 	w := &ChunkWriter{
 		maxBytes: maxBytes,
 		target:   target,

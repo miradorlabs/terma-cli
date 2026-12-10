@@ -13,8 +13,9 @@ import (
 const (
 	UploadWorkers         = 4
 	concurrentQueueMin    = 8
-	doneSaveBatch         = 16
+	DoneSaveBatch         = 1
 	maxInProgressFailures = 3
+	strikeCooldown        = 6 * time.Hour
 )
 
 var errWorkerStopped = errors.New("another upload worker stopped this project")
@@ -28,33 +29,44 @@ type routeStop struct {
 type routeLedger struct {
 	mu         sync.Mutex
 	stateDir   string
+	store      *Store
+	supervised bool
 	st         *RouteState
 	b          *routeBucket
 	sum        *Summary
 	report     func(ProgressEvent)
 	orgBlocked map[string]string
-	unsaved    int
 }
 
 func newRouteLedger(opts Options, st *RouteState, b *routeBucket, report func(ProgressEvent), orgBlocked map[string]string, sum *Summary) *routeLedger {
-	return &routeLedger{stateDir: opts.StateDir, st: st, b: b, sum: sum, report: report, orgBlocked: orgBlocked}
+	return &routeLedger{stateDir: opts.StateDir, store: opts.store, supervised: opts.Supervised, st: st, b: b, sum: sum, report: report, orgBlocked: orgBlocked}
 }
 
-func (l *routeLedger) save() error {
-	if err := SaveState(l.stateDir, *l.st); err != nil {
+func (l *routeLedger) persist(fn func(s *Store, enrollment, projectID string) error) error {
+	var err error
+	if l.store == nil {
+		err = SaveState(l.stateDir, *l.st)
+	} else {
+		err = fn(l.store, l.st.Enrollment, l.st.ProjectID)
+	}
+	if err != nil {
 		return fmt.Errorf("save history state: %w", err)
 	}
-	l.unsaved = 0
 	return nil
 }
 
-func (l *routeLedger) flush() error {
+func (l *routeLedger) persistInProgress(key string, durable bool) error {
+	return l.persist(func(s *Store, enrollment, projectID string) error {
+		return s.PutInProgress(enrollment, projectID, l.st.InProgress[key], durable)
+	})
+}
+
+func (l *routeLedger) flush() error { return nil }
+
+func (l *routeLedger) droppedRecords(n int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.unsaved == 0 {
-		return nil
-	}
-	return l.save()
+	l.sum.addSkippedSegment(SkipRecordTooLarge, n)
 }
 
 func (l *routeLedger) skip(sp *routeSessionPlan, reason string) {
@@ -67,23 +79,60 @@ func (l *routeLedger) skip(sp *routeSessionPlan, reason string) {
 	l.report(sessionEvent(ProgressSessionSkipped, l.b, sp, reason))
 }
 
-func (l *routeLedger) start(sp *routeSessionPlan, idx, total int, modTime time.Time) time.Time {
+func (l *routeLedger) start(sp *routeSessionPlan, idx, total int, modTime time.Time) (time.Time, checkpointState) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	start := sessionEvent(ProgressSessionStart, l.b, sp, "")
 	start.Index, start.Total = idx, total
 	l.report(start)
-	if prev := l.st.resumeModTime(sp.key); !prev.IsZero() && modTime.After(prev) {
-		return prev
+	var cp checkpointState
+	if rec, ok := l.st.InProgress[sp.key]; ok {
+		cp = checkpointState{acked: rec.AckedChunks, hash: rec.AckedChainHash, target: rec.ChunkTargetBytes, stamp: rec.StampVersion}
 	}
-	return time.Time{}
+	if prev := l.st.resumeModTime(sp.key); !prev.IsZero() && modTime.After(prev) {
+		return prev, cp
+	}
+	return time.Time{}, cp
 }
 
-func (l *routeLedger) markInProgress(sp *routeSessionPlan, at, modTime time.Time) error {
+func (l *routeLedger) markInProgress(sp *routeSessionPlan, at, modTime time.Time, cp checkpointState) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.st.MarkInProgress(sp.file.SourceSystem, sp.file.SessionID, at, sp.records, sp.estimatedBytes, modTime)
-	return l.save()
+	rec := l.st.InProgress[sp.key]
+	if rec.ChunkTargetBytes <= 0 {
+		rec.ChunkTargetBytes, rec.StampVersion = cp.target, cp.stamp
+		rec.AckedChunks, rec.AckedChainHash = 0, ""
+	}
+	l.st.InProgress[sp.key] = rec
+	return l.persistInProgress(sp.key, true)
+}
+
+func (l *routeLedger) updateCheckpoint(sp *routeSessionPlan, acked int, hash string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	rec, ok := l.st.InProgress[sp.key]
+	if !ok {
+		return nil
+	}
+	rec.AckedChunks, rec.AckedChainHash = acked, hash
+	l.st.InProgress[sp.key] = rec
+	return l.persist(func(s *Store, enrollment, _ string) error {
+		return s.UpdateCheckpoint(enrollment, sp.key, acked, hash)
+	})
+}
+
+func (l *routeLedger) resetCheckpoint(sp *routeSessionPlan, cp checkpointState) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	rec, ok := l.st.InProgress[sp.key]
+	if !ok {
+		return nil
+	}
+	rec.AckedChunks, rec.AckedChainHash = 0, ""
+	rec.ChunkTargetBytes, rec.StampVersion = cp.target, cp.stamp
+	l.st.InProgress[sp.key] = rec
+	return l.persistInProgress(sp.key, false)
 }
 
 func (l *routeLedger) parentPresent(held HeldSet, sourceSystem string) func(string) bool {
@@ -104,16 +153,26 @@ func (l *routeLedger) orgAccessLost(opts Options, lost error, orgID, authURL str
 	}
 }
 
+func (l *routeLedger) markFailedLocked(sp *routeSessionPlan, perm *PermanentError, at time.Time) error {
+	l.st.MarkFailed(sp.file.SourceSystem, sp.file.SessionID, at, perm.Reason, perm.Rejected)
+	if err := l.persist(func(s *Store, enrollment, projectID string) error {
+		return s.PutFailed(enrollment, projectID, l.st.Failed[sp.key])
+	}); err != nil {
+		return err
+	}
+	recordSessionFailed(l.b, sp, perm, at, l.report, l.sum)
+	return nil
+}
+
 func (l *routeLedger) failed(ctx context.Context, sp *routeSessionPlan, perm *PermanentError, at time.Time) (*routeStop, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := markSessionFailed(l.stateDir, l.st, l.b, sp, perm, at, l.report, l.sum); err != nil {
+	if err := l.markFailedLocked(sp, perm, at); err != nil {
 		return nil, err
 	}
-	l.unsaved = 0
 	if perm.Status == 0 {
 		return nil, nil
 	}
@@ -134,21 +193,26 @@ func (l *routeLedger) recordSendFailure(ctx context.Context, sp *routeSessionPla
 	if !ok || l.b.struck {
 		return &routeStop{skipReason: SkipSendFailed, reason: sendErr.Error()}, nil
 	}
+	if l.supervised && !rec.LastStrikeAt.IsZero() && at.Sub(rec.LastStrikeAt) < strikeCooldown {
+		l.b.struck = true
+		reason := fmt.Sprintf("%s (failed run %d of %d; a background retry counts at most once every %s)", sendErr.Error(), max(0, rec.Attempts), maxInProgressFailures, strikeCooldown)
+		return &routeStop{skipReason: SkipSendFailed, reason: reason}, nil
+	}
 	rec.Attempts = max(0, rec.Attempts) + 1
 	rec.UpdatedAt = at.UTC()
+	rec.LastStrikeAt = at.UTC()
 	if rec.Attempts < maxInProgressFailures {
 		l.st.InProgress[sp.key] = rec
-		if err := l.save(); err != nil {
+		if err := l.persistInProgress(sp.key, false); err != nil {
 			return nil, err
 		}
 		l.b.struck = true
 		reason := fmt.Sprintf("%s (failed run %d of %d; will be set aside after %d failed runs)", sendErr.Error(), rec.Attempts, maxInProgressFailures, maxInProgressFailures)
 		return &routeStop{skipReason: SkipSendFailed, reason: reason}, nil
 	}
-	if err := markSessionFailed(l.stateDir, l.st, l.b, sp, &PermanentError{Reason: sendErr.Error()}, at, l.report, l.sum); err != nil {
+	if err := l.markFailedLocked(sp, &PermanentError{Reason: sendErr.Error()}, at); err != nil {
 		return nil, err
 	}
-	l.unsaved = 0
 	l.b.struck = true
 	return nil, nil
 }
@@ -159,7 +223,9 @@ func (l *routeLedger) emptied(sp *routeSessionPlan) error {
 	if _, failed := l.st.IsFailed(sp.key); failed || l.st.IsInProgress(sp.key) {
 		delete(l.st.InProgress, sp.key)
 		delete(l.st.Failed, sp.key)
-		if err := l.save(); err != nil {
+		if err := l.persist(func(s *Store, enrollment, _ string) error {
+			return s.DeleteSession(enrollment, sp.key)
+		}); err != nil {
 			return err
 		}
 	}
@@ -173,10 +239,10 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 	defer l.mu.Unlock()
 	l.st.MarkDone(sp.file.SourceSystem, sp.file.SessionID, at, records, bytes)
 	l.st.SetStreamOffsets(sp.file.SourceSystem, sp.file.SessionID, offsets)
-	if l.unsaved++; l.unsaved >= doneSaveBatch || len(offsets) > 0 {
-		if err := l.save(); err != nil {
-			return err
-		}
+	if err := l.persist(func(s *Store, enrollment, projectID string) error {
+		return s.PutDone(enrollment, projectID, l.st.Done[sp.key])
+	}); err != nil {
+		return err
 	}
 	l.b.rejected = 0
 	l.b.struck = false

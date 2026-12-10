@@ -182,11 +182,11 @@ func TestParallelDiscoveryScanMatchesTheSerialScan(t *testing.T) {
 	state := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	consented := func(bool) bool { return true }
 	resolver := newCwdResolver(state, "", false, "", "", now)
-	parallel := scanHistoryFiles(context.Background(), src, src.files, map[string]bool{}, resolver, consented)
+	parallel := scanHistoryFiles(context.Background(), src, src.files, map[string]bool{}, resolver, consented, nil)
 	defer parallel.stop()
 	bySession, children := indexBySession(src.files), buildChildrenMap(src.files)
 	for i, f := range src.files {
-		want := scanHistoryFile(context.Background(), src, f, bySession, children, map[string]bool{}, newCwdResolver(state, "", false, "", "", now), consented)
+		want := scanHistoryFile(context.Background(), src, f, bySession, children, map[string]bool{}, newCwdResolver(state, "", false, "", "", now), consented, nil)
 		got := parallel.get(i)
 		if got.key != want.key || got.skip != want.skip || len(got.segs) != len(want.segs) || len(got.companions) != len(want.companions) || (got.err == nil) != (want.err == nil) {
 			t.Fatalf("file %d: parallel %+v, serial %+v", i, got, want)
