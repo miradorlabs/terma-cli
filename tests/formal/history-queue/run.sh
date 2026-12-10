@@ -18,6 +18,7 @@ spec_of() {
   case "$1" in
     queue-*) echo HistorySessionQueue ;;
     holdings-*) echo HistoryHoldings ;;
+    preempt-*) echo HistoryPreempt ;;
     *) echo "unknown model for $1" >&2; exit 2 ;;
   esac
 }

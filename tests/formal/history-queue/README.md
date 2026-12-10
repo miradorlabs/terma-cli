@@ -5,9 +5,16 @@ Two TLA+ models covering the concurrency gaps left out of `tests/formal/history-
 1. `HistorySessionQueue.tla` models `sessionQueue.pool`, `finished[p]` parent-before-child ordering (including chains deeper than the worker count and cyclic parent metadata), `settled[]` and `remaining` accounting on early route stops and `maxConsecutiveRejections`, `routeLedger` batched `Done` saves (`doneSaveBatch = 16`) with immediate `markInProgress` writes, `RouteState` disjointness across abrupt crashes and restarts, and per-session strike counting across consecutive runs (`SessionRecord.Attempts`, `routeBucket.struck`, `maxInProgressFailures`), so one session whose sends always return 5xx cannot block its project forever (QA #74 P1-1).
 2. `HistoryHoldings.tla` models `APIHoldingsChecker.Check`, `forEachFilter`, `checkFilter`, and `getPage` sharing one `pauseGate` (`wait`/`hold`/`passed` without epoch) across multi-page filter chunks, overlapping HTTP 429/503 `Retry-After` holds, throttle budget exhaustion, `context.WithCancelCause` first-error preservation, and `HeldSet` integrity.
 
-Why TLA+ / TLC: both areas coordinate concurrent workers through channels, mutexes, timers, and `context.WithCancelCause`. Their bugs only appear on specific interleavings of parent waits, early stops, abrupt crashes, and overlapping 429 holds.
+3. `HistoryPreempt.tla` [plan-3] models foreground-preempts-background coordination for full-history upload: the `upload.intent` and `upload.lock` flocks, `backfill.json` (generation, desired state, account), a foreground `terma history upload`, the supervised background worker with its `IntentBusy` probes, 100 ms yield watcher and 300 ms fast-yield watchdog, `Store.FenceAndClose` plus lock release while an OAuth rotation (`api.RotationActive`) settles, user `pause`/`resume`, account switches, and the relay supervisor that respawns the worker.
 
-Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2`.
+Why TLA+ / TLC: these areas coordinate concurrent workers and processes through channels, mutexes, file locks, timers, and `context.WithCancelCause`. Their bugs only appear on specific interleavings of parent waits, early stops, abrupt crashes, overlapping 429 holds, and lock handoffs.
+
+Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2`. Actions, properties and specs marked **[plan-3]** model the full-history-upload design (`plan-3-cli.md` sections A, C, G and J: per-session SQLite commits, hash-chain chunk checkpoints, the supervised 6-hour strike cooldown, the batch holdings `POST` with strict data-host `404` fallback, offline holds in the holdings checker, and foreground/background preemption). They were written against the design while the Go code landed in the same PR, so their code map names files and functions rather than line numbers; advance this sync commit to that PR's merge commit once the line references are filled in.
+
+### [plan-3] additions to the existing models
+
+- `HistorySessionQueue.tla`: `DoneSaveBatch = 1` (each `Done` is its own SQLite commit) with `CrashResumeSafe` strengthened so every in-memory `Done` is already `Done` on disk; sessions of `NumChunks` chunks sent through the cumulative SHA-256 chain checkpointer (`WorkerSendChunk` replays chunks below `acked_chunks` locally and sends the rest, `WorkerCommitCheckpoint` stores `(index + 1, chain hash)` after the 200); a crash between the server's 200 and that commit; transcripts rewritten or truncated between runs (`MutateSession`), which the chain-hash and EOF checks turn into a restart at chunk 0; crash recovery into the next run; and, for supervised background runs, a wall clock, `last_strike_at_ns`, a server outage, and the rule that a strike counts at most once per `Cooldown` (6 hours).
+- `HistoryHoldings.tla`: each chunk is first sent as one batch `POST /v1/ai/sessions/holdings`; only a data-host `404` (`LegacyServer`) switches the checker to the paginated legacy `GET`, run sequentially inside the same worker, and later chunks go straight to the `GET`; network and captive-portal errors hold the shared `pauseGate` for an offline backoff without spending throttle budget.
 
 ## Properties checked
 
@@ -18,7 +25,7 @@ Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2`.
 | `ParentBeforeChild` | No child session starts `uploadOneSession` before its parent finishes and closes `finished[p]` when the parent is in the queue. | Child session reads `l.parentPresent` as false and drops its parent link even though the parent is uploading in the same batch. |
 | `AccurateSettledCount` | On normal exit or early route stop (policy change, throttle budget, `RouteError`, `OrgAccessLost`, or `maxConsecutiveRejections`), every session is counted once across sent, skipped, failed, and `remaining`. | `Summary` and `ProjectIssue.Skipped` double-count a session or silently drop unfinished sessions. |
 | `RouteStateDisjoint` | A session is never in more than one of `Done`, `InProgress`, and `Failed` in memory or on disk. | Restart misclassifies a retried or completed session when `preloadStates` and `prepareRouteWork` inspect the maps. |
-| `CrashResumeSafe` | Every session that sends data was already saved via `markInProgress`; a crash before `doneSaveBatch` flushes leaves every in-memory `Done` session either `Done` or `InProgress` (resumable via `preloadStates`) on disk; clean exit flushes all buffered `Done` entries. | A SIGKILL before batch flush loses track of a partially or fully sent session, routing it through holdings instead of resuming it. |
+| `CrashResumeSafe` | Every session that sends data was already saved via `markInProgress`; [plan-3] every in-memory `Done` session is already `Done` on disk (per-session SQLite commit, zero finished sessions lost on SIGKILL or power loss); clean exit leaves disk equal to memory. | A SIGKILL loses track of a partially or fully sent session, routing it through holdings instead of resuming it. |
 | `NoWorkerLeaks` | When `pool` returns to `dispatch`, every worker goroutine has exited. | Leaked upload workers keep writing to shared ledger state after `dispatch` returns. |
 | `AttemptsBounded` | A strike count lives only on an `InProgress` record, in memory and on disk, and stays below `maxInProgressFailures`: the strike that reaches the limit moves the session to `Failed`. | A stale count on a `Done` or `Failed` record, or a session parked in `InProgress` at the limit, sends it straight back to `Failed` or keeps it wedged. |
 | `NoFalseStrike` | Only an all-5xx/408 send failure on an unchanged transcript (`TransientError.strike`) adds a strike or moves a session to `Failed`. Neutral stops, peer-worker stops, cancels and skips never change the count; `--retry-failed` resumes at `maxInProgressFailures - 1`. | Offline laptops, captive portals, rate limits or a Ctrl-C quarantine healthy sessions. |
@@ -26,6 +33,12 @@ Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2`.
 | `StrikesSinceDoneAtMostOne` | Within one run, at most one strike or quarantine happens between successful uploads (`routeBucket.struck`, cleared by `done`), across all workers and across `w.resume` and `w.upload`. | A short outage with 4 concurrent workers quarantines several healthy sessions at once. |
 | `HealthySessionsUnblock` (liveness, across runs) | Under `LiveSpec` over 3 consecutive runs, a session whose every send returns qualifying 5xx is set aside and every other session in the project uploads. | QA #74 P1-1: every later run resumes the poison session first, stops the project, and never reaches the healthy sessions. |
 | `QueueTerminates` (liveness) + deadlock check | Under `LiveSpec`, parent-child chains of depth >= workers and cyclic parent metadata never deadlock `finished[p]`, and every worker exits cleanly on normal run, route stop, fatal error, or external cancel. | Hung `terma history upload` process waiting on `<-finished[p]`. |
+| `CheckpointPrefixSound` [plan-3] | A resumed session replays locally only chunks the server already accepted for its current transcript bytes: the cumulative chain hash at index `acked - 1` and the EOF check catch a rewritten or truncated transcript and restart at chunk 0. | Chunks a server never received are skipped and the session is marked `Done` with a hole in it. |
+| `ResumeReplaysAtMostOneChunk` [plan-3] | A resume that passes both checks starts at most one chunk behind what the server holds: only a crash between the 200 and the checkpoint commit replays a chunk. | Large sessions re-send most of their chunks after every interruption. |
+| `DoneImpliesComplete` [plan-3] | Every chunk of a `Done` session's current transcript is on the server. | A session is recorded as uploaded while chunks are missing. |
+| `NoStaleCheckpoint` [plan-3] | `acked_chunks` is non-zero only on an `InProgress` row: `MarkDone`, `MarkFailed` and an emptied session clear it. | A later `--retry-failed` or re-upload skips chunks on the strength of an old checkpoint. |
+| `NoQuarantineInShortOutage` [plan-3] | In supervised background runs, a session counts at most one strike per cooldown (6 hours), so a server outage shorter than the cooldown never quarantines a healthy session that began with no strikes, however often the supervisor retries. | A 3-minute deploy blip with 10 s supervisor retries sets healthy sessions aside as `Failed`. |
+| `EventualQuarantineOfPoisonSession` [plan-3] (liveness, across supervised runs) | A session that draws 5xx on every send is still quarantined after `MaxSessionFailures` strikes in spaced cooldown windows (at least 12 hours), and the rest of its project then uploads (`HealthySessionsUnblock`). | The cooldown keeps a poison session first in line forever and its project never finishes. |
 
 ### `HistoryHoldings.tla`
 
@@ -38,6 +51,24 @@ Safety is checked at `getPage` request admission (`holdings.go:207 -> 211`, righ
 | `ErrorCausePreserved` | Without an external cancel, a chunk error or throttle budget error is returned by `context.Cause(workCtx)` instead of `nil` or `context.Canceled`. | `filterHeldCandidates` misreads a real API failure as a user interruption or success. |
 | `NoWorkerLeaks` | When `forEachFilter` returns to `Check`, every worker goroutine has exited (`wg.Wait()`). | Workers keep mutating `held` after `Check` returns. |
 | `HoldingsCancelDrainsCleanly` (liveness) + deadlock check | Under `LiveSpec`, `forEachFilter` terminates cleanly on completion, first error (`cancel(err)`), budget exhaustion, or external `ctx` cancel with zero deadlocks or livelocks. | Hung `terma history upload` during planning. |
+| `NoFallbackOnNon404` [plan-3] | The checker falls back to the legacy `GET` only after a data-host `404` on the batch `POST`; never on `400`, `401`, `403`, `405`, `429`, `5xx`, a network error, or an auth-host `404`. | A transient or permission error silently switches every later chunk to the slow legacy path, or masks a real failure. |
+
+`NoHoldingsRequestWhileGated` [plan-3] also covers offline holds: no worker sends while a peer's offline backoff holds the gate.
+
+### `HistoryPreempt.tla` [plan-3]
+
+Time is abstract: only an in-flight OAuth rotation consumes ticks (`RotationTicks`, the 50 s `api.RefreshBudget`), and a foreground's bounded 10 s wait on `upload.lock` is `FgWaitBudget < RotationTicks` ticks. Every other step (the 100 ms watcher poll, the 300 ms watchdog, a momentary `IntentBusy` probe) completes before a tick can pass.
+
+| Property | Plain meaning | Harm if broken |
+|---|---|---|
+| `MutualExclusion` | One foreground uploader at a time; the worker writes `history.db` only while it holds `upload.lock`, and never alongside a running foreground. | Two uploaders write the same ledger and send the same sessions twice. |
+| `NoForegroundExit4FromBackground` | A foreground upload never exits 4 (`upload_running`) because of the background worker, even while the worker is mid OAuth rotation; only another foreground can make it give up. | terma Desktop's own background job makes its foreground uploads fail. |
+| `NoPostAfterYieldFence` | Once the yield watcher cancels the worker's `uploadCtx`, it sends nothing more, including after an OAuth rotation settles. | The worker keeps uploading after it handed the lock to a foreground. |
+| `NoLostPauseOrResume` | A worker run that started under an older `backfill.json` generation never overwrites a newer `pause` or `resume` when it completes (conditioned write). | `terma history pause` is silently undone. |
+| `NoCrossAccountOrProjectLeak` | The worker never sends under an account or server-key project other than the one terma is signed in to now. | History is uploaded to the wrong account after a sign-in switch. |
+| `NoBackgroundStartUnderIntent` | The worker never starts uploading while a foreground holds `upload.intent`: it re-checks `IntentBusy` after taking `upload.lock`. | The worker starts a run it must abandon at once, delaying the foreground. |
+| `ForegroundEventuallyRuns` (liveness) | A foreground that asks for the lock gets it. | A foreground upload hangs behind the background worker. |
+| `BackgroundEventuallyResumesAfterForeground` (liveness) | Once every foreground is done, a still-wanted background job runs again. | Background backfill stops for good after one foreground upload. |
 
 ## Code map
 
@@ -69,6 +100,19 @@ Safety is checked at `getPage` request admission (`holdings.go:207 -> 211`, righ
 | `ProcessCrash` | Abrupt SIGKILL before flush; recovery via `preloadStates` (`state.go:295-321`) and `prepareRouteWork` (`plan.go:46-74`) |
 | `NextRun` | The next `terma history upload`: `plan.go:46-74` reloads `state.json` and skips `Done` and `Failed` sessions; the model runs the rest as one queue in index order, while Go runs resumed `InProgress` sessions (`w.resume`) before fresh ones (`w.upload`), so `queue-poison-unblocks` puts the poison session first to match; `uploader.go:115-121,299-304` gives each run a fresh `routeBucket` (`struck` and `rejected` reset) |
 
+[plan-3] additions to `HistorySessionQueue.tla` (all in `internal/history/`):
+
+| Model action / state | Go code (plan-3 design) |
+|---|---|
+| `WorkerMarkInProgress` (resume) | `session_upload.go` + `checkpoint.go`: `chunkCheckpointer` starts from the `in_progress` row's `(acked_chunks, acked_chain_hash)` (`store.go` `UpsertInProgress` preserves them; a `failed` row's are cleared); a chain-hash mismatch at index `acked - 1` or `verifyEOF` returns `errCheckpointMismatch` and the single retry restarts at chunk 0 |
+| `WorkerSendChunk` | `checkpoint.go` `chunkCheckpointer`: `index < resumeAcked` advances the chain without `pacer.Send`; otherwise `pacer.Send` |
+| `WorkerCommitCheckpoint` | `store.go` `UpdateCheckpoint` (`synchronous=NORMAL`) after the 200 |
+| `WorkerDone` | `store.go` `MarkDone` (`synchronous=FULL`, clears the checkpoint); `DoneSaveBatch = 1` |
+| `WorkerPermFail` / quarantine in `WorkerTransientFail` | `store.go` `MarkFailed` (clears the checkpoint) |
+| `WorkerTransientFail` (cooldown) | `session_queue.go` `recordSendFailure`: with `opts.Supervised`, count a strike only if `now - last_strike_at_ns >= 6h` (`store.go` `RecordStrike`); otherwise stop the route without a strike |
+| `MutateSession` | A transcript rewritten (different bytes) or truncated (same prefix) between runs |
+| `NextRun` after `ProcessCrash` | `OpenStoreForUpload` reopening `history.db` after SIGKILL or power loss; supervised runs advance the clock by the supervisor's `10s -> 30s -> 60s -> 5m` backoff |
+
 ### `HistoryHoldings.tla`
 
 | Model action / state | Go code (`c4832d89`) |
@@ -85,6 +129,27 @@ Safety is checked at `getPage` request admission (`holdings.go:207 -> 211`, righ
 | `CancelActiveWorker` | `internal/history/holdings.go:207,211,222`, `internal/history/pacer.go:104-105` (in-flight `client.Get`, `gate.wait` sleep, or `Keepalive.sleep` aborts on `workCtx.Done()`) |
 | `CallerFinish` | `internal/history/holdings.go:125-128,156-157` (`wg.Wait()`, returns `context.Cause(workCtx)`, discards `held` when `err != nil`) |
 | `ExternalCancel` | Caller `ctx` cancellation |
+| `GetPage200` (batch) [plan-3] | `internal/history/holdings_batch.go`: `POST /v1/ai/sessions/holdings` `{"session_ids":[...]}` answers the whole chunk (`{"holdings":[...],"project_id":...}`) |
+| `PostResp404` [plan-3] | `internal/history/holdings_batch.go`: `!apiErr.FromAuthHost && apiErr.StatusCode == 404` stores `fallbackLegacyGET` for `client.BaseURL()` and re-runs the chunk through the legacy `GET` (75 IDs per request) sequentially in the same worker |
+| `GetPageChunkErr` [plan-3] | `400`, `401`, `403`, `405`, `500` and an auth-host `404` fail the chunk without falling back |
+| `GetPageNetErr` [plan-3] | `internal/history/holdings.go` `doHoldingsCall`: network errors, `302`/`511`/2xx `text/html` captive portals and `408`/`502`/`504` close idle connections and wait on the gate (`sleepWallAware`), then run `Recheck` |
+
+### `HistoryPreempt.tla` [plan-3]
+
+| Model action / state | Go code (plan-3 design) |
+|---|---|
+| `FStart`, `FIntent`, `FIntentTimeout` | `internal/history/backfillmeta/locks.go` foreground path: bounded 500 ms `flock.Lock` on `upload.intent` |
+| `FTryLock`, `FLockAcquire`, `FLockTimeout` | the same: `flock.TryLock(upload.lock)`; when it is busy and `backfill.json` exists, a bounded 10 s `flock.Lock`; on timeout `ErrUploadRunning` (exit 4) |
+| `FFinish` | foreground upload returns, releasing `upload.lock` then `upload.intent` (never unlinked) |
+| `Spawn` | `internal/relay/daemon/backfill.go`: one supervised child at a time, after `IntentBusy` and `upload.lock` clear, with `--job-gen` and `--expect-account` checked against fresh config |
+| `BProbe`, `BProbeRelease` | `internal/cli/history_upload_supervised.go` `validateSupervisedJob`, then `IntentBusy` (`TryLock` + immediate unlock of `upload.intent`) |
+| `BTryLock`, `BRecheck` | background `flock.TryLock(upload.lock)` (busy: exit 4, never preempts), then `IntentBusy` again after taking it |
+| `BObserveYield` | the yield watcher: 100 ms `IntentBusy` poll and supervised stdin EOF (closed by the relay when `backfill.json`'s generation advances); cancels `uploadCtx` |
+| `BUnwind` | graceful unwind, `Store.Close`, release `upload.lock`, exit 76 (`ExitYielded`) within 300 ms |
+| `BRotationStart`, `BFenceRelease`, `BRotationDone` | `internal/account/api/refresh.go` `RotationActive`; the 300 ms watchdog calls `Store.FenceAndClose` and releases `upload.lock`, then waits for the rotation (capped at `RefreshBudget + 5s`) and exits 76 |
+| `BPost`, `BAccountLost` | `CheckSignInLost` / `FailOnSignInLost` before each attempt: an account or server-key project change exits 7 (`paused_auth`) |
+| `BComplete` | `OnFinish`: `backfill.json` `DesiredState = "idle"` only if `Generation` still equals the run's `--job-gen` |
+| `UserPause`, `UserResume` | `internal/cli/history_control.go` `pause` / `resume` / `upload --background`: `Generation++` in `backfill.json` under `backfill.lock`, then `POST /history/nudge` |
 
 ## Verification findings
 
@@ -108,12 +173,19 @@ Two code notes verified during modeling:
 | `queue-poison-peer-stop` | `pass` | 2 workers on one resume queue of 3 `InProgress` sessions (as `w.resume` runs before `w.upload` in Go), one of them one strike short of the limit, neutral route stops racing all-5xx strikes in one run; external cancel off so `strikeOnWorkerStopped` can only come from a peer worker's stop. |
 | `queue-poison-unblocks` | `pass` (`HealthySessionsUnblock`) | `LiveSpec`, 1 worker, 2 sessions, 3 consecutive runs (`MaxSessionFailures = 3`): the poison session is set aside on its third failed run and the healthy session uploads (QA #74 P1-1). |
 | `holdings-safety-3w` | `pass` | 3 workers across 4 filter chunks (2 pages each) sharing one `pauseGate`, with overlapping short (2-tick) and long (4-tick) 429/503 holds, over-budget 429 exhaustion (`Max429 = 2 > ThrottleBudget = 1`), chunk errors, and external cancel. |
-| `holdings-liveness` | `pass` (`HoldingsCancelDrainsCleanly`) | `LiveSpec` (2 workers, no symmetry) across 3 filter chunks (2 pages each): proves termination, deadlock-freedom, `HeldSetIntegrity`, and `ErrorCausePreserved`. |
+| `holdings-liveness` | `pass` (`HoldingsCancelDrainsCleanly`) | `LiveSpec` (2 workers, no symmetry) across 3 filter chunks (2 pages each): proves termination, deadlock-freedom, `HeldSetIntegrity`, and `ErrorCausePreserved`. [plan-3] Legacy data host (batch `POST` 404, then `GET`) and one offline hold. |
+| `queue-checkpoint-crash` [plan-3] | `pass` | 2 workers, 2 sessions of 2 chunks, 3 runs with SIGKILL crashes (including between a 200 and the checkpoint commit), rewritten and truncated transcripts, strikes, `PermanentError`, route stops and cancel. |
+| `queue-background-cooldown` [plan-3] | `pass` | Supervised runs every clock unit through an outage shorter than the cooldown (`OutageEnd = Cooldown = 3`), `MaxSessionFailures = 3`: no healthy session is quarantined. |
+| `queue-background-poison-liveness` [plan-3] | `pass` (`EventualQuarantineOfPoisonSession`, `HealthySessionsUnblock`) | `LiveSpec`, 1 worker, 7 supervised runs: the poison session draws strikes at clock 0, 3 and 6, is quarantined, and the healthy session uploads. |
+| `holdings-batch-3w` [plan-3] | `pass` | 3 workers on a current data host (batch `POST` answers each chunk, no fallback), overlapping 429/503 holds, 2 offline holds, chunk errors and cancel. |
+| `preempt-safety` [plan-3] | `pass` | 2 foregrounds, the background worker (3 spawns) with an OAuth rotation longer than the foreground's lock wait, 2 pause/resume commands and 2 account switches. |
+| `preempt-liveness` [plan-3] | `pass` (`ForegroundEventuallyRuns`, `BackgroundEventuallyResumesAfterForeground`) | `LiveSpec`, 1 foreground and the background worker with an OAuth rotation. |
 
 Vacuity breaks in `breaks.tsv` prove each guarded rule fails when its mechanism is removed:
 
-- `HistorySessionQueue`: `noParentWait` and `misorderedQueue` (`ParentBeforeChild`), `permStopUnsettled`, `markStopSettled`, and `noDroppedCheck` (`AccurateSettledCount`), `noSaveOnInProgress` and `noFinalFlush` (`CrashResumeSafe`), `noDeleteFailedOnInProg` and `noDeleteInProgOnDone` (`RouteStateDisjoint`), `noWaitGroupWait` (`NoWorkerLeaks`), `noCloseFinished` and `waitEvenIfParentAfter` (`QueueTerminates`), `neverQuarantineOnStrike` (`HealthySessionsUnblock` across 3 runs, reproducing QA #74 P1-1, and `PoisonQuarantined`), `localErrStopsRoute` (`PoisonQuarantined`, which checks that the invariant covers confirmed local errors), `resetAttemptsOnResume`, `strikeOnRouteStop`, `quarantineOnRouteStop` and `strikeOnWorkerStopped` (`NoFalseStrike`), `strikeEveryRacer` and `noStruckGuard` (`StrikesSinceDoneAtMostOne`), and `noSaveOnStrike` (`CrashResumeSafe`).
-- `HistoryHoldings`: `noGateHold`, `noGateWaitLoop`, and `passedClearsAll` (`NoHoldingsRequestWhileGated`), `noCancelOnErr` and `returnPartialHeldOnErr` (`HeldSetIntegrity`), `overwriteCause` (`ErrorCausePreserved`), `noWaitGroupWait` (`NoWorkerLeaks`), `noCloseJobs` and `noCancelInFlight` (`Deadlock`), and `ignoreWaitCancelErr` (`HoldingsCancelDrainsCleanly`).
+- `HistorySessionQueue`: `noParentWait` and `misorderedQueue` (`ParentBeforeChild`), `permStopUnsettled`, `markStopSettled`, and `noDroppedCheck` (`AccurateSettledCount`), `noSaveOnInProgress` and [plan-3] `noCommitOnDone` (`CrashResumeSafe`; it replaces `noFinalFlush`, which has nothing left to break once every `Done` is its own commit), [plan-3] `staleCheckpointOnDone` (`NoStaleCheckpoint`), `noChainHashCheck` (`CheckpointPrefixSound`) and `noStrikeCooldownInBackground` (`NoQuarantineInShortOutage`), `noDeleteFailedOnInProg` and `noDeleteInProgOnDone` (`RouteStateDisjoint`), `noWaitGroupWait` (`NoWorkerLeaks`), `noCloseFinished` and `waitEvenIfParentAfter` (`QueueTerminates`), `neverQuarantineOnStrike` (`HealthySessionsUnblock` across 3 runs, reproducing QA #74 P1-1, and `PoisonQuarantined`), `localErrStopsRoute` (`PoisonQuarantined`, which checks that the invariant covers confirmed local errors), `resetAttemptsOnResume`, `strikeOnRouteStop`, `quarantineOnRouteStop` and `strikeOnWorkerStopped` (`NoFalseStrike`), `strikeEveryRacer` and `noStruckGuard` (`StrikesSinceDoneAtMostOne`), and `noSaveOnStrike` (`CrashResumeSafe`).
+- `HistoryHoldings`: `noGateHold`, `noGateWaitLoop`, and `passedClearsAll` (`NoHoldingsRequestWhileGated`), `noCancelOnErr` and `returnPartialHeldOnErr` (`HeldSetIntegrity`), `overwriteCause` (`ErrorCausePreserved`), `noWaitGroupWait` (`NoWorkerLeaks`), `noCloseJobs` and `noCancelInFlight` (`Deadlock`), `ignoreWaitCancelErr` (`HoldingsCancelDrainsCleanly`), and [plan-3] `noGateHoldOnNetErr` (`NoHoldingsRequestWhileGated`) and `fallbackOnNon404` (`NoFallbackOnNon404`).
+- `HistoryPreempt` [plan-3]: `noPostLockIntentRecheck` (`NoBackgroundStartUnderIntent`), `singleShotIntentTryLock` and `noLockReleaseDuringRotation` (`NoForegroundExit4FromBackground`), `noGenerationGuardOnComplete` (`NoLostPauseOrResume`), `noAccountCheck` (`NoCrossAccountOrProjectLeak`), and `postAfterRotation` (`NoPostAfterYieldFence`).
 
 ## Run it
 

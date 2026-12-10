@@ -11,8 +11,8 @@ The TLA+ specs, configs, runner scripts, and documentation live in `tests/formal
 
 | A diff touches | Area / checks |
 |---|---|
-| `internal/history/{transport,pacer,retry_wait,session_upload,recheck,discover_scan,uploader}.go` | `history-upload` |
-| `internal/history/{session_queue,session_upload,parents,state,holdings,pacer}.go` | `history-queue` |
+| `internal/history/{transport,transport_post,paced_reader,sleep_detect,pacer,retry_wait,session_upload,recheck,discover_scan,scan_cache,uploader}.go` | `history-upload` |
+| `internal/history/{session_queue,session_upload,parents,state,store,checkpoint,holdings,holdings_batch,pacer}.go`, `internal/history/backfillmeta/`, `internal/relay/daemon/backfill.go`, `internal/cli/history_upload_supervised.go` | `history-queue` |
 | `internal/account/api/{refresh,token,token_post,client}.go`, `internal/account/auth/{store,tx,keychain}.go` | `oauth-refresh` |
 | `internal/relay/{relay,lane,hold,route,projects,projectsender,forward,send}.go`, `internal/relay/daemon/{projects,projectprofiles}.go`, `internal/cli/relay_signin.go` | `relay-fencing` |
 | `internal/spool/{spool,flush}.go`, `internal/delivery/{delivery,routed,routed_admit}.go`, `internal/routing/{state,store}.go`, `internal/cli/{setup_commit,setup_projects}.go`, `internal/relay/daemon/projectrefresh.go` | `spool-routing` |

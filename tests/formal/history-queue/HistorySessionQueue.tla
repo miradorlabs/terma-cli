@@ -2,12 +2,20 @@
 (***************************************************************************)
 (* Concurrent historical session upload queue (sessionQueue.pool),         *)
 (* parent-before-child finished[p] ordering, settled[] / remaining         *)
-(* accounting on early route stops, routeLedger batched Done persistence   *)
-(* (doneSaveBatch = 16) with immediate MarkInProgress saves, RouteState    *)
+(* accounting on early route stops, routeLedger per-session SQLite commits *)
+(* (DoneSaveBatch = 1) with durable MarkInProgress writes, RouteState      *)
 (* disjointness across process crash / restart, and per-session strike     *)
 (* counting across runs (SessionRecord.Attempts, routeBucket.struck).      *)
 (*                                                                         *)
-(* Sync commit: bebf2e5e2c040678989da465e508d54acf7c62d2.                  *)
+(* Plan-3 additions: hash-chain chunk checkpoints (acked_chunks +          *)
+(* acked_chain_hash, preserved across runs, cleared on Done and Failed,    *)
+(* reset on chain-hash or EOF shorter-replay mismatch), a crash between    *)
+(* the server's 200 ACK and the local checkpoint commit, and the           *)
+(* supervised background 6-hour per-session strike cooldown                *)
+(* (last_strike_at_ns).                                                    *)
+(*                                                                         *)
+(* Sync commit: bebf2e5e2c040678989da465e508d54acf7c62d2 for the existing  *)
+(* actions; actions marked [plan-3] follow the plan-3 design.              *)
 (*                                                                         *)
 (* Code map (files in internal/history/):                                  *)
 (*   WorkerTakeJob        session_queue.go:294-302,332-338                 *)
@@ -45,6 +53,11 @@
 (*                        index order; Go resumes InProgress first, so     *)
 (*                        queue-poison-unblocks puts the poison session    *)
 (*                        first. Fresh routeBucket resets struck/rejected  *)
+(*   WorkerSendChunk      [plan-3] checkpoint.go chunkCheckpointer: skip   *)
+(*                        index < resumeAcked, else pacer.Send             *)
+(*   WorkerCommitCheckpoint [plan-3] store.go UpdateCheckpoint after 200   *)
+(*   MutateSession        [plan-3] transcript rewritten or truncated       *)
+(*                        between runs (hash or EOF mismatch -> chunk 0)   *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
@@ -68,6 +81,12 @@ CONSTANTS
     InitialStruck,        \* subset of InitialInProgress starting at MaxSessionFailures - 1
     MaxRuns,              \* consecutive `terma history upload` invocations
     PoisonSessions,       \* sessions whose every send returns qualifying 5xx
+    NumChunks,            \* [plan-3] chunks in each session's original transcript
+    AllowMutate,          \* [plan-3] TRUE: a transcript may be rewritten or truncated between runs
+    Supervised,           \* [plan-3] TRUE: `history upload --background --supervised` runs
+    Cooldown,             \* [plan-3] strike cooldown in clock units (6 hours)
+    RunGap,               \* [plan-3] clock units between supervised runs (supervisor backoff)
+    OutageEnd,            \* [plan-3] supervised: every send fails while clock < OutageEnd
     Break                 \* "none" = real code; see ASSUME for vacuity breaks
 
 Sessions == 1..NumSessions
@@ -78,7 +97,13 @@ ASSUME ParentMode \in {"chain", "pairs", "cycle", "none"}
 ASSUME InitialInProgress \subseteq Sessions
 ASSUME InitialFailed \subseteq Sessions
 ASSUME InitialInProgress \cap InitialFailed = {}
-ASSUME DoneSaveBatch \in Nat \ {0}
+ASSUME DoneSaveBatch = 1
+ASSUME NumChunks \in Nat \ {0}
+ASSUME AllowMutate \in BOOLEAN
+ASSUME Supervised \in BOOLEAN
+ASSUME Cooldown \in Nat \ {0}
+ASSUME RunGap \in Nat
+ASSUME OutageEnd \in Nat
 ASSUME MaxConsecReject \in Nat \ {0}
 ASSUME ExtraRemaining \in Nat
 ASSUME AllowSkip \in BOOLEAN
@@ -102,7 +127,10 @@ ASSUME Break \in {
     "markStopSettled",
     "noDroppedCheck",
     "noSaveOnInProgress",
-    "noFinalFlush",
+    "noCommitOnDone",
+    "staleCheckpointOnDone",
+    "noChainHashCheck",
+    "noStrikeCooldownInBackground",
     "noDeleteFailedOnInProg",
     "noDeleteInProgOnDone",
     "noWaitGroupWait",
@@ -125,9 +153,18 @@ ParentOf ==
            [] ParentMode = "cycle" -> [i \in Sessions |-> IF i = 1 /\ NumSessions >= 2 THEN 2 ELSE IF i = 2 THEN 1 ELSE 0]
            [] OTHER                -> [i \in Sessions |-> 0]
 
-WorkerPCs == {"idle", "waitParent", "checkCtx", "preSend", "uploading", "recording", "done"}
+WorkerPCs == {"idle", "waitParent", "checkCtx", "preSend", "uploading", "acking", "recording", "done"}
 Outcomes == {"none", "ok", "stop_settled", "stop_unsettled", "err_cancel", "err_fatal"}
-FailKinds == {"none", "strike", "perm", "local"}
+FailKinds == {"none", "strike", "cooldown", "perm", "local"}
+
+\* [plan-3] Transcript versions: 0 original, 1 rewritten (different bytes),
+\* 2 truncated (the original's first NumChunks - 1 chunks, byte-identical).
+Versions == IF NumChunks >= 2 THEN {0, 1, 2} ELSE {0, 1}
+Len(v) == IF v = 2 THEN NumChunks - 1 ELSE NumChunks
+Canon(v, k) == IF v = 2 THEN <<0, k>> ELSE <<v, k>>
+ChunkIds == {0, 1} \X (0..(NumChunks - 1))
+PrefixCanon(v, a) == {Canon(v, k) : k \in 0..(a - 1)}
+MaxClock == (MaxRuns - 1) * RunGap
 QueuePCs == {"running", "dispatchDone", "flushed", "crashed"}
 ResultKinds == {"none", "ok", "stopped", "error"}
 
@@ -160,7 +197,18 @@ VARIABLES
     runInitTags,          \* ghost: diskTags when this run started
     runInitAttempts,      \* ghost: diskAttempts when this run started
     failKind,             \* ghost: why a session left the uploading state this run
-    strikesSinceDone      \* ghost: strikes or quarantines since the last Done this run
+    strikesSinceDone,     \* ghost: strikes or quarantines since the last Done this run
+    contentVer,           \* [plan-3] [Sessions -> Versions] current transcript version
+    ackedDisk,            \* [plan-3] [Sessions -> 0..NumChunks] sessions.acked_chunks
+    ackVer,               \* [plan-3] [Sessions -> Versions] version whose chunks acked_chain_hash covers
+    serverHas,            \* [plan-3] [Sessions -> SUBSET ChunkIds] chunks the server accepted
+    wChunk,               \* [plan-3] [Workers -> 0..NumChunks] next chunk index
+    wResume,              \* [plan-3] [Workers -> 0..NumChunks] resumeAcked for this attempt
+    badSkip,              \* [plan-3] ghost latch: skipped a chunk the server never accepted
+    badReplay,            \* [plan-3] ghost latch: resumed more than one chunk behind the server
+    clock,                \* [plan-3] wall clock (supervised runs only)
+    lastStrikeAt,         \* [plan-3] [Sessions -> Int] sessions.last_strike_at_ns
+    quarantinedByStrike   \* [plan-3] ghost [Sessions -> BOOLEAN]: moved to Failed by a strike
 
 poolVars == <<nextJob, finished, settled, workCtxCancelled, extCancelled, hasFirstErr, hasStop, dropped, rejected>>
 ledgerVars == <<unsaved, memTags, diskTags>>
@@ -168,7 +216,10 @@ workerVars == <<wPC, wSession, wOutcome>>
 queueVars == <<queuePC, resultKind, remainingReported>>
 ghostVars == <<sentData, accounted, badChildBeforeParent>>
 strikeVars == <<memAttempts, diskAttempts, struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone>>
-vars == <<poolVars, ledgerVars, workerVars, queueVars, ghostVars, strikeVars>>
+chunkVars == <<contentVer, ackedDisk, ackVer, serverHas, wChunk, wResume, badSkip, badReplay>>
+timeVars == <<clock, lastStrikeAt, quarantinedByStrike>>
+planVars == <<chunkVars, timeVars>>
+vars == <<poolVars, ledgerVars, workerVars, queueVars, ghostVars, strikeVars, planVars>>
 
 Perms == Permutations(Workers)
 
@@ -216,6 +267,32 @@ TypeOK ==
     /\ runInitAttempts \in [Sessions -> 0..MaxSessionFailures]
     /\ failKind \in [Sessions -> FailKinds]
     /\ strikesSinceDone \in 0..NumSessions
+    /\ contentVer \in [Sessions -> Versions]
+    /\ ackedDisk \in [Sessions -> 0..NumChunks]
+    /\ ackVer \in [Sessions -> Versions]
+    /\ serverHas \in [Sessions -> SUBSET ChunkIds]
+    /\ wChunk \in [Workers -> 0..NumChunks]
+    /\ wResume \in [Workers -> 0..NumChunks]
+    /\ badSkip \in BOOLEAN
+    /\ badReplay \in BOOLEAN
+    /\ clock \in 0..MaxClock
+    /\ lastStrikeAt \in [Sessions -> (-Cooldown)..MaxClock]
+    /\ quarantinedByStrike \in [Sessions -> BOOLEAN]
+
+\* [plan-3] Leading chunks of the session's current transcript the server holds.
+ServerPrefix(i) ==
+    LET v == contentVer[i] IN
+    CHOOSE p \in 0..Len(v) :
+        /\ \A k \in 0..(p - 1) : Canon(v, k) \in serverHas[i]
+        /\ (p = Len(v) \/ Canon(v, p) \notin serverHas[i])
+
+Outage == Supervised /\ clock < OutageEnd
+
+TransientEnabled(i) ==
+    IF Supervised THEN i \in PoisonSessions \/ Outage
+    ELSE PoisonSessions = {} \/ i \in PoisonSessions
+
+SendsSucceed(i) == i \notin PoisonSessions /\ ~Outage
 
 -----------------------------------------------------------------------------
 (* Safety invariants *)
@@ -241,15 +318,15 @@ RouteStateDisjoint ==
         /\ Cardinality(memTags[i]) <= 1
         /\ Cardinality(diskTags[i]) <= 1
 
-\* Every started session was atomically persisted via markInProgress before
-\* sending; an abrupt crash before doneSaveBatch flushes leaves every Done
-\* session either already Done or InProgress (resumable via preloadStates) on
-\* disk; and clean exit flushes all buffered Done entries.
+\* Every started session was durably persisted via markInProgress before
+\* sending; [plan-3] every in-memory Done session is already Done on disk
+\* (per-session SQLite commit, DoneSaveBatch = 1: zero completed sessions
+\* lost on SIGKILL or power loss); and clean exit leaves disk equal to memory.
 CrashResumeSafe ==
     /\ \A i \in Sessions :
            sentData[i] => diskTags[i] \in {{"in_progress"}, {"done"}, {"failed"}}
     /\ \A i \in Sessions :
-           ("done" \in memTags[i]) => diskTags[i] \in {{"in_progress"}, {"done"}}
+           ("done" \in memTags[i]) => diskTags[i] = {"done"}
     /\ \A i \in Sessions :
            ("in_progress" \in memTags[i]) => (diskTags[i] = {"in_progress"} /\ diskAttempts[i] = memAttempts[i])
     /\ (queuePC = "flushed") => (diskTags = memTags /\ unsaved = 0 /\ diskAttempts = memAttempts)
@@ -292,6 +369,33 @@ PoisonQuarantined ==
 \* l.b.struck: at most one strike or quarantine between successful uploads in a run.
 StrikesSinceDoneAtMostOne == strikesSinceDone <= 1
 
+\* [plan-3] A resumed session skips only chunks the server already accepted
+\* for its current transcript bytes (cumulative SHA-256 chain + EOF check).
+CheckpointPrefixSound == ~badSkip
+
+\* [plan-3] A resume that passes the chain-hash and EOF checks restarts at
+\* most one chunk behind what the server holds: only a crash between the
+\* server's 200 ACK and the local checkpoint commit replays a chunk.
+ResumeReplaysAtMostOneChunk == ~badReplay
+
+\* [plan-3] A Done session's every current chunk is on the server.
+DoneImpliesComplete ==
+    \A i \in Sessions :
+        ("done" \in diskTags[i]) =>
+            \A k \in 0..(Len(contentVer[i]) - 1) : Canon(contentVer[i], k) \in serverHas[i]
+
+\* [plan-3] A chunk checkpoint lives only on an InProgress row: MarkDone,
+\* MarkFailed and emptied sessions clear it.
+NoStaleCheckpoint ==
+    \A i \in Sessions : ackedDisk[i] > 0 => diskTags[i] = {"in_progress"}
+
+\* [plan-3] Supervised background mode counts at most one strike per session
+\* per Cooldown, so an outage shorter than the cooldown never quarantines a
+\* healthy session that started the run with no strikes.
+NoQuarantineInShortOutage ==
+    (Supervised /\ OutageEnd <= Cooldown) =>
+        \A i \in Sessions \ (PoisonSessions \cup InitialStruck \cup InitialFailed) : ~quarantinedByStrike[i]
+
 -----------------------------------------------------------------------------
 (* Initial state *)
 
@@ -325,6 +429,17 @@ Init ==
     /\ runInitAttempts = InitAttempts
     /\ failKind = [i \in Sessions |-> "none"]
     /\ strikesSinceDone = 0
+    /\ contentVer = [i \in Sessions |-> 0]
+    /\ ackedDisk = [i \in Sessions |-> 0]
+    /\ ackVer = [i \in Sessions |-> 0]
+    /\ serverHas = [i \in Sessions |-> {}]
+    /\ wChunk = [w \in Workers |-> 0]
+    /\ wResume = [w \in Workers |-> 0]
+    /\ badSkip = FALSE
+    /\ badReplay = FALSE
+    /\ clock = 0
+    /\ lastStrikeAt = [i \in Sessions |-> -Cooldown]
+    /\ quarantinedByStrike = [i \in Sessions |-> FALSE]
 
 -----------------------------------------------------------------------------
 (* Worker pool loop: session_queue.go:330-350 *)
@@ -344,14 +459,14 @@ WorkerTakeJobW(w) ==
        /\ wSession' = [wSession EXCEPT ![w] = i]
        /\ wPC' = [wPC EXCEPT ![w] = IF shouldWait THEN "waitParent" ELSE "checkCtx"]
        /\ UNCHANGED <<finished, settled, workCtxCancelled, extCancelled, hasFirstErr, hasStop, dropped, rejected,
-                      ledgerVars, wOutcome, queueVars, ghostVars, strikeVars>>
+                      ledgerVars, wOutcome, queueVars, ghostVars, strikeVars, planVars>>
 
 WorkerExitW(w) ==
     /\ queuePC = "running"
     /\ wPC[w] = "idle"
     /\ PendingJobs = {}
     /\ wPC' = [wPC EXCEPT ![w] = "done"]
-    /\ UNCHANGED <<poolVars, ledgerVars, wSession, wOutcome, queueVars, ghostVars, strikeVars>>
+    /\ UNCHANGED <<poolVars, ledgerVars, wSession, wOutcome, queueVars, ghostVars, strikeVars, planVars>>
 
 WorkerWaitParentW(w) ==
     /\ queuePC = "running"
@@ -359,7 +474,7 @@ WorkerWaitParentW(w) ==
     /\ LET p == ParentOf[wSession[w]] IN
        /\ (finished[p] \/ workCtxCancelled)
        /\ wPC' = [wPC EXCEPT ![w] = "checkCtx"]
-       /\ UNCHANGED <<poolVars, ledgerVars, wSession, wOutcome, queueVars, ghostVars, strikeVars>>
+       /\ UNCHANGED <<poolVars, ledgerVars, wSession, wOutcome, queueVars, ghostVars, strikeVars, planVars>>
 
 WorkerStartUploadW(w) ==
     /\ queuePC = "running"
@@ -370,7 +485,7 @@ WorkerStartUploadW(w) ==
        IN
        /\ wPC' = [wPC EXCEPT ![w] = "preSend"]
        /\ badChildBeforeParent' = (badChildBeforeParent \/ (p # 0 /\ ~finished[p]))
-       /\ UNCHANGED <<poolVars, ledgerVars, wSession, wOutcome, queueVars, sentData, accounted, strikeVars>>
+       /\ UNCHANGED <<poolVars, ledgerVars, wSession, wOutcome, queueVars, sentData, accounted, strikeVars, planVars>>
 
 WorkerDropCanceledW(w) ==
     /\ queuePC = "running"
@@ -382,7 +497,7 @@ WorkerDropCanceledW(w) ==
        /\ wPC' = [wPC EXCEPT ![w] = "idle"]
        /\ wSession' = [wSession EXCEPT ![w] = 0]
        /\ UNCHANGED <<nextJob, settled, workCtxCancelled, extCancelled, hasFirstErr, hasStop, rejected,
-                      ledgerVars, wOutcome, queueVars, ghostVars, strikeVars>>
+                      ledgerVars, wOutcome, queueVars, ghostVars, strikeVars, planVars>>
 
 -----------------------------------------------------------------------------
 (* uploadOneSession pre-send phase: session_upload.go:24-121, 216-225 *)
@@ -393,7 +508,7 @@ WorkerCancelPreSendW(w) ==
     /\ workCtxCancelled
     /\ wPC' = [wPC EXCEPT ![w] = "recording"]
     /\ wOutcome' = [wOutcome EXCEPT ![w] = "err_cancel"]
-    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars>>
+    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars, planVars>>
 
 WorkerPreSendSkipW(w) ==
     /\ queuePC = "running"
@@ -414,12 +529,14 @@ WorkerPreSendSkipW(w) ==
                    /\ memAttempts' = clearedAtt
                    /\ diskAttempts' = clearedAtt
                    /\ unsaved' = 0
-              ELSE UNCHANGED <<ledgerVars, memAttempts, diskAttempts>>
+                   /\ ackedDisk' = [ackedDisk EXCEPT ![i] = 0]
+              ELSE UNCHANGED <<ledgerVars, memAttempts, diskAttempts, ackedDisk>>
        /\ accounted' = [accounted EXCEPT ![i] = IncCap2(@)]
        /\ wPC' = [wPC EXCEPT ![w] = "recording"]
        /\ wOutcome' = [wOutcome EXCEPT ![w] = "ok"]
        /\ UNCHANGED <<poolVars, wSession, queueVars, sentData, badChildBeforeParent,
-                      struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone>>
+                      struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone,
+                      contentVer, ackVer, serverHas, wChunk, wResume, badSkip, badReplay, timeVars>>
 
 WorkerPreSendStopW(w) ==
     /\ queuePC = "running"
@@ -428,7 +545,7 @@ WorkerPreSendStopW(w) ==
     /\ AllowRouteStop
     /\ wPC' = [wPC EXCEPT ![w] = "recording"]
     /\ wOutcome' = [wOutcome EXCEPT ![w] = "stop_unsettled"]
-    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars>>
+    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars, planVars>>
 
 WorkerPreSendFatalW(w) ==
     /\ queuePC = "running"
@@ -437,7 +554,7 @@ WorkerPreSendFatalW(w) ==
     /\ AllowFatalErr
     /\ wPC' = [wPC EXCEPT ![w] = "recording"]
     /\ wOutcome' = [wOutcome EXCEPT ![w] = "err_fatal"]
-    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars>>
+    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars, planVars>>
 
 WorkerMarkInProgressW(w) ==
     /\ queuePC = "running"
@@ -451,6 +568,15 @@ WorkerMarkInProgressW(w) ==
                      ELSE IF "failed" \in memTags[i] THEN MaxSessionFailures - 1
                      ELSE 0
            newAttempts == [memAttempts EXCEPT ![i] = newAtt]
+           \* [plan-3] chunkCheckpointer replay: resume at the saved checkpoint of
+           \* an InProgress row (UpsertInProgress preserves it; a Failed row's is
+           \* cleared), restarting at chunk 0 on a chain-hash or EOF mismatch.
+           a == IF "in_progress" \in memTags[i] THEN ackedDisk[i] ELSE 0
+           cur == contentVer[i]
+           hashFail == a > 0 /\ a <= Len(cur) /\ PrefixCanon(cur, a) # PrefixCanon(ackVer[i], a)
+           eofFail == a > 0 /\ Len(cur) < a
+           mismatch == (hashFail /\ Break # "noChainHashCheck") \/ eofFail
+           resume == IF mismatch THEN 0 ELSE a
        IN
        /\ memTags' = newMem
        /\ memAttempts' = newAttempts
@@ -459,10 +585,16 @@ WorkerMarkInProgressW(w) ==
           ELSE /\ diskTags' = newMem
                /\ diskAttempts' = newAttempts
                /\ unsaved' = 0
+       /\ ackedDisk' = [ackedDisk EXCEPT ![i] = resume]
+       /\ ackVer' = [ackVer EXCEPT ![i] = IF resume = 0 THEN cur ELSE ackVer[i]]
+       /\ wChunk' = [wChunk EXCEPT ![w] = 0]
+       /\ wResume' = [wResume EXCEPT ![w] = resume]
+       /\ badReplay' = (badReplay \/ ("in_progress" \in memTags[i] /\ ~mismatch /\ resume < ServerPrefix(i) - 1))
        /\ sentData' = [sentData EXCEPT ![i] = TRUE]
        /\ wPC' = [wPC EXCEPT ![w] = "uploading"]
        /\ UNCHANGED <<poolVars, wSession, wOutcome, queueVars, accounted, badChildBeforeParent,
-                      struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone>>
+                      struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone,
+                      contentVer, serverHas, badSkip, timeVars>>
 
 -----------------------------------------------------------------------------
 (* uploadOneSession upload & finalize phase: session_upload.go:122-260 *)
@@ -473,13 +605,14 @@ WorkerCancelUploadW(w) ==
     /\ workCtxCancelled
     /\ wPC' = [wPC EXCEPT ![w] = "recording"]
     /\ wOutcome' = [wOutcome EXCEPT ![w] = "err_cancel"]
-    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars>>
+    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars, planVars>>
 
 WorkerDoneW(w) ==
     /\ queuePC = "running"
     /\ wPC[w] = "uploading"
     /\ ~workCtxCancelled
-    /\ wSession[w] \notin PoisonSessions
+    /\ SendsSucceed(wSession[w])
+    /\ wChunk[w] = Len(contentVer[wSession[w]])
     /\ LET i == wSession[w]
            baseTags == IF Break = "noDeleteInProgOnDone"
                        THEN memTags[i] \ {"failed"}
@@ -490,12 +623,13 @@ WorkerDoneW(w) ==
        IN
        /\ memTags' = newMem
        /\ memAttempts' = newAttempts
-       /\ IF nextUnsaved >= DoneSaveBatch
+       /\ IF nextUnsaved >= DoneSaveBatch /\ Break # "noCommitOnDone"
           THEN /\ diskTags' = newMem
                /\ diskAttempts' = newAttempts
                /\ unsaved' = 0
           ELSE /\ UNCHANGED <<diskTags, diskAttempts>>
                /\ unsaved' = nextUnsaved
+       /\ ackedDisk' = IF Break = "staleCheckpointOnDone" THEN ackedDisk ELSE [ackedDisk EXCEPT ![i] = 0]
        /\ rejected' = 0
        /\ struck' = FALSE
        /\ strikesSinceDone' = 0
@@ -504,7 +638,57 @@ WorkerDoneW(w) ==
        /\ wOutcome' = [wOutcome EXCEPT ![w] = "ok"]
        /\ UNCHANGED <<nextJob, finished, settled, workCtxCancelled, extCancelled, hasFirstErr, hasStop, dropped,
                       wSession, queueVars, sentData, badChildBeforeParent,
-                      runNum, runInitTags, runInitAttempts, failKind>>
+                      runNum, runInitTags, runInitAttempts, failKind,
+                      contentVer, ackVer, serverHas, wChunk, wResume, badSkip, badReplay, timeVars>>
+
+\* [plan-3] chunkCheckpointer: a chunk below resumeAcked is replayed locally
+\* (no POST); any later chunk goes to pacer.Send and the server accepts it.
+WorkerSendChunkW(w) ==
+    /\ queuePC = "running"
+    /\ wPC[w] = "uploading"
+    /\ ~workCtxCancelled
+    /\ LET i == wSession[w]
+           v == contentVer[i]
+           k == wChunk[w]
+       IN
+       /\ k < Len(v)
+       /\ IF k < wResume[w]
+          THEN /\ badSkip' = (badSkip \/ Canon(v, k) \notin serverHas[i])
+               /\ wChunk' = [wChunk EXCEPT ![w] = k + 1]
+               /\ UNCHANGED <<wPC, serverHas>>
+          ELSE /\ SendsSucceed(i)
+               /\ serverHas' = [serverHas EXCEPT ![i] = @ \cup {Canon(v, k)}]
+               /\ wPC' = [wPC EXCEPT ![w] = "acking"]
+               /\ UNCHANGED <<badSkip, wChunk>>
+       /\ UNCHANGED <<poolVars, ledgerVars, wSession, wOutcome, queueVars, ghostVars, strikeVars,
+                      contentVer, ackedDisk, ackVer, wResume, badReplay, timeVars>>
+
+\* [plan-3] UpdateCheckpoint commits (index + 1, chain hash) after the 200 ACK.
+\* A crash while a worker is "acking" loses this commit: the server holds the
+\* chunk and the next run replays it once.
+WorkerCommitCheckpointW(w) ==
+    /\ queuePC = "running"
+    /\ wPC[w] = "acking"
+    /\ LET i == wSession[w] IN
+       /\ ackedDisk' = [ackedDisk EXCEPT ![i] = wChunk[w] + 1]
+       /\ ackVer' = [ackVer EXCEPT ![i] = contentVer[i]]
+       /\ wChunk' = [wChunk EXCEPT ![w] = @ + 1]
+       /\ wPC' = [wPC EXCEPT ![w] = "uploading"]
+       /\ UNCHANGED <<poolVars, ledgerVars, wSession, wOutcome, queueVars, ghostVars, strikeVars,
+                      contentVer, serverHas, wResume, badSkip, badReplay, timeVars>>
+
+\* [plan-3] Between runs, a transcript that is not being uploaded is
+\* rewritten (different bytes) or truncated (byte-identical prefix).
+MutateSession ==
+    /\ AllowMutate
+    /\ queuePC \in {"running", "flushed", "crashed"}
+    /\ \E i \in Sessions, v \in Versions \ {0} :
+       /\ contentVer[i] = 0
+       /\ diskTags[i] \cap {"done", "failed"} = {}
+       /\ \A w \in Workers : wSession[w] # i
+       /\ contentVer' = [contentVer EXCEPT ![i] = v]
+    /\ UNCHANGED <<poolVars, ledgerVars, workerVars, queueVars, ghostVars, strikeVars,
+                   ackedDisk, ackVer, serverHas, wChunk, wResume, badSkip, badReplay, timeVars>>
 
 WorkerPostSendSkipW(w) ==
     /\ queuePC = "running"
@@ -516,7 +700,7 @@ WorkerPostSendSkipW(w) ==
        /\ accounted' = [accounted EXCEPT ![i] = IncCap2(@)]
        /\ wPC' = [wPC EXCEPT ![w] = "recording"]
        /\ wOutcome' = [wOutcome EXCEPT ![w] = "ok"]
-       /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, sentData, badChildBeforeParent, strikeVars>>
+       /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, sentData, badChildBeforeParent, strikeVars, planVars>>
 
 \* isLocal = FALSE: server PermanentError (4xx / partial success).
 \* isLocal = TRUE: confirmed reader or encode error after the first chunk on an
@@ -542,12 +726,14 @@ WorkerPermFailW(w) ==
             /\ wPC' = [wPC EXCEPT ![w] = "recording"]
             /\ wOutcome' = [wOutcome EXCEPT ![w] = "stop_unsettled"]
             /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars,
-                           memAttempts, diskAttempts, struck, runNum, runInitTags, runInitAttempts, strikesSinceDone>>
+                           memAttempts, diskAttempts, struck, runNum, runInitTags, runInitAttempts, strikesSinceDone, planVars>>
        ELSE /\ memTags' = newMem
             /\ diskTags' = newMem
             /\ memAttempts' = newAttempts
             /\ diskAttempts' = newAttempts
             /\ unsaved' = 0
+            /\ ackedDisk' = [ackedDisk EXCEPT ![i] = 0]
+            /\ UNCHANGED <<contentVer, ackVer, serverHas, wChunk, wResume, badSkip, badReplay, timeVars>>
             /\ rejected' = newRej
             /\ failKind' = [failKind EXCEPT ![i] = IF isLocal THEN "local" ELSE "perm"]
             /\ accounted' = [accounted EXCEPT ![i] = IncCap2(@)]
@@ -584,10 +770,13 @@ WorkerPostSendStopW(w) ==
                /\ diskAttempts' = cleared
                /\ unsaved' = 0
           ELSE UNCHANGED <<ledgerVars, memAttempts, diskAttempts>>
+       /\ ackedDisk' = IF Break = "quarantineOnRouteStop" /\ memAttempts[i] = MaxSessionFailures - 1
+                       THEN [ackedDisk EXCEPT ![i] = 0] ELSE ackedDisk
        /\ wPC' = [wPC EXCEPT ![w] = "recording"]
        /\ wOutcome' = [wOutcome EXCEPT ![w] = "stop_unsettled"]
        /\ UNCHANGED <<poolVars, wSession, queueVars, ghostVars,
-                      struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone>>
+                      struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone,
+                      contentVer, ackVer, serverHas, wChunk, wResume, badSkip, badReplay, timeVars>>
 
 \* All network retries returned qualifying 5xx/408 (TransientError.strike) on an
 \* unchanged transcript: recordSendFailure under l.mu (session_queue.go).
@@ -595,19 +784,27 @@ WorkerTransientFailW(w) ==
     /\ queuePC = "running"
     /\ wPC[w] = "uploading"
     /\ AllowTransientFail
-    /\ (PoisonSessions = {} \/ wSession[w] \in PoisonSessions)
+    /\ TransientEnabled(wSession[w])
+    /\ wChunk[w] < Len(contentVer[wSession[w]])
+    /\ wChunk[w] >= wResume[w]
     /\ (~workCtxCancelled \/ Break = "strikeOnWorkerStopped")
     /\ LET i == wSession[w]
            nextAtt == memAttempts[i] + 1
            strikeAtt == [memAttempts EXCEPT ![i] = IF nextAtt <= MaxSessionFailures THEN nextAtt ELSE MaxSessionFailures]
            quarantined == [memTags EXCEPT ![i] = (memTags[i] \ {"in_progress"}) \cup {"failed"}]
            cleared == [memAttempts EXCEPT ![i] = 0]
+           \* [plan-3] supervised runs count a strike only once per Cooldown.
+           inCooldown == Supervised /\ Break # "noStrikeCooldownInBackground" /\ clock - lastStrikeAt[i] < Cooldown
        IN
-       /\ failKind' = IF ~workCtxCancelled /\ ~struck THEN [failKind EXCEPT ![i] = "strike"] ELSE failKind
+       /\ failKind' = IF ~workCtxCancelled /\ ~struck
+                      THEN [failKind EXCEPT ![i] = IF inCooldown THEN "cooldown" ELSE "strike"]
+                      ELSE failKind
        /\ wPC' = [wPC EXCEPT ![w] = "recording"]
-       /\ IF struck /\ Break # "noStruckGuard"
+       /\ UNCHANGED <<contentVer, ackVer, serverHas, wChunk, wResume, badSkip, badReplay, clock>>
+       /\ IF (struck /\ Break # "noStruckGuard") \/ inCooldown
           THEN /\ wOutcome' = [wOutcome EXCEPT ![w] = "stop_unsettled"]
-               /\ UNCHANGED <<ledgerVars, memAttempts, diskAttempts, struck, strikesSinceDone, accounted>>
+               /\ UNCHANGED <<ledgerVars, memAttempts, diskAttempts, struck, strikesSinceDone, accounted,
+                              ackedDisk, lastStrikeAt, quarantinedByStrike>>
           ELSE IF nextAtt < MaxSessionFailures \/ Break = "neverQuarantineOnStrike"
           THEN /\ memAttempts' = strikeAtt
                /\ IF Break = "noSaveOnStrike"
@@ -618,7 +815,8 @@ WorkerTransientFailW(w) ==
                /\ struck' = IF Break = "strikeEveryRacer" THEN struck ELSE TRUE
                /\ strikesSinceDone' = strikesSinceDone + 1
                /\ wOutcome' = [wOutcome EXCEPT ![w] = "stop_unsettled"]
-               /\ UNCHANGED <<memTags, accounted>>
+               /\ lastStrikeAt' = IF Supervised THEN [lastStrikeAt EXCEPT ![i] = clock] ELSE lastStrikeAt
+               /\ UNCHANGED <<memTags, accounted, ackedDisk, quarantinedByStrike>>
           ELSE /\ memTags' = quarantined
                /\ diskTags' = quarantined
                /\ memAttempts' = cleared
@@ -628,6 +826,9 @@ WorkerTransientFailW(w) ==
                /\ strikesSinceDone' = strikesSinceDone + 1
                /\ accounted' = [accounted EXCEPT ![i] = IncCap2(@)]
                /\ wOutcome' = [wOutcome EXCEPT ![w] = "ok"]
+               /\ ackedDisk' = [ackedDisk EXCEPT ![i] = 0]
+               /\ lastStrikeAt' = IF Supervised THEN [lastStrikeAt EXCEPT ![i] = clock] ELSE lastStrikeAt
+               /\ quarantinedByStrike' = [quarantinedByStrike EXCEPT ![i] = TRUE]
        /\ UNCHANGED <<poolVars, wSession, queueVars, sentData, badChildBeforeParent,
                       runNum, runInitTags, runInitAttempts>>
 
@@ -638,7 +839,7 @@ WorkerPostSendFatalW(w) ==
     /\ AllowFatalErr
     /\ wPC' = [wPC EXCEPT ![w] = "recording"]
     /\ wOutcome' = [wOutcome EXCEPT ![w] = "err_fatal"]
-    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars>>
+    /\ UNCHANGED <<poolVars, ledgerVars, wSession, queueVars, ghostVars, strikeVars, planVars>>
 
 -----------------------------------------------------------------------------
 (* record(i, s, err) and close(finished[i]): session_queue.go:310-329, 347 *)
@@ -679,7 +880,10 @@ WorkerRecordW(w) ==
        /\ wPC' = [wPC EXCEPT ![w] = "idle"]
        /\ wSession' = [wSession EXCEPT ![w] = 0]
        /\ wOutcome' = [wOutcome EXCEPT ![w] = "none"]
-       /\ UNCHANGED <<nextJob, extCancelled, dropped, rejected, ledgerVars, queueVars, ghostVars, strikeVars>>
+       /\ wChunk' = [wChunk EXCEPT ![w] = 0]
+       /\ wResume' = [wResume EXCEPT ![w] = 0]
+       /\ UNCHANGED <<nextJob, extCancelled, dropped, rejected, ledgerVars, queueVars, ghostVars, strikeVars,
+                      contentVer, ackedDisk, ackVer, serverHas, badSkip, badReplay, timeVars>>
 
 -----------------------------------------------------------------------------
 (* Pool exit, dispatch remaining calculation, flush, cancel, crash, next run *)
@@ -702,18 +906,18 @@ PoolFinish ==
                ELSE /\ resultKind' = "ok"
                     /\ remainingReported' = 0
                     /\ UNCHANGED accounted
-       /\ UNCHANGED <<poolVars, ledgerVars, workerVars, sentData, badChildBeforeParent, strikeVars>>
+       /\ UNCHANGED <<poolVars, ledgerVars, workerVars, sentData, badChildBeforeParent, strikeVars, planVars>>
 
 RunFlush ==
     /\ queuePC = "dispatchDone"
-    /\ IF unsaved > 0 /\ Break # "noFinalFlush"
+    /\ IF unsaved > 0
        THEN /\ diskTags' = memTags
             /\ diskAttempts' = memAttempts
             /\ unsaved' = 0
        ELSE UNCHANGED <<diskTags, unsaved, diskAttempts>>
     /\ queuePC' = "flushed"
     /\ UNCHANGED <<poolVars, memTags, workerVars, resultKind, remainingReported, ghostVars,
-                   memAttempts, struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone>>
+                   memAttempts, struck, runNum, runInitTags, runInitAttempts, failKind, strikesSinceDone, planVars>>
 
 ExternalCancel ==
     /\ AllowExternalCancel
@@ -722,20 +926,23 @@ ExternalCancel ==
     /\ extCancelled' = TRUE
     /\ workCtxCancelled' = TRUE
     /\ UNCHANGED <<nextJob, finished, settled, hasFirstErr, hasStop, dropped, rejected,
-                   ledgerVars, workerVars, queueVars, ghostVars, strikeVars>>
+                   ledgerVars, workerVars, queueVars, ghostVars, strikeVars, planVars>>
 
 ProcessCrash ==
     /\ AllowCrash
     /\ queuePC \in {"running", "dispatchDone"}
     /\ queuePC' = "crashed"
-    /\ UNCHANGED <<poolVars, ledgerVars, workerVars, resultKind, remainingReported, ghostVars, strikeVars>>
+    /\ UNCHANGED <<poolVars, ledgerVars, workerVars, resultKind, remainingReported, ghostVars, strikeVars, planVars>>
 
 \* The next `terma history upload` invocation: a fresh routeBucket (struck and
 \* rejected reset) reloads state.json; Done and Failed sessions are skipped.
 \* The rest run as one queue in index order. Go runs w.resume (InProgress)
 \* before w.upload, so multi-run configs put the poison session first.
+\* [plan-3] A run also follows a crash (SIGKILL or power loss): the ledger on
+\* disk is all that survives. Supervised runs advance the wall clock by the
+\* supervisor's backoff (RunGap).
 NextRun ==
-    /\ queuePC = "flushed"
+    /\ queuePC \in {"flushed", "crashed"}
     /\ runNum < MaxRuns
     /\ \E i \in Sessions : diskTags[i] \cap {"done", "failed"} = {}
     /\ LET skip == [i \in Sessions |-> diskTags[i] \cap {"done", "failed"} # {}] IN
@@ -765,7 +972,11 @@ NextRun ==
        /\ accounted' = [i \in Sessions |-> IF skip[i] THEN 1 ELSE 0]
        /\ failKind' = [i \in Sessions |-> "none"]
        /\ strikesSinceDone' = 0
-       /\ UNCHANGED <<diskTags, diskAttempts, badChildBeforeParent>>
+       /\ wChunk' = [w \in Workers |-> 0]
+       /\ wResume' = [w \in Workers |-> 0]
+       /\ clock' = IF Supervised THEN clock + RunGap ELSE clock
+       /\ UNCHANGED <<diskTags, diskAttempts, badChildBeforeParent,
+                      contentVer, ackedDisk, ackVer, serverHas, badSkip, badReplay, lastStrikeAt, quarantinedByStrike>>
 
 Terminated ==
     /\ queuePC \in {"flushed", "crashed"}
@@ -792,8 +1003,13 @@ WorkerPostSendStop == \E w \in Workers : WorkerPostSendStopW(w)
 WorkerPostSendFatal == \E w \in Workers : WorkerPostSendFatalW(w)
 WorkerTransientFail == \E w \in Workers : WorkerTransientFailW(w)
 WorkerRecord == \E w \in Workers : WorkerRecordW(w)
+WorkerSendChunk == \E w \in Workers : WorkerSendChunkW(w)
+WorkerCommitCheckpoint == \E w \in Workers : WorkerCommitCheckpointW(w)
 
 Next ==
+    \/ WorkerSendChunk
+    \/ WorkerCommitCheckpoint
+    \/ MutateSession
     \/ WorkerTakeJob
     \/ WorkerExit
     \/ WorkerWaitParent
@@ -834,7 +1050,9 @@ WorkerProgress(w) ==
     \/ WorkerMarkInProgressW(w)
     \/ WorkerCancelUploadW(w)
     \/ WorkerDoneW(w)
-    \/ (wSession[w] \in PoisonSessions /\ WorkerTransientFailW(w))
+    \/ WorkerSendChunkW(w)
+    \/ WorkerCommitCheckpointW(w)
+    \/ ((wSession[w] \in PoisonSessions \/ Outage) /\ WorkerTransientFailW(w))
     \/ WorkerRecordW(w)
 
 LiveSpec ==
@@ -850,5 +1068,10 @@ QueueTerminates == <>(queuePC \in {"flushed", "crashed"})
 \* QA #74 P1-1: across runs, a session whose every send returns qualifying 5xx
 \* is set aside and every other session in the project eventually uploads.
 HealthySessionsUnblock == <>(\A i \in Sessions \ PoisonSessions : "done" \in diskTags[i])
+
+\* [plan-3] Under the supervised 6-hour strike cooldown, a session whose every
+\* send returns 5xx is still quarantined once it has drawn MaxSessionFailures
+\* strikes in spaced Cooldown windows, which unblocks the rest of its project.
+EventualQuarantineOfPoisonSession == \A i \in PoisonSessions : <>("failed" \in diskTags[i])
 
 =============================================================================

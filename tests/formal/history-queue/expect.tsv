@@ -7,3 +7,9 @@ queue-poison-peer-stop	pass
 queue-poison-unblocks	pass	HealthySessionsUnblock
 holdings-safety-3w	pass
 holdings-liveness	pass	HoldingsCancelDrainsCleanly
+queue-checkpoint-crash	pass
+queue-background-cooldown	pass
+queue-background-poison-liveness	pass	EventualQuarantineOfPoisonSession
+holdings-batch-3w	pass
+preempt-safety	pass
+preempt-liveness	pass	ForegroundEventuallyRuns
