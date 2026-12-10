@@ -17,6 +17,8 @@ type Error struct {
 	Message    string
 	RequestID  string
 	RetryAfter time.Duration
+
+	FromAuthHost bool
 }
 
 const (

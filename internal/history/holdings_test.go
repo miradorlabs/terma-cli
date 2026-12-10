@@ -31,6 +31,13 @@ func holdingsServer(t *testing.T, throttled int32, status int, retryAfter string
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"project_id": "p1",
+				"holdings":   []map[string]any{{"source_system": "claude", "session_id": "s1"}},
+			})
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"project_id": "p1",
 			"sessions":   []map[string]any{{"source_system": "claude", "session_id": "s1"}},

@@ -239,8 +239,35 @@ func sortedPlans(m map[string]*routeSessionPlan) []*routeSessionPlan {
 	for _, sp := range m {
 		out = append(out, sp)
 	}
+	root := map[string]string{}
+	var find func(k string) string
+	find = func(k string) string {
+		r, ok := root[k]
+		if !ok || r == k {
+			return k
+		}
+		r = find(r)
+		root[k] = r
+		return r
+	}
+	for _, sp := range out {
+		if pk := parentKey(sp); pk != "" && m[pk] != nil {
+			a, b := find(sp.key), find(pk)
+			if a != b {
+				root[max(a, b)] = min(a, b)
+			}
+		}
+	}
+	newest := map[string]time.Time{}
+	for _, sp := range out {
+		r := find(sp.key)
+		if sp.file.ModTime.After(newest[r]) {
+			newest[r] = sp.file.ModTime
+		}
+	}
 	slices.SortFunc(out, func(a, b *routeSessionPlan) int {
-		return cmp.Or(a.file.ModTime.Compare(b.file.ModTime), strings.Compare(a.key, b.key))
+		ra, rb := find(a.key), find(b.key)
+		return cmp.Or(newest[rb].Compare(newest[ra]), strings.Compare(ra, rb), b.file.ModTime.Compare(a.file.ModTime), strings.Compare(a.key, b.key))
 	})
 	return orderParentsFirst(out)
 }

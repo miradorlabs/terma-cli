@@ -1,0 +1,173 @@
+package history
+
+import (
+	"context"
+	"errors"
+	"math/rand/v2"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/account/api"
+)
+
+const (
+	offlineFastRetries   = 4
+	offlineFastBase      = time.Second
+	offlineSustainedBase = 15 * time.Second
+	offlineSustainedMax  = 5 * time.Minute
+	shortRetryAttempts   = 3
+	infiniteThrottleCap  = 5 * time.Minute
+	infiniteWaitBudget   = time.Duration(1<<62 - 1)
+)
+
+type holdingsFailure int
+
+const (
+	holdingsFailFast holdingsFailure = iota
+	holdingsOffline
+	holdingsThrottled
+	holdingsShortRetry
+)
+
+func classifyHoldingsError(err error) (holdingsFailure, int) {
+	if errors.Is(err, api.ErrCaptivePortal) || errors.Is(err, api.ErrRedirectRefused) {
+		return holdingsOffline, 0
+	}
+	if apiErr, ok := errors.AsType[*api.Error](err); ok {
+		switch apiErr.StatusCode {
+		case http.StatusNetworkAuthenticationRequired:
+			return holdingsOffline, apiErr.StatusCode
+		case http.StatusTooManyRequests, http.StatusServiceUnavailable:
+			return holdingsThrottled, apiErr.StatusCode
+		case http.StatusRequestTimeout, http.StatusBadGateway, http.StatusGatewayTimeout:
+			return holdingsShortRetry, apiErr.StatusCode
+		}
+		return holdingsFailFast, apiErr.StatusCode
+	}
+	if _, ok := errors.AsType[*url.Error](err); ok {
+		return holdingsOffline, 0
+	}
+	return holdingsFailFast, 0
+}
+
+type offlineTracker struct {
+	limit    time.Duration
+	infinite bool
+	elapsed  time.Duration
+	attempt  int
+	rand     func() float64
+}
+
+func (o *offlineTracker) next() (time.Duration, bool) {
+	var base time.Duration
+	if o.attempt < offlineFastRetries {
+		base = offlineFastBase << o.attempt
+	} else {
+		if !o.infinite && o.elapsed >= o.limit {
+			return 0, false
+		}
+		base = min(offlineSustainedBase<<min(o.attempt-offlineFastRetries, 5), offlineSustainedMax)
+	}
+	o.attempt++
+	wait := positiveJitter(base, throttleJitterPct, o.rand)
+	o.elapsed += wait
+	return wait, true
+}
+
+func (c *APIHoldingsChecker) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
+}
+
+func (c *APIHoldingsChecker) randFn() func() float64 {
+	if c.Rand != nil {
+		return c.Rand
+	}
+	return rand.Float64
+}
+
+func (c *APIHoldingsChecker) sleepFn(client *api.Client) func(context.Context, time.Duration) error {
+	if c.Sleep != nil {
+		return c.Sleep
+	}
+	return func(ctx context.Context, d time.Duration) error {
+		return sleepWallAware(ctx, d, c.now, client.CloseIdleConnections)
+	}
+}
+
+func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Client, gate *pauseGate, call func(context.Context) error) error {
+	throttle := newThrottleTracker(c.Rand)
+	if c.InfiniteThrottle {
+		throttle.budget = infiniteWaitBudget
+	}
+	offline := &offlineTracker{limit: c.OfflineWait, infinite: c.InfiniteOffline, rand: c.randFn()}
+	short := 0
+	sleep := c.sleepFn(client)
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := gate.wait(ctx, func(ctx context.Context, d time.Duration) error {
+			return c.Keepalive.sleep(ctx, d, RetryPhaseHoldings, 0, sleep)
+		}); err != nil {
+			return err
+		}
+		var err error
+		c.Keepalive.runInFlight(ctx, RetryPhaseHoldings, func() { err = call(ctx) })
+		if err == nil {
+			return nil
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		kind, status := classifyHoldingsError(err)
+		wait, hold, ok := c.holdingsBackoff(kind, err, throttle, offline, &short)
+		if !ok {
+			return err
+		}
+		if kind == holdingsOffline {
+			client.CloseIdleConnections()
+		}
+		resumeAt := time.Now().Add(wait)
+		if hold {
+			gate.hold(resumeAt)
+		}
+		if err := c.Keepalive.sleep(ctx, wait, RetryPhaseHoldings, status, sleep); err != nil {
+			return err
+		}
+		if hold {
+			gate.passed(resumeAt)
+		}
+		if hold && c.Recheck != nil {
+			if err := c.Recheck(ctx); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (c *APIHoldingsChecker) holdingsBackoff(kind holdingsFailure, err error, throttle *throttleTracker, offline *offlineTracker, short *int) (time.Duration, bool, bool) {
+	switch kind {
+	case holdingsOffline:
+		w, ok := offline.next()
+		return w, true, ok
+	case holdingsThrottled:
+		apiErr, _ := errors.AsType[*api.Error](err)
+		w, ok := throttle.next(apiErr.RetryAfter)
+		if c.InfiniteThrottle {
+			w = min(w, infiniteThrottleCap)
+		}
+		return w, true, ok
+	case holdingsShortRetry:
+		if *short >= shortRetryAttempts {
+			return 0, false, false
+		}
+		w := offlineFastBase << *short
+		*short++
+		return w, false, true
+	}
+	return 0, false, false
+}

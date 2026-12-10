@@ -61,6 +61,9 @@ func (l *routeLedger) skip(sp *routeSessionPlan, reason string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.sum.addSkippedSession(reason, 1)
+	if reason == SkipActive || reason == SkipUnreadable {
+		l.sum.addDeferred(reason, sp.file.SourceSystem, sp.file.SessionID)
+	}
 	l.report(sessionEvent(ProgressSessionSkipped, l.b, sp, reason))
 }
 
@@ -189,7 +192,7 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 func (l *routeLedger) stopRoute(remaining int, stop *routeStop) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	stopRouteWithIssue(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, l.report, l.sum)
+	stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && retryableStop(stop.skipReason), l.report, l.sum)
 }
 
 type sessionQueue struct {

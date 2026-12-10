@@ -124,6 +124,8 @@ type historyFixture struct {
 	throttleOTLP   int
 	otlpEncodings  []string
 	holdingsViews  []string
+	holdingsVerbs  []string
+	batchMissing   bool
 }
 
 func (f *historyFixture) answer(set func(f *historyFixture)) {
@@ -230,12 +232,21 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 			if body != "" {
 				_, _ = io.WriteString(w, body)
 			}
-		case "/v1/ai/sessions":
+		case "/v1/ai/sessions", "/v1/ai/sessions/holdings":
+			batch := path == "/v1/ai/sessions/holdings"
 			proj := r.Header.Get(sendas.ProjectHeader)
 			fx.mu.Lock()
+			if batch && (fx.batchMissing || r.Method != http.MethodPost) {
+				fx.mu.Unlock()
+				http.NotFound(w, r)
+				return
+			}
 			fx.holdings++
 			fx.holdingsUA = append(fx.holdingsUA, r.UserAgent())
-			fx.holdingsViews = append(fx.holdingsViews, r.URL.Query().Get("view"))
+			fx.holdingsVerbs = append(fx.holdingsVerbs, r.Method)
+			if !batch {
+				fx.holdingsViews = append(fx.holdingsViews, r.URL.Query().Get("view"))
+			}
 			status, body, held, hook := fx.holdingsStatus[proj], fx.holdingsBody[proj], fx.held[proj], fx.onHoldings
 			if fx.throttleHeld > 0 {
 				fx.throttleHeld--
@@ -260,6 +271,10 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 				held = []map[string]any{}
 			}
 			w.Header().Set("Content-Type", "application/json")
+			if batch {
+				_ = json.NewEncoder(w).Encode(map[string]any{"project_id": proj, "holdings": batchHoldings(t, r, held)})
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"project_id": proj,
 				"sessions":   held,
@@ -753,9 +768,9 @@ func TestHistoryUploadUsesHistoricalRoutesAndUserAgent(t *testing.T) {
 			t.Errorf("holdings User-Agent = %q, want terma-history/*", ua)
 		}
 	}
-	for _, v := range fx.holdingsViews {
-		if v != "basic" {
-			t.Errorf("holdings view = %q, want basic", v)
+	for _, v := range fx.holdingsVerbs {
+		if v != http.MethodPost {
+			t.Errorf("holdings used %s, want the batch POST", v)
 		}
 	}
 	if !slices.Contains(fx.otlpEncodings, "gzip") {
@@ -825,5 +840,47 @@ func TestFormatRetryWaitTTY(t *testing.T) {
 	got = formatRetryWaitTTY(history.RetryWaitEvent{Phase: "holdings", Elapsed: time.Minute})
 	if got != "  still waiting on the server (holdings, 1m0s so far)...\n" {
 		t.Errorf("in-flight line = %q", got)
+	}
+}
+
+func batchHoldings(t *testing.T, r *http.Request, held []map[string]any) []map[string]any {
+	t.Helper()
+	var req struct {
+		SessionIDs []string `json:"session_ids"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil || len(req.SessionIDs) == 0 {
+		t.Errorf("holdings batch body: %v (%d ids)", err, len(req.SessionIDs))
+	}
+	asked := map[string]bool{}
+	for _, id := range req.SessionIDs {
+		asked[id] = true
+	}
+	out := []map[string]any{}
+	for _, h := range held {
+		if id, _ := h["session_id"].(string); asked[id] {
+			out = append(out, map[string]any{"source_system": h["source_system"], "session_id": id})
+		}
+	}
+	return out
+}
+
+func TestHistoryUploadFallsBackToTheSessionListOnAnOlderServer(t *testing.T) {
+	fx := newHistoryFixture(t)
+	fx.answer(func(f *historyFixture) { f.batchMissing = true })
+	out, _, err := termaRun{}.exec(t, "history", "upload")
+	if err != nil {
+		t.Fatalf("upload: %v\n%s", err, out)
+	}
+	fx.mu.Lock()
+	defer fx.mu.Unlock()
+	if len(fx.holdingsViews) == 0 || len(fx.otlpPaths) == 0 {
+		t.Fatalf("views=%v otlp=%v, want the legacy GET holdings check and sends", fx.holdingsViews, fx.otlpPaths)
+	}
+	for _, v := range fx.holdingsViews {
+		if v != "basic" {
+			t.Errorf("holdings view = %q, want basic", v)
+		}
 	}
 }

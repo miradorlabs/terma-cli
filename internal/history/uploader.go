@@ -3,8 +3,6 @@ package history
 import (
 	"context"
 	"errors"
-	"fmt"
-	"io/fs"
 	"maps"
 	"slices"
 	"strings"
@@ -133,6 +131,13 @@ type routeBucket struct {
 	sessions map[string]*routeSessionPlan
 	rejected int
 	struck   bool
+	carry    *routeCarry
+}
+
+type routeCarry struct {
+	stopped        bool
+	stopSkipReason string
+	stopIssueIdx   int
 }
 
 func Upload(ctx context.Context, opts Options) (Summary, error) {
@@ -206,6 +211,10 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	}
 
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
+	if !opts.PlanFirst && !opts.DryRun {
+		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, nowFn, activeWindow, maxReqBytes, report, &sum)
+		return sum, werr
+	}
 	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, activeWindow, &sum)
 	if err != nil {
 		if opts.PlanFirst && errors.Is(err, context.Canceled) {
@@ -296,142 +305,4 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
 	sortProjectIssues()
 	return sum, nil
-}
-
-func discoverAndPlan(
-	ctx context.Context,
-	opts Options,
-	resolver *cwdResolver,
-	existingStates map[string]RouteState,
-	resumableByRoute map[string]map[string]bool,
-	resumableKeys map[string]bool,
-	labelFor func(routing.Project) string,
-	userIDFor func(routing.Project, string) string,
-	now time.Time,
-	activeWindow time.Duration,
-	sum *Summary,
-) (map[string]*routeBucket, map[string]*heldRoute, error) {
-	buckets := map[string]*routeBucket{}
-	held := map[string]*heldRoute{}
-	addBucketPlan := func(eid string, project routing.Project, key string, f agents.HistoryFile, companions []agents.HistoryFile, src agents.HistorySource, recs int, bytes int64) {
-		b := buckets[eid]
-		if b == nil {
-			b = &routeBucket{project: project, label: labelFor(project), sessions: map[string]*routeSessionPlan{}}
-			buckets[eid] = b
-		}
-		sp := b.sessions[key]
-		if sp == nil {
-			sp = &routeSessionPlan{key: key, file: f, companions: companions, source: src}
-			b.sessions[key] = sp
-		}
-		sp.records += recs
-		sp.estimatedBytes += bytes
-	}
-	for _, src := range opts.Sources {
-		if err := ctx.Err(); err != nil {
-			sum.Interrupted = true
-			return nil, nil, err
-		}
-		files, err := src.DiscoverHistory(ctx, agents.HistoryDiscoverOptions{
-			Since:        opts.Since,
-			Now:          now,
-			ActiveWindow: activeWindow,
-		})
-		if err != nil {
-			if opts.PlanFirst && errors.Is(err, context.Canceled) {
-				sum.Interrupted = true
-				return nil, nil, err
-			}
-			return nil, nil, fmt.Errorf("discover %s history: %w", src.SourceSystem(), err)
-		}
-		scanned := scanHistoryFiles(ctx, src, files, resumableKeys, resolver, sourceConsentMemo(src, opts))
-		defer scanned.stop()
-		for i, f := range files {
-			if err := ctx.Err(); err != nil {
-				sum.Interrupted = true
-				return nil, nil, err
-			}
-			sum.DiscoveredFiles++
-			scan := scanned.get(i)
-			if scan.skip != "" {
-				if scan.unreadable != "" {
-					sum.addUnreadable(scan.unreadable)
-				}
-				sum.addSkippedSession(scan.skip, 1)
-				continue
-			}
-			key, companions, segSums := scan.key, scan.companions, scan.segs
-			if err := scan.err; err != nil {
-				if errors.Is(err, context.Canceled) {
-					sum.Interrupted = true
-					return nil, nil, err
-				}
-				if errors.Is(err, fs.ErrNotExist) {
-					sum.addSkippedSession(SkipMissingFile, 1)
-				} else {
-					sum.addSkippedSession(SkipUnreadable, 1)
-				}
-				continue
-			}
-			anyRouted := false
-			for _, rs := range segSums {
-				if !rs.ok {
-					eid := rs.target.Project.EnrollmentID
-					projectBlocked := eid != "" && strings.HasPrefix(rs.skipReason, SkipProjectBlockedPrefix)
-					if !f.OutsideSince || resumableByRoute[eid][key] && (rs.skipReason == SkipNotSelected || opts.PlanFirst && projectBlocked) {
-						sum.addSkippedSegment(rs.skipReason, 1)
-						if opts.PlanFirst && projectBlocked {
-							hr := held[eid]
-							if hr == nil {
-								hr = &heldRoute{
-									project:    rs.target.Project,
-									label:      labelFor(rs.target.Project),
-									skipReason: rs.skipReason,
-									sessions:   map[string]bool{},
-								}
-								held[eid] = hr
-							}
-							hr.sessions[key] = true
-						}
-					}
-					continue
-				}
-				eid := rs.target.Project.EnrollmentID
-				if f.OutsideSince && !resumableByRoute[eid][key] {
-					continue
-				}
-				anyRouted = true
-				if !opts.DryRun {
-					addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
-				}
-			}
-			if !opts.DryRun || !anyRouted {
-				continue
-			}
-			if _, statSkip, serr := statSession(ctx, src, f, companions); serr != nil {
-				sum.Interrupted = true
-				return nil, nil, serr
-			} else if statSkip != "" {
-				sum.addSkippedSession(statSkip, 1)
-				continue
-			}
-			byRoute, merr := measureDryRunSession(ctx, opts, src, f, key, resolver, existingStates, resumableByRoute, userIDFor, sum)
-			if merr != nil {
-				if errors.Is(merr, context.Canceled) {
-					sum.Interrupted = true
-					return nil, nil, merr
-				}
-				if errors.Is(merr, fs.ErrNotExist) {
-					sum.addSkippedSession(SkipMissingFile, 1)
-				} else {
-					sum.addSkippedSession(SkipUnreadable, 1)
-				}
-				continue
-			}
-			for eid, est := range byRoute {
-				addBucketPlan(eid, est.project, key, f, companions, src, est.records, est.bytes)
-			}
-		}
-	}
-	return buckets, held, nil
 }

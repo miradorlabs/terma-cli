@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bufio"
 	"bytes"
 	"cmp"
 	"context"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"strings"
@@ -112,8 +114,31 @@ func newHTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{Timeout: timeout, CheckRedirect: refuseRedirects}
 }
 
+var (
+	ErrRedirectRefused = errors.New("the Terma API does not redirect API requests")
+	ErrCaptivePortal   = errors.New("the network answered with a web page instead of the Terma API (a captive portal or proxy sign-in page?)")
+)
+
 func refuseRedirects(req *http.Request, _ []*http.Request) error {
-	return fmt.Errorf("refusing to follow redirect to %s: the Terma API does not redirect API requests", req.URL.Redacted())
+	return fmt.Errorf("refusing to follow redirect to %s: %w", req.URL.Redacted(), ErrRedirectRefused)
+}
+
+func (c *Client) BaseURL() string { return c.baseURL }
+
+func (c *Client) CloseIdleConnections() {
+	if c != nil && c.http != nil {
+		c.http.CloseIdleConnections()
+	}
+}
+
+func markHost(err error, h host) error {
+	if h != authHost {
+		return err
+	}
+	if apiErr, ok := errors.AsType[*Error](err); ok {
+		apiErr.FromAuthHost = true
+	}
+	return err
 }
 
 type host int
@@ -223,7 +248,7 @@ func (c *Client) do(ctx context.Context, h host, method, path string, query url.
 	}
 
 	if resp.StatusCode == http.StatusUnauthorized && c.canRefresh() {
-		refusal := parseError(resp)
+		refusal := markHost(parseError(resp), h)
 		resp.Body.Close()
 		if apiErr, ok := errors.AsType[*Error](refusal); ok && apiErr.SignInRetired() {
 			c.markRetired()
@@ -243,7 +268,7 @@ func (c *Client) do(ctx context.Context, h host, method, path string, query url.
 	defer resp.Body.Close()
 
 	meta := &Meta{StatusCode: resp.StatusCode, ETag: resp.Header.Get("ETag")}
-	err = decode(resp, out)
+	err = markHost(decode(resp, out), h)
 	if apiErr, ok := errors.AsType[*Error](err); ok && apiErr.SignInRetired() {
 		c.markRetired()
 		return meta, fmt.Errorf("%w: %w", errRetired, err)
@@ -302,6 +327,9 @@ func (c *Client) attemptAs(ctx context.Context, h host, method, path string, bod
 func (c *Client) send(req *http.Request, method, path string) (*http.Response, error) {
 	resp, err := c.http.Do(req)
 	if err != nil {
+		if req.Context().Err() == nil {
+			c.http.CloseIdleConnections()
+		}
 		return nil, fmt.Errorf("%s %s: %w", method, path, err)
 	}
 	return resp, nil
@@ -361,8 +389,33 @@ func decode(resp *http.Response, out any) error {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil
 	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+	br := bufio.NewReader(resp.Body)
+	if looksLikeWebPage(resp.Header.Get("Content-Type"), br) {
+		_, _ = io.Copy(io.Discard, br)
+		return ErrCaptivePortal
+	}
+	if err := json.NewDecoder(br).Decode(out); err != nil {
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil
+}
+
+func looksLikeWebPage(contentType string, br *bufio.Reader) bool {
+	if mt, _, err := mime.ParseMediaType(contentType); err == nil && (mt == "text/html" || mt == "application/xhtml+xml") {
+		return true
+	}
+	for {
+		b, err := br.Peek(1)
+		if err != nil || len(b) == 0 {
+			return false
+		}
+		switch b[0] {
+		case ' ', '\t', '\r', '\n':
+			_, _ = br.ReadByte()
+		case '<':
+			return true
+		default:
+			return false
+		}
+	}
 }
