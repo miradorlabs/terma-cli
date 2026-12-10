@@ -104,3 +104,18 @@ func TestTheEnvOverrideDropsWhatArrives(t *testing.T) {
 		t.Errorf("a run that arrived under the override came back: %+v", d)
 	}
 }
+
+func TestThePhraseWorksWithoutARoutedProject(t *testing.T) {
+	stateDir := t.TempDir()
+	env := Env{StateDir: stateDir, Cwd: t.TempDir(), Routing: NewRouting("", nil), Now: time.Now()}
+	msg, ok := env.NotificationCommand("terma off")
+	if !ok || msg != "Terma notifications are off. If you ever want them back, type `terma on`." {
+		t.Fatalf("NotificationCommand = %q, %v", msg, ok)
+	}
+	if !notifications.ReadMute(stateDir).Active(time.Now().AddDate(1, 0, 0)) {
+		t.Error("the mute was not written")
+	}
+	if _, ok := env.NotificationCommand("terma off now"); ok {
+		t.Error("handled a prompt that is not a command")
+	}
+}

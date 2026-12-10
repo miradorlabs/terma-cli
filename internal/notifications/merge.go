@@ -98,24 +98,28 @@ func take(stateDir string, s Session, o Owner, now time.Time, m Mute) (Delivery,
 		}
 	}
 	d := Render(pending, shown.IDs, now)
+	keep := kept(in.Notifications, shown.IDs, d.IDs, ids(dropped))
 	if d.Empty() {
 		if len(dropped) > 0 {
-			_ = write(shownPath, shownFile{IDs: slices.Concat(shown.IDs, ids(dropped))})
+			_ = write(shownPath, shownFile{IDs: keep})
 		}
 		return Delivery{}, false
-	}
-	d.IDs = append(d.IDs, ids(dropped)...)
-	inbox := ids(in.Notifications)
-	var keep []string
-	for _, k := range slices.Concat(shown.IDs, d.IDs) {
-		if inInbox(k, inbox) && !slices.Contains(keep, k) {
-			keep = append(keep, k)
-		}
 	}
 	if write(shownPath, shownFile{IDs: keep}) != nil {
 		return Delivery{}, false
 	}
 	return d, true
+}
+
+func kept(inbox []Notification, lists ...[]string) []string {
+	have := ids(inbox)
+	var keep []string
+	for _, k := range slices.Concat(lists...) {
+		if inInbox(k, have) && !slices.Contains(keep, k) {
+			keep = append(keep, k)
+		}
+	}
+	return keep
 }
 
 func ids(ns []Notification) []string {
