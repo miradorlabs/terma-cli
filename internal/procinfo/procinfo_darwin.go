@@ -76,38 +76,40 @@ func executableOf(pid int) (Executable, bool) {
 	return Executable{Path: path, Run: path}, true
 }
 
-func ownsConn(pid int, c conn) bool {
+func connMatcher(c conn) func(int) bool {
 	fds := make([]byte, procFDInfoSize*maxFDsPerProcess)
-	n, ok := procInfo(procInfoCallPIDInfo, pid, procPIDListFDs, 0, fds)
-	if !ok {
+	info := make([]byte, socketFDInfoSize)
+	return func(pid int) bool {
+		n, ok := procInfo(procInfoCallPIDInfo, pid, procPIDListFDs, 0, fds)
+		if !ok {
+			return false
+		}
+		for i := 0; i+procFDInfoSize <= n; i += procFDInfoSize {
+			fd := int32(binary.LittleEndian.Uint32(fds[i:]))
+			if binary.LittleEndian.Uint32(fds[i+4:]) != proxFDTypeSocket {
+				continue
+			}
+			if m, ok := procInfo(procInfoCallFDInfo, pid, procPIDFDSocketInfo, uint64(fd), info); !ok || m < offLocalAddr+16 {
+				continue
+			}
+			if binary.LittleEndian.Uint32(info[offSocketKind:]) != sockInfoTCP {
+				continue
+			}
+			end := func(addrOff, portOff int) netip.AddrPort {
+				raw := binary.LittleEndian.Uint32(info[portOff:])
+				port := uint16(raw>>8) | uint16(raw<<8)
+				a := [16]byte(info[addrOff : addrOff+16])
+				if info[offVFlag]&iniIPv4 != 0 {
+					return netip.AddrPortFrom(netip.AddrFrom4([4]byte(a[12:])), port)
+				}
+				return netip.AddrPortFrom(netip.AddrFrom16(a), port)
+			}
+			if c.is(end(offLocalAddr, offLocalPort), end(offForeignAddr, offForeignPort)) {
+				return true
+			}
+		}
 		return false
 	}
-	info := make([]byte, socketFDInfoSize)
-	for i := 0; i+procFDInfoSize <= n; i += procFDInfoSize {
-		fd := int32(binary.LittleEndian.Uint32(fds[i:]))
-		if binary.LittleEndian.Uint32(fds[i+4:]) != proxFDTypeSocket {
-			continue
-		}
-		if m, ok := procInfo(procInfoCallFDInfo, pid, procPIDFDSocketInfo, uint64(fd), info); !ok || m < offLocalAddr+16 {
-			continue
-		}
-		if binary.LittleEndian.Uint32(info[offSocketKind:]) != sockInfoTCP {
-			continue
-		}
-		end := func(addrOff, portOff int) netip.AddrPort {
-			raw := binary.LittleEndian.Uint32(info[portOff:])
-			port := uint16(raw>>8) | uint16(raw<<8)
-			a := [16]byte(info[addrOff : addrOff+16])
-			if info[offVFlag]&iniIPv4 != 0 {
-				return netip.AddrPortFrom(netip.AddrFrom4([4]byte(a[12:])), port)
-			}
-			return netip.AddrPortFrom(netip.AddrFrom16(a), port)
-		}
-		if c.is(end(offLocalAddr, offLocalPort), end(offForeignAddr, offForeignPort)) {
-			return true
-		}
-	}
-	return false
 }
 
 func allPIDs() []int {

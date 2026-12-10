@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -15,6 +16,11 @@ import (
 	"testing"
 	"time"
 
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 
@@ -349,5 +355,213 @@ func TestAPartAgesOutFromWhenItArrived(t *testing.T) {
 	r := newRelay(Options{Dir: dir, Token: token})
 	if removed := r.sweepOutbox(time.Now()); len(removed[rt]) != 1 {
 		t.Fatalf("removed %v; want the part past its time since it arrived", removed)
+	}
+}
+
+func TestMergeBodiesWireParityAndMalformedRejection(t *testing.T) {
+	t.Parallel()
+	marshal := func(m proto.Message) []byte {
+		b, err := proto.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	t.Run("logs_parity", func(t *testing.T) {
+		m1 := logsOf("A", 2, kv("prompt", "first"))
+		m2 := logsOf("B", 3, kv("prompt", "second"))
+		bodies := [][]byte{marshal(m1), marshal(m2)}
+		merged, err := mergeBodies(Logs, bodies)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(merged, bytes.Join(bodies, nil)) {
+			t.Fatal("mergeBodies did not concatenate wire bytes directly")
+		}
+		var got logspb.LogsData
+		if err := proto.Unmarshal(merged, &got); err != nil {
+			t.Fatal(err)
+		}
+		want := &logspb.LogsData{ResourceLogs: append(m1.ResourceLogs, m2.ResourceLogs...)}
+		if !proto.Equal(&got, want) {
+			t.Fatalf("merged logs differ from proto merge")
+		}
+	})
+	t.Run("traces_parity", func(t *testing.T) {
+		m1 := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "s1")}},
+			ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{
+				Name: "span-1", TraceId: bytes.Repeat([]byte{1}, 16), SpanId: bytes.Repeat([]byte{2}, 8),
+			}}}},
+		}}}
+		m2 := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "s2")}},
+			ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{
+				Name: "span-2", TraceId: bytes.Repeat([]byte{3}, 16), SpanId: bytes.Repeat([]byte{4}, 8),
+			}}}},
+		}}}
+		bodies := [][]byte{marshal(m1), marshal(m2)}
+		merged, err := mergeBodies(Traces, bodies)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got tracepb.TracesData
+		if err := proto.Unmarshal(merged, &got); err != nil {
+			t.Fatal(err)
+		}
+		want := &tracepb.TracesData{ResourceSpans: append(m1.ResourceSpans, m2.ResourceSpans...)}
+		if !proto.Equal(&got, want) {
+			t.Fatalf("merged traces differ from proto merge")
+		}
+	})
+	t.Run("metrics_parity", func(t *testing.T) {
+		m1 := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "m1")}},
+			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+				Name: "c1", Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{{Value: &metricspb.NumberDataPoint_AsInt{AsInt: 1}}}}},
+			}}}},
+		}}}
+		m2 := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "m2")}},
+			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+				Name: "c2", Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{{Value: &metricspb.NumberDataPoint_AsInt{AsInt: 2}}}}},
+			}}}},
+		}}}
+		bodies := [][]byte{marshal(m1), marshal(m2)}
+		merged, err := mergeBodies(Metrics, bodies)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got metricspb.MetricsData
+		if err := proto.Unmarshal(merged, &got); err != nil {
+			t.Fatal(err)
+		}
+		want := &metricspb.MetricsData{ResourceMetrics: append(m1.ResourceMetrics, m2.ResourceMetrics...)}
+		if !proto.Equal(&got, want) {
+			t.Fatalf("merged metrics differ from proto merge")
+		}
+	})
+	t.Run("malformed_rejected", func(t *testing.T) {
+		good := marshal(logsOf("A", 1))
+		badCases := []struct {
+			name string
+			body []byte
+		}{
+			{"truncated_tag", []byte{0xff}},
+			{"zero_field_num", []byte{0x00}},
+			{"truncated_bytes_field", []byte{0x0a, 0x10, 0x01, 0x02}},
+			{"truncated_fixed64", []byte{0x09, 0x01, 0x02}},
+			{"deprecated_group", []byte{0x0b, 0x0c}},
+			{"non_otlp_varint_field1", []byte{0x08, 0x01}},
+			{"non_otlp_field2", []byte{0x12, 0x01, 0x00}},
+			{"ascii_garbage", []byte("xx")},
+		}
+		for _, bc := range badCases {
+			if _, err := mergeBodies(Logs, [][]byte{good, bc.body}); err == nil {
+				t.Errorf("%s: mergeBodies accepted malformed wire payload %x", bc.name, bc.body)
+			}
+		}
+	})
+}
+
+func TestMergedBatchIsolatesInnerCorruptOutboxEntry(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name      string
+		pol       Policy
+		badStatus int
+		wantDrop  string
+	}{
+		{
+			name:      "restrictive_policy_catches_in_filter",
+			pol:       Policy{Key: "k", IncludePrompts: false, IncludeToolContent: false},
+			badStatus: http.StatusBadRequest,
+			wantDrop:  "dropped.policy_signal_or_content.logs",
+		},
+		{
+			name:      "permissive_policy_splits_on_503",
+			pol:       Policy{Key: "k", IncludePrompts: true, IncludeToolContent: true},
+			badStatus: http.StatusServiceUnavailable,
+			wantDrop:  "dropped.outbox_unreadable.logs",
+		},
+		{
+			name:      "permissive_policy_splits_on_400",
+			pol:       Policy{Key: "k", IncludePrompts: true, IncludeToolContent: true},
+			badStatus: http.StatusBadRequest,
+			wantDrop:  "dropped.upstream_refused_400.logs",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			var gotLogs []*logspb.LogsData
+			host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				var m logspb.LogsData
+				if err := proto.Unmarshal(b, &m); err != nil {
+					w.WriteHeader(tc.badStatus)
+					return
+				}
+				mu.Lock()
+				gotLogs = append(gotLogs, &m)
+				mu.Unlock()
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer host.Close()
+
+			dir := t.TempDir()
+			o := outbox{dir}
+			rt := route{account: sendas.NoPersonLane, project: "p1", tool: "claude-code", repo: noRepo}
+			good1, err := proto.Marshal(logsOf("A", 1, kv("event.name", "api_request")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			corruptInner := []byte{0x0a, 0x02, 0xff, 0xff}
+			good2, err := proto.Marshal(logsOf("B", 1, kv("event.name", "api_request")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			base := time.Now()
+			for i, body := range [][]byte{good1, corruptInner, good2} {
+				if err := o.put(rt, config.Repository{}, newEntry(base.Add(time.Duration(i)), Logs, 1), body); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			pol := tc.pol
+			pol.Endpoint = host.URL
+			f := newFixture()
+			r := newRelay(Options{
+				Dir:    dir,
+				Token:  token,
+				Lookup: f.lookup,
+				Resolve: func(claim.Claim) (Policy, error) {
+					return pol, nil
+				},
+			})
+			runRelay(t, r)
+			waitFor(t, func() bool {
+				c := r.Stats().Snapshot().Counters
+				return c["forwarded.logs"] == 2 && c[tc.wantDrop] == 1
+			})
+			waitFor(t, func() bool { return countFiles(t, o.routeDir(rt)) == 0 })
+
+			mu.Lock()
+			defer mu.Unlock()
+			sessions := map[string]bool{}
+			for _, m := range gotLogs {
+				for _, rl := range m.ResourceLogs {
+					for _, sl := range rl.ScopeLogs {
+						for _, lr := range sl.LogRecords {
+							sessions[attr(lr.Attributes, "session.id")] = true
+						}
+					}
+				}
+			}
+			if !sessions["A"] || !sessions["B"] {
+				t.Fatalf("healthy siblings lost alongside corrupt inner entry: got sessions %v", sessions)
+			}
+		})
 	}
 }

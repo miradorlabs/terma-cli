@@ -198,12 +198,27 @@ func (s *sender) loop() {
 			continue
 		}
 		body, tl := s.r.filterQueued(batch[0].signal, body, pol, s.project)
-		if pol.Signals != nil && !contains(pol.Signals, string(batch[0].signal)) || body == nil {
-			reason, records := "policy_signal_or_content", 0
+		if pol.Signals != nil && !contains(pol.Signals, string(batch[0].signal)) {
+			single = false
+			records := 0
 			for _, e := range batch {
 				records += e.records
 			}
-			s.r.stats.dropped(batch[0].signal, reason, records)
+			s.r.stats.dropped(batch[0].signal, "policy_signal_or_content", records)
+			s.removeFiles(batch)
+			continue
+		}
+		if body == nil {
+			if tl.corrupt && len(batch) > 1 {
+				single = true
+				continue
+			}
+			single = false
+			records := 0
+			for _, e := range batch {
+				records += e.records
+			}
+			s.r.stats.dropped(batch[0].signal, "policy_signal_or_content", records)
 			s.removeFiles(batch)
 			continue
 		}
@@ -246,6 +261,16 @@ func (s *sender) loop() {
 		case retry:
 			if ctx.Err() != nil {
 				return
+			}
+			if !validOTLPBody(batch[0].signal, body) {
+				if len(batch) > 1 {
+					single = true
+					continue
+				}
+				single = false
+				s.r.stats.dropped(batch[0].signal, "outbox_unreadable", batch[0].records)
+				s.buryFile(batch[0])
+				continue
 			}
 			s.r.stats.add("upstream_retries", 1)
 			s.r.warnf("upstream %s: %s; retrying", s.name, detail)

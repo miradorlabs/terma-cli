@@ -29,7 +29,18 @@ type rules struct {
 	safePrefixes         []string
 	metricSafeKeys       map[string][]string
 	homeRelativeScopes   []string
-	principalEmails      []string
+
+	promptFieldSet         map[string]bool
+	promptDropFieldSet     map[string]bool
+	promptBodyEventSet     map[string]bool
+	resourcePromptFieldSet map[string]bool
+	messageFieldSet        map[string]bool
+	toolContentFieldSet    map[string]bool
+	toolContentEventSet    map[string]bool
+	principalEmailSet      map[string]bool
+	contentKeySet          map[string]bool
+	metricSafeKeySet       map[string]map[string]bool
+	markerKeyIndex         map[string]int
 }
 
 const defaultMarker = "<REDACTED>"
@@ -64,6 +75,7 @@ func compose(correlators []shape.Correlator, capturers []shape.Capturer) *rules 
 	})
 	r.safeKeys, r.safePrefixes = maps.Clone(genericSafeKeys), slices.Clone(genericSafePrefixes)
 	r.metricSafeKeys = map[string][]string{}
+	r.principalEmailSet = map[string]bool{}
 	all := []shape.CaptureRules{generic}
 	for _, c := range capturers {
 		all = append(all, c.CaptureRules())
@@ -87,10 +99,33 @@ func compose(correlators []shape.Correlator, capturers []shape.Capturer) *rules 
 			r.metricSafeKeys[metric] = union(r.metricSafeKeys[metric], keys)
 		}
 		if c.Principal.Email != "" {
-			r.principalEmails = union(r.principalEmails, []string{c.Principal.Email})
+			r.principalEmailSet[c.Principal.Email] = true
 		}
 		if len(c.MarkerKeys) > 0 {
 			r.agents = append(r.agents, shape.CaptureRules{Marker: c.Marker, MarkerKeys: slices.Clone(c.MarkerKeys), Principal: c.Principal})
+		}
+	}
+	r.promptFieldSet = setOf(r.promptFields...)
+	r.promptDropFieldSet = setOf(r.promptDropFields...)
+	r.promptBodyEventSet = setOf(r.promptBodyEvents...)
+	r.resourcePromptFieldSet = setOf(r.resourcePromptFields...)
+	r.messageFieldSet = setOf(r.messageFields...)
+	r.toolContentFieldSet = setOf(r.toolContentFields...)
+	r.toolContentEventSet = setOf(r.toolContentEvents...)
+	r.contentKeySet = make(map[string]bool, len(r.promptFields)+len(r.promptDropFields)+len(r.toolContentFields)+len(r.resourcePromptFields))
+	for _, s := range [][]string{r.promptFields, r.promptDropFields, r.toolContentFields, r.resourcePromptFields} {
+		for _, k := range s {
+			r.contentKeySet[k] = true
+		}
+	}
+	r.metricSafeKeySet = make(map[string]map[string]bool, len(r.metricSafeKeys))
+	for m, keys := range r.metricSafeKeys {
+		r.metricSafeKeySet[m] = setOf(keys...)
+	}
+	r.markerKeyIndex = map[string]int{}
+	for i := len(r.agents) - 1; i >= 0; i-- {
+		for _, mk := range r.agents[i].MarkerKeys {
+			r.markerKeyIndex[mk] = i
 		}
 	}
 	return r
@@ -106,31 +141,39 @@ func union(set, add []string) []string {
 }
 
 func (r *rules) agent(attrs []*commonpb.KeyValue) (shape.CaptureRules, bool) {
-	for _, a := range r.agents {
-		for _, kv := range attrs {
-			if slices.Contains(a.MarkerKeys, kv.GetKey()) {
-				return a, true
+	if len(r.markerKeyIndex) == 0 || len(attrs) == 0 {
+		return shape.CaptureRules{}, false
+	}
+	best := len(r.agents)
+	for _, kv := range attrs {
+		if idx, ok := r.markerKeyIndex[kv.GetKey()]; ok && idx < best {
+			best = idx
+			if best == 0 {
+				break
 			}
 		}
+	}
+	if best < len(r.agents) {
+		return r.agents[best], true
 	}
 	return shape.CaptureRules{}, false
 }
 
-func (r *rules) marker(attrs []*commonpb.KeyValue) string {
-	if a, ok := r.agent(attrs); ok && a.Marker != "" {
-		return a.Marker
-	}
-	return defaultMarker
-}
-
-func (r *rules) principal(attrs []*commonpb.KeyValue) *commonpb.KeyValue {
+func (r *rules) markerAndPrincipal(attrs []*commonpb.KeyValue) (string, *commonpb.KeyValue) {
 	a, ok := r.agent(attrs)
-	if !ok || a.Principal.Email == "" {
-		return nil
+	if !ok {
+		return defaultMarker, nil
+	}
+	marker := defaultMarker
+	if a.Marker != "" {
+		marker = a.Marker
+	}
+	if a.Principal.Email == "" {
+		return marker, nil
 	}
 	scope, email := attrString(attrs, a.Principal.Scope), attrString(attrs, a.Principal.Email)
 	if scope == "" || email == "" {
-		return nil
+		return marker, nil
 	}
-	return &commonpb.KeyValue{Key: semconv.TermaAccountSeatIDKey, Value: strValue(shape.SeatID(scope, email))}
+	return marker, &commonpb.KeyValue{Key: semconv.TermaAccountSeatIDKey, Value: strValue(shape.SeatID(scope, email))}
 }
