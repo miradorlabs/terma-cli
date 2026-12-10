@@ -3,6 +3,460 @@
   "harness": "codex",
   "steps": [
     {
+      "version": "0.176.0",
+      "previous": "0.175.0",
+      "changes": [
+        {
+          "id": "prompt.system.1.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+437 −1971 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "prompt.system.3.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+117 −2365 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "prompt.system.4.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+2365 −271 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "prompt.system.5",
+          "category": "prompt",
+          "op": "added",
+          "title": "System prompt block added",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "tools.exec.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "exec tool description changed (+0 −2944 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.request_user_input",
+          "category": "tools",
+          "op": "removed",
+          "title": "Tool removed: request_user_input",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.collaboration/spawn_agent.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "collaboration/spawn_agent tool description changed (+137 −1781 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "tools.list_agent_models",
+          "category": "tools",
+          "op": "added",
+          "title": "New tool: list_agent_models",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.1.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 1 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.3.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 3 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.4.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 4 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.5.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 5 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.6.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 6 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.7.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 7 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.8.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 8 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.9",
+          "category": "behavior",
+          "op": "added",
+          "title": "Behaviour: subagents system 9 added",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.tools.list_agent_models",
+          "category": "behavior",
+          "op": "added",
+          "title": "Behaviour: subagents tools list_agent_models added",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "behavior.subagents.tools.request_user_input",
+          "category": "behavior",
+          "op": "removed",
+          "title": "Behaviour: subagents tools request_user_input removed",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.thread.tools.fragment_bytes",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.thread.tools.fragment_bytes (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.thread.tools.namespaces_total",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.thread.tools.namespaces_total (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/append_tool_search_executor",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/append_tool_search_executor (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/get_or_build",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/get_or_build (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/list_models.parents.traces/world_state.build",
+          "category": "telemetry",
+          "op": "added",
+          "title": "Telemetry surfaces.traces/list_models.parents.traces/world_state.build added",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/new",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/new (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.commands.codex exec.options.--output-schema.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec --output-schema`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec --help` changed (+116 −80 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec -h` changed (+116 −80 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.code_mode_schema_composition",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.code_mode_schema_composition",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.compress_skill_paths",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.compress_skill_paths",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.config_tools",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.config_tools",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.defer_async_user_messaging",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.defer_async_user_messaging",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.defer_environment_context",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.defer_environment_context",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.defer_goal_tools",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.defer_goal_tools",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardian_audio_transcription",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardian_audio_transcription",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv2.sync_elastic_budgeting.description",
+          "category": "config",
+          "op": "changed",
+          "title": "features.guardianv2.sync_elastic_budgeting description changed (+143 −79 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.hide_model_catalog_in_context",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.hide_model_catalog_in_context",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.model_catalog_lookup",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.model_catalog_lookup",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.multi_agent_v2.disable_direct_message.description",
+          "category": "config",
+          "op": "changed",
+          "title": "features.multi_agent_v2.disable_direct_message description changed (+113 −170 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.multi_agent_v2.expose_spawn_agent_environment_ids",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.multi_agent_v2.expose_spawn_agent_environment_ids",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.omit_tool_namespace_descriptions",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.omit_tool_namespace_descriptions",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.tui_dots",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.tui_dots",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.mcp_oauth_credentials_store.enum.disabled",
+          "category": "config",
+          "op": "added",
+          "title": "Setting mcp_oauth_credentials_store gained value disabled",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.mcp_oauth_credentials_store.description",
+          "category": "config",
+          "op": "changed",
+          "title": "mcp_oauth_credentials_store description changed (+114 −52 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.chat.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.keymap.chat: {\"decrease_reasoning_effort\":null,\"edit_queued_message\":n… → {\"decrease_reasoning_effort\":null,\"edit_queued_message\":n…",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.chat.scroll_down",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.keymap.chat.scroll_down",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.chat.scroll_up",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.keymap.chat.scroll_up",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_POWERSHELL_PATH",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CODEX_POWERSHELL_PATH",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.env_vars.HC_TERMINAL_ID",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: HC_TERMINAL_ID",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.turn_metadata",
+          "category": "storage",
+          "op": "added",
+          "title": "On-disk turn_metadata added",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<codex-home>/skills/.system/match-settings-to-the-task",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now creates <codex-home>/skills/.system/match-settings-to-the-task (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<codex-home>/skills/.system/match-settings-to-the-task/SKILL.md",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now writes <codex-home>/skills/.system/match-settings-to-the-task/SKILL.md (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<codex-home>/skills/.system/match-settings-to-the-task/agents",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now creates <codex-home>/skills/.system/match-settings-to-the-task/agents (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<codex-home>/skills/.system/match-settings-to-the-task/agents/openai.yaml",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now writes <codex-home>/skills/.system/match-settings-to-the-task/agents/openai.yaml (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<codex-home>/skills/.system/match-settings-to-the-task/scripts",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now looks for <codex-home>/skills/.system/match-settings-to-the-task/scripts (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<codex-home>/turn_metadata_1.sqlite",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now writes <codex-home>/turn_metadata_1.sqlite (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "0.175.0",
       "previous": "0.174.0",
       "changes": [
@@ -2481,268 +2935,6 @@
       "previous": "0.171.0",
       "changes": [
         {
-          "id": "telemetry.surfaces.metrics/codex.exec_command.calls",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.exec_command.calls (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.exec_command.duration_total_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.exec_command.duration_total_ms (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.check",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.check",
-          "impact": "degrading",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.duration_ms",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.duration_ms",
-          "impact": "degrading",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.preparation_ms",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.preparation_ms",
-          "impact": "degrading",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/capture_binding_with_metadata.parent",
-          "category": "telemetry",
-          "op": "changed",
-          "title": "Telemetry surfaces.traces/capture_binding_with_metadata.parent changed: \"traces/mcp.runtime.resolve_for_step\" → \"traces/mcp.binding.capture\"",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.binding.cache_lock_wait",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.binding.cache_lock_wait (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.binding.capture",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.binding.capture (10 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.binding.catalog_capture",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.binding.catalog_capture (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.binding.catalog_revision_wait",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.binding.catalog_revision_wait (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.binding.normalize_tools",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.binding.normalize_tools (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.binding.startup_wait",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/mcp.binding.startup_wait (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.features.connector_tool_result_passthrough",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.connector_tool_result_passthrough",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.features.guardianv3.housekeeper",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.guardianv3.housekeeper",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.features.guardianv3.housekeeper.batch_timeout_ms",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.guardianv3.housekeeper.batch_timeout_ms",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.features.guardianv3.housekeeper.routing_instructions",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.guardianv3.housekeeper.routing_instructions",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.features.guardianv3.max_instruction_tokens",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.guardianv3.max_instruction_tokens",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.features.guardianv3.message_board_in_memory",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.guardianv3.message_board_in_memory",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.features.guardianv3.reviewer",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.guardianv3.reviewer",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.features.guardianv3.reviewer.retrieval_instructions",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.guardianv3.reviewer.retrieval_instructions",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.features.realtime_frames_local",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.realtime_frames_local",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.tui.keymap.default",
-          "category": "config",
-          "op": "changed",
-          "title": "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "config.options.tui.keymap.agents.default",
-          "category": "config",
-          "op": "changed",
-          "title": "Default of tui.keymap.agents: {\"archive\":null,\"delete\":null,\"fork\":null,\"hide\":null,\"ne… → {\"archive\":null,\"delete\":null,\"fork\":null,\"hide\":null,\"ne…",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "config.options.tui.keymap.agents.next_group",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: tui.keymap.agents.next_group",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.tui.keymap.agents.previous_group",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: tui.keymap.agents.previous_group",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.exec.git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false status --porcelain=v2 --branch --no-ahead-behind --ignore-submodules=dirty.phases.exit",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "`git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false status --por …` no longer runs at exit (linux/amd64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.exec.git -c safe.bareRepository=explicit config --null --get core.fsmonitor.phases.exit",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "`git -c safe.bareRepository=explicit config --null --get core.fsmonitor` no longer runs at exit (linux/amd64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "support.capabilities.global.managed@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: organization-managed hooks, no trust step now fails on linux/amd64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.global.placement@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now fails on linux/amd64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.status",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma support: supported → degraded",
-          "impact": "breaking",
-          "documented": true
-        }
-      ]
-    },
-    {
-      "version": "0.171.0",
-      "previous": "0.170.0",
-      "changes": [
-        {
-          "id": "tools.exec.description",
-          "category": "tools",
-          "op": "changed",
-          "title": "exec tool description changed (+50 −85 chars)",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "tools.collaboration/spawn_agent.description",
-          "category": "tools",
-          "op": "changed",
-          "title": "collaboration/spawn_agent tool description changed (+848 −0 chars)",
-          "impact": "notable",
-          "documented": true
-        },
-        {
           "id": "telemetry.surfaces.logs/codex.api_request",
           "category": "telemetry",
           "op": "added",
@@ -2788,7 +2980,7 @@
           "op": "added",
           "title": "New telemetry surface: logs/codex.tool_result (21 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.logs/codex.turn_ttft",
@@ -2852,7 +3044,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.auth_storage.operation (11 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.metrics/codex.cloud_config_bundle.load",
@@ -2883,6 +3075,22 @@
           "category": "telemetry",
           "op": "added",
           "title": "New telemetry surface: metrics/codex.db.backfill.duration_ms (1 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.exec_command.calls",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.exec_command.calls (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.exec_command.duration_total_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.exec_command.duration_total_ms (10 fields)",
           "impact": "informational",
           "documented": false
         },
@@ -2972,7 +3180,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.shell_snapshot (7 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.metrics/codex.shell_snapshot.command",
@@ -3084,7 +3292,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.thread.started (7 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.metrics/codex.thread_history.sqlite_projection",
@@ -3116,7 +3324,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.tool.unified_exec (6 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.metrics/codex.tools.registered",
@@ -3124,7 +3332,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.tools.registered (8 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.metrics/codex.turn.e2e_duration_ms",
@@ -3148,7 +3356,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.turn.network_proxy (7 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.metrics/codex.turn.token_usage",
@@ -3156,7 +3364,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.turn.token_usage (7 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.metrics/codex.turn.tool.call",
@@ -3196,7 +3404,7 @@
           "op": "added",
           "title": "New telemetry surface: resource (9 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/add_collaboration_tools",
@@ -3775,6 +3983,54 @@
           "documented": false
         },
         {
+          "id": "telemetry.surfaces.traces/mcp.binding.cache_lock_wait",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.binding.cache_lock_wait (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.binding.capture",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.binding.capture (10 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.binding.catalog_capture",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.binding.catalog_capture (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.binding.catalog_revision_wait",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.binding.catalog_revision_wait (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.binding.normalize_tools",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.binding.normalize_tools (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.binding.startup_wait",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.binding.startup_wait (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
           "id": "telemetry.surfaces.traces/mcp.runtime.apps_catalog_wait",
           "category": "telemetry",
           "op": "added",
@@ -3852,7 +4108,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/op.dispatch.shutdown (11 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/op.dispatch.turn_input",
@@ -4164,7 +4420,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/shell_snapshot (10 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/skills.executor.refresh_executor_catalog",
@@ -4325,6 +4581,172 @@
           "title": "New telemetry surface: traces/world_state.build (9 fields)",
           "impact": "informational",
           "documented": false
+        },
+        {
+          "id": "config.options.features.connector_tool_result_passthrough",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.connector_tool_result_passthrough",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.housekeeper",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.housekeeper",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.housekeeper.batch_timeout_ms",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.housekeeper.batch_timeout_ms",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.housekeeper.routing_instructions",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.housekeeper.routing_instructions",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.max_instruction_tokens",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.max_instruction_tokens",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.message_board_in_memory",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.message_board_in_memory",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.reviewer",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.reviewer",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.guardianv3.reviewer.retrieval_instructions",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.reviewer.retrieval_instructions",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.realtime_frames_local",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.realtime_frames_local",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.agents.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.keymap.agents: {\"archive\":null,\"delete\":null,\"fork\":null,\"hide\":null,\"ne… → {\"archive\":null,\"delete\":null,\"fork\":null,\"hide\":null,\"ne…",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.tui.keymap.agents.next_group",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.keymap.agents.next_group",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.agents.previous_group",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.keymap.agents.previous_group",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false status --porcelain=v2 --branch --no-ahead-behind --ignore-submodules=dirty.phases.exit",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "`git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false status --por …` no longer runs at exit (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.git -c safe.bareRepository=explicit config --null --get core.fsmonitor.phases.exit",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "`git -c safe.bareRepository=explicit config --null --get core.fsmonitor` no longer runs at exit (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.global.managed@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: organization-managed hooks, no trust step now fails on linux/amd64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now fails on linux/amd64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.status",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma support: supported → degraded",
+          "impact": "breaking",
+          "documented": true
+        }
+      ]
+    },
+    {
+      "version": "0.171.0",
+      "previous": "0.170.0",
+      "changes": [
+        {
+          "id": "tools.exec.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "exec tool description changed (+50 −85 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.collaboration/spawn_agent.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "collaboration/spawn_agent tool description changed (+848 −0 chars)",
+          "impact": "notable",
+          "documented": true
         },
         {
           "id": "cli.commands.codex exec.options.--remote",
@@ -5008,6 +5430,30 @@
           "op": "added",
           "title": "Behaviour: subagents tools send_message_to_user_async added",
           "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.check",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.check",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.duration_ms",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.duration_ms",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.preparation_ms",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.preparation_ms",
+          "impact": "degrading",
           "documented": false
         },
         {

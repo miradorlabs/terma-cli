@@ -3,7 +3,7 @@
   "harness": "codex",
   "version": "0.169.1",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-09T02:31:59.817026452Z",
+  "captured_at": "2026-12-10T20:28:44.106088139Z",
   "capture": {
     "command": [
       "codex",
@@ -49,7 +49,7 @@
       "side_requests": "2026-11-17T22:53:16.748029703Z",
       "storage": "2026-11-17T22:53:16.748029703Z",
       "support": "2026-11-17T22:53:16.748029703Z",
-      "telemetry": "2026-12-09T02:31:59.817026452Z",
+      "telemetry": "2026-12-10T20:28:44.106088139Z",
       "tools": "2026-11-17T22:53:16.748029703Z"
     },
     "attempted_at": "2026-11-17T22:53:16.748029703Z",
@@ -654,102 +654,6 @@
       "protocol": "http/protobuf"
     },
     "surfaces": {
-      "metrics/codex.sandbox_integrity.check": {
-        "keys": {
-          "backend": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "checker": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "dependency": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "error_kind": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "has_deny_globs": {
-            "class": "unclassified",
-            "kinds": [
-              "bool"
-            ]
-          },
-          "multiple_hard_links": {
-            "class": "unclassified",
-            "kinds": [
-              "bool"
-            ]
-          },
-          "multiple_write_roots": {
-            "class": "unclassified",
-            "kinds": [
-              "bool"
-            ]
-          },
-          "outcome": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "target_resolution_changed": {
-            "class": "unclassified",
-            "kinds": [
-              "bool"
-            ]
-          }
-        }
-      },
-      "metrics/codex.sandbox_integrity.duration_ms": {
-        "keys": {
-          "backend": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "has_deny_globs": {
-            "class": "unclassified",
-            "kinds": [
-              "bool"
-            ]
-          }
-        }
-      },
-      "metrics/codex.sandbox_integrity.preparation_ms": {
-        "keys": {
-          "backend": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "has_deny_globs": {
-            "class": "unclassified",
-            "kinds": [
-              "bool"
-            ]
-          },
-          "outcome": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          }
-        }
-      },
       "metrics/codex.skills.shadow_selection": {
         "keys": {
           "candidate_set_truncated": {

@@ -11,24 +11,66 @@
       "language": "rust"
     },
     "changelog": "https://github.com/openai/codex/releases",
-    "latest": "0.175.0",
+    "latest": "0.176.0",
     "support": "degraded",
-    "versions_tracked": 112,
+    "versions_tracked": 113,
     "first_tracked": "2026-01-25",
     "last_change": {
-      "from": "0.174.0",
-      "to": "0.175.0",
-      "at": "2026-12-09T02:31:59.817026452Z",
-      "released_at": "2026-12-09T02:00:04.501Z",
-      "changes": 166,
+      "from": "0.175.0",
+      "to": "0.176.0",
+      "at": "2026-12-10T20:28:44.106088139Z",
+      "released_at": "2026-12-10T19:58:49.538Z",
+      "changes": 56,
       "categories": {
-        "cli": 147,
-        "config": 13,
-        "telemetry": 6
+        "behavior": 10,
+        "cli": 3,
+        "config": 22,
+        "filesystem": 6,
+        "prompt": 4,
+        "storage": 1,
+        "telemetry": 6,
+        "tools": 4
       }
     }
   },
   "versions": [
+    {
+      "version": "0.176.0",
+      "released_at": "2026-12-10T19:58:49.538Z",
+      "captured_at": "2026-12-10T20:28:44.106088139Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.175.0",
+      "changes": 56,
+      "categories": {
+        "behavior": 10,
+        "cli": 3,
+        "config": 22,
+        "filesystem": 6,
+        "prompt": 4,
+        "storage": 1,
+        "telemetry": 6,
+        "tools": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 36,
+        "notable": 20
+      },
+      "undocumented": 41,
+      "highlights": [
+        "System prompt changed (+437 −1971 chars)",
+        "System prompt changed (+117 −2365 chars)",
+        "System prompt changed (+2365 −271 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-10T20:28:44.106088139Z",
+      "attempts": 1
+    },
     {
       "version": "0.175.0",
       "released_at": "2026-12-09T02:00:04.501Z",
@@ -144,20 +186,20 @@
       ],
       "support": "degraded",
       "previous": "0.171.0",
-      "changes": 30,
+      "changes": 224,
       "categories": {
         "config": 13,
         "filesystem": 2,
         "support": 3,
-        "telemetry": 12
+        "telemetry": 206
       },
       "impact": {
         "breaking": 3,
-        "degrading": 3,
-        "informational": 22,
+        "degrading": 0,
+        "informational": 219,
         "notable": 2
       },
-      "undocumented": 23,
+      "undocumented": 197,
       "highlights": [
         "Terma: Global mode: organization-managed hooks, no trust step now fails on linux/amd64",
         "Terma: Global mode: every session placed in its project now fails on linux/amd64",
@@ -170,28 +212,27 @@
     {
       "version": "0.171.0",
       "released_at": "2026-11-20T00:51:29.762Z",
-      "captured_at": "2026-12-04T02:33:27.509079726Z",
+      "captured_at": "2026-12-10T20:28:44.106088139Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "0.170.0",
-      "changes": 266,
+      "changes": 68,
       "categories": {
         "cli": 8,
         "config": 40,
         "filesystem": 18,
-        "telemetry": 198,
         "tools": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 255,
+        "informational": 57,
         "notable": 11
       },
-      "undocumented": 220,
+      "undocumented": 46,
       "highlights": [
         "exec tool description changed (+50 −85 chars)",
         "collaboration/spawn_agent tool description changed (+848 −0 chars)",
@@ -204,7 +245,7 @@
     {
       "version": "0.170.0",
       "released_at": "2026-11-18T03:45:45.798Z",
-      "captured_at": "2026-12-09T02:31:59.817026452Z",
+      "captured_at": "2026-12-10T20:28:44.106088139Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -234,32 +275,32 @@
     {
       "version": "0.169.1",
       "released_at": "2026-11-17T22:26:21.61Z",
-      "captured_at": "2026-12-09T02:31:59.817026452Z",
+      "captured_at": "2026-12-10T20:28:44.106088139Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "0.169.0",
-      "changes": 22,
+      "changes": 25,
       "categories": {
         "behavior": 10,
         "model": 1,
         "prompt": 2,
-        "telemetry": 7,
+        "telemetry": 10,
         "tools": 2
       },
       "impact": {
         "breaking": 0,
-        "degrading": 0,
+        "degrading": 3,
         "informational": 7,
         "notable": 15
       },
-      "undocumented": 22,
+      "undocumented": 25,
       "highlights": [
-        "Default model: gpt-6.1-sol → gpt-6.2-sol",
-        "System prompt changed (+16794 −12654 chars)",
-        "System prompt changed (+134 −0 chars)"
+        "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.check",
+        "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.duration_ms",
+        "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.preparation_ms"
       ],
       "signing": "valid",
       "attempted_at": "2026-11-17T22:53:16.748029703Z",

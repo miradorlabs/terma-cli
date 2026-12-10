@@ -3,7 +3,7 @@
   "harness": "codex",
   "from": "0.169.0",
   "to": "0.169.1",
-  "generated_at": "2026-12-09T02:31:59.817026452Z",
+  "generated_at": "2026-12-10T20:28:44.106088139Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.169.0...rust-v0.169.1"
   },
@@ -12,21 +12,21 @@
     "text": "## Chores\n\nNo verified release highlights available.\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.169.0...rust-v0.169.1"
   },
   "summary": {
-    "changes": 22,
+    "changes": 25,
     "categories": {
       "behavior": 10,
       "model": 1,
       "prompt": 2,
-      "telemetry": 7,
+      "telemetry": 10,
       "tools": 2
     },
     "impact": {
       "breaking": 0,
-      "degrading": 0,
+      "degrading": 3,
       "informational": 7,
       "notable": 15
     },
-    "undocumented": 22
+    "undocumented": 25
   },
   "changes": [
     {
@@ -384,6 +384,180 @@
       "text_diff": null,
       "terma": null,
       "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.check",
+      "category": "telemetry",
+      "op": "removed",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/codex.sandbox_integrity.check"
+      ],
+      "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.check",
+      "impact": "degrading",
+      "before": {
+        "keys": {
+          "backend": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "checker": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "dependency": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "error_kind": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "has_deny_globs": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          },
+          "multiple_hard_links": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          },
+          "multiple_write_roots": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          },
+          "outcome": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "target_resolution_changed": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          }
+        }
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/exec-server/src/sandbox_integrity/telemetry.rs",
+            "line": 97,
+            "url": "https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/exec-server/src/sandbox_integrity/telemetry.rs#L97"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.duration_ms",
+      "category": "telemetry",
+      "op": "removed",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/codex.sandbox_integrity.duration_ms"
+      ],
+      "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.duration_ms",
+      "impact": "degrading",
+      "before": {
+        "keys": {
+          "backend": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "has_deny_globs": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          }
+        }
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/exec-server/src/sandbox_integrity/telemetry.rs",
+            "line": 41,
+            "url": "https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/exec-server/src/sandbox_integrity/telemetry.rs#L41"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.metrics/codex.sandbox_integrity.preparation_ms",
+      "category": "telemetry",
+      "op": "removed",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/codex.sandbox_integrity.preparation_ms"
+      ],
+      "title": "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.preparation_ms",
+      "impact": "degrading",
+      "before": {
+        "keys": {
+          "backend": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "has_deny_globs": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          },
+          "outcome": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          }
+        }
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/exec-server/src/sandbox_integrity/telemetry.rs",
+            "line": 50,
+            "url": "https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/exec-server/src/sandbox_integrity/telemetry.rs#L50"
+          }
+        ],
+        "gone": true
+      },
       "documented": false
     },
     {
