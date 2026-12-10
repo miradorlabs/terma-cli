@@ -30,7 +30,7 @@ regardless of this setting.`,
 			if !ok {
 				return fmt.Errorf("unknown notifications setting %q: use off, on, snooze [1h|today|1w] or status", strings.Join(args, " "))
 			}
-			msg, err := c.Run(app.stateDir, time.Now(), notifications.EnvMuted(os.Getenv))
+			msg, err := c.Run(app.stateDir, time.Now(), notifications.EnvMuted(os.Getenv), notifications.InShell)
 			if err != nil {
 				return err
 			}

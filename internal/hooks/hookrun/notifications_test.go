@@ -88,3 +88,19 @@ func TestSweepKeepsNotificationsTwoDays(t *testing.T) {
 		t.Errorf("the mute setting was swept: %v", err)
 	}
 }
+
+func TestTheEnvOverrideDropsWhatArrives(t *testing.T) {
+	now := time.Now().UTC()
+	root, stateDir := hookruntest.InitRepo(t), t.TempDir()
+	st := hookruntest.NotifyingState(t, stateDir, root, now)
+	env := Env{StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: NewRouting("default", &st), Now: now, Getenv: os.Getenv}
+	hookruntest.SeedInbox(t, stateDir, "agent", "sess-1", hookruntest.NotifyAccount, now)
+	t.Setenv(notifications.MuteEnv, "off")
+	if d, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); ok {
+		t.Fatalf("shown with %s=off: %+v", notifications.MuteEnv, d)
+	}
+	t.Setenv(notifications.MuteEnv, "")
+	if d, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); ok {
+		t.Errorf("a run that arrived under the override came back: %+v", d)
+	}
+}

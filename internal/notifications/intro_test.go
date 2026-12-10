@@ -6,7 +6,7 @@ import (
 )
 
 func TestIntroAlwaysShowsTheMuteLine(t *testing.T) {
-	if !strings.Contains(Intro(InstructionFiles, AskInText), `always closing it with this line for the person: "`+MuteHint+`"`) {
+	if !strings.Contains(Intro(InstructionFiles, AskInText), `always closing it, before any questions, with this line: "`+MuteHint+`"`) {
 		t.Error("the intro does not ask for the mute line")
 	}
 }

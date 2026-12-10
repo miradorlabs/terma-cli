@@ -35,13 +35,13 @@ func TestMuteCommandsSayHowToUndoThem(t *testing.T) {
 	dir := t.TempDir()
 	run := func(c Command, now time.Time) string {
 		t.Helper()
-		msg, err := c.Run(dir, now, false)
+		msg, err := c.Run(dir, now, false, InAgent)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return msg
 	}
-	if got := run(Command{Verb: "status"}, at); !strings.HasPrefix(got, "Terma notifications are on.") || !strings.Contains(got, MuteHint) {
+	if got := run(Command{Verb: "status"}, at); got != "Terma notifications are on. To mute them, type `terma snooze` (until tomorrow) or `terma off`." {
 		t.Errorf("status = %q", got)
 	}
 	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != "Terma notifications muted until Wed Dec 9 00:00. Type `terma on` to resume sooner." {
@@ -68,10 +68,10 @@ func TestMuteCommandsSayHowToUndoThem(t *testing.T) {
 	if m := ReadMute(dir); m.Active(at.Add(time.Hour)) || !m.covers(at.Add(30*time.Minute)) || m.covers(at.Add(time.Hour)) {
 		t.Errorf("after on = %+v; want the window kept and the mute over", m)
 	}
-	if got, _ := (Command{Verb: "status"}).Run(dir, at, true); !strings.Contains(got, MuteEnv+"=off is set") {
+	if got, _ := (Command{Verb: "status"}).Run(dir, at, true, InAgent); !strings.Contains(got, MuteEnv+"=off is set") {
 		t.Errorf("status with the env override = %q", got)
 	}
-	if got, _ := (Command{Verb: "on"}).Run(dir, at, true); !strings.Contains(got, "stay off until it is removed") {
+	if got, _ := (Command{Verb: "on"}).Run(dir, at, true, InAgent); !strings.Contains(got, "stay off until it is removed") {
 		t.Errorf("on with the env override = %q", got)
 	}
 }
@@ -92,7 +92,7 @@ func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
-	if _, err := (Command{Verb: "off"}).Run(dir, at, false); err != nil {
+	if _, err := (Command{Verb: "off"}).Run(dir, at, false, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	deliver := func(n Notification) {
@@ -106,7 +106,7 @@ func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
 		t.Fatalf("showed while muted: %+v", d)
 	}
 	deliver(cards("while-idle", -10*time.Minute, Insight{Title: "Idle", Recommendation: "r"}))
-	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), false); err != nil {
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), false, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); ok {

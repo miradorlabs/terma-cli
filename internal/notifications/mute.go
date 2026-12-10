@@ -39,6 +39,15 @@ func EnvMuted(getenv func(string) string) bool {
 	return getenv != nil && strings.EqualFold(strings.TrimSpace(getenv(MuteEnv)), "off")
 }
 
+type Form string
+
+const (
+	InAgent Form = "terma"
+	InShell Form = "terma notifications"
+)
+
+func (f Form) cmd(verb string) string { return "`" + string(f) + " " + verb + "`" }
+
 type Command struct {
 	Verb   string
 	Snooze string
@@ -63,10 +72,10 @@ func ParseCommand(prompt string) (Command, bool) {
 }
 
 func CommandNote(msg string) string {
-	return "The person typed a Terma command, and Terma has already handled it: \"" + msg + "\" Reply with only that line, and do nothing else."
+	return "The person's message just above is a Terma command, and Terma has already handled it: \"" + msg + "\" Reply to that message with only that line. This applies to that one message only."
 }
 
-func (c Command) Run(stateDir string, now time.Time, envOff bool) (string, error) {
+func (c Command) Run(stateDir string, now time.Time, envOff bool, f Form) (string, error) {
 	m := ReadMute(stateDir)
 	start := now
 	if m.Active(now) && !m.SetAt.IsZero() {
@@ -75,12 +84,12 @@ func (c Command) Run(stateDir string, now time.Time, envOff bool) (string, error
 	var msg string
 	switch c.Verb {
 	case "status":
-		return status(m, now, envOff), nil
+		return status(m, now, envOff, f), nil
 	case "off":
-		m, msg = Mute{SetAt: start, Forever: true}, "Terma notifications are off. If you ever want them back, type `terma on`."
+		m, msg = Mute{SetAt: start, Forever: true}, "Terma notifications are off. If you ever want them back, type "+f.cmd("on")+"."
 	case "snooze":
 		until := snoozeUntil(c.Snooze, now)
-		m, msg = Mute{SetAt: start, Until: until}, "Terma notifications muted until "+until.Format("Mon Jan 2 15:04")+". Type `terma on` to resume sooner."
+		m, msg = Mute{SetAt: start, Until: until}, "Terma notifications muted until "+until.Format("Mon Jan 2 15:04")+". Type "+f.cmd("on")+" to resume sooner."
 	case "on":
 		msg = "Terma notifications are on."
 		if m.Active(now) {
@@ -108,16 +117,16 @@ func snoozeUntil(d string, now time.Time) time.Time {
 	return time.Date(y, mo, day+1, 0, 0, 0, 0, now.Location())
 }
 
-func status(m Mute, now time.Time, envOff bool) string {
+func status(m Mute, now time.Time, envOff bool, f Form) string {
 	switch {
 	case envOff:
 		return "Terma notifications are off: " + MuteEnv + "=off is set. Remove it to turn them back on."
 	case m.Forever:
-		return "Terma notifications are off. If you ever want them back, type `terma on`."
+		return "Terma notifications are off. If you ever want them back, type " + f.cmd("on") + "."
 	case m.Active(now):
-		return "Terma notifications are muted until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04") + ". Type `terma on` to resume sooner."
+		return "Terma notifications are muted until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner."
 	}
-	return "Terma notifications are on. " + MuteHint
+	return "Terma notifications are on. To mute them, type " + f.cmd("snooze") + " (until tomorrow) or " + f.cmd("off") + "."
 }
 
 func envNote(envOff bool) string {
