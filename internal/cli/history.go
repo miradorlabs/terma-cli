@@ -347,6 +347,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	if supervised {
 		args.sup.apply(&opts, lane, cfg.ProfileName)
 	}
+	applyHistoryWaits(opts, transport, holdings, lane)
 	sum, uploadErr := history.Upload(uploadCtx, opts)
 
 	switch {

@@ -120,7 +120,7 @@ func (e *attemptEnv) run(ctx context.Context, cp checkpointState) sessionAttempt
 			return nil
 		}
 		a.offsets = maxOffsets(a.offsets, seg.StreamOffsets)
-		prepared, n := prepareOwnedSegment(seg, e.opts.Filter, e.policy, buildStampOptions(stampOpts, target, e.userIDFor), e.resumeMax)
+		prepared, n := prepareSegmentForUpload(seg, e.opts.Filter, e.policy, buildStampOptions(stampOpts, target, e.userIDFor), e.resumeMax)
 		if n == 0 || prepared.Empty() {
 			return nil
 		}

@@ -233,8 +233,9 @@ func (k *Keepalive) StartHeartbeat(ctx context.Context, phase func() string) fun
 			}
 		}
 	}()
+	var once sync.Once
 	return func() {
-		close(stop)
+		once.Do(func() { close(stop) })
 		<-done
 	}
 }

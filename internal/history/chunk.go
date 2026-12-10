@@ -40,9 +40,6 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 	return prepareSegment(seg, filter, pol, stamp, proto.CloneOf[*logspb.LogsData], proto.CloneOf[*tracepb.TracesData])
 }
 
-func ownLogs(m *logspb.LogsData) *logspb.LogsData         { return m }
-func ownTraces(m *tracepb.TracesData) *tracepb.TracesData { return m }
-
 func prepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol config.Policy, stamp relay.StampOptions, cloneLogs func(*logspb.LogsData) *logspb.LogsData, cloneTraces func(*tracepb.TracesData) *tracepb.TracesData) (PreparedSegment, int) {
 	prompts, toolContent := pol.Content()
 	stamp.IncludeToolContent = toolContent
@@ -192,11 +189,6 @@ func countLogs(msg *logspb.LogsData) int {
 
 func prepareSegmentForUpload(seg agents.HistorySegment, filter *relay.ContentFilter, pol config.Policy, stamp relay.StampOptions, maxRecordTime time.Time) (PreparedSegment, int) {
 	prepared, n := PrepareSegment(seg, filter, pol, stamp)
-	return trimPreparedAfter(prepared, n, maxRecordTime)
-}
-
-func prepareOwnedSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol config.Policy, stamp relay.StampOptions, maxRecordTime time.Time) (PreparedSegment, int) {
-	prepared, n := prepareSegment(seg, filter, pol, stamp, ownLogs, ownTraces)
 	return trimPreparedAfter(prepared, n, maxRecordTime)
 }
 

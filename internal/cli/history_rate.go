@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"math"
 	"strconv"
@@ -86,4 +87,22 @@ func resolveHistoryRates(spec string, cfg config.Config, background bool) (histo
 		bps = 0
 	}
 	return history.RatesFor(bps, background), nil
+}
+
+func applyHistoryWaits(opts history.Options, transport *history.Transport, holdings *history.APIHoldingsChecker, lane string) {
+	transport.OfflineWait, transport.InfiniteOffline, transport.InfiniteThrottle = opts.OfflineWait, opts.InfiniteOffline, opts.InfiniteThrottle
+	holdings.OfflineWait, holdings.InfiniteOffline, holdings.InfiniteThrottle = opts.OfflineWait, opts.InfiniteOffline, opts.InfiniteThrottle
+	reload, check := opts.ReloadState, opts.CheckSignInLost
+	holdings.Recheck = func(ctx context.Context) error {
+		if check != nil {
+			if err := check(ctx, lane); err != nil {
+				return err
+			}
+		}
+		if reload != nil {
+			_, err := reload()
+			return err
+		}
+		return nil
+	}
 }

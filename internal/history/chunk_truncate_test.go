@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -13,8 +12,6 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -275,19 +272,5 @@ func TestChunkWriterLeavesRecordsUnderLimitByteIdentical(t *testing.T) {
 		if truncAttr(got[i].Attributes, semconv.TermaRecordTruncatedKey) != nil {
 			t.Errorf("record %d stamped truncated", i)
 		}
-	}
-}
-
-func TestPrepareOwnedSegmentMatchesClonedPreparation(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	seg := makeNativeSegment("claude", "s-own", "/work/a", "hello", now.Add(-time.Hour))
-	stamp := relay.StampOptions{Version: "test", ProjectID: "project-a"}
-	want, wantN := prepareSegmentForUpload(seg, nil, config.Policy{}, stamp, time.Time{})
-	owned := seg
-	owned.NativeLogs = proto.CloneOf(seg.NativeLogs)
-	got, gotN := prepareOwnedSegment(owned, nil, config.Policy{}, stamp, time.Time{})
-	if gotN != wantN || !proto.Equal(got.Logs, want.Logs) || !proto.Equal(got.Traces, want.Traces) {
-		t.Fatalf("owned preparation differs: %d vs %d records", gotN, wantN)
 	}
 }
