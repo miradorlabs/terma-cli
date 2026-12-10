@@ -38,7 +38,7 @@ func (e Env) NotificationCommand(prompt string) (string, bool) {
 	if !ok || e.StateDir == "" {
 		return "", false
 	}
-	msg, err := c.Run(e.StateDir, e.Time().Local(), notifications.EnvMuted(e.Getenv))
+	msg, err := c.Run(e.StateDir, e.Time().Local(), notifications.EnvMuted(e.Getenv), notifications.InAgent)
 	if err != nil {
 		e.Logf("%v", err)
 		return "Terma could not save that setting: " + err.Error(), true

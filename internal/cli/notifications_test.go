@@ -18,13 +18,13 @@ func TestNotificationsCommandMutesTheMachine(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(notifications.MuteEnv, "")
-	if out, err := runTerma(t, "notifications", "off"); err != nil || !strings.Contains(out, "If you ever want them back, type `terma on`.") {
+	if out, err := runTerma(t, "notifications", "off"); err != nil || strings.TrimSpace(out) != "Terma notifications are off. If you ever want them back, type `terma notifications on`." {
 		t.Fatalf("off = %q, %v", out, err)
 	}
 	if !notifications.ReadMute(testApp.stateDir).Active(time.Now().AddDate(1, 0, 0)) {
 		t.Error("off did not mute")
 	}
-	if out, err := runTerma(t, "notifications", "snooze", "1h"); err != nil || !strings.Contains(out, "muted until") {
+	if out, err := runTerma(t, "notifications", "snooze", "1h"); err != nil || !strings.Contains(out, "muted until") || !strings.Contains(out, "`terma notifications on`") {
 		t.Errorf("snooze 1h = %q, %v", out, err)
 	}
 	if m := notifications.ReadMute(testApp.stateDir); !m.Active(time.Now().Add(50*time.Minute)) || m.Active(time.Now().Add(70*time.Minute)) {
@@ -33,7 +33,7 @@ func TestNotificationsCommandMutesTheMachine(t *testing.T) {
 	if out, err := runTerma(t, "notifications", "on"); err != nil || strings.TrimSpace(out) != "Terma notifications are on." {
 		t.Errorf("on = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "notifications", "status"); err != nil || !strings.HasPrefix(out, "Terma notifications are on.") {
+	if out, err := runTerma(t, "notifications", "status"); err != nil || !strings.Contains(out, "type `terma notifications snooze` (until tomorrow) or `terma notifications off`.") {
 		t.Errorf("status = %q, %v", out, err)
 	}
 	for _, bad := range [][]string{{"notifications", "snooze", "2h"}, {"notifications", "mute"}} {
