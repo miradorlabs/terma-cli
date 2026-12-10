@@ -1,0 +1,998 @@
+{
+  "schema_version": 1,
+  "harness": "claude-desktop",
+  "from": "18.57950.2",
+  "to": "19.9903.0",
+  "generated_at": "2026-12-10T16:25:32.798203894Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 35,
+    "categories": {
+      "cli": 14,
+      "network": 11,
+      "tools": 10
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 35
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "tools.mcp__ccd_host__clean_up_worktrees.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "mcp__ccd_host__clean_up_worktrees",
+        "description"
+      ],
+      "title": "mcp__ccd_host__clean_up_worktrees tool description changed (+366 −295 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -3,6 +3,6 @@\n Files in a removed worktree that Git ignores, such as .env files and build output, are deleted for good too: say so when you offer this.\n The app first works out what qualifies (this can take a minute), then shows the user one approval card listing the worktrees and the space freed, and removes nothing until they approve (in auto mode the app may decide a plain cleanup itself).\n Call it only when the user asked to free space or clean up old worktrees, or said yes when you offered.\n-`include_uncommitted: true` also removes the listed worktrees that hold uncommitted changes, and `delete_sessions: true` also deletes the inactive sessions and their conversations: both are permanent, always need the user's approval on the card, and are for when the user asked for exactly that.\n+`include_uncommitted: true` also removes the listed worktrees that hold uncommitted changes, and `delete_sessions: true` also deletes the inactive sessions and their conversations, and the user loses any files stored with a session that has no folder: both are permanent, always need the user's approval on the card, and are for when the user asked for exactly that.\n Returns what was removed and freed.\n Unavailable over SSH or WSL.\n",
+      "stats": {
+        "added_chars": 366,
+        "removed_chars": 295
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__ccd_host__clean_up_worktrees.input_schema.properties.delete_sessions.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "mcp__ccd_host__clean_up_worktrees",
+        "input_schema",
+        "properties",
+        "delete_sessions",
+        "description"
+      ],
+      "title": "mcp__ccd_host__clean_up_worktrees tool parameter delete_sessions: description changed (+182 −123 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Also delete the inactive sessions and their conversations. Default false: only worktrees go. Shown to the user on the card.\n+Also delete the inactive sessions and their conversations, losing any files stored with a session that has no folder. Default false: only worktrees go. Shown to the user on the card.\n",
+      "stats": {
+        "added_chars": 182,
+        "removed_chars": 123
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__ccd_session_mgmt__clear_session.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "mcp__ccd_session_mgmt__clear_session",
+        "description"
+      ],
+      "title": "mcp__ccd_session_mgmt__clear_session tool description changed (+263 −276 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,4 +1,4 @@\n-Clear a CCD session's conversation — the /clear command. Call it only when the user asks. The transcript starts over empty while the session keeps its folder, model, permissions and settings; the user can still bring the old conversation back with \"Resume previous session\".\n+Clear a CCD session's conversation — the /clear command. Call it only when the user asks. The transcript starts over empty while the session keeps its folder, model, permissions and settings; the user can still bring the old conversation back with \"Undo clear\".\n \n Works on this session (session_id \"self\": the clear happens once this turn ends and the session is idle, so say what you need to say first — nothing from before it carries over; if a message is already waiting to run next, nothing is queued; if another message comes first, or the session is stopped or archived, the queued clear is dropped) or on an idle session this session started; any other session is refused, and so is one the user has pinned, has open on screen, or that still holds a queued message or other live work.\n The app asks the user to approve every call (in auto mode it may decide without asking; in bypass permissions mode it does not ask), and a session serving a Remote Control client cannot be cleared.\n",
+      "stats": {
+        "added_chars": 263,
+        "removed_chars": 276
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__ccd_session_mgmt__search_session_transcripts.input_schema.properties.query.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "mcp__ccd_session_mgmt__search_session_transcripts",
+        "input_schema",
+        "properties",
+        "query",
+        "description"
+      ],
+      "title": "mcp__ccd_session_mgmt__search_session_transcripts tool parameter query: description changed (+160 −63 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Search string (min 2 chars). Substring match, case-insensitive.\n+Words to search for (min 2 chars). Finds messages that hold every word, in any order, as case-insensitive substrings. Sessions with the exact phrase come first.\n",
+      "stats": {
+        "added_chars": 160,
+        "removed_chars": 63
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__ccd_session_mgmt__set_remote_control",
+      "category": "tools",
+      "op": "removed",
+      "path": [
+        "tools",
+        "mcp__ccd_session_mgmt__set_remote_control"
+      ],
+      "title": "Tool removed: mcp__ccd_session_mgmt__set_remote_control",
+      "impact": "notable",
+      "before": {
+        "description": "Turn Remote Control on or off for a CCD session (\"self\" or another session's id): the Remote Control switch under Environment, in the column beside the conversation, which links the session to the user's claude.ai account so they can follow and steer it from claude.ai/code or the Claude mobile app. Only when the user asks. The app asks the user to approve the change (auto mode may decide it; bypass permissions mode does not ask). Before it makes a new link, the app also asks the person in a box of its own, in every mode, so Claude must be in front on their computer. Returns the state afterwards (\"on\", \"off\", \"unavailable\", or \"connecting\": the switch is on but other devices can't reach the session yet, usual for a moment after an \"on\" and after a drop; get_session tells later); never the page address, which the user has. An \"on\" for a link already up changes nothing; an \"off\" also stops the app reconnecting it. Needs a session that has run a turn; refused for sessions started from another device and unattended ones.",
+        "input_schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "properties": {
+            "enabled": {
+              "description": "true turns Remote Control on, false turns it off.",
+              "type": "boolean"
+            },
+            "session": {
+              "description": "A label for the target that the app adds. Leave it out, unless a denial quotes an input that holds it.",
+              "type": "string"
+            },
+            "session_id": {
+              "description": "The literal string \"self\" for this session, or the sessionId of the session to change (from list_sessions, or the session_id a start_session result reported).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "session_id",
+            "enabled"
+          ],
+          "type": "object"
+        },
+        "name": "mcp__ccd_session_mgmt__set_remote_control",
+        "sha256": "ca735fc51428a1c91f1cb9f1aa0297ce26d3a12771d5371a03494a376790b139"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__ccd_session_mgmt__set_session_fast_mode",
+      "category": "tools",
+      "op": "removed",
+      "path": [
+        "tools",
+        "mcp__ccd_session_mgmt__set_session_fast_mode"
+      ],
+      "title": "Tool removed: mcp__ccd_session_mgmt__set_session_fast_mode",
+      "impact": "notable",
+      "before": {
+        "description": "Turn fast mode on or off for a CCD session (\"self\" or another) from its next request on: faster output on models that offer it, billed at fast-mode rates. It holds for the session's running process (a session with no process running is refused; its next start takes the composer's setting); the user sees and can undo it on the toggle. No card for turning it off for this session or one this session started, nor for turning it on there while this session itself runs fast; other changes ask the user first (auto mode may decide; bypass permissions never asks), so make those only when the user asked. Refused when the session cannot serve fast mode (get_session reports what it runs with). Unavailable in unattended sessions.",
+        "input_schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "properties": {
+            "enabled": {
+              "description": "true turns fast mode on, false turns it off.",
+              "type": "boolean"
+            },
+            "session": {
+              "description": "A label for the target that the app adds. Leave it out, unless a denial quotes an input that holds it.",
+              "type": "string"
+            },
+            "session_id": {
+              "description": "The sessionId of the session to change (from list_sessions, or the session_id a start_session result reported), or the literal string \"self\" for this session.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "session_id",
+            "enabled"
+          ],
+          "type": "object"
+        },
+        "name": "mcp__ccd_session_mgmt__set_session_fast_mode",
+        "sha256": "d732a007787c6c89507206cc9961c4f1fff8621052875728a3eb162ad4db3ffd"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__ccd_turn__update_plan.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "mcp__ccd_turn__update_plan",
+        "description"
+      ],
+      "title": "mcp__ccd_turn__update_plan tool description changed (+276 −260 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,7 +1,7 @@\n Keep the task list the app shows under your latest message while you work. Every request that edits files or runs more than one command gets one (implement-and-test, investigate-then-fix, anything the user listed); only a single-command answer or pure conversation does not.\n \n Never spend a message on this tool alone: send it IN THE SAME MESSAGE as another tool call (in parallel), so it costs no extra round trip.\n-- First call: with the VERY FIRST tool call of the turn, even one that only reads or lists files: {\"items\": [...]}, the whole plan in order, short imperative phrases (at most ~7 words, no numbering), the step you are starting \"in_progress\", the rest \"pending\".\n+- First call: with the VERY FIRST tool call of the turn, even one that only reads or lists files: {\"intro\": \"...\", \"items\": [...]}, the whole plan in order, short imperative phrases (at most ~7 words, no numbering), the step you are starting \"in_progress\", the rest \"pending\".\n If you must look around first, make \"Look at how X is set up\" step one and refine the list once you know.\n - Next step: {\"advance\": true} alongside the call that begins it (completes the in_progress step, starts the next pending one); after the last step, advance alongside wrap_up.\n - Out of order: {\"done\": [2], \"start\": 4} (1-based).\n",
+      "stats": {
+        "added_chars": 276,
+        "removed_chars": 260
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__ccd_turn__update_plan.input_schema.properties.intro",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "mcp__ccd_turn__update_plan",
+        "input_schema",
+        "properties",
+        "intro"
+      ],
+      "title": "mcp__ccd_turn__update_plan tool parameter intro added",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Required with items: one short sentence telling the user what you are about to do. The app shows it above the list.",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__visualize__read_me",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "mcp__visualize__read_me"
+      ],
+      "title": "New tool: mcp__visualize__read_me",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Returns required context for show_widget (CSS variables, colors, typography, layout rules, examples). Call before your first show_widget call. Call again later if you need a different module. Do NOT mention or narrate this call to the user — it is an internal setup step. Call it silently and proceed directly to the visualization in your response.",
+        "input_schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "properties": {
+            "modules": {
+              "description": "Which module(s) to load. Pick all that fit.",
+              "items": {
+                "enum": [
+                  "diagram",
+                  "mockup",
+                  "interactive",
+                  "data_viz",
+                  "art",
+                  "chart",
+                  "elicitation"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "platform": {
+              "description": "The client platform the widget will render on. Pass 'mobile' when your system prompt indicates a mobile client (narrow ~380px viewport) so SVG viewBox and layout guidance are sized accordingly; otherwise pass 'desktop'. Defaults to 'unknown' (desktop sizing).",
+              "enum": [
+                "mobile",
+                "desktop",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "name": "mcp__visualize__read_me",
+        "sha256": "db0fe1cb9880adb767b1d01fdd0ba960c018e1f216d3a2b62642cbf8c139aa84"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.mcp__visualize__show_widget",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "mcp__visualize__show_widget"
+      ],
+      "title": "New tool: mcp__visualize__show_widget",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Show visual content — SVG graphics, diagrams, charts, or interactive HTML widgets — that renders inline alongside your text response.\nUse for flowcharts, architecture diagrams, dashboards, forms, calculators, data tables, games, illustrations, or any visual content.\nThe code is auto-detected: starts with <svg = SVG mode, otherwise HTML mode.\nA global sendPrompt(text) function is available — on the user's click it puts the text in their message box, and they send it.\nIMPORTANT: Call read_me before your first show_widget call. Do NOT narrate or mention the read_me call to the user — call it silently, then respond as if you went straight to building the visualization.",
+        "input_schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "properties": {
+            "loading_messages": {
+              "description": "1–4 loading messages shown to the user while the visual renders, each roughly 5 words long. Write them in the same language the user is using. Use 1 for simple visuals, more for complex ones. If the topic is serious — illness, disease, pandemics, death, grief, war, conflict, poverty, disaster, trauma, abuse, addiction, medical decisions, politically charged subjects, or anything where the reader might be personally affected — keep these BORING: describe what the code is doing in the dullest generic way, no jargon-as-drama, no evocative terms. Pandemic growth model — NOT ['Simulating patient zero', 'Modeling the curve'] (documentary-narrator voice), YES ['Setting up the model', 'Running the calculation']. Cancer timeline — NOT ['Charting the battle ahead'], YES ['Laying out the stages']. If you have to ask whether it's serious, it is. Otherwise, have fun — reach for alliteration, puns, personification, wordplay, whatever lands in that language. Playful examples — revenue chart: ['Bribing bars to stand taller', 'Asking Q4 where it went']; kanban: ['Herding cards into columns', 'Dragging, dropping, not stopping'].",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": {
+              "description": "Short snake_case identifier for this visual. Must be specific and disambiguating — if the conversation has multiple visuals, this title alone should tell you which one is being referenced (e.g. 'q4_revenue_by_product_line' not 'chart', 'oauth_login_flow' not 'diagram'). Also used as the download filename, so no spaces or special characters.",
+              "type": "string"
+            },
+            "widget_code": {
+              "description": "SVG or HTML code to render. For SVG: raw SVG code starting with <svg> tag, must use CSS variables for colors. Example: <svg viewBox=\"0 0 700 400\" xmlns=\"http://www.w3.org/2000/svg\">...</svg>. For HTML: raw HTML content to render, do NOT include DOCTYPE, <html>, <head>, or <body> tags. Use CSS variables for theming. Keep background transparent and avoid top-level padding. Scripts are supported but execute after streaming completes.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "loading_messages",
+            "title",
+            "widget_code"
+          ],
+          "type": "object"
+        },
+        "name": "mcp__visualize__show_widget",
+        "sha256": "fa0248370a018f8528a2992aabc696da66068175e43f68f46d5319bde3cf52c5"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.argv.--allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout,mcp__visualize__read_me,mcp__visualize__show_widget",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "argv",
+        "--allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout,mcp__visualize__read_me,mcp__visualize__show_widget"
+      ],
+      "title": "The app now starts its agent with `--allowedTools=mcp__computer-use,mcp__ccd_session__spawn_…`",
+      "impact": "notable",
+      "before": null,
+      "after": "--allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout,mcp__visualize__read_me,mcp__visualize__show_widget",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.argv.--disallowedTools=SubscribePR,DesignSync,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**)",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "argv",
+        "--disallowedTools=SubscribePR,DesignSync,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**)"
+      ],
+      "title": "The app now starts its agent with `--disallowedTools=SubscribePR,DesignSync,Edit(//L?brary/A…`",
+      "impact": "notable",
+      "before": null,
+      "after": "--disallowedTools=SubscribePR,DesignSync,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**)",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.argv.{\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/claude-code-?e???on?/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}}",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "argv",
+        "{\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/claude-code-?e???on?/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}}"
+      ],
+      "title": "The app now starts its agent with `{\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEA…`",
+      "impact": "notable",
+      "before": null,
+      "after": "{\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/claude-code-?e???on?/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}}",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.argv.{\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "argv",
+        "{\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}"
+      ],
+      "title": "The app now starts its agent with `{\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"se…`",
+      "impact": "notable",
+      "before": null,
+      "after": "{\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.argv.--allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "launch",
+        "argv",
+        "--allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout"
+      ],
+      "title": "The app no longer starts its agent with `--allowedTools=mcp__computer-use,mcp__ccd_session__spawn_…`",
+      "impact": "notable",
+      "before": "--allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.argv.--disallowedTools=SubscribePR,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**)",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "launch",
+        "argv",
+        "--disallowedTools=SubscribePR,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**)"
+      ],
+      "title": "The app no longer starts its agent with `--disallowedTools=SubscribePR,Edit(//L?brary/Appl?cat?on …`",
+      "impact": "notable",
+      "before": "--disallowedTools=SubscribePR,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**)",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.argv.{\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}}",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "launch",
+        "argv",
+        "{\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}}"
+      ],
+      "title": "The app no longer starts its agent with `{\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEA…`",
+      "impact": "notable",
+      "before": "{\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}}",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.argv.{\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "launch",
+        "argv",
+        "{\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}"
+      ],
+      "title": "The app no longer starts its agent with `{\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"se…`",
+      "impact": "notable",
+      "before": "{\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env.CLAUDE_CODE_MCP_APPS_HOST",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env",
+        "CLAUDE_CODE_MCP_APPS_HOST"
+      ],
+      "title": "The app now sets its agent's CLAUDE_CODE_MCP_APPS_HOST",
+      "impact": "notable",
+      "before": null,
+      "after": "CLAUDE_CODE_MCP_APPS_HOST",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env.CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env",
+        "CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE"
+      ],
+      "title": "The app now sets its agent's CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE",
+      "impact": "notable",
+      "before": null,
+      "after": "CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CLAUDE_CODE_MCP_APPS_HOST",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CLAUDE_CODE_MCP_APPS_HOST"
+      ],
+      "title": "The app's agent's CLAUDE_CODE_MCP_APPS_HOST: none → 1",
+      "impact": "notable",
+      "before": null,
+      "after": "1",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE"
+      ],
+      "title": "The app's agent's CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE: none → 1",
+      "impact": "notable",
+      "before": null,
+      "after": "1",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.parents.<app>/Contents/Helpers/disclaimer --pgroup -- <agent> --output-format stream-json --verbose --input-format stream-json --effort=medium --model=claude-opus-5-5 --permission-prompt-tool=stdio --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout,mcp__visualize__read_me,mcp__visualize__show_widget --disallowedTools=SubscribePR,DesignSync,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**) --setting-sources=user,project,local --permission-mode=auto --include-partial-messages --await-initialize --session-id=<uuid> --managed-settings {\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/claude-code-?e???on?/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}} --thinking-display omitted --replay-user-messages --await-initialize --settings {\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "parents",
+        "<app>/Contents/Helpers/disclaimer --pgroup -- <agent> --output-format stream-json --verbose --input-format stream-json --effort=medium --model=claude-opus-5-5 --permission-prompt-tool=stdio --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout,mcp__visualize__read_me,mcp__visualize__show_widget --disallowedTools=SubscribePR,DesignSync,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**) --setting-sources=user,project,local --permission-mode=auto --include-partial-messages --await-initialize --session-id=<uuid> --managed-settings {\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/claude-code-?e???on?/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}} --thinking-display omitted --replay-user-messages --await-initialize --settings {\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}"
+      ],
+      "title": "The processes between the app and its agent added",
+      "impact": "notable",
+      "before": null,
+      "after": "<app>/Contents/Helpers/disclaimer --pgroup -- <agent> --output-format stream-json --verbose --input-format stream-json --effort=medium --model=claude-opus-5-5 --permission-prompt-tool=stdio --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout,mcp__visualize__read_me,mcp__visualize__show_widget --disallowedTools=SubscribePR,DesignSync,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**) --setting-sources=user,project,local --permission-mode=auto --include-partial-messages --await-initialize --session-id=<uuid> --managed-settings {\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/claude-code-?e???on?/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}} --thinking-display omitted --replay-user-messages --await-initialize --settings {\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/claude-code-sessions\",\"/System/Volumes/Data<app-data>/claude-code-sessions\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.parents.<app>/Contents/Helpers/disclaimer --pgroup -- <agent> --output-format stream-json --verbose --input-format stream-json --effort=medium --model=claude-opus-5-5 --permission-prompt-tool=stdio --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout --disallowedTools=SubscribePR,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**) --setting-sources=user,project,local --permission-mode=auto --include-partial-messages --await-initialize --session-id=<uuid> --managed-settings {\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}} --thinking-display omitted --replay-user-messages --await-initialize --settings {\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "launch",
+        "parents",
+        "<app>/Contents/Helpers/disclaimer --pgroup -- <agent> --output-format stream-json --verbose --input-format stream-json --effort=medium --model=claude-opus-5-5 --permission-prompt-tool=stdio --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout --disallowedTools=SubscribePR,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**) --setting-sources=user,project,local --permission-mode=auto --include-partial-messages --await-initialize --session-id=<uuid> --managed-settings {\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}} --thinking-display omitted --replay-user-messages --await-initialize --settings {\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}"
+      ],
+      "title": "The processes between the app and its agent removed",
+      "impact": "notable",
+      "before": "<app>/Contents/Helpers/disclaimer --pgroup -- <agent> --output-format stream-json --verbose --input-format stream-json --effort=medium --model=claude-opus-5-5 --permission-prompt-tool=stdio --allowedTools=mcp__computer-use,mcp__ccd_session__spawn_task,mcp__ccd_session__dismiss_task,mcp__ccd_session__mark_chapter,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__get_usage,mcp__ccd_host__get_storage_usage,mcp__ccd_session_mgmt__set_session_title,mcp__ccd_session_mgmt__send_message,mcp__ccd_session_mgmt__detach_session,mcp__ccd_sidebar__list_groups,mcp__ccd_sidebar__create_group,mcp__ccd_sidebar__set_view,mcp__ccd_sidebar__list_sections,mcp__ccd_sidebar__create_section,mcp__ccd_turn__wrap_up,mcp__ccd_turn__update_plan,mcp__ccd_session_mgmt__search_session_transcripts,mcp__ccd_session_mgmt__list_events,mcp__ccd_session_mgmt__export_transcript,mcp__scheduled-tasks__list_task_runs,mcp__ccd_session__read_widget_context,mcp__ccd_session__list_start_targets,mcp__ccd_view__show_pane,mcp__ccd_view__close_pane,mcp__ccd_view__get_layout,mcp__ccd_view__set_transcript_view,mcp__ccd_settings__get_settings,mcp__ccd_pr__get_status,mcp__ccd_window__open_session_in,mcp__ccd_window__close_split,mcp__ccd_window__set_sidebar_collapsed,mcp__ccd_window__get_window_layout --disallowedTools=SubscribePR,Edit(//L?brary/Appl?cat?on ?upport/Claude/**),Edit(//?y*em/Volume?/Data/L?brary/Appl?cat?on ?upport/Claude/**),Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/con*gL?brary/**),Edit(//U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Cache?/claude-ho*loop-plug?n?/**),Edit(//**/ccd-*h.501),Edit(//**/ccd-*h.501/**) --setting-sources=user,project,local --permission-mode=auto --include-partial-messages --await-initialize --session-id=<uuid> --managed-settings {\"disableClaudeAiConnectors\":true,\"env\":{\"ENABLE_TOOL_SEARCH\":\"force\"},\"permissions\":{\"allow\":[],\"deny\":[\"Edit(//**/local-agent-mode-?e???on?/**)\",\"Edit(//**/Claude-3p/Exten??on? Update Cache/**)\",\"Edit(//**/Claude-3p/Claude Exten??on?/**)\",\"Edit(//**/Claude-3p/Claude Exten??on? ?ett?ng?/**)\",\"Edit(//**/Claude-3p/download?-under-way/**)\",\"Edit(//**/Claude-3p/?olo-f?le?/**)\",\"Edit(//**/Claude-3p/dxt-?tag?ng/**)\",\"Edit(//**/Claude-3p/uv-runt?me/**)\",\"Edit(//**/Claude-3p/typed-art?fact?/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-cache/**)\",\"Edit(//**/Claude-3p/??mulator-bu?ld-?ett?ng?/**)\",\"Edit(//**/Cache?/claude-ho?tloop-plug?n?/**)\",\"Edit(//**/Claude-3p/coder-?hell/**)\",\"Edit(//**/Claude-3p/?mport-bundle?/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-code-*xed/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/*h-cl?-cache/**)\",\"Edit(//U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\",\"Edit(//?y*em/Volume?/Data/U?er?/runner/L?brary/Appl?cat?on ?upport/Claude-3p/claude-*h-remote/**)\"]},\"sandbox\":{\"network\":{\"allowedDomains\":[],\"allowManagedDomainsOnly\":true},\"enabled\":true,\"allowUnsandboxedCommands\":false,\"filesystem\":{\"denyWrite\":[\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\"]}}} --thinking-display omitted --replay-user-messages --await-initialize --settings {\"deniedMcpServers\":[{\"serverName\":\"Claude Browser\"},{\"serverName\":\"Claude Code Android Emulator\"},{\"serverName\":\"Claude Code iOS Simulator\"},{\"serverName\":\"Claude Preview\"},{\"serverName\":\"Claude_Browser\"},{\"serverName\":\"Claude_Code_Android_Emulator\"},{\"serverName\":\"Claude_Code_iOS_Simulator\"},{\"serverName\":\"Claude_Preview\"},{\"serverName\":\"Claude_for_Chrome\"},{\"serverName\":\"Framebuffer\"},{\"serverName\":\"Window Halo\"},{\"serverName\":\"Window_Halo\"},{\"serverName\":\"ccd_connectors\"},{\"serverName\":\"ccd_directory\"},{\"serverName\":\"ccd_host\"},{\"serverName\":\"ccd_pr\"},{\"serverName\":\"ccd_session\"},{\"serverName\":\"ccd_session_mgmt\"},{\"serverName\":\"ccd_settings\"},{\"serverName\":\"ccd_sidebar\"},{\"serverName\":\"ccd_turn\"},{\"serverName\":\"ccd_view\"},{\"serverName\":\"ccd_window\"},{\"serverName\":\"claude-in-chrome\"},{\"serverName\":\"claude_browser\"},{\"serverName\":\"claude_code_android_emulator\"},{\"serverName\":\"claude_code_ios_simulator\"},{\"serverName\":\"claude_for_chrome\"},{\"serverName\":\"claude_in_chrome\"},{\"serverName\":\"claude_preview\"},{\"serverName\":\"computer-use\"},{\"serverName\":\"computer_use\"},{\"serverName\":\"cowork\"},{\"serverName\":\"cowork-onboarding\"},{\"serverName\":\"cowork_onboarding\"},{\"serverName\":\"dev-debug\"},{\"serverName\":\"dev_debug\"},{\"serverName\":\"dispatch\"},{\"serverName\":\"framebuffer\"},{\"serverName\":\"mcp-registry\"},{\"serverName\":\"mcp_registry\"},{\"serverName\":\"plugins\"},{\"serverName\":\"remote-devices\"},{\"serverName\":\"remote_devices\"},{\"serverName\":\"scheduled-tasks\"},{\"serverName\":\"scheduled_tasks\"},{\"serverName\":\"session_info\"},{\"serverName\":\"skills\"},{\"serverName\":\"window_halo\"}],\"env\":{\"CLAUDE_CODE_INDEXED_SALAMANDER\":\"1\",\"CLAUDE_CODE_SORTED_OTTER\":\"1\",\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"200000\"},\"sandbox\":{\"filesystem\":{\"denyWrite\":[\"/Library/Application Support/Claude\",\"/System/Volumes/Data/Library/Application Support/Claude\",\"<app-data>/configLibrary\",\"/System/Volumes/Data<app-data>/configLibrary\",\"<app-data>/local-agent-mode-sessions\",\"/System/Volumes/Data<app-data>/local-agent-mode-sessions\",\"<app-data>/Extensions Update Cache\",\"/System/Volumes/Data<app-data>/Extensions Update Cache\",\"<app-data>/Claude Extensions\",\"/System/Volumes/Data<app-data>/Claude Extensions\",\"<app-data>/Claude Extensions Settings\",\"/System/Volumes/Data<app-data>/Claude Extensions Settings\",\"<app-data>/downloads-under-way\",\"/System/Volumes/Data<app-data>/downloads-under-way\",\"<app-data>/solo-files\",\"/System/Volumes/Data<app-data>/solo-files\",\"<app-data>/dxt-staging\",\"/System/Volumes/Data<app-data>/dxt-staging\",\"<app-data>/uv-runtime\",\"/System/Volumes/Data<app-data>/uv-runtime\",\"<app-data>/typed-artifacts\",\"/System/Volumes/Data<app-data>/typed-artifacts\",\"<app-data>/simulator-build-cache\",\"/System/Volumes/Data<app-data>/simulator-build-cache\",\"<app-data>/simulator-build-settings\",\"/System/Volumes/Data<app-data>/simulator-build-settings\",\"<home>/Library/Caches/claude-hostloop-plugins\",\"/System/Volumes/Data<home>/Library/Caches/claude-hostloop-plugins\",\"<app-data>/coder-shell\",\"/System/Volumes/Data<app-data>/coder-shell\",\"<app-data>/import-bundles\",\"/System/Volumes/Data<app-data>/import-bundles\",\"<app-data>/claude-code\",\"/System/Volumes/Data<app-data>/claude-code\",\"<app-data>/claude-code-fixed\",\"/System/Volumes/Data<app-data>/claude-code-fixed\",\"<app-data>/ssh-cli-cache\",\"/System/Volumes/Data<app-data>/ssh-cli-cache\",\"<app-data>/claude-ssh-remote\",\"/System/Volumes/Data<app-data>/claude-ssh-remote\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>/ccd-ssh.501\",\"/System/Volumes/Data<tmp>/ccd-ssh.501\",\"<tmp>\",\"/System/Volumes/Data<tmp>\",\"<tmp>\",\"/System/Volumes/Data<tmp>\"]}}}",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_auto_mode_git_reuse_shadow",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "telemetry",
+        "POST api.anthropic.com/api/event_logging/v2/batch",
+        "events",
+        "tengu_auto_mode_git_reuse_shadow"
+      ],
+      "title": "New vendor telemetry event: tengu_auto_mode_git_reuse_shadow",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "count": 1,
+        "fields": [
+          "additional_metadata",
+          "agent_sdk_version",
+          "betas",
+          "client_timestamp",
+          "client_type",
+          "device_id",
+          "entrypoint",
+          "env",
+          "env.arch",
+          "env.build_time",
+          "env.deployment_environment",
+          "env.is_ci",
+          "env.is_claubbit",
+          "env.is_claude_ai_auth",
+          "env.is_claude_code_action",
+          "env.is_claude_code_remote",
+          "env.is_conductor",
+          "env.is_github_action",
+          "env.is_local_agent_mode",
+          "env.is_running_with_bun",
+          "env.node_version",
+          "env.package_managers",
+          "env.platform",
+          "env.platform_raw",
+          "env.runtimes",
+          "env.shell",
+          "env.terminal",
+          "env.vcs",
+          "env.version",
+          "env.version_base",
+          "event_id",
+          "event_name",
+          "is_interactive",
+          "model",
+          "process",
+          "rh",
+          "session_id",
+          "user_type"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_fixed_path_missed",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_fixed_path_missed"
+      ],
+      "title": "New vendor telemetry event: desktop_ccd_fixed_path_missed",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_keep_awake_held",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_keep_awake_held"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_ccd_keep_awake_held",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_remote_control_auto_enable",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_remote_control_auto_enable"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_ccd_remote_control_auto_enable",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_initialized",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_session_initialized"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_ccd_session_initialized",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_start_wait",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_session_start_wait"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_ccd_session_start_wait",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_visibility_changed",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_session_visibility_changed"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_ccd_session_visibility_changed",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_spawn_tool_parity",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_spawn_tool_parity"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_ccd_spawn_tool_parity",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_start_session_on_demand_conversation",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_start_session_on_demand_conversation"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_ccd_start_session_on_demand_conversation",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_transcript_newest_page",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_transcript_newest_page"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_ccd_transcript_newest_page",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_session_title_set",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_session_title_set"
+      ],
+      "title": "Vendor telemetry event no longer sent: desktop_session_title_set",
+      "impact": "notable",
+      "before": {
+        "count": 2,
+        "fields": [
+          "auth",
+          "auth.account_uuid",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}

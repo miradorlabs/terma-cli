@@ -6,28 +6,55 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "18.57950.2",
+    "latest": "19.9903.0",
     "support": "supported",
-    "versions_tracked": 18,
+    "versions_tracked": 19,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "18.57950.1",
-      "to": "18.57950.2",
-      "at": "2026-12-09T21:01:21.062900851Z",
-      "released_at": "2026-12-09T20:06:23.018Z",
-      "changes": 49,
+      "from": "18.57950.2",
+      "to": "19.9903.0",
+      "at": "2026-12-10T16:25:32.798203894Z",
+      "released_at": "2026-12-10T07:16:09.364Z",
+      "changes": 35,
       "categories": {
-        "binary": 9,
-        "cli": 5,
-        "config": 1,
-        "hooks": 21,
-        "network": 7,
-        "request": 1,
-        "side_requests": 5
+        "cli": 14,
+        "network": 11,
+        "tools": 10
       }
     }
   },
   "versions": [
+    {
+      "version": "19.9903.0",
+      "released_at": "2026-12-10T07:16:09.364Z",
+      "captured_at": "2026-12-10T16:25:32.798203894Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.57950.2",
+      "changes": 35,
+      "categories": {
+        "cli": 14,
+        "network": 11,
+        "tools": 10
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 35
+      },
+      "undocumented": null,
+      "highlights": [
+        "mcp__ccd_host__clean_up_worktrees tool description changed (+366 −295 chars)",
+        "mcp__ccd_host__clean_up_worktrees tool parameter delete_sessions: description changed (+182 −123 chars)",
+        "mcp__ccd_session_mgmt__clear_session tool description changed (+263 −276 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-10T16:25:32.798203894Z",
+      "attempts": 1
+    },
     {
       "version": "18.57950.2",
       "released_at": "2026-12-09T20:06:23.018Z",

@@ -3,8 +3,8 @@
   "harness": "claude-desktop",
   "window": {
     "oldest": "4.16336.0",
-    "newest": "18.57950.2",
-    "builds": 18
+    "newest": "19.9903.0",
+    "builds": 19
   },
   "items": {
     "cli.commands.claude accept-program": {
