@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -56,14 +57,14 @@ func TestCheckpointerSkipsAckedChunksAndDetectsDrift(t *testing.T) {
 	if _, err := drift.observe(Chunk{Path: "/a", Body: []byte("ONE")}); err != nil {
 		t.Fatalf("first replayed chunk err=%v, want the check deferred to the last acked chunk", err)
 	}
-	if _, err := drift.observe(chunks[1]); err != errCheckpointMismatch {
+	if _, err := drift.observe(chunks[1]); !errors.Is(err, errCheckpointMismatch) {
 		t.Fatalf("drifted replay err=%v, want errCheckpointMismatch", err)
 	}
 	short := newChunkCheckpointer(checkpointState{acked: 2, hash: hash})
 	if _, err := short.observe(chunks[0]); err != nil {
 		t.Fatal(err)
 	}
-	if err := short.verifyEOF(); err != errCheckpointMismatch {
+	if err := short.verifyEOF(); !errors.Is(err, errCheckpointMismatch) {
 		t.Fatalf("shorter replay err=%v, want errCheckpointMismatch", err)
 	}
 	if got := hex.EncodeToString(make([]byte, 32)); len(got) != len(hash) {

@@ -50,8 +50,7 @@ func familiesOf(srcIdx int, src agents.HistorySource, files []agents.HistoryFile
 	for i := range parent {
 		parent[i] = i
 	}
-	var find func(int) int
-	find = func(i int) int {
+	find := func(i int) int {
 		for parent[i] != i {
 			parent[i] = parent[parent[i]]
 			i = parent[i]

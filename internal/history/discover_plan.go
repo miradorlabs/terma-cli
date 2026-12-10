@@ -174,7 +174,7 @@ func (p *routePlanner) noteUnrouted(f agents.HistoryFile, key string, rs segSumm
 	opts, sum := p.opts, p.sum
 	eid := rs.target.Project.EnrollmentID
 	projectBlocked := eid != "" && strings.HasPrefix(rs.skipReason, SkipProjectBlockedPrefix)
-	if f.OutsideSince && !(p.resumableByRoute[eid][key] && (rs.skipReason == SkipNotSelected || opts.PlanFirst && projectBlocked)) {
+	if f.OutsideSince && (!p.resumableByRoute[eid][key] || rs.skipReason != SkipNotSelected && (!opts.PlanFirst || !projectBlocked)) {
 		return
 	}
 	sum.addSkippedSegment(rs.skipReason, 1)

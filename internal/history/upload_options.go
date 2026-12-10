@@ -55,8 +55,7 @@ type Options struct {
 	OnStoreOpened    func(fenceAndClose func())
 	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
 
-	store     *Store
-	scanCache *scanCache
+	store *Store
 }
 
 type StatusStore interface {

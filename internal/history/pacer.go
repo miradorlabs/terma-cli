@@ -100,10 +100,6 @@ func (g *pauseGate) remaining(now instant) time.Duration {
 	return remainingUntil(until, now)
 }
 
-func (g *pauseGate) wait(ctx context.Context, sleep func(context.Context, time.Duration) error) error {
-	return g.waitNow(ctx, time.Now, sleep)
-}
-
 func (g *pauseGate) waitNow(ctx context.Context, nowFn func() time.Time, sleep func(context.Context, time.Duration) error) error {
 	if nowFn == nil {
 		nowFn = time.Now
