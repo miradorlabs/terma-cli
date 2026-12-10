@@ -51,7 +51,8 @@ func (app *App) newSetupCommand() *cobra.Command {
 
   1. Signs you in (a browser handoff; --no-browser prints the URL instead). On a
      remote machine, --device-auth prints a URL to open in a browser on any
-     device and reads the code that page shows, pasted into this terminal.
+     device and reads the 6-character code that page shows, typed into this
+     terminal within 15 minutes.
   2. Finds your personal organization and its default project; without them it
      stops and nothing is set up. If you also belong to other organizations or
      have other projects, it warns that session data goes to your personal
@@ -82,7 +83,7 @@ rotate it.`,
 	cmd.Flags().StringVar(&f.harnesses, "harness", "", "comma-separated agents to record ("+strings.Join(app.availableAgentNames(), ", ")+"); default: a picker with the detected agents ticked")
 	cmd.Flags().StringVar(&f.org, "org", "", "your personal organization, by name or id (setup refuses any other)")
 	cmd.Flags().BoolVar(&f.noBrowser, "no-browser", false, "print the sign-in URL instead of opening a browser")
-	cmd.Flags().BoolVar(&f.deviceAuth, "device-auth", false, "sign in from a browser on another device: print the sign-in URL and read the code it shows, pasted here")
+	cmd.Flags().BoolVar(&f.deviceAuth, "device-auth", false, "sign in from a browser on another device: print the sign-in URL and read the 6-character code it shows, typed here")
 	cmd.Flags().BoolVarP(&f.assumeYes, "yes", "y", false, "skip the browser prompt and agent picker; record the agents detected on this machine")
 	cmd.Flags().StringVar(&f.relayService, "relay-service", "", "run the local relay as a background service: on or off (default: on, or your last choice)")
 	cmd.Flags().StringVar(&f.relayAddr, "relay-addr", "", "move the local relay to this loopback address (default "+claim.DefaultAddr+", or the one recorded)")

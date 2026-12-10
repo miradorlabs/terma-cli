@@ -21,7 +21,10 @@ import (
 
 const loginTimeout = 5 * time.Minute
 
-const pastedCodeExchangeTimeout = 30 * time.Second
+const (
+	pastedCodeExchangeTimeout = 30 * time.Second
+	pastedCodeAttempts        = 5
+)
 
 const maxCallbackBody = 8 << 10
 
@@ -148,24 +151,44 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 	}
 }
 
+type refusedExchange interface {
+	error
+	Unauthenticated() bool
+}
+
 func loginWithPastedCode(ctx context.Context, exchanger TokenExchanger, in io.Reader, out io.Writer, authURL, verifier string, port int, timeout time.Duration) (*Credential, error) {
 	fmt.Fprintf(out, "Open this URL in a browser on any device to authorize the CLI:\n\n  %s\n\n", authURL)
-	fmt.Fprint(out, "Paste the code the page shows, then press Enter (it expires one minute after you authorize): ")
-	code, err := readPastedCode(ctx, in, timeout)
-	if err != nil {
-		return nil, err
+	fmt.Fprint(out, "Enter the code the page shows, then press Enter (it expires 15 minutes after you authorize): ")
+	var refusal error
+	for attempt := 1; ; attempt++ {
+		code, err := readPastedCode(ctx, in, timeout)
+		if err != nil && refusal != nil && ctx.Err() == nil {
+			return nil, fmt.Errorf("the sign-in code was not accepted: %w", refusal)
+		}
+		if err != nil {
+			return nil, err
+		}
+		cred, err := exchangePastedCode(ctx, exchanger, code, verifier, port)
+		refused, isRefusal := errors.AsType[refusedExchange](err)
+		switch {
+		case err == nil:
+			return cred, nil
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case !isRefusal || !refused.Unauthenticated():
+			return nil, err
+		case attempt == pastedCodeAttempts:
+			return nil, fmt.Errorf("the sign-in code was not accepted %d times, so it no longer works; run the command again for a new one: %w", attempt, err)
+		}
+		refusal = err
+		fmt.Fprint(out, "That code was not accepted. Check it against the page and enter it again: ")
 	}
-	exchangeCtx, cancel := context.WithTimeout(ctx, pastedCodeExchangeTimeout)
+}
+
+func exchangePastedCode(ctx context.Context, exchanger TokenExchanger, code, verifier string, port int) (*Credential, error) {
+	ctx, cancel := context.WithTimeout(ctx, pastedCodeExchangeTimeout)
 	defer cancel()
-	cred, err := exchanger.ExchangeCode(exchangeCtx, code, verifier, port)
-	switch {
-	case err == nil:
-		return cred, nil
-	case ctx.Err() != nil:
-		return nil, ctx.Err()
-	default:
-		return nil, fmt.Errorf("the sign-in code was not accepted (it may have been mistyped, or pasted over a minute after you authorized): %w", err)
-	}
+	return exchanger.ExchangeCode(ctx, code, verifier, port)
 }
 
 func readPastedCode(ctx context.Context, in io.Reader, timeout time.Duration) (string, error) {

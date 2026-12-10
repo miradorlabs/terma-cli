@@ -61,6 +61,20 @@ func TestDeviceAuthRefusesACodeTermaDoesNotKnow(t *testing.T) {
 	}
 }
 
+func TestDeviceAuthAsksAgainAfterAMistypedCode(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	f.grantLoopback("K7M2XQ", "u-1")
+
+	cred, out, err := pasteSignIn(t, "K7M2XO\nK7M2XQ\n")
+	if err != nil || cred.UserID != "u-1" {
+		t.Fatalf("a mistyped code should be asked for again: %+v, %v\n%s", cred, err, out)
+	}
+	if !strings.Contains(out, "That code was not accepted") {
+		t.Fatalf("the refusal should be reported before asking again:\n%s", out)
+	}
+}
+
 func TestSetupDeviceAuthSetsTheMachineUpFromAPastedCode(t *testing.T) {
 	gateway := newFakeAuth(t)
 	setupMachine(t, gateway)
@@ -73,7 +87,7 @@ func TestSetupDeviceAuthSetsTheMachineUpFromAPastedCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setup --device-auth: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "response_mode=code") || !strings.Contains(out, "Paste the code the page shows") {
+	if !strings.Contains(out, "response_mode=code") || !strings.Contains(out, "Enter the code the page shows") {
 		t.Fatalf("--device-auth should print a code-mode URL and ask for the code:\n%s", out)
 	}
 	if stored, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != nil || !strings.HasPrefix(stored.SessionID, "s-granted-") {
