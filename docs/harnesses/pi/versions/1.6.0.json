@@ -3,7 +3,7 @@
   "harness": "pi",
   "version": "1.6.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-11-21T06:02:42.430396245Z",
+  "captured_at": "2026-12-10T22:01:05.939124153Z",
   "capture": {
     "command": [
       "pi",
@@ -29,7 +29,7 @@
       "side_requests": "2026-11-20T11:17:38.159845069Z",
       "storage": "2026-11-20T11:17:38.159845069Z",
       "support": "2026-11-20T11:17:38.159845069Z",
-      "telemetry": "2026-11-20T11:17:38.159845069Z",
+      "telemetry": "2026-12-10T22:01:05.939124153Z",
       "tools": "2026-11-20T11:17:38.159845069Z"
     },
     "attempted_at": "2026-11-21T06:02:42.430396245Z",
@@ -255,172 +255,26 @@
     "surfaces": {
       "logs/pi.user_prompt": {
         "keys": {
-          "event.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
           "prompt_length": {
             "class": "safe",
             "kinds": [
               "number"
-            ]
-          },
-          "session.id": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          }
-        }
-      },
-      "resource": {
-        "keys": {
-          "service.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "telemetry.sdk.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
             ]
           }
         }
       },
       "traces/chat {target}": {
         "keys": {
-          "gen_ai.completion": {
-            "class": "prompt",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.operation.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.provider.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.request.model": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.response.finish_reasons": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.response.id": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
           "gen_ai.response.model": {
             "class": "safe",
             "kinds": [
               "text"
             ]
           },
-          "gen_ai.usage.cache_creation.input_tokens": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "gen_ai.usage.cache_read.input_tokens": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "gen_ai.usage.input_tokens": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "gen_ai.usage.output_tokens": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "gen_ai.usage.reasoning.output_tokens": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
-          "gen_ai.usage.total_cost": {
-            "class": "safe",
-            "kinds": [
-              "number"
-            ]
-          },
           "gen_ai.usage.total_tokens": {
             "class": "safe",
             "kinds": [
               "number"
-            ]
-          },
-          "session.id": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          }
-        }
-      },
-      "traces/execute_tool {target}": {
-        "keys": {
-          "gen_ai.operation.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.tool.call.arguments": {
-            "class": "tool_content",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.tool.call.id": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.tool.call.result": {
-            "class": "tool_content",
-            "kinds": [
-              "text"
-            ]
-          },
-          "gen_ai.tool.name": {
-            "class": "safe",
-            "kinds": [
-              "text"
-            ]
-          },
-          "session.id": {
-            "class": "safe",
-            "kinds": [
-              "text"
             ]
           }
         }

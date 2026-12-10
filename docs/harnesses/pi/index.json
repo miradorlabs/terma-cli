@@ -11,23 +11,56 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/earendil-works/pi/releases",
-    "latest": "1.9.0",
+    "latest": "1.9.1",
     "support": "supported",
-    "versions_tracked": 11,
+    "versions_tracked": 12,
     "first_tracked": "2026-10-12",
     "last_change": {
-      "from": "1.8.0",
-      "to": "1.9.0",
-      "at": "2026-12-10T15:47:45.808410623Z",
-      "released_at": "2026-12-09T21:09:27.838Z",
-      "changes": 7,
+      "from": "1.9.0",
+      "to": "1.9.1",
+      "at": "2026-12-10T22:01:05.939124153Z",
+      "released_at": "2026-12-10T21:52:16.716Z",
+      "changes": 3,
       "categories": {
         "config": 1,
-        "telemetry": 6
+        "prompt": 1,
+        "request": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "1.9.1",
+      "released_at": "2026-12-10T21:52:16.716Z",
+      "captured_at": "2026-12-10T22:01:05.939124153Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.9.0",
+      "changes": 3,
+      "categories": {
+        "config": 1,
+        "prompt": 1,
+        "request": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 1
+      },
+      "undocumented": 2,
+      "highlights": [
+        "System prompt changed (+63 −0 chars)",
+        "Header user-agent: pi/<version> (darwin; node/v24.22.3; arm64) → pi/<version> (darwin; node/v24.23.0; arm64)",
+        "New setting: radiusIntroShown"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-10T22:01:05.939124153Z",
+      "attempts": 1
+    },
     {
       "version": "1.9.0",
       "released_at": "2026-12-09T21:09:27.838Z",
@@ -130,22 +163,23 @@
       ],
       "support": "supported",
       "previous": "1.6.0",
-      "changes": 9,
+      "changes": 26,
       "categories": {
         "binary": 1,
-        "config": 8
+        "config": 8,
+        "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 7,
+        "informational": 24,
         "notable": 2
       },
-      "undocumented": 2,
+      "undocumented": 19,
       "highlights": [
         "Default of showCacheMissNotices: false → none",
         "Setting showCacheMissNotices deprecated",
-        "New setting: notices"
+        "New telemetry field: event.name on logs/pi.user_prompt"
       ],
       "signing": null,
       "attempted_at": "2026-11-26T02:23:47.07151937Z",
@@ -154,30 +188,29 @@
     {
       "version": "1.6.0",
       "released_at": "2026-11-20T11:09:15.529Z",
-      "captured_at": "2026-11-21T06:02:42.430396245Z",
+      "captured_at": "2026-12-10T22:01:05.939124153Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.5.2",
-      "changes": 24,
+      "changes": 7,
       "categories": {
         "binary": 3,
         "cli": 2,
-        "request": 2,
-        "telemetry": 17
+        "request": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 24,
+        "informational": 7,
         "notable": 0
       },
-      "undocumented": 19,
+      "undocumented": 4,
       "highlights": [
         "Header user-agent: pi/<version> (darwin; node/v24.22.2; arm64) → pi/<version> (darwin; node/v24.22.3; arm64)",
         "Header x-stainless-package-version: 7.19.0 → 7.59.0",
-        "New telemetry field: event.name on logs/pi.user_prompt"
+        "Description of `pi` changed"
       ],
       "signing": null,
       "partial": true,

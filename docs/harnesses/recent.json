@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T20:28:44.106088139Z",
+  "generated_at": "2026-12-10T22:01:05.939124153Z",
   "versions": [
+    {
+      "harness": "pi",
+      "name": "Pi",
+      "version": "1.9.1",
+      "released_at": "2026-12-10T21:52:16.716Z",
+      "captured_at": "2026-12-10T22:01:05.939124153Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.9.0",
+      "changes": 3,
+      "categories": {
+        "config": 1,
+        "prompt": 1,
+        "request": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 1
+      },
+      "undocumented": 2,
+      "highlights": [
+        "System prompt changed (+63 −0 chars)",
+        "Header user-agent: pi/<version> (darwin; node/v24.22.3; arm64) → pi/<version> (darwin; node/v24.23.0; arm64)",
+        "New setting: radiusIntroShown"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-10T22:01:05.939124153Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -1495,22 +1529,23 @@
       ],
       "support": "supported",
       "previous": "1.6.0",
-      "changes": 9,
+      "changes": 26,
       "categories": {
         "binary": 1,
-        "config": 8
+        "config": 8,
+        "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 7,
+        "informational": 24,
         "notable": 2
       },
-      "undocumented": 2,
+      "undocumented": 19,
       "highlights": [
         "Default of showCacheMissNotices: false → none",
         "Setting showCacheMissNotices deprecated",
-        "New setting: notices"
+        "New telemetry field: event.name on logs/pi.user_prompt"
       ],
       "signing": null,
       "attempted_at": "2026-11-26T02:23:47.07151937Z",
@@ -1938,30 +1973,29 @@
       "name": "Pi",
       "version": "1.6.0",
       "released_at": "2026-11-20T11:09:15.529Z",
-      "captured_at": "2026-11-21T06:02:42.430396245Z",
+      "captured_at": "2026-12-10T22:01:05.939124153Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.5.2",
-      "changes": 24,
+      "changes": 7,
       "categories": {
         "binary": 3,
         "cli": 2,
-        "request": 2,
-        "telemetry": 17
+        "request": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 24,
+        "informational": 7,
         "notable": 0
       },
-      "undocumented": 19,
+      "undocumented": 4,
       "highlights": [
         "Header user-agent: pi/<version> (darwin; node/v24.22.2; arm64) → pi/<version> (darwin; node/v24.22.3; arm64)",
         "Header x-stainless-package-version: 7.19.0 → 7.59.0",
-        "New telemetry field: event.name on logs/pi.user_prompt"
+        "Description of `pi` changed"
       ],
       "signing": null,
       "partial": true,
@@ -6283,43 +6317,6 @@
         "Injected context changed (+353 −119 chars)",
         "Interactive session's injected context changed (+353 −119 chars)",
         "Interactive session's injected context changed (+860 −885 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.268",
-      "released_at": "2026-09-10T18:41:11.77Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.267",
-      "changes": 55,
-      "categories": {
-        "cli": 3,
-        "config": 13,
-        "filesystem": 13,
-        "hooks": 8,
-        "network": 2,
-        "prompt": 12,
-        "side_requests": 1,
-        "tools": 3
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 32,
-        "notable": 23
-      },
-      "undocumented": 27,
-      "highlights": [
-        "Injected context changed (+457 −207 chars)",
-        "Injected context removed",
-        "Injected context changed"
       ],
       "signing": "valid"
     }

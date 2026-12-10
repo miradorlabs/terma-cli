@@ -3,8 +3,8 @@
   "harness": "pi",
   "window": {
     "oldest": "1.2.0",
-    "newest": "1.9.0",
-    "builds": 11
+    "newest": "1.9.1",
+    "builds": 12
   },
   "items": {
     "cli.commands.pi auth": {
@@ -3053,6 +3053,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.radiusIntroShown": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.9.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.retry": {
       "kind": "setting",
