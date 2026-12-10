@@ -6,40 +6,41 @@
 (* graceful shutdown (listener -> fresh conns -> HTTP -> open.Wait ->      *)
 (* engine / outbox senders -> workers.Wait) in terma-cli.                  *)
 (*                                                                         *)
-(* Sync commit: e9cf8c14 (includes the F4 fix) + F1 fix                    *)
+(* Sync commit: ad3cf835 (F1 and F4 fixed) + F2 fix                        *)
 (*                                                                         *)
 (* Code map:                                                               *)
-(*   RelayInitCheck             internal/relay/daemon/run.go:64-93         *)
+(*   RelayInitCheck             internal/relay/daemon/run.go:63-86         *)
+(*                              internal/relay/daemon/follow.go:31-39      *)
 (*                              internal/relay/daemon/lock.go:23-37        *)
 (*   RelayWaitAcquireLock       internal/relay/daemon/lock.go:32-44        *)
-(*                              internal/relay/daemon/run.go:94-95         *)
-(*   RelayFollowTimeout         internal/relay/daemon/run.go:85            *)
+(*                              internal/relay/daemon/follow.go:41-50      *)
+(*   RelayFollowTimeout         internal/relay/daemon/follow.go:38,51-66   *)
 (*                              internal/relay/daemon/lock.go:39-40        *)
 (*   RelayWaitSigterm           internal/relay/daemon/lock.go:39-40        *)
-(*                              internal/relay/daemon/run.go:60-62,99-101  *)
-(*   RelayClearStaleRunFile     internal/relay/daemon/run.go:104-128       *)
-(*   RelayWriteRunFile          internal/relay/daemon/run.go:134-138       *)
-(*   RelayWatch*                internal/relay/daemon/run.go:302-367       *)
+(*                              internal/relay/daemon/follow.go:41-44,52-54*)
+(*   RelayClearStaleRunFile     internal/relay/daemon/run.go:91-115        *)
+(*   RelayWriteRunFile          internal/relay/daemon/run.go:121-125       *)
+(*   RelayWatch*                internal/relay/daemon/run.go:289-354       *)
 (*                              internal/relay/run.go:135-170              *)
-(*   RelayUnlinkRunFile         internal/relay/daemon/run.go:138           *)
-(*   RelayUnlockAndExit         internal/relay/daemon/run.go:60-62,103,210 *)
+(*   RelayUnlinkRunFile         internal/relay/daemon/run.go:125           *)
+(*   RelayUnlockAndExit         internal/relay/daemon/run.go:60-62,90      *)
 (*                              internal/cli/relay_run.go:108-127          *)
 (*   RelayAfterUpdateSpawn      internal/cli/relay_run.go:116-118          *)
-(*                              internal/relay/daemon/lifecycle.go:95-137  *)
+(*                              internal/relay/daemon/lifecycle.go:95-138  *)
 (*   HookStart / HookTryLock    internal/relay/daemon/lifecycle.go:95-110  *)
-(*   HookSupersedeRead / Act    internal/relay/daemon/lifecycle.go:122-137 *)
-(*                              internal/relay/daemon/lifecycle.go:254-269 *)
+(*   HookSupersedeRead / Act    internal/relay/daemon/lifecycle.go:122-138 *)
+(*                              internal/relay/daemon/lifecycle.go:255-270 *)
 (*   SupervisorStart / Restart  internal/relay/daemon/supervise.go:19-71   *)
 (*                              internal/cli/relay_supervise.go:53-70      *)
 (*   StopStart / PidRead /      internal/relay/daemon/lifecycle.go:25-91   *)
 (*     PidSettle / Signal / Wait                                           *)
-(*   GateStart / Ensure*        internal/relay/daemon/lifecycle.go:143-170 *)
-(*                              internal/relay/daemon/lifecycle.go:235-252 *)
-(*   GateTryLock / StopAndLock* internal/relay/daemon/lifecycle.go:172-233 *)
-(*   GateExit / UnlockRestart   internal/relay/daemon/lifecycle.go:203-213 *)
-(*   ShutCloseListener / Fresh  internal/relay/daemon/run.go:179-183       *)
+(*   GateStart / Ensure*        internal/relay/daemon/lifecycle.go:144-171 *)
+(*                              internal/relay/daemon/lifecycle.go:236-253 *)
+(*   GateTryLock / StopAndLock* internal/relay/daemon/lifecycle.go:173-234 *)
+(*   GateExit / UnlockRestart   internal/relay/daemon/lifecycle.go:204-214 *)
+(*   ShutCloseListener / Fresh  internal/relay/daemon/run.go:166-170       *)
 (*                              internal/relay/daemon/accept.go:18-71      *)
-(*   ShutHttp* / OpenDone       internal/relay/daemon/run.go:142-156,184-190*)
+(*   ShutHttp* / OpenDone       internal/relay/daemon/run.go:129-143,171-177*)
 (*                              internal/relay/relay.go:202-229            *)
 (*   EngineShutdown* / Grace    internal/relay/run.go:27-41                *)
 (*   Sender*                    internal/relay/forward.go:106-261          *)
@@ -69,7 +70,6 @@ CONSTANTS
     EnableShutdownDetail,     \* TRUE to expand full graceful shutdown + senders + HTTP
     AllowCrash,               \* TRUE to allow SIGKILL crash leaving stale RunFile
     AllowSetupGone,           \* TRUE to allow setup removal (stopSetupGone)
-    FixFollowHandoff,         \* FALSE = real main (Finding F2); TRUE = must-pass twin
     FixUpdateGateHandoff,     \* FALSE = real main (Finding F3); TRUE = must-pass twin
     Break                     \* "none" or vacuity break name (see ASSUME)
 
@@ -89,7 +89,6 @@ ASSUME EnableExtUpdate \in BOOLEAN
 ASSUME EnableShutdownDetail \in BOOLEAN
 ASSUME AllowCrash \in BOOLEAN
 ASSUME AllowSetupGone \in BOOLEAN
-ASSUME FixFollowHandoff \in BOOLEAN
 ASSUME FixUpdateGateHandoff \in BOOLEAN
 ASSUME Break \in {
     "none",
@@ -100,6 +99,7 @@ ASSUME Break \in {
     "gateKeepsStaleRunFile",
     "ensureSignalsAnyRelay",
     "noFollowOnSupersede",
+    "staleFollowerBlocks",
     "noServiceRestartOnReplaced",
     "noAfterRelaySpawn",
     "noSrvCloseOnTimeout",
@@ -150,7 +150,7 @@ VARIABLES
     \* Shared OS / filesystem state
     setupPresent,        \* Token(stateDir) succeeds
     lockHolder,          \* NoLock (0) | p \in Procs | GateLock (-1) (daemon.lock)
-    followLockHolder,    \* NoLock (0) | p \in Procs (follow.lock)
+    followLockHolder,    \* NoLock (0) | p \in Procs (follower.lock)
     serviceWaitHolder,   \* NoLock (0) | p \in Procs (service-wait.lock)
     runFile,             \* daemon.json record
     replaceFile,         \* 0 or PID written in replace
@@ -445,7 +445,7 @@ Init ==
 \* 1. RELAY DAEMON LIFECYCLE (run.go, lock.go, cli/relay_run.go)
 \* ===========================================================================
 
-\* internal/relay/daemon/run.go:64-93, lock.go:23-37
+\* internal/relay/daemon/run.go:63-86, follow.go:31-39, lock.go:23-37
 RelayInitCheckP(p) ==
     /\ procPc[p] = "init"
     /\ IF procKind[p] = "service" /\ ~setupPresent THEN
@@ -455,9 +455,8 @@ RelayInitCheckP(p) ==
            /\ procExitRestart' = [procExitRestart EXCEPT ![p] = FALSE]
            /\ UNCHANGED <<lockHolder, followLockHolder, serviceWaitHolder>>
        ELSE IF procKind[p] = "follow" THEN
-           \* run.go:78-89: --follow takes FollowLockFile, then polls LockFile
-           IF /\ followLockHolder = NoLock
-              /\ ~(FixFollowHandoff /\ procFollowTarget[p] \in Procs /\ lockHolder \in Procs /\ lockHolder # procFollowTarget[p]) THEN
+           \* follow.go:31-38: --follow takes FollowLockFile, then polls LockFile
+           IF followLockHolder = NoLock THEN
                /\ followLockHolder' = p
                /\ procPc' = [procPc EXCEPT ![p] = "follow_wait"]
                /\ UNCHANGED <<lockHolder, serviceWaitHolder, procStopWhy, procExitRestart>>
@@ -487,10 +486,16 @@ RelayInitCheckP(p) ==
                /\ procStopWhy' = [procStopWhy EXCEPT ![p] = "already_running"]
                /\ procExitRestart' = [procExitRestart EXCEPT ![p] = FALSE]
                /\ UNCHANGED <<lockHolder, followLockHolder, serviceWaitHolder>>
+    \* follow.go:32-38: the wait starts once FollowLockFile is taken, so it covers a
+    \* relay already asked to step aside that holds LockFile now.
+    /\ procFollowTarget' =
+           IF procKind[p] = "follow" /\ followLockHolder = NoLock /\ lockHolder \in Procs
+           THEN [procFollowTarget EXCEPT ![p] = lockHolder]
+           ELSE procFollowTarget
     /\ UNCHANGED <<
         setupPresent, runFile, replaceFile, stopFile, diskBinaryVer, updateLockHolder, updateCache,
         procKind, procVer, procSigterm, procReplacing, procUpgraded, procUpdatedByOther,
-        procHolding, procFollowTarget,
+        procHolding,
         svcState, svcChild,
         gatePc, gateRound, gateStoppedRelay, gateTargetPid, gateSignaled,
         stopPc, stopTargetPid, hookPc, hookObsPid, hookObsSvc,
@@ -504,7 +509,7 @@ RelayInitCheckP(p) ==
 
 RelayInitCheck == \E p \in Procs : RelayInitCheckP(p)
 
-\* internal/relay/daemon/lock.go:32-44, run.go:94-95
+\* internal/relay/daemon/follow.go:45-49
 RelayWaitAcquireLockP(p) ==
     /\ procPc[p] \in {"follow_wait", "service_wait"}
     /\ ~procSigterm[p]
@@ -530,7 +535,7 @@ RelayWaitAcquireLockP(p) ==
 
 RelayWaitAcquireLock == \E p \in Procs : RelayWaitAcquireLockP(p)
 
-\* internal/relay/daemon/run.go:85, lock.go:39-40
+\* internal/relay/daemon/follow.go:38,51-66
 \* A follower's replacedMaxWait + followSlack (2m30s) timeout can expire before
 \* LockFile frees whenever its target was already replaced by another holder
 \* (stale follower holding FollowLockFile while a different relay runs and holds),
@@ -1896,13 +1901,15 @@ HookSupersedeActH(h) ==
        IF needFollow /\ followLockHolder = NoLock /\ HasFreeProc THEN
            /\ SpawnProc(NextFreeProc, "follow", HookVer(h), hookObsPid[h])
            /\ UNCHANGED followLockHolder
-       ELSE IF needFollow /\ FixFollowHandoff /\ followLockHolder \in Procs /\ hookObsPid[h] = lockHolder THEN
-           \* Must-pass twin for Finding F2: refresh/retarget stale follower so it
-           \* carries the superseding version and fresh timeout for hookObsPid[h].
+       ELSE IF needFollow /\ Break # "staleFollowerBlocks" /\ followLockHolder \in Procs /\ hookObsPid[h] = lockHolder THEN
+           \* Finding F2 fix (follow.go:17-19, 56-66): askToFollow rewrites
+           \* FollowAskedFile before follow() tries FollowLockFile. At its deadline the
+           \* waiting follower releases FollowLockFile, rereads FollowAskedFile, and on a
+           \* change takes the lock back for another replacedMaxWait + followSlack, so
+           \* its wait ends at least that long after the ask. It keeps its own binary.
            /\ LET f == followLockHolder IN
-              /\ procVer' = [procVer EXCEPT ![f] = HookVer(h)]
               /\ procFollowTarget' = [procFollowTarget EXCEPT ![f] = hookObsPid[h]]
-              /\ UNCHANGED <<followLockHolder, procKind, procPc, procSigterm, procReplacing,
+              /\ UNCHANGED <<followLockHolder, procKind, procVer, procPc, procSigterm, procReplacing,
                              procUpgraded, procUpdatedByOther, procHolding, procStopWhy, procExitRestart>>
        ELSE
            /\ UNCHANGED <<followLockHolder, procKind, procVer, procPc, procSigterm, procReplacing,
@@ -2123,6 +2130,11 @@ GateEnsureSupersede ==
               IN
               IF needFollow /\ followLockHolder = NoLock /\ HasFreeProc THEN
                   SpawnProc(NextFreeProc, "follow", GateVer, runFile.pid)
+              ELSE IF needFollow /\ Break # "staleFollowerBlocks" /\ followLockHolder \in Procs /\ runFile.pid = lockHolder THEN
+                  /\ procFollowTarget' = [procFollowTarget EXCEPT ![followLockHolder] = runFile.pid]
+                  /\ UNCHANGED <<procKind, procVer, procPc, procSigterm, procReplacing,
+                                 procUpgraded, procUpdatedByOther, procHolding,
+                                 procStopWhy, procExitRestart>>
               ELSE
                   UNCHANGED <<procKind, procVer, procPc, procSigterm, procReplacing,
                               procUpgraded, procUpdatedByOther, procHolding,

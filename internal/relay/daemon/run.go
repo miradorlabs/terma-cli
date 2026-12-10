@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -70,29 +69,17 @@ func Run(ctx context.Context, c Config) (Result, error) {
 			return res, nil
 		}
 	}
-	lockCtx, poll := ctx, time.Duration(0)
-	if res.Service {
-		poll = lockPoll
+	var unlock func()
+	var busy bool
+	var err error
+	switch {
+	case c.Follow && !res.Service:
+		unlock, busy, err = followTurn(ctx, dir)
+	case res.Service:
+		unlock, busy, err = lock(ctx, dir, lockPoll, ServiceWaitFile)
+	default:
+		unlock, busy, err = lock(ctx, dir, 0, "")
 	}
-	unfollow := func() {}
-	if c.Follow && !res.Service {
-		var err error
-		if unfollow, err = flock.TryLock(filepath.Join(dir, FollowLockFile)); err != nil {
-			res.AlreadyRunning = true
-			return res, nil
-		}
-		var cancelWait context.CancelFunc
-		lockCtx, cancelWait = context.WithTimeout(ctx, replacedMaxWait+followSlack)
-		defer cancelWait()
-		poll = followPoll
-		followWaiting()
-	}
-	marker := ""
-	if res.Service {
-		marker = ServiceWaitFile
-	}
-	unlock, busy, err := lock(lockCtx, dir, poll, marker)
-	unfollow()
 	if err != nil {
 		return res, err
 	}
