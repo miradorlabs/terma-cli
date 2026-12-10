@@ -834,7 +834,7 @@ ConsumeLoadW(w) ==
           /\ pc' = [pc EXCEPT ![w] = IF OwnerUnreadable(k) THEN "done_err" ELSE "done_ok"]
           /\ UnlockVars(w)
           /\ UNCHANGED <<wSnapDeltas, wBufFiles, wBufAcc, wBufOld, wClaimTries, wClaimSess, wClaimReturn>>
-       ELSE IF pc[w] = "consume_load" /\ Break # "consumeSkipsClaim" THEN
+       ELSE IF pc[w] = "consume_load" /\ ~OwnerClaimed(k) /\ Break # "consumeSkipsClaim" THEN
           /\ wClaimTries' = [wClaimTries EXCEPT ![w] = 0]
           /\ wClaimSess' = [wClaimSess EXCEPT ![w] = k]
           /\ wClaimReturn' = [wClaimReturn EXCEPT ![w] = "consume_reload"]
@@ -920,7 +920,7 @@ MergeLoadDstW(w) ==
              /\ wClaimReturn' = [wClaimReturn EXCEPT ![w] = "merge_into"]
              /\ pc' = [pc EXCEPT ![w] = "claim_read_owner"]
              /\ UNCHANGED <<wOpenInode, wLockInode, wHeld, wInCrit>>
-       ELSE IF pc[w] = "merge_load_dst" /\ Break # "mergeSkipsClaim" THEN
+       ELSE IF pc[w] = "merge_load_dst" /\ ~OwnerClaimed(into) /\ Break # "mergeSkipsClaim" THEN
           /\ wClaimTries' = [wClaimTries EXCEPT ![w] = 0]
           /\ wClaimSess' = [wClaimSess EXCEPT ![w] = into]
           /\ wClaimReturn' = [wClaimReturn EXCEPT ![w] = "merge_reload_dst"]

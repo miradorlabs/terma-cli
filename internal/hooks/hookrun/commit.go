@@ -8,6 +8,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/session"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/trailer"
@@ -34,16 +35,37 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 		return nil
 	}
 	env.Cwd = ""
+	cutoff := env.Time().Add(-ManifestRetention)
+	mtimeCutoff := cutoff
+	if wall := time.Now().Add(-ManifestRetention); wall.Before(mtimeCutoff) {
+		mtimeCutoff = wall
+	}
+	if !r.Store.HasManifestsSince(mtimeCutoff) {
+		return nil
+	}
+	type stagedResult struct {
+		files []gitx.StagedFile
+		err   error
+	}
+	stagedCtx, cancelStaged := context.WithCancel(ctx)
+	defer cancelStaged()
+	stagedCh := make(chan stagedResult, 1)
+	go func() {
+		f, err := gitx.StagedFiles(stagedCtx, r.Root)
+		stagedCh <- stagedResult{f, err}
+	}()
 	manifests, err := r.Store.Manifests()
 	if err != nil {
 		env.Logf("manifests: %v", err)
 	}
-	cutoff := env.Time().Add(-ManifestRetention)
 	manifests = slices.DeleteFunc(manifests, func(m session.Manifest) bool { return m.UpdatedAt.Before(cutoff) })
 	if len(manifests) == 0 {
+		cancelStaged()
+		<-stagedCh
 		return nil
 	}
-	staged, err := gitx.StagedFiles(ctx, r.Root)
+	sr := <-stagedCh
+	staged, err := sr.files, sr.err
 	if err != nil {
 		env.Logf("staged files: %v", err)
 		return nil
@@ -123,8 +145,7 @@ func PostCommit(ctx context.Context, env Env) error {
 	if len(keys) < len(stamped) {
 		env.Logf("a session stamped with no %s", trailer.KeyTool)
 	}
-	owners := fileOwners(env, r.Store, keys)
-	accounts := accountsOf(r.Store, stamped)
+	owners, accounts := loadStampedManifests(env, r.Store, stamped)
 	for _, k := range keys {
 		if err := r.Store.Consume(k, files); err != nil {
 			env.Logf("consume manifest: %v", err)
@@ -140,6 +161,34 @@ func PostCommit(ctx context.Context, env Env) error {
 	addFileStats(attrs, head.Files, owners)
 	env.emitRecord(r, spool.Event{Name: semconv.TermaCommitEvent, SessionID: stamped[0].SessionID, Attrs: attrs}, accounts)
 	return nil
+}
+
+func loadStampedManifests(env Env, store *session.Store, stamped []trailer.Trailer) (map[string]session.Key, []string) {
+	owners := make(map[string]session.Key)
+	touchedAt := make(map[string]time.Time)
+	accounts := make([]string, 0, len(stamped))
+	for _, t := range stamped {
+		agent, _ := t.Agent()
+		k := session.Key{Tool: agent, ID: t.SessionID}
+		m, err := store.LoadKey(k)
+		if err != nil {
+			env.Logf("manifest %s/%s: %v", k.Tool, k.ID, err)
+			accounts = append(accounts, sendas.AccountUnreadable)
+			continue
+		}
+		if m == nil {
+			accounts = append(accounts, "")
+			continue
+		}
+		for f, at := range m.Files {
+			if prev, ok := touchedAt[f]; ok && !at.After(prev) {
+				continue
+			}
+			owners[f], touchedAt[f] = k, at
+		}
+		accounts = append(accounts, m.Account)
+	}
+	return owners, accounts
 }
 
 func accountsOf(store *session.Store, stamped []trailer.Trailer) []string {
@@ -280,26 +329,4 @@ func addFileStats(attrs map[string]any, stats []gitx.FileStat, owners map[string
 	attrs[semconv.TermaCommitFileStatsKey] = entries
 	attrs[semconv.TermaCommitFileStatsReportedKey] = len(entries)
 	attrs[semconv.TermaCommitFileStatsTruncatedKey] = len(entries) < len(stats)
-}
-
-func fileOwners(env Env, store *session.Store, keys []session.Key) map[string]session.Key {
-	manifests, err := store.Manifests()
-	if err != nil {
-		env.Logf("manifests: %v", err)
-		return nil
-	}
-	owners := make(map[string]session.Key)
-	touchedAt := make(map[string]time.Time)
-	for _, m := range manifests {
-		if !slices.Contains(keys, m.Key()) {
-			continue
-		}
-		for f, at := range m.Files {
-			if prev, seen := touchedAt[f]; seen && !at.After(prev) {
-				continue
-			}
-			owners[f], touchedAt[f] = m.Key(), at
-		}
-	}
-	return owners
 }

@@ -185,7 +185,7 @@ func (app *App) installed() selfupdate.Install {
 		exe = ""
 	}
 	install := selfupdate.InstallOf(exe, app.version)
-	if app.binary == nil {
+	if app.binaryInfo() == nil {
 		install.Exe = ""
 	}
 	return install

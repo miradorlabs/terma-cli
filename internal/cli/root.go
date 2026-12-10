@@ -233,6 +233,7 @@ type App struct {
 	pickOne              func(*cobra.Command, string, []pickRow, func(string) (int, error)) (int, error)
 	newSpinner           func(io.Writer) progressSpinner
 	binary               os.FileInfo
+	binaryRead           bool
 	betweenProfileReads  func()
 	beforeHoldingsClient func()
 	beforeChunkToken     func()
@@ -248,10 +249,19 @@ func New(agentsFor func(configDir string) *agents.Registry, version string) *App
 		canAsk:         canPrompt, runForm: prompt.Run, pickOne: pick,
 		newSpinner: func(w io.Writer) progressSpinner { return spinner.New(w) }, keychainHintDelay: 2 * time.Second}
 	app.nateBinaryCandidates = app.installedTermaBinaries
-	if exe, err := os.Executable(); err == nil {
-		app.binary, _ = os.Stat(exe)
-	}
 	return app
+}
+
+func (app *App) binaryInfo() os.FileInfo {
+	if !app.binaryRead {
+		app.binaryRead = true
+		if app.binary == nil {
+			if exe, err := os.Executable(); err == nil {
+				app.binary, _ = os.Stat(exe)
+			}
+		}
+	}
+	return app.binary
 }
 
 func (app *App) startSpinner(w io.Writer) progressSpinner {
@@ -269,7 +279,7 @@ func (app *App) skillsInstaller() *skillinstall.Installer {
 }
 
 func (app *App) updateClient() *selfupdate.Client {
-	return &selfupdate.Client{Version: app.version, Binary: app.binary}
+	return &selfupdate.Client{Version: app.version, Binary: app.binaryInfo()}
 }
 
 func (app *App) configure(dir, stateDir string) {
@@ -277,28 +287,34 @@ func (app *App) configure(dir, stateDir string) {
 }
 
 func (app *App) Execute() int {
+	if authHeaderCommand(os.Args[1:]) {
+		stateDir, err := config.StateDir()
+		if err != nil {
+			return 1
+		}
+		if err := writeAuthHeader(os.Stdout, stateDir); err != nil {
+			if code, ok := exitCodeOf(err); ok {
+				return code
+			}
+			return 1
+		}
+		return 0
+	}
 	dir, err := config.Dir()
 	var stateDir string
 	if err == nil {
 		stateDir, err = config.StateDir()
 	}
 	if err != nil {
-		if authHeaderCommand(os.Args[1:]) {
-			stateDir, err := config.StateDir()
-			if err != nil {
-				return 1
-			}
-			if code, ok := exitCodeOf(writeAuthHeader(os.Stdout, stateDir)); ok {
-				return code
-			}
-			return 0
-		}
 		if quietCommand(os.Args[1:]) {
 			return 0
 		}
 		app.dirErr = err
 		dir, stateDir = "", ""
+	} else if event, rest, ok := parseFastHookArgs(os.Args[1:]); ok {
+		return app.executeFastHook(dir, stateDir, event, rest)
 	}
+	_ = app.binaryInfo()
 	app.configure(dir, stateDir)
 	root := app.NewRootCommand()
 	if app.dirErr != nil {
@@ -308,23 +324,8 @@ func (app *App) Execute() int {
 		}
 	}
 
-	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(sigCh)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	caught := make(chan os.Signal, 1)
-	go func() {
-		select {
-		case s := <-sigCh:
-			caught <- s
-			cancel()
-			signal.Stop(sigCh)
-		case <-ctx.Done():
-		}
-	}()
+	ctx, caught, stop := signalContext()
+	defer stop()
 
 	if err := root.ExecuteContext(ctx); err != nil {
 		if code, ok := exitCodeOf(err); ok {
@@ -358,6 +359,30 @@ func (app *App) Execute() int {
 		return 1
 	}
 	return 0
+}
+
+func signalContext() (context.Context, <-chan os.Signal, func()) {
+	return signalContextFor(os.Interrupt, syscall.SIGTERM)
+}
+
+func signalContextFor(sigs ...os.Signal) (context.Context, <-chan os.Signal, func()) {
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, sigs...)
+	ctx, cancel := context.WithCancel(context.Background())
+	caught := make(chan os.Signal, 1)
+	go func() {
+		select {
+		case s := <-sigCh:
+			caught <- s
+			cancel()
+			signal.Stop(sigCh)
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, caught, func() {
+		cancel()
+		signal.Stop(sigCh)
+	}
 }
 
 func (app *App) configOverrides() config.Overrides {
