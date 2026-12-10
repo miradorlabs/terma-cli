@@ -24,6 +24,8 @@ const RefreshBudget = 50 * time.Second
 
 var refreshAttemptBudget = RefreshBudget
 
+var unsavedLockWait = 2 * time.Second
+
 var defaultRetryAfter = 5 * time.Second
 
 var updateCredential = func(tx *auth.Tx, profile string, cred *auth.Credential) error {
@@ -114,12 +116,57 @@ func (c *Client) currentGen() uint64 {
 func (c *Client) refreshIfNeeded(ctx context.Context) error {
 	c.mu.Lock()
 	needs := c.apiKey == "" && c.credential != nil && c.credential.Expired() && c.credential.RefreshToken != ""
+	pending := c.profile != "" && len(c.unsaved) > 0
 	gen := c.tokenGen
 	c.mu.Unlock()
 	if !needs {
+		if pending {
+			return c.saveUnsaved(ctx)
+		}
 		return nil
 	}
 	return c.refreshIfCurrent(ctx, gen, func(_, current *auth.Credential) bool { return current.Expired() })
+}
+
+func (c *Client) saveUnsaved(ctx context.Context) error {
+	select {
+	case c.refreshing <- struct{}{}:
+		defer func() { <-c.refreshing }()
+	default:
+		return nil
+	}
+	c.mu.Lock()
+	held, pending := c.credential, len(c.unsaved) > 0
+	c.mu.Unlock()
+	if !pending {
+		return nil
+	}
+	retired := false
+	lockCtx, cancel := context.WithTimeout(ctx, unsavedLockWait)
+	defer cancel()
+	_ = auth.Locked(lockCtx, c.dir, func(tx *auth.Tx) error {
+		stored, err := tx.Load(c.profile)
+		switch {
+		case errors.Is(err, auth.ErrNotLoggedIn) || err == nil && stored.SessionID != held.SessionID:
+			c.dropUnsaved()
+			return nil
+		case err != nil:
+			return err
+		case !stored.RetiredAt.IsZero():
+			c.retireHeld()
+			c.dropUnsaved()
+			retired = true
+			return nil
+		case !c.spent(stored.RefreshToken):
+			c.dropUnsaved()
+			return nil
+		}
+		return c.save(tx, held, "")
+	})
+	if retired {
+		return errRetired
+	}
+	return nil
 }
 
 func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeemFunc) error {
@@ -187,12 +234,14 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 		switch {
 		case err == nil && stored.SessionID == held.SessionID:
 		case err == nil || errors.Is(err, auth.ErrNotLoggedIn):
+			c.dropUnsaved()
 			return fmt.Errorf("%w: this machine signed out or in again since", auth.ErrNotLoggedIn)
 		default:
 			return err
 		}
 		if !stored.RetiredAt.IsZero() {
 			c.retireHeld()
+			c.dropUnsaved()
 			return errRetired
 		}
 		if c.spent(stored.RefreshToken) {
@@ -202,6 +251,7 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 			}
 			return c.redeem(ctx, held, held, redeem, tx)
 		}
+		c.dropUnsaved()
 		if !samePair(stored, held) {
 			c.replace(stored)
 		}
@@ -234,15 +284,50 @@ func (c *Client) endSignIn(tx *auth.Tx, current *auth.Credential) error {
 
 func (c *Client) save(tx *auth.Tx, cred *auth.Credential, spent string) error {
 	err := updateCredential(tx, c.profile, cred)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	switch {
-	case err == nil:
-		c.unsaved = nil
-	case spent != "":
+	if err == nil {
+		c.dropUnsaved()
+		return nil
+	}
+	if spent != "" {
+		c.mu.Lock()
 		c.unsaved = append(c.unsaved, spent)
+		c.mu.Unlock()
 	}
 	return err
+}
+
+func (c *Client) dropUnsaved() {
+	c.mu.Lock()
+	holds := c.holds
+	c.unsaved, c.holds = nil, nil
+	c.mu.Unlock()
+	for _, release := range holds {
+		release()
+	}
+}
+
+func (c *Client) holdRotation(tx *auth.Tx, refreshToken string) (done func(), err error) {
+	if tx == nil {
+		return func() {}, nil
+	}
+	release, err := tx.HoldRotation(refreshToken)
+	if errors.Is(err, auth.ErrRotationHeld) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, fmt.Errorf("record the refresh before sending it: %w", err)
+	}
+	return func() {
+		c.mu.Lock()
+		keep := slices.Contains(c.unsaved, refreshToken)
+		if keep {
+			c.holds = append(c.holds, release)
+		}
+		c.mu.Unlock()
+		if !keep {
+			release()
+		}
+	}, nil
 }
 
 func (c *Client) refuse(refreshToken string) {
