@@ -76,9 +76,15 @@ func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploa
 		expectUser:   job.ExpectUser,
 		sup:          run,
 	}
-	go run.watchYield(ctx)
+	sig := run.yieldSignal()
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		run.watchYield(ctx, sig)
+	}()
 	err = app.runHistoryUpload(cmd, ctx, child, nil)
 	close(run.finished)
+	<-watched
 	run.releaseLock()
 	if _, ok := errors.AsType[exitError](err); ok || err == nil {
 		return err
@@ -222,8 +228,7 @@ func (s *supervisedRun) yieldSignal() <-chan struct{} {
 	return ch
 }
 
-func (s *supervisedRun) watchYield(ctx context.Context) {
-	sig := s.yieldSignal()
+func (s *supervisedRun) watchYield(ctx context.Context, sig <-chan struct{}) {
 	tick := time.NewTicker(yieldPoll)
 	defer tick.Stop()
 	for {

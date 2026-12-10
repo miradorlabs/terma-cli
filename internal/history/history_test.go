@@ -613,8 +613,12 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 			t.Errorf("in-progress session s-interrupted must skip holdings check on resume")
 		}
 	}
-	if len(postOrder) < 4 || postOrder[0] != "s-interrupted" || postOrder[1] != "s-interrupted" || postOrder[2] != "s-bad" || postOrder[3] != "s-good" {
-		t.Fatalf("post order on resume = %v, want [s-interrupted, s-interrupted, s-bad, s-good]", postOrder)
+	resumed := 0
+	for resumed < len(postOrder) && postOrder[resumed] == "s-interrupted" {
+		resumed++
+	}
+	if resumed < 1 || resumed > 2 || len(postOrder) < resumed+2 || postOrder[resumed] != "s-bad" || postOrder[resumed+1] != "s-good" {
+		t.Fatalf("post order on resume = %v, want s-interrupted (1 chunk if its first chunk was checkpointed, else 2) then s-bad, s-good", postOrder)
 	}
 	if len(sum2.Failed) != 1 || sum2.Failed[0].SessionID != "s-bad" || sum2.Failed[0].RejectedRecords != 1 || !strings.Contains(sum2.Failed[0].Reason, "oversized log record") {
 		t.Fatalf("run 2 failed = %+v, want s-bad with partial_success reason", sum2.Failed)
