@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -130,5 +131,25 @@ func TestDropMarksPendingShownWithoutShowingIt(t *testing.T) {
 	Drop(dir, s, acct, at)
 	if d, ok := Take(dir, s, acct, at); ok {
 		t.Errorf("a dropped run came back: %+v", d)
+	}
+}
+
+func TestAMutedTakeKeepsOnlyRunsStillInTheInbox(t *testing.T) {
+	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	if _, ok := Take(dir, s, acct, at); ok {
+		t.Fatal("a fresh session showed notifications")
+	}
+	if _, err := (Command{Verb: "off"}).Run(dir, at, false, InAgent); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 5 {
+		if err := Deliver(dir, s, acct, []Notification{score(fmt.Sprint("run-", i), 60, nil, -time.Duration(i+1)*time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+		Take(dir, s, acct, at.Add(10*time.Minute))
+	}
+	var shown shownFile
+	if !read(s.path(dir, kindShown), &shown) || len(shown.IDs) != 1 || shown.IDs[0] != "run-4" {
+		t.Errorf("shown = %+v; want only the run still in the inbox", shown)
 	}
 }
