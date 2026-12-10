@@ -18,5 +18,16 @@ func showNotifications(ctx context.Context, env hookrun.Env, sessionID string) e
 		return nil
 	}
 	intro := notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask_user"))
-	return json.NewEncoder(env.Stdout).Encode(promptOutput{notifications.Wrap(intro, d)})
+	return printContext(env, notifications.Wrap(intro, d))
+}
+
+func commandNote(env hookrun.Env, msg string) error {
+	return printContext(env, notifications.CommandNote(msg))
+}
+
+func printContext(env hookrun.Env, text string) error {
+	if env.Stdout == nil {
+		return nil
+	}
+	return json.NewEncoder(env.Stdout).Encode(promptOutput{text})
 }

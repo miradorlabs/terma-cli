@@ -19,11 +19,28 @@ type promptOutput struct {
 	HookSpecificOutput promptContext `json:"hookSpecificOutput"`
 }
 
+type blockContext struct {
+	HookEventName          string `json:"hookEventName"`
+	SuppressOriginalPrompt bool   `json:"suppressOriginalPrompt"`
+}
+
+type blockOutput struct {
+	Decision           string       `json:"decision"`
+	Reason             string       `json:"reason"`
+	HookSpecificOutput blockContext `json:"hookSpecificOutput"`
+}
+
 func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
 	if err != nil {
 		env.Logf("%v", err)
 		return nil
+	}
+	if msg, ok := env.NotificationCommand(in.Prompt); ok {
+		if env.Stdout == nil {
+			return nil
+		}
+		return json.NewEncoder(env.Stdout).Encode(blockOutput{Decision: "block", Reason: msg, HookSpecificOutput: blockContext{HookEventName: "UserPromptSubmit", SuppressOriginalPrompt: true}})
 	}
 	if harnessTurn(in.Prompt) {
 		return nil

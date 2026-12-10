@@ -18,7 +18,7 @@ func notifyInvocation(t *testing.T, notify bool, seed string, extra string) []st
 	t.Helper()
 	now := time.Now().UTC()
 	root, stateDir := hookruntest.InitRepo(t), t.TempDir()
-	st := hookruntest.NotifyingState(t, stateDir, root, notify, now)
+	st := hookruntest.NotifyingState(t, stateDir, root, now)
 	if seed != "" {
 		hookruntest.SeedInbox(t, stateDir, Agent{}.SourceSystem(), notifyConversation, seed, now)
 	}
@@ -27,7 +27,7 @@ func notifyInvocation(t *testing.T, notify bool, seed string, extra string) []st
 	var outs []string
 	for range 2 {
 		out := &bytes.Buffer{}
-		env := hookrun.Env{StateDir: stateDir, Now: now, Cwd: root, Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st),
+		env := hookrun.Env{StateDir: stateDir, Now: now, Cwd: root, Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st), Getenv: hookruntest.Getenv(notify),
 			Spool: sp, Stdin: strings.NewReader(antigravityPayload(root, "PreInvocation", extra)), Stdout: out, Version: "test"}
 		if err := preInvocation(context.Background(), env); err != nil {
 			t.Fatal(err)
@@ -59,7 +59,7 @@ func TestAntigravityAcksPlainlyWithoutNotifications(t *testing.T) {
 		name, seed, extra string
 		notify            bool
 	}{
-		{"flag off", hookruntest.NotifyAccount, `"initialNumSteps":9,"invocationNum":0`, false},
+		{"muted by TERMA_NOTIFICATIONS", hookruntest.NotifyAccount, `"initialNumSteps":9,"invocationNum":0`, false},
 		{"another account", "2222222222222222", `"initialNumSteps":9,"invocationNum":0`, true},
 		{"no inbox", "", `"initialNumSteps":9,"invocationNum":0`, true},
 		{"a later invocation", hookruntest.NotifyAccount, `"initialNumSteps":9,"invocationNum":2`, true},

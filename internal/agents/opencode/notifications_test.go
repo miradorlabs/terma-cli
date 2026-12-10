@@ -16,7 +16,7 @@ func notifyOnce(t *testing.T, notify bool, seed string) []string {
 	t.Helper()
 	now := time.Now().UTC()
 	root, stateDir := hookruntest.InitRepo(t), t.TempDir()
-	st := hookruntest.NotifyingState(t, stateDir, root, notify, now)
+	st := hookruntest.NotifyingState(t, stateDir, root, now)
 	if seed != "" {
 		hookruntest.SeedInbox(t, stateDir, name, "ses_1", seed, now)
 	}
@@ -24,7 +24,7 @@ func notifyOnce(t *testing.T, notify bool, seed string) []string {
 	for range 2 {
 		out := &bytes.Buffer{}
 		payload, _ := json.Marshal(map[string]string{"session_id": "ses_1", "cwd": root})
-		env := hookrun.Env{StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st), Now: now, Stdout: out, Stdin: bytes.NewReader(payload)}
+		env := hookrun.Env{StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st), Getenv: hookruntest.Getenv(notify), Now: now, Stdout: out, Stdin: bytes.NewReader(payload)}
 		if err := (Agent{}).Events()[eventNotify](context.Background(), env); err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +49,7 @@ func TestOpenCodeNotifyPrintsNothingOffOrEmpty(t *testing.T) {
 		name   string
 		notify bool
 		seed   string
-	}{{"flag off", false, hookruntest.NotifyAccount}, {"empty inbox", true, ""}} {
+	}{{"muted by TERMA_NOTIFICATIONS", false, hookruntest.NotifyAccount}, {"empty inbox", true, ""}} {
 		t.Run(c.name, func(t *testing.T) {
 			if outs := notifyOnce(t, c.notify, c.seed); outs[0] != "" || outs[1] != "" {
 				t.Errorf("printed %q", outs)

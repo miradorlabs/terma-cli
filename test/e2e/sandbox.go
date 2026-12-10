@@ -43,7 +43,6 @@ type Sandbox struct {
 	Codex          Binary
 	ClaudeBaseURL  string
 	ExcludeContent bool
-	Notifications  bool
 
 	claudeDirect, codexDirect bool
 	WorkDir                   string
@@ -77,8 +76,6 @@ func cleanRoomShell() string {
 	}
 	return "/bin/bash"
 }
-
-func WithHarnessNotifications() Option { return func(sb *Sandbox) { sb.Notifications = true } }
 
 func WithProject(id string) Option { return func(sb *Sandbox) { sb.ProjectID = id } }
 

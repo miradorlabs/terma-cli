@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -67,28 +66,5 @@ func TestPendingHarnessNotificationsRefusesAServerKey(t *testing.T) {
 	c := &Client{apiKey: "mir_srv_x"}
 	if _, err := c.PendingHarnessNotifications(context.Background(), notifications.Request{Harness: "agent", SessionID: "s"}); err == nil {
 		t.Fatal("a server key read notifications")
-	}
-}
-
-func TestCollectionPolicyHarnessNotificationsFlag(t *testing.T) {
-	t.Setenv("TERMA_POLICY_STUB", "")
-	for _, tt := range []struct {
-		name, flag string
-		want       bool
-	}{
-		{"on", `,"harness_notifications":true`, true},
-		{"off", `,"harness_notifications":false`, false},
-		{"absent", "", false},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				fmt.Fprintf(w, `{"policy":{"version":"2.0","terma":{%s,"global":{}%s}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, testCapture, tt.flag)
-			}))
-			defer srv.Close()
-			p, err := newTestClient(t, srv.URL, liveCredential(), "project").CollectionPolicy(context.Background())
-			if err != nil || p.HarnessNotifications != tt.want {
-				t.Fatalf("policy = %+v, %v; want harness notifications %v", p, err, tt.want)
-			}
-		})
 	}
 }

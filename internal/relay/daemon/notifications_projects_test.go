@@ -22,7 +22,7 @@ func TestNotifierStopsOnlyTheSignedOutProjectOfAProfile(t *testing.T) {
 		for _, id := range []string{"project-a", "project-b"} {
 			if _, err := s.Select(routing.Project{OrganizationID: "org-a", AuthURL: notifyAuth, ProjectID: id,
 				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{repos[id]}, Revision: 1, FetchedAt: now,
-					ProjectID: id, OrganizationID: "org-a", AuthURL: notifyAuth, HarnessNotifications: true}}); err != nil {
+					ProjectID: id, OrganizationID: "org-a", AuthURL: notifyAuth}}); err != nil {
 				return err
 			}
 		}

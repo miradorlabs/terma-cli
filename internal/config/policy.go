@@ -66,22 +66,21 @@ const (
 )
 
 type Policy struct {
-	Mode                 string    `json:"mode"`
-	Repositories         []string  `json:"repositories,omitempty"`
-	IncludePrompts       bool      `json:"include_prompts"`
-	IncludeToolContent   bool      `json:"include_tool_content"`
-	GitHooks             bool      `json:"git_hooks"`
-	HarnessNotifications bool      `json:"harness_notifications,omitempty"`
-	Unset                bool      `json:"unset,omitempty"`
-	CollectsNothing      bool      `json:"collects_nothing,omitempty"`
-	Revision             int64     `json:"revision"`
-	UpdatedAt            time.Time `json:"updated_at"`
-	OrganizationID       string    `json:"organization_id,omitempty"`
-	ProjectID            string    `json:"project_id,omitempty"`
-	AuthURL              string    `json:"auth_url,omitempty"`
-	DefaultProjectID     string    `json:"default_project_id,omitempty"`
-	FetchedAt            time.Time `json:"fetched_at"`
-	Wildcards            bool      `json:"wildcards,omitempty"`
+	Mode               string    `json:"mode"`
+	Repositories       []string  `json:"repositories,omitempty"`
+	IncludePrompts     bool      `json:"include_prompts"`
+	IncludeToolContent bool      `json:"include_tool_content"`
+	GitHooks           bool      `json:"git_hooks"`
+	Unset              bool      `json:"unset,omitempty"`
+	CollectsNothing    bool      `json:"collects_nothing,omitempty"`
+	Revision           int64     `json:"revision"`
+	UpdatedAt          time.Time `json:"updated_at"`
+	OrganizationID     string    `json:"organization_id,omitempty"`
+	ProjectID          string    `json:"project_id,omitempty"`
+	AuthURL            string    `json:"auth_url,omitempty"`
+	DefaultProjectID   string    `json:"default_project_id,omitempty"`
+	FetchedAt          time.Time `json:"fetched_at"`
+	Wildcards          bool      `json:"wildcards,omitempty"`
 }
 
 const MaxPolicyAge = 7 * 24 * time.Hour
@@ -132,10 +131,6 @@ func (p Policy) InForce(organizationID, authURL string) Policy {
 		return p
 	}
 	return NoPolicy(organizationID, authURL)
-}
-
-func (p Policy) Notifies(now time.Time) bool {
-	return p.Validated() && !p.Expired(now) && p.HarnessNotifications
 }
 
 func (p Policy) Validated() bool {

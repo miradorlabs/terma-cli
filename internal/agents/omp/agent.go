@@ -41,6 +41,7 @@ func (a Agent) Surfaces() []agents.Surface {
 func (Agent) Events() map[string]agents.Handler {
 	events := hookrun.Extension{Tool: name, ClaimParent: true}.Events(name)
 	events["omp-prompt"] = promptNotifications
+	events["omp-command"] = promptCommand
 	events["omp-title"] = title
 	events["omp-context"] = contextObservation
 	events["omp-compaction"] = compaction

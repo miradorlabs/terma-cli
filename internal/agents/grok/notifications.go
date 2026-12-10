@@ -32,3 +32,15 @@ func deliverNotifications(ctx context.Context, env hookrun.Env, in *grokHookInpu
 }
 
 const grokWhen = "This arrived mid-turn, after a tool call: finish the current task first."
+
+type blockOutput struct {
+	Decision string `json:"decision"`
+	Reason   string `json:"reason"`
+}
+
+func blockPrompt(env hookrun.Env, msg string) error {
+	if env.Stdout == nil {
+		return nil
+	}
+	return json.NewEncoder(env.Stdout).Encode(blockOutput{Decision: "block", Reason: msg})
+}

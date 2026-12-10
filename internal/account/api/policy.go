@@ -57,7 +57,6 @@ type policyResponse struct {
 				ExcludeToolContent *bool `json:"exclude_tool_content"`
 			} `json:"capture"`
 			GitHooks      *bool     `json:"git_hooks"`
-			Notifications *bool     `json:"harness_notifications"`
 			Global        *struct{} `json:"global"`
 			PerRepository *struct {
 				Repositories *[]string `json:"repositories"`
@@ -89,8 +88,7 @@ func (r policyResponse) collectionPolicy() (config.Policy, error) {
 	}
 	p := config.Policy{Mode: config.ModeRepo, IncludePrompts: !*c.ExcludePrompts,
 		IncludeToolContent: !*c.ExcludeToolContent, GitHooks: t.GitHooks != nil && *t.GitHooks,
-		HarnessNotifications: t.Notifications != nil && *t.Notifications,
-		Revision:             r.Revision, UpdatedAt: r.UpdatedAt, FetchedAt: time.Now().UTC(), Wildcards: major == "2"}
+		Revision: r.Revision, UpdatedAt: r.UpdatedAt, FetchedAt: time.Now().UTC(), Wildcards: major == "2"}
 	if t.Global != nil {
 		p.Mode = config.ModeGlobal
 	} else {

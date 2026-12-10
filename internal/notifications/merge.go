@@ -52,6 +52,14 @@ type Delivery struct {
 func (d Delivery) Empty() bool { return d.Context == "" }
 
 func Take(stateDir string, s Session, o Owner, now time.Time) (Delivery, bool) {
+	return take(stateDir, s, o, now, ReadMute(stateDir))
+}
+
+func Drop(stateDir string, s Session, o Owner, now time.Time) {
+	take(stateDir, s, o, now, Mute{Forever: true})
+}
+
+func take(stateDir string, s Session, o Owner, now time.Time, m Mute) (Delivery, bool) {
 	if !o.valid() || !s.Valid() {
 		return Delivery{}, false
 	}
@@ -79,16 +87,24 @@ func Take(stateDir string, s Session, o Owner, now time.Time) (Delivery, bool) {
 	if !mine {
 		return Delivery{}, false
 	}
-	var pending []Notification
+	var pending, dropped []Notification
 	for _, n := range in.Notifications {
-		if !slices.Contains(shown.IDs, n.ID) {
+		switch {
+		case slices.Contains(shown.IDs, n.ID):
+		case m.Active(now) || m.covers(n.CreatedAt):
+			dropped = append(dropped, n)
+		default:
 			pending = append(pending, n)
 		}
 	}
 	d := Render(pending, shown.IDs, now)
 	if d.Empty() {
+		if len(dropped) > 0 {
+			_ = write(shownPath, shownFile{IDs: slices.Concat(shown.IDs, ids(dropped))})
+		}
 		return Delivery{}, false
 	}
+	d.IDs = append(d.IDs, ids(dropped)...)
 	inbox := ids(in.Notifications)
 	var keep []string
 	for _, k := range slices.Concat(shown.IDs, d.IDs) {

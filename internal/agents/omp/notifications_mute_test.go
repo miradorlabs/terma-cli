@@ -1,0 +1,69 @@
+package omp
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestOmpCommandAnswersOnlyTheMutePhrase(t *testing.T) {
+	env, _, out := ompPromptEnv(t, true)
+	run := Agent{}.Events()["omp-command"]
+	for _, c := range [][2]string{
+		{`{"text":"terma status"}`, "Terma notifications are on."},
+		{`{"text":"terma off"}`, "Terma notifications are off. If you ever want them back, type `terma on`."},
+		{`{"text":"terma off please"}`, ""},
+		{`{"text":"hello"}`, ""},
+	} {
+		text, want := c[0], c[1]
+		out.Reset()
+		env.Stdin = strings.NewReader(text)
+		if err := run(context.Background(), env); err != nil {
+			t.Fatal(err)
+		}
+		if got := out.String(); want == "" && got != "" || want != "" && !strings.HasPrefix(got, want) {
+			t.Errorf("%s printed %q, want %q", text, got, want)
+		}
+	}
+}
+
+func TestExtensionHandlesTheMutePhraseWithoutATurn(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	if out, err := exec.Command(node, "-p", "process.features.typescript").Output(); err != nil || !slices.Contains([]string{"strip", "transform"}, strings.TrimSpace(string(out))) {
+		t.Skip("node does not run TypeScript")
+	}
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls")
+	hook := filepath.Join(dir, "hook.sh")
+	script := "#!/bin/sh\necho \"$1 $(cat)\" >> " + calls + "\n[ \"$1\" = omp-command ] || exit 0\nprintf 'Terma notifications are off.\\n'\n"
+	if err := os.WriteFile(hook, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ext := filepath.Join(dir, "terma-ext.ts")
+	if _, err := writeExtension(ext, []string{hook}, relayConfig().Endpoint); err != nil {
+		t.Fatal(err)
+	}
+	drive := `const mod = await import(process.argv[1]); const h = {}; await mod.default({ on: (n, fn) => { h[n] = fn } })
+const notes = []
+const ctx = { cwd: "/work", sessionManager: { getSessionId: () => "s1" }, ui: { notify: (m, l) => notes.push(l + ":" + m) } }
+const a = await h.input({ text: " terma off ", source: "interactive" }, ctx)
+const b = await h.input({ text: "hello", source: "interactive" }, ctx)
+console.log(JSON.stringify([a, b === undefined ? "undefined" : b, notes]))`
+	out, err := exec.Command(node, "--input-type=module", "-e", drive, ext).CombinedOutput()
+	if err != nil {
+		t.Fatalf("node: %v\n%s", err, out)
+	}
+	if got, want := strings.TrimSpace(string(out)), `[{"action":"handled"},"undefined",["info:Terma notifications are off."]]`; got != want {
+		t.Errorf("input returned %s, want %s", got, want)
+	}
+	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \"}\n" {
+		t.Errorf("hook calls = %q, want one omp-command for the phrase only", got)
+	}
+}

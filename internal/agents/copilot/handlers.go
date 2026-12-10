@@ -64,6 +64,9 @@ func prompt(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	if msg, ok := env.NotificationCommand(in.Prompt); ok {
+		return commandNote(env, msg)
+	}
 	promptSkills(ctx, env, in)
 	return showNotifications(ctx, env, in.SessionID)
 }

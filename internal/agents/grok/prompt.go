@@ -20,6 +20,9 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
+	if msg, ok := env.NotificationCommand(in.Prompt); ok {
+		return blockPrompt(env, msg)
+	}
 	if !uuidShape.MatchString(in.PromptID) {
 		return nil
 	}

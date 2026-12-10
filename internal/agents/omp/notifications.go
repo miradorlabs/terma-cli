@@ -31,3 +31,21 @@ func promptNotifications(ctx context.Context, env hookrun.Env) error {
 	_, err = io.WriteString(env.Stdout, notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask")), d))
 	return err
 }
+
+type ompCommandInput struct {
+	Text string `json:"text"`
+}
+
+func promptCommand(_ context.Context, env hookrun.Env) error {
+	in, err := hookrun.ReadInput[ompCommandInput](env.Stdin)
+	if err != nil {
+		env.Logf("%v", err)
+		return nil
+	}
+	msg, ok := env.NotificationCommand(in.Text)
+	if !ok || env.Stdout == nil {
+		return nil
+	}
+	_, err = io.WriteString(env.Stdout, msg)
+	return err
+}

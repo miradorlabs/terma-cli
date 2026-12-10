@@ -1457,7 +1457,8 @@ async function server(input) {
       })
       if (claiming) await sent
       if (s.parentID || blocked(s) || !Array.isArray(out?.parts) || !pr.messageID) return
-      const note = await hookText("opencode-notify", base(s))
+      const command = pr.text.length <= 64 && /^\s*terma\s+\S/i.test(pr.text) ? { prompt: pr.text } : {}
+      const note = await hookText("opencode-notify", { ...base(s), ...command })
       if (note) out.parts.push(notePart(inp.sessionID, pr.messageID, note))
     }),
 

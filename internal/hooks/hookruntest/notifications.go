@@ -12,14 +12,14 @@ import (
 
 const NotifyAccount = "1111111111111111"
 
-func NotifyingState(t *testing.T, stateDir, root string, notify bool, now time.Time) routing.State {
+func NotifyingState(t *testing.T, stateDir, root string, now time.Time) routing.State {
 	t.Helper()
 	st, err := routing.Create(stateDir, "default", NotifyAccount, func(s *routing.State) error {
 		_, err := s.Select(routing.Project{
 			OrganizationID: "org-a", AuthURL: "https://api.example.com", ProjectID: ProjectID,
 			Policy: config.Policy{
 				Mode: config.ModeRepo, Repositories: []string{"github.com/acme/" + filepath.Base(root)},
-				IncludePrompts: true, IncludeToolContent: true, Revision: 1, HarnessNotifications: notify,
+				IncludePrompts: true, IncludeToolContent: true, Revision: 1,
 				FetchedAt: now, ProjectID: ProjectID, OrganizationID: "org-a", AuthURL: "https://api.example.com",
 			},
 		})
@@ -48,5 +48,14 @@ func SeedInbox(t *testing.T, stateDir, harness, sessionID, account string, at ti
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func Getenv(on bool) func(string) string {
+	return func(k string) string {
+		if !on && k == notifications.MuteEnv {
+			return "off"
+		}
+		return ""
 	}
 }

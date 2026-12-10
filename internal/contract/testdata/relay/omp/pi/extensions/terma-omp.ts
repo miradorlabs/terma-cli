@@ -381,6 +381,19 @@ export default async function (omp: any) {
     }
   })
 
+  omp.on("input", async (event: any, ctx: any) => {
+    try {
+      const text = typeof event?.text === "string" ? event.text : ""
+      if (text.length > 64 || !/^\s*terma\s+\S/i.test(text)) return undefined
+      const msg = await hookOutput("omp-command", { text }, PROMPT_TIMEOUT_MS)
+      if (!msg) return undefined
+      ctx?.ui?.notify?.(msg, "info")
+      return { action: "handled" }
+    } catch {
+      return undefined
+    }
+  })
+
   omp.on("agent_end", (_event: any, ctx: any) => {
     sendTitle(ctx)
   })

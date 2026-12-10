@@ -16,7 +16,7 @@ func (e Env) notifyingProject(ctx context.Context) (string, bool) {
 		return "", false
 	}
 	t, ok := e.Routing.state.Project(r.dest.d.EnrollmentID)
-	return t.ProjectID, ok && t.ProjectID != "" && t.Policy.Notifies(e.Time())
+	return t.ProjectID, ok && t.ProjectID != "" && t.Policy.Validated() && !t.Policy.Expired(e.Time())
 }
 
 func (e Env) TakeNotifications(ctx context.Context, harness, sessionID string) (notifications.Delivery, bool) {
@@ -25,5 +25,23 @@ func (e Env) TakeNotifications(ctx context.Context, harness, sessionID string) (
 		return notifications.Delivery{}, false
 	}
 	owner := notifications.Owner{Account: e.Account, Project: project}
-	return notifications.Take(e.StateDir, notifications.Session{Harness: harness, ID: sessionID}, owner, e.Time())
+	s := notifications.Session{Harness: harness, ID: sessionID}
+	if notifications.EnvMuted(e.Getenv) {
+		notifications.Drop(e.StateDir, s, owner, e.Time())
+		return notifications.Delivery{}, false
+	}
+	return notifications.Take(e.StateDir, s, owner, e.Time())
+}
+
+func (e Env) NotificationCommand(prompt string) (string, bool) {
+	c, ok := notifications.ParseCommand(prompt)
+	if !ok || e.StateDir == "" {
+		return "", false
+	}
+	msg, err := c.Run(e.StateDir, e.Time().Local(), notifications.EnvMuted(e.Getenv))
+	if err != nil {
+		e.Logf("%v", err)
+		return "Terma could not save that setting: " + err.Error(), true
+	}
+	return msg, true
 }
