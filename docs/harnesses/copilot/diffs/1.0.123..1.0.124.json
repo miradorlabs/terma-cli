@@ -3,7 +3,7 @@
   "harness": "copilot",
   "from": "1.0.123",
   "to": "1.0.124",
-  "generated_at": "2026-12-09T21:48:06.172129404Z",
+  "generated_at": "2026-12-10T04:02:34.899824069Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
@@ -566,7 +566,7 @@
       "title": "On-disk logs path changed",
       "impact": "informational",
       "before": "<home>/.copilot/logs/process-<n>-4664.log",
-      "after": "<home>/.copilot/logs/process-<n>-4771.log",
+      "after": "<home>/.copilot/logs/process-<n>-4657.log",
       "text_diff": null,
       "terma": null,
       "source": null,

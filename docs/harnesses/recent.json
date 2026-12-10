@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T03:28:28.507566019Z",
+  "generated_at": "2026-12-10T04:02:34.899824069Z",
   "versions": [
     {
       "harness": "pi",
@@ -115,7 +115,7 @@
       "name": "GitHub Copilot CLI",
       "version": "1.0.124",
       "released_at": "2026-12-09T15:24:34.844Z",
-      "captured_at": "2026-12-09T21:48:06.172129404Z",
+      "captured_at": "2026-12-10T04:02:34.899824069Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -141,8 +141,8 @@
       ],
       "signing": "valid",
       "partial": true,
-      "attempted_at": "2026-12-09T21:48:06.172129404Z",
-      "attempts": 2
+      "attempted_at": "2026-12-10T04:02:34.899824069Z",
+      "attempts": 3
     },
     {
       "harness": "codex-desktop",
