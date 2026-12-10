@@ -134,7 +134,7 @@ func scanHistoryFile(
 		return res
 	}
 	res.companions = companions
-	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{IncludeSupplemental: false}, func(seg agents.HistorySegment) error {
+	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{IncludeSupplemental: false, ScanOnly: true}, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

@@ -121,14 +121,14 @@ func (m *v2Message) failure() *ocError {
 }
 
 type v2Item struct {
-	Type   string          `json:"type"`
-	Text   string          `json:"text"`
-	ID     string          `json:"id"`
-	CallID string          `json:"callID"`
-	Name   string          `json:"name"`
-	Tool   string          `json:"tool"`
-	State  json.RawMessage `json:"state"`
-	Time   *msTime         `json:"time"`
+	Type   string           `json:"type"`
+	Text   string           `json:"text"`
+	ID     string           `json:"id"`
+	CallID string           `json:"callID"`
+	Name   string           `json:"name"`
+	Tool   string           `json:"tool"`
+	State  lenientToolState `json:"state"`
+	Time   *msTime          `json:"time"`
 
 	created, updated int64
 }
@@ -240,7 +240,7 @@ func forkBoundarySeq(s sessionRow, msgs []msgRow) (int64, bool) {
 	return bound, ok
 }
 
-func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string, migrated func(msgRow) bool) (*ocSession, error) {
+func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string, migrated func(msgRow) bool, scanOnly bool) (*ocSession, error) {
 	s, msgs, items, err := loadV2(ctx, tx, schema, id)
 	if err != nil {
 		return nil, err
@@ -299,16 +299,16 @@ func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string
 			if len(content) == 0 {
 				_ = json.Unmarshal(d.Content, &content)
 			}
-			if c := r.assistant(m, d, content, turn); c != nil {
+			if c := r.assistant(m, d, content, turn, scanOnly); c != nil {
 				out.events = append(out.events, ocEvent{kind: evCall, cwd: cwd, call: c})
 			}
 			for _, it := range content {
-				if t := r.tool(m, it, turn, cwd); t != nil {
+				if t := r.tool(m, it, turn, cwd, scanOnly); t != nil {
 					out.events = append(out.events, ocEvent{kind: evTool, cwd: cwd, tool: t})
 				}
 			}
 		case "compaction":
-			if c := r.compaction(m, d); c != nil && cwd != "" {
+			if c := r.compaction(m, d, scanOnly); c != nil && cwd != "" {
 				out.events = append(out.events, ocEvent{kind: evCall, cwd: cwd, call: c})
 			}
 		}
@@ -335,16 +335,18 @@ func (r *v2Read) span(m msgRow, d *v2Message) (int64, int64) {
 	return start, max(start, end)
 }
 
-func (r *v2Read) assistant(m msgRow, d *v2Message, content []v2Item, turn string) *ocCall {
+func (r *v2Read) assistant(m msgRow, d *v2Message, content []v2Item, turn string, scanOnly bool) *ocCall {
 	failure := d.failure()
 	completed := d.Time.get(func(t *msTime) *float64 { return t.Completed })
 	if completed <= 0 && failure == nil && d.Finish == "" {
 		return nil
 	}
 	var texts []string
-	for _, it := range content {
-		if it.Type == "text" && it.Text != "" {
-			texts = append(texts, it.Text)
+	if !scanOnly {
+		for _, it := range content {
+			if it.Type == "text" && it.Text != "" {
+				texts = append(texts, it.Text)
+			}
 		}
 	}
 	if failure == nil && len(content) == 0 && !usageAny(d.Tokens, d.Cost) {
@@ -364,7 +366,7 @@ func (r *v2Read) assistant(m msgRow, d *v2Message, content []v2Item, turn string
 	return c
 }
 
-func (r *v2Read) compaction(m msgRow, d *v2Message) *ocCall {
+func (r *v2Read) compaction(m msgRow, d *v2Message, scanOnly bool) *ocCall {
 	failure := d.failure()
 	if d.Status != "completed" && d.Status != "failed" && failure == nil {
 		return nil
@@ -384,7 +386,7 @@ func (r *v2Read) compaction(m msgRow, d *v2Message) *ocCall {
 	if failure == nil && d.Status == "failed" {
 		c.err = &ocError{kind: "error", message: "compaction failed"}
 	}
-	if c.err == nil {
+	if c.err == nil && !scanOnly {
 		var summary string
 		_ = json.Unmarshal(d.Summary, &summary)
 		c.text = cmp.Or(summary, d.Text)
@@ -392,12 +394,12 @@ func (r *v2Read) compaction(m msgRow, d *v2Message) *ocCall {
 	return c
 }
 
-func (r *v2Read) tool(m msgRow, it v2Item, turn, cwd string) *ocTool {
-	if it.Type != "tool" {
+func (r *v2Read) tool(m msgRow, it v2Item, turn, cwd string, scanOnly bool) *ocTool {
+	if it.Type != "tool" || it.State.v == nil {
 		return nil
 	}
-	var st toolState
-	if json.Unmarshal(it.State, &st) != nil || st.Status != "completed" && st.Status != "error" {
+	st := *it.State.v
+	if st.Status != "completed" && st.Status != "error" {
 		return nil
 	}
 	callID, name := cmp.Or(it.CallID, it.ID), cmp.Or(it.Name, it.Tool)
@@ -408,7 +410,7 @@ func (r *v2Read) tool(m msgRow, it v2Item, turn, cwd string) *ocTool {
 	if end > 0 && end < r.s.created {
 		return nil
 	}
-	t := buildTool(st, m.id, callID, name, turn, cwd)
+	t := buildTool(st, m.id, callID, name, turn, cwd, scanOnly)
 	t.startMs = cmp.Or(st.Time.get(func(t *msTime) *float64 { return t.Start }), it.Time.get(func(t *msTime) *float64 { return t.Ran }),
 		st.Time.get(func(t *msTime) *float64 { return t.Created }), it.Time.get(func(t *msTime) *float64 { return t.Created }), it.created, m.created, r.s.created, 1)
 	t.endMs = max(t.startMs, cmp.Or(end, st.Time.get(func(t *msTime) *float64 { return t.Completed }),

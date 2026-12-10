@@ -63,6 +63,7 @@ type claudePendingCall struct {
 	cache1h             int64
 	textUUID            string
 	textAt              time.Time
+	hasText             bool
 	textParts           []string
 	preSnap             contexttelemetry.CategoryBytes
 	msgBytes            int64
@@ -71,6 +72,7 @@ type claudePendingCall struct {
 
 type claudeHistoryParser struct {
 	sessionID         string
+	scanOnly          bool
 	emit              func(agents.HistorySegment) error
 	serviceName       string
 	serviceVersion    string
@@ -95,6 +97,8 @@ type claudeHistoryParser struct {
 	segStarted  bool
 	segCwd      string
 	segBranch   string
+	segCount    int
+	suppCount   int
 	segRecords  []*logspb.LogRecord
 	suppRecords []*logspb.LogRecord
 }
@@ -180,17 +184,22 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 
 func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgentID string) error {
 	agentID := cmp.Or(rec.AgentID, defaultAgentID)
-	var msg claudeMessageEnvelope
-	if len(rec.Message) == 0 || json.Unmarshal(rec.Message, &msg) != nil {
+	if rec.Message.v == nil {
 		p.setCaveat(agentID, false)
 		return nil
 	}
-	ts := parseClaudeTime(rec.Timestamp)
+	msg := rec.Message.v
+	var ts time.Time
+	if !p.scanOnly {
+		ts = parseClaudeTime(rec.Timestamp)
+	}
 	sid := cmp.Or(p.sessionID, rec.SessionID)
 	if rec.IsCompactSummary {
 		p.setCaveat(agentID, false)
-		_, n := extractClaudeTextBytes(msg.Content)
-		p.bytes.AddSummary(agentID, n)
+		if !p.scanOnly {
+			_, n := extractClaudeTextBytes(msg.Content)
+			p.bytes.AddSummary(agentID, n)
+		}
 		return nil
 	}
 	if rec.IsMeta || rec.IsVisibleInTranscriptOnly {
@@ -226,7 +235,9 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		}
 		promptID := cmp.Or(p.promptID, tool.PromptID)
 		tAgent := cmp.Or(agentID, tool.AgentID)
-		p.bytes.AddToolResult(tAgent, tool.Name, int64(len(bytes.TrimSpace(blk.Content))))
+		if !p.scanOnly {
+			p.bytes.AddToolResult(tAgent, tool.Name, int64(blk.Content))
+		}
 		denied := rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
 		var skillName string
 		if !blk.IsError && !denied {
@@ -237,12 +248,18 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 			}
 		}
 		if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
-			decRec := p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)
+			var decRec *logspb.LogRecord
+			if !p.scanOnly {
+				decRec = p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)
+			}
 			if err := p.appendToSegment(rec.Cwd, rec.GitBranch, decRec); err != nil {
 				return err
 			}
 		}
-		trRec := p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, skillName, ts)
+		var trRec *logspb.LogRecord
+		if !p.scanOnly {
+			trRec = p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, skillName, ts)
+		}
 		if err := p.appendToSegment(rec.Cwd, rec.GitBranch, trRec); err != nil {
 			return err
 		}
@@ -252,7 +269,9 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 
 func (p *claudeHistoryParser) handleUserRow(rec *claudeTranscriptLine, sid, agentID string, row claudeUserRow, ts time.Time) error {
 	if row.displayText == "" {
-		p.bytes.AddMessages(agentID, row.rawBytes)
+		if !p.scanOnly {
+			p.bytes.AddMessages(agentID, row.rawBytes)
+		}
 		if row.sawBuiltin {
 			p.holdBuiltinTurn(agentID)
 		}
@@ -261,24 +280,26 @@ func (p *claudeHistoryParser) handleUserRow(rec *claudeTranscriptLine, sid, agen
 	if err := p.flushPendingCall(); err != nil {
 		return err
 	}
-	p.bytes.AddMessages(agentID, row.rawBytes)
+	if !p.scanOnly {
+		p.bytes.AddMessages(agentID, row.rawBytes)
+	}
 	return p.emitUserPrompt(rec, sid, agentID, row, ts)
 }
 
 func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, defaultAgentID string) error {
 	agentID := cmp.Or(rec.AgentID, defaultAgentID)
 	p.setCaveat(agentID, false)
-	if len(rec.Message) == 0 {
+	if rec.Message.v == nil {
 		return nil
 	}
-	var msg claudeMessageEnvelope
-	if json.Unmarshal(rec.Message, &msg) != nil {
-		return nil
-	}
+	msg := rec.Message.v
 	if msg.Model == "<synthetic>" && !rec.IsAPIErrorMessage {
 		return nil
 	}
-	ts := parseClaudeTime(rec.Timestamp)
+	var ts time.Time
+	if !p.scanOnly {
+		ts = parseClaudeTime(rec.Timestamp)
+	}
 	sid := cmp.Or(p.sessionID, rec.SessionID)
 	delete(p.pendingCmd, agentID)
 	callKey := cmp.Or(rec.RequestID, rec.RequestRef, msg.ID, rec.UUID)
@@ -319,7 +340,7 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 			preSnap:             p.bytes.Snapshot(agentID),
 		}
 	}
-	return p.mergeAssistantChunk(p.pending, rec, &msg, ts)
+	return p.mergeAssistantChunk(p.pending, rec, msg, ts)
 }
 
 func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *claudeTranscriptLine, msg *claudeMessageEnvelope, ts time.Time) error {
@@ -377,16 +398,26 @@ func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *cla
 		switch blk.Type {
 		case "text":
 			if strings.TrimSpace(blk.Text) != "" {
-				c.textParts = append(c.textParts, blk.Text)
-				c.textUUID = cmp.Or(rec.UUID, c.textUUID)
-				c.textAt = ts
-				c.msgBytes += int64(len(blk.Text))
+				c.hasText = true
+				if !p.scanOnly {
+					c.textParts = append(c.textParts, blk.Text)
+					c.textUUID = cmp.Or(rec.UUID, c.textUUID)
+					c.textAt = ts
+					c.msgBytes += int64(len(blk.Text))
+				}
 			}
 		case "thinking":
-			c.msgBytes += int64(len(blk.Thinking))
+			if !p.scanOnly {
+				c.msgBytes += int64(len(blk.Thinking))
+			}
 		case "tool_use":
-			inputJSON := compactRawJSON(blk.Input)
-			c.toolBytes += int64(len(inputJSON))
+			var inputJSON string
+			if !p.scanOnly {
+				inputJSON = compactRawJSON(blk.Input)
+				c.toolBytes += int64(len(inputJSON))
+			} else if blk.ID != "" && contexttelemetry.MayCarryToolSkill(blk.Name) {
+				inputJSON = compactRawJSON(blk.Input)
+			}
 			if blk.ID != "" {
 				if len(p.tools) >= 1024 {
 					clear(p.tools)
