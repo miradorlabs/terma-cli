@@ -6,7 +6,15 @@
 (* exhaustion, first-error cancel(err) cause preservation, and HeldSet     *)
 (* integrity.                                                              *)
 (*                                                                         *)
-(* Sync commit: c4832d89fdb67a8bb1509382e79fa69b8a7fc808.                  *)
+(* Plan-3 additions: each chunk is first sent as one batch                 *)
+(* POST /v1/ai/sessions/holdings; only a data-host 404 switches the        *)
+(* checker (per base URL) to the legacy paginated GET, run sequentially    *)
+(* inside the same worker; transient network errors (DNS, dial, reset,     *)
+(* captive portal) hold the shared pauseGate for an offline backoff with   *)
+(* zero throttle budget spent, like a 429 hold.                            *)
+(*                                                                         *)
+(* Sync commit: c4832d89fdb67a8bb1509382e79fa69b8a7fc808 for the existing  *)
+(* actions; actions marked [plan-3] follow the plan-3 design.              *)
 (*                                                                         *)
 (* Code map:                                                               *)
 (*   WorkerTakeFilter     internal/history/holdings.go:137-148,161-164     *)
@@ -15,10 +23,16 @@
 (*                        internal/history/pacer.go:62-71,96-103           *)
 (*   GateSleepWake        internal/history/pacer.go:104-108                *)
 (*   GetPage200           internal/history/holdings.go:120-123,161-196     *)
+(*                        [plan-3] holdings_batch.go POST 200 (whole chunk)*)
 (*   GetPage429           internal/history/holdings.go:212-222             *)
 (*                        internal/history/pacer.go:73-80                  *)
 (*                        internal/history/retry_wait.go:104-116           *)
 (*   GetPageChunkErr      internal/history/holdings.go:172-195,213-215     *)
+(*                        [plan-3] 400/401/403/405/500/auth-host 404       *)
+(*   PostResp404          [plan-3] holdings_batch.go data-host 404 ->      *)
+(*                        fallbackLegacyGET (sync.Map by client.BaseURL()) *)
+(*   GetPageNetErr        [plan-3] holdings.go doHoldingsCall network or   *)
+(*                        captive-portal error -> offline gate hold        *)
 (*   ThrottleSleepWake    internal/history/holdings.go:222-226             *)
 (*                        internal/history/pacer.go:88-94                  *)
 (*   WorkerPropagateErr   internal/history/holdings.go:149-152             *)
@@ -32,7 +46,7 @@ EXTENDS Integers, FiniteSets, TLC
 CONSTANTS
     Workers,          \* worker goroutines (holdingsWorkers = 4 in Go)
     NumFilters,       \* len(filters) > 1 (forEachFilter parallel path)
-    PagesPerFilter,   \* paginated pages per filter chunk (holdings.go:161)
+    PagesPerFilter,   \* paginated pages per filter chunk on the legacy GET (holdings.go:161)
     RetryAfterShort,  \* short 429/503 Retry-After duration in ticks
     RetryAfterLong,   \* long 429/503 Retry-After duration in ticks
     Max429,           \* budget of server 429/503 responses
@@ -40,6 +54,9 @@ CONSTANTS
     MaxTime,          \* safety cap on discrete clock now
     AllowChunkErr,    \* TRUE: a request may fail with non-429 error (403/500/bad envelope)
     AllowCancel,      \* TRUE: external ctx may cancel mid-Check
+    LegacyServer,     \* [plan-3] TRUE: the data host answers the batch POST with 404
+    MaxNetErr,        \* [plan-3] budget of transient network/offline errors
+    OfflineBackoff,   \* [plan-3] ticks of offline wait held on the pauseGate
     Break             \* "none" = real code; see ASSUME for vacuity breaks
 
 Filters == 1..NumFilters
@@ -54,6 +71,9 @@ ASSUME ThrottleBudget \in Nat \ {0}
 ASSUME MaxTime \in Nat \ {0}
 ASSUME AllowChunkErr \in BOOLEAN
 ASSUME AllowCancel \in BOOLEAN
+ASSUME LegacyServer \in BOOLEAN
+ASSUME MaxNetErr \in Nat
+ASSUME OfflineBackoff \in Nat \ {0}
 ASSUME Break \in {
     "none",
     "noGateHold",
@@ -65,16 +85,19 @@ ASSUME Break \in {
     "noWaitGroupWait",
     "noCloseJobs",
     "noCancelInFlight",
-    "ignoreWaitCancelErr"
+    "ignoreWaitCancelErr",
+    "noGateHoldOnNetErr",
+    "fallbackOnNon404"
 }
 
 WorkerPCs == {"idle", "gateCheck", "gateSleep", "inFlight", "throttleSleep", "cancelling", "done"}
 ErrKinds == {"none", "external", "err_chunk", "err_budget", "err_canceled"}
+Modes == {"post", "get"}
 
 VARIABLES
     now,                 \* discrete clock (time.Now())
     gateUntil,           \* pauseGate.until (0 = cleared)
-    trueGateUntil,       \* ghost: active server held 429/503 Retry-After high-water mark
+    trueGateUntil,       \* ghost: active server 429/503 or offline hold high-water mark
     workCtxCancelled,    \* workCtx.Err() != nil
     cancelCause,         \* context.Cause(workCtx)
     extCancelled,        \* external ctx cancelled
@@ -92,14 +115,19 @@ VARIABLES
     callerPC,            \* "running" | "done"
     returnedErr,         \* ErrKinds returned by Check
     returnedHeldPartial, \* ghost latch: Check returned partial HeldSet or incomplete on nil err
-    badReqWhileGated,    \* ghost latch: client.Get admitted while now < trueGateUntil
-    anyRealErr           \* ghost: at least one worker hit err_chunk or err_budget
+    badReqWhileGated,    \* ghost latch: request admitted while now < trueGateUntil
+    anyRealErr,          \* ghost: at least one worker hit err_chunk or err_budget
+    remNet,              \* [plan-3] remaining transient network errors
+    fallback,            \* [plan-3] fallbackLegacyGET set for this checker's base URL
+    wMode,               \* [plan-3] [Workers -> Modes] batch POST or legacy GET for the current chunk
+    badFallback          \* [plan-3] ghost latch: switched to legacy GET on a response other than data-host 404
 
 clockVars == <<now, gateUntil, trueGateUntil>>
 envVars == <<workCtxCancelled, cancelCause, extCancelled, rem429, nextFilter, pagesDone>>
 workerVars == <<wPC, wFilter, wPage, wWakeAt, wWaited, wHoldUntil, wThrottle, wErr>>
 callerVars == <<callerPC, returnedErr, returnedHeldPartial, badReqWhileGated, anyRealErr>>
-vars == <<clockVars, envVars, workerVars, callerVars>>
+planVars == <<remNet, fallback, wMode, badFallback>>
+vars == <<clockVars, envVars, workerVars, callerVars, planVars>>
 
 Perms == Permutations(Workers)
 
@@ -155,12 +183,17 @@ TypeOK ==
     /\ returnedHeldPartial \in BOOLEAN
     /\ badReqWhileGated \in BOOLEAN
     /\ anyRealErr \in BOOLEAN
+    /\ remNet \in 0..MaxNetErr
+    /\ fallback \in BOOLEAN
+    /\ wMode \in [Workers -> Modes]
+    /\ badFallback \in BOOLEAN
 
 -----------------------------------------------------------------------------
 (* Safety invariants *)
 
-\* No worker is admitted past gate.wait (holdings.go:207) to call client.Get
-\* while an active server 429/503 Retry-After hold is in effect.
+\* No worker is admitted past gate.wait (holdings.go:207) to send a request
+\* while an active server 429/503 Retry-After hold or [plan-3] offline hold is
+\* in effect, even under overlapping short and long holds.
 NoHoldingsRequestWhileGated == ~badReqWhileGated
 
 \* Check never returns a partial HeldSet on error, and never returns nil error
@@ -176,6 +209,11 @@ ErrorCausePreserved ==
 \* When Check returns, every worker goroutine has exited (wg.Wait completed).
 NoWorkerLeaks ==
     (callerPC = "done") => AllWorkersDone
+
+\* [plan-3] The checker falls back to the legacy GET only after a data-host
+\* 404 on the batch POST: never on 400, 401, 403, 405, 429, 5xx, a network
+\* error, or an auth-host 404.
+NoFallbackOnNon404 == ~badFallback
 
 -----------------------------------------------------------------------------
 (* Initial state *)
@@ -203,6 +241,10 @@ Init ==
     /\ returnedHeldPartial = FALSE
     /\ badReqWhileGated = FALSE
     /\ anyRealErr = FALSE
+    /\ remNet = MaxNetErr
+    /\ fallback = FALSE
+    /\ wMode = [w \in Workers |-> "post"]
+    /\ badFallback = FALSE
 
 -----------------------------------------------------------------------------
 (* Worker transitions: holdings.go:143-227, pacer.go:62-109 *)
@@ -214,7 +256,8 @@ WorkerTakeFilterW(w) ==
     /\ LET f == nextFilter IN
        /\ nextFilter' = nextFilter + 1
        /\ IF workCtxCancelled
-          THEN ClearWorkerLocals(w, "done", "none")
+          THEN /\ ClearWorkerLocals(w, "done", "none")
+               /\ UNCHANGED wMode
           ELSE /\ wPC' = [wPC EXCEPT ![w] = "gateCheck"]
                /\ wFilter' = [wFilter EXCEPT ![w] = f]
                /\ wPage' = [wPage EXCEPT ![w] = 1]
@@ -223,7 +266,9 @@ WorkerTakeFilterW(w) ==
                /\ wHoldUntil' = [wHoldUntil EXCEPT ![w] = 0]
                /\ wThrottle' = [wThrottle EXCEPT ![w] = 0]
                /\ wErr' = [wErr EXCEPT ![w] = "none"]
-       /\ UNCHANGED <<clockVars, workCtxCancelled, cancelCause, extCancelled, rem429, pagesDone, callerVars>>
+               /\ wMode' = [wMode EXCEPT ![w] = IF fallback THEN "get" ELSE "post"]
+       /\ UNCHANGED <<clockVars, workCtxCancelled, cancelCause, extCancelled, rem429, pagesDone, callerVars,
+                      remNet, fallback, badFallback>>
 
 WorkerExitW(w) ==
     /\ callerPC = "running"
@@ -231,46 +276,50 @@ WorkerExitW(w) ==
     /\ nextFilter > NumFilters
     /\ Break # "noCloseJobs"
     /\ wPC' = [wPC EXCEPT ![w] = "done"]
-    /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wWakeAt, wWaited, wHoldUntil, wThrottle, wErr, callerVars>>
+    /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wWakeAt, wWaited, wHoldUntil, wThrottle, wErr, callerVars, planVars>>
 
 GateCheckW(w) ==
     /\ wPC[w] = "gateCheck"
     /\ IF gateUntil > now /\ gateUntil > wWaited[w]
        THEN /\ wPC' = [wPC EXCEPT ![w] = "gateSleep"]
             /\ wWakeAt' = [wWakeAt EXCEPT ![w] = gateUntil]
-            /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wWaited, wHoldUntil, wThrottle, wErr, callerVars>>
+            /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wWaited, wHoldUntil, wThrottle, wErr, callerVars, planVars>>
        ELSE IF workCtxCancelled
             THEN /\ ClearWorkerLocals(w, "cancelling", "err_canceled")
-                 /\ UNCHANGED <<clockVars, envVars, callerVars>>
+                 /\ UNCHANGED <<clockVars, envVars, callerVars, planVars>>
             ELSE /\ wPC' = [wPC EXCEPT ![w] = "inFlight"]
                  /\ wWaited' = [wWaited EXCEPT ![w] = 0]
                  /\ badReqWhileGated' = (badReqWhileGated \/ (now < trueGateUntil))
                  /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wWakeAt, wHoldUntil, wThrottle, wErr,
-                                callerPC, returnedErr, returnedHeldPartial, anyRealErr>>
+                                callerPC, returnedErr, returnedHeldPartial, anyRealErr, planVars>>
 
 GateSleepWakeW(w) ==
     /\ wPC[w] = "gateSleep"
     /\ now >= wWakeAt[w]
     /\ IF workCtxCancelled
        THEN /\ ClearWorkerLocals(w, "cancelling", "err_canceled")
-            /\ UNCHANGED <<clockVars, envVars, callerVars>>
+            /\ UNCHANGED <<clockVars, envVars, callerVars, planVars>>
        ELSE IF Break = "noGateWaitLoop"
             THEN /\ wPC' = [wPC EXCEPT ![w] = "inFlight"]
                  /\ wWakeAt' = [wWakeAt EXCEPT ![w] = 0]
                  /\ wWaited' = [wWaited EXCEPT ![w] = 0]
                  /\ badReqWhileGated' = (badReqWhileGated \/ (now < trueGateUntil))
                  /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wHoldUntil, wThrottle, wErr,
-                                callerPC, returnedErr, returnedHeldPartial, anyRealErr>>
+                                callerPC, returnedErr, returnedHeldPartial, anyRealErr, planVars>>
             ELSE /\ wWaited' = [wWaited EXCEPT ![w] = wWakeAt[w]]
                  /\ wWakeAt' = [wWakeAt EXCEPT ![w] = 0]
                  /\ wPC' = [wPC EXCEPT ![w] = "gateCheck"]
-                 /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wHoldUntil, wThrottle, wErr, callerVars>>
+                 /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wHoldUntil, wThrottle, wErr, callerVars, planVars>>
 
+\* A 200 response. [plan-3] On the batch POST it answers the whole chunk at
+\* once (unless this server is a legacy one, which answers 404 instead); on
+\* the legacy GET it answers one page.
 GetPage200W(w) ==
     /\ wPC[w] = "inFlight"
     /\ ~workCtxCancelled
+    /\ (wMode[w] = "get" \/ ~LegacyServer)
     /\ LET f == wFilter[w]
-           p == wPage[w]
+           p == IF wMode[w] = "post" THEN PagesPerFilter ELSE wPage[w]
        IN
        /\ pagesDone' = [pagesDone EXCEPT ![f] = p]
        /\ IF p < PagesPerFilter
@@ -280,7 +329,23 @@ GetPage200W(w) ==
                /\ wPC' = [wPC EXCEPT ![w] = "gateCheck"]
                /\ UNCHANGED <<wFilter, wWakeAt, wHoldUntil, wErr>>
           ELSE ClearWorkerLocals(w, "idle", "none")
-       /\ UNCHANGED <<clockVars, workCtxCancelled, cancelCause, extCancelled, rem429, nextFilter, callerVars>>
+       /\ UNCHANGED <<clockVars, workCtxCancelled, cancelCause, extCancelled, rem429, nextFilter, callerVars, planVars>>
+
+\* [plan-3] A data-host 404 on the batch POST: record fallbackLegacyGET for
+\* this base URL and re-run the chunk through the legacy GET, page by page,
+\* inside the same worker.
+PostResp404W(w) ==
+    /\ wPC[w] = "inFlight"
+    /\ ~workCtxCancelled
+    /\ wMode[w] = "post"
+    /\ LegacyServer
+    /\ fallback' = TRUE
+    /\ wMode' = [wMode EXCEPT ![w] = "get"]
+    /\ wPage' = [wPage EXCEPT ![w] = 1]
+    /\ wThrottle' = [wThrottle EXCEPT ![w] = 0]
+    /\ wWaited' = [wWaited EXCEPT ![w] = 0]
+    /\ wPC' = [wPC EXCEPT ![w] = "gateCheck"]
+    /\ UNCHANGED <<clockVars, envVars, wFilter, wWakeAt, wHoldUntil, wErr, callerVars, remNet, badFallback>>
 
 GetPage429W(w) ==
     /\ wPC[w] = "inFlight"
@@ -291,7 +356,7 @@ GetPage429W(w) ==
        THEN /\ ClearWorkerLocals(w, "cancelling", "err_budget")
             /\ anyRealErr' = TRUE
             /\ UNCHANGED <<clockVars, workCtxCancelled, cancelCause, extCancelled, nextFilter, pagesDone,
-                           callerPC, returnedErr, returnedHeldPartial, badReqWhileGated>>
+                           callerPC, returnedErr, returnedHeldPartial, badReqWhileGated, planVars>>
        ELSE \E wait \in {RetryAfterShort, RetryAfterLong} :
             LET resumeAt == now + wait IN
             /\ wThrottle' = [wThrottle EXCEPT ![w] = @ + 1]
@@ -301,22 +366,47 @@ GetPage429W(w) ==
             /\ wWakeAt' = [wWakeAt EXCEPT ![w] = resumeAt]
             /\ wPC' = [wPC EXCEPT ![w] = "throttleSleep"]
             /\ UNCHANGED <<now, workCtxCancelled, cancelCause, extCancelled, nextFilter, pagesDone,
-                           wFilter, wPage, wWaited, wErr, callerVars>>
+                           wFilter, wPage, wWaited, wErr, callerVars, planVars>>
+
+\* [plan-3] A network error, 302/511 or 2xx text/html (captive portal), or
+\* 408/502/504: close idle connections and hold the shared gate for an
+\* offline backoff, spending no throttle budget, then retry from gate.wait.
+GetPageNetErrW(w) ==
+    /\ wPC[w] = "inFlight"
+    /\ ~workCtxCancelled
+    /\ remNet > 0
+    /\ remNet' = remNet - 1
+    /\ LET resumeAt == now + OfflineBackoff IN
+       /\ trueGateUntil' = Max(trueGateUntil, resumeAt)
+       /\ gateUntil' = IF Break = "noGateHoldOnNetErr" THEN gateUntil ELSE Max(gateUntil, resumeAt)
+       /\ wHoldUntil' = [wHoldUntil EXCEPT ![w] = resumeAt]
+       /\ wWakeAt' = [wWakeAt EXCEPT ![w] = resumeAt]
+       /\ wPC' = [wPC EXCEPT ![w] = "throttleSleep"]
+    /\ UNCHANGED <<now, envVars, wFilter, wPage, wWaited, wThrottle, wErr, callerVars, fallback, wMode, badFallback>>
 
 GetPageChunkErrW(w) ==
     /\ wPC[w] = "inFlight"
     /\ ~workCtxCancelled
     /\ AllowChunkErr
-    /\ ClearWorkerLocals(w, "cancelling", "err_chunk")
-    /\ anyRealErr' = TRUE
-    /\ UNCHANGED <<clockVars, envVars, callerPC, returnedErr, returnedHeldPartial, badReqWhileGated>>
+    /\ IF wMode[w] = "post" /\ Break = "fallbackOnNon404"
+       THEN /\ fallback' = TRUE
+            /\ wMode' = [wMode EXCEPT ![w] = "get"]
+            /\ badFallback' = TRUE
+            /\ wPage' = [wPage EXCEPT ![w] = 1]
+            /\ wThrottle' = [wThrottle EXCEPT ![w] = 0]
+            /\ wWaited' = [wWaited EXCEPT ![w] = 0]
+            /\ wPC' = [wPC EXCEPT ![w] = "gateCheck"]
+            /\ UNCHANGED <<clockVars, envVars, wFilter, wWakeAt, wHoldUntil, wErr, callerVars, remNet>>
+       ELSE /\ ClearWorkerLocals(w, "cancelling", "err_chunk")
+            /\ anyRealErr' = TRUE
+            /\ UNCHANGED <<clockVars, envVars, callerPC, returnedErr, returnedHeldPartial, badReqWhileGated, planVars>>
 
 ThrottleSleepWakeW(w) ==
     /\ wPC[w] = "throttleSleep"
     /\ now >= wWakeAt[w]
     /\ IF workCtxCancelled
        THEN /\ ClearWorkerLocals(w, "cancelling", "err_canceled")
-            /\ UNCHANGED <<clockVars, envVars, callerVars>>
+            /\ UNCHANGED <<clockVars, envVars, callerVars, planVars>>
        ELSE /\ gateUntil' =
                  IF Break = "passedClearsAll"
                  THEN 0
@@ -325,7 +415,7 @@ ThrottleSleepWakeW(w) ==
             /\ wWakeAt' = [wWakeAt EXCEPT ![w] = 0]
             /\ wWaited' = [wWaited EXCEPT ![w] = 0]
             /\ wPC' = [wPC EXCEPT ![w] = "gateCheck"]
-            /\ UNCHANGED <<now, trueGateUntil, envVars, wFilter, wPage, wThrottle, wErr, callerVars>>
+            /\ UNCHANGED <<now, trueGateUntil, envVars, wFilter, wPage, wThrottle, wErr, callerVars, planVars>>
 
 WorkerPropagateErrW(w) ==
     /\ wPC[w] = "cancelling"
@@ -338,7 +428,7 @@ WorkerPropagateErrW(w) ==
                     ELSE IF cancelCause = "none" THEN err
                     ELSE cancelCause
        /\ ClearWorkerLocals(w, "done", "none")
-       /\ UNCHANGED <<clockVars, extCancelled, rem429, nextFilter, pagesDone, callerVars>>
+       /\ UNCHANGED <<clockVars, extCancelled, rem429, nextFilter, pagesDone, callerVars, planVars>>
 
 CancelActiveWorkerW(w) ==
     /\ workCtxCancelled
@@ -347,9 +437,9 @@ CancelActiveWorkerW(w) ==
        THEN /\ wPC' = [wPC EXCEPT ![w] = "gateCheck"]
             /\ wWakeAt' = [wWakeAt EXCEPT ![w] = 0]
             /\ wWaited' = [wWaited EXCEPT ![w] = 0]
-            /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wHoldUntil, wThrottle, wErr, callerVars>>
+            /\ UNCHANGED <<clockVars, envVars, wFilter, wPage, wHoldUntil, wThrottle, wErr, callerVars, planVars>>
        ELSE /\ ClearWorkerLocals(w, "cancelling", "err_canceled")
-            /\ UNCHANGED <<clockVars, envVars, callerVars>>
+            /\ UNCHANGED <<clockVars, envVars, callerVars, planVars>>
 
 -----------------------------------------------------------------------------
 (* Caller completion, external cancel, clock tick, termination *)
@@ -367,7 +457,7 @@ CallerFinish ==
             IF finalErr # "none"
             THEN (Break = "returnPartialHeldOnErr" /\ hasPartial)
             ELSE ~allComplete
-       /\ UNCHANGED <<clockVars, envVars, workerVars, badReqWhileGated, anyRealErr>>
+       /\ UNCHANGED <<clockVars, envVars, workerVars, badReqWhileGated, anyRealErr, planVars>>
 
 ExternalCancel ==
     /\ AllowCancel
@@ -376,7 +466,7 @@ ExternalCancel ==
     /\ extCancelled' = TRUE
     /\ workCtxCancelled' = TRUE
     /\ cancelCause' = IF cancelCause = "none" THEN "external" ELSE cancelCause
-    /\ UNCHANGED <<clockVars, rem429, nextFilter, pagesDone, workerVars, callerVars>>
+    /\ UNCHANGED <<clockVars, rem429, nextFilter, pagesDone, workerVars, callerVars, planVars>>
 
 Tick ==
     /\ callerPC = "running"
@@ -384,7 +474,7 @@ Tick ==
     /\ ~AnyUrgent
     /\ AnyFutureSleeper
     /\ now' = now + 1
-    /\ UNCHANGED <<gateUntil, trueGateUntil, envVars, workerVars, callerVars>>
+    /\ UNCHANGED <<gateUntil, trueGateUntil, envVars, workerVars, callerVars, planVars>>
 
 Terminated ==
     /\ AllDone
@@ -398,7 +488,9 @@ WorkerExit == \E w \in Workers : WorkerExitW(w)
 GateCheck == \E w \in Workers : GateCheckW(w)
 GateSleepWake == \E w \in Workers : GateSleepWakeW(w)
 GetPage200 == \E w \in Workers : GetPage200W(w)
+PostResp404 == \E w \in Workers : PostResp404W(w)
 GetPage429 == \E w \in Workers : GetPage429W(w)
+GetPageNetErr == \E w \in Workers : GetPageNetErrW(w)
 GetPageChunkErr == \E w \in Workers : GetPageChunkErrW(w)
 ThrottleSleepWake == \E w \in Workers : ThrottleSleepWakeW(w)
 WorkerPropagateErr == \E w \in Workers : WorkerPropagateErrW(w)
@@ -410,7 +502,9 @@ Next ==
     \/ GateCheck
     \/ GateSleepWake
     \/ GetPage200
+    \/ PostResp404
     \/ GetPage429
+    \/ GetPageNetErr
     \/ GetPageChunkErr
     \/ ThrottleSleepWake
     \/ WorkerPropagateErr
@@ -431,6 +525,7 @@ WorkerProgress(w) ==
     \/ GateCheckW(w)
     \/ GateSleepWakeW(w)
     \/ GetPage200W(w)
+    \/ PostResp404W(w)
     \/ ThrottleSleepWakeW(w)
     \/ WorkerPropagateErrW(w)
     \/ CancelActiveWorkerW(w)
