@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T23:52:42.782498154Z",
+  "generated_at": "2026-12-10T15:26:42.214150516Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -69,7 +69,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-01T10:34:06.490802415Z",
+        "at": "2026-12-10T15:26:42.214150516Z",
         "changes": 1
       },
       "probed": false
@@ -92,7 +92,7 @@
         "codex"
       ],
       "last_change": {
-        "at": "2026-12-01T10:34:06.490802415Z",
+        "at": "2026-12-10T15:26:42.214150516Z",
         "changes": 1
       },
       "probed": false
@@ -197,7 +197,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-01T10:34:06.490802415Z",
+        "at": "2026-12-10T15:26:42.214150516Z",
         "changes": 1
       },
       "probed": false
@@ -311,7 +311,7 @@
         "codex-desktop"
       ],
       "last_change": {
-        "at": "2026-12-01T10:34:06.490802415Z",
+        "at": "2026-12-10T15:26:42.214150516Z",
         "changes": 1
       },
       "probed": false

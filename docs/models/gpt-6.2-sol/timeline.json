@@ -3,6 +3,33 @@
   "id": "gpt-6.2-sol",
   "steps": [
     {
+      "at": "2026-12-10T15:26:42.214150516Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+65 −84 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -102,7 +102,7 @@\n \n | Provider | Model ID |\n | --- | --- |\n-| [Google Cloud](/api/docs/guides/google-cloud)<br>Private preview | `gpt-6.2-sol` |\n+| [Google Cloud](/api/docs/guides/google-cloud) | `gpt-6.2-sol` |\n \n ## Rate limits\n \n",
+          "stats": {
+            "added_chars": 65,
+            "removed_chars": 84
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-01T10:34:06.490802415Z",
       "event": "changed",
       "changes": [
