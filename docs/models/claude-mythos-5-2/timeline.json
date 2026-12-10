@@ -3,6 +3,33 @@
   "id": "claude-mythos-5-2",
   "steps": [
     {
+      "at": "2026-12-10T21:39:30.195651489Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+194 −197 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -14,7 +14,7 @@\n \n [Announcement](https://www.anthropic.com/claude-fable-and-mythos-5-2) · [What’s new](https://platform.claude.com/docs/en/models/fable-5-2/whats-new-fable-5-2) · [Migration guide](https://platform.claude.com/docs/en/models/fable-5-2/migration-guide#migrating-from-claude-mythos-5-1-to-claude-mythos-5-2)\n \n-Claude Mythos 5.2 is available only to organizations verified through Anthropic’s verification programs, such as the [Cyber Verification Program](https://support.claude.com/en/articles/14604842).\n+Claude Mythos 5.2 is available only to organizations verified through Anthropic’s verification programs, such as the [Cyber Verification Program](https://support.claude.com/articles/14604842).\n It has the same specifications and pricing as Claude Fable 5.2.\n To request access, apply to the program that covers your use case.\n [See Claude Fable 5.2](https://platform.claude.com/docs/en/models/fable-5-2/overview) · [How refusals and fallback work](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback)\n",
+          "stats": {
+            "added_chars": 194,
+            "removed_chars": 197
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-09T14:16:49.443367261Z",
       "event": "changed",
       "changes": [
