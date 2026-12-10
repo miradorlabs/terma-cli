@@ -1,0 +1,130 @@
+package cli
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/history"
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+)
+
+const deferredConvergePasses = 3
+
+type supervisedOutcome struct {
+	state       string
+	exit        int
+	lastError   string
+	fingerprint string
+	passes      int
+	idle        bool
+}
+
+func decideSupervisedOutcome(sum history.Summary, uploadErr error, yielded bool, prev backfillmeta.Status, prevFound bool, gen uint64) supervisedOutcome {
+	sameGen := prevFound && prev.Generation == gen
+	keep := supervisedOutcome{}
+	if sameGen {
+		keep.fingerprint, keep.passes = prev.DeferredFingerprint, prev.DeferredPasses
+	}
+	switch {
+	case yielded || errors.Is(uploadErr, history.ErrYielded):
+		keep.state, keep.exit = backfillmeta.StateYielded, ExitYielded
+		return keep
+	case uploadErr != nil:
+		keep.state, keep.exit, keep.lastError = supervisedErrorState(uploadErr), ExitIncomplete, uploadErr.Error()
+		return keep
+	case sum.Interrupted:
+		keep.state, keep.exit = backfillmeta.StateRetryBackoff, ExitIncomplete
+		return keep
+	}
+	if reason, ok := firstRetryableIssue(sum); ok {
+		keep.state, keep.exit, keep.lastError = backfillmeta.StateRetryBackoff, ExitIncomplete, reason
+		return keep
+	}
+	active := sum.SkippedSessions[history.SkipActive] > 0
+	unreadable := sum.SkippedSessions[history.SkipUnreadable] > 0 || sum.UnreadableRoots > 0 || sum.RetryableDiscoveryBlocked > 0
+	if !active && !unreadable {
+		out := supervisedOutcome{state: backfillmeta.StateComplete, idle: true}
+		if hasNewHistoryFailures(sum) {
+			out.state, out.lastError = backfillmeta.StateCompleteWithIssues, firstIssue(sum)
+		}
+		return out
+	}
+	if !unreadable {
+		keep.state, keep.exit = backfillmeta.StateDeferredRetry, ExitRetryDeferred
+		return keep
+	}
+	fp := deferredFingerprint(sum)
+	passes := 1
+	if sameGen && sum.SentSessions == 0 && prev.DeferredFingerprint == fp {
+		passes = prev.DeferredPasses + 1
+	}
+	detail := deferredDetail(sum)
+	if passes >= deferredConvergePasses {
+		return supervisedOutcome{state: backfillmeta.StateCompleteWithIssues, lastError: detail, fingerprint: fp, passes: passes, idle: true}
+	}
+	return supervisedOutcome{state: backfillmeta.StateDeferredRetry, exit: ExitRetryDeferred, lastError: detail, fingerprint: fp, passes: passes}
+}
+
+func supervisedErrorState(err error) string {
+	if he, ok := errors.AsType[*historyError](err); ok && (he.exit == ExitSignedOut || he.exit == ExitNotSetUp || he.exit == ExitAccountMismatch) {
+		return backfillmeta.StatePausedAuth
+	}
+	if _, ok := errors.AsType[*history.AccountChangedError](err); ok {
+		return backfillmeta.StatePausedAuth
+	}
+	return backfillmeta.StateRetryBackoff
+}
+
+func firstRetryableIssue(sum history.Summary) (string, bool) {
+	for _, issue := range sum.ProjectIssues {
+		if issue.Retryable {
+			return issue.ProjectLabel + ": " + issue.Reason, true
+		}
+	}
+	return "", false
+}
+
+func firstIssue(sum history.Summary) string {
+	if len(sum.ProjectIssues) > 0 {
+		return sum.ProjectIssues[0].ProjectLabel + ": " + sum.ProjectIssues[0].Reason
+	}
+	if n := countFailed(sum); n > 0 {
+		return fmt.Sprintf("%d session(s) could not be uploaded", n)
+	}
+	return ""
+}
+
+func deferredFingerprint(sum history.Summary) string {
+	var lines []string
+	for _, it := range sum.DeferredItems {
+		if it.Kind == history.SkipActive {
+			continue
+		}
+		lines = append(lines, it.Kind+"\x00"+it.SourceSystem+"\x00"+it.ID)
+	}
+	if len(lines) == 0 {
+		lines = append(lines, fmt.Sprintf("counts\x00%d\x00%d\x00%d", sum.SkippedSessions[history.SkipUnreadable], sum.UnreadableRoots, sum.RetryableDiscoveryBlocked))
+	}
+	slices.Sort(lines)
+	lines = slices.Compact(lines)
+	h := sha256.Sum256([]byte(strings.Join(lines, "\n")))
+	return hex.EncodeToString(h[:])
+}
+
+func deferredDetail(sum history.Summary) string {
+	var parts []string
+	if n := sum.SkippedSessions[history.SkipUnreadable]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%d unreadable session(s)", n))
+	}
+	if sum.UnreadableRoots > 0 {
+		parts = append(parts, fmt.Sprintf("%d unreadable agent folder(s)", sum.UnreadableRoots))
+	}
+	if sum.RetryableDiscoveryBlocked > 0 {
+		parts = append(parts, fmt.Sprintf("%d session part(s) waiting on a project", sum.RetryableDiscoveryBlocked))
+	}
+	return "could not upload " + strings.Join(parts, ", ")
+}

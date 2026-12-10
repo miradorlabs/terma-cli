@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 	"time"
@@ -23,7 +22,7 @@ import (
 )
 
 const (
-	defaultHistorySince        = "30d"
+	defaultHistorySince        = "all"
 	defaultHistoryActiveWindow = "1h"
 )
 
@@ -34,7 +33,7 @@ func (app *App) newHistoryCommand() *cobra.Command {
 		Long: `Upload past local coding agent sessions to Terma, routed through your
 project's collection and content policy.`,
 	}
-	cmd.AddCommand(app.newHistoryUploadCommand())
+	cmd.AddCommand(app.newHistoryUploadCommand(), app.newHistoryStatusCommand(), app.newHistoryPauseCommand(), app.newHistoryResumeCommand())
 	return cmd
 }
 
@@ -49,11 +48,14 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 		Long: `Discovers past local coding agent sessions, splits each session by its
 recorded working directory, routes each part through your project's policy,
 skips sessions the project already holds, and uploads the rest tagged as
-historical.
+historical, newest first.
 
-Sessions modified within the last hour (--active-window) are skipped as
-still in progress. Press Ctrl-C to stop safely; running the command again
-resumes unfinished sessions first.
+By default every past session is included (--since all). Sessions modified
+within the last hour (--active-window) are skipped as still in progress.
+Press Ctrl-C to stop safely; running the command again resumes unfinished
+sessions first. --background hands the upload to terma's background service,
+which sends it slowly while you work and picks up where it left off after
+sleep or a restart; see terma history status, pause and resume.
 
 --json-stream prints one JSON object per line on stdout as the upload goes,
 each with a "type": start, discover, holdings, plan (what is left to send, in
@@ -81,13 +83,18 @@ selected.`,
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !jsonStream {
-				return app.runHistoryUpload(cmd, cmd.Context(), args, nil)
+			switch {
+			case args.supervised:
+				return app.runHistoryUploadSupervised(cmd, args)
+			case args.background:
+				return app.enqueueBackgroundUpload(cmd, args, jsonStream)
+			case jsonStream:
+				return app.runHistoryUploadStream(cmd, args)
 			}
-			return app.runHistoryUploadStream(cmd, args)
+			return app.runHistoryUpload(cmd, cmd.Context(), args, nil)
 		},
 	}
-	cmd.Flags().StringVar(&args.since, "since", defaultHistorySince, "include sessions modified within this window (e.g. 90d, 48h, or 2026-08-01)")
+	cmd.Flags().StringVar(&args.since, "since", defaultHistorySince, "include sessions modified within this window (e.g. all, 90d, 48h, or 2026-08-01)")
 	cmd.Flags().StringVar(&args.activeWindow, "active-window", defaultHistoryActiveWindow, "skip sessions modified within this window as still in progress (whole units without decimals, e.g. 1h, 90m, 2d, or 0 for none)")
 	cmd.Flags().BoolVar(&jsonStream, "json-stream", false, "print progress as JSON lines on stdout, ending with the summary or an error")
 	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
@@ -97,6 +104,7 @@ selected.`,
 	cmd.Flags().BoolVar(&args.retryFailed, "retry-failed", false, "try again the sessions a project rejected in an earlier run")
 	cmd.Flags().StringVar(&args.expectUser, "expect-user", "", "stop before sending anything unless terma is signed in as this user id")
 	cmd.Flags().StringArrayVar(&args.harnesses, "harness", nil, "only upload these agents' history (comma-separated, repeatable: "+strings.Join(app.availableAgentNames(), ", ")+"); default: all")
+	registerHistoryExtraFlags(cmd, &args)
 	return cmd
 }
 
@@ -116,11 +124,15 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	if err != nil {
 		return err
 	}
+	offlineWait, err := parseHistoryOfflineWait(args.offlineWait)
+	if err != nil {
+		return err
+	}
 	expectUser, err := expectedUserFlag(cmd, args.expectUser)
 	if err != nil {
 		return err
 	}
-	chosen, err := app.historyHarnesses(cmd, args.harnesses)
+	chosen, err := app.historyHarnessList(cmd.Flags().Changed("harness") || args.sup != nil && len(args.harnesses) > 0, args.harnesses)
 	if err != nil {
 		return err
 	}
@@ -150,6 +162,10 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	if err != nil {
 		return err
 	}
+	rates, err := resolveHistoryRates(args.maxRate, *cfg, args.sup != nil)
+	if err != nil {
+		return err
+	}
 	lane := app.profileLane(cfg)
 	serverKey := cfg.ServerKeySignIn || lane == sendas.NoPersonLane
 	if expectUser != "" && auth.ValidAccountKey(lane) {
@@ -171,7 +187,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		}
 		return err
 	}
-	if stream != nil && !serverKey {
+	if (stream != nil || args.sup != nil) && !serverKey {
 		if err := checkStreamSignIn(cfg.Dir, cfg.ProfileName); err != nil {
 			return err
 		}
@@ -192,23 +208,30 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	signIn := app.signInSource(cfg)
 	_, laneGen := signIn.Lane()
 
+	var beat *streamHeartbeat
 	var progress func(history.ProgressEvent)
 	if stream != nil {
 		account := streamAccount(cfg, lane)
+		beat = &streamHeartbeat{}
+		defer beat.stop()
 		progress = func(ev history.ProgressEvent) {
 			if ev.Kind == history.ProgressStart {
 				stream.start(dryRun, since, activeWindow, account, app.agents, chosen)
+				beat.begin(uploadCtx)
 				return
 			}
 			stream.progress(ev)
 		}
-	} else if !asJSON && !dryRun {
+	} else if !asJSON && !dryRun && args.sup == nil {
 		errOut := cmd.ErrOrStderr()
 		progress = func(ev history.ProgressEvent) {
 			renderHistoryProgress(errOut, ev)
 		}
 	}
 	keepalive, progress := historyKeepalive(uploadCtx, progress)
+	if beat != nil {
+		beat.keepalive = keepalive
+	}
 
 	holdings := &history.APIHoldingsChecker{
 		Keepalive: keepalive,
@@ -250,12 +273,18 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		Keepalive: keepalive,
 		Compress:  true,
 	}
+	transport.SetRates(rates)
+	supervised := args.sup != nil
 	var checkSignInLost func(context.Context, string) error
-	if (stream != nil || expectUser != "") && !serverKey {
-		checkSignInLost = confirmSignInLost(cfg.Dir, cfg.ProfileName, cfg.AuthURL, expectUser)
+	if (stream != nil || expectUser != "" || supervised) && !serverKey {
+		checkSignInLost = confirmSignInLost(cfg.Dir, cfg.ProfileName, cfg.AuthURL, expectUser, supervised)
+	}
+	workers := history.UploadWorkers
+	if rates.Workers > 0 {
+		workers = rates.Workers
 	}
 
-	sum, uploadErr := history.Upload(uploadCtx, history.Options{
+	opts := history.Options{
 		StateDir:         app.stateDir,
 		Profile:          cfg.ProfileName,
 		Account:          lane,
@@ -266,7 +295,12 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		Version:          app.version,
 		State:            st,
 		ReloadState: func() (routing.State, error) {
-			return app.reloadHistoryState(cfg.ProfileName, lane, laneGen, stream != nil && !serverKey, expectUser)
+			if supervised {
+				if err := args.sup.stillValid(); err != nil {
+					return routing.State{}, err
+				}
+			}
+			return app.reloadHistoryState(cfg.ProfileName, lane, laneGen, (stream != nil || supervised) && !serverKey, expectUser)
 		},
 		OnOrgAccessLost: func(orgID, authURL string, epochs map[string]int64, at time.Time) {
 			if serverKey || len(epochs) == 0 {
@@ -300,15 +334,24 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		DryRun:           dryRun,
 		RetryFailed:      retryFailed,
 		PlanFirst:        stream != nil,
-		FailOnSignInLost: stream != nil && !serverKey,
+		FailOnSignInLost: (stream != nil || supervised) && !serverKey,
 		CheckSignInLost:  checkSignInLost,
 		ConsentFor:       historyConsent(app.dir, cfg.ProfileName),
-		Workers:          history.UploadWorkers,
+		Workers:          workers,
 		Progress:         progress,
-	})
+		OfflineWait:      offlineWait,
+		AcquireLock: func() (func(), error) {
+			return app.acquireForegroundLock(uploadCtx, lane, cfg.ProfileName)
+		},
+	}
+	if supervised {
+		args.sup.apply(&opts, lane, cfg.ProfileName)
+	}
+	sum, uploadErr := history.Upload(uploadCtx, opts)
 
 	switch {
 	case stream != nil:
+		beat.stop()
 		if stream.started {
 			stream.summary(sum)
 		}
@@ -320,20 +363,11 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		renderHistorySummary(cmd.OutOrStdout(), sum)
 	}
 
+	if supervised {
+		return args.sup.result(mapHistoryUploadError(uploadErr))
+	}
 	if uploadErr != nil {
-		if errors.Is(uploadErr, context.Canceled) {
-			return uploadErr
-		}
-		if _, ok := errors.AsType[*history.SignInRetiredError](uploadErr); ok {
-			return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrSignInRetired}
-		}
-		if lost, ok := errors.AsType[*history.SignInLostError](uploadErr); ok {
-			return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: lost}
-		}
-		if errors.Is(uploadErr, history.ErrUploadRunning) {
-			return &historyError{code: historyErrUploadRunning, exit: ExitUploadRunning, err: uploadErr}
-		}
-		return uploadErr
+		return mapHistoryUploadError(uploadErr)
 	}
 	if !dryRun && hasNewHistoryFailures(sum) {
 		return exitWith(1)
@@ -341,100 +375,18 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	return nil
 }
 
-func hasNewHistoryFailures(sum history.Summary) bool {
-	if len(sum.ProjectIssues) > 0 {
-		return true
+func mapHistoryUploadError(uploadErr error) error {
+	if uploadErr == nil || errors.Is(uploadErr, context.Canceled) {
+		return uploadErr
 	}
-	for _, f := range sum.Failed {
-		if !f.Previously {
-			return true
-		}
+	if _, ok := errors.AsType[*history.SignInRetiredError](uploadErr); ok {
+		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrSignInRetired}
 	}
-	return false
-}
-
-func renderHistoryProgress(w io.Writer, ev history.ProgressEvent) {
-	switch ev.Kind {
-	case history.ProgressHoldings:
-		fmt.Fprintf(w, "Checking %s (%d session(s))...\n", ev.RouteLabel, ev.Total)
-	case history.ProgressSessionDone:
-		fmt.Fprintf(w, "  [%d/%d] uploaded %s:%s to %s (%d records, %s)\n",
-			ev.Index, ev.Total, ev.SourceSystem, ev.SessionID, ev.RouteLabel, ev.Records, formatBytes(ev.Bytes))
-	case history.ProgressSessionFailed:
-		fmt.Fprintf(w, "  failed %s:%s for %s: %s\n", ev.SourceSystem, ev.SessionID, ev.RouteLabel, ev.Reason)
-	case history.ProgressRouteBlocked:
-		if ev.Phase != history.BlockPhaseDiscovery {
-			fmt.Fprintf(w, "  skipped %s: %s\n", ev.RouteLabel, ev.Reason)
-		}
-	case history.ProgressRetryWait:
-		if ev.RetryWait != nil {
-			fmt.Fprint(w, formatRetryWaitTTY(*ev.RetryWait))
-		}
+	if lost, ok := errors.AsType[*history.SignInLostError](uploadErr); ok {
+		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: lost}
 	}
-}
-
-func renderHistorySummary(w io.Writer, sum history.Summary) {
-	if sum.DryRun {
-		fmt.Fprintln(w, "Dry run (nothing sent, no state written; server holdings check runs on upload):")
-		if len(sum.Planned) == 0 {
-			fmt.Fprintln(w, "  Nothing to upload.")
-		} else {
-			var totalSessions, totalRecords int
-			var totalBytes int64
-			for _, p := range sum.Planned {
-				totalSessions += p.Sessions
-				totalRecords += p.Records
-				totalBytes += p.EstimatedBytes
-				resumeNote := ""
-				if p.ResumeSessions > 0 {
-					resumeNote = fmt.Sprintf(", %d resuming", p.ResumeSessions)
-				}
-				fmt.Fprintf(w, "  %-32s %d session(s)%s, %d records, ~%s\n",
-					p.ProjectLabel, p.Sessions, resumeNote, p.Records, formatBytes(p.EstimatedBytes))
-			}
-			fmt.Fprintf(w, "Total: %d session(s), %d records, ~%s\n", totalSessions, totalRecords, formatBytes(totalBytes))
-		}
-	} else {
-		if sum.Interrupted {
-			fmt.Fprintln(w, "Stopped early (run `terma history upload` again to resume unfinished sessions first).")
-		}
-		fmt.Fprintf(w, "Sent: %d session(s), %d records, %s\n", sum.SentSessions, sum.SentRecords, formatBytes(sum.SentBytes))
+	if errors.Is(uploadErr, history.ErrUploadRunning) {
+		return &historyError{code: historyErrUploadRunning, exit: ExitUploadRunning, err: uploadErr}
 	}
-
-	if keys := history.SortedSkipKeys(sum.SkippedSessions); len(keys) > 0 {
-		parts := make([]string, 0, len(keys))
-		for _, k := range keys {
-			parts = append(parts, fmt.Sprintf("%s=%d", k, sum.SkippedSessions[k]))
-		}
-		fmt.Fprintf(w, "Skipped sessions: %s\n", strings.Join(parts, ", "))
-	}
-	if keys := history.SortedSkipKeys(sum.SkippedSegments); len(keys) > 0 {
-		parts := make([]string, 0, len(keys))
-		for _, k := range keys {
-			parts = append(parts, fmt.Sprintf("%s=%d", k, sum.SkippedSegments[k]))
-		}
-		fmt.Fprintf(w, "Skipped segments: %s\n", strings.Join(parts, ", "))
-	}
-	if len(sum.Unreadable) > 0 {
-		fmt.Fprintf(w, "Could not read: %s (sessions that may depend on them were skipped)\n", strings.Join(sum.Unreadable, ", "))
-	}
-	if len(sum.ProjectIssues) > 0 {
-		fmt.Fprintln(w, "Project issues:")
-		for _, issue := range sum.ProjectIssues {
-			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.ProjectLabel, issue.Skipped, issue.Reason)
-		}
-	}
-	if len(sum.Failed) > 0 {
-		fmt.Fprintf(w, "Failed sessions (%d):\n", len(sum.Failed))
-		for _, f := range sum.Failed {
-			prev := ""
-			if f.Previously {
-				prev = " [previous run]"
-			}
-			fmt.Fprintf(w, "  - %s %s:%s%s: %s\n", f.ProjectLabel, f.SourceSystem, f.SessionID, prev, f.Reason)
-		}
-	}
-	if len(sum.Failed) > 0 || sum.SkippedSessions[history.SkipFailedPreviously] > 0 {
-		fmt.Fprintln(w, "Run `terma history upload --retry-failed` to try failed sessions again.")
-	}
+	return uploadErr
 }

@@ -46,4 +46,7 @@ type Options struct {
 	LaneFile       string
 	TokenFile      string
 	Profile        string
+
+	HistoryBackfill func() *HistoryBackfillStats
+	HistoryNudge    func()
 }

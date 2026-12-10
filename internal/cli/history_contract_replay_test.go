@@ -55,6 +55,13 @@ var replaySetups = map[string]func(t *testing.T, fx *historyFixture){
 			}
 		}
 	},
+	"since_all_v1": func(t *testing.T, fx *historyFixture) {
+		for _, p := range []string{fx.ccPath, fx.cxPath} {
+			if err := os.Remove(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+	},
 	"account_mismatch_error_exit_7":   func(*testing.T, *historyFixture) {},
 	"harness_filtered_start_and_plan": writeFixedClaudeSession,
 	"unknown_harness_error_exit_1":    func(*testing.T, *historyFixture) {},

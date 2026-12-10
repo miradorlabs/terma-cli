@@ -1,0 +1,319 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/miradorlabs/terma-cli/internal/account/api"
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/history"
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
+)
+
+const (
+	yieldPoll          = 100 * time.Millisecond
+	yieldGrace         = 300 * time.Millisecond
+	rotationSettlePoll = 50 * time.Millisecond
+	statusWriteTimeout = 5 * time.Second
+)
+
+type supervisedRun struct {
+	app      *App
+	job      backfillmeta.Job
+	account  string
+	profile  string
+	cancel   context.CancelFunc
+	finished chan struct{}
+	yielded  atomic.Bool
+
+	mu          sync.Mutex
+	release     func()
+	releaseOnce sync.Once
+	fence       func()
+	exit        int
+	exitSet     bool
+}
+
+func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploadArgs) error {
+	if !app.stateReady() {
+		return exitWith(ExitNotSetUp)
+	}
+	cfg, err := app.loadConfig()
+	if err != nil {
+		return exitWith(ExitNotSetUp)
+	}
+	lane := app.profileLane(cfg)
+	job, code := app.validateSupervisedJob(args, cfg.Environment, cfg.Project, cfg.ServerKeyAuthURL, cfg.ServerKeySignIn, lane, cfg.ProfileName)
+	if code != 0 {
+		return exitWith(code)
+	}
+	applyDiscoveryEnv(job.DiscoveryEnv, agents.HistoryEnvKeys(app.agents.All()))
+	lowPriority := procinfo.SetLowPriority
+	if app.lowPriority != nil {
+		lowPriority = app.lowPriority
+	}
+	_ = lowPriority()
+	ctx, cancel := context.WithCancel(cmd.Context())
+	defer cancel()
+	run := &supervisedRun{app: app, job: job, account: lane, profile: cfg.ProfileName, cancel: cancel, finished: make(chan struct{})}
+	child := historyUploadArgs{
+		since:        cmpOr(job.DesiredSince, defaultHistorySince),
+		activeWindow: cmpOr(job.ActiveWindow, defaultHistoryActiveWindow),
+		retryFailed:  job.RetryFailed,
+		offlineWait:  job.OfflineWait,
+		harnesses:    job.Harnesses,
+		maxRate:      job.MaxRate,
+		expectUser:   job.ExpectUser,
+		sup:          run,
+	}
+	go run.watchYield(ctx)
+	err = app.runHistoryUpload(cmd, ctx, child, nil)
+	close(run.finished)
+	run.releaseLock()
+	return err
+}
+
+func cmpOr(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
+}
+
+func (app *App) validateSupervisedJob(args historyUploadArgs, env, project, serverKeyAuthURL string, serverKeySignIn bool, lane, profile string) (backfillmeta.Job, int) {
+	if args.expectAccount == "" || lane != args.expectAccount {
+		return backfillmeta.Job{}, ExitAccountMismatch
+	}
+	job, found, err := backfillmeta.LoadJob(app.stateDir, lane, profile)
+	if err != nil || !found {
+		return backfillmeta.Job{}, ExitNotSetUp
+	}
+	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning {
+		return job, ExitYielded
+	}
+	serverKey := serverKeySignIn || lane == sendas.NoPersonLane
+	if job.Environment != env || job.ServerKey != serverKey {
+		return job, ExitAccountMismatch
+	}
+	if serverKey && (job.ServerKeyProject != project || job.ServerKeyAuthURL != serverKeyAuthURL) {
+		return job, ExitAccountMismatch
+	}
+	return job, 0
+}
+
+func applyDiscoveryEnv(env map[string]string, allowed []string) {
+	for _, k := range allowed {
+		if v, ok := env[k]; ok && v != "" {
+			_ = os.Setenv(k, v)
+		}
+	}
+}
+
+func (s *supervisedRun) stillValid() error {
+	cfg, err := s.app.loadConfig()
+	if err != nil {
+		return err
+	}
+	lane := s.app.profileLane(cfg)
+	args := historyUploadArgs{expectAccount: s.account, jobGen: s.job.Generation}
+	if _, code := s.app.validateSupervisedJob(args, cfg.Environment, cfg.Project, cfg.ServerKeyAuthURL, cfg.ServerKeySignIn, lane, cfg.ProfileName); code == ExitAccountMismatch {
+		return &history.AccountChangedError{Err: accountChanged("")}
+	}
+	return nil
+}
+
+func (s *supervisedRun) apply(opts *history.Options, _, _ string) {
+	opts.Supervised = true
+	opts.JobGeneration = s.job.Generation
+	opts.InfiniteOffline = true
+	opts.InfiniteThrottle = true
+	opts.DiscoverWorkers = 1
+	opts.AcquireLock = s.acquireLock
+	opts.OnStoreOpened = s.storeOpened
+	opts.OnFinish = s.finish
+}
+
+func (s *supervisedRun) acquireLock() (func(), error) {
+	release, err := backfillmeta.AcquireBackground(s.app.stateDir, s.account, s.profile)
+	switch {
+	case errors.Is(err, backfillmeta.ErrYield):
+		s.yielded.Store(true)
+		return nil, history.ErrYielded
+	case errors.Is(err, backfillmeta.ErrBusy):
+		return nil, history.ErrUploadRunning
+	case err != nil:
+		return nil, err
+	}
+	s.mu.Lock()
+	s.release = release
+	s.mu.Unlock()
+	return s.releaseLock, nil
+}
+
+func (s *supervisedRun) releaseLock() {
+	s.mu.Lock()
+	release := s.release
+	s.mu.Unlock()
+	if release != nil {
+		s.releaseOnce.Do(release)
+	}
+}
+
+func (s *supervisedRun) storeOpened(fenceAndClose func()) {
+	s.mu.Lock()
+	s.fence = fenceAndClose
+	s.mu.Unlock()
+}
+
+func (s *supervisedRun) yieldSignal() <-chan struct{} {
+	if s.app.supervisedYield != nil {
+		return s.app.supervisedYield()
+	}
+	ch := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		close(ch)
+	}()
+	return ch
+}
+
+func (s *supervisedRun) watchYield(ctx context.Context) {
+	sig := s.yieldSignal()
+	tick := time.NewTicker(yieldPoll)
+	defer tick.Stop()
+	for {
+		select {
+		case <-s.finished:
+			return
+		case <-ctx.Done():
+			return
+		case <-sig:
+			s.yield()
+			return
+		case <-tick.C:
+			if backfillmeta.IntentBusy(s.app.stateDir, s.account, s.profile) {
+				s.yield()
+				return
+			}
+		}
+	}
+}
+
+func (s *supervisedRun) yield() {
+	if s.yielded.Swap(true) {
+		return
+	}
+	s.cancel()
+	go s.watchdog()
+}
+
+func (s *supervisedRun) watchdog() {
+	t := time.NewTimer(yieldGrace)
+	defer t.Stop()
+	select {
+	case <-s.finished:
+		return
+	case <-t.C:
+	}
+	if !api.RotationActive() {
+		s.hardExit(ExitYielded)
+		return
+	}
+	s.mu.Lock()
+	fence := s.fence
+	s.mu.Unlock()
+	if fence != nil {
+		fence()
+	}
+	s.releaseLock()
+	deadline := time.Now().Add(api.RefreshBudget + 5*time.Second)
+	for api.RotationActive() && time.Now().Before(deadline) {
+		select {
+		case <-s.finished:
+			return
+		case <-time.After(rotationSettlePoll):
+		}
+	}
+	s.hardExit(ExitYielded)
+}
+
+func (s *supervisedRun) hardExit(code int) {
+	if s.app.exitProcess != nil {
+		s.app.exitProcess(code)
+		return
+	}
+	os.Exit(code)
+}
+
+func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, sum history.Summary, uploadErr error) error {
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), statusWriteTimeout)
+	defer cancel()
+	var prev backfillmeta.Status
+	var found bool
+	if status != nil {
+		prev, found, _ = status.ReadBackfillStatus(wctx)
+	}
+	out := decideSupervisedOutcome(sum, uploadErr, s.yielded.Load(), prev, found, s.job.Generation)
+	s.mu.Lock()
+	s.exit, s.exitSet = out.exit, true
+	s.mu.Unlock()
+	if out.idle {
+		_, _ = backfillmeta.MarkIdleIf(s.app.stateDir, s.account, s.profile, s.job.Generation)
+	}
+	if status == nil {
+		return nil
+	}
+	next := prev
+	if !found || prev.Generation != s.job.Generation {
+		next = backfillmeta.Status{StartedAt: time.Now().UTC()}
+	}
+	next.Generation = s.job.Generation
+	next.State, next.LastError = out.state, out.lastError
+	next.DeferredFingerprint, next.DeferredPasses = out.fingerprint, out.passes
+	next.UpdatedAt = time.Now().UTC()
+	next.WorkerPID = os.Getpid()
+	next.SessionsFailed = max(next.SessionsFailed, countFailed(sum))
+	_ = status.WriteBackfillStatus(wctx, next)
+	return nil
+}
+
+func countFailed(sum history.Summary) int {
+	n := 0
+	for _, f := range sum.Failed {
+		if !f.Previously {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *supervisedRun) result(err error) error {
+	if s.yielded.Load() || errors.Is(err, history.ErrYielded) {
+		return exitWith(ExitYielded)
+	}
+	if he, ok := errors.AsType[*historyError](err); ok {
+		return exitWith(he.exit)
+	}
+	if _, ok := errors.AsType[*history.AccountChangedError](err); ok {
+		return exitWith(ExitAccountMismatch)
+	}
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	code, set := s.exit, s.exitSet
+	s.mu.Unlock()
+	if !set || code == 0 {
+		return nil
+	}
+	return exitWith(code)
+}

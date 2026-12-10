@@ -24,6 +24,14 @@ type historyUploadArgs struct {
 	retryFailed  bool
 	expectUser   string
 	harnesses    []string
+
+	maxRate       string
+	offlineWait   string
+	background    bool
+	supervised    bool
+	expectAccount string
+	jobGen        uint64
+	sup           *supervisedRun
 }
 
 type historyStreamAccount struct {
