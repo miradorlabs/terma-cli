@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 const (
@@ -19,6 +20,8 @@ func retryableStop(skipReason string) bool {
 	switch {
 	case skipReason == SkipSendFailed, skipReason == SkipHoldingsFailed, skipReason == SkipPolicyChanged:
 		return true
+	case skipReason == SkipProjectBlockedPrefix+string(routing.Refused):
+		return false
 	case strings.HasPrefix(skipReason, SkipProjectBlockedPrefix):
 		return true
 	}

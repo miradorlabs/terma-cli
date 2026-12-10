@@ -16,10 +16,11 @@ const (
 	DefaultForegroundWorkers                  = 2
 	DefaultBackgroundWorkers                  = 2
 	fastForegroundWireBytesPerSec       int64 = 2_000_000
-	slowBackgroundWireBytesPerSec       int64 = 125_000
+	slowWireBytesPerSec                 int64 = 125_000
 	offlineWaitFloor                          = 15 * time.Second
 	offlineWaitCeiling                        = 5 * time.Minute
 	offlineJitterPct                          = 25
+	maxSlotOverruns                           = 3
 )
 
 const (
@@ -45,14 +46,17 @@ func RatesFor(wireBytesPerSec int64, background bool) Rates {
 	wire := max(wireBytesPerSec, 0)
 	if background {
 		r := Rates{WireBytesPerSec: wire, DecodedBytesPerSec: DefaultBackgroundDecodedBytesPerSec, Workers: DefaultBackgroundWorkers}
-		if wire > 0 && wire <= slowBackgroundWireBytesPerSec {
+		if wire > 0 && wire <= slowWireBytesPerSec {
 			r.Workers = 1
 		}
 		return r
 	}
 	r := Rates{WireBytesPerSec: wire, DecodedBytesPerSec: DefaultForegroundDecodedBytesPerSec, Workers: DefaultForegroundWorkers}
-	if wire == 0 || wire > fastForegroundWireBytesPerSec {
+	switch {
+	case wire == 0 || wire > fastForegroundWireBytesPerSec:
 		r.Workers = 4
+	case wire <= slowWireBytesPerSec:
+		r.Workers = 1
 	}
 	return r
 }
@@ -66,6 +70,7 @@ func (r Rates) String() string {
 
 func (t *Transport) SetRates(r Rates) {
 	t.WireBytesPerSec = max(r.WireBytesPerSec, 0)
+	t.wireWorkers = max(r.Workers, 1)
 	if r.DecodedBytesPerSec > 0 {
 		t.BytesPerSec = r.DecodedBytesPerSec
 	}

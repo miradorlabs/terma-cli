@@ -24,6 +24,7 @@ type routeStop struct {
 	skipReason string
 	reason     string
 	settled    bool
+	terminal   bool
 }
 
 type routeLedger struct {
@@ -258,7 +259,7 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 func (l *routeLedger) stopRoute(remaining int, stop *routeStop) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && retryableStop(stop.skipReason), l.report, l.sum)
+	stopRouteRetryable(l.b, remaining, stop.skipReason, stop.reason, BlockPhaseUpload, !stop.settled && !stop.terminal && retryableStop(stop.skipReason), l.report, l.sum)
 }
 
 type sessionQueue struct {

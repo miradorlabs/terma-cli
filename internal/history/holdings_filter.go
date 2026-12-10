@@ -56,7 +56,7 @@ func filterHeldCandidates(
 		return nil, 0, HeldSet{}, false, true, nil
 	}
 	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
-	heldSet, err = opts.Holdings.Check(ctx, b.project, ids)
+	heldSet, err = opts.Holdings.Check(withHoldingsRecheck(ctx, holdingsRouteRecheck(opts, freshState, b.project.EnrollmentID, nowFn)), b.project, ids)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
@@ -64,6 +64,16 @@ func filterHeldCandidates(
 		}
 		if changed, ok := errors.AsType[*AccountChangedError](err); ok {
 			return nil, 0, HeldSet{}, false, true, changed
+		}
+		if lost, ok := errors.AsType[*SignInLostError](err); ok {
+			return nil, 0, HeldSet{}, false, true, lost
+		}
+		if retired, ok := errors.AsType[*SignInRetiredError](err); ok {
+			return nil, 0, HeldSet{}, false, true, retired
+		}
+		if stop, ok := errors.AsType[*holdingsRecheckStop](err); ok {
+			stopRouteRetryable(b, failSkip, stop.skipReason, stop.reason, BlockPhasePlan, retryableStop(stop.skipReason), report, sum)
+			return nil, 0, HeldSet{}, false, true, nil
 		}
 		apiErr, isAPI := errors.AsType[*api.Error](err)
 		if !opts.ServerKey || !opts.PlanFirst {

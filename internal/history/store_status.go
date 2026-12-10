@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
@@ -106,46 +105,4 @@ func ReadBackfillStatus(ctx context.Context, stateDir, account, profile string) 
 		return backfillmeta.Status{}, false, nil
 	}
 	return st, ok, err
-}
-
-type progressWriter struct {
-	mu       sync.Mutex
-	store    *Store
-	base     backfillmeta.Status
-	last     time.Time
-	interval time.Duration
-	now      func() time.Time
-}
-
-func newProgressWriter(store *Store, gen uint64, pid int, now func() time.Time) *progressWriter {
-	started := now()
-	return &progressWriter{
-		store:    store,
-		base:     backfillmeta.Status{Generation: gen, State: backfillmeta.StateRunning, StartedAt: started, WorkerPID: pid},
-		interval: 2 * time.Second,
-		now:      now,
-	}
-}
-
-func (p *progressWriter) observe(sum *Summary, remaining int, force bool) {
-	if p == nil {
-		return
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	now := p.now()
-	if !force && !p.last.IsZero() && now.Sub(p.last) < p.interval {
-		return
-	}
-	p.last = now
-	st := p.base
-	if prev, ok, err := p.store.ReadBackfillStatus(context.Background()); err == nil && ok && prev.Generation == st.Generation {
-		st.DeferredFingerprint, st.DeferredPasses = prev.DeferredFingerprint, prev.DeferredPasses
-	}
-	st.UpdatedAt = now
-	st.SessionsDone = sum.SentSessions
-	st.SessionsRemaining = max(0, remaining)
-	st.SessionsFailed = len(sum.Failed)
-	st.BytesSent = sum.SentBytes
-	_ = p.store.WriteBackfillStatus(context.Background(), st)
 }

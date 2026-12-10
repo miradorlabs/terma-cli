@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
@@ -135,6 +136,8 @@ type Transport struct {
 	mono             func() time.Duration
 	fallbackLegacy   sync.Map
 	wire             wireLimiter
+	wireSent         atomic.Int64
+	wireWorkers      int
 	wakeOnce         sync.Once
 	wake             *wakeNotifier
 }
@@ -155,6 +158,7 @@ type sendAttempt struct {
 	consecutive401    bool
 	hadNonStrikeRetry bool
 	offline           offlineState
+	slotOverruns      int
 }
 
 func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
@@ -240,6 +244,11 @@ func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
 	}
 	if !s.gateClear(gateEpoch) {
 		p.release(reserved)
+		return false, nil
+	}
+	if s.slotOverruns < maxSlotOverruns && p.overran(reserved, t.instant()) {
+		p.release(reserved)
+		s.slotOverruns++
 		return false, nil
 	}
 	return s.post(ctx, reserved, bearer, nameProject)

@@ -1,0 +1,105 @@
+package history
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+)
+
+func TestProgressWriterIsCumulativeWithinAJobAndReportsWireRate(t *testing.T) {
+	t.Parallel()
+	stateDir := t.TempDir()
+	s, err := OpenStoreForUpload(stateDir, "acc1", "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	clock := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	now := func() time.Time { return clock }
+	var wire int64
+	read := func() backfillmeta.Status {
+		t.Helper()
+		st, ok, err := s.ReadBackfillStatus(context.Background())
+		if err != nil || !ok {
+			t.Fatalf("status ok=%v err=%v", ok, err)
+		}
+		return st
+	}
+
+	p := newProgressWriter(s, 5, 1, now, func() int64 { return wire })
+	p.observe(&Summary{SentSessions: 2, SentBytes: 10}, 7, true)
+	wire = 4000
+	clock = clock.Add(2 * time.Second)
+	p.tick()
+	if st := read(); st.SessionsDone != 2 || st.SessionsRemaining != 7 || st.WireBytesSent != 4000 || st.CurrentRateBps != 2000 {
+		t.Fatalf("first run status = %+v, want 2 done, 7 remaining, 4000 wire bytes at 2000 B/s", st)
+	}
+	p.setPause(PauseStateOffline)
+	if st := read(); st.State != backfillmeta.StateOffline {
+		t.Fatalf("state = %q, want offline", st.State)
+	}
+	p.setPause(PauseStateRunning)
+	if st := read(); st.State != backfillmeta.StateRunning {
+		t.Fatalf("state = %q, want running again", st.State)
+	}
+
+	wire = 0
+	again := newProgressWriter(s, 5, 2, now, func() int64 { return wire })
+	again.observe(&Summary{SentSessions: 1, SentBytes: 5, Failed: []FailedSession{{Previously: true}, {}}}, 3, true)
+	if st := read(); st.SessionsDone != 3 || st.BytesSent != 15 || st.SessionsFailed != 1 || st.WireBytesSent != 4000 {
+		t.Fatalf("same job after a restart = %+v, want counts carried over", st)
+	}
+
+	fresh := newProgressWriter(s, 6, 3, now, nil)
+	fresh.observe(&Summary{SentSessions: 1}, 0, true)
+	if st := read(); st.SessionsDone != 1 || st.WireBytesSent != 0 {
+		t.Fatalf("new job = %+v, want counts restarted", st)
+	}
+}
+
+func TestSupervisedWavesReportRemainingSessions(t *testing.T) {
+	t.Parallel()
+	repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+	base := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	var mu sync.Mutex
+	clock := base
+	srv, _ := orderServer(t)
+	stateDir := t.TempDir()
+	opts := uploadOpts(stateDir, singleProjectRoutingState(base, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), srv, base, numberedSessions(repo, 3, base))
+	opts.Now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		clock = clock.Add(3 * time.Second)
+		return clock
+	}
+	opts.Supervised, opts.JobGeneration = true, 1
+	var remaining []int
+	done := 0
+	opts.Progress = func(ev ProgressEvent) {
+		if ev.Kind != ProgressSessionDone {
+			return
+		}
+		if done++; done == 2 {
+			st, ok, err := ReadBackfillStatus(context.Background(), stateDir, "acc1", "default")
+			if err != nil || !ok {
+				t.Errorf("status ok=%v err=%v", ok, err)
+				return
+			}
+			remaining = append(remaining, st.SessionsRemaining)
+		}
+	}
+	sum, err := Upload(context.Background(), opts)
+	if err != nil || sum.SentSessions != 3 {
+		t.Fatalf("sent=%d err=%v", sum.SentSessions, err)
+	}
+	if len(remaining) != 1 || remaining[0] != 2 {
+		t.Fatalf("remaining after the first session = %v, want [2]", remaining)
+	}
+	st, ok, err := ReadBackfillStatus(context.Background(), stateDir, "acc1", "default")
+	if err != nil || !ok || st.SessionsDone != 3 || st.WireBytesSent == 0 {
+		t.Fatalf("final status = %+v ok=%v err=%v, want 3 done and wire bytes counted", st, ok, err)
+	}
+}

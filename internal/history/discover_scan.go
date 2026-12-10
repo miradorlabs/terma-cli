@@ -60,13 +60,12 @@ func scanHistoryFiles(
 	consented func(global bool) bool,
 	cache *scanCache,
 ) *fileScans {
-	bySession := indexBySession(files)
-	childrenByParent := buildChildrenMap(files)
+	fam := newFamilyIndex(files)
 	s := &fileScans{}
 	workers := cache.workerCount()
 	if len(files) < workers {
 		s.scan = func(i int) fileScan {
-			return scanHistoryFile(ctx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented, cache)
+			return scanHistoryFile(ctx, src, files[i], fam, resumableKeys, resolver, consented, cache)
 		}
 		return s
 	}
@@ -99,7 +98,7 @@ func scanHistoryFiles(
 					s.results[i] <- fileScan{err: err}
 					continue
 				}
-				s.results[i] <- scanHistoryFile(workCtx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented, cache)
+				s.results[i] <- scanHistoryFile(workCtx, src, files[i], fam, resumableKeys, resolver, consented, cache)
 			}
 		})
 	}
@@ -110,15 +109,14 @@ func scanHistoryFile(
 	ctx context.Context,
 	src agents.HistorySource,
 	f agents.HistoryFile,
-	bySession map[string]agents.HistoryFile,
-	childrenByParent map[string][]agents.HistoryFile,
+	fam *familyIndex,
 	resumableKeys map[string]bool,
 	resolver *cwdResolver,
 	consented func(global bool) bool,
 	cache *scanCache,
 ) fileScan {
 	res := fileScan{key: SessionKey(f.SourceSystem, f.SessionID)}
-	companions := collectFamily(f, bySession, childrenByParent)
+	companions := fam.companions(f)
 	if f.Active || slices.ContainsFunc(companions, func(c agents.HistoryFile) bool { return c.Active }) {
 		res.skip = SkipActive
 		return res

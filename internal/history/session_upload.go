@@ -162,7 +162,7 @@ func uploadOneSession(
 			return &routeStop{skipReason: SkipOrgAccessLost, reason: lost.Error()}, nil
 		}
 		if routeErr, ok := errors.AsType[*RouteError](err); ok {
-			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error()}, nil
+			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error(), terminal: true}, nil
 		}
 		if perm, ok := errors.AsType[*PermanentError](err); ok {
 			return l.failed(ctx, sp, perm, nowFn())

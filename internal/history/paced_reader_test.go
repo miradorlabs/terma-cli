@@ -140,7 +140,7 @@ func TestAnAbandonedOversizedBodyRefundsItsUnsentWireDebt(t *testing.T) {
 	tr := &Transport{WireBytesPerSec: 32_000, Now: clock.Now, Sleep: clock.Sleep}
 	body := make([]byte, 3_000_000)
 	r := tr.newPacedReader(context.Background(), body, true)
-	if r.reqRate <= r.rate {
+	if !r.floored {
 		t.Fatalf("reqRate = %d, want the 20s floor above the %d B/s wire rate", r.reqRate, r.rate)
 	}
 	buf := make([]byte, 64<<10)
@@ -228,6 +228,8 @@ func TestRatesForPicksWorkersFromTheWireRate(t *testing.T) {
 		{DefaultForegroundWireBytesPerSec, false, 2, 8 << 20},
 		{2_000_000, false, 2, 8 << 20},
 		{2_000_001, false, 4, 8 << 20},
+		{125_000, false, 1, 8 << 20},
+		{32_000, false, 1, 8 << 20},
 		{0, false, 4, 8 << 20},
 		{DefaultBackgroundWireBytesPerSec, true, 2, 4 << 20},
 		{125_000, true, 1, 4 << 20},
@@ -240,5 +242,30 @@ func TestRatesForPicksWorkersFromTheWireRate(t *testing.T) {
 	}
 	if fg, bg := DefaultRates(false), DefaultRates(true); fg.WireBytesPerSec != 1_000_000 || bg.WireBytesPerSec != 250_000 {
 		t.Fatalf("defaults = %+v / %+v, want 8 Mbps foreground and 2 Mbps background", fg, bg)
+	}
+}
+
+func TestBodyFloorAccountsForConcurrentWorkers(t *testing.T) {
+	t.Parallel()
+	for _, rate := range []int64{32_000, 125_000, 250_000, 1_000_000} {
+		for _, workers := range []int{1, 2, 4} {
+			for _, n := range []int{16 << 10, 256 << 10, 600 << 10, 3 << 20} {
+				reqRate, floored := requestRate(rate, workers, n)
+				if floored {
+					if d := byteDuration(int64(n), reqRate); d > bodyStreamDeadline {
+						t.Errorf("rate=%d workers=%d body=%d floored at %d B/s takes %v", rate, workers, n, reqRate, d)
+					}
+					continue
+				}
+				if d := byteDuration(int64(n), rate/int64(workers)); d > bodyStreamDeadline {
+					t.Errorf("rate=%d workers=%d body=%d shares the bucket and takes %v with every worker busy", rate, workers, n, d)
+				}
+			}
+		}
+	}
+	tr := &Transport{}
+	tr.SetRates(Rates{WireBytesPerSec: 32_000, Workers: 2})
+	if r := tr.newPacedReader(context.Background(), make([]byte, 600<<10), false); !r.floored {
+		t.Fatalf("a 600 KiB body at 32 kB/s shared by 2 workers is not floored (reqRate %d)", r.reqRate)
 	}
 }
