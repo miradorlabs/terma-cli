@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -50,6 +51,20 @@ type Options struct {
 	Progress         func(ProgressEvent)
 	ConsentFor       func(global bool) hookrun.Consent
 	Workers          int
+	DiscoverWorkers  int
+	Supervised       bool
+	OfflineWait      time.Duration
+	InfiniteOffline  bool
+	InfiniteThrottle bool
+	JobGeneration    uint64
+	AcquireLock      func() (func(), error)
+	OnStoreOpened    func(fenceAndClose func())
+	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
+}
+
+type StatusStore interface {
+	WriteBackfillStatus(ctx context.Context, st backfillmeta.Status) error
+	ReadBackfillStatus(ctx context.Context) (backfillmeta.Status, bool, error)
 }
 
 func (opts Options) serialized() Options {

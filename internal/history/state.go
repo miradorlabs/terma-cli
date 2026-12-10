@@ -21,6 +21,8 @@ const Dir = "history"
 
 var ErrUploadRunning = errors.New("another `terma history upload` is already running for this profile")
 
+var ErrYielded = errors.New("the background upload yielded to a foreground upload")
+
 const stateSchemaVersion = 1
 
 type RouteState struct {

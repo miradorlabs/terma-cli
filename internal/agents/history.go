@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -21,6 +22,7 @@ type HistoryFile struct {
 	Active             bool
 	OutsideSince       bool
 	CompanionReadError string
+	CacheToken         string
 }
 
 type HistoryDiscoverOptions struct {
@@ -34,6 +36,7 @@ type HistoryReadOptions struct {
 	ParentPresent       func(parentSessionID string) bool
 	MaxRecordTime       time.Time
 	AdmitPath           func(cwd, target string, isDir bool) bool
+	MetadataOnly        bool
 }
 
 type HistorySegment struct {
@@ -67,4 +70,32 @@ type HistorySessionSnapshot struct {
 
 type HistorySessionStatter interface {
 	StatHistorySession(ctx context.Context, file HistoryFile, companions []HistoryFile) (HistorySessionSnapshot, error)
+}
+
+type HistoryScanUncacheable interface {
+	ScanUncacheable() bool
+}
+
+type HistoryEnvReporter interface {
+	HistoryEnvKeys() []string
+}
+
+func HistoryEnvKeys(list []Agent) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, a := range list {
+		r, ok := a.(HistoryEnvReporter)
+		if !ok {
+			continue
+		}
+		for _, k := range r.HistoryEnvKeys() {
+			if k == "" || seen[k] {
+				continue
+			}
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
