@@ -1873,7 +1873,7 @@ SupervisorObserveExit ==
        >>
 
 \* ===========================================================================
-\* 7. HOOK SpawnFrom / supersede / follow (lifecycle.go:95-142, 259-274)
+\* 7. HOOK SpawnFrom / supersede / follow (lifecycle.go:95-143, 260-275)
 \* ===========================================================================
 
 HookStartH(h) ==
@@ -1959,7 +1959,7 @@ HookSupersedeReadH(h) ==
 
 HookSupersedeRead == \E h \in Hooks : HookSupersedeReadH(h)
 
-\* internal/relay/daemon/lifecycle.go:138-141, 259-274: write ReplaceFile, maybe follow()
+\* internal/relay/daemon/lifecycle.go:138-142, 260-275: write ReplaceFile, maybe follow()
 HookSupersedeActH(h) ==
     /\ hookPc[h] = "supersede_act"
     /\ replaceFile' = hookObsPid[h]
