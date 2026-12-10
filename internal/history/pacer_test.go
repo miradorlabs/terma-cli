@@ -81,22 +81,22 @@ func TestPacerReservesSlotsAcrossWorkersAndHonorsAThrottleGate(t *testing.T) {
 	p := tr.NewRoutePacer()
 	var waits []time.Duration
 	for range 3 {
-		wait, _ := p.reserve(1 << 19)
+		wait, _ := p.reserve(1<<19, 0)
 		waits = append(waits, wait)
 	}
 	if waits[0] != 0 || waits[1] != 500*time.Millisecond || waits[2] != time.Second {
 		t.Fatalf("waits = %v, want [0 500ms 1s]: each worker takes the next slot", waits)
 	}
-	_, early := p.reserve(1 << 19)
-	_, late := p.reserve(1 << 19)
+	_, early := p.reserve(1<<19, 0)
+	_, late := p.reserve(1<<19, 0)
 	p.release(early)
 	p.release(late)
-	if wait, _ := p.reserve(1); wait != 2*time.Second {
+	if wait, _ := p.reserve(1, 0); wait != 2*time.Second {
 		t.Fatalf("wait after refunding both slots = %v, want 2s: the tail slot is refunded, the one reserved behind is kept", wait)
 	}
 	resume := clock.Add(30 * time.Second)
 	p.gate.hold(resume)
-	if wait, _ := p.reserve(1); wait != 30*time.Second {
+	if wait, _ := p.reserve(1, 0); wait != 30*time.Second {
 		t.Fatalf("wait under a throttle = %v, want 30s", wait)
 	}
 	q := tr.NewRoutePacer()
@@ -108,7 +108,7 @@ func TestPacerReservesSlotsAcrossWorkersAndHonorsAThrottleGate(t *testing.T) {
 	if !untilCleared.IsZero() || e1 <= e0 || e2 != e1 {
 		t.Fatalf("gate after hold/passed = (%v, %d -> %d -> %d), want zero until and retained monotonic epoch", untilCleared, e0, e1, e2)
 	}
-	if wait, _ := q.reserve(1); wait != 0 {
+	if wait, _ := q.reserve(1, 0); wait != 0 {
 		t.Fatalf("wait after the throttle passed = %v, want none", wait)
 	}
 	q.gate.hold(resume)
@@ -197,8 +197,8 @@ func TestAWorkerWhosePreflightSpansA429ChecksAgainAfterIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if posted.Sub(held) < 900*time.Millisecond || checks != 2 {
-		t.Fatalf("posted %v after another worker's 429 with %d pre-send checks, want it to wait out the gate and check again", posted.Sub(held), checks)
+	if posted.Sub(held) < 900*time.Millisecond || checks != 3 {
+		t.Fatalf("posted %v after another worker's 429 with %d pre-send checks, want it to wait out the gate, check again, and check once more right before the post", posted.Sub(held), checks)
 	}
 }
 
@@ -240,8 +240,8 @@ func TestEveryWorkerInPreflightDuringA429ChecksAgainAfterIt(t *testing.T) {
 	close(go429)
 	wg.Wait()
 	for i := range checks {
-		if n := checks[i].Load(); n != 2 {
-			t.Errorf("worker %d ran its checks %d times, want 2: once before and once after the 429 it was checking through", i, n)
+		if n := checks[i].Load(); n != 3 {
+			t.Errorf("worker %d ran its checks %d times, want 3: once before the 429 it was checking through, once after it, and once right before the post", i, n)
 		}
 	}
 	for _, at := range posts {
@@ -270,7 +270,7 @@ func TestAWorkerWaitingOnItsPaceSlotStillWaitsOutALater429(t *testing.T) {
 		}
 		return sleepContext(ctx, d)
 	}
-	p.reserve(100 << 10)
+	p.reserve(100<<10, 0)
 	err := p.Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x"), BeforeAttempt: func(context.Context) error {
 		checks++
 		return nil
@@ -278,8 +278,8 @@ func TestAWorkerWaitingOnItsPaceSlotStillWaitsOutALater429(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if posted.Sub(held) < 900*time.Millisecond || checks != 2 {
-		t.Fatalf("posted %v after another worker's 429 with %d pre-send checks, want it to wait out the gate and check again", posted.Sub(held), checks)
+	if posted.Sub(held) < 900*time.Millisecond || checks != 3 {
+		t.Fatalf("posted %v after another worker's 429 with %d pre-send checks, want it to wait out the gate, check again, and check once more right before the post", posted.Sub(held), checks)
 	}
 }
 
@@ -574,8 +574,8 @@ func TestPaceSleepSpanningShort429RechecksPolicyAcrossFourWorkers(t *testing.T) 
 		if !errors.As(errs[i], &stopErr) || stopErr.skipReason != SkipPolicyChanged {
 			t.Fatalf("worker %d err = %v, want SkipPolicyChanged", i, errs[i])
 		}
-		if got := checks[i].Load(); got != 2 {
-			t.Fatalf("worker %d checks = %d, want 2", i, got)
+		if got := checks[i].Load(); got < 2 || got > 3 {
+			t.Fatalf("worker %d checks = %d, want 2 or 3", i, got)
 		}
 	}
 }
@@ -749,7 +749,7 @@ func TestOverlapping429ExtendsGateWaitBeforeBeforeAttempt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if checks != 1 || firstCheck.Sub(start) < 350*time.Millisecond {
-		t.Fatalf("checks=%d firstCheck=%v after start, want 1 BeforeAttempt after the extended 400ms gate", checks, firstCheck.Sub(start))
+	if checks != 2 || firstCheck.Sub(start) < 350*time.Millisecond {
+		t.Fatalf("checks=%d firstCheck=%v after start, want 2 BeforeAttempt checks (before the credential and right before the post), both after the extended 400ms gate", checks, firstCheck.Sub(start))
 	}
 }

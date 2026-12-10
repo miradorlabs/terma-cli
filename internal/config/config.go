@@ -72,10 +72,12 @@ func (p *Profile) PinEnvironment(env string) {
 }
 
 type File struct {
-	ActiveProfile   string              `json:"active_profile"`
-	Profiles        map[string]*Profile `json:"profiles"`
-	AutoUpdate      *bool               `json:"auto_update,omitempty"`
-	InsecureStorage bool                `json:"insecure_storage,omitempty"`
+	ActiveProfile            string              `json:"active_profile"`
+	Profiles                 map[string]*Profile `json:"profiles"`
+	AutoUpdate               *bool               `json:"auto_update,omitempty"`
+	InsecureStorage          bool                `json:"insecure_storage,omitempty"`
+	HistoryMaxRate           string              `json:"history_max_rate,omitempty"`
+	HistoryBackgroundMaxRate string              `json:"history_background_max_rate,omitempty"`
 }
 
 type Config struct {
@@ -102,6 +104,9 @@ type Config struct {
 	ServerKeyAuthURL string
 
 	Policy Policy
+
+	HistoryMaxRate           string
+	HistoryBackgroundMaxRate string
 
 	APIKey string `json:"-"`
 }
@@ -156,6 +161,9 @@ func Load(dir, stateDir string, o Overrides) (*Config, error) {
 		ServerKeyAuthURL:   profile.ServerKeyAuthURL,
 		Policy:             DefaultPolicy(),
 		APIKey:             strings.TrimSpace(os.Getenv("TERMA_API_KEY")),
+
+		HistoryMaxRate:           strings.TrimSpace(file.HistoryMaxRate),
+		HistoryBackgroundMaxRate: strings.TrimSpace(file.HistoryBackgroundMaxRate),
 	}
 	switch stored, ok, err := ReadPolicy(stateDir, profile.Project); {
 	case err != nil || ok && !stored.AppliesTo(cfg.OrganizationID, cfg.AuthURL):

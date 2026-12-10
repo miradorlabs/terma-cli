@@ -96,6 +96,25 @@ func TestLoad_TrimsTrailingSlashFromURLs(t *testing.T) {
 	}
 }
 
+func TestLoad_CarriesTheHistoryRateLimits(t *testing.T) {
+	t.Parallel()
+	dir := seedConfig(t, &File{HistoryMaxRate: " 4Mbps ", HistoryBackgroundMaxRate: "512Kbps"})
+	cfg, err := Load(dir, dir, Overrides{})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.HistoryMaxRate != "4Mbps" || cfg.HistoryBackgroundMaxRate != "512Kbps" {
+		t.Fatalf("history rates = %q / %q, want 4Mbps / 512Kbps", cfg.HistoryMaxRate, cfg.HistoryBackgroundMaxRate)
+	}
+	file, err := LoadFile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.HistoryBackgroundMaxRate != "512Kbps" {
+		t.Fatalf("saved background rate = %q", file.HistoryBackgroundMaxRate)
+	}
+}
+
 func TestUpdateProfile_CreatesTheProfileAndPersists(t *testing.T) {
 	t.Parallel()
 	dir := seedConfig(t, nil)

@@ -1,19 +1,15 @@
 package history
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"strings"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
-	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
@@ -118,79 +114,47 @@ func (r SendRequest) signalPath() string {
 }
 
 type Transport struct {
-	Version        string
-	HTTP           *http.Client
-	SignIn         sendas.SignIn
-	BytesPerSec    int64
-	MaxRetries     int
-	InitialBackoff time.Duration
-	MaxBackoff     time.Duration
-	MaxRetryAfter  time.Duration
-	Now            func() time.Time
-	Sleep          func(context.Context, time.Duration) error
-	Rand           func() float64
-	Keepalive      *Keepalive
-	Compress       bool
-	fallbackLegacy atomic.Bool
+	Version          string
+	HTTP             *http.Client
+	SignIn           sendas.SignIn
+	BytesPerSec      int64
+	WireBytesPerSec  int64
+	MaxRetries       int
+	InitialBackoff   time.Duration
+	MaxBackoff       time.Duration
+	MaxRetryAfter    time.Duration
+	OfflineWait      time.Duration
+	InfiniteOffline  bool
+	InfiniteThrottle bool
+	OnPauseState     func(state, lastErr string)
+	Now              func() time.Time
+	Sleep            func(context.Context, time.Duration) error
+	Rand             func() float64
+	Keepalive        *Keepalive
+	Compress         bool
+	mono             func() time.Duration
+	fallbackLegacy   sync.Map
+	wire             wireLimiter
+	wakeOnce         sync.Once
+	wake             *wakeNotifier
 }
 
-func NewHTTPClient() *http.Client {
-	var tr http.RoundTripper
-	if base, ok := http.DefaultTransport.(*http.Transport); ok {
-		tr = base.Clone()
-	}
-	return &http.Client{
-		Timeout:   defaultRequestTimeout,
-		Transport: tr,
-		CheckRedirect: func(req *http.Request, _ []*http.Request) error {
-			return fmt.Errorf("refusing redirect to %s: OTLP ingest does not redirect", req.URL.Redacted())
-		},
-	}
-}
-
-func (t *Transport) now() time.Time {
-	if t.Now != nil {
-		return t.Now()
-	}
-	return time.Now()
-}
-
-func (t *Transport) sleep(ctx context.Context, d time.Duration) error {
-	if d <= 0 {
-		return nil
-	}
-	if t.Sleep != nil {
-		return t.Sleep(ctx, d)
-	}
-	return sleepContext(ctx, d)
-}
-
-func sleepContext(ctx context.Context, d time.Duration) error {
-	if d <= 0 {
-		return nil
-	}
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
-}
-
-func (t *Transport) rate() int64 {
-	if t.BytesPerSec > 0 {
-		return t.BytesPerSec
-	}
-	return TargetBytesPerSec
-}
-
-func (t *Transport) paceDuration(n int) time.Duration {
-	if n <= 0 {
-		return 0
-	}
-	return time.Duration(int64(n) * int64(time.Second) / t.rate())
+type sendAttempt struct {
+	p                 *RoutePacer
+	t                 *Transport
+	req               SendRequest
+	client            *http.Client
+	body              []byte
+	gzipped           bool
+	maxRetries        int
+	backoff           time.Duration
+	maxBackoff        time.Duration
+	maxRetryAfter     time.Duration
+	throttle          *throttleTracker
+	netRetries        int
+	consecutive401    bool
+	hadNonStrikeRetry bool
+	offline           offlineState
 }
 
 func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
@@ -200,245 +164,165 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		client = NewHTTPClient()
 		defer client.CloseIdleConnections()
 	}
-	maxRetries := cmp.Or(max(t.MaxRetries, 0), defaultMaxRetries)
-	backoff := cmp.Or(max(t.InitialBackoff, 0), defaultInitialBackoff)
-	maxBackoff := cmp.Or(max(t.MaxBackoff, 0), defaultMaxBackoff)
-	maxRetryAfter := cmp.Or(max(t.MaxRetryAfter, 0), defaultMaxRetryAfter)
-	throttle := newThrottleTracker(t.Rand)
-	netRetries, consecutive401, hadNonStrikeRetry := 0, false, false
-	body, gzipped := req.Body, false
+	s := &sendAttempt{
+		p:             p,
+		t:             t,
+		req:           req,
+		client:        client,
+		body:          req.Body,
+		maxRetries:    cmp.Or(max(t.MaxRetries, 0), defaultMaxRetries),
+		backoff:       cmp.Or(max(t.InitialBackoff, 0), defaultInitialBackoff),
+		maxBackoff:    cmp.Or(max(t.MaxBackoff, 0), defaultMaxBackoff),
+		maxRetryAfter: cmp.Or(max(t.MaxRetryAfter, 0), defaultMaxRetryAfter),
+		throttle:      newThrottleTrackerFor(t.Rand, t.InfiniteThrottle),
+	}
 	if t.Compress {
-		body, gzipped = gzipBody(req.Body)
+		s.body, s.gzipped = gzipBody(req.Body)
 	}
-	retryNetwork := func(final error, wait time.Duration, status int) error {
-		if netRetries >= maxRetries {
-			return final
-		}
-		netRetries++
-		if err := t.Keepalive.sleep(ctx, max(backoff, wait), RetryPhaseUpload, status, t.sleep); err != nil {
-			return err
-		}
-		backoff = min(backoff*2, maxBackoff)
-		return nil
-	}
-
 	for {
-		if err := ctx.Err(); err != nil {
+		done, err := s.attempt(ctx)
+		if done || err != nil {
 			return err
 		}
-		until, gateEpoch := p.gate.snapshot()
-		if wait := until.Sub(t.now()); wait > 0 {
-			if err := t.sleep(ctx, wait); err != nil {
-				return err
-			}
-			continue
-		}
-		if req.BeforeAttempt != nil {
-			if err := req.BeforeAttempt(ctx); err != nil {
-				return err
-			}
-		}
-
-		var bearer string
-		var nameProject bool
-		var err error
-		t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { bearer, nameProject, err = t.credential(ctx, req) })
-		if err != nil {
-			return err
-		}
-		wait, reserved := p.reserve(len(req.Body))
-		if reserved.gated || reserved.epoch != gateEpoch {
-			p.release(reserved)
-			continue
-		}
-		if wait > 0 {
-			if err := t.sleep(ctx, wait); err != nil {
-				p.release(reserved)
-				return err
-			}
-		}
-		if until, epoch := p.gate.snapshot(); until.After(t.now()) || epoch != gateEpoch {
-			p.release(reserved)
-			continue
-		}
-
-		path := req.signalPath()
-		if t.fallbackLegacy.Load() {
-			path = legacyPath(path)
-		}
-		var status int
-		var respBody []byte
-		var retryAfterVal string
-		var doErr error
-		t.Keepalive.runInFlight(ctx, RetryPhaseUpload, func() {
-			status, respBody, retryAfterVal, doErr = t.postOnce(ctx, client, req, body, gzipped, path, bearer, nameProject)
-		})
-
-		if doErr != nil {
-			if errors.Is(ctx.Err(), context.Canceled) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return ctx.Err()
-			}
-			hadNonStrikeRetry = true
-			if err := retryNetwork(&TransientError{Err: fmt.Errorf("post %s: %w", path, doErr)}, 0, 0); err != nil {
-				return err
-			}
-			continue
-		}
-		if status != http.StatusUnauthorized {
-			consecutive401 = false
-		}
-
-		reason := sendas.Reason(respBody)
-		switch classifyHTTPResponse(status, reason, path != legacyPath(path), nameProject && t.SignIn != nil, consecutive401) {
-		case actionInspectSuccess:
-			done, final := inspectSuccess(status, respBody)
-			if done {
-				return final
-			}
-			hadNonStrikeRetry = true
-			if err := retryNetwork(&TransientError{Err: final}, 0, status); err != nil {
-				return err
-			}
-		case actionFallbackLegacy:
-			t.fallbackLegacy.Store(true)
-			p.release(reserved)
-		case actionRefreshAuth:
-			consecutive401 = true
-			t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { t.SignIn.Refused(ctx, bearer) })
-		case actionRetryThrottle:
-			hadNonStrikeRetry = true
-			wait, ok := throttle.next(parseRetryAfter(retryAfterVal, t.now(), retryAfterCeiling))
-			if !ok {
-				p.gate.bump()
-				return &TransientError{Err: fmt.Errorf("ingest returned HTTP %d and asked to wait %s, past the %s wait budget", status, wait.Round(time.Second), throttleWaitBudget)}
-			}
-			resumeAt := t.now().Add(wait)
-			p.gate.hold(resumeAt)
-			if err := t.Keepalive.sleep(ctx, wait, RetryPhaseUpload, status, t.sleep); err != nil {
-				return err
-			}
-			p.gate.passed(resumeAt)
-		case actionRetryNetwork:
-			hadNonStrikeRetry = hadNonStrikeRetry || status == http.StatusNetworkAuthenticationRequired
-			final := &TransientError{Err: fmt.Errorf("ingest returned HTTP %d after %d attempts", status, netRetries+1), strike: !hadNonStrikeRetry}
-			if err := retryNetwork(final, parseRetryAfter(retryAfterVal, t.now(), maxRetryAfter), status); err != nil {
-				return err
-			}
-		default:
-			return t.responseError(ctx, req, status, respBody, reason, bearer, nameProject)
-		}
 	}
 }
 
-func inspectSuccess(status int, respBody []byte) (bool, error) {
-	if len(respBody) > maxResponseBytes {
-		return false, fmt.Errorf("ingest HTTP %d response exceeded %d bytes", status, maxResponseBytes)
-	}
-	rejected, errMsg, parseErr := relay.ParsePartialSuccess(respBody)
-	if parseErr != nil {
-		return false, fmt.Errorf("invalid OTLP response on HTTP %d: %w", status, parseErr)
-	}
-	if rejected > 0 {
-		reason := fmt.Sprintf("gateway rejected %d record(s)", rejected)
-		if errMsg != "" {
-			reason += ": " + errMsg
-		}
-		return true, &PermanentError{Status: status, Rejected: rejected, Reason: reason}
-	}
-	return true, nil
+func (s *sendAttempt) gateClear(epoch uint64) bool {
+	until, cur := s.p.gate.snapshotAt()
+	return cur == epoch && remainingUntil(until, s.t.instant()) <= 0
 }
 
-func (t *Transport) responseError(ctx context.Context, req SendRequest, status int, respBody []byte, reason, bearer string, nameProject bool) error {
-	if nameProject && reason == sendas.ReasonSignInRetired {
-		if t.SignIn != nil {
-			t.SignIn.Retired(bearer)
+func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
+	t, p, req := s.t, s.p, s.req
+	if err := ctx.Err(); err != nil {
+		return true, err
+	}
+	until, gateEpoch := p.gate.snapshotAt()
+	if wait := remainingUntil(until, t.instant()); wait > 0 {
+		return false, t.Keepalive.sleep(ctx, wait, RetryPhaseUpload, 0, t.sleep)
+	}
+	if req.BeforeAttempt != nil {
+		if err := req.BeforeAttempt(ctx); err != nil {
+			return true, err
 		}
-		if req.FailOnSignInLost && req.CheckSignInLost != nil {
-			if confirmed := req.CheckSignInLost(ctx, req.Account); confirmed != nil {
-				return confirmed
-			}
-			return &RouteError{Status: status, Reason: formatHTTPFailure(status, respBody)}
-		}
-		return &SignInRetiredError{Detail: fmt.Sprintf("HTTP %d %s: sign-in retired", status, reason)}
 	}
-	if status == http.StatusForbidden && nameProject && reason == reasonOrgNotAccessible {
-		return &OrgAccessLostError{Detail: fmt.Sprintf("HTTP 403 %s: organization not accessible", reason)}
-	}
-	if status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
-		return &RouteError{Status: status, Reason: formatHTTPFailure(status, respBody)}
-	}
-	return &PermanentError{Status: status, Reason: formatHTTPFailure(status, respBody)}
-}
-
-func (t *Transport) credential(ctx context.Context, req SendRequest) (bearer string, nameProject bool, err error) {
-	if req.ServerKey != "" {
-		return req.ServerKey, false, nil
-	}
-	if t.SignIn == nil || req.Account == "" {
-		if req.FailOnSignInLost {
-			return "", false, &SignInLostError{Err: fmt.Errorf("%w: no sign-in available for this account", auth.ErrNotLoggedIn)}
-		}
-		return "", false, &TransientError{Err: errors.New("no sign-in available for this account")}
-	}
-	tok, err := t.SignIn.Token(ctx, req.Account)
+	var bearer string
+	var nameProject bool
+	var err error
+	t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { bearer, nameProject, err = t.credential(ctx, req) })
 	if err != nil {
-		if req.FailOnSignInLost {
-			if fatal := signInGoneError(err); fatal != nil {
-				return "", false, fatal
-			}
+		if retry, ok := errors.AsType[*credentialRetryError](err); ok {
+			return false, s.waitOffline(ctx, &TransientError{Err: retry.Err}, 0, RetryPhaseSignIn)
 		}
-		return "", false, &TransientError{Err: fmt.Errorf("read sign-in token: %w", err)}
+		return true, err
 	}
-	if tok == "" {
-		if req.CheckSignInLost != nil {
-			if fatal := req.CheckSignInLost(ctx, req.Account); fatal != nil {
-				if req.FailOnSignInLost {
-					return "", false, fatal
-				}
-				if _, ok := errors.AsType[*AccountChangedError](fatal); ok {
-					return "", false, fatal
-				}
-			}
+	credAt := t.instant()
+	wait, reserved := p.reserve(len(req.Body), len(s.body))
+	if reserved.gated || reserved.epoch != gateEpoch {
+		p.release(reserved)
+		return false, nil
+	}
+	if wait > 0 {
+		if err := t.Keepalive.sleep(ctx, wait, RetryPhaseUpload, 0, t.sleep); err != nil {
+			p.release(reserved)
+			return true, err
 		}
-		return "", false, &TransientError{Err: errors.New("no active sign-in token for this account")}
 	}
-	return tok, true, nil
+	if !s.gateClear(gateEpoch) || credentialStale(credAt, t.instant()) {
+		p.release(reserved)
+		return false, nil
+	}
+	if req.BeforeAttempt != nil {
+		if err := req.BeforeAttempt(ctx); err != nil {
+			p.release(reserved)
+			return true, err
+		}
+	}
+	if !s.gateClear(gateEpoch) {
+		p.release(reserved)
+		return false, nil
+	}
+	return s.post(ctx, reserved, bearer, nameProject)
 }
 
-func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendRequest, body []byte, gzipped bool, path, bearer string, nameProject bool) (int, []byte, string, error) {
-	target := strings.TrimRight(req.Endpoint, "/") + path
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
-	if err != nil {
-		return 0, nil, "", err
+func (s *sendAttempt) post(ctx context.Context, reserved slot, bearer string, nameProject bool) (bool, error) {
+	t, p, req := s.t, s.p, s.req
+	path := t.pathFor(req)
+	var res postResult
+	var doErr error
+	t.Keepalive.runInFlight(ctx, RetryPhaseUpload, func() {
+		res, doErr = t.postOnce(ctx, s.client, req, s.body, s.gzipped, path, bearer, nameProject)
+	})
+	if doErr != nil {
+		if ctx.Err() != nil {
+			return true, ctx.Err()
+		}
+		s.client.CloseIdleConnections()
+		s.hadNonStrikeRetry = true
+		return false, s.waitOffline(ctx, &TransientError{Err: fmt.Errorf("post %s: %w", path, doErr)}, 0, RetryPhaseUpload)
 	}
-	httpReq.Header.Set("Content-Type", "application/x-protobuf")
-	if gzipped {
-		httpReq.Header.Set("Content-Encoding", "gzip")
+	status := res.status
+	if res.captivePortal() {
+		s.client.CloseIdleConnections()
+		s.hadNonStrikeRetry = true
+		return false, s.waitOffline(ctx, &TransientError{Err: fmt.Errorf("post %s: HTTP %d from a captive portal or network sign-in page", path, status)}, status, RetryPhaseUpload)
 	}
-	httpReq.Header.Set("Authorization", "Bearer "+bearer)
-	httpReq.Header.Set("User-Agent", "terma-history/"+t.Version)
-	if nameProject && req.ProjectID != "" {
-		httpReq.Header.Set(sendas.ProjectHeader, req.ProjectID)
+	s.recovered()
+	if status != http.StatusUnauthorized {
+		s.consecutive401 = false
 	}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return 0, nil, "", err
+	reason := sendas.Reason(res.body)
+	switch classifyHTTPResponse(status, reason, path != legacyPath(path), nameProject && t.SignIn != nil, s.consecutive401) {
+	case actionInspectSuccess:
+		final := inspectSuccess(status, res.body)
+		if _, ok := errors.AsType[*PermanentError](final); ok || final == nil {
+			return true, final
+		}
+		return true, &TransientError{Err: final}
+	case actionFallbackLegacy:
+		t.fallbackLegacy.Store(fallbackKey(req), true)
+		p.release(reserved)
+	case actionRefreshAuth:
+		s.consecutive401 = true
+		t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { t.SignIn.Refused(ctx, bearer) })
+	case actionRetryThrottle:
+		return false, s.waitThrottle(ctx, status, res.retryAfter)
+	case actionRetryNetwork:
+		final := &TransientError{Err: fmt.Errorf("ingest returned HTTP %d after %d attempts", status, s.netRetries+1), strike: !s.hadNonStrikeRetry}
+		return false, s.retryNetwork(ctx, final, parseRetryAfter(res.retryAfter, t.now(), s.maxRetryAfter), status)
+	default:
+		return true, t.responseError(ctx, req, status, res.body, reason, bearer, nameProject)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
-	if readErr != nil {
-		return 0, nil, "", fmt.Errorf("read response body: %w", readErr)
-	}
-	return resp.StatusCode, body, resp.Header.Get("Retry-After"), nil
+	return false, nil
 }
 
-func formatHTTPFailure(status int, body []byte) string {
-	detail := strings.TrimSpace(string(body))
-	if len(detail) > 200 {
-		detail = detail[:200] + "..."
+func (s *sendAttempt) waitThrottle(ctx context.Context, status int, retryAfter string) error {
+	t := s.t
+	s.hadNonStrikeRetry = true
+	wait, ok := s.throttle.next(parseRetryAfter(retryAfter, t.now(), retryAfterCeiling))
+	if !ok {
+		s.p.gate.bump()
+		return &TransientError{Err: fmt.Errorf("ingest returned HTTP %d and asked to wait %s, past the %s wait budget", status, wait.Round(time.Second), throttleWaitBudget)}
 	}
-	if detail == "" {
-		return fmt.Sprintf("HTTP %d %s", status, http.StatusText(status))
+	resumeAt := t.instant().add(wait)
+	s.p.gate.holdAt(resumeAt)
+	t.pauseState(PauseStateThrottled, fmt.Sprintf("ingest returned HTTP %d", status))
+	err := t.Keepalive.sleep(ctx, wait, RetryPhaseUpload, status, t.sleep)
+	s.p.gate.passedAt(resumeAt)
+	if err == nil {
+		t.pauseState(PauseStateRunning, "")
 	}
-	return fmt.Sprintf("HTTP %d: %s", status, detail)
+	return err
+}
+
+func (s *sendAttempt) retryNetwork(ctx context.Context, final error, wait time.Duration, status int) error {
+	if s.netRetries >= s.maxRetries {
+		return final
+	}
+	s.netRetries++
+	if err := s.t.Keepalive.sleep(ctx, max(s.backoff, wait), RetryPhaseUpload, status, s.t.sleep); err != nil {
+		return err
+	}
+	s.backoff = min(s.backoff*2, s.maxBackoff)
+	return nil
 }
