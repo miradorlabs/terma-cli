@@ -27,10 +27,10 @@ func newNotifyRig(t *testing.T, notify bool) notifyRig {
 	t.Helper()
 	now := time.Now().UTC()
 	root, stateDir, sp := hookruntest.Project(t)
-	st := hookruntest.NotifyingState(t, stateDir, root, notify, now)
+	st := hookruntest.NotifyingState(t, stateDir, root, now)
 	out := &bytes.Buffer{}
 	env := hookrun.Env{
-		StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st),
+		StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st), Getenv: hookruntest.Getenv(notify),
 		Now: now, Stdout: out, Spool: sp, Policy: hookruntest.Admitting(root), Version: "test",
 	}
 	return notifyRig{env: env, root: root, out: out, sp: sp}
@@ -103,7 +103,7 @@ func TestGrokPostToolUsePrintsNothingWithoutADelivery(t *testing.T) {
 		seed   bool
 	}{
 		{"empty inbox", true, false},
-		{"flag off", false, true},
+		{"muted by TERMA_NOTIFICATIONS", false, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newNotifyRig(t, c.notify)

@@ -35,13 +35,13 @@ type notifyRig struct {
 	answer   func(notifications.Request) (notifications.Response, error)
 }
 
-func newNotifyRig(t *testing.T, notify bool) *notifyRig {
+func newNotifyRig(t *testing.T) *notifyRig {
 	t.Helper()
 	rig := &notifyRig{t: t, stateDir: t.TempDir(), now: time.Now().UTC().Truncate(time.Second)}
 	if _, err := routing.Create(rig.stateDir, "default", notifyAcct, func(s *routing.State) error {
 		_, err := s.Select(routing.Project{OrganizationID: "org-a", AuthURL: notifyAuth, ProjectID: "project-a",
 			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{notifyRepo}, Revision: 1, FetchedAt: rig.now,
-				ProjectID: "project-a", OrganizationID: "org-a", AuthURL: notifyAuth, HarnessNotifications: notify}})
+				ProjectID: "project-a", OrganizationID: "org-a", AuthURL: notifyAuth}})
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func refuse(refusal notifications.Refusal, after time.Duration) func(notificatio
 }
 
 func TestNotifierRoundTripsTheCursor(t *testing.T) {
-	rig := newNotifyRig(t, true)
+	rig := newNotifyRig(t)
 	s := rig.session("sess-1", notifyAcct)
 	since := rig.now
 	rig.answer = func(notifications.Request) (notifications.Response, error) {
@@ -122,13 +122,8 @@ func TestNotifierRoundTripsTheCursor(t *testing.T) {
 	}
 }
 
-func TestNotifierPollsOnlyFlaggedLiveRecentSessionsOfItsAccount(t *testing.T) {
-	off := newNotifyRig(t, false)
-	off.session("sess-1", notifyAcct)
-	if n := off.pass(time.Second); n != 0 {
-		t.Errorf("polled with the project flag off: %d", n)
-	}
-	rig := newNotifyRig(t, true)
+func TestNotifierPollsOnlyLiveRecentSessionsOfItsAccount(t *testing.T) {
+	rig := newNotifyRig(t)
 	rig.session("other", notifyOther)
 	if n := rig.pass(time.Second); n != 0 {
 		t.Errorf("polled a session of another account: %d", n)
@@ -144,7 +139,7 @@ func TestNotifierPollsOnlyFlaggedLiveRecentSessionsOfItsAccount(t *testing.T) {
 }
 
 func TestNotifierBacksOffAnOlderPlatform(t *testing.T) {
-	rig := newNotifyRig(t, true)
+	rig := newNotifyRig(t)
 	rig.session("sess-1", notifyAcct)
 	rig.answer = refuse(notifications.Unsupported, 0)
 	if n := rig.pass(time.Second); n != 1 {
@@ -163,7 +158,7 @@ func TestNotifierBacksOffAnOlderPlatform(t *testing.T) {
 }
 
 func TestNotifierHonoursRetryAfter(t *testing.T) {
-	rig := newNotifyRig(t, true)
+	rig := newNotifyRig(t)
 	rig.session("sess-1", notifyAcct)
 	rig.answer = refuse(notifications.Throttled, 3*time.Minute)
 	rig.pass(time.Second)
@@ -176,7 +171,7 @@ func TestNotifierHonoursRetryAfter(t *testing.T) {
 }
 
 func TestNotifierStopsASignedOutProfileUntilRoutingChanges(t *testing.T) {
-	rig := newNotifyRig(t, true)
+	rig := newNotifyRig(t)
 	rig.session("sess-1", notifyAcct)
 	rig.answer = refuse(notifications.SignedOut, 0)
 	rig.pass(time.Second)
@@ -208,7 +203,7 @@ func TestNotifierStopsASignedOutProfileUntilRoutingChanges(t *testing.T) {
 
 func TestNotifierFetchesAtMostFourAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		rig := newNotifyRig(t, true)
+		rig := newNotifyRig(t)
 		for i := range 9 {
 			rig.session(fmt.Sprintf("sess-%d", i), notifyAcct)
 		}

@@ -27,7 +27,7 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 	t.Setenv("TERMA_E2E", "1")
 	t.Setenv("TERMA_E2E_BINARY", binary)
 	t.Setenv("TERMA_ENV", "dev")
-	sb := New(t, Isolated, WithHarnessNotifications())
+	sb := New(t, Isolated)
 	const session = "e2e-notify-session"
 	prompt := func() string {
 		t.Helper()

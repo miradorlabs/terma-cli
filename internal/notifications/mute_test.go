@@ -1,0 +1,134 @@
+package notifications
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestParseCommandMatchesOnlyTheWholePrompt(t *testing.T) {
+	for prompt, want := range map[string]Command{
+		"terma off":            {Verb: "off"},
+		"  Terma ON \n":        {Verb: "on"},
+		"terma status":         {Verb: "status"},
+		"terma snooze":         {Verb: "snooze", Snooze: "today"},
+		"TERMA  SNOOZE 1h":     {Verb: "snooze", Snooze: "1h"},
+		"terma snooze today":   {Verb: "snooze", Snooze: "today"},
+		"terma snooze 1w":      {Verb: "snooze", Snooze: "1w"},
+		"terma off please":     {},
+		"please terma off":     {},
+		"terma snooze 2h":      {},
+		"terma snooze 1h now":  {},
+		"/terma off":           {},
+		"terma":                {},
+		"turn terma off":       {},
+		"terma off\nand go on": {},
+	} {
+		got, ok := ParseCommand(prompt)
+		if ok != (want.Verb != "") || got != want {
+			t.Errorf("ParseCommand(%q) = %+v, %v; want %+v", prompt, got, ok, want)
+		}
+	}
+}
+
+func TestMuteCommandsSayHowToUndoThem(t *testing.T) {
+	dir := t.TempDir()
+	run := func(c Command, now time.Time) string {
+		t.Helper()
+		msg, err := c.Run(dir, now, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return msg
+	}
+	if got := run(Command{Verb: "status"}, at); !strings.HasPrefix(got, "Terma notifications are on.") || !strings.Contains(got, MuteHint) {
+		t.Errorf("status = %q", got)
+	}
+	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != "Terma notifications muted until Wed Dec 9 00:00. Type `terma on` to resume sooner." {
+		t.Errorf("snooze = %q", got)
+	}
+	if m := ReadMute(dir); !m.Active(at.Add(11*time.Hour)) || m.Active(at.Add(12*time.Hour)) {
+		t.Errorf("a snooze until tomorrow = %+v", m)
+	}
+	if got := run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(time.Minute)); !strings.Contains(got, "until Tue Dec 8 13:01") || !ReadMute(dir).SetAt.Equal(at) {
+		t.Errorf("a second snooze = %q, %+v; want it to keep the first start", got, ReadMute(dir))
+	}
+	if got := run(Command{Verb: "off"}, at.Add(2*time.Minute)); got != "Terma notifications are off. If you ever want them back, type `terma on`." {
+		t.Errorf("off = %q", got)
+	}
+	if m := ReadMute(dir); !m.Active(at.AddDate(1, 0, 0)) || !m.SetAt.Equal(at) {
+		t.Errorf("off = %+v", m)
+	}
+	if got := run(Command{Verb: "status"}, at.Add(time.Hour)); !strings.Contains(got, "are off") {
+		t.Errorf("status while off = %q", got)
+	}
+	if got := run(Command{Verb: "on"}, at.Add(time.Hour)); got != "Terma notifications are on." {
+		t.Errorf("on = %q", got)
+	}
+	if m := ReadMute(dir); m.Active(at.Add(time.Hour)) || !m.covers(at.Add(30*time.Minute)) || m.covers(at.Add(time.Hour)) {
+		t.Errorf("after on = %+v; want the window kept and the mute over", m)
+	}
+	if got, _ := (Command{Verb: "status"}).Run(dir, at, true); !strings.Contains(got, MuteEnv+"=off is set") {
+		t.Errorf("status with the env override = %q", got)
+	}
+	if got, _ := (Command{Verb: "on"}).Run(dir, at, true); !strings.Contains(got, "stay off until it is removed") {
+		t.Errorf("on with the env override = %q", got)
+	}
+}
+
+func TestEnvMuted(t *testing.T) {
+	for v, want := range map[string]bool{"off": true, " OFF ": true, "": false, "on": false, "0": false} {
+		if got := EnvMuted(func(string) string { return v }); got != want {
+			t.Errorf("EnvMuted(%q) = %v", v, got)
+		}
+	}
+	if EnvMuted(nil) {
+		t.Error("a nil getenv muted")
+	}
+}
+
+func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
+	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	if _, ok := Take(dir, s, acct, at); ok {
+		t.Fatal("a fresh session showed notifications")
+	}
+	if _, err := (Command{Verb: "off"}).Run(dir, at, false); err != nil {
+		t.Fatal(err)
+	}
+	deliver := func(n Notification) {
+		t.Helper()
+		if err := Deliver(dir, s, acct, []Notification{n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deliver(score("while-prompting", 60, nil, -time.Minute))
+	if d, ok := Take(dir, s, acct, at.Add(2*time.Minute)); ok {
+		t.Fatalf("showed while muted: %+v", d)
+	}
+	deliver(cards("while-idle", -10*time.Minute, Insight{Title: "Idle", Recommendation: "r"}))
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), false); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); ok {
+		t.Fatalf("showed a card from the mute window after unmuting: %+v", d)
+	}
+	deliver(score("after", 80, nil, -2*time.Hour))
+	d, ok := Take(dir, s, acct, at.Add(2*time.Hour))
+	if !ok || !strings.Contains(d.Context, "Session score 80") || strings.Contains(d.Context, "Idle") || strings.Contains(d.Context, "score 60") {
+		t.Errorf("after unmuting = %+v, %v; want only the new run", d, ok)
+	}
+}
+
+func TestDropMarksPendingShownWithoutShowingIt(t *testing.T) {
+	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	if _, ok := Take(dir, s, acct, at); ok {
+		t.Fatal("a fresh session showed notifications")
+	}
+	if err := Deliver(dir, s, acct, []Notification{score("r", 60, nil, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	Drop(dir, s, acct, at)
+	if d, ok := Take(dir, s, acct, at); ok {
+		t.Errorf("a dropped run came back: %+v", d)
+	}
+}

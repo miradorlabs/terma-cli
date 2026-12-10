@@ -112,7 +112,7 @@ func (sb *Sandbox) startAccountServer(front func(http.ResponseWriter, *http.Requ
 				return
 			}
 			repos, _ := json.Marshal(append([]string{}, sb.Repositories...))
-			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"harness_notifications":%t,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, sb.Notifications, a.withholdPrompts.Load(), a.withholdTools.Load())
+			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, a.withholdPrompts.Load(), a.withholdTools.Load())
 		default:
 			http.NotFound(w, r)
 		}

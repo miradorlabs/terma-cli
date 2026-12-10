@@ -15,7 +15,7 @@ import (
 func TestSweepKeepsTheShownListOfAnActiveSession(t *testing.T) {
 	start := time.Now().UTC().Add(-49 * time.Hour)
 	root, stateDir := hookruntest.InitRepo(t), t.TempDir()
-	st := hookruntest.NotifyingState(t, stateDir, root, true, start)
+	st := hookruntest.NotifyingState(t, stateDir, root, start)
 	env := Env{StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: NewRouting("default", &st), Now: start}
 	if _, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); ok {
 		t.Fatal("a fresh session showed notifications")

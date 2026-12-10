@@ -109,6 +109,7 @@ Every command is safe to run again.`,
 		app.newStatusCommand(),
 		app.newAgentsCommand(),
 		app.newToolsCommand(),
+		app.newNotificationsCommand(),
 	)
 	return root
 }

@@ -28,6 +28,14 @@ func antigravityNotifications(ctx context.Context, env hookrun.Env, conversation
 	return notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskInText), d)
 }
 
+func antigravityCommand(env hookrun.Env, prompt string) string {
+	msg, ok := env.NotificationCommand(prompt)
+	if !ok {
+		return ""
+	}
+	return notifications.CommandNote(msg)
+}
+
 func antigravityRespond(env hookrun.Env, model string) {
 	if model == "" || env.Stdout == nil {
 		antigravityAck(env)

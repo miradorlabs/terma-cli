@@ -23,9 +23,9 @@ func ompPromptEnv(t *testing.T, notify bool) (hookrun.Env, string, *bytes.Buffer
 	t.Helper()
 	now := time.Now().UTC()
 	root, stateDir := hookruntest.InitRepo(t), t.TempDir()
-	st := hookruntest.NotifyingState(t, stateDir, root, notify, now)
+	st := hookruntest.NotifyingState(t, stateDir, root, now)
 	out := &bytes.Buffer{}
-	return hookrun.Env{StateDir: stateDir, Cwd: t.TempDir(), Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st), Now: now, Stdout: out}, root, out
+	return hookrun.Env{StateDir: stateDir, Cwd: t.TempDir(), Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st), Getenv: hookruntest.Getenv(notify), Now: now, Stdout: out}, root, out
 }
 
 func sendOmpPrompt(t *testing.T, env hookrun.Env, root string) {
@@ -65,7 +65,7 @@ func TestOmpPromptPrintsNothingWithoutNotifications(t *testing.T) {
 	}{
 		{"empty inbox", true, ""},
 		{"another account's inbox", true, "2222222222222222"},
-		{"flag off", false, hookruntest.NotifyAccount},
+		{"muted by TERMA_NOTIFICATIONS", false, hookruntest.NotifyAccount},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			env, root, out := ompPromptEnv(t, c.notify)

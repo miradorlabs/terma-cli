@@ -115,7 +115,7 @@ func (n *Notifier) plan(sub notifications.Sub, active *config.Config, now time.T
 		return notifyJob{}, false
 	}
 	t, ok := cp.st.Project(routed.Queued.Enrollment)
-	if !ok || t.AuthURL != cp.cfg.AuthURL || !t.Policy.Notifies(now) {
+	if !ok || t.AuthURL != cp.cfg.AuthURL || !t.Policy.Validated() || t.Policy.Expired(now) {
 		return notifyJob{}, false
 	}
 	n.mu.Lock()
