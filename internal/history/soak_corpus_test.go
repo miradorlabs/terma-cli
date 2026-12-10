@@ -202,8 +202,9 @@ func soakOneRecordCorpus(t *testing.T, home string, size int) soakCorpus {
 	t.Helper()
 	e := newSoakEnv(t, home)
 	r := rand.New(rand.NewPCG(9, 10))
-	soakClaudeSingleRecord(e, "slowrec", e.repoA, size, r)
-	return soakCorpus{home: home, repoA: e.repoA, repoB: e.repoB, sessions: 1, bytes: int64(size)}
+	soakClaudeSingleRecord(e, "slowrec1", e.repoA, size, r)
+	soakClaudeSingleRecord(e, "slowrec2", e.repoA, size, r)
+	return soakCorpus{home: home, repoA: e.repoA, repoB: e.repoB, sessions: 2, bytes: 2 * int64(size)}
 }
 
 func soakHoldingsCorpus(t *testing.T, home string, n int) soakCorpus {

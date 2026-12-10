@@ -178,6 +178,8 @@ type soakTraffic struct {
 	First      time.Time
 	Last       time.Time
 	MaxBodyDur time.Duration
+	LastStart  time.Time
+	BeforeLast int64
 	ByProject  map[string]int64
 	Posts      int
 	Post404    int
@@ -206,6 +208,14 @@ func (s *soakServer) traffic(after time.Time) soakTraffic {
 			t.Last = r.end
 		}
 		t.MaxBodyDur = max(t.MaxBodyDur, r.end.Sub(r.start))
+		if r.start.After(t.LastStart) {
+			t.LastStart = r.start
+		}
+	}
+	for _, r := range s.reqs {
+		if !r.start.Before(after) && r.start.Before(t.LastStart) {
+			t.BeforeLast += int64(r.wire)
+		}
 	}
 	return t
 }

@@ -214,13 +214,13 @@ func (h *soakHarness) rate() {
 	began = time.Now()
 	s := h.run(soakCfg{Name: "c_rate_256kbps", Home: slowHome, StateDir: filepath.Join(h.root, "slow-state"), Sources: []string{"claude"}, WireBps: 32_000})
 	st := h.srv.traffic(began)
-	rate := float64(st.WireBytes) / st.Last.Sub(began).Seconds()
-	h.t.Logf("256 Kbps run: %d requests, %d wire bytes, longest body %v, overall %.0f B/s", st.Requests, st.WireBytes, st.MaxBodyDur, rate)
+	rate := float64(st.BeforeLast) / st.LastStart.Sub(st.First).Seconds()
+	h.t.Logf("256 Kbps run: %d requests, %d wire bytes, longest body %v, sustained %.0f B/s (bytes before the last request ÷ time until it started)", st.Requests, st.WireBytes, st.MaxBodyDur, rate)
 	h.report["c_rate_256kbps_max_body_ms"] = st.MaxBodyDur.Milliseconds()
 	h.report["c_rate_256kbps_bps"] = rate
-	h.check(s.exitCode == 0 && s.m.SentSessions == 1, "256 Kbps run sent the session (sent %d, err %q)", s.m.SentSessions, s.m.Err)
+	h.check(s.exitCode == 0 && s.m.SentSessions == 2, "256 Kbps run sent both sessions (sent %d, err %q)", s.m.SentSessions, s.m.Err)
 	h.check(st.MaxBodyDur <= 21*time.Second, "each body finished within the 20s floor (longest %v)", st.MaxBodyDur)
-	h.check(rate <= 32_000*1.15, "sustained 256 Kbps average %.0f B/s stays at or under the cap (+15%% slack for burst)", rate)
+	h.check(rate <= 32_000*1.10, "an oversized body's full wire debt held back the next request: sustained %.0f B/s ≤ 256 Kbps +10%%", rate)
 }
 
 func (h *soakHarness) kill() {
