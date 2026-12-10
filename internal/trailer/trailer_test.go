@@ -141,3 +141,43 @@ func TestAgentSplitsVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestStampIsIdempotentForUntidyInput(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		in   Trailer
+		want Trailer
+	}{
+		{"multiline tool after the version", Trailer{SessionID: "s1", Tool: "agent/1\nfoo"}, Trailer{SessionID: "s1", Tool: "agent/1foo"}},
+		{"multiline tool before the version", Trailer{SessionID: "s1", Tool: "agent\nfoo/1"}, Trailer{SessionID: "s1", Tool: "agentfoo/1"}},
+		{"untrimmed session id", Trailer{SessionID: " sess-1 ", Tool: "codex/1"}, Trailer{SessionID: "sess-1", Tool: "codex/1"}},
+		{"tab padded session id", Trailer{SessionID: "\tsess-1\t", Tool: "codex/1"}, Trailer{SessionID: "sess-1", Tool: "codex/1"}},
+		{"untrimmed tool", Trailer{SessionID: "s1", Tool: " tool/1 "}, Trailer{SessionID: "s1", Tool: "tool/1"}},
+		{"whitespace-only tool", Trailer{SessionID: "s1", Tool: " \t "}, Trailer{SessionID: "s1"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out1, changed1 := Stamp("Subject\n", []Trailer{tc.in}, "#")
+			if !changed1 {
+				t.Fatalf("not stamped: %q", out1)
+			}
+			if got := Parse(out1, "#"); len(got) != 1 || got[0] != tc.want {
+				t.Fatalf("parse = %+v, want %+v in %q", got, tc.want, out1)
+			}
+			if out2, changed2 := Stamp(out1, []Trailer{tc.in}, "#"); changed2 || out2 != out1 {
+				t.Fatalf("second stamp changed the message:\nout1=%q\nout2=%q", out1, out2)
+			}
+		})
+	}
+}
+
+func TestStampSkipsWhitespaceOnlySessionID(t *testing.T) {
+	t.Parallel()
+	for _, id := range []string{" ", "   ", "\t", " \t "} {
+		out, changed := Stamp("Subject\n", []Trailer{{SessionID: id, Tool: "codex/1"}}, "#")
+		if changed || out != "Subject\n" {
+			t.Fatalf("whitespace-only id %q was stamped: %q", id, out)
+		}
+	}
+}
