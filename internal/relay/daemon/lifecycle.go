@@ -53,27 +53,41 @@ const lockSettle = 25 * time.Millisecond
 var settle = func() { time.Sleep(lockSettle) }
 
 func relayPID(dir string) int {
-	pid := recordedPID(dir)
-	if pid <= 1 || !Running(dir) {
-		return 0
-	}
-	settle()
-	if !Running(dir) || recordedPID(dir) != pid {
-		return 0
-	}
-	return pid
-}
-
-func recordedPID(dir string) int {
-	data, err := os.ReadFile(filepath.Join(dir, RunFile))
-	if err != nil {
-		return 0
-	}
-	var info RunInfo
-	if json.Unmarshal(data, &info) != nil {
+	info, ok := settledRelay(dir)
+	if !ok {
 		return 0
 	}
 	return info.PID
+}
+
+func settledRelay(dir string) (RunInfo, bool) {
+	info := recordedRelay(dir)
+	if info.PID <= 1 || !Running(dir) {
+		return RunInfo{}, false
+	}
+	settle()
+	if !Running(dir) {
+		return RunInfo{}, false
+	}
+	now := recordedRelay(dir)
+	if now.PID != info.PID {
+		return RunInfo{}, false
+	}
+	return now, true
+}
+
+func recordedPID(dir string) int { return recordedRelay(dir).PID }
+
+func recordedRelay(dir string) RunInfo {
+	data, err := os.ReadFile(filepath.Join(dir, RunFile))
+	if err != nil {
+		return RunInfo{}
+	}
+	var info RunInfo
+	if json.Unmarshal(data, &info) != nil {
+		return RunInfo{}
+	}
+	return info
 }
 
 func Spawn(stateDir, version string) { SpawnFrom("", stateDir, version) }
@@ -118,6 +132,7 @@ func supersede(exe, stateDir, version string) {
 	}
 	_ = config.WriteFileAtomicNoSync(filepath.Join(dir, ReplaceFile), []byte(strconv.Itoa(running.PID)+"\n"), 0o600)
 	if !service && (!ours || !serviceWaiting(dir)) {
+		askToFollow(dir)
 		follow(dir, exe)
 	}
 }
@@ -138,7 +153,8 @@ func EnsureRoutingRelay(stateDir, version string) error {
 	if awaitPreRoutingGone(dir, GateStopWait) {
 		return nil
 	}
-	if pid := relayPID(dir); pid > 1 && pid != os.Getpid() {
+	if info, ok := settledRelay(dir); ok && !info.Routing && info.PID != os.Getpid() {
+		pid := info.PID
 		if proc, err := os.FindProcess(pid); err == nil {
 			if proc.Signal(syscall.SIGTERM) != nil {
 				_ = config.WriteFileAtomicNoSync(filepath.Join(dir, StopFile), []byte(strconv.Itoa(pid)+"\n"), 0o600)

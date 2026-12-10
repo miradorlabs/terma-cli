@@ -30,6 +30,13 @@ func (Agent) DiscoverTools() agents.AgentTools {
 		MCPSources: []tooldiscovery.MCPSource{
 			{Path: filepath.Join(dir, "mcp.json"), Format: tooldiscovery.MCPFormatJSON, Key: "mcpServers"},
 		},
+		MCPInstall: &agents.MCPInstallTarget{
+			Path:     filepath.Join(dir, "mcp.json"),
+			Format:   agents.MCPInstallFormatJSON,
+			Keys:     []string{"mcpServers"},
+			URLField: "url",
+			SignIn:   "pi mcp login {name}",
+		},
 	})
 }
 

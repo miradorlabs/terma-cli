@@ -1,7 +1,8 @@
 -------------------------- MODULE RoutingStateCAS --------------------------
 (*
  * Formal model of terma-cli's multi-writer routing state CAS at sync commit
- * c4832d89fdb67a8bb1509382e79fa69b8a7fc808:
+ * c4832d89fdb67a8bb1509382e79fa69b8a7fc808, plus the Finding 2 fix (setup pins the
+ * baseline ConsentGeneration):
  *   - internal/routing/state.go             (State.check, Select, Deselect, ApplyRefresh,
  *                                            ApplyOrgAccessLost, Project.Epoch, Refusals, StateAt)
  *   - internal/routing/store.go             (Update, Create, Replace, ReplaceCorrupt, Delete,
@@ -28,7 +29,6 @@ CONSTANTS
     AllowAccountSwitch,       \* Allow concurrent sign-in switch and/or Account B Replace
     AllowTeardown,            \* Allow concurrent Delete / DeleteCorrupt
     MaxPeerOps,               \* Bound on peer consent/switch/teardown operations
-    PinBaselineConsent,       \* FALSE = real Go code (setup_commit.go:88-108); TRUE = must-pass twin
     Break                     \* "none" or a vacuity break name from breaks.tsv
 
 Accounts == {"A", "B"}
@@ -452,10 +452,9 @@ SetupTryCommit ==
                   /\ badLostConsent' = (badLostConsent \/ IsConsentClobberBySetup)
                   /\ setupPC' = "done" /\ setupResult' = "ok"
 
-       \* Branch 4: StateID changed since baseline (setup_commit.go:88-89)
-       \* Under PinBaselineConsent = TRUE (must-pass twin), also reject baseline ConsentGeneration drift!
+       \* Branch 4: StateID or ConsentGeneration changed since baseline (setup_commit.go:88-89)
        [] ~bHasExpectPrev \/ existingState.stateID # bState.stateID
-          \/ (PinBaselineConsent /\ existingState.consentGen # bState.consentGen) ->
+          \/ (Break # "noBaselineConsentPin" /\ existingState.consentGen # bState.consentGen) ->
            /\ setupPC' = "done" /\ setupResult' = "err"
            /\ UNCHANGED <<diskStatus, disk, nextStateID, nextEnrID, hwEpoch, hwRev, badAccountClobber, badLostConsent>>
 
@@ -483,10 +482,10 @@ SetupTryCommit ==
                   /\ badLostConsent' = (badLostConsent \/ IsConsentClobberBySetup)
                   /\ setupPC' = "done" /\ setupResult' = "ok"
 
-       \* Branch 6 (default): Update(ExpectConsent, upsertProject) (setup_commit.go:97-108, 131-161)
+       \* Branch 6 (default): Update(b.state.ExpectConsent(), upsertProject) (setup_commit.go:97-108, 131-161)
        [] OTHER ->
-           LET wantCGen == IF PinBaselineConsent THEN bState.consentGen ELSE existingState.consentGen
-               wantSID  == IF PinBaselineConsent THEN bState.stateID ELSE existingState.stateID
+           LET wantCGen == IF Break = "noBaselineConsentPin" THEN existingState.consentGen ELSE bState.consentGen
+               wantSID  == IF Break = "noBaselineConsentPin" THEN existingState.stateID ELSE bState.stateID
                staleCAS == disk.stateID # wantSID
                            \/ (Break # "noExpectConsent" /\ disk.consentGen # wantCGen)
            IN IF diskStatus # "ok" \/ disk.account # SetupAccount THEN

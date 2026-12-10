@@ -63,8 +63,8 @@ func TestConfigureRelayLeavesAnEquivalentHelperAlone(t *testing.T) {
 	if got := j.InstalledSettings[claudeOtelHeadersHelper]; got != relayAuthHeaderCommand(link) {
 		t.Errorf("journal records %q, want the spelling on disk", got)
 	}
-	if got := j.ClearedSettings[claudeOtelHeadersHelper]; got != "my-helper.sh" {
-		t.Errorf("journal lost the helper to restore: %q", got)
+	if got := j.PreviousSettings[claudeOtelHeadersHelper]; got == nil || *got != "my-helper.sh" {
+		t.Errorf("journal lost the helper to restore: %v", got)
 	}
 
 	if err := os.Chmod(path, 0o644); err != nil {

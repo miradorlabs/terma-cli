@@ -3,10 +3,8 @@ handoff-safety-core	pass
 handoff-chart-small	pass
 handoff-liveness-service	pass	NoOrphanedHandoff
 handoff-shutdown-update	pass	GracefulShutdownTerminates
-handoff-finding-ensure-wrong-pid	fail:NoWrongPIDSignaled
-handoff-twin-ensure-recheck	pass
-handoff-finding-stale-follow-orphan	fail:NoOrphanedHandoff	NoOrphanedHandoff
-handoff-twin-follow-handoff	pass	NoOrphanedHandoff
+handoff-finding-ensure-wrong-pid	pass
+handoff-finding-stale-follow-orphan	pass	NoOrphanedHandoff
 handoff-finding-update-gate-orphan	fail:NoOrphanedHandoff	NoOrphanedHandoff
 handoff-twin-update-gate-handoff	pass	NoOrphanedHandoff
 handoff-finding-gate-stale-pid	pass

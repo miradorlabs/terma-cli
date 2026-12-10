@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/machine"
@@ -20,9 +21,19 @@ import (
 
 const loginTimeout = 5 * time.Minute
 
+const (
+	pastedCodeExchangeTimeout = 30 * time.Second
+	pastedCodeAttempts        = 5
+)
+
 const maxCallbackBody = 8 << 10
 
 const userProtocol = "user"
+
+const (
+	responseModeFormPost = "form_post"
+	responseModeCode     = "code"
+)
 
 type TokenExchanger interface {
 	ExchangeCode(ctx context.Context, code, verifier string, port int) (*Credential, error)
@@ -33,6 +44,7 @@ type LoginOptions struct {
 	AppURL    string
 	Label     string
 	NoBrowser bool
+	CodeIn    io.Reader
 	Out       io.Writer
 	Timeout   time.Duration
 }
@@ -59,6 +71,15 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 	defer func() { _ = listener.Close() }()
 
 	port := listener.Addr().(*net.TCPAddr).Port
+
+	timeout := opts.Timeout
+	if timeout == 0 {
+		timeout = loginTimeout
+	}
+	if opts.CodeIn != nil {
+		authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseModeCode)
+		return loginWithPastedCode(ctx, exchanger, opts.CodeIn, out, authURL, pkce.Verifier, port, timeout)
+	}
 
 	type callback struct {
 		code string
@@ -102,7 +123,7 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 		_ = server.Shutdown(shutdownCtx)
 	}()
 
-	authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label)
+	authURL := buildAuthorizeURL(opts.AppURL, pkce.Challenge, state, port, opts.Label, responseModeFormPost)
 	if opts.NoBrowser {
 		fmt.Fprintf(out, "Open this URL to authorize the CLI:\n\n  %s\n\n", authURL)
 	} else {
@@ -113,10 +134,6 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 	}
 	fmt.Fprintln(out, "Waiting for authorization...")
 
-	timeout := opts.Timeout
-	if timeout == 0 {
-		timeout = loginTimeout
-	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -132,6 +149,63 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 		}
 		return nil, ctx.Err()
 	}
+}
+
+type refusedExchange interface {
+	error
+	Unauthenticated() bool
+}
+
+func loginWithPastedCode(ctx context.Context, exchanger TokenExchanger, in io.Reader, out io.Writer, authURL, verifier string, port int, timeout time.Duration) (*Credential, error) {
+	fmt.Fprintf(out, "Open this URL in a browser on any device to authorize the CLI:\n\n  %s\n\n", authURL)
+	fmt.Fprint(out, "Enter the code the page shows, then press Enter (it expires 15 minutes after you authorize): ")
+	var refusal error
+	for attempt := 1; ; attempt++ {
+		code, err := readPastedCode(ctx, in, timeout)
+		if err != nil && refusal != nil && ctx.Err() == nil {
+			return nil, fmt.Errorf("the sign-in code was not accepted: %w", refusal)
+		}
+		if err != nil {
+			return nil, err
+		}
+		cred, err := exchangePastedCode(ctx, exchanger, code, verifier, port)
+		refused, isRefusal := errors.AsType[refusedExchange](err)
+		switch {
+		case err == nil:
+			return cred, nil
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case !isRefusal || !refused.Unauthenticated():
+			return nil, err
+		case attempt == pastedCodeAttempts:
+			return nil, fmt.Errorf("the sign-in code was not accepted %d times, so it no longer works; run the command again for a new one: %w", attempt, err)
+		}
+		refusal = err
+		fmt.Fprint(out, "That code was not accepted. Check it against the page and enter it again: ")
+	}
+}
+
+func exchangePastedCode(ctx context.Context, exchanger TokenExchanger, code, verifier string, port int) (*Credential, error) {
+	ctx, cancel := context.WithTimeout(ctx, pastedCodeExchangeTimeout)
+	defer cancel()
+	return exchanger.ExchangeCode(ctx, code, verifier, port)
+}
+
+func readPastedCode(ctx context.Context, in io.Reader, timeout time.Duration) (string, error) {
+	line, err := readGrantLine(ctx, in, timeout)
+	switch {
+	case ctx.Err() != nil:
+		return "", ctx.Err()
+	case errors.Is(err, errGrantTimeout):
+		return "", fmt.Errorf("timed out after %s waiting for the sign-in code", timeout)
+	case err != nil && !errors.Is(err, io.EOF):
+		return "", fmt.Errorf("read the sign-in code: %w", err)
+	}
+	code := strings.TrimSpace(string(line))
+	if code == "" {
+		return "", errors.New("no sign-in code was entered")
+	}
+	return code, nil
 }
 
 func callbackParams(w http.ResponseWriter, r *http.Request) (state, code string, ok bool) {
@@ -168,13 +242,13 @@ func isLoopbackRequest(r *http.Request, port int) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func buildAuthorizeURL(appURL, challenge, state string, port int, label string) string {
+func buildAuthorizeURL(appURL, challenge, state string, port int, label, responseMode string) string {
 	u := appURL + "/cli/auth"
 	q := url.Values{}
 	q.Set("challenge", challenge)
 	q.Set("state", state)
 	q.Set("port", strconv.Itoa(port))
-	q.Set("response_mode", "form_post")
+	q.Set("response_mode", responseMode)
 	q.Set("protocol", userProtocol)
 	if label != "" {
 		q.Set("label", label)

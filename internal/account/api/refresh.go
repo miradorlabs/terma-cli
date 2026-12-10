@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
@@ -25,6 +26,11 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		}
 		return errSessionExpired
 	}
+	done, err := c.holdRotation(tx, current.RefreshToken)
+	if err != nil {
+		return err
+	}
+	defer done()
 	first := current.RefreshInDoubtSince
 	if !first.IsZero() && !withinBudget(first, 0) {
 		return c.endSignIn(tx, current)
@@ -42,15 +48,21 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		if !clean && !withinBudget(first, 0) {
 			return c.endSignIn(tx, current)
 		}
-		marked, err := c.markInDoubt(tx, current, first)
-		if err != nil {
-			return err
+		var markErr error
+		var marked atomic.Bool
+		onConnect := func() {
+			if markErr == nil && !marked.Load() {
+				current, markErr = c.markInDoubt(tx, current, first)
+				marked.Store(markErr == nil)
+			}
 		}
-		current = marked
+		mayBeSent := func() bool { return marked.Load() && withinBudget(first, 0) }
 		attempt, cancel := context.WithDeadline(exchange, first.Add(refreshAttemptBudget))
-		inBudget := func() bool { return withinBudget(first, 0) }
-		resp, err := c.postToken(attempt, inBudget, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
+		resp, err := c.postToken(attempt, onConnect, mayBeSent, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
 		cancel()
+		if markErr != nil {
+			return markErr
+		}
 		switch kind, wait := classifyRefresh(err); kind {
 		case refreshRotated:
 			return c.keepRotation(tx, current, c.credentialFrom(resp))
@@ -162,8 +174,11 @@ func classifyRefresh(err error) (kind int, wait time.Duration) {
 }
 
 func (c *Client) settle(tx *auth.Tx, current *auth.Credential, clean bool, err error) error {
-	if clean {
-		_, _ = c.markInDoubt(tx, current, time.Time{})
+	if !clean {
+		return err
+	}
+	if _, clearErr := c.markInDoubt(tx, current, time.Time{}); clearErr != nil {
+		return fmt.Errorf("%w; %w", err, clearErr)
 	}
 	return err
 }
@@ -184,6 +199,9 @@ func (c *Client) markInDoubt(tx *auth.Tx, current *auth.Credential, since time.T
 		return current, nil
 	}
 	if err := tx.MarkRefreshInDoubt(c.profile, current.SessionID, current.RefreshToken, since); err != nil {
+		if since.IsZero() {
+			return current, fmt.Errorf("clear the in-doubt record of this refresh: %w", err)
+		}
 		return current, fmt.Errorf("record the refresh before sending it: %w", err)
 	}
 	marked := *current

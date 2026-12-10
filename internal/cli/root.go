@@ -225,6 +225,7 @@ type App struct {
 	runUpdateStep        func(ctx context.Context, out io.Writer, argv ...string) error
 	nateBinaryCandidates func() []string
 	nateRemoveBinary     func(cmd *cobra.Command, path string) error
+	nateSignOutTimeout   time.Duration
 	spawnRelay           func(exe, stateDir, version string)
 	backgroundStep       func(ctx context.Context, out io.Writer, argv ...string) error
 	canAsk               func() bool

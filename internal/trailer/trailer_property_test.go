@@ -8,12 +8,24 @@ import (
 	"testing"
 )
 
-func propTrimmedSession(rng *rand.Rand) Trailer {
-	id := fmt.Sprintf("sess-%08x", rng.Uint32())
-	agents := []string{"", "agent-a", "agent-b/1.2.3", "tool-x/0.9.0-rc1"}
+func propSession(rng *rand.Rand) Trailer {
+	pads := []string{"", "", " ", "\t", "  \t"}
+	pad := func() string { return pads[rng.IntN(len(pads))] }
+	id := pad() + fmt.Sprintf("sess-%08x", rng.Uint32()) + pad()
+	if rng.IntN(8) == 0 {
+		id = pad() + pad()
+	}
+	agents := []string{"", "agent-a", "agent-b/1.2.3", "tool-x/0.9.0-rc1", "agent\nfoo/1", "agent-c/1\r\nfoo", " \t ", "\n"}
 	return Trailer{
 		SessionID: id,
-		Tool:      agents[rng.IntN(len(agents))],
+		Tool:      pad() + agents[rng.IntN(len(agents))] + pad(),
+	}
+}
+
+func propStamped(s Trailer) Trailer {
+	return Trailer{
+		SessionID: strings.TrimSpace(s.SessionID),
+		Tool:      strings.TrimSpace(strings.NewReplacer("\r", "", "\n", "").Replace(s.Tool)),
 	}
 }
 
@@ -81,7 +93,7 @@ func TestTrailerStampIdempotenceRoundTripAndPreservationProperty(t *testing.T) {
 		count := 1 + rng.IntN(4)
 		sessions := make([]Trailer, 0, count)
 		for range count {
-			sessions = append(sessions, propTrimmedSession(rng))
+			sessions = append(sessions, propSession(rng))
 		}
 		if rng.IntN(3) == 0 && len(sessions) > 0 {
 			dup := sessions[0]
@@ -103,11 +115,16 @@ func TestTrailerStampIdempotenceRoundTripAndPreservationProperty(t *testing.T) {
 			wantKeys[p.key()] = true
 		}
 		for _, s := range sessions {
-			wantKeys[s.key()] = true
+			if w := propStamped(s); w.SessionID != "" {
+				wantKeys[w.key()] = true
+			}
 		}
 		gotKeys := map[[2]string]bool{}
 		for _, p := range got {
 			gotKeys[p.key()] = true
+		}
+		if len(gotKeys) != len(wantKeys) {
+			t.Fatalf("iter %d: parsed keys %v, want %v in %q", iter, gotKeys, wantKeys, out1)
 		}
 		for k := range wantKeys {
 			if !gotKeys[k] {
@@ -126,9 +143,13 @@ func TestTrailerStampIdempotenceRoundTripAndPreservationProperty(t *testing.T) {
 			if hasScissors {
 				scIdx := strings.Index(out1, effCC+scissors)
 				for _, s := range sessions {
-					sIdx := strings.Index(out1, KeySessionID+": "+s.SessionID)
+					id := propStamped(s).SessionID
+					if id == "" {
+						continue
+					}
+					sIdx := strings.Index(out1, KeySessionID+": "+id)
 					if sIdx < 0 || scIdx < 0 || sIdx > scIdx {
-						t.Fatalf("iter %d: session %q did not land before scissors in %q", iter, s.SessionID, out1)
+						t.Fatalf("iter %d: session %q did not land before scissors in %q", iter, id, out1)
 					}
 				}
 			}
@@ -176,6 +197,10 @@ func FuzzTrailerStampParse(f *testing.F) {
 	f.Add("Title\n\n# ------------------------ >8 ------------------------\ndiff\n", "sess-3", "agent/2", "#")
 	f.Add("", "sess-4", "agent/3", ";")
 	f.Add("Subject\n\nCo-authored-by: A <a@b.c>\n", "bad\nCo-authored-by: X", "t\nEvil: y", "#")
+	f.Add("Subject\n", " sess-5 ", " tool/1 ", "#")
+	f.Add("Subject\n", "   ", "agent/1", "#")
+	f.Add("Subject\n", "sess-6", "agent\nfoo/1", "#")
+	f.Add("Subject\n", "\tsess-7\t", " \t ", "#")
 
 	f.Fuzz(func(t *testing.T, msg, sessionID, tool, commentChar string) {
 		validCC := slices.Contains([]string{"", "#", ";", "%", "!", "|"}, commentChar)
@@ -189,13 +214,16 @@ func FuzzTrailerStampParse(f *testing.F) {
 			}
 			return
 		}
-		cleanID := strings.TrimSpace(sessionID)
-		cleanTool := strings.TrimSpace(oneLine(tool))
-		if cleanID == "" {
+		s := Trailer{SessionID: sessionID, Tool: tool}
+		sessions := []Trailer{s}
+		want := propStamped(s)
+		if want.SessionID == "" {
+			out, changed := Stamp(msg, sessions, commentChar)
+			if changed || out != msg {
+				t.Fatalf("blank SessionID %q was stamped: %q", sessionID, out)
+			}
 			return
 		}
-		s := Trailer{SessionID: cleanID, Tool: cleanTool}
-		sessions := []Trailer{s}
 		origBody, origTail := splitComments(msg, commentChar)
 		out1, changed1 := Stamp(msg, sessions, commentChar)
 		out2, changed2 := Stamp(out1, sessions, commentChar)
@@ -205,13 +233,13 @@ func FuzzTrailerStampParse(f *testing.F) {
 		parsed := Parse(out1, commentChar)
 		found := false
 		for _, p := range parsed {
-			if p.key() == s.key() {
+			if p.key() == want.key() {
 				found = true
 				break
 			}
 		}
 		if !found {
-			t.Fatalf("Parse did not recover stamped session %+v from %q (parsed=%+v)", s, out1, parsed)
+			t.Fatalf("Parse did not recover stamped session %+v from %q (parsed=%+v)", want, out1, parsed)
 		}
 		if changed1 {
 			trimmedBody := strings.TrimRight(origBody, " \t\r\n")

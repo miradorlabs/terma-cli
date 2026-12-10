@@ -239,9 +239,6 @@ func (p *parser) prompt(name string, e envelope, id, run, text string) bool {
 		return false
 	}
 	p.c.stream(name).Bytes.MessagesBytes += int64(len(text))
-	if !p.rule.prompts {
-		return true
-	}
 	return p.emitPromptSkills(name, e, run, text)
 }
 

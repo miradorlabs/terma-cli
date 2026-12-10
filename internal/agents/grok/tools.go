@@ -81,6 +81,11 @@ func (Agent) DiscoverTools() agents.AgentTools {
 		SkillsDirs:      skillsDirs,
 		RecursiveSkills: true,
 		MCPSources:      mcpSources,
+		MCPInstall: &agents.MCPInstallTarget{
+			Path:     configPath,
+			Format:   agents.MCPInstallFormatTOML,
+			URLField: "url",
+		},
 	})
 }
 

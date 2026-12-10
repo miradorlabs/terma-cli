@@ -49,6 +49,7 @@ type Spec struct {
 	SkillsDirs        []string
 	RecursiveSkills   bool
 	MCPSources        []MCPSource
+	MCPInstall        *agents.MCPInstallTarget
 	ResolveErr        error
 }
 
@@ -134,6 +135,7 @@ func Inspect(spec Spec) agents.AgentTools {
 		Skills:               skills,
 		MCPServers:           MergeMCP(mcpLists...),
 		SkillsInstallDir:     skillsTarget,
+		MCPInstall:           spec.MCPInstall,
 	}
 }
 

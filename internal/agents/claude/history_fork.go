@@ -5,8 +5,6 @@ import (
 	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
-
-	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 )
 
 type claudeHeldPrompt struct {
@@ -17,6 +15,8 @@ type claudeHeldPrompt struct {
 	ts       time.Time
 	cwd      string
 	branch   string
+	skills   []string
+	skipEmit bool
 }
 
 type claudeHeldSupp struct {
@@ -59,6 +59,7 @@ func (p *claudeHistoryParser) otherSession(id string) bool {
 }
 
 func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
+	clear(p.afterCaveat)
 	if rec.Type != "assistant" {
 		return
 	}
@@ -69,28 +70,31 @@ func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
 	p.unmarkedCopies = !p.forkedFromOtherSession(rec) && !p.otherSession(rec.SessionID)
 }
 
-func (p *claudeHistoryParser) recordPendingCommand(agentID, text string) {
-	if cmd := contexttelemetry.ExtractCommandName(text); cmd != "" {
+func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, agentID string, row claudeUserRow, ts time.Time) error {
+	if row.cmdName != "" {
 		if p.pendingCmd == nil {
 			p.pendingCmd = map[string]string{}
 		}
-		p.pendingCmd[agentID] = cmd
-		return
+		p.pendingCmd[agentID] = row.cmdName
+	} else {
+		delete(p.pendingCmd, agentID)
 	}
-	delete(p.pendingCmd, agentID)
-}
-
-func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, agentID, text string, ts time.Time) error {
-	p.recordPendingCommand(agentID, text)
 	if agentID != "" {
 		return nil
 	}
-	h := claudeHeldPrompt{sid: sid, uuid: rec.UUID, promptID: p.promptID, text: text, ts: ts, cwd: rec.Cwd, branch: rec.GitBranch}
+	h := claudeHeldPrompt{sid: sid, uuid: rec.UUID, promptID: p.promptID, text: row.displayText, ts: ts, cwd: rec.Cwd, branch: rec.GitBranch, skills: row.skills}
 	if p.native {
 		return p.appendHeldPrompt(h)
 	}
 	p.held = append(p.held, h)
 	return nil
+}
+
+func (p *claudeHistoryParser) holdBuiltinTurn(agentID string) {
+	delete(p.pendingCmd, agentID)
+	if agentID == "" && !p.native {
+		p.held = append(p.held, claudeHeldPrompt{skipEmit: true})
+	}
 }
 
 func (p *claudeHistoryParser) startNativeTurns() error {
@@ -136,7 +140,10 @@ func (p *claudeHistoryParser) releaseHeldPrompts() error {
 }
 
 func (p *claudeHistoryParser) appendHeldPrompt(h claudeHeldPrompt) error {
-	if err := p.emitPromptSkills(h.cwd, h.branch, h.sid, "", h.promptID, h.text, h.ts, false); err != nil {
+	if h.skipEmit {
+		return nil
+	}
+	if err := p.emitSkillNames(h.cwd, h.branch, h.sid, "", h.promptID, h.skills, h.ts, false); err != nil {
 		return err
 	}
 	return p.appendToSegment(h.cwd, h.branch, p.makeUserPromptRecord(h.sid, h.uuid, h.promptID, h.text, h.ts))

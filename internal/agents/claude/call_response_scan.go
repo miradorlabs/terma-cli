@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -100,6 +99,7 @@ func (s *claudeLiveScanner) handleLine(line []byte) {
 }
 
 func (s *claudeLiveScanner) skipCopiedLine(rec *claudeAssistantRecord) {
+	s.state.AfterCaveat = false
 	if rec.Type != "assistant" {
 		return
 	}
@@ -183,8 +183,14 @@ func (s *claudeLiveScanner) addSkill(sk claudeTranscriptSkill) {
 	s.out.Skills = append(s.out.Skills, sk)
 }
 
-func (s *claudeLiveScanner) recordPendingCommand(text string) {
-	s.state.PendingCmd = contexttelemetry.ExtractCommandName(text)
+func (s *claudeLiveScanner) inlineSubagent(rec *claudeAssistantRecord) bool {
+	return !s.isSubagent && rec.AgentID != ""
+}
+
+func (s *claudeLiveScanner) clearCaveat(rec *claudeAssistantRecord) {
+	if !s.inlineSubagent(rec) {
+		s.state.AfterCaveat = false
+	}
 }
 
 func (s *claudeLiveScanner) handleAPIRequest(rec *claudeAssistantRecord) {
@@ -220,6 +226,7 @@ func (s *claudeLiveScanner) handleAPIRequest(rec *claudeAssistantRecord) {
 }
 
 func (s *claudeLiveScanner) handleSystem(rec *claudeAssistantRecord) {
+	s.clearCaveat(rec)
 	if rec.Subtype != "compact_boundary" {
 		return
 	}
@@ -244,17 +251,23 @@ func (s *claudeLiveScanner) handleSystem(rec *claudeAssistantRecord) {
 }
 
 func (s *claudeLiveScanner) handleUser(rec *claudeAssistantRecord) {
+	inlineSub := s.inlineSubagent(rec)
 	if rec.IsCompactSummary {
+		s.clearCaveat(rec)
 		_, n := extractClaudeTextBytes(rec.Message.Content)
 		s.state.Bytes.SummaryBytes += n
 		return
 	}
 	if rec.IsMeta || rec.IsVisibleOnly {
-		text, n := extractClaudeTextBytes(rec.Message.Content)
-		s.state.Bytes.MessagesBytes += n
-		skills := contexttelemetry.ExtractPromptSkills(text)
+		meta := extractClaudeMetaContent(rec.Message.Content)
+		s.state.Bytes.MessagesBytes += meta.rawBytes
+		if inlineSub {
+			return
+		}
+		s.state.AfterCaveat = rec.IsMeta && meta.isCaveat
+		skills := contexttelemetry.ExtractPromptSkills(meta.skillText)
 		if rec.IsMeta {
-			if baseDirSkill := contexttelemetry.ExtractBaseDirSkill(text); baseDirSkill != "" {
+			if baseDirSkill := contexttelemetry.ExtractBaseDirSkill(meta.skillText); baseDirSkill != "" {
 				if cmd := s.state.PendingCmd; cmd != "" {
 					s.state.PendingCmd = ""
 					if !slices.Contains(skills, cmd) && !slices.Contains(skills, baseDirSkill) {
@@ -268,38 +281,25 @@ func (s *claudeLiveScanner) handleUser(rec *claudeAssistantRecord) {
 		}
 		return
 	}
+	afterCaveat := s.state.AfterCaveat && !inlineSub
+	s.clearCaveat(rec)
 	raw := bytes.TrimSpace(rec.Message.Content)
 	if len(raw) == 0 {
 		return
 	}
-	if raw[0] == '"' {
-		var text string
-		if json.Unmarshal(raw, &text) == nil && strings.TrimSpace(text) != "" {
-			s.state.Bytes.MessagesBytes += int64(len(text))
-			s.recordPendingCommand(text)
-			s.recordHeldPrompt()
-			for _, sk := range contexttelemetry.ExtractPromptSkills(text) {
-				s.addSkill(claudeTranscriptSkill{Name: sk, Source: semconv.TermaSkillSourcePrompt, Time: rec.Timestamp})
-			}
+	var row claudeUserRow
+	switch raw[0] {
+	case '"':
+		row = classifyClaudeUserString(raw, afterCaveat)
+	case '[':
+		var blocks []claudeContentBlock
+		if json.Unmarshal(raw, &blocks) != nil {
+			return
 		}
-		return
-	}
-	if raw[0] != '[' {
-		return
-	}
-	var blocks []claudeContentBlock
-	if json.Unmarshal(raw, &blocks) != nil {
-		return
-	}
-	var promptTexts []string
-	for _, blk := range blocks {
-		switch blk.Type {
-		case "text":
-			if strings.TrimSpace(blk.Text) != "" {
-				s.state.Bytes.MessagesBytes += int64(len(blk.Text))
-				promptTexts = append(promptTexts, blk.Text)
+		for _, blk := range blocks {
+			if blk.Type != "tool_result" {
+				continue
 			}
-		case "tool_result":
 			n := int64(len(bytes.TrimSpace(blk.Content)))
 			tu := s.state.ToolUses[blk.ToolUseID]
 			delete(s.state.ToolUses, blk.ToolUseID)
@@ -315,22 +315,35 @@ func (s *claudeLiveScanner) handleUser(rec *claudeAssistantRecord) {
 				})
 			}
 		}
+		row = classifyClaudeUserBlocks(blocks, afterCaveat)
+	default:
+		return
 	}
-	if len(promptTexts) > 0 {
-		text := strings.Join(promptTexts, "\n")
-		s.recordPendingCommand(text)
+	s.state.Bytes.MessagesBytes += row.rawBytes
+	if inlineSub {
+		return
+	}
+	switch {
+	case row.displayText != "":
+		s.state.PendingCmd = row.cmdName
 		s.recordHeldPrompt()
-		for _, sk := range contexttelemetry.ExtractPromptSkills(text) {
+		for _, sk := range row.skills {
 			s.addSkill(claudeTranscriptSkill{Name: sk, Source: semconv.TermaSkillSourcePrompt, Time: rec.Timestamp})
 		}
+	case row.sawBuiltin:
+		s.state.PendingCmd = ""
+		s.recordHeldPrompt()
 	}
 }
 
 func (s *claudeLiveScanner) handleAssistant(rec *claudeAssistantRecord) {
+	s.clearCaveat(rec)
 	if rec.Message.Model == "<synthetic>" {
 		return
 	}
-	s.state.PendingCmd = ""
+	if !s.inlineSubagent(rec) {
+		s.state.PendingCmd = ""
+	}
 	if rec.Message.Model != "" {
 		s.startNativeTurns()
 	}

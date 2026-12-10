@@ -152,9 +152,13 @@ func (p *parser) calls(name, run string, calls []toolCall) {
 			continue
 		}
 		c := &call{Name: tc.Name, Run: run, Edits: editPaths(tc.Name, tc.Args, p.c.Workspace)}
-		if p.rule.tools && p.admits(tc.Name, tc.Args) {
-			c.Admit, c.Args = true, tc.Args
-			c.Skill, _ = contexttelemetry.ExtractToolSkill(tc.Name, tc.Args)
+		if p.admits(tc.Name, tc.Args) {
+			c.PathAdmitted = true
+			skill, ok := contexttelemetry.ExtractToolSkill(tc.Name, tc.Args)
+			c.SkillLoaded = ok
+			if p.rule.tools {
+				c.Admit, c.Args, c.Skill = true, tc.Args, skill
+			}
 		}
 		s.Calls[tc.CallID] = c
 	}
@@ -228,10 +232,19 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 			at = time.UnixMicro(c.Ended).UTC()
 		}
 		status := toolStatus(c, res.Text)
-		admit := c.Admit && p.rule.tools && p.admits(c.Name, c.Args)
+		pathAdmitted := (c.PathAdmitted || c.Admit) && p.rule.admit != nil
+		if c.Admit {
+			pathAdmitted = p.admits(c.Name, c.Args)
+		}
+		admit := c.Admit && p.rule.tools && pathAdmitted
+		resultSkill := ""
+		if status == "completed" {
+			resultSkill = contexttelemetry.ExtractSkillFromResultXML(res.Text)
+		}
+		skillLoaded := status == "completed" && pathAdmitted && (c.SkillLoaded || c.Skill != "" || resultSkill != "")
 		skill := ""
-		if admit && status == "completed" {
-			skill = cmp.Or(c.Skill, contexttelemetry.ExtractSkillFromResultXML(res.Text))
+		if admit && skillLoaded {
+			skill = cmp.Or(c.Skill, resultSkill)
 		}
 		attrs := evidenceAttrs()
 		label(attrs, semconv.TermaMainAgentVersionKey, p.c.Version)
@@ -241,9 +254,9 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 		label(attrs, semconv.GenAIRequestModelKey, p.model(name))
 		attrs[semconv.TermaOperationStatusKey] = status
 		id.ApplyMap(attrs)
-		if skill != "" {
-			attrs[semconv.TermaSkillNameKey] = skill
+		if skillLoaded {
 			attrs[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
+			label(attrs, semconv.TermaSkillNameKey, skill)
 		}
 		if c.Started > 0 && c.Ended >= c.Started {
 			attrs[semconv.TermaOperationDurationMsKey] = (c.Ended - c.Started) / 1000
@@ -270,7 +283,7 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 		} else {
 			s.Bytes.ToolsBytes += int64(len(res.Text))
 		}
-		if skill != "" {
+		if skillLoaded {
 			if !p.emitToolSkill(name, at, skill, c.Name, res.CallID, c.Run) {
 				return false
 			}

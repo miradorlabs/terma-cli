@@ -266,13 +266,17 @@ func (f *fakeAuth) serveToken(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (f *fakeAuth) grant(code, user string) {
+func (f *fakeAuth) grant(code, user string) { f.addGrant(code, fakeGrant{user: user, delegated: true}) }
+
+func (f *fakeAuth) grantLoopback(code, user string) { f.addGrant(code, fakeGrant{user: user}) }
+
+func (f *fakeAuth) addGrant(code string, g fakeGrant) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.grants == nil {
 		f.grants = map[string]fakeGrant{}
 	}
-	f.grants[code] = fakeGrant{user: user, delegated: true}
+	f.grants[code] = g
 }
 
 func (f *fakeAuth) verifiersSent() []string {

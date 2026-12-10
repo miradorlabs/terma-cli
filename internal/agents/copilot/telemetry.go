@@ -16,6 +16,7 @@ func (Agent) CaptureRules() shape.CaptureRules {
 		SafeKeys: []string{
 			"github.copilot.interaction_id", "github.copilot.turn_id", "github.copilot.turn_count", "github.copilot.initiator",
 			"github.copilot.service_request_id", "github.copilot.agent.type", "gen_ai.request.previous_response.id",
+			"github.copilot.model_call.response_id", "github.copilot.model_call.span_id",
 			"gen_ai.tool.type", "gen_ai.token.modality", "process.exit.code", "enduser.pseudo.id", "service.instance.id",
 			"github.copilot.hook.type", "github.copilot.hook.invocation_id", "github.copilot.hook.decision", "github.copilot.hook.tool_names",
 			"github.copilot.user.message.source", "github.copilot.user.message.interaction_id", "github.copilot.user.message.turn_id",

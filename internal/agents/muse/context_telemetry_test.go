@@ -295,13 +295,25 @@ func TestMuseWithholdsSkillsForExcludedRepoAndContentGates(t *testing.T) {
 		t.Fatalf("admitted skills = %+v, want prompt-secret and secret-skill", skills)
 	}
 
-	deniedEvs := fullRead(t, contentRule{prompts: false, tools: false, admit: admitAll}, logPath)
+	deniedEvs := fullRead(t, contentRule{prompts: false, tools: false, admit: admitWidgets}, logPath)
+	var deniedPromptSkills, deniedToolSkills int
 	for _, ev := range deniedEvs {
-		if ev.Name == semconv.TermaSkillLoadedEvent {
-			t.Fatalf("content-disabled read must not emit terma.skill.loaded: %+v", ev.Attrs)
-		}
 		if _, ok := ev.Attrs[semconv.TermaSkillNameKey]; ok {
 			t.Fatalf("content-disabled read must not carry terma.skill.name: %+v", ev.Attrs)
 		}
+		if ev.Name == semconv.TermaSkillLoadedEvent {
+			switch ev.Attrs[semconv.TermaSkillSourceKey] {
+			case semconv.TermaSkillSourcePrompt:
+				deniedPromptSkills++
+			case semconv.TermaSkillSourceTool:
+				if ev.Attrs[semconv.GenAIToolCallIDKey] == "tc-excl" {
+					t.Fatalf("excluded-repo read_file must not emit terma.skill.loaded when content is disabled: %+v", ev.Attrs)
+				}
+				deniedToolSkills++
+			}
+		}
+	}
+	if deniedPromptSkills != 1 || deniedToolSkills != 1 {
+		t.Fatalf("expected metadata-only prompt/tool skill_loaded events (1/1), got %d/%d", deniedPromptSkills, deniedToolSkills)
 	}
 }

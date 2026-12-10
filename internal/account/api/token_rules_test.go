@@ -419,7 +419,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 func TestATokenHeldBackPastTheBudgetIsNotSent(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
-	_, err := c.postToken(context.Background(), func() bool { return false },
+	_, err := c.postToken(context.Background(), nil, func() bool { return false },
 		tokenRequest{GrantType: "refresh_token", RefreshToken: "refresh-0"})
 	if !errors.Is(err, errPastBudget) {
 		t.Fatalf("postToken = %v, want held back", err)
@@ -496,8 +496,12 @@ func TestASpentStoredTokenIsNeverPresented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := other.refresh(context.Background(), always); !errors.Is(err, auth.ErrRotationHeld) {
+		t.Fatalf("another process's refresh while this one holds refresh-1 = %v, want it held", err)
+	}
+	exitProcess(c)
 	if err := other.refresh(context.Background(), always); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("another process's refresh = %v, want the sign-in over", err)
+		t.Fatalf("another process's refresh once refresh-1 is gone = %v, want the sign-in over", err)
 	}
 	if sent := script.sent(); len(sent) != 1 {
 		t.Fatalf("another process presented %v", sent)

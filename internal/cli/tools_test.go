@@ -19,8 +19,10 @@ type cliToolsContract struct {
 	HelpFlags              []string               `json:"helpFlags"`
 	InstallHelpSubcommands []string               `json:"installHelpSubcommands"`
 	InstallSkillHelpFlags  []string               `json:"installSkillHelpFlags"`
+	InstallMCPHelpFlags    []string               `json:"installMCPHelpFlags"`
 	Cases                  []cliToolsContractCase `json:"cases"`
 	InstallCases           []cliToolsContractCase `json:"installCases"`
+	InstallMCPCases        []cliToolsContractCase `json:"installMCPCases"`
 }
 
 type cliToolsContractCase struct {
@@ -163,6 +165,16 @@ func TestToolsHelpProbesMatchContract(t *testing.T) {
 	for _, flag := range contract.InstallSkillHelpFlags {
 		if !strings.Contains(installSkillHelp, flag) {
 			t.Errorf("terma tools install skill --help missing flag %q:\n%s", flag, installSkillHelp)
+		}
+	}
+
+	installMCPHelp, stderr, err := termaRun{}.exec(t, "tools", "install", "mcp", "--help")
+	if err != nil {
+		t.Fatalf("terma tools install mcp --help: %v\nstderr: %s", err, stderr)
+	}
+	for _, flag := range contract.InstallMCPHelpFlags {
+		if !strings.Contains(installMCPHelp, flag) {
+			t.Errorf("terma tools install mcp --help missing flag %q:\n%s", flag, installMCPHelp)
 		}
 	}
 

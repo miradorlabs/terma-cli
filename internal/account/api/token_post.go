@@ -24,10 +24,15 @@ func (e bare401Error) Error() string {
 	return "the token endpoint answered 401 without the auth gateway's refusal: " + e.apiErr.Error()
 }
 
-func (c *Client) postToken(ctx context.Context, mayBeSent func() bool, body tokenRequest) (*tokenResponse, error) {
+func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func() bool, body tokenRequest) (*tokenResponse, error) {
 	var connected atomic.Bool
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
-		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+		GotConn: func(httptrace.GotConnInfo) {
+			connected.Store(true)
+			if onConnect != nil {
+				onConnect()
+			}
+		},
 	})
 	req, err := c.newRequest(ctx, authHost, http.MethodPost, tokenPath, nil, nil, body)
 	if err != nil {
@@ -42,7 +47,7 @@ func (c *Client) postToken(ctx context.Context, mayBeSent func() bool, body toke
 	switch {
 	case err != nil && guard.heldBack.Load() && !guard.passed.Load():
 		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, errPastBudget)
-	case err != nil && !connected.Load():
+	case err != nil && (!connected.Load() || mayBeSent != nil && !guard.passed.Load()):
 		return nil, notConnectedError{fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, err)}
 	case err != nil:
 		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, err)
