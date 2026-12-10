@@ -37,13 +37,20 @@ func (p PreparedSegment) Empty() bool {
 }
 
 func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol config.Policy, stamp relay.StampOptions) (PreparedSegment, int) {
+	return prepareSegment(seg, filter, pol, stamp, proto.CloneOf[*logspb.LogsData], proto.CloneOf[*tracepb.TracesData])
+}
+
+func ownLogs(m *logspb.LogsData) *logspb.LogsData         { return m }
+func ownTraces(m *tracepb.TracesData) *tracepb.TracesData { return m }
+
+func prepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol config.Policy, stamp relay.StampOptions, cloneLogs func(*logspb.LogsData) *logspb.LogsData, cloneTraces func(*tracepb.TracesData) *tracepb.TracesData) (PreparedSegment, int) {
 	prompts, toolContent := pol.Content()
 	stamp.IncludeToolContent = toolContent
 	var out PreparedSegment
 	total := 0
 
 	if seg.NativeLogs != nil {
-		native := proto.CloneOf(seg.NativeLogs)
+		native := cloneLogs(seg.NativeLogs)
 		ensureHistorical(native)
 		if filter != nil {
 			filter.FilterLogs(native, prompts, toolContent)
@@ -60,7 +67,7 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 	}
 
 	if seg.NativeTraces != nil {
-		native := proto.CloneOf(seg.NativeTraces)
+		native := cloneTraces(seg.NativeTraces)
 		ensureHistoricalTraces(native)
 		if filter != nil {
 			filter.FilterTraces(native, prompts, toolContent)
@@ -74,7 +81,7 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 	}
 
 	if seg.SupplementalLogs != nil {
-		supp := proto.CloneOf(seg.SupplementalLogs)
+		supp := cloneLogs(seg.SupplementalLogs)
 		filterSupplementalLogs(supp, prompts, toolContent)
 		ensureHistorical(supp)
 		stampSupplemental(supp, stamp)
@@ -185,6 +192,15 @@ func countLogs(msg *logspb.LogsData) int {
 
 func prepareSegmentForUpload(seg agents.HistorySegment, filter *relay.ContentFilter, pol config.Policy, stamp relay.StampOptions, maxRecordTime time.Time) (PreparedSegment, int) {
 	prepared, n := PrepareSegment(seg, filter, pol, stamp)
+	return trimPreparedAfter(prepared, n, maxRecordTime)
+}
+
+func prepareOwnedSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol config.Policy, stamp relay.StampOptions, maxRecordTime time.Time) (PreparedSegment, int) {
+	prepared, n := prepareSegment(seg, filter, pol, stamp, ownLogs, ownTraces)
+	return trimPreparedAfter(prepared, n, maxRecordTime)
+}
+
+func trimPreparedAfter(prepared PreparedSegment, n int, maxRecordTime time.Time) (PreparedSegment, int) {
 	if n == 0 || prepared.Empty() || maxRecordTime.IsZero() {
 		return prepared, n
 	}
@@ -258,6 +274,31 @@ type ChunkWriter struct {
 	curRecords int
 	estBytes   int
 	traces     *traceChunker
+	onDropped  func(reason string)
+	dropped    int
+}
+
+func (w *ChunkWriter) OnRecordDropped(fn func(reason string)) {
+	w.onDropped = fn
+}
+
+func (w *ChunkWriter) Dropped() int {
+	return w.dropped
+}
+
+func (w *ChunkWriter) dropRecord() {
+	w.dropped++
+	if w.onDropped != nil {
+		w.onDropped(SkipRecordTooLarge)
+	}
+}
+
+func singleLogSize(rl *logspb.ResourceLogs, sl *logspb.ScopeLogs, lr *logspb.LogRecord) int {
+	return proto.Size(&logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+		Resource:  rl.GetResource(),
+		SchemaUrl: rl.GetSchemaUrl(),
+		ScopeLogs: []*logspb.ScopeLogs{{Scope: sl.GetScope(), SchemaUrl: sl.GetSchemaUrl(), LogRecords: []*logspb.LogRecord{lr}}},
+	}}})
 }
 
 func NewChunkWriter(maxBytes int, onChunk func(Chunk) error) *ChunkWriter {
@@ -265,13 +306,15 @@ func NewChunkWriter(maxBytes int, onChunk func(Chunk) error) *ChunkWriter {
 		maxBytes = MaxRequestBytes
 	}
 	target := min(TargetChunkBytes, maxBytes)
-	return &ChunkWriter{
+	w := &ChunkWriter{
 		maxBytes: maxBytes,
 		target:   target,
 		onChunk:  onChunk,
 		cur:      &logspb.LogsData{},
-		traces:   newTraceChunker(maxBytes, target, onChunk),
 	}
+	w.traces = newTraceChunker(maxBytes, target, onChunk)
+	w.traces.drop = w.dropRecord
+	return w
 }
 
 func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
@@ -294,6 +337,15 @@ func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
 			}
 			for _, lr := range sl.GetLogRecords() {
 				recSize := proto.Size(lr) + 16
+				if recSize+scopeOverhead > w.maxBytes && singleLogSize(rl, sl, lr) > w.maxBytes {
+					fitted, ok := fitLogRecord(rl, sl, lr, w.maxBytes)
+					if !ok {
+						w.dropRecord()
+						continue
+					}
+					lr = fitted
+					recSize = proto.Size(lr) + 16
+				}
 				grow := recSize
 				if activeSL == nil {
 					grow += scopeOverhead

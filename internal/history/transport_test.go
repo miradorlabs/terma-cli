@@ -68,7 +68,7 @@ func encodePartialSuccess(rejected int64, msg string) []byte {
 	return resp
 }
 
-func TestChunkLogsSplitsAtCapAndRejectsOversizedSingleRecord(t *testing.T) {
+func TestChunkLogsSplitsAtCapAndCutsOversizedSingleRecord(t *testing.T) {
 	t.Parallel()
 	makeRec := func(size int) *logspb.LogRecord {
 		return &logspb.LogRecord{
@@ -104,9 +104,12 @@ func TestChunkLogsSplitsAtCapAndRejectsOversizedSingleRecord(t *testing.T) {
 			ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{makeRec(2000)}}},
 		}},
 	}
-	_, err = chunkLogs([]*logspb.LogsData{oversized}, 1400)
-	if _, ok := errors.AsType[*PermanentError](err); !ok {
-		t.Fatalf("oversized record error = %v, want *PermanentError", err)
+	cut, err := chunkLogs([]*logspb.LogsData{oversized}, 1400)
+	if err != nil {
+		t.Fatalf("oversized record error = %v, want it cut to fit", err)
+	}
+	if len(cut) != 1 || cut[0].Records != 1 || len(cut[0].Body) > 1400 {
+		t.Fatalf("got %d chunks, want the cut record alone within 1400 bytes", len(cut))
 	}
 }
 

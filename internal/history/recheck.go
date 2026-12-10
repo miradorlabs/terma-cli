@@ -344,6 +344,17 @@ func measureDryRunSession(
 			return byRoute, err
 		}
 	}
+	for eid, w := range writers {
+		if tooLarge[eid] || w.Dropped() == 0 {
+			continue
+		}
+		cur := byRoute[eid]
+		if cur.records -= w.Dropped(); cur.records <= 0 {
+			tooLarge[eid] = true
+			continue
+		}
+		byRoute[eid] = cur
+	}
 	for eid := range tooLarge {
 		delete(byRoute, eid)
 		sum.addSkippedSession(SkipRecordTooLarge, 1)

@@ -2,7 +2,6 @@ package history
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -102,12 +101,27 @@ func TestChunkWriterSendsLargeRecordAlone(t *testing.T) {
 	}
 }
 
-func TestChunkWriterRefusesRecordOverHardLimit(t *testing.T) {
+func TestChunkWriterTruncatesRecordOverHardLimit(t *testing.T) {
 	t.Parallel()
-	w := NewChunkWriter(0, func(Chunk) error { return nil })
-	err := w.Add(chunkTestBatch("small", strings.Repeat("z", MaxRequestBytes+1)))
-	if _, ok := errors.AsType[*PermanentError](err); !ok {
-		t.Fatalf("Add = %v; want *PermanentError", err)
+	var chunks []Chunk
+	w := NewChunkWriter(0, func(ch Chunk) error { chunks = append(chunks, ch); return nil })
+	if err := w.Add(chunkTestBatch("small", strings.Repeat("z", MaxRequestBytes+1))); err != nil {
+		t.Fatalf("Add = %v; want the record cut to fit", err)
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	prompts, sizes := chunkPrompts(t, chunks)
+	if len(prompts) != 2 || prompts[0] != "small" || !strings.HasSuffix(prompts[1], truncatedSuffix) {
+		t.Fatalf("prompts = %d, want small then the cut record", len(prompts))
+	}
+	for _, n := range sizes {
+		if n > MaxRequestBytes {
+			t.Errorf("chunk of %d bytes exceeds the request limit", n)
+		}
+	}
+	if w.Dropped() != 0 {
+		t.Errorf("dropped %d records, want 0", w.Dropped())
 	}
 }
 
