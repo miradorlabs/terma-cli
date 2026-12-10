@@ -323,7 +323,7 @@ func peekOmpSessionHeader(path string) (ompSessionHeader, error) {
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newOmpHistoryParser(file.SessionID, opts.IncludeSupplemental, emit)
-	p.metaOnly = opts.MetadataOnly
+	p.metaOnly = opts.ScanOnly
 	pathToID := map[string]string{}
 
 	isSubagent := false

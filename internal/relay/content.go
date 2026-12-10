@@ -14,25 +14,40 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
+var (
+	checkoutSafeSet    = setOf(checkoutSafeKeys...)
+	checkoutContentSet = setOf(checkoutContentKeys...)
+	userSafeSet        = setOf(userSafeKeys...)
+)
+
 func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[string]int) int {
+	changed, _ := ru.withholdTracked(p, prompts, toolContent, unclassified)
+	return changed
+}
+
+func (ru *rules) withholdTracked(p *part, prompts, toolContent bool, unclassified map[string]int) (int, bool) {
 	if prompts && toolContent {
-		return 0
+		return 0, false
 	}
 	changed := 0
+	mutated := false
 	applyIn := func(attrs []*commonpb.KeyValue, toolEvent bool) []*commonpb.KeyValue {
-		out, did := ru.withholdAttrs(attrs, prompts, toolContent, toolEvent, nil, unclassified)
+		out, did, mod := ru.withholdAttrsTracked(attrs, prompts, toolContent, toolEvent, nil, unclassified)
 		if did {
 			changed++
 		}
+		mutated = mutated || mod
 		return out
 	}
 	apply := func(attrs []*commonpb.KeyValue) []*commonpb.KeyValue { return applyIn(attrs, false) }
 	onMetric := func(metric string) func([]*commonpb.KeyValue) []*commonpb.KeyValue {
+		safeHere := ru.metricSafeKeySet[metric]
 		return func(attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
-			out, did := ru.withholdAttrs(attrs, prompts, toolContent, false, ru.metricSafeKeys[metric], unclassified)
+			out, did, mod := ru.withholdAttrsTracked(attrs, prompts, toolContent, false, safeHere, unclassified)
 			if did {
 				changed++
 			}
+			mutated = mutated || mod
 			return out
 		}
 	}
@@ -43,16 +58,16 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 		kept := r.Attributes[:0]
 		for _, kv := range r.GetAttributes() {
 			switch key := kv.GetKey(); {
-			case contains(ru.resourcePromptFields, key):
+			case ru.resourcePromptFieldSet[key]:
 				if !prompts {
 					changed++
 					continue
 				}
-			case contains(checkoutSafeKeys, key), contains(userSafeKeys, key):
-			case !prompts && contains(ru.promptDropFields, key):
+			case checkoutSafeSet[key], userSafeSet[key]:
+			case !prompts && ru.promptDropFieldSet[key]:
 				changed++
 				continue
-			case contains(checkoutContentKeys, key), contains(ru.toolContentFields, key):
+			case checkoutContentSet[key], ru.toolContentFieldSet[key]:
 				if !toolContent {
 					changed++
 					continue
@@ -118,7 +133,7 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 					body := lr.GetBody().GetStringValue()
 					switch {
 					case lr.GetBody().GetValue() == nil || plain && body == "":
-					case contains(ru.promptBodyEvents, event):
+					case ru.promptBodyEventSet[event]:
 						if !prompts {
 							lr.Body = &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: ""}}
 							changed++
@@ -148,7 +163,7 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 					sp.Attributes = apply(sp.GetAttributes())
 					events := sp.GetEvents()[:0]
 					for _, ev := range sp.GetEvents() {
-						toolEvent := contains(ru.toolContentEvents, ev.GetName())
+						toolEvent := ru.toolContentEventSet[ev.GetName()]
 						if !toolContent && toolEvent {
 							changed++
 							continue
@@ -161,18 +176,27 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 			}
 		}
 	}
-	return changed
+	return changed, mutated || changed > 0
 }
 
-func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent, toolEvent bool, safeHere []string, unclassified map[string]int) ([]*commonpb.KeyValue, bool) {
-	marker, principal := ru.marker(attrs), ru.principal(attrs)
+func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent, toolEvent bool, safeHere map[string]bool, unclassified map[string]int) ([]*commonpb.KeyValue, bool) {
+	out, changed, _ := ru.withholdAttrsTracked(attrs, prompts, toolContent, toolEvent, safeHere, unclassified)
+	return out, changed
+}
+
+func (ru *rules) withholdAttrsTracked(attrs []*commonpb.KeyValue, prompts, toolContent, toolEvent bool, safeHere map[string]bool, unclassified map[string]int) ([]*commonpb.KeyValue, bool, bool) {
+	if len(attrs) == 0 {
+		return attrs, false, false
+	}
+	marker, principal := ru.markerAndPrincipal(attrs)
 	skillSource := attrString(attrs, semconv.TermaSkillSourceKey)
 	changed := false
+	mutated := false
 	out := attrs[:0]
 	for _, kv := range attrs {
 		key := kv.GetKey()
 		switch {
-		case contains(ru.principalEmails, key):
+		case ru.principalEmailSet[key]:
 			unclassified[key]++
 			changed = true
 			continue
@@ -184,23 +208,29 @@ func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent,
 				changed = true
 				continue
 			}
-		case !toolContent && contains(ru.toolContentFields, key):
+		case !toolContent && ru.toolContentFieldSet[key]:
 			changed = true
 			continue
-		case prompts && !toolContent && contains(ru.messageFields, key):
+		case prompts && !toolContent && ru.messageFieldSet[key]:
 			said, did, ok := withoutToolParts(kv.GetValue())
 			if !ok {
 				changed = true
 				continue
 			}
-			kv.Value, changed = strValue(said), changed || did
-		case !prompts && (contains(ru.promptDropFields, key) || contains(ru.resourcePromptFields, key)):
+			if did {
+				changed = true
+			}
+			if did || kv.GetValue().GetStringValue() != said || len(kv.GetValue().ProtoReflect().GetUnknown()) > 0 {
+				kv.Value = strValue(said)
+				mutated = true
+			}
+		case !prompts && (ru.promptDropFieldSet[key] || ru.resourcePromptFieldSet[key]):
 			changed = true
 			continue
-		case !prompts && contains(ru.promptFields, key) && kv.GetValue().GetStringValue() != marker:
+		case !prompts && ru.promptFieldSet[key] && (kv.GetValue().GetStringValue() != marker || len(kv.GetValue().ProtoReflect().GetUnknown()) > 0):
 			kv.Value = &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: marker}}
 			changed = true
-		case !toolEvent && !ru.contentKey(key) && !ru.safeKey(key) && !contains(safeHere, key) && !scalarNonText(kv.GetValue()):
+		case !toolEvent && !ru.contentKey(key) && !ru.safeKey(key) && !safeHere[key] && !scalarNonText(kv.GetValue()):
 			unclassified[key]++
 			changed = true
 			continue
@@ -210,7 +240,7 @@ func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent,
 	if principal != nil {
 		out, changed = append(out, principal), true
 	}
-	return out, changed
+	return out, changed, mutated || changed
 }
 
 func stripSkillName(skillSource string, prompts, toolContent bool) bool {

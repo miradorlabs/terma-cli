@@ -46,7 +46,7 @@ func readMeta(t *testing.T, src agents.HistorySource, f agents.HistoryFile, opts
 	return out, payload
 }
 
-func TestMetadataOnlyMatchesFullRead(t *testing.T) {
+func TestScanOnlyMatchesFullRead(t *testing.T) {
 	reg, srcs := historySources(t)
 	drivers := conformanceDrivers()
 	covered := 0
@@ -83,7 +83,7 @@ func TestMetadataOnlyMatchesFullRead(t *testing.T) {
 			for _, f := range files {
 				for _, supp := range []bool{false, true} {
 					full, _ := readMeta(t, src, f, agents.HistoryReadOptions{IncludeSupplemental: supp, AdmitPath: admit, ParentPresent: present})
-					meta, payload := readMeta(t, src, f, agents.HistoryReadOptions{IncludeSupplemental: supp, AdmitPath: admit, ParentPresent: present, MetadataOnly: true})
+					meta, payload := readMeta(t, src, f, agents.HistoryReadOptions{IncludeSupplemental: supp, AdmitPath: admit, ParentPresent: present, ScanOnly: true})
 					if payload {
 						t.Errorf("%s supplemental=%v: metadata-only read carried a payload", f.SessionID, supp)
 					}

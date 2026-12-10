@@ -193,7 +193,8 @@ func peekClaudeSessionID(path string) string {
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newClaudeHistoryParser(file.SessionID, emit)
-	p.metaOnly = opts.MetadataOnly
+	p.metaOnly = opts.ScanOnly
+	p.scanOnly = opts.ScanOnly
 	if err := p.readFile(ctx, file.Path, ""); err != nil {
 		return err
 	}
@@ -202,14 +203,18 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 			return err
 		}
 		agentID := claudeSubagentIDFromPath(subPath)
-		p.loadSubagentMeta(subPath, agentID)
+		if !opts.ScanOnly {
+			p.loadSubagentMeta(subPath, agentID)
+		}
 		if err := p.readFile(ctx, subPath, agentID); err != nil {
 			return err
 		}
 		if err := p.flushPendingCall(); err != nil {
 			return err
 		}
-		p.bytes.Delete(agentID)
+		if !opts.ScanOnly {
+			p.bytes.Delete(agentID)
+		}
 	}
 	return p.finish()
 }
@@ -235,11 +240,12 @@ func readJSONLLines(ctx context.Context, path string, handle func(line []byte) e
 		return nil
 	}
 	br := bufio.NewReaderSize(f, 64<<10)
+	var scratch []byte
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, over, rerr := pisession.ReadLineBounded(br, claudeLineMax)
+		line, _, over, rerr := pisession.ReadLineScratch(br, &scratch, claudeLineMax)
 		if over {
 			return fmt.Errorf("%s: %w", path, errLineTooLong)
 		}

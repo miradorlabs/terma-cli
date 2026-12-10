@@ -15,10 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
-	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
-	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
-	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/encoding/protowire"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -352,39 +349,38 @@ func (r *Relay) removeEmptyRoutes(routes []route, projects []projectRoute) {
 	}
 }
 
-func mergeBodies(sig Signal, bodies [][]byte) ([]byte, error) {
-	switch sig {
-	case Logs:
-		var out logspb.LogsData
-		for _, b := range bodies {
-			var m logspb.LogsData
-			if err := proto.Unmarshal(b, &m); err != nil {
-				return nil, err
-			}
-			out.ResourceLogs = append(out.ResourceLogs, m.ResourceLogs...)
+func mergeBodies(_ Signal, bodies [][]byte) ([]byte, error) {
+	total := 0
+	for _, b := range bodies {
+		if err := validateWireBody(b); err != nil {
+			return nil, err
 		}
-		return proto.Marshal(&out)
-	case Traces:
-		var out tracepb.TracesData
-		for _, b := range bodies {
-			var m tracepb.TracesData
-			if err := proto.Unmarshal(b, &m); err != nil {
-				return nil, err
-			}
-			out.ResourceSpans = append(out.ResourceSpans, m.ResourceSpans...)
-		}
-		return proto.Marshal(&out)
-	default:
-		var out metricspb.MetricsData
-		for _, b := range bodies {
-			var m metricspb.MetricsData
-			if err := proto.Unmarshal(b, &m); err != nil {
-				return nil, err
-			}
-			out.ResourceMetrics = append(out.ResourceMetrics, m.ResourceMetrics...)
-		}
-		return proto.Marshal(&out)
+		total += len(b)
 	}
+	out := make([]byte, 0, total)
+	for _, b := range bodies {
+		out = append(out, b...)
+	}
+	return out, nil
+}
+
+func validateWireBody(b []byte) error {
+	for len(b) > 0 {
+		num, typ, n := protowire.ConsumeTag(b)
+		if n < 0 {
+			return errors.New("malformed protobuf tag")
+		}
+		if num != 1 || typ != protowire.BytesType {
+			return errors.New("unexpected OTLP wire field")
+		}
+		b = b[n:]
+		m := protowire.ConsumeFieldValue(num, typ, b)
+		if m < 0 {
+			return errors.New("malformed protobuf field")
+		}
+		b = b[m:]
+	}
+	return nil
 }
 
 const OutboxDir = "outbox"

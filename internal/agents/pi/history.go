@@ -154,7 +154,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		home:        home,
 		fallbackMs:  float64(info.ModTime().UnixMilli()),
 		supplements: opts.IncludeSupplemental,
-		metaOnly:    opts.MetadataOnly,
+		metaOnly:    opts.ScanOnly,
 		emit:        emit,
 		nodes:       map[string]*piNode{},
 		pending:     map[pendingKey]pendingTool{},

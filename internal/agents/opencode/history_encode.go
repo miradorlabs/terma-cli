@@ -21,7 +21,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/histmeta"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
-	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 const (
@@ -43,9 +42,10 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	if file.CompanionReadError != "" {
 		return fs.ErrPermission
 	}
+	scanOnly := opts.ScanOnly || !opts.IncludeSupplemental
 	var sess *ocSession
 	err := withOpenCodeDB(ctx, file.Path, func(tx *sql.Tx) error {
-		s, err := readNormalizedSession(ctx, tx, file.SessionID)
+		s, err := readNormalizedSession(ctx, tx, file.SessionID, scanOnly)
 		sess = s
 		return err
 	})
@@ -117,32 +117,20 @@ type encoder struct {
 }
 
 func encodeSession(ctx context.Context, s *ocSession, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
-	e := &encoder{s: s, supp: opts.IncludeSupplemental}
-	e.common.str(semconv.SessionIDKey, s.id)
-	e.suppCommon.str(semconv.SessionIDKey, s.id)
-	e.common.str("opencode.version", s.version)
-	if p := s.parentID; p != "" && p != s.id {
-		e.isSubagent = true
-		e.common.str(semconv.TermaAgentIDKey, s.id)
-		e.common.boolean(semconv.TermaAgentIsSubagentKey, true)
-		e.suppCommon.str(semconv.TermaAgentIDKey, s.id)
-		e.suppCommon.boolean(semconv.TermaAgentIsSubagentKey, true)
-		if session.ValidID(p) && opts.ParentPresent != nil && opts.ParentPresent(p) {
-			e.common.str("opencode.parent_session.id", p)
-			e.common.str(semconv.TermaAgentParentIDKey, p)
-			e.suppCommon.str(semconv.TermaAgentParentIDKey, p)
-		}
+	e := &encoder{s: s, supp: opts.IncludeSupplemental && !opts.ScanOnly}
+	if e.supp {
+		e.initCommon(opts.ParentPresent)
 	}
-	e.common.boolean(semconv.TermaSessionHistoricalKey, true)
-	e.suppCommon.boolean(semconv.TermaSessionHistoricalKey, true)
 	lastEmitted := -1
 	for i, ev := range s.events {
 		if ev.kind == evSystem {
 			continue
 		}
 		lastEmitted = i
-		if t := eventNanos(ev); e.minNanos == 0 || t < e.minNanos {
-			e.minNanos = t
+		if e.supp {
+			if t := eventNanos(ev); e.minNanos == 0 || t < e.minNanos {
+				e.minNanos = t
+			}
 		}
 	}
 	title := strings.TrimSpace(clean(s.title))
@@ -153,7 +141,9 @@ func encodeSession(ctx context.Context, s *ocSession, opts agents.HistoryReadOpt
 			return err
 		}
 		if ev.kind == evSystem {
-			e.bytes.SetSystem(e.s.id, ev.systemBytes)
+			if e.supp {
+				e.bytes.SetSystem(e.s.id, ev.systemBytes)
+			}
 			continue
 		}
 		if e.count > 0 && (ev.cwd != cwd || e.count >= segmentRecs) {
@@ -221,6 +211,10 @@ func logsOf(service, scopeName, version string, records []*logspb.LogRecord) *lo
 }
 
 func (e *encoder) add(ev ocEvent) {
+	if !e.supp {
+		e.addScanCount(ev)
+		return
+	}
 	switch ev.kind {
 	case evPrompt:
 		p := ev.prompt
@@ -269,9 +263,6 @@ func (e *encoder) log(event, body string, a kvs, t uint64) {
 
 func (e *encoder) suppLog(event string, a kvs, t uint64) {
 	e.count++
-	if !e.supp {
-		return
-	}
 	e.touched = append(e.touched, &logspb.LogRecord{
 		TimeUnixNano:   t,
 		SeverityNumber: logspb.SeverityNumber_SEVERITY_NUMBER_INFO,
@@ -283,9 +274,6 @@ func (e *encoder) suppLog(event string, a kvs, t uint64) {
 
 func (e *encoder) span(spanID []byte, spanName string, kind tracepb.Span_SpanKind, startMs, endMs int64, a kvs, failed bool) {
 	e.count++
-	if !e.supp {
-		return
-	}
 	status := &tracepb.Status{Code: tracepb.Status_STATUS_CODE_OK}
 	if failed {
 		status.Code = tracepb.Status_STATUS_CODE_ERROR
@@ -420,9 +408,6 @@ func (e *encoder) tool(t *ocTool) {
 		return
 	}
 	e.count++
-	if !e.supp {
-		return
-	}
 	var s kvs
 	s.str(semconv.SessionIDKey, e.s.id)
 	s.str(semconv.GenAIMainAgentNameKey, name)

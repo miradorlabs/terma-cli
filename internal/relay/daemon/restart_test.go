@@ -372,6 +372,6 @@ func askToMakeWay(t *testing.T, dir string) {
 
 func runsThis(t *testing.T, yes bool) {
 	was := serviceRunsThis
-	serviceRunsThis = func(string) bool { return yes }
+	serviceRunsThis = func(string, string) bool { return yes }
 	t.Cleanup(func() { serviceRunsThis = was })
 }

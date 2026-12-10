@@ -265,3 +265,36 @@ func ReadLineBoundedCount(r *bufio.Reader, limit int) (line []byte, bytesRead in
 		}
 	}
 }
+
+func ReadLineScratch(r *bufio.Reader, scratch *[]byte, limit int) (line []byte, bytesRead int64, oversized bool, err error) {
+	frag, err := r.ReadSlice('\n')
+	bytesRead = int64(len(frag))
+	if !errors.Is(err, bufio.ErrBufferFull) {
+		if len(frag) > limit {
+			return nil, bytesRead, true, err
+		}
+		return frag, bytesRead, false, err
+	}
+	buf := append((*scratch)[:0], frag...)
+	for errors.Is(err, bufio.ErrBufferFull) {
+		frag, err = r.ReadSlice('\n')
+		bytesRead += int64(len(frag))
+		if oversized {
+			continue
+		}
+		if len(buf)+len(frag) > limit {
+			oversized, buf = true, nil
+			continue
+		}
+		buf = append(buf, frag...)
+	}
+	if cap(buf) <= 1<<20 {
+		*scratch = buf[:0]
+	} else {
+		*scratch = nil
+	}
+	if oversized {
+		return nil, bytesRead, true, err
+	}
+	return buf, bytesRead, false, err
+}

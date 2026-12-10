@@ -20,6 +20,7 @@ import (
 type codexHistoryParser struct {
 	sessionID           string
 	includeSupplemental bool
+	scanOnly            bool
 	emit                func(agents.HistorySegment) error
 
 	metaTime      time.Time
@@ -61,14 +62,16 @@ type codexHistoryParser struct {
 	segStarted     bool
 	segCwd         string
 	segHasStart    bool
+	segCount       int
 	segNative      []*logspb.LogRecord
 	segSupplements []*logspb.LogRecord
 }
 
-func newCodexHistoryParser(sessionID string, includeSupplemental bool, emit func(agents.HistorySegment) error) *codexHistoryParser {
+func newCodexHistoryParser(sessionID string, includeSupplemental, scanOnly bool, emit func(agents.HistorySegment) error) *codexHistoryParser {
 	return &codexHistoryParser{
 		sessionID:           sessionID,
 		includeSupplemental: includeSupplemental,
+		scanOnly:            scanOnly,
 		emit:                emit,
 		originator:          codexDefaultOrigin,
 		modelProvider:       codexDefaultProv,
@@ -94,7 +97,10 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	if json.Unmarshal(line, &rec) != nil {
 		return nil
 	}
-	ts := parseCodexTime(rec.Timestamp)
+	var ts time.Time
+	if !p.scanOnly {
+		ts = parseCodexTime(rec.Timestamp)
+	}
 	switch rec.Type {
 	case "session_meta":
 		return p.handleSessionMeta(rec.Payload, ts)
@@ -274,6 +280,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return nil
 			}
 			p.emittedCalls[pl.Item.ID] = true
+			if p.scanOnly {
+				return p.emitScanRecord(ts)
+			}
 			argsJSON, _ := json.Marshal(map[string]any{"cmd": strings.Join(pl.Item.Command, " ")})
 			out := cmp.Or(pl.Item.FormattedOutput, pl.Item.AggregatedOutput)
 			success := pl.Item.Status == "completed"
@@ -322,14 +331,18 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 	}
 	switch pl.Type {
 	case "reasoning":
-		for _, s := range pl.Summary {
-			p.bytes.AddMessages("", int64(len(s.Text)))
+		if !p.scanOnly {
+			for _, s := range pl.Summary {
+				p.bytes.AddMessages("", int64(len(s.Text)))
+			}
 		}
 	case "message":
 		switch pl.Role {
 		case "developer", "system":
 			text := joinCodexText(pl.Content, "input_text")
-			p.bytes.SetSystem("", int64(len(text)))
+			if !p.scanOnly {
+				p.bytes.SetSystem("", int64(len(text)))
+			}
 			return p.emitPromptSkills(text, ts)
 		case "user":
 			text := joinCodexText(pl.Content, "input_text")
@@ -337,15 +350,26 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 				return nil
 			}
 			if !isCodexUserPrompt(text, pl.InternalMeta != nil, kindsOf(pl.InternalMeta)) {
-				p.bytes.AddMessages("", int64(len(text)))
+				if !p.scanOnly {
+					p.bytes.AddMessages("", int64(len(text)))
+				}
 				return p.emitPromptSkills(text, ts)
 			}
 			return p.emitUserPrompt(text, ts)
 		case "assistant":
+			if p.scanOnly && !p.includeSupplemental {
+				return nil
+			}
 			text := joinCodexText(pl.Content, "output_text")
-			p.bytes.AddMessages("", int64(len(text)))
+			if !p.scanOnly {
+				p.bytes.AddMessages("", int64(len(text)))
+			}
 			if !p.includeSupplemental || strings.TrimSpace(text) == "" {
 				return nil
+			}
+			if p.scanOnly {
+				p.lastPromptText = ""
+				return p.emitScanRecord(ts)
 			}
 			msgID := pl.ID
 			if !hookrun.EvidenceLabel.MatchString(msgID) {
@@ -358,14 +382,26 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			return p.emitAssistantReply(msgID, text, phase, ts)
 		}
 	case "custom_tool_call":
-		p.bytes.AddTools("", int64(len(pl.Input)))
+		if !p.scanOnly {
+			p.bytes.AddTools("", int64(len(pl.Input)))
+		}
 		if pl.CallID != "" {
-			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: pl.Input, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
+			args := ""
+			if !p.scanOnly || contexttelemetry.MayCarryToolSkill(pl.Name) {
+				args = pl.Input
+			}
+			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "function_call":
-		p.bytes.AddTools("", int64(len(pl.Arguments)))
+		if !p.scanOnly {
+			p.bytes.AddTools("", int64(len(pl.Arguments)))
+		}
 		if pl.CallID != "" {
-			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: pl.Arguments, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
+			args := ""
+			if !p.scanOnly || contexttelemetry.MayCarryToolSkill(pl.Name) {
+				args = pl.Arguments
+			}
+			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "custom_tool_call_output", "function_call_output":
 		if pl.CallID == "" || p.emittedCalls[pl.CallID] {
@@ -377,6 +413,19 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		if p.priorCwdCalls[pl.CallID] || !hadCall || call.Cwd != p.cwd {
 			delete(p.priorCwdCalls, pl.CallID)
 			return nil
+		}
+		if p.scanOnly {
+			p.ensureSegment(ts)
+			if contexttelemetry.MayCarryToolSkill(call.Name) {
+				if _, ok := contexttelemetry.ExtractToolSkill(call.Name, call.Arguments); ok {
+					out := decodeCodexOutput(pl.Output)
+					if codexOutputSuccess(pl.Output, out) {
+						p.segCount++
+					}
+				}
+			}
+			p.segCount++
+			return p.maybeFlushSegmentChunk()
 		}
 		out := decodeCodexOutput(pl.Output)
 		p.bytes.AddToolResult("", call.Name, int64(len(out)))

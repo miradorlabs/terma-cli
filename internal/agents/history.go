@@ -33,10 +33,10 @@ type HistoryDiscoverOptions struct {
 
 type HistoryReadOptions struct {
 	IncludeSupplemental bool
+	ScanOnly            bool
 	ParentPresent       func(parentSessionID string) bool
 	MaxRecordTime       time.Time
 	AdmitPath           func(cwd, target string, isDir bool) bool
-	MetadataOnly        bool
 }
 
 type HistorySegment struct {

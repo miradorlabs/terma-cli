@@ -12,6 +12,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 func digest(prefix, id string, n int) []byte {
@@ -62,6 +63,9 @@ func ocIsAuxiliary(c *ocCall) bool {
 }
 
 func ocDetectToolSkill(t *ocTool) string {
+	if !contexttelemetry.MayCarryToolSkill(t.name) {
+		return ""
+	}
 	if len(t.input) > 0 {
 		var raw any
 		if json.Unmarshal(t.input, &raw) == nil {
@@ -83,6 +87,50 @@ func ocDetectToolSkill(t *ocTool) string {
 		}
 	}
 	return ""
+}
+
+func (e *encoder) initCommon(parentPresent func(string) bool) {
+	s := e.s
+	e.common.str(semconv.SessionIDKey, s.id)
+	e.suppCommon.str(semconv.SessionIDKey, s.id)
+	e.common.str("opencode.version", s.version)
+	if p := s.parentID; p != "" && p != s.id {
+		e.isSubagent = true
+		e.common.str(semconv.TermaAgentIDKey, s.id)
+		e.common.boolean(semconv.TermaAgentIsSubagentKey, true)
+		e.suppCommon.str(semconv.TermaAgentIDKey, s.id)
+		e.suppCommon.boolean(semconv.TermaAgentIsSubagentKey, true)
+		if session.ValidID(p) && parentPresent != nil && parentPresent(p) {
+			e.common.str("opencode.parent_session.id", p)
+			e.common.str(semconv.TermaAgentParentIDKey, p)
+			e.suppCommon.str(semconv.TermaAgentParentIDKey, p)
+		}
+	}
+	e.common.boolean(semconv.TermaSessionHistoricalKey, true)
+	e.suppCommon.boolean(semconv.TermaSessionHistoricalKey, true)
+}
+
+func (e *encoder) addScanCount(ev ocEvent) {
+	e.count++
+	switch ev.kind {
+	case evPrompt:
+		e.count += len(contexttelemetry.ExtractPromptSkills(ev.prompt.text))
+	case evCall:
+		if ev.call.kind == "compaction" && ev.call.err == nil {
+			e.count++
+		}
+	case evTool:
+		t := ev.tool
+		if t.status != "completed" {
+			return
+		}
+		if ocDetectToolSkill(t) != "" {
+			e.count++
+		}
+		if editTool(t.name) && len(t.rawFiles) > 0 {
+			e.count++
+		}
+	}
 }
 
 func ocAppendBytesKVs(a *kvs, b contexttelemetry.CategoryBytes) {

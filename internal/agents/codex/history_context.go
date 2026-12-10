@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -37,21 +38,23 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 	if id := cmp.Or(pl.ID, pl.SessionID); session.ValidID(id) && p.sessionID == "" {
 		p.sessionID = id
 	}
-	p.applySessionSource(pl.Source)
-	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
-	if t := parseCodexTime(pl.Timestamp); !t.IsZero() {
-		p.metaTime = t
-	} else if !ts.IsZero() {
-		p.metaTime = ts
-	}
-	if pl.Originator != "" {
-		p.originator = pl.Originator
-	}
-	if pl.CLIVersion != "" {
-		p.cliVersion = pl.CLIVersion
-	}
-	if pl.ModelProvider != "" {
-		p.modelProvider = pl.ModelProvider
+	if !p.scanOnly {
+		p.applySessionSource(pl.Source)
+		p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
+		if t := parseCodexTime(pl.Timestamp); !t.IsZero() {
+			p.metaTime = t
+		} else if !ts.IsZero() {
+			p.metaTime = ts
+		}
+		if pl.Originator != "" {
+			p.originator = pl.Originator
+		}
+		if pl.CLIVersion != "" {
+			p.cliVersion = pl.CLIVersion
+		}
+		if pl.ModelProvider != "" {
+			p.modelProvider = pl.ModelProvider
+		}
 	}
 	p.metaCwd = pl.Cwd
 	if pl.Git != nil {
@@ -146,7 +149,31 @@ type codexPendingCompaction struct {
 	ts            time.Time
 }
 
+func (p *codexHistoryParser) addNative(lr *logspb.LogRecord) {
+	if !p.scanOnly {
+		p.segNative = append(p.segNative, lr)
+	}
+	p.segCount++
+}
+
+func (p *codexHistoryParser) addSupplement(lr *logspb.LogRecord) {
+	if !p.scanOnly {
+		p.segSupplements = append(p.segSupplements, lr)
+	}
+	p.segCount++
+}
+
+func (p *codexHistoryParser) emitScanRecord(ts time.Time) error {
+	p.ensureSegment(ts)
+	p.segCount++
+	return p.maybeFlushSegmentChunk()
+}
+
 func (p *codexHistoryParser) handleCompacted(raw json.RawMessage, ts time.Time) error {
+	if p.scanOnly {
+		p.recordCompaction("", "", 0, 0, 0, 0, ts)
+		return nil
+	}
 	var pl struct {
 		Message            string `json:"message"`
 		Trigger            string `json:"trigger"`
@@ -188,18 +215,20 @@ func (p *codexHistoryParser) recordCompaction(itemID, trigger string, preTokens,
 		if c.ts.IsZero() {
 			c.ts = ts
 		}
-		if summaryBytes > 0 {
+		if summaryBytes > 0 && !p.scanOnly {
 			p.bytes.AddSummary("", summaryBytes)
 		}
 		return
 	}
 	if p.compactedInTurn {
-		if summaryBytes > 0 {
+		if summaryBytes > 0 && !p.scanOnly {
 			p.bytes.AddSummary("", summaryBytes)
 		}
 		return
 	}
-	p.bytes.Compact("", summaryBytes)
+	if !p.scanOnly {
+		p.bytes.Compact("", summaryBytes)
+	}
 	p.compactedInTurn = true
 	p.pendingCompaction = &codexPendingCompaction{
 		itemID:        itemID,
@@ -222,6 +251,9 @@ func (p *codexHistoryParser) flushPendingCompaction() error {
 		return nil
 	}
 	p.pendingCompaction = nil
+	if p.scanOnly {
+		return p.emitScanRecord(c.ts)
+	}
 	p.ensureSegment(c.ts)
 	nanos := uint64(0)
 	if !c.ts.IsZero() && c.ts.UnixNano() > 0 {
@@ -245,7 +277,7 @@ func (p *codexHistoryParser) flushPendingCompaction() error {
 		Historical:          true,
 	})
 	lr.TraceId = c.traceBytes
-	p.segSupplements = append(p.segSupplements, lr)
+	p.addSupplement(lr)
 	return p.maybeFlushSegmentChunk()
 }
 
@@ -255,6 +287,10 @@ func (p *codexHistoryParser) emitPromptSkills(text string, ts time.Time) error {
 		return nil
 	}
 	p.ensureSegment(ts)
+	if p.scanOnly {
+		p.segCount += len(skills)
+		return p.maybeFlushSegmentChunk()
+	}
 	nanos := uint64(0)
 	if !ts.IsZero() && ts.UnixNano() > 0 {
 		nanos = uint64(ts.UnixNano())
@@ -272,7 +308,7 @@ func (p *codexHistoryParser) emitPromptSkills(text string, ts time.Time) error {
 			Historical:     true,
 		})
 		lr.TraceId = p.traceBytes
-		p.segSupplements = append(p.segSupplements, lr)
+		p.addSupplement(lr)
 	}
 	return p.maybeFlushSegmentChunk()
 }
@@ -301,7 +337,7 @@ func (p *codexHistoryParser) emitToolSkill(callID, toolName, arguments string, t
 		Historical:     true,
 	})
 	lr.TraceId = trace
-	p.segSupplements = append(p.segSupplements, lr)
+	p.addSupplement(lr)
 	return skill, nil
 }
 

@@ -217,8 +217,8 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 }
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
-	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, emit)
-	p.metaOnly = opts.MetadataOnly
+	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, opts.ScanOnly, emit)
+	p.metaOnly = opts.ScanOnly
 	f, err := os.Open(file.Path)
 	if err != nil {
 		return err
@@ -232,12 +232,13 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		return nil
 	}
 	br := bufio.NewReaderSize(f, 64<<10)
+	var scratch []byte
 	var offset int64
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, n, over, rerr := pisession.ReadLineBoundedCount(br, codexLineMax)
+		line, n, over, rerr := pisession.ReadLineScratch(br, &scratch, codexLineMax)
 		if over {
 			return fmt.Errorf("%s: %w", file.Path, errLineTooLong)
 		}
@@ -261,6 +262,9 @@ var _ agents.HistorySource = Agent{}
 
 func codexOutputSuccess(raw json.RawMessage, decoded string) bool {
 	checkJSON := func(s string) (decided, ok bool) {
+		if len(s) == 0 || s[0] != '{' {
+			return false, true
+		}
 		var obj struct {
 			ExitCode *int64 `json:"exit_code"`
 			IsError  bool   `json:"is_error"`

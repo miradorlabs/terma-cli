@@ -52,7 +52,11 @@ func (p *codexHistoryParser) ensureSegment(ts time.Time) {
 	}
 	if !p.segHasStart {
 		p.segHasStart = true
-		p.segNative = append(p.segNative, p.makeConversationStartRecord(ts))
+		var lr *logspb.LogRecord
+		if !p.scanOnly {
+			lr = p.makeConversationStartRecord(ts)
+		}
+		p.addNative(lr)
 	}
 }
 
@@ -119,9 +123,14 @@ func (p *codexHistoryParser) emitUserPrompt(text string, ts time.Time) error {
 	p.lastPromptText = text
 	p.lastPromptTurn = p.turnID
 	p.compactedInTurn = false
-	p.bytes.AddMessages("", int64(len(text)))
+	if !p.scanOnly {
+		p.bytes.AddMessages("", int64(len(text)))
+	}
 	if err := p.emitPromptSkills(text, ts); err != nil {
 		return err
+	}
+	if p.scanOnly {
+		return p.emitScanRecord(ts)
 	}
 	p.ensureSegment(ts)
 	nanos := p.uniqueNanos("codex.user_prompt", ts)
@@ -130,7 +139,7 @@ func (p *codexHistoryParser) emitUserPrompt(text string, ts time.Time) error {
 		cStrKV("prompt", text),
 		cIntKV("prompt_length", int64(len(text))),
 	)
-	p.segNative = append(p.segNative, &logspb.LogRecord{
+	p.addNative(&logspb.LogRecord{
 		TimeUnixNano:         nanos,
 		ObservedTimeUnixNano: nanos,
 		TraceId:              p.traceBytes,
@@ -142,6 +151,9 @@ func (p *codexHistoryParser) emitUserPrompt(text string, ts time.Time) error {
 
 func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) error {
 	p.lastPromptText = ""
+	if p.scanOnly {
+		return p.emitScanRecord(ts)
+	}
 	p.ensureSegment(ts)
 	nanos := p.uniqueNanos("codex.sse_event", ts)
 	attrs := p.commonNativeAttrs("codex.sse_event", ts)
@@ -164,7 +176,7 @@ func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) er
 	if !p.isAuxiliary {
 		attrs = p.bytes.Snapshot("").AppendOTLP(attrs)
 	}
-	p.segNative = append(p.segNative, &logspb.LogRecord{
+	p.addNative(&logspb.LogRecord{
 		TimeUnixNano:         nanos,
 		ObservedTimeUnixNano: nanos,
 		TraceId:              p.traceBytes,
@@ -212,7 +224,7 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 	if durationMs >= 0 {
 		attrs = append(attrs, cIntKV("duration_ms", durationMs))
 	}
-	p.segNative = append(p.segNative, &logspb.LogRecord{
+	p.addNative(&logspb.LogRecord{
 		TimeUnixNano:         nanos,
 		ObservedTimeUnixNano: nanos,
 		TraceId:              trace,
@@ -254,7 +266,7 @@ func (p *codexHistoryParser) emitAssistantReply(msgID, text, phase string, ts ti
 	if !p.isAuxiliary {
 		attrs = p.bytes.Snapshot("").AppendOTLP(attrs)
 	}
-	p.segSupplements = append(p.segSupplements, &logspb.LogRecord{
+	p.addSupplement(&logspb.LogRecord{
 		TimeUnixNano:         nanos,
 		ObservedTimeUnixNano: nanos,
 		TraceId:              p.traceBytes,
@@ -266,7 +278,7 @@ func (p *codexHistoryParser) emitAssistantReply(msgID, text, phase string, ts ti
 }
 
 func (p *codexHistoryParser) maybeFlushSegmentChunk() error {
-	if len(p.segNative)+len(p.segSupplements) >= codexMaxSegRecords {
+	if p.segCount >= codexMaxSegRecords {
 		return p.flushSegmentWithReset(false)
 	}
 	return nil
@@ -299,7 +311,7 @@ func (p *codexHistoryParser) flushSegment() error {
 }
 
 func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
-	if len(p.segNative) == 0 && len(p.segSupplements) == 0 {
+	if p.segCount == 0 {
 		if reset {
 			p.segStarted = false
 			p.segHasStart = false
@@ -308,8 +320,9 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 	}
 	nativeRecs := p.segNative
 	suppRecs := p.segSupplements
+	count := p.segCount
 	cwd := p.segCwd
-	p.segNative, p.segSupplements = nil, nil
+	p.segNative, p.segSupplements, p.segCount = nil, nil, 0
 	if reset {
 		p.segStarted, p.segHasStart = false, false
 	}
@@ -318,7 +331,7 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		SourceSystem: codexSourceSystem,
 		SessionID:    p.sessionID,
 		Cwd:          cwd,
-		RecordCount:  len(nativeRecs) + len(suppRecs),
+		RecordCount:  count,
 	}
 	if cwd != "" && cwd == p.metaCwd {
 		seg.FallbackRepoURL = p.metaRepoURL

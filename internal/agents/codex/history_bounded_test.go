@@ -90,7 +90,7 @@ func TestCodexReadHistoryFailsClosedOnAnOversizedLine(t *testing.T) {
 	id := "55555555-5555-5555-5555-555555555555"
 	body := codexMetaLine(id, "") + `{"type":"response_item","payload":{"text":"` + string(bytes.Repeat([]byte("a"), codexLineMax)) + `"}}` + "\n"
 	path := writeCodexRollout(t, home, "rollout-2026-11-20T10-00-00-"+id+".jsonl", body, 0o600)
-	err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{SourceSystem: codexSourceSystem, SessionID: id, Path: path}, agents.HistoryReadOptions{MetadataOnly: true}, func(agents.HistorySegment) error { return nil })
+	err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{SourceSystem: codexSourceSystem, SessionID: id, Path: path}, agents.HistoryReadOptions{ScanOnly: true}, func(agents.HistorySegment) error { return nil })
 	if !errors.Is(err, errLineTooLong) {
 		t.Fatalf("err = %v, want errLineTooLong", err)
 	}
