@@ -34,7 +34,7 @@ func decideSupervisedOutcome(sum history.Summary, uploadErr error, yielded bool,
 		keep.state, keep.exit = backfillmeta.StateYielded, ExitYielded
 		return keep
 	case uploadErr != nil:
-		keep.state, keep.exit, keep.lastError = supervisedErrorState(uploadErr), ExitIncomplete, uploadErr.Error()
+		keep.state, keep.exit, keep.lastError = supervisedErrorState(uploadErr), supervisedErrorExit(uploadErr), uploadErr.Error()
 		return keep
 	case sum.Interrupted:
 		keep.state, keep.exit = backfillmeta.StateRetryBackoff, ExitIncomplete
@@ -70,13 +70,27 @@ func decideSupervisedOutcome(sum history.Summary, uploadErr error, yielded bool,
 }
 
 func supervisedErrorState(err error) string {
-	if he, ok := errors.AsType[*historyError](err); ok && (he.exit == ExitSignedOut || he.exit == ExitNotSetUp || he.exit == ExitAccountMismatch) {
-		return backfillmeta.StatePausedAuth
-	}
-	if _, ok := errors.AsType[*history.AccountChangedError](err); ok {
+	switch supervisedErrorExit(err) {
+	case ExitSignedOut, ExitNotSetUp, ExitAccountMismatch:
 		return backfillmeta.StatePausedAuth
 	}
 	return backfillmeta.StateRetryBackoff
+}
+
+func supervisedErrorExit(err error) int {
+	if he, ok := errors.AsType[*historyError](err); ok {
+		return he.exit
+	}
+	if _, ok := errors.AsType[*history.AccountChangedError](err); ok {
+		return ExitAccountMismatch
+	}
+	if _, ok := errors.AsType[*history.SignInLostError](err); ok {
+		return ExitSignedOut
+	}
+	if _, ok := errors.AsType[*history.SignInRetiredError](err); ok {
+		return ExitSignedOut
+	}
+	return ExitIncomplete
 }
 
 func firstRetryableIssue(sum history.Summary) (string, bool) {

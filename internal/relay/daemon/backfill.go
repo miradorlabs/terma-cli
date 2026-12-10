@@ -64,6 +64,7 @@ type backfillHold struct {
 	generation uint64
 	attempts   int
 	lastErr    string
+	onNudge    bool
 }
 
 type Backfill struct {
@@ -142,6 +143,7 @@ func (b *Backfill) Run(stopCtx context.Context) {
 			return
 		case <-b.nudge:
 			t.Stop()
+			b.releaseNudgeHolds()
 		case <-t.C:
 		}
 	}
@@ -159,7 +161,7 @@ func (b *Backfill) next() (backfillmeta.Job, bool) {
 		}
 		if b.cfg.Check != nil {
 			if err := b.cfg.Check(j); err != nil {
-				b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, lastErr: err.Error()})
+				b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, lastErr: err.Error(), until: now.Add(backfillAuthRecheck), onNudge: true})
 				continue
 			}
 		}
@@ -194,6 +196,16 @@ func (b *Backfill) hold(j backfillmeta.Job, h *backfillHold) {
 	}
 	h.generation = j.Generation
 	b.holds[jobKey(j)] = h
+}
+
+func (b *Backfill) releaseNudgeHolds() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, h := range b.holds {
+		if h.onNudge {
+			h.until = time.Time{}
+		}
+	}
 }
 
 func (b *Backfill) clearHold(j backfillmeta.Job) {

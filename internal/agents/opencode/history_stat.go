@@ -124,7 +124,11 @@ func moves2Agg(schema dbSchema) string {
 }
 
 func movesQuery(schema dbSchema, where string) string {
-	return `SELECT session_id, COALESCE(` + seqColumn(schema) + `,0), COALESCE(id,''), CAST(COALESCE(data,'') AS BLOB) FROM session_message WHERE type = 'location-switched'` + where + ` ORDER BY session_id, ` + seqColumn(schema) + `, id`
+	order := ` ORDER BY session_id, id`
+	if seq := seqColumn(schema); seq != "0" {
+		order = ` ORDER BY session_id, ` + seq + `, id`
+	}
+	return `SELECT session_id, COALESCE(` + seqColumn(schema) + `,0), COALESCE(id,''), CAST(COALESCE(data,'') AS BLOB) FROM session_message WHERE type = 'location-switched'` + where + order
 }
 
 func digestMoves(ctx context.Context, tx *sql.Tx, q string, args []any, into func(sessionID, digest string)) error {

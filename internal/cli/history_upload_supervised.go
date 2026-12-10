@@ -3,8 +3,10 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -79,7 +81,11 @@ func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploa
 	err = app.runHistoryUpload(cmd, ctx, child, nil)
 	close(run.finished)
 	run.releaseLock()
-	return err
+	if _, ok := errors.AsType[exitError](err); ok || err == nil {
+		return err
+	}
+	fmt.Fprintln(cmd.ErrOrStderr(), "terma history upload:", err)
+	return run.result(mapHistoryUploadError(err))
 }
 
 func cmpOr(v, def string) string {
@@ -110,10 +116,26 @@ func (app *App) validateSupervisedJob(args historyUploadArgs, env, project, serv
 	return job, 0
 }
 
+func captureDiscoveryEnv(keys []string) map[string]string {
+	env := make(map[string]string, len(keys))
+	for _, k := range keys {
+		v := os.Getenv(k)
+		if v != "" && !filepath.IsAbs(v) {
+			if abs, err := filepath.Abs(v); err == nil {
+				v = abs
+			}
+		}
+		env[k] = v
+	}
+	return env
+}
+
 func applyDiscoveryEnv(env map[string]string, allowed []string) {
 	for _, k := range allowed {
-		if v, ok := env[k]; ok && v != "" {
+		if v := env[k]; v != "" {
 			_ = os.Setenv(k, v)
+		} else {
+			_ = os.Unsetenv(k)
 		}
 	}
 }
