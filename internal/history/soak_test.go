@@ -191,6 +191,11 @@ func (h *soakHarness) giant() {
 	h.check(r.exitCode == 0 && r.m.Err == "" && r.m.Failed == 0, "giant upload completed without failures (exit %d, err %q, failed %d)", r.exitCode, r.m.Err, r.m.Failed)
 	h.check(r.m.SentSessions == 46, "giant upload sent %d of 46 sessions", r.m.SentSessions)
 	h.resources("giant", r)
+	for _, src := range []string{"claude", "copilot", "opencode"} {
+		h.srv.reset()
+		one := h.run(soakCfg{Name: "b_giant_" + src, Home: home, StateDir: filepath.Join(h.root, "giant-state-"+src), Sources: []string{src}})
+		h.t.Logf("giant %s alone: rss %.1f MiB, GC %.1f%% of used CPU, wall %v, sent %d", src, one.m.PeakRSSMiB, 100*one.m.GCCPUFrac, one.m.Wall, one.m.SentSessions)
+	}
 }
 
 func (h *soakHarness) rate() {
