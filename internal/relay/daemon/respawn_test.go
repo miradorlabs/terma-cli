@@ -4,11 +4,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/flock"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/relay/service"
 )
 
 const updated = "/opt/terma/1.3.0/terma"
@@ -178,11 +181,13 @@ func TestAnUpdatedRelaysReplacementDefersToAWaitingServiceOrFollower(t *testing.
 		runsThis   bool
 		asks       bool
 	}{
-		{"a service of this terma waits", ServiceWaitFile, true, false},
+		{"a service of the updated terma waits", ServiceWaitFile, true, false},
 		{"a follower waits", FollowLockFile, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			runsThis(t, tc.runsThis)
+			was := serviceRunsThis
+			serviceRunsThis = func(_, exe string) bool { return tc.runsThis && exe == updated }
+			t.Cleanup(func() { serviceRunsThis = was })
 			stateDir, dir, _ := setUpRelay(t)
 			starts := startsRecorded(t)
 			unlock, err := flock.TryLock(filepath.Join(dir, tc.held))
@@ -200,5 +205,80 @@ func TestAnUpdatedRelaysReplacementDefersToAWaitingServiceOrFollower(t *testing.
 				t.Fatalf("afterRelay asked the waiting relay to keep waiting: %v, want %v", asked, tc.asks)
 			}
 		})
+	}
+}
+
+func serviceOfAnUpdatedTerma(t *testing.T) (stateDir, dir, exe string) {
+	t.Helper()
+	stateDir, dir = sandboxService(t)
+	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("tok\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	exe = filepath.Join(t.TempDir(), "terma")
+	if err := os.WriteFile(exe, []byte("terma 1.3.0"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m, err := serviceWith(stateDir, relayEnv(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Exe = exe
+	def, err := m.Definition()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := m.Path()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(def), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return stateDir, dir, exe
+}
+
+func TestAnUpdatedRelaysReplacementLeavesTheUpdatedTermasWaitingServiceToTakeOver(t *testing.T) {
+	if !service.Supported() {
+		t.Skip("no relay service on this platform")
+	}
+	stateDir, dir, exe := serviceOfAnUpdatedTerma(t)
+	unmark, err := flock.TryLock(filepath.Join(dir, ServiceWaitFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(unmark)
+	starts := startsRecorded(t)
+
+	RespawnFrom(exe, stateDir, "1.3.0")
+	if got := starts.all(); len(got) != 0 {
+		t.Fatalf("afterRelay started %q beside the service of the terma it updated to, which waits to take over", got)
+	}
+}
+
+func TestAnUpdatedRelaysReplacementSupersedesAnOlderServiceRelayOfTheUpdatedTerma(t *testing.T) {
+	if !service.Supported() {
+		t.Skip("no relay service on this platform")
+	}
+	stateDir, dir, exe := serviceOfAnUpdatedTerma(t)
+	starts := startsRecorded(t)
+	c := runConfig(stateDir, 0, nil)
+	c.Version, c.Service = "1.2.0", true
+	r := startRun(t, c)
+	awaitRecord(t, r, dir)
+	info, _ := RunningRelay(dir)
+
+	RespawnFrom(exe, stateDir, "1.3.0")
+	data, err := os.ReadFile(filepath.Join(dir, ReplaceFile))
+	if err != nil {
+		t.Fatalf("afterRelay left the older service relay (pid %d) of the terma it updated to running: %v", info.PID, err)
+	}
+	if want := strconv.Itoa(info.PID) + "\n"; string(data) != want {
+		t.Fatalf("afterRelay asked %q to step aside, want %q", data, want)
+	}
+	if got := starts.all(); len(got) != 0 {
+		t.Fatalf("afterRelay started %q beside a service relay, which its supervisor restarts", got)
 	}
 }

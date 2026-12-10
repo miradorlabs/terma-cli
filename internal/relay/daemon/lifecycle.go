@@ -131,7 +131,7 @@ func supersedeRelay(exe, stateDir, version string, running RunInfo) {
 		return
 	}
 	service := running.Launch == LaunchService
-	ours := serviceRunsThis(stateDir)
+	ours := serviceRunsThis(stateDir, exe)
 	if service && !ours {
 		return
 	}
@@ -274,7 +274,7 @@ var follow = func(dir, exe string) {
 	_ = start(dir, exe, "--follow")
 }
 
-var serviceRunsThis = func(stateDir string) bool { return CheckService(stateDir).Current }
+var serviceRunsThis = func(stateDir, exe string) bool { return checkServiceOf(stateDir, exe).Current }
 
 var start = func(dir, exe string, args ...string) error {
 	var err error
@@ -334,7 +334,7 @@ func RespawnFrom(exe, stateDir, version string) {
 		supersedeRelay(exe, stateDir, version, running)
 		return
 	}
-	if !serviceRunsThis(stateDir) || !serviceWaiting(dir) {
+	if !serviceRunsThis(stateDir, exe) || !serviceWaiting(dir) {
 		askToFollow(dir)
 		follow(dir, exe)
 	}
