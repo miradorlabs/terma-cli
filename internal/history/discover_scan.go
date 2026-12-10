@@ -8,11 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-const (
-	discoverWorkers = 8
-	discoverWindow  = 2 * discoverWorkers
-)
-
 type segSummary struct {
 	target     RouteTarget
 	ok         bool
@@ -63,13 +58,15 @@ func scanHistoryFiles(
 	resumableKeys map[string]bool,
 	resolver *cwdResolver,
 	consented func(global bool) bool,
+	cache *scanCache,
 ) *fileScans {
 	bySession := indexBySession(files)
 	childrenByParent := buildChildrenMap(files)
 	s := &fileScans{}
-	if len(files) < discoverWorkers {
+	workers := cache.workerCount()
+	if len(files) < workers {
 		s.scan = func(i int) fileScan {
-			return scanHistoryFile(ctx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented)
+			return scanHistoryFile(ctx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented, cache)
 		}
 		return s
 	}
@@ -79,7 +76,7 @@ func scanHistoryFiles(
 	for i := range s.results {
 		s.results[i] = make(chan fileScan, 1)
 	}
-	s.slots = make(chan struct{}, discoverWindow)
+	s.slots = make(chan struct{}, 2*workers)
 	jobs := make(chan int)
 	s.wg.Go(func() {
 		defer close(jobs)
@@ -95,14 +92,14 @@ func scanHistoryFiles(
 			jobs <- i
 		}
 	})
-	for range discoverWorkers {
+	for range workers {
 		s.wg.Go(func() {
 			for i := range jobs {
 				if err := workCtx.Err(); err != nil {
 					s.results[i] <- fileScan{err: err}
 					continue
 				}
-				s.results[i] <- scanHistoryFile(workCtx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented)
+				s.results[i] <- scanHistoryFile(workCtx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented, cache)
 			}
 		})
 	}
@@ -118,6 +115,7 @@ func scanHistoryFile(
 	resumableKeys map[string]bool,
 	resolver *cwdResolver,
 	consented func(global bool) bool,
+	cache *scanCache,
 ) fileScan {
 	res := fileScan{key: SessionKey(f.SourceSystem, f.SessionID)}
 	companions := collectFamily(f, bySession, childrenByParent)
@@ -134,18 +132,45 @@ func scanHistoryFile(
 		return res
 	}
 	res.companions = companions
-	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{IncludeSupplemental: false}, func(seg agents.HistorySegment) error {
+	fp, cacheable := scanFingerprint{}, false
+	if cache.enabled() {
+		fp, cacheable = fingerprintHistoryFile(src, f)
+	}
+	if cacheable {
+		if segs, hit := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp); hit {
+			for _, cs := range segs {
+				if err := ctx.Err(); err != nil {
+					res.err = err
+					return res
+				}
+				res.addSegment(ctx, cs.segment(f.SourceSystem, f.SessionID), resolver, consented)
+			}
+			return res
+		}
+	}
+	var fresh []cachedSegment
+	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{MetadataOnly: true, IncludeSupplemental: false}, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		target, ok, skipReason := resolver.resolve(ctx, seg)
-		if ok && !consented(target.Project.Policy.Global()) {
-			ok, skipReason = false, SkipNotSelected
+		if seg.RecordCount > 0 && cacheable {
+			fresh = append(fresh, cachedSegmentOf(seg))
 		}
-		if seg.RecordCount > 0 {
-			res.segs = append(res.segs, segSummary{target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
-		}
+		res.addSegment(ctx, seg, resolver, consented)
 		return nil
 	})
+	if res.err == nil && cacheable {
+		cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: fresh})
+	}
 	return res
+}
+
+func (res *fileScan) addSegment(ctx context.Context, seg agents.HistorySegment, resolver *cwdResolver, consented func(global bool) bool) {
+	target, ok, skipReason := resolver.resolve(ctx, seg)
+	if ok && !consented(target.Project.Policy.Global()) {
+		ok, skipReason = false, SkipNotSelected
+	}
+	if seg.RecordCount > 0 {
+		res.segs = append(res.segs, segSummary{target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
+	}
 }

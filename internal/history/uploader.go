@@ -6,92 +6,15 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
-	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
-
-type Options struct {
-	StateDir         string
-	Profile          string
-	Account          string
-	ServerKey        bool
-	ServerKeyProject string
-	ServerKeyAuthURL string
-	AuthURL          string
-	Version          string
-	State            routing.State
-	ReloadState      func() (routing.State, error)
-	OnOrgAccessLost  func(orgID, authURL string, epochs map[string]int64, at time.Time)
-	Sources          []agents.HistorySource
-	SourcesChosen    bool
-	Filter           *relay.ContentFilter
-	Holdings         HoldingsChecker
-	Transport        *Transport
-	EndpointFor      func(projectID string) string
-	ServerKeyFor     func(projectID string) (string, error)
-	UserIDFor        func(project routing.Project, endpoint string) string
-	ProjectLabel     func(project routing.Project) string
-	Since            time.Time
-	ActiveWindow     *time.Duration
-	MaxReqBytes      int
-	DryRun           bool
-	RetryFailed      bool
-	PlanFirst        bool
-	FailOnSignInLost bool
-	CheckSignInLost  func(ctx context.Context, account string) error
-	Now              func() time.Time
-	Progress         func(ProgressEvent)
-	ConsentFor       func(global bool) hookrun.Consent
-	Workers          int
-	DiscoverWorkers  int
-	Supervised       bool
-	OfflineWait      time.Duration
-	InfiniteOffline  bool
-	InfiniteThrottle bool
-	JobGeneration    uint64
-	AcquireLock      func() (func(), error)
-	OnStoreOpened    func(fenceAndClose func())
-	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
-}
-
-type StatusStore interface {
-	WriteBackfillStatus(ctx context.Context, st backfillmeta.Status) error
-	ReadBackfillStatus(ctx context.Context) (backfillmeta.Status, bool, error)
-}
-
-func (opts Options) serialized() Options {
-	var mu sync.Mutex
-	if reload := opts.ReloadState; reload != nil {
-		opts.ReloadState = func() (routing.State, error) {
-			mu.Lock()
-			defer mu.Unlock()
-			return reload()
-		}
-	}
-	if consent := opts.ConsentFor; consent != nil {
-		opts.ConsentFor = func(global bool) hookrun.Consent {
-			mu.Lock()
-			defer mu.Unlock()
-			return consent(global)
-		}
-	}
-	if check := opts.CheckSignInLost; check != nil {
-		opts.CheckSignInLost = func(ctx context.Context, account string) error {
-			mu.Lock()
-			defer mu.Unlock()
-			return check(ctx, account)
-		}
-	}
-	return opts
-}
 
 func sourceConsented(src agents.HistorySource, opts Options, global bool) bool {
 	c, ok := src.(agents.ContentConsent)
@@ -135,8 +58,8 @@ type routeBucket struct {
 	struck   bool
 }
 
-func Upload(ctx context.Context, opts Options) (Summary, error) {
-	sum := newSummary(opts.DryRun)
+func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
+	sum = newSummary(opts.DryRun)
 	nowFn := opts.Now
 	if nowFn == nil {
 		nowFn = time.Now
@@ -159,22 +82,45 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		return t.ProjectID
 	}
 	planTotal := 0
+	var progress *progressWriter
 	report := func(ev ProgressEvent) {
-		if opts.Progress == nil {
-			return
-		}
 		if ev.Overall > 0 {
 			ev.OverallTotal = planTotal
 		}
-		opts.Progress(ev)
+		if opts.Progress != nil {
+			opts.Progress(ev)
+		}
+		if progress != nil && progressKinds[ev.Kind] {
+			progress.observe(&sum, ev.OverallTotal-ev.Overall, false)
+		}
 	}
 
+	var store *Store
 	if !opts.DryRun {
-		unlock, err := LockUpload(opts.StateDir, opts.Account, opts.Profile)
-		if err != nil {
-			return sum, err
+		acquire := opts.AcquireLock
+		if acquire == nil {
+			acquire = func() (func(), error) { return LockUpload(opts.StateDir, opts.Account, opts.Profile) }
+		}
+		unlock, lockErr := acquire()
+		if lockErr != nil {
+			return sum, lockErr
 		}
 		defer unlock()
+		defer func() {
+			progress.observe(&sum, 0, true)
+			if opts.OnFinish != nil {
+				var status StatusStore
+				if store != nil {
+					status = store
+				}
+				if ferr := opts.OnFinish(ctx, status, sum, err); ferr != nil && err == nil {
+					err = ferr
+				}
+			}
+			if cerr := store.Close(); cerr != nil && err == nil {
+				err = cerr
+			}
+		}()
 	}
 
 	opts = opts.serialized()
@@ -195,11 +141,25 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		return v
 	}
 
-	existingStates, resumableByRoute, resumableKeys, err := preloadStates(opts)
+	report(ProgressEvent{Kind: ProgressStart})
+	if !opts.DryRun {
+		if store, err = OpenStoreForUpload(opts.StateDir, opts.Account, opts.Profile); err != nil {
+			store = nil
+			return sum, err
+		}
+		if opts.OnStoreOpened != nil {
+			opts.OnStoreOpened(store.FenceAndClose)
+		}
+		opts.store = store
+		if opts.Supervised {
+			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), nowFn)
+			progress.observe(&sum, 0, true)
+		}
+	}
+	existingStates, resumableByRoute, resumableKeys, err := preloadStates(opts, store)
 	if err != nil {
 		return sum, err
 	}
-	report(ProgressEvent{Kind: ProgressStart})
 	if err := ctx.Err(); err != nil {
 		sum.Interrupted = true
 		return sum, err
@@ -327,6 +287,9 @@ func discoverAndPlan(
 		sp.records += recs
 		sp.estimatedBytes += bytes
 	}
+	cache := newScanCache(ctx, opts, now)
+	completed := false
+	defer func() { cache.finish(completed) }()
 	for _, src := range opts.Sources {
 		if err := ctx.Err(); err != nil {
 			sum.Interrupted = true
@@ -344,7 +307,7 @@ func discoverAndPlan(
 			}
 			return nil, nil, fmt.Errorf("discover %s history: %w", src.SourceSystem(), err)
 		}
-		scanned := scanHistoryFiles(ctx, src, files, resumableKeys, resolver, sourceConsentMemo(src, opts))
+		scanned := scanHistoryFiles(ctx, src, files, resumableKeys, resolver, sourceConsentMemo(src, opts), cache)
 		defer scanned.stop()
 		for i, f := range files {
 			if err := ctx.Err(); err != nil {
@@ -433,5 +396,6 @@ func discoverAndPlan(
 			}
 		}
 	}
+	completed = true
 	return buckets, held, nil
 }

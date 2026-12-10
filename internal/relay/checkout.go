@@ -46,14 +46,14 @@ func stampCheckout(p *part, ran claim.Claim, toolContent bool, homeDir string) {
 	if !toolContent {
 		return
 	}
-	for key, value := range map[string]string{
-		semconv.TermaRepositoryRootKey:         ran.Root,
-		semconv.TermaWorkingDirectoryKey:       ran.Cwd,
-		semconv.TermaRepositoryWorktreeNameKey: ran.Worktree,
-		semconv.TermaHomeDirectoryKey:          homeDir,
+	for _, kv := range [...][2]string{
+		{semconv.TermaRepositoryRootKey, ran.Root},
+		{semconv.TermaWorkingDirectoryKey, ran.Cwd},
+		{semconv.TermaRepositoryWorktreeNameKey, ran.Worktree},
+		{semconv.TermaHomeDirectoryKey, homeDir},
 	} {
-		if value != "" {
-			stamp(p, key, value)
+		if kv[1] != "" {
+			stamp(p, kv[0], kv[1])
 		}
 	}
 }
