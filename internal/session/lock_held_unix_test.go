@@ -3,8 +3,12 @@
 package session
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -125,5 +129,48 @@ func TestAContendedMergeKeepsALockedTouch(t *testing.T) {
 		if !slices.Contains(got[child.Key()], fresh) && !slices.Contains(got[parent.Key()], fresh) {
 			t.Fatalf("round %d: a merge that missed the lock lost the locked touch of %s: %v", round, fresh, got)
 		}
+	}
+}
+
+func TestConsumeAndMergeNameWhyTheLockFailed(t *testing.T) {
+	t.Parallel()
+	store := patient(bound(Open(t.TempDir()), foldA))
+	sess := Session{ID: "s1", Tool: "codex"}
+	if err := store.Touch(sess, []string{"seed.go"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	lock := filepath.Join(store.dir, lockFile)
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "gone", lockFile), lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Consume(sess.Key(), []string{"seed.go"}); !errors.Is(err, ErrBusy) || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("consume with an unopenable lock: %v; want ErrBusy naming the missing lock", err)
+	}
+	if _, err := store.Merge(sess.ID, Session{ID: "s2", Tool: "codex"}, time.Now()); !errors.Is(err, ErrBusy) || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("merge with an unopenable lock: %v; want ErrBusy naming the missing lock", err)
+	}
+	hasty := bound(Open(t.TempDir()), foldA)
+	hasty.lockWait = time.Millisecond
+	held(t, hasty)
+	if err := hasty.Consume(sess.Key(), nil); !errors.Is(err, ErrBusy) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("consume while another process holds the lock: %v; want ErrBusy naming the timeout", err)
+	}
+}
+
+func TestALockLostToARetiredStoreIsNotBusy(t *testing.T) {
+	t.Parallel()
+	gone := Open(filepath.Join(t.TempDir(), "store"))
+	_, err := gone.lockOrBusy()
+	if !errors.Is(err, ErrBusy) || !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("lock in a removed store: %v; want ErrBusy wrapping ENOENT", err)
+	}
+	if err := gone.unlessGone(err); err != nil {
+		t.Errorf("consume or merge after the store was retired: %v; want nil", err)
+	}
+	if err := gone.unlessGone(fmt.Errorf("%w: %w", ErrBusy, context.DeadlineExceeded)); !errors.Is(err, ErrBusy) {
+		t.Errorf("a timeout in a removed store: %v; want ErrBusy", err)
 	}
 }

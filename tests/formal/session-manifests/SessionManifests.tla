@@ -28,7 +28,6 @@ CONSTANTS
     MaxClaimRetries,       \* claim() retry cap (8 in Go)
     MaxCreateRetries,      \* create() retry cap (3 in Go)
     MaxInode,              \* bound on store.lock inode numbers (>= 3)
-    FixParkMkdir,          \* FALSE = real Go (Park !held has no MkdirAll); TRUE = MkdirAll retry
     Break                  \* "none" or vacuity break name
 
 AllOps == {"Touch", "Consume", "Merge", "Prune", "Retire", "Park", "Unpark", "Take"}
@@ -56,7 +55,6 @@ ASSUME AllowDeliverFail \in BOOLEAN
 ASSUME MaxClaimRetries \in Nat \ {0}
 ASSUME MaxCreateRetries \in Nat \ {0}
 ASSUME MaxInode \in Nat \ {0}
-ASSUME FixParkMkdir \in BOOLEAN
 ASSUME Break \in {
     "none",
     "overwriteOwner",
@@ -77,7 +75,8 @@ ASSUME Break \in {
     "consumeSkipsClaim",
     "mergeSkipsClaim",
     "consumeIgnoresHeld",
-    "mergeIgnoresHeld"
+    "mergeIgnoresHeld",
+    "parkSkipsMkdir"
 }
 
 \* Derived per-worker configuration maps
@@ -242,7 +241,7 @@ ghostVars == <<freshTouchedOk, consumedFiles, mergedInto, parkedOk, deliveredIte
 vars == <<diskLockVars, diskManifestVars, diskParkVars, workerCoreVars, workerDataVars, ghostVars>>
 
 -----------------------------------------------------------------------------
-(* Pure helpers mirroring owner.go:23-46 and session.go:100-102,295-370 *)
+(* Pure helpers mirroring owner.go:23-46 and session.go:101-103,308-383 *)
 
 Conflicts(a, b) ==
     a \in Accounts /\ b \in Accounts /\ a # b
@@ -335,6 +334,9 @@ PostAcquirePC(w, held) ==
       [] op[w] = "Take" ->
             IF held THEN "take_rename" ELSE "done_ok"
       [] OTHER -> "done_err"
+
+LockGonePC(w) ==
+    IF op[w] \in {"Consume", "Merge"} THEN "done_ok" ELSE PostAcquirePC(w, FALSE)
 
 SeededSessions == InitOldSessions \cup InitFreshASessions \cup InitFreshBSessions
 
@@ -446,7 +448,7 @@ FlockOpenW(w) ==
     /\ IF ~dirExists THEN
           /\ wHeld' = [wHeld EXCEPT ![w] = FALSE]
           /\ wInCrit' = [wInCrit EXCEPT ![w] = FALSE]
-          /\ pc' = [pc EXCEPT ![w] = PostAcquirePC(w, FALSE)]
+          /\ pc' = [pc EXCEPT ![w] = LockGonePC(w)]
           /\ UNCHANGED <<diskLockVars, wOpenInode>>
        ELSE IF lockInode = 0 THEN
           /\ nextInode <= MaxInode
@@ -489,7 +491,7 @@ FlockAcquireW(w) ==
           IF ~dirExists THEN
              /\ wHeld' = [wHeld EXCEPT ![w] = FALSE]
              /\ wInCrit' = [wInCrit EXCEPT ![w] = FALSE]
-             /\ pc' = [pc EXCEPT ![w] = PostAcquirePC(w, FALSE)]
+             /\ pc' = [pc EXCEPT ![w] = LockGonePC(w)]
              /\ UNCHANGED <<diskLockVars, wOpenInode, wLockInode>>
           ELSE IF lockInode = 0 THEN
              /\ nextInode <= MaxInode
@@ -687,7 +689,7 @@ ClaimLinkOExclCreate == \E w \in Workers : ClaimLinkOExclCreateW(w)
 ClaimLinkOExclWrite == \E w \in Workers : ClaimLinkOExclWriteW(w)
 
 -----------------------------------------------------------------------------
-(* 4. Touch (session.go:202-267) *)
+(* 4. Touch (session.go:215-280) *)
 
 TouchCheckOwnerW(w) ==
     /\ pc[w] = "touch_check_owner"
@@ -823,7 +825,7 @@ TouchLockedWriteW(w) ==
 TouchLockedWrite == \E w \in Workers : TouchLockedWriteW(w)
 
 -----------------------------------------------------------------------------
-(* 5. Consume (session.go:361-370,497-518) *)
+(* 5. Consume (session.go:374-383,510-531) *)
 
 ConsumeLoadW(w) ==
     /\ pc[w] \in {"consume_load", "consume_reload"}
@@ -874,7 +876,7 @@ ConsumeWriteW(w) ==
 ConsumeWrite == \E w \in Workers : ConsumeWriteW(w)
 
 -----------------------------------------------------------------------------
-(* 6. Merge (session.go:361-370,520-579) *)
+(* 6. Merge (session.go:374-383,533-592) *)
 
 MergeLoadSrcW(w) ==
     /\ pc[w] = "merge_load_src"
@@ -1002,7 +1004,7 @@ MergeRemoveFromW(w) ==
 MergeRemoveFrom == \E w \in Workers : MergeRemoveFromW(w)
 
 -----------------------------------------------------------------------------
-(* 7. Prune (session.go:581-591,725-760) & Retire (session.go:593-619) *)
+(* 7. Prune (session.go:594-604,741-776) & Retire (session.go:606-632) *)
 
 PruneSnapshotW(w) ==
     /\ pc[w] = "prune_snapshot"
@@ -1149,7 +1151,7 @@ RetireRemoveDirW(w) ==
 RetireRemoveDir == \E w \in Workers : RetireRemoveDirW(w)
 
 -----------------------------------------------------------------------------
-(* 8. Park, Unpark, Take (session.go:621-714) *)
+(* 8. Park, Unpark, Take (session.go:634-717,892-907) *)
 
 ParkWriteW(w) ==
     /\ pc[w] = "park_write"
@@ -1166,7 +1168,7 @@ ParkWriteW(w) ==
              /\ UnlockVars(w)
              /\ UNCHANGED <<dirExists, parkedClosed, badRetireClobber, badParkRetireEnoent>>
        ELSE
-          IF ~dirExists /\ ~FixParkMkdir THEN
+          IF ~dirExists /\ Break = "parkSkipsMkdir" THEN
              /\ badParkRetireEnoent' = TRUE
              /\ pc' = [pc EXCEPT ![w] = "done_err"]
              /\ UNCHANGED <<dirExists, parkedOpen, parkedClosed, parkedOk,

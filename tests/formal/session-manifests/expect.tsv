@@ -6,7 +6,7 @@ manifests-safety-merge-claim-fixed	pass
 manifests-safety-consume-held	pass
 manifests-safety-merge-held	pass
 manifests-safety-retire-fixed	pass
+manifests-safety-park-retire	pass
 manifests-safety-parking	pass
 manifests-liveness	pass	OperationsTerminate
 manifests-chart	pass	OperationsTerminate
-manifests-finding-park-retire-enoent	fail:NoRetireClobberingLiveWrite
