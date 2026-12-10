@@ -20,6 +20,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
+const historySinceAll = "all"
+
 const (
 	maxActiveWindowDays = 100 * 365
 	maxActiveWindow     = maxActiveWindowDays * 24 * time.Hour
@@ -53,16 +55,25 @@ func parseHistorySince(spec string, now time.Time) (time.Time, error) {
 	if s == "" {
 		return time.Time{}, errors.New("--since cannot be empty")
 	}
+	if strings.EqualFold(s, historySinceAll) {
+		return time.Time{}, nil
+	}
 	if strings.HasSuffix(s, "d") && len(s) > 1 {
 		days, err := strconv.Atoi(s[:len(s)-1])
 		if err != nil || days <= 0 {
 			return time.Time{}, fmt.Errorf("invalid --since %q: expected a positive number of days (e.g. 90d)", spec)
+		}
+		if days > maxActiveWindowDays {
+			return time.Time{}, fmt.Errorf("invalid --since %q: exceeds maximum of %dd; use all for every session", spec, maxActiveWindowDays)
 		}
 		return now.Add(-time.Duration(days) * 24 * time.Hour), nil
 	}
 	if d, err := time.ParseDuration(s); err == nil {
 		if d <= 0 {
 			return time.Time{}, fmt.Errorf("invalid --since %q: duration must be positive", spec)
+		}
+		if d > maxActiveWindow {
+			return time.Time{}, fmt.Errorf("invalid --since %q: exceeds maximum of %dd; use all for every session", spec, maxActiveWindowDays)
 		}
 		return now.Add(-d), nil
 	}
@@ -72,7 +83,7 @@ func parseHistorySince(spec string, now time.Time) (time.Time, error) {
 	if t, err := time.Parse("2006-01-02", s); err == nil {
 		return t.UTC(), nil
 	}
-	return time.Time{}, fmt.Errorf("invalid --since %q: use a duration like 90d or 48h, or a date like 2026-08-01", spec)
+	return time.Time{}, fmt.Errorf("invalid --since %q: use all, a duration like 90d or 48h, or a date like 2026-08-01", spec)
 }
 
 func parseHistoryActiveWindow(spec string) (time.Duration, error) {
@@ -175,7 +186,7 @@ func checkStreamSignIn(dir, profile string) error {
 	return nil
 }
 
-func confirmSignInLost(dir, profile, authURL, expectUser string) func(context.Context, string) error {
+func confirmSignInLost(dir, profile, authURL, expectUser string, supervised bool) func(context.Context, string) error {
 	return func(_ context.Context, account string) error {
 		ident, err := auth.LoadIdentity(dir, profile)
 		if errors.Is(err, auth.ErrNotLoggedIn) {
@@ -190,6 +201,9 @@ func confirmSignInLost(dir, profile, authURL, expectUser string) func(context.Co
 		if auth.AccountKey(ident.AuthURL, ident.UserID) != account || ident.CheckEnvironment(authURL) != nil {
 			if expectUser != "" {
 				return &history.AccountChangedError{Err: accountChanged(expectUser)}
+			}
+			if supervised {
+				return &history.AccountChangedError{Err: accountChanged("")}
 			}
 			return nil
 		}

@@ -843,7 +843,7 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 			Account:          fx.account,
 			Body:             []byte("payload"),
 			FailOnSignInLost: true,
-			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, ""),
+			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "", false),
 		})
 		var lost *history.SignInLostError
 		var transient *history.TransientError
@@ -862,7 +862,7 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 			Account:          fx.account,
 			Body:             []byte("payload"),
 			FailOnSignInLost: true,
-			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, ""),
+			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "", false),
 		})
 		if !errors.As(err, &lost) {
 			t.Fatalf("after DeleteCredential, Transport.Send = %v, want *history.SignInLostError", err)
@@ -876,7 +876,7 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 		if err := saveSignIn(fx.cfgDir, replacement); err != nil {
 			t.Fatal(err)
 		}
-		check := confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "")
+		check := confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "", false)
 		if got := check(context.Background(), fx.account); got != nil {
 			t.Errorf("confirmSignInLost = %v, want nil for valid replacement session", got)
 		}

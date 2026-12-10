@@ -61,9 +61,13 @@ func TestParseHistorySince(t *testing.T) {
 	if err != nil || !got.Equal(now.Add(-90*24*time.Hour)) {
 		t.Errorf("90d = (%v, %v)", got, err)
 	}
-	got, err = parseHistorySince("40000d", now)
-	if err != nil || !got.Equal(now.Add(-time.Duration(40000)*24*time.Hour)) {
-		t.Errorf("40000d = (%v, %v)", got, err)
+	got, err = parseHistorySince("36500d", now)
+	if err != nil || !got.Equal(now.Add(-time.Duration(36500)*24*time.Hour)) {
+		t.Errorf("36500d = (%v, %v)", got, err)
+	}
+	got, err = parseHistorySince("all", now)
+	if err != nil || !got.IsZero() {
+		t.Errorf("all = (%v, %v)", got, err)
 	}
 	got, err = parseHistorySince("48h", now)
 	if err != nil || !got.Equal(now.Add(-48*time.Hour)) {
@@ -81,7 +85,8 @@ func TestParseHistorySince(t *testing.T) {
 		"abcd":     `invalid --since "abcd": expected a positive number of days (e.g. 90d)`,
 		"0":        `invalid --since "0": duration must be positive`,
 		"-1h":      `invalid --since "-1h": duration must be positive`,
-		"nonsense": `invalid --since "nonsense": use a duration like 90d or 48h, or a date like 2026-08-01`,
+		"nonsense": `invalid --since "nonsense": use all, a duration like 90d or 48h, or a date like 2026-08-01`,
+		"40000d":   `invalid --since "40000d": exceeds maximum of 36500d; use all for every session`,
 	}
 	for spec, want := range wantErrs {
 		if _, err := parseHistorySince(spec, now); err == nil || err.Error() != want {
@@ -712,10 +717,10 @@ func TestHistoryUploadPiSessionsAndAnUnverifiableFork(t *testing.T) {
 	}
 }
 
-func TestHistoryUploadDefaultsToThirtyDays(t *testing.T) {
+func TestHistoryUploadDefaultsToAllHistory(t *testing.T) {
 	fx := newHistoryFixture(t)
-	if got := testApp.newHistoryUploadCommand().Flags().Lookup("since").DefValue; got != "30d" {
-		t.Fatalf("--since default = %q, want 30d", got)
+	if got := testApp.newHistoryUploadCommand().Flags().Lookup("since").DefValue; got != "all" {
+		t.Fatalf("--since default = %q, want all", got)
 	}
 	old := time.Now().Add(-45 * 24 * time.Hour)
 	for _, p := range []string{fx.ccPath, fx.cxPath} {
@@ -723,27 +728,27 @@ func TestHistoryUploadDefaultsToThirtyDays(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, _, err := termaRun{}.exec(t, "history", "upload", "-o", "json")
+	out, _, err := termaRun{}.exec(t, "history", "upload", "--since", "30d", "-o", "json")
 	if err != nil {
-		t.Fatalf("default upload: %v\n%s", err, out)
+		t.Fatalf("--since 30d upload: %v\n%s", err, out)
 	}
 	var sum history.Summary
 	if err := json.Unmarshal([]byte(out), &sum); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	if sum.SentSessions != 0 || sum.SkippedSessions[history.SkipOutsideSince] != 2 {
-		t.Fatalf("default run sent %d, outside_since=%d, want 0 and 2 for 45-day-old sessions\n%s", sum.SentSessions, sum.SkippedSessions[history.SkipOutsideSince], out)
+		t.Fatalf("--since 30d sent %d, outside_since=%d, want 0 and 2 for 45-day-old sessions\n%s", sum.SentSessions, sum.SkippedSessions[history.SkipOutsideSince], out)
 	}
-	out, _, err = termaRun{}.exec(t, "history", "upload", "--since", "90d", "-o", "json")
+	out, _, err = termaRun{}.exec(t, "history", "upload", "-o", "json")
 	if err != nil {
-		t.Fatalf("--since 90d upload: %v\n%s", err, out)
+		t.Fatalf("default upload: %v\n%s", err, out)
 	}
 	sum = history.Summary{}
 	if err := json.Unmarshal([]byte(out), &sum); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	if sum.SentSessions != 2 || fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
-		t.Fatalf("--since 90d sent %d (project-a=%d project-b=%d), want both 45-day-old sessions\n%s", sum.SentSessions, fx.receivedBy("project-a"), fx.receivedBy("project-b"), out)
+		t.Fatalf("default run sent %d (project-a=%d project-b=%d), want both 45-day-old sessions\n%s", sum.SentSessions, fx.receivedBy("project-a"), fx.receivedBy("project-b"), out)
 	}
 }
 
