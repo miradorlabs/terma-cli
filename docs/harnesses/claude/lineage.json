@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.341",
-    "builds": 121
+    "newest": "2.1.345",
+    "builds": 122
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -3182,6 +3182,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.BUN_ENVisMappedTypeNodeprocess": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.345",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.BUN_ENVprocess": {
       "kind": "env_var",
       "ranges": [
@@ -3212,8 +3223,8 @@
         },
         {
           "since": "2.1.339",
-          "until": null,
-          "removed": null
+          "until": "2.1.341",
+          "removed": "2.1.345"
         }
       ],
       "since_bounded": false

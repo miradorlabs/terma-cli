@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T16:25:32.798203894Z",
+  "generated_at": "2026-12-10T19:27:49.348276337Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.345",
+      "released_at": "2026-12-10T19:01:30.239Z",
+      "captured_at": "2026-12-10T19:27:49.348276337Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.341",
+      "changes": 50,
+      "categories": {
+        "config": 2,
+        "filesystem": 5,
+        "hooks": 24,
+        "prompt": 2,
+        "telemetry": 15,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 46,
+        "notable": 4
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+382 −386 chars)",
+        "Interactive session's injected context changed (+382 −386 chars)",
+        "Bash tool parameter run_in_background: description changed (+289 −466 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-10T19:27:49.348276337Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -6279,38 +6316,6 @@
         "Behaviour: compaction added",
         "Command removed: `codex mcp-server`",
         "New setting: allow_symlinked_codex_home"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.267",
-      "released_at": "2026-09-09T18:25:42.82Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.266",
-      "changes": 15,
-      "categories": {
-        "config": 13,
-        "network": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 13,
-        "notable": 2
-      },
-      "undocumented": 11,
-      "highlights": [
-        "Bash tool parameter description: description changed (+167 −0 chars)",
-        "Vendor telemetry event no longer sent: tengu_artifact_mcp_switch",
-        "New setting: maxEffortLevel"
       ],
       "signing": "valid"
     }

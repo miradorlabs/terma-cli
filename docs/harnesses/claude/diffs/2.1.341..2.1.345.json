@@ -1,0 +1,1138 @@
+{
+  "schema_version": 1,
+  "harness": "claude",
+  "from": "2.1.341",
+  "to": "2.1.345",
+  "generated_at": "2026-12-10T19:27:49.348276337Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 50,
+    "categories": {
+      "config": 2,
+      "filesystem": 5,
+      "hooks": 24,
+      "prompt": 2,
+      "telemetry": 15,
+      "tools": 2
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 46,
+      "notable": 4
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "prompt.context.2.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "2",
+        "text"
+      ],
+      "title": "Injected context changed (+382 −386 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -59,7 +59,7 @@\n Examples: \"allow npm commands\", \"add bq permission to global settings\", \"move permission to user settings\", \"set DEBUG=true\", \"when claude stops show X\".\n For simple settings like theme/model, suggest the /config command.\n - keybindings-help: Use when the user wants to customize keyboard shortcuts, rebind keys, add chord bindings, or modify ~/.claude/keybindings.json. Examples: \"rebind ctrl+s\", \"add a chord shortcut\", \"change the submit key\", \"customize keybindings\".\n-- code-review: Review the current diff, or a PR number/branch/path target, for correctness bugs (plus broken CLAUDE.md rules and cleanups where the model's recipe covers them; see /simplify) at the effort level given first, before any target (low|medium|high|xhigh|max: from few high-confidence findings to many, some uncertain); with no level given, it reuses the level you typed last.\n+- code-review: Review the current diff, or a PR number/branch/path target, for correctness bugs (plus, from medium up on most models, broken CLAUDE.md rules; for cleanups, see /simplify) at the effort level given first, before any target (low|medium|high|xhigh|max: from few high-confidence findings to many, some uncertain); with no level given, it reuses the level you typed last.\n Pass --comment to post findings as inline PR comments, or --fix to apply them to the working tree after the review.\n Pass --max-findings <n> to report up to n findings, or --max-findings all for every finding.\n The choice stays until you pass --max-findings default.\n",
+      "stats": {
+        "added_chars": 382,
+        "removed_chars": 386
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.interactive.context.2.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "interactive",
+        "context",
+        "2",
+        "text"
+      ],
+      "title": "Interactive session's injected context changed (+382 −386 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -64,7 +64,7 @@\n Examples: \"allow npm commands\", \"add bq permission to global settings\", \"move permission to user settings\", \"set DEBUG=true\", \"when claude stops show X\".\n For simple settings like theme/model, suggest the /config command.\n - keybindings-help: Use when the user wants to customize keyboard shortcuts, rebind keys, add chord bindings, or modify ~/.claude/keybindings.json. Examples: \"rebind ctrl+s\", \"add a chord shortcut\", \"change the submit key\", \"customize keybindings\".\n-- code-review: Review the current diff, or a PR number/branch/path target, for correctness bugs (plus broken CLAUDE.md rules and cleanups where the model's recipe covers them; see /simplify) at the effort level given first, before any target (low|medium|high|xhigh|max: from few high-confidence findings to many, some uncertain); with no level given, it reuses the level you typed last.\n+- code-review: Review the current diff, or a PR number/branch/path target, for correctness bugs (plus, from medium up on most models, broken CLAUDE.md rules; for cleanups, see /simplify) at the effort level given first, before any target (low|medium|high|xhigh|max: from few high-confidence findings to many, some uncertain); with no level given, it reuses the level you typed last.\n Pass --comment to post findings as inline PR comments, or --fix to apply them to the working tree after the review.\n Pass --max-findings <n> to report up to n findings, or --max-findings all for every finding.\n The choice stays until you pass --max-findings default.\n",
+      "stats": {
+        "added_chars": 382,
+        "removed_chars": 386
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.Bash.input_schema.properties.run_in_background.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "Bash",
+        "input_schema",
+        "properties",
+        "run_in_background",
+        "description"
+      ],
+      "title": "Bash tool parameter run_in_background: description changed (+289 −466 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,5 +1,1 @@\n-Set to true to run this command in the background.\n-With it, `timeout` limits how long the command may run in the background before it is stopped (default 600000 ms, max 7200000 ms).\n-A longer `timeout` is cut to the max.\n-If a command needs longer, say so before starting it, or run it as steps that each fit.\n-The user can raise the longest `timeout` allowed with BASH_MAX_TIMEOUT_MS in Claude Code's environment or settings; exporting it in a shell command has no effect.\n+Set to true to run this command in the background. With it, `timeout` limits how long the command may run in the background before it is stopped (default 600000 ms, max 7200000 ms). If a command needs longer, split it or first tell the user, who can raise the max with BASH_MAX_TIMEOUT_MS.\n",
+      "stats": {
+        "added_chars": 289,
+        "removed_chars": 466
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.Workflow.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "Workflow",
+        "description"
+      ],
+      "title": "Workflow tool description changed (+385 −421 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -24,14 +24,12 @@\n   const results = await pipeline(\n     DIMENSIONS,\n     d => agent(d.prompt, {label: `review:${d.key}`, phase: 'Review', schema: FINDINGS_SCHEMA}),\n-    review => parallel(review.findings.map(f => () =>\n-      agent(`Adversarially verify: ${f.title}`, {label: `verify:${f.file}`, phase: 'Verify', schema: VERDICT_SCHEMA})\n-        .then(v => ({...f, verdict: v}))\n-    ))\n+    // One verifier per reviewer, not per finding, so more findings don't mean more agents.\n+    ({findings}, d) => findings.length &&\n+      agent(`Adversarially verify each: ${JSON.stringify(findings)}`, {label: `verify:${d.key}`, phase: 'Verify', schema: VERDICTS_SCHEMA})\n+        .then(v => ({verdicts: v, findings}), e => ({error: e.message, findings}))\n   )\n-  const confirmed = results.flat().filter(Boolean).filter(f => f.verdict?.isReal)\n-  return { confirmed }\n-  // Dimension 'bugs' findings verify while dimension 'perf' is still reviewing. No wasted wall-clock.\n+  return results.filter(Boolean)\n \n Before writing a script, load the `workflow-authoring` skill — the workflow authoring reference: script API and gotchas, resume, the **Ultracode** section, quality patterns, worked examples.\n \n",
+      "stats": {
+        "added_chars": 385,
+        "removed_chars": 421
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.logs/api_request.keys.cache_outcome",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/api_request",
+        "keys",
+        "cache_outcome"
+      ],
+      "title": "New telemetry field: cache_outcome on logs/api_request",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.logs/api_request.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/api_request",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on logs/api_request",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.logs/api_request.keys.context_window_size",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/api_request",
+        "keys",
+        "context_window_size"
+      ],
+      "title": "New telemetry field: context_window_size on logs/api_request",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "number"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.logs/assistant_response.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/assistant_response",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on logs/assistant_response",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.logs/subagent_completed.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/subagent_completed",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on logs/subagent_completed",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.logs/tool_decision.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/tool_decision",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on logs/tool_decision",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.logs/tool_decision.keys.model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/tool_decision",
+        "keys",
+        "model"
+      ],
+      "title": "New telemetry field: model on logs/tool_decision",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.metrics/claude_code.code_edit_tool.decision.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/claude_code.code_edit_tool.decision",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on metrics/claude_code.code_edit_tool.decision",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.metrics/claude_code.code_edit_tool.decision.keys.model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/claude_code.code_edit_tool.decision",
+        "keys",
+        "model"
+      ],
+      "title": "New telemetry field: model on metrics/claude_code.code_edit_tool.decision",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.metrics/claude_code.cost.usage.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/claude_code.cost.usage",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on metrics/claude_code.cost.usage",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.metrics/claude_code.lines_of_code.count.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/claude_code.lines_of_code.count",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on metrics/claude_code.lines_of_code.count",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.metrics/claude_code.token.usage.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/claude_code.token.usage",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on metrics/claude_code.token.usage",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.traces/claude_code.llm_request.keys.cache_outcome",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/claude_code.llm_request",
+        "keys",
+        "cache_outcome"
+      ],
+      "title": "New telemetry field: cache_outcome on traces/claude_code.llm_request",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.traces/claude_code.llm_request.keys.canonical_model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/claude_code.llm_request",
+        "keys",
+        "canonical_model"
+      ],
+      "title": "New telemetry field: canonical_model on traces/claude_code.llm_request",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "unclassified",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "telemetry.surfaces.traces/claude_code.llm_request.keys.cost_usd",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/claude_code.llm_request",
+        "keys",
+        "cost_usd"
+      ],
+      "title": "New telemetry field: cost_usd on traces/claude_code.llm_request",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "number"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PermissionDenied.keys.context_window",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PermissionDenied",
+        "keys",
+        "context_window"
+      ],
+      "title": "PermissionDenied hook payload field context_window added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PermissionDenied.keys.context_window.context_window_size",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PermissionDenied",
+        "keys",
+        "context_window.context_window_size"
+      ],
+      "title": "PermissionDenied hook payload field context_window.context_window_size added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window.context_window_size",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PermissionDenied.keys.model",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PermissionDenied",
+        "keys",
+        "model"
+      ],
+      "title": "PermissionDenied hook payload field model added",
+      "impact": "informational",
+      "before": null,
+      "after": "model",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PermissionRequest.keys.context_window",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PermissionRequest",
+        "keys",
+        "context_window"
+      ],
+      "title": "PermissionRequest hook payload field context_window added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PermissionRequest.keys.context_window.context_window_size",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PermissionRequest",
+        "keys",
+        "context_window.context_window_size"
+      ],
+      "title": "PermissionRequest hook payload field context_window.context_window_size added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window.context_window_size",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PermissionRequest.keys.model",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PermissionRequest",
+        "keys",
+        "model"
+      ],
+      "title": "PermissionRequest hook payload field model added",
+      "impact": "informational",
+      "before": null,
+      "after": "model",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PostToolUse.keys.context_window",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PostToolUse",
+        "keys",
+        "context_window"
+      ],
+      "title": "PostToolUse hook payload field context_window added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PostToolUse.keys.context_window.context_window_size",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PostToolUse",
+        "keys",
+        "context_window.context_window_size"
+      ],
+      "title": "PostToolUse hook payload field context_window.context_window_size added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window.context_window_size",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PostToolUse.keys.model",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PostToolUse",
+        "keys",
+        "model"
+      ],
+      "title": "PostToolUse hook payload field model added",
+      "impact": "informational",
+      "before": null,
+      "after": "model",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PostToolUseFailure.keys.context_window",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PostToolUseFailure",
+        "keys",
+        "context_window"
+      ],
+      "title": "PostToolUseFailure hook payload field context_window added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PostToolUseFailure.keys.context_window.context_window_size",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PostToolUseFailure",
+        "keys",
+        "context_window.context_window_size"
+      ],
+      "title": "PostToolUseFailure hook payload field context_window.context_window_size added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window.context_window_size",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PostToolUseFailure.keys.model",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PostToolUseFailure",
+        "keys",
+        "model"
+      ],
+      "title": "PostToolUseFailure hook payload field model added",
+      "impact": "informational",
+      "before": null,
+      "after": "model",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PreToolUse.keys.context_window",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PreToolUse",
+        "keys",
+        "context_window"
+      ],
+      "title": "PreToolUse hook payload field context_window added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PreToolUse.keys.context_window.context_window_size",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PreToolUse",
+        "keys",
+        "context_window.context_window_size"
+      ],
+      "title": "PreToolUse hook payload field context_window.context_window_size added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window.context_window_size",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.PreToolUse.keys.model",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "PreToolUse",
+        "keys",
+        "model"
+      ],
+      "title": "PreToolUse hook payload field model added",
+      "impact": "informational",
+      "before": null,
+      "after": "model",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.Stop.keys.context_window",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "Stop",
+        "keys",
+        "context_window"
+      ],
+      "title": "Stop hook payload field context_window added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.Stop.keys.context_window.context_window_size",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "Stop",
+        "keys",
+        "context_window.context_window_size"
+      ],
+      "title": "Stop hook payload field context_window.context_window_size added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window.context_window_size",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.Stop.keys.model",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "Stop",
+        "keys",
+        "model"
+      ],
+      "title": "Stop hook payload field model added",
+      "impact": "informational",
+      "before": null,
+      "after": "model",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.StopFailure.keys.context_window",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "StopFailure",
+        "keys",
+        "context_window"
+      ],
+      "title": "StopFailure hook payload field context_window added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.StopFailure.keys.context_window.context_window_size",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "StopFailure",
+        "keys",
+        "context_window.context_window_size"
+      ],
+      "title": "StopFailure hook payload field context_window.context_window_size added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window.context_window_size",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.StopFailure.keys.model",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "StopFailure",
+        "keys",
+        "model"
+      ],
+      "title": "StopFailure hook payload field model added",
+      "impact": "informational",
+      "before": null,
+      "after": "model",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.SubagentStop.keys.context_window",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "SubagentStop",
+        "keys",
+        "context_window"
+      ],
+      "title": "SubagentStop hook payload field context_window added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.SubagentStop.keys.context_window.context_window_size",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "SubagentStop",
+        "keys",
+        "context_window.context_window_size"
+      ],
+      "title": "SubagentStop hook payload field context_window.context_window_size added",
+      "impact": "informational",
+      "before": null,
+      "after": "context_window.context_window_size",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "hooks.events.SubagentStop.keys.model",
+      "category": "hooks",
+      "op": "added",
+      "path": [
+        "hooks",
+        "events",
+        "SubagentStop",
+        "keys",
+        "model"
+      ],
+      "title": "SubagentStop hook payload field model added",
+      "impact": "informational",
+      "before": null,
+      "after": "model",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.BUN_ENVisMappedTypeNodeprocess",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "BUN_ENVisMappedTypeNodeprocess"
+      ],
+      "title": "New environment variable: BUN_ENVisMappedTypeNodeprocess",
+      "impact": "informational",
+      "before": null,
+      "after": "BUN_ENVisMappedTypeNodeprocess",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.BUN_ENVprocess",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "BUN_ENVprocess"
+      ],
+      "title": "Environment variable no longer read: BUN_ENVprocess",
+      "impact": "informational",
+      "before": "BUN_ENVprocess",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline --encoding=none -n 5",
+      "category": "filesystem",
+      "op": "changed",
+      "path": [
+        "filesystem",
+        "darwin/arm64",
+        "exec",
+        "git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline --encoding=none -n 5"
+      ],
+      "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+15 −0 chars) (darwin/arm64)",
+      "impact": "informational",
+      "before": "git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline -n 5",
+      "after": "git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline --encoding=none -n 5",
+      "text_diff": "@@ -46,4 +46,5 @@\n --no-optional-locks log\n --no-color\n --oneline\n+--encoding=none\n -n 5\n",
+      "stats": {
+        "added_chars": 15,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "filesystem.linux/amd64.paths./etc/gitconfig",
+      "category": "filesystem",
+      "op": "added",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "paths",
+        "/etc/gitconfig"
+      ],
+      "title": "Now looks for /etc/gitconfig (linux/amd64)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "ops": [
+          "probe"
+        ],
+        "phases": [
+          "turn"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "filesystem.linux/amd64.paths.<claude-config>/settings.local.json",
+      "category": "filesystem",
+      "op": "added",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "paths",
+        "<claude-config>/settings.local.json"
+      ],
+      "title": "Now looks for <claude-config>/settings.local.json (linux/amd64)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "ops": [
+          "probe"
+        ],
+        "phases": [
+          "turn"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "filesystem.linux/amd64.paths.<home>/.claude/state/runner-folders",
+      "category": "filesystem",
+      "op": "added",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "paths",
+        "<home>/.claude/state/runner-folders"
+      ],
+      "title": "Now looks for ~/.claude/state/runner-folders (linux/amd64)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "ops": [
+          "probe"
+        ],
+        "phases": [
+          "turn"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline --encoding=none -n 5",
+      "category": "filesystem",
+      "op": "changed",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "exec",
+        "/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline --encoding=none -n 5"
+      ],
+      "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+15 −0 chars) (linux/amd64)",
+      "impact": "informational",
+      "before": "/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline -n 5",
+      "after": "/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline --encoding=none -n 5",
+      "text_diff": "@@ -46,4 +46,5 @@\n --no-optional-locks log\n --no-color\n --oneline\n+--encoding=none\n -n 5\n",
+      "stats": {
+        "added_chars": 15,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}
