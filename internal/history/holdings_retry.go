@@ -17,8 +17,6 @@ const (
 	offlineSustainedBase = 15 * time.Second
 	offlineSustainedMax  = 5 * time.Minute
 	shortRetryAttempts   = 3
-	infiniteThrottleCap  = 5 * time.Minute
-	infiniteWaitBudget   = time.Duration(1<<62 - 1)
 )
 
 type holdingsFailure int
@@ -99,10 +97,7 @@ func (c *APIHoldingsChecker) sleepFn(client *api.Client) func(context.Context, t
 }
 
 func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Client, gate *pauseGate, call func(context.Context) error) error {
-	throttle := newThrottleTracker(c.Rand)
-	if c.InfiniteThrottle {
-		throttle.budget = infiniteWaitBudget
-	}
+	throttle := newThrottleTrackerFor(c.Rand, c.InfiniteThrottle)
 	offline := &offlineTracker{limit: c.OfflineWait, infinite: c.InfiniteOffline, rand: c.randFn()}
 	short := 0
 	sleep := c.sleepFn(client)
@@ -110,7 +105,7 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := gate.wait(ctx, func(ctx context.Context, d time.Duration) error {
+		if err := gate.waitNow(ctx, c.now, func(ctx context.Context, d time.Duration) error {
 			return c.Keepalive.sleep(ctx, d, RetryPhaseHoldings, 0, sleep)
 		}); err != nil {
 			return err
@@ -131,7 +126,7 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 		if kind == holdingsOffline {
 			client.CloseIdleConnections()
 		}
-		resumeAt := time.Now().Add(wait)
+		resumeAt := c.now().Add(wait)
 		if hold {
 			gate.hold(resumeAt)
 		}
