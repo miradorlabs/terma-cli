@@ -86,17 +86,24 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		}
 		return t.ProjectID
 	}
-	planTotal := 0
+	planTotal, listed := 0, 0
 	var progress *progressWriter
 	report := func(ev ProgressEvent) {
 		if ev.Overall > 0 {
 			ev.OverallTotal = planTotal
 		}
+		if ev.Kind == ProgressDiscover {
+			listed = ev.Total
+		}
 		if opts.Progress != nil {
 			opts.Progress(ev)
 		}
 		if progress != nil && progressKinds[ev.Kind] {
-			progress.observe(&sum, ev.OverallTotal-ev.Overall, false)
+			remaining := listed - handledSessions(&sum)
+			if planTotal > 0 {
+				remaining = ev.OverallTotal - ev.Overall
+			}
+			progress.observe(&sum, remaining, false)
 		}
 	}
 
@@ -157,8 +164,19 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		}
 		opts.store = store
 		if opts.Supervised {
-			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), nowFn)
+			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), nowFn, opts.Transport.WireBytesSent)
 			progress.observe(&sum, 0, true)
+			defer progress.startTicker()()
+			if t := opts.Transport; t != nil {
+				prevPause := t.OnPauseState
+				t.OnPauseState = func(state, lastErr string) {
+					progress.setPause(state)
+					if prevPause != nil {
+						prevPause(state, lastErr)
+					}
+				}
+				defer func() { t.OnPauseState = prevPause }()
+			}
 		}
 	}
 	existingStates, resumableByRoute, resumableKeys, err := preloadStates(opts, store)

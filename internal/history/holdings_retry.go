@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 const (
@@ -105,10 +106,17 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		gateWaited := false
 		if err := gate.waitNow(ctx, c.now, func(ctx context.Context, d time.Duration) error {
+			gateWaited = true
 			return c.Keepalive.sleep(ctx, d, RetryPhaseHoldings, 0, sleep)
 		}); err != nil {
 			return err
+		}
+		if gateWaited {
+			if err := c.recheck(ctx); err != nil {
+				return err
+			}
 		}
 		var err error
 		c.Keepalive.runInFlight(ctx, RetryPhaseHoldings, func() { err = call(ctx) })
@@ -136,8 +144,8 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 		if hold {
 			gate.passed(resumeAt)
 		}
-		if hold && c.Recheck != nil {
-			if err := c.Recheck(ctx); err != nil {
+		if hold {
+			if err := c.recheck(ctx); err != nil {
 				return err
 			}
 		}
@@ -165,4 +173,49 @@ func (c *APIHoldingsChecker) holdingsBackoff(kind holdingsFailure, err error, th
 		return w, false, true
 	}
 	return 0, false, false
+}
+
+type holdingsRecheckKey struct{}
+
+func withHoldingsRecheck(ctx context.Context, fn func(context.Context) error) context.Context {
+	return context.WithValue(ctx, holdingsRecheckKey{}, fn)
+}
+
+func (c *APIHoldingsChecker) recheck(ctx context.Context) error {
+	if fn, ok := ctx.Value(holdingsRecheckKey{}).(func(context.Context) error); ok && fn != nil {
+		if err := fn(ctx); err != nil {
+			return err
+		}
+	}
+	if c.Recheck != nil {
+		return c.Recheck(ctx)
+	}
+	return nil
+}
+
+type holdingsRecheckStop struct {
+	skipReason string
+	reason     string
+}
+
+func (e *holdingsRecheckStop) Error() string { return e.reason }
+
+func holdingsRouteRecheck(opts Options, freshState routing.State, enrollmentID string, nowFn func() time.Time) func(context.Context) error {
+	return func(context.Context) error {
+		now := nowFn()
+		checkState, _, skip, reason, ok, fatal := recheckRouteProject(opts, enrollmentID, now)
+		if fatal != nil {
+			return fatal
+		}
+		if !ok {
+			return &holdingsRecheckStop{skipReason: skip, reason: reason}
+		}
+		if checkState.StateID != freshState.StateID || checkState.ConsentGeneration != freshState.ConsentGeneration {
+			return &holdingsRecheckStop{skipReason: SkipDeselected, reason: "project selections changed during the holdings check; re-run to apply"}
+		}
+		if !routingPoliciesMatch(freshState, checkState, now) {
+			return &holdingsRecheckStop{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during the holdings check; re-run to apply updated policy"}
+		}
+		return nil
+	}
 }

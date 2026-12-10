@@ -19,6 +19,8 @@ const (
 	StatePausedAuth         = "paused_auth"
 	StateDeferredRetry      = "deferred_retry"
 	StateRetryBackoff       = "retry_backoff"
+	StateOffline            = "offline"
+	StateThrottled          = "throttled"
 	StateComplete           = "complete"
 	StateCompleteWithIssues = "complete_with_issues"
 )

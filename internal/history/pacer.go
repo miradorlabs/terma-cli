@@ -45,6 +45,15 @@ type slot struct {
 	wire  int
 }
 
+func (p *RoutePacer) overran(s slot, now instant) bool {
+	if s.pace <= 0 || remainingUntil(s.end, now) > 0 {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.nextAllowed != s.end
+}
+
 func (p *RoutePacer) release(s slot) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

@@ -58,8 +58,10 @@ func (w *wireLimiter) refund(n, rate int64) {
 	}
 }
 
-func requestRate(wireRate int64, bodyLen int) int64 {
-	return max(wireRate, int64(bodyLen)*int64(time.Second)/int64(bodyStreamDeadline))
+func requestRate(wireRate int64, workers, bodyLen int) (int64, bool) {
+	share := wireRate / int64(max(workers, 1))
+	floor := (int64(bodyLen)*int64(time.Second) + int64(bodyStreamDeadline) - 1) / int64(bodyStreamDeadline)
+	return max(share, floor), floor > share
 }
 
 type pacedReader struct {
@@ -68,6 +70,7 @@ type pacedReader struct {
 	src      *bytes.Reader
 	rate     int64
 	reqRate  int64
+	floored  bool
 	charged  int64
 	sent     atomic.Int64
 	start    instant
@@ -76,8 +79,9 @@ type pacedReader struct {
 
 func (t *Transport) newPacedReader(ctx context.Context, body []byte, chargeUpfront bool) *pacedReader {
 	rate := t.WireBytesPerSec
-	r := &pacedReader{ctx: ctx, t: t, src: bytes.NewReader(body), rate: rate, reqRate: requestRate(rate, len(body))}
-	if r.reqRate > rate {
+	r := &pacedReader{ctx: ctx, t: t, src: bytes.NewReader(body), rate: rate}
+	r.reqRate, r.floored = requestRate(rate, t.wireWorkers, len(body))
+	if r.floored {
 		r.start = t.instant()
 		if chargeUpfront {
 			t.wire.charge(r.start, int64(len(body)), rate)
@@ -93,7 +97,7 @@ func (r *pacedReader) Read(p []byte) (int, error) {
 	}
 	n := min(len(p), wireQuantumBytes, r.src.Len())
 	var wait time.Duration
-	if r.reqRate > r.rate {
+	if r.floored {
 		due := r.start.add(byteDuration(r.sent.Load()+int64(n), r.reqRate))
 		wait = remainingUntil(due, r.t.instant())
 	} else {
@@ -101,7 +105,7 @@ func (r *pacedReader) Read(p []byte) (int, error) {
 	}
 	if wait > 0 {
 		if err := r.t.sleep(r.ctx, wait); err != nil {
-			if r.reqRate <= r.rate {
+			if !r.floored {
 				r.t.wire.refund(int64(n), r.rate)
 			}
 			return 0, err
@@ -109,6 +113,7 @@ func (r *pacedReader) Read(p []byte) (int, error) {
 	}
 	got, err := r.src.Read(p[:n])
 	r.sent.Add(int64(got))
+	r.t.wireSent.Add(int64(got))
 	return got, err
 }
 
@@ -122,8 +127,8 @@ func (r *pacedReader) Close() error {
 func (t *Transport) attachBody(ctx context.Context, req *http.Request, body []byte) {
 	req.ContentLength = int64(len(body))
 	if t.WireBytesPerSec <= 0 || len(body) == 0 {
-		req.Body = io.NopCloser(bytes.NewReader(body))
-		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
+		req.Body = &countingBody{t: t, r: bytes.NewReader(body)}
+		req.GetBody = func() (io.ReadCloser, error) { return &countingBody{t: t, r: bytes.NewReader(body)}, nil }
 		if len(body) == 0 {
 			req.Body = http.NoBody
 			req.GetBody = func() (io.ReadCloser, error) { return http.NoBody, nil }
@@ -132,4 +137,24 @@ func (t *Transport) attachBody(ctx context.Context, req *http.Request, body []by
 	}
 	req.Body = t.newPacedReader(ctx, body, true)
 	req.GetBody = func() (io.ReadCloser, error) { return t.newPacedReader(ctx, body, false), nil }
+}
+
+type countingBody struct {
+	t *Transport
+	r *bytes.Reader
+}
+
+func (c *countingBody) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.t.wireSent.Add(int64(n))
+	return n, err
+}
+
+func (c *countingBody) Close() error { return nil }
+
+func (t *Transport) WireBytesSent() int64 {
+	if t == nil {
+		return 0
+	}
+	return t.wireSent.Load()
 }
