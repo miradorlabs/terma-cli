@@ -17840,6 +17840,7 @@
       "CLAUDE_CODE_DISABLE_1M_CONTEXT",
       "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING",
       "CLAUDE_CODE_DISABLE_ADVISOR_TOOL",
+      "CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES",
       "CLAUDE_CODE_DISABLE_AGENT_VIEW",
       "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN",
       "CLAUDE_CODE_DISABLE_ARTIFACT",
@@ -18577,6 +18578,10 @@
       },
       "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": {
         "description": "Set to `1` to disable the advisor tool. The `/advisor` command becomes unavailable, any configured `advisorModel` is ignored, and the `--advisor` flag is accepted but has no effect, so existing scripts that pass it continue to work without errors",
+        "read": false
+      },
+      "CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES": {
+        "description": "Set to `1` to stop the requests that write subagents' progress summaries, such as \"Running auth module tests\". Those requests have `query_source` set to `agent_summary` in the API request event. Subagents keep working without them. Overrides `agentProgressSummaries`: Agent SDK apps passing `true` get subagents' `task_progress` events without the `summary` field. Requires Claude Code v2.1.318 or later",
         "read": false
       },
       "CLAUDE_CODE_DISABLE_AGENT_VIEW": {
@@ -19880,7 +19885,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-09T22:32:38.770377232Z",
+    "fetched_at": "2026-12-10T03:28:28.507566019Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

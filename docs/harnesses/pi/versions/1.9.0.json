@@ -3,7 +3,7 @@
   "harness": "pi",
   "version": "1.9.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-09T21:21:48.91400926Z",
+  "captured_at": "2026-12-10T03:28:28.507566019Z",
   "capture": {
     "command": [
       "pi",
@@ -18,7 +18,7 @@
       "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
     ],
     "sections": {
-      "behavior": "2026-12-09T21:21:48.91400926Z",
+      "behavior": "2026-12-10T03:28:28.507566019Z",
       "binary": "2026-12-09T21:21:48.91400926Z",
       "caching": "2026-12-09T21:21:48.91400926Z",
       "cli": "2026-12-09T21:21:48.91400926Z",
@@ -32,8 +32,8 @@
       "telemetry": "2026-12-09T21:21:48.91400926Z",
       "tools": "2026-12-09T21:21:48.91400926Z"
     },
-    "attempted_at": "2026-12-09T21:21:48.91400926Z",
-    "attempts": 1,
+    "attempted_at": "2026-12-10T03:28:28.507566019Z",
+    "attempts": 2,
     "announced_at": "2026-12-09T21:21:48.91400926Z"
   },
   "model": {
@@ -210,9 +210,9 @@
         "429": {
           "attempts": 4,
           "backoff_ms": [
-            2032,
-            4075,
-            8032
+            2038,
+            4072,
+            8029
           ],
           "failed": 3,
           "failed_first": 3,
@@ -224,9 +224,9 @@
         "500": {
           "attempts": 4,
           "backoff_ms": [
-            2047,
-            4035,
-            8039
+            2025,
+            4066,
+            8034
           ],
           "failed": 3,
           "failed_first": 3,
