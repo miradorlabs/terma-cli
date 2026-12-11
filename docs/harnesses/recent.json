@@ -1,7 +1,43 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T23:34:53.199926806Z",
+  "generated_at": "2026-12-11T23:53:45.18931154Z",
   "versions": [
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.177.3",
+      "released_at": "2026-12-11T23:31:13.381Z",
+      "captured_at": "2026-12-11T23:53:45.18931154Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.177.1",
+      "changes": 18,
+      "categories": {
+        "behavior": 8,
+        "cli": 3,
+        "filesystem": 4,
+        "model": 1,
+        "prompt": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 7,
+        "notable": 11
+      },
+      "undocumented": 13,
+      "highlights": [
+        "Default model: gpt-6.2-sol → gpt-6.3-astra",
+        "System prompt changed (+9260 −16983 chars)",
+        "System prompt changed (+647 −882 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T23:53:45.18931154Z",
+      "attempts": 1
+    },
     {
       "harness": "pi",
       "name": "Pi",
@@ -144,8 +180,8 @@
       "impact": {
         "breaking": 0,
         "degrading": 4,
-        "informational": 7,
-        "notable": 0
+        "informational": 3,
+        "notable": 4
       },
       "undocumented": 11,
       "highlights": [
@@ -6259,37 +6295,6 @@
       "undocumented": 1,
       "highlights": [
         "On-disk telemetry removed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.155.1",
-      "released_at": "2026-09-18T20:09:23.628Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.155.0",
-      "changes": 10,
-      "categories": {
-        "behavior": 9,
-        "cli": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 1,
-        "notable": 9
-      },
-      "undocumented": 7,
-      "highlights": [
-        "Behaviour: compaction removed",
-        "Behaviour: sandbox approval removed",
-        "Behaviour: sandbox model removed"
       ],
       "signing": "valid"
     }

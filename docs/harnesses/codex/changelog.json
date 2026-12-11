@@ -426,6 +426,10 @@
       "url": "https://github.com/openai/codex/releases/tag/rust-v0.177.1",
       "text": "## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.177.0...rust-v0.177.1"
     },
+    "0.177.3": {
+      "url": "https://github.com/openai/codex/releases/tag/rust-v0.177.3",
+      "text": "## New Features\n\n- GPT-6.3 Astra is now the default model in the bundled catalog and is available on Amazon Bedrock and Google Vertex AI. (#67276)\n\n## Bug Fixes\n\n- Hide unsupported Persistent reasoning options on Bedrock and Vertex AI, and Fast mode on Vertex AI. (#67276)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.177.1...rust-v0.177.3"
+    },
     "0.91.0": {
       "url": "https://github.com/openai/codex/releases/tag/rust-v0.91.0",
       "text": "## Chores\r\n- Reduced the maximum allowed number of sub-agents to 6 to tighten resource usage and guardrails in agent fan-out behavior (#9861)\r\n\r\n## Changelog\r\n\r\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.90.0...rust-v0.91.0\r\n\r\n- #9861 chore: half max number of sub-agents @jif-oai"
