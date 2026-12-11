@@ -157,6 +157,6 @@ func HistoryNeedsCwd() bool {
 	session := ExpandTilde(os.Getenv(envSessionDir))
 	xdg := strings.TrimSpace(os.Getenv("XDG_DATA_HOME"))
 	return dir != "" && !filepath.IsAbs(dir) ||
-		session != "" && !filepath.IsAbs(session) ||
+		runtime.GOOS != "windows" && session != "" && !filepath.IsAbs(session) ||
 		dir == "" && xdg != "" && !filepath.IsAbs(xdg)
 }

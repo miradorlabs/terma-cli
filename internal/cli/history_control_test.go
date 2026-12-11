@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -509,6 +510,38 @@ func TestDiscoveryJobResolvesRelativeRootsLikeTheForeground(t *testing.T) {
 	job.DiscoveryEnv["CODEX_HOME"] = t.TempDir()
 	if err := applyDiscoveryJob(job, keys, selected); err != nil {
 		t.Fatalf("an absolute history root should not need a working directory: %v", err)
+	}
+}
+
+func TestMissingDiscoveryFolderUsesEachHarnessPathRules(t *testing.T) {
+	absolute := t.TempDir()
+	for _, tc := range []struct {
+		name, key string
+		trims     bool
+	}{
+		{"codex", "CODEX_HOME", true},
+		{"claude", "CLAUDE_CONFIG_DIR", true},
+		{"copilot", "COPILOT_HOME", false},
+		{"grok", "GROK_HOME", false},
+	} {
+		if !testApp.agents.IsSupported(tc.name) {
+			continue
+		}
+		selected := historySources(testApp.agents, map[string]bool{tc.name: true})
+		t.Setenv(tc.key, "")
+		for _, value := range []string{"   ", " " + absolute + " ", " relative "} {
+			job := backfillmeta.Job{DiscoveryEnv: map[string]string{tc.key: value}}
+			err := applyDiscoveryJob(job, []string{tc.key}, selected)
+			if wantErr := !tc.trims || value == " relative "; (err != nil) != wantErr {
+				t.Errorf("%s=%q: error = %v, want error %v", tc.key, value, err, wantErr)
+			}
+		}
+	}
+	t.Setenv("PI_CODING_AGENT_DIR", absolute)
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "relative")
+	omp := historySources(testApp.agents, map[string]bool{"omp": true})
+	if err := applyDiscoveryJob(backfillmeta.Job{}, nil, omp); (err != nil) != (runtime.GOOS != "windows") {
+		t.Errorf("OMP checking a relative Pi session folder on %s: %v", runtime.GOOS, err)
 	}
 }
 
