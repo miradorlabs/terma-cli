@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T05:08:45.276371439Z",
+  "generated_at": "2026-12-11T06:40:49.674012655Z",
   "versions": [
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.177.1",
+      "released_at": "2026-12-11T05:58:30.233Z",
+      "captured_at": "2026-12-11T06:40:49.674012655Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.177.0",
+      "changes": 11,
+      "categories": {
+        "cli": 2,
+        "filesystem": 5,
+        "telemetry": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 4,
+        "informational": 7,
+        "notable": 0
+      },
+      "undocumented": 11,
+      "highlights": [
+        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.append",
+        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.bytes_removed",
+        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.item_bytes_v2"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T06:40:49.674012655Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -6255,41 +6289,6 @@
         "Behaviour: compaction_command tools changed: 24 → 25",
         "Behaviour: subagents tools advisor added",
         "Setting policyHelper.refreshIntervalMs lost value 60000"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.274",
-      "released_at": "2026-09-16T22:36:09.883Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.273",
-      "changes": 28,
-      "categories": {
-        "cli": 1,
-        "config": 17,
-        "filesystem": 1,
-        "hooks": 6,
-        "prompt": 2,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 25,
-        "notable": 3
-      },
-      "undocumented": 19,
-      "highlights": [
-        "Injected context changed (+379 −332 chars)",
-        "Interactive session's injected context changed (+379 −332 chars)",
-        "SendMessage tool description changed (+324 −0 chars)"
       ],
       "signing": "valid"
     }

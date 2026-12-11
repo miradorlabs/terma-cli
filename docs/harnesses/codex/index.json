@@ -11,23 +11,56 @@
       "language": "rust"
     },
     "changelog": "https://github.com/openai/codex/releases",
-    "latest": "0.177.0",
+    "latest": "0.177.1",
     "support": "degraded",
-    "versions_tracked": 115,
+    "versions_tracked": 116,
     "first_tracked": "2026-01-25",
     "last_change": {
-      "from": "0.176.1",
-      "to": "0.177.0",
-      "at": "2026-12-11T01:16:45.070821051Z",
-      "released_at": "2026-12-11T00:37:24.385Z",
-      "changes": 13,
+      "from": "0.177.0",
+      "to": "0.177.1",
+      "at": "2026-12-11T06:40:49.674012655Z",
+      "released_at": "2026-12-11T05:58:30.233Z",
+      "changes": 11,
       "categories": {
-        "config": 9,
+        "cli": 2,
+        "filesystem": 5,
         "telemetry": 4
       }
     }
   },
   "versions": [
+    {
+      "version": "0.177.1",
+      "released_at": "2026-12-11T05:58:30.233Z",
+      "captured_at": "2026-12-11T06:40:49.674012655Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.177.0",
+      "changes": 11,
+      "categories": {
+        "cli": 2,
+        "filesystem": 5,
+        "telemetry": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 4,
+        "informational": 7,
+        "notable": 0
+      },
+      "undocumented": 11,
+      "highlights": [
+        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.append",
+        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.bytes_removed",
+        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.item_bytes_v2"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T06:40:49.674012655Z",
+      "attempts": 1
+    },
     {
       "version": "0.177.0",
       "released_at": "2026-12-11T00:37:24.385Z",
