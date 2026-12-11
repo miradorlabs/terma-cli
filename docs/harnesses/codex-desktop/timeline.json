@@ -3,6 +3,11 @@
   "harness": "codex-desktop",
   "steps": [
     {
+      "version": "26.1209.21055",
+      "previous": "26.1204.51411",
+      "changes": []
+    },
+    {
       "version": "26.1204.51411",
       "previous": "26.1201.41126",
       "changes": []

@@ -3,6 +3,11 @@
   "harness": "claude-desktop",
   "steps": [
     {
+      "version": "19.9903.1",
+      "previous": "19.9903.0",
+      "changes": []
+    },
+    {
       "version": "19.9903.0",
       "previous": "18.57950.2",
       "changes": [

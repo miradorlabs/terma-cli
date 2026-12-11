@@ -1,7 +1,55 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T22:01:05.939124153Z",
+  "generated_at": "2026-12-11T00:37:48.225721943Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1209.21055",
+      "released_at": "2026-12-10T23:46:39Z",
+      "captured_at": "2026-12-11T00:37:48.225721943Z",
+      "platforms": [],
+      "support": "untested",
+      "previous": "26.1204.51411",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-11T00:37:48.225721943Z",
+      "attempts": 1
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.9903.1",
+      "released_at": "2026-12-10T23:37:47.614Z",
+      "captured_at": "2026-12-11T00:37:48.225721943Z",
+      "platforms": [],
+      "support": "untested",
+      "previous": "19.9903.0",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-11T00:37:48.225721943Z",
+      "attempts": 1
+    },
     {
       "harness": "pi",
       "name": "Pi",
@@ -6254,69 +6302,6 @@
         "DesignSync tool description changed (+208 −190 chars)",
         "SendMessage tool description changed (+728 −180 chars)",
         "Workflow tool description changed (+275 −275 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.270",
-      "released_at": "2026-09-12T18:52:44.937Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.269",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.269",
-      "released_at": "2026-09-11T18:12:49.253Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.268",
-      "changes": 78,
-      "categories": {
-        "behavior": 6,
-        "binary": 1,
-        "caching": 1,
-        "cli": 2,
-        "config": 17,
-        "filesystem": 13,
-        "hooks": 32,
-        "network": 2,
-        "prompt": 3,
-        "request": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 65,
-        "notable": 13
-      },
-      "undocumented": 62,
-      "highlights": [
-        "Injected context changed (+353 −119 chars)",
-        "Interactive session's injected context changed (+353 −119 chars)",
-        "Interactive session's injected context changed (+860 −885 chars)"
       ],
       "signing": "valid"
     }
