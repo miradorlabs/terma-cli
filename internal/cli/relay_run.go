@@ -58,9 +58,10 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 			install := app.installed()
 			engine.InstallMethod = install.Method
 			engine.UpdateAuto = func() string { return app.updateAuto(install) }
+			backfill := app.relayBackfill(&engine, log.Printf)
 			res, err := daemon.Run(ctx, daemon.Config{
 				StateDir: app.stateDir, Addr: addr, Idle: idle, Service: asService, Follow: follow, Launch: launch, Environment: cfg.Environment, Version: app.version, Log: log,
-				Engine: engine,
+				Engine: engine, Backfill: backfill,
 				OnRelay: func(r *relay.Relay) {
 					names, skipped := app.serverKeyProfilesToMigrate()
 					wrote, err := app.writeServerKeyRouting(names)

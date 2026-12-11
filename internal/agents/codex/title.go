@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/t3state"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/sqliteread"
 )
 
 const (

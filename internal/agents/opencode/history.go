@@ -7,7 +7,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -20,151 +19,6 @@ import (
 const busyCeiling = 24 * time.Hour
 
 func (Agent) SourceSystem() string { return name }
-
-type sessionMeta struct {
-	parent, directory, title, version        string
-	created, updated, busy, idle, compacting int64
-	suspended                                int64
-}
-
-type tableAgg struct {
-	count, maxUpdated int64
-	maxKey            string
-}
-
-type sessionStat struct {
-	mode     string
-	parentID string
-	modTime  int64
-	busy     bool
-	token    string
-}
-
-func (m sessionMeta) busyAt(now time.Time) bool {
-	recent := func(at int64) bool { return at > 0 && now.Sub(time.UnixMilli(at)) < busyCeiling }
-	return m.busy > max(m.idle, m.suspended) && recent(m.busy) || recent(m.compacting)
-}
-
-func optionalInt(schema dbSchema, table, column string) string {
-	if schema.col(table, column) {
-		return "COALESCE(" + column + ",0)"
-	}
-	return "0"
-}
-
-func loadMeta(ctx context.Context, tx *sql.Tx, schema dbSchema, table, id string) (sessionMeta, bool, error) {
-	var m sessionMeta
-	q := `SELECT COALESCE(parent_id,''), COALESCE(directory,''), COALESCE(title,''), COALESCE(version,''), time_created, time_updated, ` +
-		optionalInt(schema, table, "time_busy") + `, ` + optionalInt(schema, table, "time_idle") + `, ` + optionalInt(schema, table, "time_compacting") + `, ` + optionalInt(schema, table, "time_suspended") +
-		` FROM ` + table + ` WHERE id = ?`
-	err := tx.QueryRowContext(ctx, q, id).Scan(&m.parent, &m.directory, &m.title, &m.version, &m.created, &m.updated, &m.busy, &m.idle, &m.compacting, &m.suspended)
-	if errors.Is(err, sql.ErrNoRows) {
-		return m, false, nil
-	}
-	return m, err == nil, err
-}
-
-func aggregate(ctx context.Context, tx *sql.Tx, q, id string) (tableAgg, error) {
-	var a tableAgg
-	err := tx.QueryRowContext(ctx, q, id).Scan(&a.count, &a.maxUpdated, &a.maxKey)
-	return a, err
-}
-
-func resumedUnder2(ctx context.Context, tx *sql.Tx, schema dbSchema, id string, v1, v2 sessionMeta) (bool, error) {
-	if v2.updated > v1.updated {
-		return true, nil
-	}
-	var n int
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM session_message sm WHERE sm.session_id = ? AND NOT EXISTS (SELECT 1 FROM message m WHERE m.id = sm.id) AND sm.time_created > (SELECT COALESCE(MAX(time_created), 0) FROM message WHERE session_id = ?) LIMIT 1)`, id, id).Scan(&n)
-	if err != nil || n > 0 {
-		return n > 0, err
-	}
-	if !schema.has("session_part") || !schema.col("session_part", "session_id") {
-		return false, nil
-	}
-	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM session_part WHERE session_id = ? LIMIT 1)`, id).Scan(&n)
-	return n > 0, err
-}
-
-func statSessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string, now time.Time) (sessionStat, error) {
-	var v1, v2 sessionMeta
-	var in1, in2 bool
-	var err error
-	if schema.v1() {
-		if v1, in1, err = loadMeta(ctx, tx, schema, "session", id); err != nil {
-			return sessionStat{}, err
-		}
-	}
-	if schema.v2() {
-		if v2, in2, err = loadMeta(ctx, tx, schema, "session_v2", id); err != nil {
-			return sessionStat{}, err
-		}
-	}
-	st := sessionStat{busy: in1 && v1.busyAt(now) || in2 && v2.busyAt(now)}
-	switch {
-	case in1 && in2:
-		resumed, err := resumedUnder2(ctx, tx, schema, id, v1, v2)
-		if err != nil {
-			return st, err
-		}
-		st.mode = map[bool]string{true: "v2+legacy", false: "v1"}[resumed]
-	case in2:
-		st.mode = "v2"
-	case in1:
-		st.mode = "v1"
-	default:
-		return st, fs.ErrNotExist
-	}
-	var parts []string
-	mod := int64(0)
-	add := func(m sessionMeta, aggs ...tableAgg) {
-		mod = max(mod, m.updated, m.created)
-		parts = append(parts, m.parent, m.directory, m.title, m.version, fmt.Sprint(m.created, m.updated, m.busy, m.idle, m.compacting, m.suspended))
-		for _, a := range aggs {
-			mod = max(mod, a.maxUpdated)
-			parts = append(parts, fmt.Sprint(a.count, a.maxUpdated), a.maxKey)
-		}
-	}
-	if st.mode != "v2" {
-		msgs, err := aggregate(ctx, tx, `SELECT COUNT(*), COALESCE(MAX(time_updated),0), COALESCE(MAX(id),'') FROM message WHERE session_id = ?`, id)
-		if err != nil {
-			return st, err
-		}
-		prts, err := aggregate(ctx, tx, `SELECT COUNT(*), COALESCE(MAX(time_updated),0), COALESCE(MAX(id),'') FROM part WHERE session_id = ?`, id)
-		if err != nil {
-			return st, err
-		}
-		add(v1, msgs, prts)
-		st.parentID = v1.parent
-	}
-	if st.mode != "v1" {
-		seq := "0"
-		if schema.col("session_message", "seq") {
-			seq = "seq"
-		}
-		msgs, err := aggregate(ctx, tx, `SELECT COUNT(*), COALESCE(MAX(time_updated),0), CAST(COALESCE(MAX(`+seq+`),0) AS TEXT) FROM session_message WHERE session_id = ?`, id)
-		if err != nil {
-			return st, err
-		}
-		moves, err := aggregate(ctx, tx, `SELECT COUNT(*), 0, CAST(COALESCE(MAX(`+seq+`),0) AS TEXT) FROM session_message WHERE session_id = ? AND type = 'location-switched'`, id)
-		if err != nil {
-			return st, err
-		}
-		aggs := []tableAgg{msgs, moves}
-		if schema.has("session_part") && schema.col("session_part", "session_id") {
-			prts, err := aggregate(ctx, tx, `SELECT COUNT(*), COALESCE(MAX(time_updated),0), COALESCE(MAX(message_id || ':' || ordinal),'') FROM session_part WHERE session_id = ?`, id)
-			if err != nil {
-				return st, err
-			}
-			aggs = append(aggs, prts)
-		}
-		add(v2, aggs...)
-		st.parentID = cmp.Or(v2.parent, st.parentID)
-	}
-	st.modTime = mod
-	st.token = st.mode + "\x00" + strings.Join(parts, "\x00")
-	return st, nil
-}
 
 func listSessionIDs(ctx context.Context, tx *sql.Tx, schema dbSchema) ([]string, error) {
 	var ids []string
@@ -214,12 +68,16 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 			if err != nil {
 				return err
 			}
+			stats, err := statAllSessionsTx(ctx, tx, schema, ids, now)
+			if err != nil {
+				return err
+			}
 			for _, id := range ids {
-				st, err := statSessionTx(ctx, tx, schema, id, now)
-				if err != nil {
-					return err
+				st, ok := stats[id]
+				if !ok {
+					return fs.ErrNotExist
 				}
-				f := agents.HistoryFile{SourceSystem: name, SessionID: id, Path: path, ModTime: time.UnixMilli(st.modTime)}
+				f := agents.HistoryFile{SourceSystem: name, SessionID: id, Path: path, ModTime: time.UnixMilli(st.modTime), CacheToken: st.token}
 				if st.parentID != id && session.ValidID(st.parentID) {
 					f.ParentSessionID = st.parentID
 				}

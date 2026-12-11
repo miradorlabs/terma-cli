@@ -9,7 +9,7 @@ import (
 	"io/fs"
 	"slices"
 
-	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
+	"github.com/miradorlabs/terma-cli/internal/sqliteread"
 )
 
 const (

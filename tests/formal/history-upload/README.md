@@ -7,7 +7,16 @@ Two TLA+ models covering the concurrent historical upload pipeline introduced in
 
 Why TLA+ / TLC: both areas are multi-goroutine state machines whose failure modes depend on exact interleavings of mutexes, timers, channel handoffs, policy changes, and cancellations that unit tests only sample on chosen schedules.
 
-Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2` (transport line references; `HistoryDiscoveryScan.tla` code is unchanged since `e986edf8`).
+Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2` (transport line references; `HistoryDiscoveryScan.tla` code is unchanged since `e986edf8`). Actions and properties marked **[plan-3]** model the full-history-upload design (`plan-3-cli.md` sections B, H and I: `scan_cache`, offline and sleep/wake handling, the final `BeforeAttempt` before every POST). They were written against the design while the Go code landed in the same PR, so their code map names files and functions rather than line numbers; advance this sync commit to that PR's merge commit once the line references are filled in.
+
+### [plan-3] additions
+
+- `HistoryUploadTransport.tla`: transient network and 5xx errors inside `t.credential()` (`CredentialNetErr`) and on the POST, including 302/511 and 2xx `text/html` captive portals (`PostNetErr`), go through `waitOfflineOrRetry`: the worker holds `p.gate` for an offline backoff, bumping its epoch, with zero strikes, then continues to the top so `BeforeAttempt` re-runs (`OfflineSleepWake`). After credential acquisition and the pacing wait, `RoutePacer.Send` re-checks the gate and unconditionally re-runs `req.BeforeAttempt` right before `postOnce` (`FinalCheck`, with its I/O latency in `FinalSettle`). One laptop wake jumps the wall clock past every pending deadline so every `min(wall, mono)` wait clears at once (`WallClockWake`).
+- `HistoryDiscoveryScan.tla`: a file whose `scan_cache` row is still valid (`CacheFiles`) finishes as `cache_hit` without reading the transcript, strictly after the pre-scan skip checks.
+
+### [plan-3] finding: a slow final `BeforeAttempt` breaks pace spacing
+
+With the final `BeforeAttempt` placed after the pacing wait exactly as the plan text says, TLC finds a `NoPacingBurst` violation in every transport base config (`Break = "noReReserveAfterSlowRecheck"` reproduces it): worker A reserves slot `[0,1)`, its final `BeforeAttempt` I/O takes a tick, worker B reserves `[1,2)` and runs a fast final check, and both POST at tick 1. This is the same failure as the historical pre-#257 `transport-bug-reserve-before-preflight` bug: slow I/O between the pace slot and the POST. The modeled fix keeps the plan's design and adds one rule: when the final `BeforeAttempt` returns after the start of the worker's reserved slot (`now > slot.end - pace`), `RoutePacer.Send` releases the slot and reserves a new one (then pace-sleeps and re-runs the final check) instead of posting late into a peer's slot. With it, every base config passes. The Go `RoutePacer.Send` must implement the same rule.
 
 ## Properties checked
 
@@ -22,8 +31,10 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `NoPostAfterPolicyChangeDuring429` | If a project's policy changes during an active 429 `Retry-After`, zero further POSTs are admitted past `transport.go:260` for that project. | A worker that skipped re-running `BeforeAttempt` after a 429 still admits a POST after policy changed during backoff. |
 | `NoPacingBurst` | Slow preflight delays cannot collapse paced admissions into a simultaneous burst (`< Pace` apart). | Burst uploads trip the gateway per-user rate limit. |
 | `NoBeforeAttemptEnteredWhileGated` | Top-of-loop gate sleep loops via `continue` (`transport.go:234`), so waking from an extended overlapping 429 gate never falls straight into `BeforeAttempt` while the gate is still active. | Redundant `BeforeAttempt` and `t.credential` work during an active 429 backoff. |
+| `NoPostAfterPolicyChangeDuringOfflineWait` [plan-3] | If a project's policy changes while any worker is held in an offline wait (network error, wake without network, captive portal, or a transient credential failure), zero further POSTs are admitted for that project. | Laptop wakes on a new network after `terma setup` deselected the project, and queued workers upload it anyway. |
+| `NoPostAfterPolicyChangeAfterCredentialOrPace` [plan-3] | A policy change that lands while a worker acquires its credential (a slow but successful OAuth refresh included) or waits on its pace slot, even with zero pacing debt, never lets that worker POST. | A consent change during a 50 s OAuth refresh or a long pace wait slips through. |
 | `AllWorkersTerminate` (liveness) + deadlock check | Under `LiveSpec`, every worker eventually completes or exits cleanly on policy change, cancel, or throttle budget exhaustion. | Hung `terma history upload` process. |
-| `AllUploadsComplete` (liveness) | Without policy change or cancel and with 429s within budget, every eligible upload eventually succeeds. | Lost sessions or livelock under transient 429s. |
+| `AllUploadsComplete` (liveness) | Without policy change or cancel, with 429s within budget and [plan-3] the network recovering after at most `MaxNetErr` offline holds, every eligible upload eventually succeeds. | Lost sessions or livelock under transient 429s or Wi-Fi drops. |
 
 ### `HistoryDiscoveryScan.tla`
 
@@ -36,6 +47,7 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `OrderedMergeComplete` | Under normal completion, every file is scanned and consumed in index order. | Dropped or reordered discovery results. |
 | `NoGoroutineLeaks` | When `stop()` returns, the feeder and every worker goroutine have exited. | Leaked goroutines after early return or cancellation. |
 | `EventuallyTerminates` (liveness) + deadlock check | Under normal completion, early `stop()`, and `ctx` cancel (both stopping immediately and draining every remaining `get(i)`), discovery always finishes cleanly with zero deadlock. | Hung `stop()` or `get(i)` on Ctrl-C or error. |
+| `SkippedNeverScanned` [plan-3] | A file the pre-scan checks skip (active, outside the window and not resumable, or a family read error) is never served from `scan_cache` and never read. | A stale cache hit uploads an active session or one outside `--since`. |
 
 ## Code map
 
@@ -55,6 +67,11 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `ThrottleSleepWake` | `internal/history/transport.go:317-320`, `internal/history/pacer.go:88-94` (`Keepalive.sleep`, `p.gate.passed` clears `until` while preserving `epoch`) |
 | `PropagateRouteStop` | `internal/history/session_upload.go:188-194,224`, `internal/history/session_queue.go:310-329` (`record` sets `stop` and calls `cancelCause(errWorkerStopped)` on policy change or throttle budget exhaustion) |
 | `CancelActiveWorker` | `internal/history/transport.go:226,231,255,278,317` (`ctx.Done()` exits; releases slot on pace sleep cancel) |
+| `CredentialNetErr` [plan-3] | `internal/history/transport_post.go` `t.credential()`: retries only genuine network or 5xx errors from `SignIn.Token`, holding `p.gate` (epoch bump) with `RetryPhaseSignIn` keepalives, then `continue` to the top of `RoutePacer.Send` |
+| `PostNetErr` [plan-3] | `internal/history/transport_post.go` (`doErr`, `CheckRedirect` 302, HTTP 511, `api.ErrCaptivePortal`) and `internal/history/retry_wait.go` `waitOfflineOrRetry` (fast retries then sustained offline wait, `TransientError.strike = false`) |
+| `OfflineSleepWake` [plan-3] | `internal/history/sleep_detect.go` `sleepWallAware`, `internal/history/pacer.go` `pauseGate.passed`; the loop continues to the top so `BeforeAttempt` re-runs |
+| `FinalCheck` / `FinalSettle` [plan-3] | `internal/history/transport.go` `RoutePacer.Send`: `p.gate` snapshot check and the unconditional `req.BeforeAttempt(ctx)` after credential acquisition and the pace wait, right before `postOnce`; re-reserve the slot when that check returned after the slot's start (TLC finding above) |
+| `WallClockWake` [plan-3] | `internal/history/sleep_detect.go` (`min(wall, mono)` deadlines, `sleepJumpThreshold = 30s`, `onWake` closes idle connections and forces a keepalive beat) |
 
 ### `HistoryDiscoveryScan.tla`
 
@@ -64,7 +81,7 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `FeederTakeCancel` / `FeederBackfillStep` | `internal/history/discover_scan.go:89-93` (`<-workCtx.Done()` fills remaining `s.results[i]` with `workCtx.Err()`) |
 | `FeederFinish` | `internal/history/discover_scan.go:85-96` (`defer close(jobs)`) |
 | `WorkerTakeJob` | `internal/history/discover_scan.go:100-105` (`for i := range jobs`, `workCtx.Err()` fast-fail with `continue`) |
-| `WorkerFinishScan` | `internal/history/discover_scan.go:105,112-151` (`scanHistoryFile`, skipping before assigning `res.companions`; in-flight cancel after line 136 emits `canceled_read` with companions retained) |
+| `WorkerFinishScan` | `internal/history/discover_scan.go:105,112-151` (`scanHistoryFile`, skipping before assigning `res.companions`; in-flight cancel after line 136 emits `canceled_read` with companions retained); [plan-3] `internal/history/scan_cache.go` lookup after the pre-scan skips (`cache_hit`) |
 | `WorkerExit` | `internal/history/discover_scan.go:100-107` (exit when `jobs` closes) |
 | `ConsumerGetResult` / `ConsumerReleaseSlot` | `internal/history/discover_scan.go:40-50` (`fileScans.get`: `<-s.results[i]`, then non-blocking `<-s.slots`), `internal/history/uploader.go:333-359` |
 | `ConsumerStartEarlyStop` / `ConsumerFinishStop` | `internal/history/discover_scan.go:52-57` (`fileScans.stop`: `cancel()` then `wg.Wait()`), `internal/history/uploader.go:332,334-336,349-351` |
@@ -95,11 +112,17 @@ Note: `pauseGate.epoch` closes strictly the post-429 recheck invariant (and `con
 | `transport-bug-no-gate-epoch-pace` | `fail:NoPostAfterPolicyChangeDuring429` | Historical bug regression (pre-fix `f04dfb4b` Finding F1b): without `pauseGate.epoch`, a 4-worker pace sleep outlasts a short 429 gate and admits POST with stale policy `v1`. |
 | `transport-bug-no-gate-epoch-preflight` | `fail:RecheckAfterMidPreflight429` | Historical bug regression (pre-fix `f04dfb4b` Finding F1a): without `pauseGate.epoch`, slow `credential`/preflight spans a short 429 gate and admits POST without re-running `BeforeAttempt`. |
 | `transport-bug-no-gate-wait-loop` | `fail:NoBeforeAttemptEnteredWhileGated` | Preflight-entry regression (`transport.go:234` `continue` removed): waking from `gateSleep` after an overlapping 429 extended the gate falls straight into `BeforeAttempt` while the gate is still active. |
-| `discovery-safety` | `pass` | 3 workers, `Window = 6` (`2 * |Workers|`), 8 files with skipped families, early `stop()`, and cancel: bounded window (including `canceled_read`), 0 companions on pre-scan skips and fast-fail cancels, write-once, no leaks, no deadlock. |
+| `transport-safety-3w-offline` [plan-3] | `pass` | 3 workers with 2 offline holds (credential and POST network errors), one laptop wake, a 429, slow preflight in both `BeforeAttempt`s, a policy change and cancel: all 7 safety invariants hold. |
+| `transport-liveness-offline` [plan-3] | `pass` (`AllUploadsComplete`) | `LiveSpec` (2 workers) with bounded network recovery (2 offline holds), a 429, a wake and slow preflight: every worker terminates and every upload completes, all 7 safety invariants hold. |
+| `discovery-safety` | `pass` | 3 workers, `Window = 6` (`2 * |Workers|`), 8 files with skipped families, early `stop()`, and cancel: bounded window (including `canceled_read`), 0 companions on pre-scan skips and fast-fail cancels, write-once, no leaks, no deadlock; [plan-3] 3 files with valid `scan_cache` rows, one of them also skipped. |
 | `discovery-cancel-drain` | `pass` (`EventuallyTerminates`) | `LiveSpec` (2 workers): draining every remaining `get(i)` after `ctx` cancel terminates cleanly without deadlock. |
 | `discovery-liveness` | `pass` (`EventuallyTerminates`) | `LiveSpec` (2 workers): normal completion, early `stop()`, and cancel all terminate with zero goroutine leaks. |
 
-Vacuity breaks in `breaks.tsv` verify each active guard fails when removed from its passing base config: `noGateEpoch`, `noOverBudgetEpochBump`, `noGateWaitLoop`, `noPostGateCheck`, `noGateHold`, `passedClearsAll`, `unboundedWindow` (pre-#257 `53eecd0d`), `keepSkippedCompanions` (pre-#257 `53eecd0d`), `releaseSlotBeforeRecv`, `workerReturnsOnCancel`, and `noCancelBackfill`.
+Vacuity breaks in `breaks.tsv` verify each active guard fails when removed from its passing base config: `noGateEpoch`, `noOverBudgetEpochBump`, `noGateWaitLoop`, `noPostGateCheck`, `noGateHold`, `passedClearsAll`, `unboundedWindow` (pre-#257 `53eecd0d`), `keepSkippedCompanions` (pre-#257 `53eecd0d`), `releaseSlotBeforeRecv`, `workerReturnsOnCancel`, and `noCancelBackfill`; [plan-3] `noCredentialRetryGateEpoch` and `skipRecheckAfterOfflineWake` (`NoPostAfterPolicyChangeDuringOfflineWait`), `skipRecheckAfterCredentialOrPace` (`NoPostAfterPolicyChangeAfterCredentialOrPace`), `noReReserveAfterSlowRecheck` (`NoPacingBurst`, the finding above), and `cacheHitBeforeSkipCheck` (`SkippedNeverScanned`).
+
+The `noGateEpoch` break moved from `transport-safety-4w` to `transport-safety-3w-overlapping-429`. With the plan-3 final `BeforeAttempt` and the re-reserve rule, a worker's last `BeforeAttempt` runs in the same tick as its POST, so the gate epoch is load-bearing for `RecheckAfterMidPreflight429` only when an over-budget 429 (which holds no gate) lands in that tick. `transport-safety-4w` (`Max429 = 1 <= ThrottleBudget`) cannot produce one, so the break passes there; `transport-safety-3w-overlapping-429` (`Max429 = 2 > ThrottleBudget = 1`) can, and the break fails there as required.
+
+The historical `transport-bug-*` configs set `FinalRecheck = FALSE`: they pin the pre-plan-3 shape of `RoutePacer.Send` (no final `BeforeAttempt` after the pace wait) so each still reproduces the bug it was written for. Every other transport config sets `FinalRecheck = TRUE`.
 
 ## Run it
 
@@ -116,7 +139,8 @@ tests/formal/run.sh history-upload one transport-bug-no-gate-epoch-pace
 
 - **Upload transport:** 4 workers in `transport-safety-4w` and `transport-bug-no-gate-epoch-pace`, 3 workers in `transport-safety-3w-overlapping-429`, `transport-liveness-termination`, and `transport-liveness-complete` (without symmetry for `LiveSpec`); 1 chunk per worker, uniform `Pace = 1` tick, `RetryAfter` 2–3 ticks, 1–2 server 429s, `ThrottleBudget` 1–2, at most 2 slow-preflight ticks. Time uses urgent-step discrete ticks: `Tick` advances time while workers sleep or sit in slow preflight I/O (`credential`), but does not insert arbitrary OS preemption pauses between a zero-I/O post-sleep check and admission (so `NoPacingBurst` checks pacer slot spacing rather than OS scheduling jitter).
 - **Admission-time boundary (`transport.go:260 -> 423`):** `p.gate.mu` is released at `transport.go:260` before `t.postOnce` calls `client.Do` at line 423. The model checks safety invariants at that admission decision; a peer 429 hold arriving between line 260 and line 423 overlaps the already-admitted request on the wire and is not preventable without holding the gate mutex across HTTP I/O.
-- **Transport left out:** HTTP 401 refresh (`actionRefreshAuth`), 404 legacy path fallback (`actionFallbackLegacy`), 5xx network retries (`actionRetryNetwork`), gzip compression, `Keepalive` 30 s tick emission, `pacer.go:24` reading `p.t.now()` before `p.mu.Lock()`, `holdings.go`'s separate `pauseGate.wait` loop, and parent-before-child ordering in `sessionQueue.pool`.
+- **[plan-3] offline and wake:** at most 2 offline holds of 2 to 3 ticks and one wall-clock wake per run. `sleepWallAware`'s 15 s slices and 5 s wake de-duplication, the foreground `--offline-wait` cut-off (which ends in a neutral route stop, never a strike), the decoded-rate and wire-rate token buckets inside `pacedReader` (one `Pace` slot per chunk stands for both), and the 20 s body-stream floor are not modeled.
+- **Transport left out:** HTTP 401 refresh (`actionRefreshAuth`), 404 legacy path fallback (`actionFallbackLegacy`), gzip compression, `Keepalive` 30 s tick emission, `pacer.go:24` reading `p.t.now()` before `p.mu.Lock()`, `holdings.go`'s separate `pauseGate.wait` loop, and parent-before-child ordering in `sessionQueue.pool`.
 - **Parallel discovery:** scales `discoverWorkers = 8, discoverWindow = 16` down to 3 workers / `Window = 6` (`discovery-safety`, 8 files) and 2 workers / `Window = 4` (`discovery-cancel-drain`, `discovery-liveness`, 6 files), preserving the exact `discoverWindow = 2 * discoverWorkers` geometry and `NumFiles > Window` backpressure.
 - **Discovery left out:** the serial `< discoverWorkers` fast path (`discover_scan.go:70-75`), non-cancel `src.ReadHistory` errors (modeled identically to `canceled_read` in terms of retaining `res.companions` inside the bounded window), and multiple sources' `defer scanned.stop()` lifetime inside `discoverAndPlan` (`uploader.go:332`).
 

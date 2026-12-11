@@ -47,10 +47,7 @@ type cachedSummaries struct {
 	summaries map[string]antigravitySummary
 }
 
-var antigravitySummaryCache = struct {
-	sync.Mutex
-	byPath map[string]cachedSummaries
-}{byPath: map[string]cachedSummaries{}}
+var antigravitySummaryCache boundedCache[string, cachedSummaries]
 
 type antigravitySummaries struct {
 	dbPath, pbPath string
@@ -64,7 +61,7 @@ func readAntigravitySummaries(ctx context.Context, appData string, ids []string)
 		dbPath: filepath.Join(appData, antigravitySummariesDBName),
 		pbPath: filepath.Join(appData, antigravitySummariesName),
 	}
-	s.db, s.dbErr = readAntigravitySummariesDB(ctx, s.dbPath, ids)
+	s.db, s.dbErr = cachedSummariesDB(ctx, s.dbPath, ids)
 	s.pb = sync.OnceValues(func() (func(id string) (antigravitySummary, bool), error) {
 		return readAntigravitySummariesPB(s.pbPath)
 	})
@@ -140,9 +137,7 @@ func loadAntigravitySummaries(path string) (map[string]antigravitySummary, int64
 		return nil, 0, time.Time{}, errors.New("summaries are not a regular file")
 	}
 	size, modTime := info.Size(), info.ModTime()
-	antigravitySummaryCache.Lock()
-	hit, ok := antigravitySummaryCache.byPath[path]
-	antigravitySummaryCache.Unlock()
+	hit, ok := antigravitySummaryCache.get(path)
 	if ok && hit.size == size && hit.modTime.Equal(modTime) {
 		return hit.summaries, size, modTime, nil
 	}
@@ -160,9 +155,7 @@ func loadAntigravitySummaries(path string) (map[string]antigravitySummary, int64
 	if err != nil {
 		return nil, size, modTime, err
 	}
-	antigravitySummaryCache.Lock()
-	antigravitySummaryCache.byPath[path] = cachedSummaries{size: size, modTime: modTime, summaries: summaries}
-	antigravitySummaryCache.Unlock()
+	antigravitySummaryCache.put(path, cachedSummaries{size: size, modTime: modTime, summaries: summaries})
 	return summaries, size, modTime, nil
 }
 

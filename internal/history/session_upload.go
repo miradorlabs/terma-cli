@@ -3,11 +3,9 @@ package history
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
@@ -67,7 +65,8 @@ func uploadOneSession(
 		return nil, nil
 	}
 
-	resumeMax := l.start(sp, idx, total, preSnap.modTime)
+	resumeMax, cp := l.start(sp, idx, total, preSnap.modTime)
+	cp = cp.withDefaults(opts.Version)
 
 	lastCheckProject := freshProject
 	lastOrgEpochs := orgEpochSnapshot(freshState.Projects, freshProject.OrganizationID, freshProject.AuthURL)
@@ -104,76 +103,33 @@ func uploadOneSession(
 		return nil
 	}
 
-	markedInProgress, fromSend := false, false
-	var stateSaveErr, callbackErr error
-	totalRecs := 0
-	var totalBytes int64
-	chunker := NewChunkWriter(maxReqBytes, func(ch Chunk) error {
-		if !markedInProgress {
-			if err := beforeAttempt(ctx); err != nil {
-				callbackErr = err
-				return err
-			}
-			if err := l.markInProgress(sp, nowFn(), preSnap.modTime); err != nil {
-				stateSaveErr = err
-				return err
-			}
-			markedInProgress = true
-		}
-		if err := pacer.Send(ctx, SendRequest{
-			Endpoint:         endpoint,
-			Path:             ch.Path,
-			ProjectID:        b.project.ProjectID,
-			Account:          opts.Account,
-			ServerKey:        serverKey,
-			Body:             ch.Body,
-			BeforeAttempt:    beforeAttempt,
-			FailOnSignInLost: opts.FailOnSignInLost,
-			CheckSignInLost:  opts.CheckSignInLost,
-		}); err != nil {
-			callbackErr, fromSend = err, true
-			return err
-		}
-		totalBytes += int64(len(ch.Body))
-		return nil
-	})
-
-	var offsets map[string]int64
-	readOpts := agents.HistoryReadOptions{
-		IncludeSupplemental: true,
-		ParentPresent:       l.parentPresent(held, sp.file.SourceSystem),
-		MaxRecordTime:       resumeMax,
-		AdmitPath:           sessionResolver.admitPath(b.project.EnrollmentID),
+	env := &attemptEnv{
+		opts:          opts,
+		l:             l,
+		sp:            sp,
+		pacer:         pacer,
+		endpoint:      endpoint,
+		serverKey:     serverKey,
+		maxReqBytes:   maxReqBytes,
+		userIDFor:     userIDFor,
+		nowFn:         nowFn,
+		held:          held,
+		resolver:      sessionResolver,
+		policy:        preparedPolicy,
+		resumeMax:     resumeMax,
+		preSnap:       preSnap,
+		beforeAttempt: beforeAttempt,
 	}
-	streamErr := sp.source.ReadHistory(ctx, sp.file, readOpts, func(seg agents.HistorySegment) error {
-		if opts.PlanFirst {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
+	att := env.run(ctx, cp)
+	if att.mismatched() {
+		cp = checkpointState{target: TargetChunkBytes, stamp: opts.Version}
+		if err := l.resetCheckpoint(sp, cp); err != nil {
+			return nil, err
 		}
-		if seg.RecordCount == 0 {
-			return nil
-		}
-		target, ok, _ := sessionResolver.resolve(ctx, seg)
-		if opts.PlanFirst {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-		}
-		if !ok || target.Project.EnrollmentID != b.project.EnrollmentID {
-			return nil
-		}
-		offsets = maxOffsets(offsets, seg.StreamOffsets)
-		prepared, n := prepareSegmentForUpload(seg, opts.Filter, preparedPolicy, buildStampOptions(opts, target, userIDFor), resumeMax)
-		if n == 0 || prepared.Empty() {
-			return nil
-		}
-		totalRecs += n
-		return chunker.AddPrepared(prepared)
-	})
-	if streamErr == nil {
-		streamErr = chunker.Flush()
+		att = env.run(ctx, cp)
 	}
+	streamErr, stateSaveErr, callbackErr := att.err, att.stateSaveErr, att.callbackErr
+	markedInProgress, fromSend := att.markedInProgress, att.fromSend
 	if streamErr != nil {
 		if stateSaveErr != nil {
 			return nil, stateSaveErr
@@ -206,7 +162,7 @@ func uploadOneSession(
 			return &routeStop{skipReason: SkipOrgAccessLost, reason: lost.Error()}, nil
 		}
 		if routeErr, ok := errors.AsType[*RouteError](err); ok {
-			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error()}, nil
+			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error(), terminal: true}, nil
 		}
 		if perm, ok := errors.AsType[*PermanentError](err); ok {
 			return l.failed(ctx, sp, perm, nowFn())
@@ -237,7 +193,8 @@ func uploadOneSession(
 		return l.failed(ctx, sp, &PermanentError{Reason: err.Error()}, nowFn())
 	}
 
-	if totalRecs == 0 {
+	l.droppedRecords(att.dropped)
+	if att.emittedRecs == 0 {
 		if errors.Is(context.Cause(ctx), errWorkerStopped) {
 			return nil, ctx.Err()
 		}
@@ -251,7 +208,7 @@ func uploadOneSession(
 	if skipped, statErr := skipIfTranscriptChanged(ctx, l, sp, preSnap, activeWindow, nowFn); statErr != nil || skipped {
 		return nil, statErr
 	}
-	return nil, l.done(sp, idx, total, totalRecs, totalBytes, offsets, nowFn())
+	return nil, l.done(sp, idx, total, att.emittedRecs, att.emittedBytes, att.offsets, nowFn())
 }
 
 func skipIfTranscriptChanged(ctx context.Context, l *routeLedger, sp *routeSessionPlan, preSnap fileSnapshot, activeWindow time.Duration, nowFn func() time.Time) (bool, error) {
@@ -275,41 +232,17 @@ func changedWithin(now, mod time.Time, window time.Duration) bool {
 }
 
 func stopRouteWithIssue(b *routeBucket, remaining int, skipReason, reason, phase string, report func(ProgressEvent), sum *Summary) bool {
-	sum.addSkippedSession(skipReason, remaining)
-	sum.ProjectIssues = append(sum.ProjectIssues, ProjectIssue{
-		EnrollmentID: b.project.EnrollmentID,
-		ProjectID:    b.project.ProjectID,
-		ProjectLabel: b.label,
-		Skipped:      remaining,
-		Reason:       reason,
-	})
-	report(ProgressEvent{
-		Kind:         ProgressRouteBlocked,
-		RouteLabel:   b.label,
-		EnrollmentID: b.project.EnrollmentID,
-		ProjectID:    b.project.ProjectID,
-		Reason:       reason,
-		SkipReason:   skipReason,
-		Phase:        phase,
-		Skipped:      remaining,
-	})
-	return true
+	return stopRouteRetryable(b, remaining, skipReason, reason, phase, retryableStop(skipReason), report, sum)
 }
 
-func markSessionFailed(
-	stateDir string,
-	st *RouteState,
+func recordSessionFailed(
 	b *routeBucket,
 	sp *routeSessionPlan,
 	perm *PermanentError,
 	at time.Time,
 	report func(ProgressEvent),
 	sum *Summary,
-) error {
-	st.MarkFailed(sp.file.SourceSystem, sp.file.SessionID, at, perm.Reason, perm.Rejected)
-	if err := SaveState(stateDir, *st); err != nil {
-		return fmt.Errorf("save history state: %w", err)
-	}
+) {
 	sum.Failed = append(sum.Failed, FailedSession{
 		EnrollmentID:    b.project.EnrollmentID,
 		ProjectID:       b.project.ProjectID,
@@ -323,5 +256,4 @@ func markSessionFailed(
 	failed := sessionEvent(ProgressSessionFailed, b, sp, "")
 	failed.Reason = perm.Reason
 	report(failed)
-	return nil
 }

@@ -229,7 +229,7 @@ func TestAnUncollectedWorkspaceSendsNothingAndKeepsItsPlace(t *testing.T) {
 	}
 }
 
-func TestUnconsentedNonGlobalProjectSendsMetadataOnly(t *testing.T) {
+func TestUnconsentedNonGlobalProjectSendsScanOnly(t *testing.T) {
 	g := newMuseRig(t, true, true)
 	g.consent = []string{"claude"}
 	g.writeAll()

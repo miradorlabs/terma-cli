@@ -1,0 +1,381 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
+	"github.com/miradorlabs/terma-cli/internal/relay"
+)
+
+const (
+	BackfillExitComplete      = 0
+	BackfillExitIncomplete    = 3
+	BackfillExitUploadRunning = 4
+	BackfillExitNotSetUp      = 5
+	BackfillExitSignedOut     = 6
+	BackfillExitAccount       = 7
+	BackfillExitYielded       = 76
+	BackfillExitDeferred      = 77
+)
+
+const (
+	backfillPoll        = 5 * time.Second
+	backfillWatchEvery  = time.Second
+	backfillDrain       = 5 * time.Second
+	backfillHealthyRun  = time.Minute
+	backfillDeferredMin = time.Hour
+	backfillYieldGap    = time.Second
+	backfillAuthRecheck = time.Minute
+	backfillChildProcs  = "2"
+	backfillChildMemory = "200MiB"
+	backfillStatsMaxAge = time.Second
+)
+
+var backfillBackoff = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute}
+
+type BackfillConfig struct {
+	StateDir    string
+	Exe         string
+	Env         []string
+	Check       func(job backfillmeta.Job) error
+	Logf        func(format string, args ...any)
+	Poll        time.Duration
+	Drain       time.Duration
+	Now         func() time.Time
+	Start       func(cmd *exec.Cmd) error
+	WatchEvery  time.Duration
+	StatsMaxAge time.Duration
+}
+
+type backfillHold struct {
+	state      string
+	until      time.Time
+	waitLocks  bool
+	generation uint64
+	attempts   int
+	lastErr    string
+	onNudge    bool
+}
+
+type Backfill struct {
+	cfg   BackfillConfig
+	nudge chan struct{}
+
+	mu      sync.Mutex
+	running *backfillmeta.Job
+	pid     int
+	holds   map[string]*backfillHold
+
+	statsMu   sync.Mutex
+	statsAt   time.Time
+	statsSnap *relay.HistoryBackfillStats
+}
+
+func NewBackfill(cfg BackfillConfig) *Backfill {
+	if cfg.Poll <= 0 {
+		cfg.Poll = backfillPoll
+	}
+	if cfg.Drain <= 0 {
+		cfg.Drain = backfillDrain
+	}
+	if cfg.WatchEvery <= 0 {
+		cfg.WatchEvery = backfillWatchEvery
+	}
+	if cfg.StatsMaxAge <= 0 {
+		cfg.StatsMaxAge = backfillStatsMaxAge
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Start == nil {
+		cfg.Start = func(cmd *exec.Cmd) error { return cmd.Start() }
+	}
+	if cfg.Env == nil {
+		cfg.Env = os.Environ()
+	}
+	return &Backfill{cfg: cfg, nudge: make(chan struct{}, 1), holds: map[string]*backfillHold{}}
+}
+
+func jobKey(j backfillmeta.Job) string { return j.Account + "/" + j.Profile }
+
+func (b *Backfill) Nudge() {
+	select {
+	case b.nudge <- struct{}{}:
+	default:
+	}
+}
+
+func (b *Backfill) Busy() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.running != nil
+}
+
+func (b *Backfill) logf(format string, args ...any) {
+	if b.cfg.Logf != nil {
+		b.cfg.Logf(format, args...)
+	}
+}
+
+func (b *Backfill) Run(stopCtx context.Context) {
+	for {
+		if stopCtx.Err() != nil {
+			return
+		}
+		if job, ok := b.next(); ok {
+			b.runChild(stopCtx, job)
+			continue
+		}
+		t := time.NewTimer(b.cfg.Poll)
+		select {
+		case <-stopCtx.Done():
+			t.Stop()
+			return
+		case <-b.nudge:
+			t.Stop()
+			b.releaseNudgeHolds()
+		case <-t.C:
+		}
+	}
+}
+
+func (b *Backfill) next() (backfillmeta.Job, bool) {
+	jobs, err := backfillmeta.DiscoverWantedJobs(b.cfg.StateDir)
+	if err != nil {
+		b.logf("history backfill: %v", err)
+	}
+	now := b.cfg.Now()
+	for _, j := range jobs {
+		if !b.ready(j, now) {
+			continue
+		}
+		if b.cfg.Check != nil {
+			if err := b.cfg.Check(j); err != nil {
+				b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, lastErr: err.Error(), until: now.Add(backfillAuthRecheck), onNudge: true})
+				continue
+			}
+		}
+		if backfillmeta.IntentBusy(b.cfg.StateDir, j.Account, j.Profile) || backfillmeta.LockBusy(b.cfg.StateDir, j.Account, j.Profile) {
+			b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true})
+			continue
+		}
+		return j, true
+	}
+	return backfillmeta.Job{}, false
+}
+
+func (b *Backfill) ready(j backfillmeta.Job, now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	h := b.holds[jobKey(j)]
+	if h == nil {
+		return true
+	}
+	if h.generation != j.Generation {
+		delete(b.holds, jobKey(j))
+		return true
+	}
+	return h.until.IsZero() || !now.Before(h.until)
+}
+
+func (b *Backfill) hold(j backfillmeta.Job, h *backfillHold) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if prev := b.holds[jobKey(j)]; prev != nil && prev.generation == j.Generation {
+		h.attempts = max(h.attempts, prev.attempts)
+	}
+	h.generation = j.Generation
+	b.holds[jobKey(j)] = h
+}
+
+func (b *Backfill) releaseNudgeHolds() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, h := range b.holds {
+		if h.onNudge {
+			h.until = time.Time{}
+		}
+	}
+}
+
+func (b *Backfill) clearHold(j backfillmeta.Job) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.holds, jobKey(j))
+}
+
+func (b *Backfill) attempts(j backfillmeta.Job) int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if h := b.holds[jobKey(j)]; h != nil && h.generation == j.Generation {
+		return h.attempts
+	}
+	return 0
+}
+
+func (b *Backfill) childArgs(j backfillmeta.Job) []string {
+	return []string{"history", "upload", "--background", "--supervised",
+		"--profile", j.Profile, "--expect-account", j.Account, "--job-gen", strconv.FormatUint(j.Generation, 10)}
+}
+
+func backfillEnv(base []string) []string {
+	drop := []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GOMAXPROCS", "GOMEMLIMIT"}
+	out := make([]string, 0, len(base)+2)
+	for _, kv := range base {
+		k, _, _ := strings.Cut(kv, "=")
+		if slices.ContainsFunc(drop, func(d string) bool { return strings.EqualFold(d, k) }) {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, "GOMAXPROCS="+backfillChildProcs, "GOMEMLIMIT="+backfillChildMemory)
+}
+
+func (b *Backfill) runChild(stopCtx context.Context, j backfillmeta.Job) {
+	cmd := exec.Command(b.cfg.Exe, b.childArgs(j)...)
+	cmd.Env = backfillEnv(b.cfg.Env)
+	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+	procinfo.Detach(cmd)
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		b.backoff(j, 0, err.Error())
+		return
+	}
+	if err := b.cfg.Start(cmd); err != nil {
+		_ = stdin.Close()
+		b.backoff(j, 0, err.Error())
+		return
+	}
+	started := b.cfg.Now()
+	b.mu.Lock()
+	b.running, b.pid = &j, cmd.Process.Pid
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		b.running, b.pid = nil, 0
+		b.mu.Unlock()
+	}()
+	waited := make(chan error, 1)
+	go func() { waited <- cmd.Wait() }()
+	exit, stopped := b.superviseChild(stopCtx, j, cmd, stdin, waited)
+	if stopped {
+		return
+	}
+	b.dispatch(j, exit, b.cfg.Now().Sub(started))
+}
+
+func (b *Backfill) superviseChild(stopCtx context.Context, j backfillmeta.Job, cmd *exec.Cmd, stdin io.Closer, waited <-chan error) (int, bool) {
+	tick := time.NewTicker(b.cfg.WatchEvery)
+	defer tick.Stop()
+	closed := false
+	closeStdin := func() {
+		if !closed {
+			closed = true
+			_ = stdin.Close()
+		}
+	}
+	defer closeStdin()
+	for {
+		select {
+		case err := <-waited:
+			return exitCodeOf(err), false
+		case <-stopCtx.Done():
+			closeStdin()
+			b.drain(cmd, waited)
+			return 0, true
+		case <-b.nudge:
+			if b.superseded(j) {
+				closeStdin()
+			}
+		case <-tick.C:
+			if b.superseded(j) {
+				closeStdin()
+			}
+		}
+	}
+}
+
+func (b *Backfill) superseded(j backfillmeta.Job) bool {
+	cur, found, err := backfillmeta.LoadJob(b.cfg.StateDir, j.Account, j.Profile)
+	if err != nil {
+		return true
+	}
+	return !found || cur.Generation != j.Generation || cur.DesiredState != backfillmeta.DesiredRunning
+}
+
+func (b *Backfill) drain(cmd *exec.Cmd, waited <-chan error) {
+	t := time.NewTimer(b.cfg.Drain)
+	defer t.Stop()
+	select {
+	case <-waited:
+		return
+	case <-t.C:
+	}
+	_ = procinfo.KillGroup(cmd.Process)
+	<-waited
+}
+
+func exitCodeOf(err error) int {
+	if err == nil {
+		return 0
+	}
+	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
+		if code := ee.ExitCode(); code >= 0 {
+			return code
+		}
+	}
+	return -1
+}
+
+func (b *Backfill) dispatch(j backfillmeta.Job, exit int, ran time.Duration) {
+	switch exit {
+	case BackfillExitComplete:
+		b.clearHold(j)
+	case BackfillExitYielded, BackfillExitUploadRunning:
+		b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: b.cfg.Now().Add(backfillYieldGap)})
+	case BackfillExitNotSetUp, BackfillExitSignedOut, BackfillExitAccount:
+		b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, until: b.cfg.Now().Add(backfillAuthRecheck), lastErr: "sign-in or setup changed; sign in again with `terma setup`"})
+	case BackfillExitDeferred:
+		b.hold(j, &backfillHold{state: backfillmeta.StateDeferredRetry, until: b.cfg.Now().Add(max(parseWindow(j.ActiveWindow), backfillDeferredMin))})
+	default:
+		if ran > backfillHealthyRun {
+			b.clearHold(j)
+		}
+		b.backoff(j, exit, "")
+	}
+	b.logf("history backfill for profile %s exited %d after %s", j.Profile, exit, ran.Round(time.Second))
+}
+
+func (b *Backfill) backoff(j backfillmeta.Job, exit int, reason string) {
+	n := b.attempts(j)
+	delay := backfillBackoff[min(n, len(backfillBackoff)-1)]
+	if reason == "" {
+		reason = "the background upload stopped with exit code " + strconv.Itoa(exit)
+	}
+	b.hold(j, &backfillHold{state: backfillmeta.StateRetryBackoff, until: b.cfg.Now().Add(delay), attempts: n + 1, lastErr: reason})
+}
+
+func parseWindow(spec string) time.Duration {
+	s := strings.TrimSpace(spec)
+	if days, ok := strings.CutSuffix(s, "d"); ok {
+		if n, err := strconv.Atoi(days); err == nil && n > 0 {
+			return time.Duration(n) * 24 * time.Hour
+		}
+		return 0
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d < 0 {
+		return 0
+	}
+	return d
+}

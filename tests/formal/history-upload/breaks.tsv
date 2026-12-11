@@ -1,5 +1,5 @@
 # base-config<TAB>break<TAB>check<TAB>expected-verdict<TAB>[kind: invariant|property|deadlock]
-transport-safety-4w	noGateEpoch	RecheckAfterMidPreflight429	fail:RecheckAfterMidPreflight429	invariant
+transport-safety-3w-overlapping-429	noGateEpoch	RecheckAfterMidPreflight429	fail:RecheckAfterMidPreflight429	invariant
 transport-safety-3w-overlapping-429	noOverBudgetEpochBump	RecheckAfterMidPreflight429	fail:RecheckAfterMidPreflight429	invariant
 transport-safety-3w-overlapping-429	noGateWaitLoop	NoBeforeAttemptEnteredWhileGated	fail:NoBeforeAttemptEnteredWhileGated	invariant
 transport-safety-3w-overlapping-429	noPostGateCheck	NoPostWhileGateActive	fail:NoPostWhileGateActive	invariant
@@ -10,3 +10,8 @@ discovery-safety	keepSkippedCompanions	SkippedDropsCompanions	fail:SkippedDropsC
 discovery-safety	releaseSlotBeforeRecv	BoundedScanWindow	fail:BoundedScanWindow	invariant
 discovery-cancel-drain	workerReturnsOnCancel	NoDeadlock	fail:Deadlock	deadlock
 discovery-cancel-drain	noCancelBackfill	NoDeadlock	fail:Deadlock	deadlock
+transport-safety-3w-offline	noCredentialRetryGateEpoch	NoPostAfterPolicyChangeDuringOfflineWait	fail:NoPostAfterPolicyChangeDuringOfflineWait	invariant
+transport-safety-3w-offline	skipRecheckAfterOfflineWake	NoPostAfterPolicyChangeDuringOfflineWait	fail:NoPostAfterPolicyChangeDuringOfflineWait	invariant
+transport-safety-4w	skipRecheckAfterCredentialOrPace	NoPostAfterPolicyChangeAfterCredentialOrPace	fail:NoPostAfterPolicyChangeAfterCredentialOrPace	invariant
+discovery-safety	cacheHitBeforeSkipCheck	SkippedNeverScanned	fail:SkippedNeverScanned	invariant
+transport-safety-4w	noReReserveAfterSlowRecheck	NoPacingBurst	fail:NoPacingBurst	invariant

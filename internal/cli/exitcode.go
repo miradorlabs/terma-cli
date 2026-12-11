@@ -13,6 +13,8 @@ const (
 	ExitSignedOut       = 6
 	ExitAccountMismatch = 7
 	ExitRestart         = 75
+	ExitYielded         = 76
+	ExitRetryDeferred   = 77
 )
 
 type exitError struct{ code int }

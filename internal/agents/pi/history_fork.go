@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -86,6 +88,23 @@ func (p *forkProvenance) take(line []byte) bool {
 		p.ids[id] = true
 	}
 	return true
+}
+
+func forkCacheToken(source string) string {
+	if source == "" {
+		return ""
+	}
+	if !filepath.IsAbs(source) {
+		return "fork\x00" + source + "\x00relative"
+	}
+	fi, err := os.Lstat(source)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "fork\x00" + source + "\x00missing"
+	case err != nil || !fi.Mode().IsRegular():
+		return "fork\x00" + source + "\x00unreadable"
+	}
+	return fmt.Sprintf("fork\x00%s\x00%d\x00%d", source, fi.Size(), fi.ModTime().UnixNano())
 }
 
 func jsonString(raw json.RawMessage) (string, bool) {

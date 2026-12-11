@@ -3,80 +3,16 @@ package history
 import (
 	"context"
 	"errors"
-	"fmt"
-	"io/fs"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
-
-type Options struct {
-	StateDir         string
-	Profile          string
-	Account          string
-	ServerKey        bool
-	ServerKeyProject string
-	ServerKeyAuthURL string
-	AuthURL          string
-	Version          string
-	State            routing.State
-	ReloadState      func() (routing.State, error)
-	OnOrgAccessLost  func(orgID, authURL string, epochs map[string]int64, at time.Time)
-	Sources          []agents.HistorySource
-	SourcesChosen    bool
-	Filter           *relay.ContentFilter
-	Holdings         HoldingsChecker
-	Transport        *Transport
-	EndpointFor      func(projectID string) string
-	ServerKeyFor     func(projectID string) (string, error)
-	UserIDFor        func(project routing.Project, endpoint string) string
-	ProjectLabel     func(project routing.Project) string
-	Since            time.Time
-	ActiveWindow     *time.Duration
-	MaxReqBytes      int
-	DryRun           bool
-	RetryFailed      bool
-	PlanFirst        bool
-	FailOnSignInLost bool
-	CheckSignInLost  func(ctx context.Context, account string) error
-	Now              func() time.Time
-	Progress         func(ProgressEvent)
-	ConsentFor       func(global bool) hookrun.Consent
-	Workers          int
-}
-
-func (opts Options) serialized() Options {
-	var mu sync.Mutex
-	if reload := opts.ReloadState; reload != nil {
-		opts.ReloadState = func() (routing.State, error) {
-			mu.Lock()
-			defer mu.Unlock()
-			return reload()
-		}
-	}
-	if consent := opts.ConsentFor; consent != nil {
-		opts.ConsentFor = func(global bool) hookrun.Consent {
-			mu.Lock()
-			defer mu.Unlock()
-			return consent(global)
-		}
-	}
-	if check := opts.CheckSignInLost; check != nil {
-		opts.CheckSignInLost = func(ctx context.Context, account string) error {
-			mu.Lock()
-			defer mu.Unlock()
-			return check(ctx, account)
-		}
-	}
-	return opts
-}
 
 func sourceConsented(src agents.HistorySource, opts Options, global bool) bool {
 	c, ok := src.(agents.ContentConsent)
@@ -118,10 +54,17 @@ type routeBucket struct {
 	sessions map[string]*routeSessionPlan
 	rejected int
 	struck   bool
+	carry    *routeCarry
 }
 
-func Upload(ctx context.Context, opts Options) (Summary, error) {
-	sum := newSummary(opts.DryRun)
+type routeCarry struct {
+	stopped        bool
+	stopSkipReason string
+	stopIssueIdx   int
+}
+
+func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
+	sum = newSummary(opts.DryRun)
 	nowFn := opts.Now
 	if nowFn == nil {
 		nowFn = time.Now
@@ -143,23 +86,57 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		}
 		return t.ProjectID
 	}
-	planTotal := 0
+	planTotal, listed := 0, 0
+	var progress *progressWriter
 	report := func(ev ProgressEvent) {
-		if opts.Progress == nil {
-			return
-		}
 		if ev.Overall > 0 {
 			ev.OverallTotal = planTotal
 		}
-		opts.Progress(ev)
+		if ev.Kind == ProgressDiscover {
+			listed = ev.Total
+		}
+		if opts.Progress != nil {
+			opts.Progress(ev)
+		}
+		if progress != nil && progressKinds[ev.Kind] {
+			remaining := max(0, listed-handledSessions(&sum))
+			if planTotal > 0 {
+				remaining = ev.OverallTotal - ev.Overall
+			}
+			progress.observe(&sum, remaining, false)
+		}
 	}
 
+	var store *Store
 	if !opts.DryRun {
-		unlock, err := LockUpload(opts.StateDir, opts.Account, opts.Profile)
-		if err != nil {
-			return sum, err
+		acquire := opts.AcquireLock
+		if acquire == nil {
+			acquire = func() (func(), error) { return LockUpload(opts.StateDir, opts.Account, opts.Profile) }
+		}
+		unlock, lockErr := acquire()
+		if lockErr != nil {
+			return sum, lockErr
 		}
 		defer unlock()
+		defer func() {
+			remaining := -1
+			if err == nil && !sum.Interrupted {
+				remaining = 0
+			}
+			progress.observe(&sum, remaining, true)
+			if opts.OnFinish != nil {
+				var status StatusStore
+				if store != nil {
+					status = store
+				}
+				if ferr := opts.OnFinish(ctx, status, sum, err); ferr != nil && err == nil {
+					err = ferr
+				}
+			}
+			if cerr := store.Close(); cerr != nil && err == nil {
+				err = cerr
+			}
+		}()
 	}
 
 	opts = opts.serialized()
@@ -180,17 +157,46 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		return v
 	}
 
-	existingStates, resumableByRoute, resumableKeys, err := preloadStates(opts)
+	report(ProgressEvent{Kind: ProgressStart})
+	if !opts.DryRun {
+		if store, err = OpenStoreForUpload(opts.StateDir, opts.Account, opts.Profile); err != nil {
+			store = nil
+			return sum, err
+		}
+		if opts.OnStoreOpened != nil {
+			opts.OnStoreOpened(store.FenceAndClose)
+		}
+		opts.store = store
+		if opts.Supervised {
+			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), nowFn, opts.Transport.WireBytesSent)
+			progress.observe(&sum, -1, true)
+			defer progress.startTicker()()
+			if t := opts.Transport; t != nil {
+				prevPause := t.OnPauseState
+				t.OnPauseState = func(state, lastErr string) {
+					progress.setPause(state)
+					if prevPause != nil {
+						prevPause(state, lastErr)
+					}
+				}
+				defer func() { t.OnPauseState = prevPause }()
+			}
+		}
+	}
+	existingStates, resumableByRoute, resumableKeys, err := preloadStates(opts, store)
 	if err != nil {
 		return sum, err
 	}
-	report(ProgressEvent{Kind: ProgressStart})
 	if err := ctx.Err(); err != nil {
 		sum.Interrupted = true
 		return sum, err
 	}
 
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
+	if !opts.PlanFirst && !opts.DryRun {
+		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, nowFn, activeWindow, maxReqBytes, report, &sum)
+		return sum, werr
+	}
 	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, activeWindow, &sum)
 	if err != nil {
 		if opts.PlanFirst && errors.Is(err, context.Canceled) {
@@ -281,142 +287,4 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
 	sortProjectIssues()
 	return sum, nil
-}
-
-func discoverAndPlan(
-	ctx context.Context,
-	opts Options,
-	resolver *cwdResolver,
-	existingStates map[string]RouteState,
-	resumableByRoute map[string]map[string]bool,
-	resumableKeys map[string]bool,
-	labelFor func(routing.Project) string,
-	userIDFor func(routing.Project, string) string,
-	now time.Time,
-	activeWindow time.Duration,
-	sum *Summary,
-) (map[string]*routeBucket, map[string]*heldRoute, error) {
-	buckets := map[string]*routeBucket{}
-	held := map[string]*heldRoute{}
-	addBucketPlan := func(eid string, project routing.Project, key string, f agents.HistoryFile, companions []agents.HistoryFile, src agents.HistorySource, recs int, bytes int64) {
-		b := buckets[eid]
-		if b == nil {
-			b = &routeBucket{project: project, label: labelFor(project), sessions: map[string]*routeSessionPlan{}}
-			buckets[eid] = b
-		}
-		sp := b.sessions[key]
-		if sp == nil {
-			sp = &routeSessionPlan{key: key, file: f, companions: companions, source: src}
-			b.sessions[key] = sp
-		}
-		sp.records += recs
-		sp.estimatedBytes += bytes
-	}
-	for _, src := range opts.Sources {
-		if err := ctx.Err(); err != nil {
-			sum.Interrupted = true
-			return nil, nil, err
-		}
-		files, err := src.DiscoverHistory(ctx, agents.HistoryDiscoverOptions{
-			Since:        opts.Since,
-			Now:          now,
-			ActiveWindow: activeWindow,
-		})
-		if err != nil {
-			if opts.PlanFirst && errors.Is(err, context.Canceled) {
-				sum.Interrupted = true
-				return nil, nil, err
-			}
-			return nil, nil, fmt.Errorf("discover %s history: %w", src.SourceSystem(), err)
-		}
-		scanned := scanHistoryFiles(ctx, src, files, resumableKeys, resolver, sourceConsentMemo(src, opts))
-		defer scanned.stop()
-		for i, f := range files {
-			if err := ctx.Err(); err != nil {
-				sum.Interrupted = true
-				return nil, nil, err
-			}
-			sum.DiscoveredFiles++
-			scan := scanned.get(i)
-			if scan.skip != "" {
-				if scan.unreadable != "" {
-					sum.addUnreadable(scan.unreadable)
-				}
-				sum.addSkippedSession(scan.skip, 1)
-				continue
-			}
-			key, companions, segSums := scan.key, scan.companions, scan.segs
-			if err := scan.err; err != nil {
-				if errors.Is(err, context.Canceled) {
-					sum.Interrupted = true
-					return nil, nil, err
-				}
-				if errors.Is(err, fs.ErrNotExist) {
-					sum.addSkippedSession(SkipMissingFile, 1)
-				} else {
-					sum.addSkippedSession(SkipUnreadable, 1)
-				}
-				continue
-			}
-			anyRouted := false
-			for _, rs := range segSums {
-				if !rs.ok {
-					eid := rs.target.Project.EnrollmentID
-					projectBlocked := eid != "" && strings.HasPrefix(rs.skipReason, SkipProjectBlockedPrefix)
-					if !f.OutsideSince || resumableByRoute[eid][key] && (rs.skipReason == SkipNotSelected || opts.PlanFirst && projectBlocked) {
-						sum.addSkippedSegment(rs.skipReason, 1)
-						if opts.PlanFirst && projectBlocked {
-							hr := held[eid]
-							if hr == nil {
-								hr = &heldRoute{
-									project:    rs.target.Project,
-									label:      labelFor(rs.target.Project),
-									skipReason: rs.skipReason,
-									sessions:   map[string]bool{},
-								}
-								held[eid] = hr
-							}
-							hr.sessions[key] = true
-						}
-					}
-					continue
-				}
-				eid := rs.target.Project.EnrollmentID
-				if f.OutsideSince && !resumableByRoute[eid][key] {
-					continue
-				}
-				anyRouted = true
-				if !opts.DryRun {
-					addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
-				}
-			}
-			if !opts.DryRun || !anyRouted {
-				continue
-			}
-			if _, statSkip, serr := statSession(ctx, src, f, companions); serr != nil {
-				sum.Interrupted = true
-				return nil, nil, serr
-			} else if statSkip != "" {
-				sum.addSkippedSession(statSkip, 1)
-				continue
-			}
-			byRoute, merr := measureDryRunSession(ctx, opts, src, f, key, resolver, existingStates, resumableByRoute, userIDFor, sum)
-			if merr != nil {
-				if errors.Is(merr, context.Canceled) {
-					sum.Interrupted = true
-					return nil, nil, merr
-				}
-				if errors.Is(merr, fs.ErrNotExist) {
-					sum.addSkippedSession(SkipMissingFile, 1)
-				} else {
-					sum.addSkippedSession(SkipUnreadable, 1)
-				}
-				continue
-			}
-			for eid, est := range byRoute {
-				addBucketPlan(eid, est.project, key, f, companions, src, est.records, est.bytes)
-			}
-		}
-	}
-	return buckets, held, nil
 }

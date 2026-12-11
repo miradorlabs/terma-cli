@@ -68,7 +68,7 @@ func encodePartialSuccess(rejected int64, msg string) []byte {
 	return resp
 }
 
-func TestChunkLogsSplitsAtCapAndRejectsOversizedSingleRecord(t *testing.T) {
+func TestChunkLogsSplitsAtCapAndCutsOversizedSingleRecord(t *testing.T) {
 	t.Parallel()
 	makeRec := func(size int) *logspb.LogRecord {
 		return &logspb.LogRecord{
@@ -104,9 +104,12 @@ func TestChunkLogsSplitsAtCapAndRejectsOversizedSingleRecord(t *testing.T) {
 			ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{makeRec(2000)}}},
 		}},
 	}
-	_, err = chunkLogs([]*logspb.LogsData{oversized}, 1400)
-	if _, ok := errors.AsType[*PermanentError](err); !ok {
-		t.Fatalf("oversized record error = %v, want *PermanentError", err)
+	cut, err := chunkLogs([]*logspb.LogsData{oversized}, 1400)
+	if err != nil {
+		t.Fatalf("oversized record error = %v, want it cut to fit", err)
+	}
+	if len(cut) != 1 || cut[0].Records != 1 || len(cut[0].Body) > 1400 {
+		t.Fatalf("got %d chunks, want the cut record alone within 1400 bytes", len(cut))
 	}
 }
 
@@ -454,9 +457,9 @@ func TestTransportFallsBackToLegacyPathsOnceWithoutPacingDelay(t *testing.T) {
 	if err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, Path: otlpLogsPath, ProjectID: "p2", Account: "a", Body: []byte("x")}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/v1/historical/logs", "/v1/logs", "/v1/traces", "/v1/logs"}
+	want := []string{"/v1/historical/logs", "/v1/logs", "/v1/historical/traces", "/v1/traces", "/v1/logs"}
 	if got := rec.list(); strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("paths = %v, want %v: one 404 on the historical path, then the legacy path for the rest of the upload", got, want)
+		t.Fatalf("paths = %v, want %v: one 404 per signal on the historical path, then that signal's legacy path for the rest of the upload", got, want)
 	}
 	if len(*sleeps) != 1 || (*sleeps)[0] != 125*time.Millisecond {
 		t.Fatalf("sleeps = %v, want [125ms]: the 404 must not add a pacing delay", *sleeps)

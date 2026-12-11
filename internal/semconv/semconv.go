@@ -277,6 +277,8 @@ const (
 	TermaRateLimitSpendLimitResetsAtKey = "terma.rate_limit.spend_limit.resets_at"
 	// TermaRateLimitSpendLimitUsedPercentKey is terma.rate_limit.spend_limit.used_percent: How much of the spend limit is used, from 0 to 100.
 	TermaRateLimitSpendLimitUsedPercentKey = "terma.rate_limit.spend_limit.used_percent"
+	// TermaRecordTruncatedKey is terma.record.truncated: Whether terma cut the record's longest strings so one history upload request could carry it.
+	TermaRecordTruncatedKey = "terma.record.truncated"
 	// TermaRelayAttributionKey is terma.relay.attribution: How the relay found the part's session when the part did not name it.
 	TermaRelayAttributionKey = "terma.relay.attribution"
 	// TermaRelayExitReasonKey is terma.relay.exit.reason: Why the relay stopped, on the heartbeat that says it is stopping.

@@ -172,6 +172,9 @@ func recheckRouteProject(opts Options, enrollmentID string, now time.Time) (rout
 			if changed, ok := errors.AsType[*AccountChangedError](err); ok {
 				return routing.State{}, routing.Project{}, "", "", false, changed
 			}
+			if errors.Is(err, ErrYielded) {
+				return routing.State{}, routing.Project{}, "", "", false, err
+			}
 			if fatal := signInGoneError(err); opts.FailOnSignInLost && fatal != nil {
 				return routing.State{}, routing.Project{}, "", "", false, fatal
 			}
@@ -239,8 +242,35 @@ func sortedPlans(m map[string]*routeSessionPlan) []*routeSessionPlan {
 	for _, sp := range m {
 		out = append(out, sp)
 	}
+	root := map[string]string{}
+	var find func(k string) string
+	find = func(k string) string {
+		r, ok := root[k]
+		if !ok || r == k {
+			return k
+		}
+		r = find(r)
+		root[k] = r
+		return r
+	}
+	for _, sp := range out {
+		if pk := parentKey(sp); pk != "" && m[pk] != nil {
+			a, b := find(sp.key), find(pk)
+			if a != b {
+				root[max(a, b)] = min(a, b)
+			}
+		}
+	}
+	newest := map[string]time.Time{}
+	for _, sp := range out {
+		r := find(sp.key)
+		if sp.file.ModTime.After(newest[r]) {
+			newest[r] = sp.file.ModTime
+		}
+	}
 	slices.SortFunc(out, func(a, b *routeSessionPlan) int {
-		return cmp.Or(a.file.ModTime.Compare(b.file.ModTime), strings.Compare(a.key, b.key))
+		ra, rb := find(a.key), find(b.key)
+		return cmp.Or(newest[rb].Compare(newest[ra]), strings.Compare(ra, rb), b.file.ModTime.Compare(a.file.ModTime), strings.Compare(a.key, b.key))
 	})
 	return orderParentsFirst(out)
 }
@@ -343,6 +373,17 @@ func measureDryRunSession(
 		if err := noteChunkErr(eid, w.Flush()); err != nil {
 			return byRoute, err
 		}
+	}
+	for eid, w := range writers {
+		if tooLarge[eid] || w.Dropped() == 0 {
+			continue
+		}
+		cur := byRoute[eid]
+		if cur.records -= w.Dropped(); cur.records <= 0 {
+			tooLarge[eid] = true
+			continue
+		}
+		byRoute[eid] = cur
 	}
 	for eid := range tooLarge {
 		delete(byRoute, eid)

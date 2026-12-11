@@ -1,25 +1,26 @@
 package history
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
-	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 const Dir = "history"
 
 var ErrUploadRunning = errors.New("another `terma history upload` is already running for this profile")
+
+var ErrYielded = errors.New("the background upload yielded to a foreground upload")
 
 const stateSchemaVersion = 1
 
@@ -43,6 +44,12 @@ type SessionRecord struct {
 	Bytes         int64            `json:"bytes,omitempty"`
 	StreamOffsets map[string]int64 `json:"stream_offsets,omitempty"`
 	Attempts      int              `json:"attempts,omitempty"`
+
+	LastStrikeAt     time.Time `json:"last_strike_at,omitzero"`
+	AckedChunks      int       `json:"acked_chunks,omitempty"`
+	AckedChainHash   string    `json:"acked_chain_hash,omitempty"`
+	ChunkTargetBytes int       `json:"chunk_target_bytes,omitempty"`
+	StampVersion     string    `json:"stamp_version,omitempty"`
 }
 
 type FailedRecord struct {
@@ -107,7 +114,7 @@ func LockUpload(stateDir, account, profile string) (func(), error) {
 		}
 		return nil, err
 	}
-	return func() { flock.Remove(lockPath, unlock) }, nil
+	return unlock, nil
 }
 
 func validPathSegment(seg string) bool {
@@ -122,8 +129,18 @@ func LoadState(stateDir, account, profile, enrollment, projectID string) (RouteS
 	if err != nil {
 		return RouteState{}, false, err
 	}
+	dbPath, err := DBPath(stateDir, account, profile)
+	if err != nil {
+		return RouteState{}, false, err
+	}
+	if dbExists(dbPath) {
+		return loadStateFromLedger(dbPath, account, profile, enrollment, projectID)
+	}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
+		if dbExists(dbPath) {
+			return loadStateFromLedger(dbPath, account, profile, enrollment, projectID)
+		}
 		return NewRouteState(account, profile, enrollment, projectID), false, nil
 	}
 	if err != nil {
@@ -151,10 +168,45 @@ func LoadState(stateDir, account, profile, enrollment, projectID string) (RouteS
 	return st, true, nil
 }
 
+func loadStateFromLedger(dbPath, account, profile, enrollment, projectID string) (RouteState, bool, error) {
+	var (
+		st    RouteState
+		found bool
+	)
+	ctx := context.Background()
+	err := readLedger(ctx, dbPath, func(tx *sql.Tx) error {
+		if err := checkMeta(ctx, tx, account, profile); err != nil {
+			return err
+		}
+		var err error
+		st, found, err = loadRouteState(ctx, tx, account, profile, enrollment, projectID)
+		return err
+	})
+	if err != nil {
+		return RouteState{}, false, fmt.Errorf("read history ledger %s: %w", dbPath, err)
+	}
+	return st, found, nil
+}
+
 func SaveState(stateDir string, st RouteState) error {
 	path, err := StatePath(stateDir, st.Account, st.Profile, st.Enrollment)
 	if err != nil {
 		return err
+	}
+	dbPath, err := DBPath(stateDir, st.Account, st.Profile)
+	if err != nil {
+		return err
+	}
+	if dbExists(dbPath) {
+		store, err := openStore(dbPath, st.Account, st.Profile)
+		if err != nil {
+			return err
+		}
+		werr := store.ReplaceRouteState(st)
+		if cerr := store.Close(); werr == nil {
+			werr = cerr
+		}
+		return werr
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
@@ -177,7 +229,8 @@ func (s *RouteState) MarkInProgress(sourceSystem, sessionID string, at time.Time
 	delete(s.Failed, k)
 	var mod time.Time
 	attempts := 0
-	if prev, ok := s.InProgress[k]; ok {
+	prev, resumed := s.InProgress[k]
+	if resumed {
 		mod, attempts = prev.SourceModTime, max(0, prev.Attempts)
 	} else if wasFailed {
 		mod, attempts = frec.SourceModTime, maxInProgressFailures-1
@@ -185,7 +238,7 @@ func (s *RouteState) MarkInProgress(sourceSystem, sessionID string, at time.Time
 	if mod.IsZero() && len(sourceModTime) > 0 && !sourceModTime[0].IsZero() {
 		mod = sourceModTime[0].UTC()
 	}
-	s.InProgress[k] = SessionRecord{
+	rec := SessionRecord{
 		SourceSystem:  sourceSystem,
 		SessionID:     sessionID,
 		UpdatedAt:     at.UTC(),
@@ -194,6 +247,12 @@ func (s *RouteState) MarkInProgress(sourceSystem, sessionID string, at time.Time
 		Bytes:         bytes,
 		Attempts:      attempts,
 	}
+	if resumed {
+		rec.LastStrikeAt = prev.LastStrikeAt
+		rec.AckedChunks, rec.AckedChainHash = prev.AckedChunks, prev.AckedChainHash
+		rec.ChunkTargetBytes, rec.StampVersion = prev.ChunkTargetBytes, prev.StampVersion
+	}
+	s.InProgress[k] = rec
 }
 
 func (s *RouteState) MarkDone(sourceSystem, sessionID string, at time.Time, records int, bytes int64) {
@@ -238,7 +297,17 @@ func DoneBoundary(stateDir, account, profile, enrollment, source, sessionID stri
 	if err != nil {
 		return nil, false
 	}
+	dbPath, err := DBPath(stateDir, account, profile)
+	if err != nil {
+		return nil, false
+	}
+	if dbExists(dbPath) {
+		return doneBoundaryFromLedger(dbPath, account, profile, enrollment, SessionKey(source, sessionID))
+	}
 	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) && dbExists(dbPath) {
+		return doneBoundaryFromLedger(dbPath, account, profile, enrollment, SessionKey(source, sessionID))
+	}
 	if err != nil {
 		return nil, false
 	}
@@ -251,6 +320,23 @@ func DoneBoundary(stateDir, account, profile, enrollment, source, sessionID stri
 		return nil, false
 	}
 	return rec.StreamOffsets, true
+}
+
+func doneBoundaryFromLedger(dbPath, account, profile, enrollment, key string) (map[string]int64, bool) {
+	var (
+		offsets map[string]int64
+		ok      bool
+	)
+	ctx := context.Background()
+	err := readLedger(ctx, dbPath, func(tx *sql.Tx) error {
+		var err error
+		offsets, ok, err = doneOffsets(ctx, tx, account, profile, enrollment, key)
+		return err
+	})
+	if err != nil || !ok {
+		return nil, false
+	}
+	return offsets, true
 }
 
 func (s *RouteState) MarkFailed(sourceSystem, sessionID string, at time.Time, reason string, rejected int64) {
@@ -290,82 +376,4 @@ func (s *RouteState) IsFailed(key string) (FailedRecord, bool) {
 func (s *RouteState) IsInProgress(key string) bool {
 	_, ok := s.InProgress[key]
 	return ok
-}
-
-func preloadStates(opts Options) (map[string]RouteState, map[string]map[string]bool, map[string]bool, error) {
-	existing := map[string]RouteState{}
-	byRoute := map[string]map[string]bool{}
-	resumable := map[string]bool{}
-	for _, t := range opts.State.Projects {
-		st, _, err := LoadState(opts.StateDir, opts.Account, opts.Profile, t.EnrollmentID, t.ProjectID)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		existing[t.EnrollmentID] = st
-		retry := map[string]FailedRecord{}
-		if opts.RetryFailed {
-			retry = st.Failed
-		}
-		if len(st.InProgress)+len(retry) > 0 {
-			m := make(map[string]bool, len(st.InProgress)+len(retry))
-			for k := range st.InProgress {
-				m[k], resumable[k] = true, true
-			}
-			for k := range retry {
-				m[k], resumable[k] = true, true
-			}
-			byRoute[t.EnrollmentID] = m
-		}
-	}
-	return existing, byRoute, resumable, nil
-}
-
-func (o Options) chosenSources() []agents.HistorySource {
-	if !o.SourcesChosen {
-		return nil
-	}
-	return append([]agents.HistorySource{}, o.Sources...)
-}
-
-func appendAgedOutFailures(projects []routing.Project, only []agents.HistorySource, existing map[string]RouteState, labelFor func(routing.Project) string, sum *Summary) {
-	var reads map[string]bool
-	if only != nil {
-		reads = make(map[string]bool, len(only))
-		for _, src := range only {
-			reads[src.SourceSystem()] = true
-		}
-	}
-	seen := make(map[string]bool, len(sum.Failed))
-	for _, f := range sum.Failed {
-		seen[f.EnrollmentID+"\x00"+SessionKey(f.SourceSystem, f.SessionID)] = true
-	}
-	for _, t := range projects {
-		st, ok := existing[t.EnrollmentID]
-		if !ok || len(st.Failed) == 0 {
-			continue
-		}
-		keys := make([]string, 0, len(st.Failed))
-		for k := range st.Failed {
-			keys = append(keys, k)
-		}
-		slices.Sort(keys)
-		label := labelFor(t)
-		for _, k := range keys {
-			frec := st.Failed[k]
-			if seen[t.EnrollmentID+"\x00"+k] || reads != nil && !reads[frec.SourceSystem] {
-				continue
-			}
-			sum.Failed = append(sum.Failed, FailedSession{
-				EnrollmentID:    t.EnrollmentID,
-				ProjectID:       t.ProjectID,
-				ProjectLabel:    label,
-				SourceSystem:    frec.SourceSystem,
-				SessionID:       frec.SessionID,
-				Reason:          frec.Reason,
-				RejectedRecords: frec.RejectedRecords,
-				Previously:      true,
-				FailedAt:        frec.FailedAt,
-			})
-		}
-	}
 }

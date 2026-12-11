@@ -14,6 +14,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 
@@ -240,6 +241,11 @@ type App struct {
 	keychainHintDelay    time.Duration
 	skillInstaller       *skillinstall.Installer
 	dirErr               error
+	historyWaits         *backfillmeta.Waits
+	startBackfillRelay   func(ctx context.Context) bool
+	supervisedYield      func() <-chan struct{}
+	exitProcess          func(code int)
+	lowPriority          func() error
 }
 
 func New(agentsFor func(configDir string) *agents.Registry, version string) *App {

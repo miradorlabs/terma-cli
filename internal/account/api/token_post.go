@@ -44,6 +44,9 @@ func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func
 		guard.guardBody(req, mayBeSent)
 	}
 	resp, err := c.http.Do(req)
+	if err != nil && ctx.Err() == nil {
+		c.http.CloseIdleConnections()
+	}
 	switch {
 	case err != nil && guard.heldBack.Load() && !guard.passed.Load():
 		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, errPastBudget)
@@ -55,7 +58,7 @@ func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func
 	defer resp.Body.Close()
 
 	var out tokenResponse
-	if err := decode(resp, &out); err != nil {
+	if err := markHost(decode(resp, &out), authHost); err != nil {
 		apiErr, ok := errors.AsType[*Error](err)
 		switch {
 		case ok && apiErr.SignInRetired():

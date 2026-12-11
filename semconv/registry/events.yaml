@@ -71,6 +71,9 @@ attribute_groups:
       - ref: terma.session.historical
         requirement_level: required
         note: Always true on uploaded historical records and resources; stripped by the live relay.
+      - ref: terma.record.truncated
+        requirement_level:
+          conditionally_required: When the record alone exceeded the upload request limit and terma cut its longest strings.
       - ref: mirador.project.id
         requirement_level: required
       - ref: terma.version

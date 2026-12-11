@@ -240,9 +240,15 @@ func isObject(raw json.RawMessage) bool {
 }
 
 func ReadLineBounded(r *bufio.Reader, limit int) (line []byte, oversized bool, err error) {
+	line, _, oversized, err = ReadLineBoundedCount(r, limit)
+	return line, oversized, err
+}
+
+func ReadLineBoundedCount(r *bufio.Reader, limit int) (line []byte, bytesRead int64, oversized bool, err error) {
 	var buf []byte
 	for {
 		frag, ferr := r.ReadSlice('\n')
+		bytesRead += int64(len(frag))
 		if !oversized {
 			if len(buf)+len(frag) > limit {
 				oversized = true
@@ -252,10 +258,43 @@ func ReadLineBounded(r *bufio.Reader, limit int) (line []byte, oversized bool, e
 			}
 		}
 		if ferr == nil {
-			return buf, oversized, nil
+			return buf, bytesRead, oversized, nil
 		}
 		if !errors.Is(ferr, bufio.ErrBufferFull) {
-			return buf, oversized, ferr
+			return buf, bytesRead, oversized, ferr
 		}
 	}
+}
+
+func ReadLineScratch(r *bufio.Reader, scratch *[]byte, limit int) (line []byte, bytesRead int64, oversized bool, err error) {
+	frag, err := r.ReadSlice('\n')
+	bytesRead = int64(len(frag))
+	if !errors.Is(err, bufio.ErrBufferFull) {
+		if len(frag) > limit {
+			return nil, bytesRead, true, err
+		}
+		return frag, bytesRead, false, err
+	}
+	buf := append((*scratch)[:0], frag...)
+	for errors.Is(err, bufio.ErrBufferFull) {
+		frag, err = r.ReadSlice('\n')
+		bytesRead += int64(len(frag))
+		if oversized {
+			continue
+		}
+		if len(buf)+len(frag) > limit {
+			oversized, buf = true, nil
+			continue
+		}
+		buf = append(buf, frag...)
+	}
+	if cap(buf) <= 1<<20 {
+		*scratch = buf[:0]
+	} else {
+		*scratch = nil
+	}
+	if oversized {
+		return nil, bytesRead, true, err
+	}
+	return buf, bytesRead, false, err
 }

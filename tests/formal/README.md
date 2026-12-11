@@ -4,8 +4,8 @@ Unit tests check the cases someone thought to write. These checks cover concurre
 
 | Area | Tool | What it checks |
 |---|---|---|
-| [`history-upload`](history-upload/README.md) | TLA+ | `internal/history` concurrent upload workers, shared 429 gate, preflight-first pacing, policy change during 429, and bounded parallel discovery scan with cancel/drain |
-| [`history-queue`](history-queue/README.md) | TLA+ | `internal/history` parent-before-child upload queue barrier, `settled[]` accounting, `doneSaveBatch` crash/resume recovery, and `APIHoldingsChecker` shared 429 gate |
+| [`history-upload`](history-upload/README.md) | TLA+ | `internal/history` concurrent upload workers, shared 429 gate, preflight-first pacing, policy change during 429, offline holds, the final recheck before each POST, and bounded parallel discovery scan with `scan_cache` hits and cancel/drain |
+| [`history-queue`](history-queue/README.md) | TLA+ | `internal/history` parent-before-child upload queue barrier, `settled[]` accounting, per-session crash/resume commits with hash-chain chunk checkpoints and the background strike cooldown, `APIHoldingsChecker` shared 429 gate with batch `POST` and `404` fallback, and foreground-preempts-background `upload.intent`/`upload.lock` handoff (`HistoryPreempt`) |
 | [`oauth-refresh`](oauth-refresh/README.md) | TLA+ | Multi-process OAuth refresh token rotation, `RefreshInDoubtSince`/`RefreshBudget`/`sendGuard`, `SIGN_IN_RETIRED`, and `user-credentials.json` + OS keychain dual-write consistency |
 | [`relay-fencing`](relay-fencing/README.md) | TLA+ | Live relay account-switch fencing (including ABA `Generation`), `cutoff` drops, hold/pinned queues, outbox `sender.loop`, policy narrowing, and project deselection / `OrgAccessLost` |
 | [`spool-routing`](spool-routing/README.md) | TLA+ | Concurrent hook spool appends, routed multi-parcel flush with `revalidate`/`PartialDelivery`/`ackBatch`, and `setup` vs daemon `refreshProject` routing-state CAS |
