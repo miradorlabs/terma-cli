@@ -229,7 +229,7 @@
       "role": "default",
       "first": "0.169.1",
       "last": "0.177.0",
-      "builds": 9,
+      "builds": 10,
       "current": true,
       "params": {
         "include": [
@@ -252,7 +252,7 @@
       "role": "subagents",
       "first": "0.169.1",
       "last": "0.177.0",
-      "builds": 9,
+      "builds": 10,
       "current": true
     },
     {
@@ -261,7 +261,7 @@
       "role": "compaction",
       "first": "0.169.1",
       "last": "0.177.0",
-      "builds": 9,
+      "builds": 10,
       "current": true
     }
   ]

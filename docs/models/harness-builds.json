@@ -14647,6 +14647,38 @@
             }
           ]
         },
+        "0.176.1": {
+          "captured_at": "2026-12-11T05:08:45.276371439Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-6.2-sol",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": false,
+                "reasoning": {
+                  "context": "all_turns",
+                  "effort": "low"
+                },
+                "text": {
+                  "verbosity": "low"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-6.2-sol",
+              "role": "compaction"
+            },
+            {
+              "model": "gpt-6.2-sol",
+              "role": "subagents"
+            }
+          ]
+        },
         "0.177.0": {
           "captured_at": "2026-12-11T01:16:45.070821051Z",
           "captured": true,
