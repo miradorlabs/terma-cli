@@ -3,6 +3,52 @@
   "id": "gpt-6.3-astra",
   "steps": [
     {
+      "at": "2026-12-11T20:27:36.366555349Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/platform_ids",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "platform_ids"
+          ],
+          "title": "Platform id: now Google Cloud gpt-6.3-astra",
+          "impact": "notable",
+          "before": null,
+          "after": {
+            "Google Cloud": "gpt-6.3-astra"
+          },
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+154 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -95,6 +95,14 @@\n \n - `gpt-6.3-astra`\n \n+## Cloud providers\n+\n+Model IDs across cloud providers.\n+\n+| Provider | Model ID |\n+| --- | --- |\n+| [Google Cloud](/api/docs/guides/google-cloud) | `gpt-6.3-astra` |\n+\n ## Rate limits\n \n Rate limits ensure fair and reliable access to the API by placing specific caps on requests, tokens, audio duration, or other usage within a given time period. Your usage tier determines how high these limits are set and automatically increases as you send more requests and spend more on the API.\n",
+          "stats": {
+            "added_chars": 154,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-11T19:25:47.706556863Z",
       "event": "changed",
       "changes": [

@@ -1,7 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T19:25:47.706556863Z",
+  "generated_at": "2026-12-11T20:27:36.366555349Z",
   "events": [
+    {
+      "at": "2026-12-11T20:27:36.366555349Z",
+      "model": "gpt-6.3-astra",
+      "vendor": "openai",
+      "name": "GPT-6.3 Astra",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Platform id: now Google Cloud gpt-6.3-astra",
+        "Model page changed (+154 −0 chars)"
+      ]
+    },
     {
       "at": "2026-12-11T19:25:47.706556863Z",
       "model": "gpt-6.3-astra",
