@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T17:21:59.603952633Z",
+  "generated_at": "2026-12-11T18:02:43.695515669Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.125",
+      "released_at": "2026-12-11T17:39:43.755Z",
+      "captured_at": "2026-12-11T18:02:43.695515669Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.124",
+      "changes": 30,
+      "categories": {
+        "cli": 20,
+        "config": 8,
+        "storage": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 30,
+        "notable": 0
+      },
+      "undocumented": 6,
+      "highlights": [
+        "`copilot --assisted-approval`: description changed (+128 −50 chars)",
+        "`copilot --bash-env`: description changed",
+        "`copilot --continue`: description changed (+126 −30 chars)"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-11T18:02:43.695515669Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6262,40 +6296,6 @@
       "highlights": [
         "Behaviour: compaction_command tools changed: 25 → 24",
         "Behaviour: subagents tools advisor removed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.155.0",
-      "released_at": "2026-09-17T23:19:02.781Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.154.0",
-      "changes": 24,
-      "categories": {
-        "binary": 1,
-        "cli": 1,
-        "config": 13,
-        "filesystem": 8,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 17,
-        "notable": 7
-      },
-      "undocumented": 15,
-      "highlights": [
-        "exec tool description changed (+470 −237 chars)",
-        "New setting: features.api_key_model_discovery",
-        "New setting: features.network_proxy.credentials"
       ],
       "signing": "valid"
     }

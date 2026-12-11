@@ -1,0 +1,668 @@
+{
+  "schema_version": 1,
+  "harness": "copilot",
+  "from": "1.0.124",
+  "to": "1.0.125",
+  "generated_at": "2026-12-11T18:02:43.695515669Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
+    "text": "- Let ACP clients send follow-up messages to Copilot during an active turn without cancelling or restarting it\n- On macOS, sandbox settings let you allow Mach service lookups by prefix and global Mach service registration by name or prefix.\n- Press `i` on a Connector in `/config mcp` to view its documentation and upstream MCP endpoints when available.\n- On macOS, sandbox settings let you allow Mach service lookups by prefix and global Mach service registration by name or prefix.\n- Press `i` on a Connector in `/config mcp` to view its documentation and upstream MCP endpoints when available.\n- Add `copilot sessions list` to list local or remote sessions without opening the interactive CLI, with `--json` output for scripts.\n- Prevent duplicate policy revocation warnings when switching GitHub accounts in the CLI.\n- Keep your session on the GitHub account you switched to while reauthorizing a connector in your browser.\n- Gemini sessions no longer fail with HTTP 400 errors when connected MCP tools use certain complex parameter schemas.\n- `/chronicle reindex` no longer duplicates later messages or overwrites earlier ones in session history after a conversation rewind.\n- Claude responses finish promptly once the model is done, even if the server keeps the stream open.\n- /delegate, and the issue, pull request and gist screens of a remote or attached session, now use the account that --auth-token-env selects.\n- On Windows, non-interactive Copilot commands use the account saved by `copilot login` when HOME differs from USERPROFILE.\n- On Windows, Copilot CLI picks up a replacement plaintext login without restarting when HOME and USERPROFILE point to different directories.\n- Reduce CPU usage in idle CLI sessions after opening the `@` file picker when builds or other tools update Git-ignored directories.\n- Keep remote MCP servers connected when a subscription's OAuth access token expires and can be refreshed.\n- Stalled MCP sign-in renewals for Microsoft Entra time out after 45 seconds instead of blocking later sign-in attempts for the same server.\n- MCP tool calls no longer hang indefinitely while waiting for a server to start, restart, or reauthorize. Stalled waits time out, and cancellation takes effect promptly.\n- /user switch lists only saved accounts and uses the selected account's saved credentials instead of an environment token.\n- A shell command moved to the background by a message you send mid-turn no longer tells the agent you moved it yourself and to stop.\n- Assisted Permissions no longer treats approval to list files outside allowed directories as permission to delete them.\n- Prevent MCP servers from repository plugins and project agents from accessing your stored MCP secrets. User-configured servers keep access.\n- /delegate, and the issue, pull request and gist screens of a remote or attached session, now use the account that --auth-token-env selects.\n- On Windows, non-interactive Copilot commands use the account saved by `copilot login` when HOME differs from USERPROFILE.\n- On Windows, Copilot CLI picks up a replacement plaintext login without restarting when HOME and USERPROFILE point to different directories.\n- Reduce CPU usage in idle CLI sessions after opening the `@` file picker when builds or other tools update Git-ignored directories.\n- Keep remote MCP servers connected when a subscription's OAuth access token expires and can be refreshed.\n- Stalled MCP sign-in renewals for Microsoft Entra time out after 45 seconds instead of blocking later sign-in attempts for the same server.\n- MCP tool calls no longer hang indefinitely while waiting for a server to start, restart, or reauthorize. Stalled waits time out, and cancellation takes effect promptly.\n- /user switch lists only saved accounts and uses the selected account's saved credentials instead of an environment token.\n- A shell command moved to the background by a message you send mid-turn no longer tells the agent you moved it yourself and to stop.\n- Assisted Permissions no longer treats approval to list files outside allowed directories as permission to delete them.\n- Prevent MCP servers from repository plugins and project agents from accessing your stored MCP secrets. User-configured servers keep access.\n- Fix pasting into answer fields in Copilot's question dialogs with Ctrl+V, Alt+V, or Super+V.\n- Keep enforcing your organization's Copilot policy in prompt mode when a policy refresh fails and no cached policy is available.\n- Windows AppLocker publisher rules can now match the CLI's bundled ripgrep by product name and version.\n- Show the MCP sign-in URL when the CLI cannot open the browser at startup, so you can finish signing in manually.\n- When a session limit stops pending tool calls, choosing Cancel clears queued messages without showing a misleading prompt to retry.\n- Prevent premature conversation compaction when model catalog records are unavailable or omit previously learned token limits\n- On short terminals, sandbox bypass prompts show the command before the warning and make it clearer when you need to scroll before approving.\n- `copilot --help`, `copilot login --help` and `copilot update --help` now describe what `--continue` resumes, which flags are saved to your settings, where `--assisted-approval` works, when `--extension-sdk-path` applies, the plaintext token prompt, and that a channel argument is saved.\n- Warn in sessions, prompt mode and `copilot mcp list` when a plugin's MCP config is skipped as invalid, instead of its servers going missing with no message.\n- Local sessions stay under their original repository in `/chronicle search` after GitHub MCP tools access a different repository.\n- Stop retrying sooner when a model response repeatedly cuts off at about the same elapsed time, and explain why retries stopped\n- MCP registry search works in repositories hosted outside GitHub, including Azure DevOps.\n- Copilot Fusion avoids unnecessary rework after a task finishes successfully or pauses for your approval.\n- Long-running Autopilot sessions with Assisted Permissions continue through occasional denials while still stopping when denials happen too often.\n- Prevent unnecessary permission prompts when subagents read their own large tool outputs during code reviews and other delegated tasks.\n- Show servers from your organization's configured registry in `/mcp search` and the `/mcp` Online tab when the registry policy allows all servers.\n- Authenticated remote clients can create sessions on Copilot CLI hosts by default. Existing opt-outs stay in effect.\n- HydraFusion and HydraFusion Max start follow-up turns faster by refreshing the model list in the background.\n- Enable authorized telemetry by default for GitHub App installation tokens. To opt out, use --disable-client-telemetry instead of COPILOT_INSTALLATION_TELEMETRY=false.\n- Assisted Permissions reports verified destination, commit SHA, fast-forward ancestry, and compound-command context for Git pushes, including fork remotes.\n- Tightened automatic read-only shell approval so Bash heredocs, `case` statements, line continuations, ANSI-C quoting, brace ranges, number-base substitutions, parameter-expansion operators, unresolved wildcard options on file utilities, and unsafe PowerShell argument method calls now go through permission review.\n- Authenticated remote clients can create sessions on Copilot CLI hosts by default. Existing opt-outs stay in effect.\n- HydraFusion and HydraFusion Max start follow-up turns faster by refreshing the model list in the background.\n- Enable authorized telemetry by default for GitHub App installation tokens. To opt out, use --disable-client-telemetry instead of COPILOT_INSTALLATION_TELEMETRY=false.\n- Assisted Permissions reports verified destination, commit SHA, fast-forward ancestry, and compound-command context for Git pushes, including fork remotes.\n- Tightened automatic read-only shell approval so Bash heredocs, `case` statements, line continuations, ANSI-C quoting, brace ranges, number-base substitutions, parameter-expansion operators, unresolved wildcard options on file utilities, and unsafe PowerShell argument method calls now go through permission review.\n- When you add a user-level filesystem rule in /sandbox with a native absolute path, only the operating system running Copilot is selected by default.\n- In `/sandbox` -> Filesystem, user-level paths configured in `common` now appear without an OS trailer, while per-OS entries continue to show their target operating systems.\n- When you switch away from Copilot Fusion, the feedback question appears inline in the conversation. Keep typing without dismissing it.\n- `/sandbox policy` shows the operating system the sandbox runs on, configured filesystem rules by OS, and locked managed rules separately from the rules in effect.\n- Background task notifications have a 1-second batching limit by default. Set COPILOT_NOTIFICATION_BATCH_MAX_WAIT_SECONDS to customize the limit, even when connected."
+  },
+  "summary": {
+    "changes": 30,
+    "categories": {
+      "cli": 20,
+      "config": 8,
+      "storage": 2
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 30,
+      "notable": 0
+    },
+    "undocumented": 6
+  },
+  "changes": [
+    {
+      "id": "cli.commands.copilot.options.--assisted-approval.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--assisted-approval",
+        "description"
+      ],
+      "title": "`copilot --assisted-approval`: description changed (+128 −50 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,5 +1,5 @@\n Review tool permission requests with the assisted-approval safety judge instead of approving them outright.\n The judge is probabilistic and not a security boundary.\n-Equivalent to the `assisted` mode of /permissions.\n+Only for non-interactive runs (-p, piped input, or `copilot workflow run`); in an interactive session use /permissions assisted.\n Takes precedence over --allow-all-tools when the judge engages.\n Ignored, with a warning, when managed policy blocks it.\n",
+      "stats": {
+        "added_chars": 128,
+        "removed_chars": 50
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--bash-env.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--bash-env",
+        "description"
+      ],
+      "title": "`copilot --bash-env`: description changed",
+      "impact": "informational",
+      "before": "Enable BASH_ENV support for bash shells (on|off)",
+      "after": "Enable BASH_ENV support for bash shells (on|off); saved to your settings for later sessions",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--continue.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--continue",
+        "description"
+      ],
+      "title": "`copilot --continue`: description changed (+126 −30 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Resume the most recent session\n+Resume the most recent session from this repository and branch, falling back to this repository, this folder, then any session\n",
+      "stats": {
+        "added_chars": 126,
+        "removed_chars": 30
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--decision.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--decision",
+        "description"
+      ],
+      "title": "`copilot --decision`: description changed (+142 −205 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Use one-shot decision inference instead of the agent loop (requires -p/--prompt and DECISIONS_API opt-in via COPILOT_CLI_ENABLED_FEATURE_FLAGS; piped stdin is context). Refusals exit with a nonzero status.\n+Use one-shot decision inference instead of the agent loop (requires -p/--prompt; piped stdin is context). Refusals exit with a nonzero status.\n",
+      "stats": {
+        "added_chars": 142,
+        "removed_chars": 205
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--experimental.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--experimental",
+        "description"
+      ],
+      "title": "`copilot --experimental`: description changed",
+      "impact": "informational",
+      "before": "Enable experimental features",
+      "after": "Enable experimental features; saved to your settings for later sessions",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--extension-sdk-path.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--extension-sdk-path",
+        "description"
+      ],
+      "title": "`copilot --extension-sdk-path`: description changed (+267 −160 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Override the bundled @microsoft/copilot-sdk injected into extension subprocesses with a local `copilot-sdk/` folder. Invalid paths fall back to the bundled SDK.\n+Override the bundled @microsoft/copilot-sdk injected into extension subprocesses with a local `copilot-sdk/` folder. Invalid paths fall back to the bundled SDK. Has an effect only when extensions are enabled, which by default needs experimental mode (--experimental).\n",
+      "stats": {
+        "added_chars": 267,
+        "removed_chars": 160
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--mouse.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--mouse",
+        "description"
+      ],
+      "title": "`copilot --mouse`: description changed",
+      "impact": "informational",
+      "before": "Enable mouse support in alt screen mode (on|off)",
+      "after": "Enable mouse support in alt screen mode (on|off); saved to your settings for later sessions",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--no-bash-env.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--no-bash-env",
+        "description"
+      ],
+      "title": "`copilot --no-bash-env`: description changed",
+      "impact": "informational",
+      "before": "Disable BASH_ENV support for bash shells",
+      "after": "Disable BASH_ENV support for bash shells; saved to your settings",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--no-experimental.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--no-experimental",
+        "description"
+      ],
+      "title": "`copilot --no-experimental`: description changed",
+      "impact": "informational",
+      "before": "Disable experimental features",
+      "after": "Disable experimental features; saved to your settings",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--no-mouse.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--no-mouse",
+        "description"
+      ],
+      "title": "`copilot --no-mouse`: description changed",
+      "impact": "informational",
+      "before": "Disable mouse support in alt screen mode",
+      "after": "Disable mouse support in alt screen mode; saved to your settings",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot login.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot login",
+        "description"
+      ],
+      "title": "Description of `copilot login` changed",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -3,7 +3,9 @@\n Known remote environments (including SSH, Codespaces, dev containers, and CI) default to the OAuth device code flow instead, as does a non-interactive Linux process with no display.\n Use --device-code or --web-flow to force a specific mode.\n After completion, an authentication token will be stored securely in the system credential store.\n-If a credential store is not found or there is an issue using it, the token will be stored in a plain text config file under ~/.copilot/.\n+If a credential store is not found or cannot be used, Copilot asks before storing the token in a plain text config file under ~/.copilot/.\n+If it cannot ask (no terminal), the token is not saved and login exits with status 1.\n+When the storeTokenPlaintext setting is true, the token is stored in that plain text file without using the credential store.\n Alternatively, use --with-token to pass a token on standard input.\n When standard input is a terminal, Copilot prompts for the token without displaying it.\n Copilot login will also use an authentication token found in environment variables.\n",
+      "stats": {
+        "added_chars": 348,
+        "removed_chars": 137
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot sessions list",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "commands",
+        "copilot sessions list"
+      ],
+      "title": "New command: `copilot sessions list`",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "List local or remote Copilot sessions",
+        "helped": false
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot update.arguments.channel.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot update",
+        "arguments",
+        "channel",
+        "description"
+      ],
+      "title": "`copilot update channel`: description changed",
+      "impact": "informational",
+      "before": "update channel",
+      "after": "update channel (saved for future updates)",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot update.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot update",
+        "description"
+      ],
+      "title": "Description of `copilot update` changed",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -3,6 +3,7 @@\n The CLI supports two update channels: \"stable\" and \"prerelease\".\n When you pass no channel and have not set autoUpdatesChannel, a prerelease build stays on prerelease.\n Other builds use stable, except staff with experimental mode enabled use prerelease.\n+Passing a channel also saves it as your update channel (the autoUpdatesChannel setting) for future automatic updates.\n By default, the CLI also checks for updates automatically on startup, and on standalone-binary installations a downloaded version applies at your next launch of the CLI, as long as auto-update is still enabled then.\n Auto-update is disabled in CI environments (detected via CI, BUILD_NUMBER, RUN_ID, or SYSTEM_COLLECTIONURI environment variables).\n Use --no-auto-update or set COPILOT_AUTO_UPDATE=false to disable it manually.\n",
+      "stats": {
+        "added_chars": 117,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.--help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "--help"
+      ],
+      "title": "Full help text of `--help` changed (+1632 −1278 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -80,11 +80,12 @@\n       --assisted-approval\n           Review tool permission requests with the assisted-approval\n           safety judge instead of approving them outright. The judge\n-          is probabilistic and not a security boundary. Equivalent\n-          to the `assisted` mode of /permissions. Takes precedence\n-          over --allow-all-tools when the judge engages. Ignored, with\n-          a warning, when managed policy blocks it.\n-          (env: COPILOT_ASSISTED_APPROVAL)\n+          is probabilistic and not a security boundary. Only for\n+          non-interactive runs (-p, piped input, or `copilot workflow\n+          run`); in an interactive session use /permissions assisted.\n+          Takes precedence over --allow-all-tools when the judge\n+          engages. Ignored, with a warning, when managed policy\n+          blocks it. (env: COPILOT_ASSISTED_APPROVAL)\n       --attachment <path>\n           Attach a file (image or native document) to the initial\n           prompt; only valid in non-interactive mode (can be used\n@@ -99,7 +100,8 @@\n       --banner\n           Show the startup banner\n       --bash-env [<value>]\n-          Enable BASH_ENV support for bash shells (on|off)\n+          Enable BASH_ENV support for bash shells (on|off); saved\n+          to your settings for later sessions\n       --blind\n           Blind model evaluation: hide model identity and usage details\n           for this launch (requires --model). Disables the Sessions sidebar.\n@@ -113,11 +115,12 @@\n       --context <tier>\n           Set the context window tier (overrides persisted setting) [possible values: default, long_context]\n       --continue\n-          Resume the most recent session\n+          Resume the most recent session from this repository\n+          and branch, falling back to this repository, this\n+          folder, then any session\n       --decision <kind>\n           Use one-shot decision inference instead of the agent loop\n-          (requires -p/--prompt and DECISIONS_API opt-in via\n-          COPILOT_CLI_ENABLED_FEATURE_FLAGS; piped stdin is context).\n+          (requires -p/--prompt; piped stdin is context).\n           Refusals exit with a nonzero status. [possible values: boolean, choice]\n       --deny-tool [<tools>...]\n           Tools the CLI does not have permission to use; will not\n@@ -154,7 +157,8 @@\n       --excluded-tools [<tools>...]\n           These tools will not be available to the model\n       --experimental\n-          Enable experimental features\n+          Enable experimental features; saved to your settings for\n+          later sessions\n       --extension-preload <file>\n           Load a trusted Node.js module into every extension process\n           before the extension. Use an absolute .cjs or .mjs file path.\n@@ -162,7 +166,9 @@\n       --extension-sdk-path <directory>\n           Override the bundled @microsoft/copilot-sdk injected into\n           extension subprocesses with a local `copilot-sdk/` folder.\n-          Invalid paths fall back to the bundled SDK.\n+          Invalid paths fall back to the bundled SDK. Has an effect\n+          only when extensions are enabled, which by default needs\n+          experimental mode (--experimental).\n       --fleet\n           Run the prompt in fleet mode (parallel subagent\n           orchestration); combine with -i, -p, or piped stdin\n@@ -189,7 +195,8 @@\n           Set the AI model to use (use 'auto' to let Copilot pick\n           automatically)\n       --mouse [<value>]\n-          Enable mouse support in alt screen mode (on|off)\n+          Enable mouse support in alt screen mode (on|off); saved\n+          to your settings for later sessions\n   -n, --name <name>\n           Set a name for the new session\n       --no-ask-user\n@@ -200,7 +207,8 @@\n           runs the version bundled in the executable you launched\n           rather than a newer previously downloaded one\n       --no-bash-env\n-          Disable BASH_ENV support for bash shells\n+          Disable BASH_ENV support for bash shells; saved to your\n+          settings\n       --no-color\n           Disable all color output\n       --no-custom-instructions\n@@ -209,9 +217,10 @@\n       --no-eager-powershell-resolution\n           Disable background PowerShell prompt resolution on Windows\n       --no-experimental\n-          Disable experimental features\n+          Disable experimental features; saved to your settings\n       --no-mouse\n-          Disable mouse support in alt screen mode\n+          Disable mouse support in alt screen mode; saved to your\n+          settings\n       --output-format <format>\n           Output format: 'text' (default) or 'json' (JSONL, one JSON\n           object per line) [possible values: text, json]\n@@ -315,11 +324,11 @@\n   # Execute a prompt in non-interactive mode (exits after completion)\n   $ copilot -p \"Fix the bug in main.js\" --allow-all-tools\n \n-  # Ask a decision model a yes/no question (POSIX shell; API opt-in required)\n-  $ COPILOT_CLI_ENABLED_FEATURE_FLAGS=DECISIONS_API copilot -p \"Is this a bug report?\" --decision boolean --output-format json\n+  # Ask a decision model a yes/no question\n+  $ copilot -p \"Is this a bug report?\" --decision boolean --output-format json\n \n-  # Classify input from stdin using a decision model (POSIX shell; API opt-in required)\n-  $ COPILOT_CLI_ENABLED_FEATURE_FLAGS=DECISIONS_API copilot -p \"Classify this issue\" --decision choice --choice bug --choice feature < issue.txt\n+  # Classify input from stdin using a decision model\n+  $ copilot -p \"Classify this issue\" --decision choice --choice bug --choice feature < issue.txt\n \n   # Trust this checkout's configuration for one prompt-mode session only\n   $ copilot --trust-folder -p \"Summarize this project\"\n@@ -331,7 +340,7 @@\n   # Start with a specific model\n   $ copilot --model gpt-5.6-sol\n \n-  # Resume the most recent session\n+  # Resume the most recent session for this repository\n   $ copilot --continue\n \n   # Resume a previous session using session picker\n",
+      "stats": {
+        "added_chars": 1632,
+        "removed_chars": 1278
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.help environment",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "help environment"
+      ],
+      "title": "Full help text of `help environment` changed (+538 −807 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -92,10 +92,7 @@\n Detection is otherwise automatic from the environment.\n Set this when it guesses wrong — most often `COPILOT_MULTIPLEXER=tmux` for tmux running nested inside a herdr pane, because herdr panes inherit whatever `TMUX` the herdr server itself was started with.\n \n-  `COPILOT_NOTIFICATION_BATCH_MAX_WAIT_SECONDS`: maximum wait in seconds for batching completed background notifications while other notifying work runs.\n-Accepts non-negative numbers, including fractions; 0 removes the intentional wait.\n-Defaults to 60 for missing or invalid values.\n-Online experiment assignments take precedence over this local value.\n+  `COPILOT_NOTIFICATION_BATCH_MAX_WAIT_SECONDS`: maximum wait in seconds for batching completed background notifications while other notifying work runs. Accepts non-negative numbers, including fractions; 0 removes the intentional wait. Defaults to 1 for missing or invalid values.\n \n   `COPILOT_OFFLINE`: set to \"true\" to enable offline mode.\n When active, the CLI skips all network access: GitHub authentication, telemetry, web tools, GitHub MCP server, and auto-update are disabled.\n@@ -247,11 +244,7 @@\n \n   `COPILOT_TELEMETRY_DISABLED`: set to \"true\" before startup to disable Copilot-owned GitHub and Entra authentication telemetry process-wide, like `--disable-client-telemetry`. Does not affect independently configured OpenTelemetry, server-side telemetry, or OS/broker telemetry.\n \n-  `COPILOT_INSTALLATION_TELEMETRY`: set to \"true\" before starting the CLI or SDK runtime process to enable installation-token telemetry discovery.\n-Defaults to off; \"false\" also overrides COPILOT_CLI_ENABLED_FEATURE_FLAGS.\n-Disabled processes neither request nor use cached installation metadata.\n-Requires server authorization and normal telemetry consent; does not change inference, user-token telemetry, or OpenTelemetry.\n-Restart the runtime process to change it.\n+  `COPILOT_SERVER_TO_SERVER_TRACKING_ID`: hyphenated UUID for installation experiment targeting; whitespace and case are normalized. Telemetry stays organization-attributed. Endpoints require metadata. Invalid values are ignored; user tokens are unaffected.\n \n   `COPILOT_OTEL_ENABLED`: set to \"true\" to explicitly enable OpenTelemetry instrumentation.\n \n",
+      "stats": {
+        "added_chars": 538,
+        "removed_chars": 807
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.login --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "login --help"
+      ],
+      "title": "Full help text of `login --help` changed (+364 −154 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -10,8 +10,11 @@\n to force a specific mode.\n After\n completion, an authentication token will be stored securely in the system\n-credential store. If a credential store is not found or there is an issue using\n-it, the token will be stored in a plain text config file under ~/.copilot/.\n+credential store. If a credential store is not found or cannot be used,\n+Copilot asks before storing the token in a plain text config file under\n+~/.copilot/. If it cannot ask (no terminal), the token is not saved and login\n+exits with status 1. When the storeTokenPlaintext setting is true, the token is\n+stored in that plain text file without using the credential store.\n \n Alternatively, use --with-token to pass a token on standard input. When standard\n input is a terminal, Copilot prompts for the token without displaying it.\n",
+      "stats": {
+        "added_chars": 364,
+        "removed_chars": 154
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.sessions --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "sessions --help"
+      ],
+      "title": "Full help text of `sessions --help` changed (+47 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -4,6 +4,7 @@\n \n Commands:\n   import  Import a semantic session from JSONL\n+  list    List local or remote Copilot sessions\n \n Options:\n   -h, --help  Print help\n",
+      "stats": {
+        "added_chars": 47,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.update --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "update --help"
+      ],
+      "title": "Full help text of `update --help` changed (+167 −24 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -7,6 +7,9 @@\n autoUpdatesChannel, a prerelease build stays on prerelease. Other builds use\n stable, except staff with experimental mode enabled use prerelease.\n \n+Passing a channel also saves it as your update channel (the autoUpdatesChannel\n+setting) for future automatic updates.\n+\n By default, the CLI also checks for updates automatically on startup, and on\n standalone-binary installations a downloaded version applies at your next\n launch of the CLI, as long as auto-update is still enabled then.\n@@ -25,7 +28,7 @@\n \n Arguments:\n   [channel]\n-          update channel\n+          update channel (saved for future updates)\n           \n           [possible values: stable, prerelease]\n \n",
+      "stats": {
+        "added_chars": 167,
+        "removed_chars": 24
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.update -h",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "update -h"
+      ],
+      "title": "Full help text of `update -h` changed (+92 −65 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -3,7 +3,7 @@\n Download the latest version\n \n Arguments:\n-  [channel]  update channel [possible values: stable, prerelease]\n+  [channel]  update channel (saved for future updates) [possible values: stable, prerelease]\n \n Options:\n   -h, --help  Print help (see more with '--help')\n",
+      "stats": {
+        "added_chars": 92,
+        "removed_chars": 65
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.ahpEnvironment.allowCreatingNewSessions.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "ahpEnvironment.allowCreatingNewSessions",
+        "description"
+      ],
+      "title": "ahpEnvironment.allowCreatingNewSessions description changed (+203 −169 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Allow remote clients to create sessions on this CLI's host. Defaults to false; existing sessions and local work are unaffected. Manage running access with /environments.\n+Allow remote clients to create sessions on this CLI's host. Defaults to true; set false to deny remote creation. Existing sessions and local work are unaffected. Manage running access with /environments.\n",
+      "stats": {
+        "added_chars": 203,
+        "removed_chars": 169
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.seatbelt.extraMachLookups.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.seatbelt.extraMachLookups",
+        "description"
+      ],
+      "title": "sandbox.userPolicy.seatbelt.extraMachLookups description changed (+425 −293 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,4 +1,4 @@\n-Exact macOS Mach service names sandboxed commands may look up, such as the helper service of a desktop app that a command-line tool talks to.\n-Names use 1-127 ASCII letters, numbers, '.', '-', '_' or '@'; patterns and the reserved com.microsoft.mxc.run.\n+Additional macOS Mach service names or dot-terminated prefixes ending in .* that sandboxed commands may look up, such as the helper service of a desktop app or dynamic Chromium IPC endpoints.\n+Entries use 1-127 ASCII letters, numbers, '.', '-', '_' or '@' (plus a trailing '.*' for prefixes); bare '*', '.*', other wildcards, and entries overlapping the reserved com.microsoft.mxc.run.\n prefix are rejected.\n-/sandbox policy shows the effective names.\n+/sandbox policy shows the effective rules.\n",
+      "stats": {
+        "added_chars": 425,
+        "removed_chars": 293
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.sandbox.userPolicy.seatbelt.extraMachRegisters",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.userPolicy.seatbelt.extraMachRegisters"
+      ],
+      "title": "New setting: sandbox.userPolicy.seatbelt.extraMachRegisters",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Additional macOS Mach service names or dot-terminated prefixes ending in .* that sandboxed commands may register globally, such as dynamic Chromium IPC endpoints (for example org.chromium.Chromium.MachPortRendezvousServer.*). Entries use the same syntax and reserved-prefix checks as extraMachLookups. /sandbox policy shows the effective rules.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_EXTENSION_EXEC_ARGV_TOKEN",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_EXTENSION_EXEC_ARGV_TOKEN"
+      ],
+      "title": "New environment variable: COPILOT_EXTENSION_EXEC_ARGV_TOKEN",
+      "impact": "informational",
+      "before": null,
+      "after": "COPILOT_EXTENSION_EXEC_ARGV_TOKEN",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.ProgramFiles",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "ProgramFiles"
+      ],
+      "title": "New environment variable: ProgramFiles",
+      "impact": "informational",
+      "before": null,
+      "after": "ProgramFiles",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.ProgramW6432",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "ProgramW6432"
+      ],
+      "title": "New environment variable: ProgramW6432",
+      "impact": "informational",
+      "before": null,
+      "after": "ProgramW6432",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.WINDIR",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "WINDIR"
+      ],
+      "title": "New environment variable: WINDIR",
+      "impact": "informational",
+      "before": null,
+      "after": "WINDIR",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_AUTOIMPROVE_EXECUTION_TOKEN",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_AUTOIMPROVE_EXECUTION_TOKEN"
+      ],
+      "title": "Environment variable no longer read: COPILOT_AUTOIMPROVE_EXECUTION_TOKEN",
+      "impact": "informational",
+      "before": "COPILOT_AUTOIMPROVE_EXECUTION_TOKEN",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "storage.locks.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "locks",
+        "path"
+      ],
+      "title": "On-disk locks path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/.copilot-log.lock",
+      "after": "<home>/.copilot/logs/.process-<n>-4646.log.lock",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "storage.logs.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "logs",
+        "path"
+      ],
+      "title": "On-disk logs path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/process-<n>-4894.log",
+      "after": "<home>/.copilot/logs/process-<n>-4646.log",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    }
+  ]
+}

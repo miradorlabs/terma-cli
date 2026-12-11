@@ -3,6 +3,252 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.125",
+      "previous": "1.0.124",
+      "changes": [
+        {
+          "id": "cli.commands.copilot.options.--assisted-approval.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --assisted-approval`: description changed (+128 −50 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--bash-env.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --bash-env`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--continue.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --continue`: description changed (+126 −30 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--decision.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --decision`: description changed (+142 −205 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--experimental.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --experimental`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--extension-sdk-path.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --extension-sdk-path`: description changed (+267 −160 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--mouse.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --mouse`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--no-bash-env.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --no-bash-env`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--no-experimental.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --no-experimental`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options.--no-mouse.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --no-mouse`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot login.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `copilot login` changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot sessions list",
+          "category": "cli",
+          "op": "added",
+          "title": "New command: `copilot sessions list`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot update.arguments.channel.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot update channel`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot update.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `copilot update` changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+1632 −1278 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.help environment",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `help environment` changed (+538 −807 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.login --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `login --help` changed (+364 −154 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.sessions --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `sessions --help` changed (+47 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.update --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `update --help` changed (+167 −24 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.update -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `update -h` changed (+92 −65 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.ahpEnvironment.allowCreatingNewSessions.description",
+          "category": "config",
+          "op": "changed",
+          "title": "ahpEnvironment.allowCreatingNewSessions description changed (+203 −169 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.sandbox.userPolicy.seatbelt.extraMachLookups.description",
+          "category": "config",
+          "op": "changed",
+          "title": "sandbox.userPolicy.seatbelt.extraMachLookups description changed (+425 −293 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.sandbox.userPolicy.seatbelt.extraMachRegisters",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: sandbox.userPolicy.seatbelt.extraMachRegisters",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_EXTENSION_EXEC_ARGV_TOKEN",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: COPILOT_EXTENSION_EXEC_ARGV_TOKEN",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.ProgramFiles",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: ProgramFiles",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.ProgramW6432",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: ProgramW6432",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.WINDIR",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: WINDIR",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_AUTOIMPROVE_EXECUTION_TOKEN",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_AUTOIMPROVE_EXECUTION_TOKEN",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.locks.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk locks path changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.0.124",
       "previous": "1.0.123",
       "changes": [

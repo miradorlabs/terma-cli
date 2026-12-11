@@ -7,24 +7,56 @@
     "homepage": "https://github.com/github/copilot-cli",
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
-    "latest": "1.0.124",
+    "latest": "1.0.125",
     "support": "supported",
-    "versions_tracked": 20,
+    "versions_tracked": 21,
     "first_tracked": "2026-10-28",
     "last_change": {
-      "from": "1.0.123",
-      "to": "1.0.124",
-      "at": "2026-12-10T10:24:57.203959231Z",
-      "released_at": "2026-12-09T15:24:34.844Z",
-      "changes": 26,
+      "from": "1.0.124",
+      "to": "1.0.125",
+      "at": "2026-12-11T18:02:43.695515669Z",
+      "released_at": "2026-12-11T17:39:43.755Z",
+      "changes": 30,
       "categories": {
-        "config": 24,
-        "prompt": 1,
-        "storage": 1
+        "cli": 20,
+        "config": 8,
+        "storage": 2
       }
     }
   },
   "versions": [
+    {
+      "version": "1.0.125",
+      "released_at": "2026-12-11T17:39:43.755Z",
+      "captured_at": "2026-12-11T18:02:43.695515669Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.124",
+      "changes": 30,
+      "categories": {
+        "cli": 20,
+        "config": 8,
+        "storage": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 30,
+        "notable": 0
+      },
+      "undocumented": 6,
+      "highlights": [
+        "`copilot --assisted-approval`: description changed (+128 −50 chars)",
+        "`copilot --bash-env`: description changed",
+        "`copilot --continue`: description changed (+126 −30 chars)"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-11T18:02:43.695515669Z",
+      "attempts": 1
+    },
     {
       "version": "1.0.124",
       "released_at": "2026-12-09T15:24:34.844Z",
