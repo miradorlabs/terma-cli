@@ -18682,7 +18682,7 @@
         "read": false
       },
       "CCR_FORCE_BUNDLE": {
-        "description": "Set to `1` to force `claude --cloud` to bundle and upload your local repository instead of cloning from its remote",
+        "description": "Set to `1` to force `claude --cloud` to bundle and upload your local repository. Requires feature-flag fetching",
         "read": false
       },
       "CLAUDECODE": {
@@ -18854,7 +18854,7 @@
         "read": false
       },
       "CLAUDE_CODE_DEBUG_LOGS_DIR": {
-        "description": "Override the debug log file path. Despite the name, this is a file path, not a directory. Requires debug mode to be enabled separately via `--debug`, `/debug`, or the `DEBUG` environment variable: setting this variable alone does not enable logging. The `--debug-file` flag does both at once. Defaults to `~/.claude/debug/<session-id>.txt`",
+        "description": "Override the debug log file path. Requires debug mode to be enabled separately via `--debug`, `/debug`, or the `DEBUG` environment variable. The `--debug-file` flag does both at once. Defaults to `~/.claude/debug/<session-id>.txt`",
         "read": false
       },
       "CLAUDE_CODE_DEBUG_LOG_LEVEL": {
@@ -19058,7 +19058,7 @@
         "read": false
       },
       "CLAUDE_CODE_DISABLE_SHELL_HEAD_START": {
-        "description": "Set to `1` to turn off the head start that can run your shell startup files while Claude writes the session's first Bash command, before that command's permission prompt. Requires Claude Code v2.1.327 or later",
+        "description": "Set to `1` to turn off the head start that can run your shell startup files while Claude writes the session's first Bash command, before that command's permission prompt. On Windows, the variable also turns off PowerShell's early start. Requires Claude Code v2.1.327 or later",
         "read": false
       },
       "CLAUDE_CODE_DISABLE_SHIP": {
@@ -19390,7 +19390,7 @@
         "read": false
       },
       "CLAUDE_CODE_OTEL_DIAG_STDERR": {
-        "description": "Set to `1` to write OpenTelemetry exporter diagnostic errors to stderr. By default these errors only appear with `--debug`, so a misconfigured exporter such as a Prometheus port collision otherwise fails silently. Requires Claude Code v2.1.179 or later. See Monitoring",
+        "description": "Set to `1` to write OpenTelemetry exporter diagnostic errors, such as a Prometheus port collision, to stderr in a `-p` or Agent SDK session. By default these errors only appear with `--debug`. Requires Claude Code v2.1.179 or later. See Monitoring",
         "read": false
       },
       "CLAUDE_CODE_OTEL_FLUSH_TIMEOUT_MS": {
@@ -19602,7 +19602,7 @@
         "read": false
       },
       "CLAUDE_CODE_SKIP_PROMPT_HISTORY": {
-        "description": "Set to `1` to skip writing prompt history and session transcripts to disk. Sessions started with this variable set do not appear in `--resume`, `--continue`, or up-arrow history. Useful for ephemeral scripted sessions",
+        "description": "Set to `1` to skip writing prompt history and session transcripts to disk in an interactive, `-p`, or Agent SDK session. Useful for ephemeral scripted sessions",
         "read": false
       },
       "CLAUDE_CODE_SKIP_VERTEX_AUTH": {
@@ -19718,7 +19718,7 @@
         "read": false
       },
       "CLAUDE_CODE_USE_POWERSHELL_TOOL": {
-        "description": "Controls the PowerShell tool. On Windows without Git Bash, the tool is enabled automatically; set to `0` to disable it. On Windows with Git Bash installed, the tool is on by default for claude.ai and Console accounts; set to `1` to enable it in Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry sessions, or `0` to turn it off. On Linux, macOS, and WSL, set to `1` to enable it, which requires `pwsh` on your `PATH`. When enabled on Windows, Claude can run PowerShell commands natively instead of routing through Git Bash. See PowerShell tool",
+        "description": "On Linux, macOS, and WSL, set to `1` to enable the PowerShell tool, which requires `pwsh` on your `PATH`. On Windows without Git Bash, the tool is enabled automatically. On Windows with Git Bash, it's on by default for claude.ai and Console accounts; set to `0` to turn it off. With Git Bash, set to `1` to enable it in Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry sessions",
         "read": false
       },
       "CLAUDE_CODE_USE_VERTEX": {
@@ -19954,7 +19954,7 @@
         "read": false
       },
       "MAX_MCP_OUTPUT_TOKENS": {
-        "description": "Maximum number of tokens allowed in MCP tool responses (default: 25000). Claude Code displays a warning when output exceeds 10,000 tokens. Tools that declare `anthropic/maxResultSizeChars` use that character limit for text content instead, but image content from those tools is still subject to this variable. A successful text result longer than 50,000 characters from a tool without that annotation is saved to a file regardless of this variable",
+        "description": "Maximum number of tokens allowed in MCP tool responses (default: 25000). Tools that declare `anthropic/maxResultSizeChars` use that character limit for text content instead, but image content from those tools is still subject to this variable. A successful text result longer than 50,000 characters from a tool without that annotation is saved to a file regardless of this variable",
         "read": false
       },
       "MAX_STRUCTURED_OUTPUT_RETRIES": {
@@ -19970,11 +19970,11 @@
         "read": false
       },
       "MCP_CONNECTION_NONBLOCKING": {
-        "description": "Controls whether startup waits for MCP servers to connect before the first query. MCP startup is non-blocking by default: servers connect in the background and their tools become available as they finish. Set to `0` to make Claude Code wait for servers to connect before the first query. Servers configured with `alwaysLoad: true` still make startup wait regardless, except when served from the discovery cache, since their tools must be present when the first prompt is built. In non-interactive mode (`-p`) without `--input-format stream-json`, Claude Code also waits for still-pending servers before the first turn regardless of this variable. When you pass `--mcp-config` explicitly, the wait has a longer deadline; see that flag's entry for the cached-server exception",
+        "description": "Set to `0` to make a non-interactive session wait for MCP servers at startup, as Make startup wait for servers describes. In non-interactive mode (`-p`) without `--input-format stream-json`, Claude Code also waits for still-pending servers before the first turn regardless of this variable. When you pass `--mcp-config` explicitly, that wait has a longer deadline; see that flag's entry for the cached-server exception",
         "read": false
       },
       "MCP_CONNECT_TIMEOUT_MS": {
-        "description": "How long blocking MCP startup waits, in milliseconds, for the connection batch before snapshotting the tool list (default: 5000). Applies when `MCP_CONNECTION_NONBLOCKING=0` or for servers marked `alwaysLoad: true`. Servers still pending at the deadline keep connecting in the background. Distinct from `MCP_TIMEOUT`, which bounds an individual server's connect attempt",
+        "description": "How long blocking MCP startup waits in a non-interactive session, in milliseconds, for the connection batch before snapshotting the tool list (default: 5000). Applies when `MCP_CONNECTION_NONBLOCKING=0` or for servers marked `alwaysLoad: true`",
         "read": false
       },
       "MCP_DISCOVERY_CACHE": {
@@ -20178,7 +20178,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-11T19:10:28.641004216Z",
+    "fetched_at": "2026-12-11T22:34:20.347592519Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

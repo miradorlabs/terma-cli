@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T19:10:28.641004216Z",
+  "generated_at": "2026-12-11T22:34:20.347592519Z",
   "harnesses": [
     {
       "id": "claude",
@@ -256,21 +256,17 @@
         "language": "typescript"
       },
       "changelog": "https://github.com/earendil-works/pi/releases",
-      "latest": "1.9.1",
+      "latest": "1.10.0",
       "support": "supported",
-      "versions_tracked": 12,
+      "versions_tracked": 13,
       "first_tracked": "2026-10-12",
       "last_change": {
-        "from": "1.9.0",
-        "to": "1.9.1",
-        "at": "2026-12-11T16:51:27.773581955Z",
-        "released_at": "2026-12-10T21:52:16.716Z",
-        "changes": 3,
-        "categories": {
-          "config": 1,
-          "prompt": 1,
-          "request": 1
-        }
+        "from": "1.9.1",
+        "to": "1.10.0",
+        "at": "2026-12-11T22:34:20.347592519Z",
+        "released_at": "2026-12-11T22:25:19.042Z",
+        "changes": 0,
+        "categories": {}
       }
     },
     {

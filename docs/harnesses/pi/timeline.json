@@ -3,6 +3,11 @@
   "harness": "pi",
   "steps": [
     {
+      "version": "1.10.0",
+      "previous": "1.9.1",
+      "changes": []
+    },
+    {
       "version": "1.9.1",
       "previous": "1.9.0",
       "changes": [
@@ -305,60 +310,6 @@
       "previous": "1.6.1",
       "changes": [
         {
-          "id": "cli.commands.pi.description",
-          "category": "cli",
-          "op": "changed",
-          "title": "Description of `pi` changed",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "cli.commands.pi.options.--agent-dir",
-          "category": "cli",
-          "op": "added",
-          "title": "New flag `pi --agent-dir`",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "cli.commands.pi.options.--session-dir.description",
-          "category": "cli",
-          "op": "changed",
-          "title": "`pi --session-dir`: description changed",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "cli.help.--help",
-          "category": "cli",
-          "op": "changed",
-          "title": "Full help text of `--help` changed (+358 −249 chars)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.enableInstallTelemetry",
-          "category": "config",
-          "op": "removed",
-          "title": "Setting no longer read: enableInstallTelemetry",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "config.env_vars.PI_TELEMETRY",
-          "category": "config",
-          "op": "removed",
-          "title": "Environment variable no longer read: PI_TELEMETRY",
-          "impact": "informational",
-          "documented": true
-        }
-      ]
-    },
-    {
-      "version": "1.6.1",
-      "previous": "1.6.0",
-      "changes": [
-        {
           "id": "telemetry.surfaces.logs/pi.user_prompt.keys.event.name",
           "category": "telemetry",
           "op": "added",
@@ -380,7 +331,7 @@
           "op": "added",
           "title": "New telemetry surface: resource (2 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.completion",
@@ -388,7 +339,7 @@
           "op": "added",
           "title": "New telemetry field: gen_ai.completion on traces/chat {target}",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.operation.name",
@@ -460,7 +411,7 @@
           "op": "added",
           "title": "New telemetry field: gen_ai.usage.output_tokens on traces/chat {target}",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.reasoning.output_tokens",
@@ -468,7 +419,7 @@
           "op": "added",
           "title": "New telemetry field: gen_ai.usage.reasoning.output_tokens on traces/chat {target}",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.total_cost",
@@ -494,6 +445,60 @@
           "impact": "informational",
           "documented": false
         },
+        {
+          "id": "cli.commands.pi.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `pi` changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.pi.options.--agent-dir",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `pi --agent-dir`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.pi.options.--session-dir.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`pi --session-dir`: description changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+358 −249 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.enableInstallTelemetry",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: enableInstallTelemetry",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.env_vars.PI_TELEMETRY",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: PI_TELEMETRY",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
+      "version": "1.6.1",
+      "previous": "1.6.0",
+      "changes": [
         {
           "id": "config.options.notices",
           "category": "config",

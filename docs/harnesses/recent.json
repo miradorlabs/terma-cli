@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T19:10:28.641004216Z",
+  "generated_at": "2026-12-11T22:34:20.347592519Z",
   "versions": [
+    {
+      "harness": "pi",
+      "name": "Pi",
+      "version": "1.10.0",
+      "released_at": "2026-12-11T22:25:19.042Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.9.1",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-11T22:34:20.347592519Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -281,7 +307,7 @@
       "name": "Pi",
       "version": "1.9.1",
       "released_at": "2026-12-10T21:52:16.716Z",
-      "captured_at": "2026-12-11T16:51:27.773581955Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -424,7 +450,7 @@
       "name": "Pi",
       "version": "1.9.0",
       "released_at": "2026-12-09T21:09:27.838Z",
-      "captured_at": "2026-12-11T04:26:31.679402896Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -1196,7 +1222,7 @@
       "name": "Pi",
       "version": "1.8.0",
       "released_at": "2026-12-03T12:40:45.354Z",
-      "captured_at": "2026-12-11T04:26:31.679402896Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -1674,22 +1700,23 @@
       ],
       "support": "supported",
       "previous": "1.6.1",
-      "changes": 6,
+      "changes": 23,
       "categories": {
         "cli": 4,
-        "config": 2
+        "config": 2,
+        "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 5,
+        "informational": 22,
         "notable": 1
       },
-      "undocumented": 1,
+      "undocumented": 14,
       "highlights": [
         "Setting no longer read: enableInstallTelemetry",
-        "Description of `pi` changed",
-        "New flag `pi --agent-dir`"
+        "New telemetry field: event.name on logs/pi.user_prompt",
+        "New telemetry field: session.id on logs/pi.user_prompt"
       ],
       "signing": null,
       "partial": true,
@@ -1796,29 +1823,28 @@
       "name": "Pi",
       "version": "1.6.1",
       "released_at": "2026-11-25T13:41:09.982Z",
-      "captured_at": "2026-11-26T02:23:47.07151937Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.6.0",
-      "changes": 26,
+      "changes": 9,
       "categories": {
         "binary": 1,
-        "config": 8,
-        "telemetry": 17
+        "config": 8
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 24,
+        "informational": 7,
         "notable": 2
       },
-      "undocumented": 19,
+      "undocumented": 2,
       "highlights": [
         "Default of showCacheMissNotices: false → none",
         "Setting showCacheMissNotices deprecated",
-        "New telemetry field: event.name on logs/pi.user_prompt"
+        "New setting: notices"
       ],
       "signing": null,
       "attempted_at": "2026-11-26T02:23:47.07151937Z",
@@ -6264,44 +6290,6 @@
         "Behaviour: compaction removed",
         "Behaviour: sandbox approval removed",
         "Behaviour: sandbox model removed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.277",
-      "released_at": "2026-09-18T16:22:26.548Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.276",
-      "changes": 22,
-      "categories": {
-        "behavior": 1,
-        "config": 8,
-        "filesystem": 6,
-        "hooks": 2,
-        "network": 1,
-        "prompt": 1,
-        "side_requests": 1,
-        "storage": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 14,
-        "notable": 8
-      },
-      "undocumented": 14,
-      "highlights": [
-        "Interactive system prompt removed",
-        "Tool removed: TaskOutput",
-        "Side request POST /v1/messages claude-opus-5 removed"
       ],
       "signing": "valid"
     }

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "harness": "pi",
+  "from": "1.9.1",
+  "to": "1.10.0",
+  "generated_at": "2026-12-11T22:34:20.347592519Z",
+  "source": {
+    "compare": "https://github.com/earendil-works/pi/compare/v1.9.1...v1.10.0"
+  },
+  "changelog": null,
+  "summary": {
+    "changes": 0,
+    "categories": {},
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 0
+    },
+    "undocumented": null
+  },
+  "changes": []
+}

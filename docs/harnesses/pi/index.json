@@ -11,28 +11,48 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/earendil-works/pi/releases",
-    "latest": "1.9.1",
+    "latest": "1.10.0",
     "support": "supported",
-    "versions_tracked": 12,
+    "versions_tracked": 13,
     "first_tracked": "2026-10-12",
     "last_change": {
-      "from": "1.9.0",
-      "to": "1.9.1",
-      "at": "2026-12-11T16:51:27.773581955Z",
-      "released_at": "2026-12-10T21:52:16.716Z",
-      "changes": 3,
-      "categories": {
-        "config": 1,
-        "prompt": 1,
-        "request": 1
-      }
+      "from": "1.9.1",
+      "to": "1.10.0",
+      "at": "2026-12-11T22:34:20.347592519Z",
+      "released_at": "2026-12-11T22:25:19.042Z",
+      "changes": 0,
+      "categories": {}
     }
   },
   "versions": [
     {
+      "version": "1.10.0",
+      "released_at": "2026-12-11T22:25:19.042Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.9.1",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-11T22:34:20.347592519Z",
+      "attempts": 1
+    },
+    {
       "version": "1.9.1",
       "released_at": "2026-12-10T21:52:16.716Z",
-      "captured_at": "2026-12-11T16:51:27.773581955Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -64,7 +84,7 @@
     {
       "version": "1.9.0",
       "released_at": "2026-12-09T21:09:27.838Z",
-      "captured_at": "2026-12-11T04:26:31.679402896Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -95,7 +115,7 @@
     {
       "version": "1.8.0",
       "released_at": "2026-12-03T12:40:45.354Z",
-      "captured_at": "2026-12-11T04:26:31.679402896Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -132,22 +152,23 @@
       ],
       "support": "supported",
       "previous": "1.6.1",
-      "changes": 6,
+      "changes": 23,
       "categories": {
         "cli": 4,
-        "config": 2
+        "config": 2,
+        "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 5,
+        "informational": 22,
         "notable": 1
       },
-      "undocumented": 1,
+      "undocumented": 14,
       "highlights": [
         "Setting no longer read: enableInstallTelemetry",
-        "Description of `pi` changed",
-        "New flag `pi --agent-dir`"
+        "New telemetry field: event.name on logs/pi.user_prompt",
+        "New telemetry field: session.id on logs/pi.user_prompt"
       ],
       "signing": null,
       "partial": true,
@@ -157,29 +178,28 @@
     {
       "version": "1.6.1",
       "released_at": "2026-11-25T13:41:09.982Z",
-      "captured_at": "2026-11-26T02:23:47.07151937Z",
+      "captured_at": "2026-12-11T22:34:20.347592519Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.6.0",
-      "changes": 26,
+      "changes": 9,
       "categories": {
         "binary": 1,
-        "config": 8,
-        "telemetry": 17
+        "config": 8
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 24,
+        "informational": 7,
         "notable": 2
       },
-      "undocumented": 19,
+      "undocumented": 2,
       "highlights": [
         "Default of showCacheMissNotices: false → none",
         "Setting showCacheMissNotices deprecated",
-        "New telemetry field: event.name on logs/pi.user_prompt"
+        "New setting: notices"
       ],
       "signing": null,
       "attempted_at": "2026-11-26T02:23:47.07151937Z",

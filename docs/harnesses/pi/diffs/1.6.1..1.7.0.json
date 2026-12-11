@@ -3,7 +3,7 @@
   "harness": "pi",
   "from": "1.6.1",
   "to": "1.7.0",
-  "generated_at": "2026-11-28T11:59:29.976692998Z",
+  "generated_at": "2026-12-11T22:34:20.347592519Z",
   "source": {
     "compare": "https://github.com/earendil-works/pi/compare/v1.6.1...v1.7.0"
   },
@@ -12,20 +12,500 @@
     "text": "### New Features\n\n- **[Terminal session resume](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/terminal-setup.md#program-resume):** Compatible terminals can reopen the current pi session after a restart with its original profile, tool restrictions, and instructions.\n- **[Image generation in codemode](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/codemode.md#generate-images):** Generate images with Radius, or set the aspect ratio and size when using OpenRouter image models.\n- **GitHub Copilot prompt caching:** Changing the thinking level preserves the prompt cache on supported Claude 5.x and GPT-6 models. Supported Claude 5.x models also keep the cache when tools change, and Copilot Claude models support [cache warming](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/settings.md#model-and-thinking).\n\n### Breaking Changes\n\n- Removed telemetry reporting from pi for new installs and updates (`/api/report-install`), the `enableInstallTelemetry` setting (`SettingsManager.getEnableInstallTelemetry()` / `setEnableInstallTelemetry()`), and `PI_TELEMETRY`\n\n### Added\n\n- Added program resume through the [Program Resume Protocol (OSC 7577)](https://www.superlogical.com/rex/docs/build/program-resume): in terminals that set `OSC7577_TOKEN`, interactive mode reports `pi --session <id>` for the current session, so the terminal can bring it back after it restarts. Pi removes the token from the environment of every process it starts. See [Terminal setup](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/terminal-setup.md#program-resume)\n- Added optional `{ aspectRatio, size }` as the third argument to codemode `models.generateImages()`\n- Added `--agent-dir <dir>`, the command-line form of `PI_CODING_AGENT_DIR`. The resume command pi prints on exit and reports through OSC 7577 now includes it when the config directory is not `~/.pi/agent`. Without it, a session started with `PI_CODING_AGENT_DIR` came back with the default directory's settings and auth: a terminal resumes the command without the environment pi was started in. This is for setups that keep a separate pi profile per project, for example a shell function that sets `PI_CODING_AGENT_DIR` for one directory tree. Terminals that resume programs, such as Rex, need a rule that trusts the longer command; see [Terminal setup](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/terminal-setup.md#program-resume)\n- The OSC 7577 resume command now repeats the restriction and resource flags pi was started with (`--tools`, `--no-extensions`, `-e`, `--skill`, `--system-prompt`, and similar), as typed, so a terminal cannot resume a session with other tools or instructions, possibly more access, than it had. The command printed on exit is unchanged. A terminal rule must trust each flag combination; see [Terminal setup](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/terminal-setup.md#program-resume)\n- Added Radius image generation to [codemode](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/docs/codemode.md#generate-images). Radius image and classifier models are now listed in the built-in catalog as well as through provider discovery\n\n### Changed\n\n- The default model for `cloudflare-workers-ai` and `cloudflare-ai-gateway` is now `@cf/zai-org/glm-5.3`, because Cloudflare deprecated Workers AI Kimi K2.6 and K2.7 Code\n- Changed the `ant-ling` default model from the retired `Ring-2.6-1T` to `Ling-3.1-flash`. Existing `models.json` files can keep `thinkingFormat: \"ant-ling\"` as a deprecated alias for `\"deepseek\"` ([#11800](https://github.com/earendil-works/pi/pull/11800) by [@lvisei](https://github.com/lvisei))\n- Replaced the retired `qwen4-max-preview` with `qwen4-max` on Qwen Token Plan Individual\n- Preserved the GitHub Copilot prompt cache when changing thinking levels on supported Claude 5.x and GPT-6 models or changing tools on supported Claude 5.x models. Copilot Claude models now support cache warming, and GPT-5.3 Codex and MAI-Code receive mid-conversation system messages where they take effect ([#12316](https://github.com/earendil-works/pi/issues/12316))\n\n### Fixed\n\n- Fixed `/llama` \"Download model\" downloading the typed text instead of the highlighted result when the query looked like `owner/repository` and the user had moved the selection with the arrow keys ([#12465](https://github.com/earendil-works/pi/issues/12465))\n- Fixed key hints that named the wrong keybinding or a hardcoded key: the extension editor and session rename now name `tui.input.submit`, `/hotkeys` names `tui.select.cancel` for cancelling autocomplete, and the settings submenu, `/config` selector, session selector and fullscreen copy setting follow remapped keys\n- Fixed a console Ctrl+Break on Windows ending pi without restoring the terminal, which left the shell in the alternate screen with mouse reports typed into the prompt. A child process in the same console can send Ctrl+Break too. pi now shuts down normally on it ([#12133](https://github.com/earendil-works/pi/issues/12133))\n- Fixed print, JSON, and RPC modes not reporting an invalid `models.json`, so a typo such as `\"contextWindow\": \"32000\"` showed up only as `Model \"...\" not found` or `No API key found`. `createAgentSessionServices()` now returns the error as a warning in `diagnostics`, so every mode and SDK runtimes report it; interactive mode shows it as a warning instead of an error, as reported in [#12522](https://github.com/earendil-works/pi/issues/12522) ([#12523](https://github.com/earendil-works/pi/pull/12523) by [@acmerfight](https://github.com/acmerfight))\n- Fixed `app.message.followUp` (Alt+Enter) ignoring an open autocomplete menu and queuing the half-typed text. It now applies the selected suggestion like Enter: a completed command name is queued, and other completions are inserted without queuing\n- Fixed running `!` commands showing the wrong cancel shortcut. The hint now names the configured `app.interrupt` key ([#12518](https://github.com/earendil-works/pi/pull/12518) by [@acmerfight](https://github.com/acmerfight))\n- Fixed `!!` commands counting toward the context estimate even though the model never sees them. Large outputs no longer trigger early compaction or crowd out recent history ([#12513](https://github.com/earendil-works/pi/issues/12513))\n- Fixed Kitty images disappearing in Konsole and regular mode clearing the screen and scrollback when an appended image extended past the bottom of the screen ([#12548](https://github.com/earendil-works/pi/issues/12548))\n- Fixed Amazon Bedrock Kimi K3.1 and GLM 5.3 ignoring the selected thinking level ([#12462](https://github.com/earendil-works/pi/issues/12462)). Kimi K3 and K3.1 also no longer send earlier reasoning back to Bedrock, which could make later turns fail\n- Fixed GitHub Copilot models using `openai-completions` losing their reasoning state between turns ([#12418](https://github.com/earendil-works/pi/issues/12418))\n- Fixed codemode image generation reporting success for failed OpenRouter responses. Image and classifier usage now includes reasoning tokens when reported; image usage distinguishes image output tokens, and OpenRouter costs use the reported total or the model's image output rate when estimating"
   },
   "summary": {
-    "changes": 6,
+    "changes": 23,
     "categories": {
       "cli": 4,
-      "config": 2
+      "config": 2,
+      "telemetry": 17
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
-      "informational": 5,
+      "informational": 22,
       "notable": 1
     },
-    "undocumented": 1
+    "undocumented": 14
   },
   "changes": [
+    {
+      "id": "telemetry.surfaces.logs/pi.user_prompt.keys.event.name",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/pi.user_prompt",
+        "keys",
+        "event.name"
+      ],
+      "title": "New telemetry field: event.name on logs/pi.user_prompt",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.logs/pi.user_prompt.keys.session.id",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/pi.user_prompt",
+        "keys",
+        "session.id"
+      ],
+      "title": "New telemetry field: session.id on logs/pi.user_prompt",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.resource",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "resource"
+      ],
+      "title": "New telemetry surface: resource (2 fields)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "keys": {
+          "service.name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "telemetry.sdk.name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          }
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/coding-agent/src/core/tools/renderers/read.ts",
+            "line": 23,
+            "url": "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/src/core/tools/renderers/read.ts#L23"
+          },
+          {
+            "path": "packages/coding-agent/src/core/tools/renderers/read.ts",
+            "line": 81,
+            "url": "https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/src/core/tools/renderers/read.ts#L81"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.completion",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.completion"
+      ],
+      "title": "New telemetry field: gen_ai.completion on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "prompt",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.operation.name",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.operation.name"
+      ],
+      "title": "New telemetry field: gen_ai.operation.name on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.provider.name",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.provider.name"
+      ],
+      "title": "New telemetry field: gen_ai.provider.name on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.request.model",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.request.model"
+      ],
+      "title": "New telemetry field: gen_ai.request.model on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.response.finish_reasons",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.response.finish_reasons"
+      ],
+      "title": "New telemetry field: gen_ai.response.finish_reasons on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.response.id",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.response.id"
+      ],
+      "title": "New telemetry field: gen_ai.response.id on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.cache_creation.input_tokens",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.usage.cache_creation.input_tokens"
+      ],
+      "title": "New telemetry field: gen_ai.usage.cache_creation.input_tokens on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "number"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.cache_read.input_tokens",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.usage.cache_read.input_tokens"
+      ],
+      "title": "New telemetry field: gen_ai.usage.cache_read.input_tokens on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "number"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.input_tokens",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.usage.input_tokens"
+      ],
+      "title": "New telemetry field: gen_ai.usage.input_tokens on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "number"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.output_tokens",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.usage.output_tokens"
+      ],
+      "title": "New telemetry field: gen_ai.usage.output_tokens on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "number"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.reasoning.output_tokens",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.usage.reasoning.output_tokens"
+      ],
+      "title": "New telemetry field: gen_ai.usage.reasoning.output_tokens on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "number"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.total_cost",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "gen_ai.usage.total_cost"
+      ],
+      "title": "New telemetry field: gen_ai.usage.total_cost on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "number"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/chat {target}.keys.session.id",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/chat {target}",
+        "keys",
+        "session.id"
+      ],
+      "title": "New telemetry field: session.id on traces/chat {target}",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "class": "safe",
+        "kinds": [
+          "text"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/execute_tool {target}",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/execute_tool {target}"
+      ],
+      "title": "New telemetry surface: traces/execute_tool {target} (6 fields)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "keys": {
+          "gen_ai.operation.name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "gen_ai.tool.call.arguments": {
+            "class": "tool_content",
+            "kinds": [
+              "text"
+            ]
+          },
+          "gen_ai.tool.call.id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "gen_ai.tool.call.result": {
+            "class": "tool_content",
+            "kinds": [
+              "text"
+            ]
+          },
+          "gen_ai.tool.name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "session.id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          }
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
     {
       "id": "cli.commands.pi.description",
       "category": "cli",

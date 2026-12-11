@@ -3,7 +3,7 @@
   "harness": "pi",
   "version": "1.9.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-11T04:26:31.679402896Z",
+  "captured_at": "2026-12-11T22:34:20.347592519Z",
   "capture": {
     "command": [
       "pi",
@@ -29,7 +29,7 @@
       "side_requests": "2026-12-09T21:21:48.91400926Z",
       "storage": "2026-12-09T21:21:48.91400926Z",
       "support": "2026-12-09T21:21:48.91400926Z",
-      "telemetry": "2026-12-11T04:26:31.679402896Z",
+      "telemetry": "2026-12-11T22:34:20.347592519Z",
       "tools": "2026-12-09T21:21:48.91400926Z"
     },
     "attempted_at": "2026-12-10T15:47:45.808410623Z",
@@ -398,7 +398,6 @@
           "pi.call.id": {
             "class": "safe",
             "kinds": [
-              "number",
               "text"
             ]
           },

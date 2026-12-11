@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-11T19:10:27Z",
+  "generated_at": "2026-12-11T22:34:19Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -17627,6 +17627,61 @@
       "first_passed": "2026-11-17T07:30:23.453066Z",
       "terma": "terma version dev",
       "test": "TestRelayOpenCode/v1.19.6"
+    },
+    {
+      "harness": "pi",
+      "version": "1.10.0",
+      "platform": "darwin/arm64",
+      "capability": "relay.content_allowed",
+      "result": "pass",
+      "last_run": "2026-12-11T22:31:59.839303Z",
+      "first_passed": "2026-12-11T22:31:59.839303Z",
+      "terma": "terma version dev",
+      "test": "TestRelayPi/v1.10.0/everything"
+    },
+    {
+      "harness": "pi",
+      "version": "1.10.0",
+      "platform": "darwin/arm64",
+      "capability": "relay.content_withheld",
+      "result": "pass",
+      "last_run": "2026-12-11T22:32:05.426374Z",
+      "first_passed": "2026-12-11T22:32:05.426374Z",
+      "terma": "terma version dev",
+      "test": "TestRelayPi/v1.10.0/prompts_withheld"
+    },
+    {
+      "harness": "pi",
+      "version": "1.10.0",
+      "platform": "darwin/arm64",
+      "capability": "relay.equivalent",
+      "result": "pass",
+      "last_run": "2026-12-11T22:31:54.880889Z",
+      "first_passed": "2026-12-11T22:31:54.880889Z",
+      "terma": "terma version dev",
+      "test": "TestRelayWorkloadsPi/v1.10.0"
+    },
+    {
+      "harness": "pi",
+      "version": "1.10.0",
+      "platform": "darwin/arm64",
+      "capability": "relay.only_opted_in",
+      "result": "pass",
+      "last_run": "2026-12-11T22:33:29.62958Z",
+      "first_passed": "2026-12-11T22:33:29.62958Z",
+      "terma": "terma version dev",
+      "test": "TestRelayPiOutsideARepository/v1.10.0"
+    },
+    {
+      "harness": "pi",
+      "version": "1.10.0",
+      "platform": "darwin/arm64",
+      "capability": "relay.telemetry",
+      "result": "pass",
+      "last_run": "2026-12-11T22:32:17.813142Z",
+      "first_passed": "2026-12-11T22:32:17.813142Z",
+      "terma": "terma version dev",
+      "test": "TestRelayPi/v1.10.0"
     },
     {
       "harness": "pi",
