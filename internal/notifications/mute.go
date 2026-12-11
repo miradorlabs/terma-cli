@@ -11,10 +11,26 @@ import (
 const (
 	MuteEnv     = "TERMA_NOTIFICATIONS"
 	MuteHint    = "Not useful? Type `terma snooze` (until tomorrow) or `terma off`."
-	Welcome     = "New: Terma adds feedback on your session here, on by default. Type `terma snooze` (until tomorrow), `terma off` to turn it off, `terma on` to turn it back on, or `terma status`."
+	Welcome     = "New (experimental): Terma adds feedback on your session here. Type `terma snooze` (until tomorrow) to pause it, `terma off` to turn it off, or `terma status`."
 	muteFile    = "mute"
 	welcomeFile = "welcomed"
+	enabledFile = "enabled"
 )
+
+type optIn struct {
+	At time.Time `json:"at"`
+}
+
+func enabledPath(stateDir string) string { return filepath.Join(Dir(stateDir), enabledFile) }
+
+func OptIn(stateDir string, now time.Time) error {
+	return write(enabledPath(stateDir), optIn{At: now.UTC()})
+}
+
+func Enabled(stateDir string) bool {
+	_, err := os.Stat(enabledPath(stateDir))
+	return err == nil
+}
 
 func claimWelcome(stateDir string) bool {
 	f, err := os.OpenFile(filepath.Join(Dir(stateDir), welcomeFile), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
@@ -87,30 +103,38 @@ func CommandNote(msg string) string {
 }
 
 func (c Command) Run(stateDir string, now time.Time, envOff bool, f Form) (string, error) {
-	m := ReadMute(stateDir)
-	var msg string
+	enabled := Enabled(stateDir)
 	switch c.Verb {
 	case "status":
-		return status(m, now, envOff, f), nil
+		return status(ReadMute(stateDir), enabled, now, envOff, f), nil
 	case "off":
-		m, msg = Mute{Forever: true}, "Terma notifications are off. If you ever want them back, type "+f.cmd("on")+"."
-	case "snooze":
-		until := snoozeUntil(c.Snooze, now)
-		m, msg = Mute{Until: until}, "Terma notifications muted until "+until.Format("Mon Jan 2 15:04")+". Type "+f.cmd("on")+" to resume sooner."
-	case "on":
-		msg = "Terma notifications are on."
-		if m.Active(now) {
-			m.Forever, m.Until = false, now
-		} else {
-			return msg + envNote(envOff), nil
+		if err := os.Remove(enabledPath(stateDir)); err != nil && !os.IsNotExist(err) {
+			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
 		}
-	default:
-		return "", fmt.Errorf("unknown notifications command %q", c.Verb)
+		return "Terma notifications are off. If you ever want them back, type " + f.cmd("on") + "." + envNote(envOff), nil
+	case "snooze":
+		if !enabled {
+			return offNote(f), nil
+		}
+		until := snoozeUntil(c.Snooze, now)
+		if err := write(mutePath(stateDir), Mute{Until: until}); err != nil {
+			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+		}
+		return "Terma notifications muted until " + until.Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner." + envNote(envOff), nil
+	case "on":
+		if err := write(mutePath(stateDir), Mute{Until: now}); err != nil {
+			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+		}
+		if err := OptIn(stateDir, now); err != nil {
+			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+		}
+		return "Terma notifications are on (experimental): Terma adds feedback on your session at the end of agent replies. Type " + f.cmd("snooze") + " (until tomorrow) to pause them or " + f.cmd("off") + " to turn them off." + envNote(envOff), nil
 	}
-	if err := write(mutePath(stateDir), m); err != nil {
-		return "", fmt.Errorf("save the Terma notifications setting: %w", err)
-	}
-	return msg + envNote(envOff), nil
+	return "", fmt.Errorf("unknown notifications command %q", c.Verb)
+}
+
+func offNote(f Form) string {
+	return "Terma notifications are off (experimental). Type " + f.cmd("on") + " to turn them on."
 }
 
 func snoozeUntil(d string, now time.Time) time.Time {
@@ -124,16 +148,16 @@ func snoozeUntil(d string, now time.Time) time.Time {
 	return time.Date(y, mo, day+1, 0, 0, 0, 0, now.Location())
 }
 
-func status(m Mute, now time.Time, envOff bool, f Form) string {
+func status(m Mute, enabled bool, now time.Time, envOff bool, f Form) string {
 	switch {
 	case envOff:
 		return "Terma notifications are off: " + MuteEnv + "=off is set. Remove it to turn them back on."
-	case m.Forever:
-		return "Terma notifications are off. If you ever want them back, type " + f.cmd("on") + "."
+	case !enabled || m.Forever:
+		return offNote(f)
 	case m.Active(now):
 		return "Terma notifications are muted until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner."
 	}
-	return "Terma notifications are on. To mute them, type " + f.cmd("snooze") + " (until tomorrow) or " + f.cmd("off") + "."
+	return "Terma notifications are on (experimental). To pause them, type " + f.cmd("snooze") + " (until tomorrow), or " + f.cmd("off") + " to turn them off."
 }
 
 func envNote(envOff bool) string {

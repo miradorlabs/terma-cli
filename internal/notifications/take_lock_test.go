@@ -9,7 +9,7 @@ import (
 
 func TestConcurrentTakesShowARunOnce(t *testing.T) {
 	for range 20 {
-		dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+		dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
 		Take(dir, s, acct, at)
 		if err := Deliver(dir, s, acct, []Notification{score("run", 70, nil, time.Hour)}); err != nil {
 			t.Fatal(err)

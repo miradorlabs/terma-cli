@@ -28,6 +28,9 @@ func NotifyingState(t *testing.T, stateDir, root string, now time.Time) routing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := notifications.OptIn(stateDir, now); err != nil {
+		t.Fatal(err)
+	}
 	return st
 }
 

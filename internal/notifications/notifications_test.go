@@ -14,6 +14,15 @@ var (
 	moved = Owner{Account: "acct", Project: "project-b"}
 )
 
+func optedIn(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := OptIn(dir, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func score(id string, n int32, prev *float64, ago time.Duration) Notification {
 	return Notification{ID: id, Type: TypeSessionScore, CreatedAt: at.Add(-ago), SessionScore: &Score{Score: n, DoNext: "Write\nthe plan first", PreviousScore: prev}}
 }
@@ -87,7 +96,7 @@ func TestWrapPutsTheIntroBeforeTheFramedItems(t *testing.T) {
 }
 
 func TestTakeShowsEachNotificationOnceAndFailsClosed(t *testing.T) {
-	dir := t.TempDir()
+	dir := optedIn(t)
 	s := Session{Harness: "agent", ID: "sess-1"}
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("showed something before any inbox")
@@ -135,7 +144,7 @@ func TestTakeShowsEachNotificationOnceAndFailsClosed(t *testing.T) {
 }
 
 func TestCursorIsKeptPerAccount(t *testing.T) {
-	dir := t.TempDir()
+	dir := optedIn(t)
 	s := Session{Harness: "agent", ID: "sess-1"}
 	if ReadCursor(dir, s, acct) != nil {
 		t.Fatal("a cursor with no file")
@@ -158,13 +167,13 @@ func TestCursorIsKeptPerAccount(t *testing.T) {
 }
 
 func TestInvalidSessionsWriteNothing(t *testing.T) {
-	dir := t.TempDir()
+	dir := optedIn(t)
 	for _, s := range []Session{{Harness: "a~b", ID: "x"}, {Harness: "a", ID: "../x"}, {Harness: "", ID: "x"}} {
 		if _, ok := Take(dir, s, acct, at); ok {
 			t.Errorf("%+v was taken", s)
 		}
 	}
-	if _, err := os.Stat(Dir(dir)); !os.IsNotExist(err) {
-		t.Errorf("wrote a notifications dir: %v", err)
+	if entries, _ := os.ReadDir(Dir(dir)); len(entries) != 1 || entries[0].Name() != enabledFile {
+		t.Errorf("wrote notification state for an invalid session: %v", entries)
 	}
 }

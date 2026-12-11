@@ -15,11 +15,12 @@ func (app *App) newNotificationsCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:    "notifications off|stop|mute|on|snooze [1h|today|1w]|status",
 		Hidden: true,
-		Short:  "Turn Terma notifications in coding agents off, on, or snooze them",
-		Long: `Turn the Terma notes shown in coding agents off, on, or snooze them, for every
-agent and session on this machine. A bare snooze lasts until tomorrow. Notes that
-arrive while muted are dropped, not saved for later. Typing the same words in an
-agent, such as "terma off", does the same. ` + notifications.MuteEnv + `=off turns them off
+		Short:  "Opt in to experimental Terma notifications in coding agents, or snooze or turn them off",
+		Long: `Terma notes in coding agents are experimental and off until you opt in. "on" opts
+this machine in, for every agent and session; "off" opts it out. A snooze pauses
+them while opted in; a bare snooze lasts until tomorrow. Notes that arrive while
+snoozed or off are dropped, not saved for later. Typing the same words in an
+agent, such as "terma on", does the same. ` + notifications.MuteEnv + `=off turns them off
 regardless of this setting.`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {

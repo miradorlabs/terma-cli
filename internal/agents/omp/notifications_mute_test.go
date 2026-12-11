@@ -14,7 +14,7 @@ func TestOmpCommandAnswersOnlyTheMutePhrase(t *testing.T) {
 	env, _, out := ompPromptEnv(t, true)
 	run := Agent{}.Events()["omp-command"]
 	for _, c := range [][2]string{
-		{`{"text":"terma status"}`, "Terma notifications are on."},
+		{`{"text":"terma status"}`, "Terma notifications are on (experimental). To pause them, type `terma snooze` (until tomorrow), or `terma off` to turn them off."},
 		{`{"text":"terma off"}`, "Terma notifications are off. If you ever want them back, type `terma on`."},
 		{`{"text":"terma off please"}`, ""},
 		{`{"text":"hello"}`, ""},

@@ -30,6 +30,9 @@ func TestNotifierStopsOnlyTheSignedOutProjectOfAProfile(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := notifications.OptIn(stateDir, now); err != nil {
+		t.Fatal(err)
+	}
 	cfg := &config.Config{StateDir: stateDir, ProfileName: "default", Account: notifyAcct, AuthURL: notifyAuth}
 	var mu sync.Mutex
 	fetched := map[string]int{}

@@ -2,6 +2,8 @@ package notifications
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +44,7 @@ func TestParseCommandMatchesOnlyTheWholePrompt(t *testing.T) {
 	}
 }
 
-func TestMuteCommandsSayHowToUndoThem(t *testing.T) {
+func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	dir := t.TempDir()
 	run := func(c Command, now time.Time) string {
 		t.Helper()
@@ -52,7 +54,20 @@ func TestMuteCommandsSayHowToUndoThem(t *testing.T) {
 		}
 		return msg
 	}
-	if got := run(Command{Verb: "status"}, at); got != "Terma notifications are on. To mute them, type `terma snooze` (until tomorrow) or `terma off`." {
+	const off = "Terma notifications are off (experimental). Type `terma on` to turn them on."
+	if got := run(Command{Verb: "status"}, at); got != off {
+		t.Errorf("status before opting in = %q", got)
+	}
+	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != off || Enabled(dir) {
+		t.Errorf("snooze before opting in = %q, enabled %v", got, Enabled(dir))
+	}
+	if _, err := os.Stat(mutePath(dir)); !os.IsNotExist(err) {
+		t.Errorf("a snooze before opting in wrote the mute file: %v", err)
+	}
+	if got := run(Command{Verb: "on"}, at); got != "Terma notifications are on (experimental): Terma adds feedback on your session at the end of agent replies. Type `terma snooze` (until tomorrow) to pause them or `terma off` to turn them off." || !Enabled(dir) {
+		t.Errorf("on = %q, enabled %v", got, Enabled(dir))
+	}
+	if got := run(Command{Verb: "status"}, at); got != "Terma notifications are on (experimental). To pause them, type `terma snooze` (until tomorrow), or `terma off` to turn them off." {
 		t.Errorf("status = %q", got)
 	}
 	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != "Terma notifications muted until Wed Dec 9 00:00. Type `terma on` to resume sooner." {
@@ -64,26 +79,54 @@ func TestMuteCommandsSayHowToUndoThem(t *testing.T) {
 	if got := run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(time.Minute)); !strings.Contains(got, "until Tue Dec 8 13:01") {
 		t.Errorf("a second snooze = %q, %+v", got, ReadMute(dir))
 	}
-	if got := run(Command{Verb: "off"}, at.Add(2*time.Minute)); got != "Terma notifications are off. If you ever want them back, type `terma on`." {
-		t.Errorf("off = %q", got)
+	if got := run(Command{Verb: "status"}, at.Add(2*time.Minute)); !strings.Contains(got, "muted until Tue Dec 8 13:01") {
+		t.Errorf("status while snoozed = %q", got)
 	}
-	if m := ReadMute(dir); !m.Active(at.AddDate(1, 0, 0)) {
-		t.Errorf("off = %+v", m)
+	if got := run(Command{Verb: "on"}, at.Add(30*time.Minute)); !strings.HasPrefix(got, "Terma notifications are on (experimental)") {
+		t.Errorf("on while snoozed = %q", got)
 	}
-	if got := run(Command{Verb: "status"}, at.Add(time.Hour)); !strings.Contains(got, "are off") {
-		t.Errorf("status while off = %q", got)
+	if m := ReadMute(dir); m.Active(at.Add(30*time.Minute)) || !m.silenced(at.Add(29*time.Minute)) {
+		t.Errorf("after on = %+v; want the snooze over and what came before it silenced", m)
 	}
-	if got := run(Command{Verb: "on"}, at.Add(time.Hour)); got != "Terma notifications are on." {
-		t.Errorf("on = %q", got)
+	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); got != "Terma notifications are off. If you ever want them back, type `terma on`." || Enabled(dir) {
+		t.Errorf("off = %q, enabled %v", got, Enabled(dir))
 	}
-	if m := ReadMute(dir); m.Active(at.Add(time.Hour)) || !m.silenced(at.Add(30*time.Minute)) || m.silenced(at.Add(time.Hour)) {
-		t.Errorf("after on = %+v; want the mute over and what came before it silenced", m)
+	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); !strings.HasPrefix(got, "Terma notifications are off.") {
+		t.Errorf("off twice = %q", got)
+	}
+	if got := run(Command{Verb: "status"}, at.Add(time.Hour)); got != off {
+		t.Errorf("status after opting out = %q", got)
+	}
+	if got := run(Command{Verb: "snooze", Snooze: "1w"}, at.Add(time.Hour)); got != off {
+		t.Errorf("snooze after opting out = %q", got)
 	}
 	if got, _ := (Command{Verb: "status"}).Run(dir, at, true, InAgent); !strings.Contains(got, MuteEnv+"=off is set") {
 		t.Errorf("status with the env override = %q", got)
 	}
 	if got, _ := (Command{Verb: "on"}).Run(dir, at, true, InAgent); !strings.Contains(got, "stay off until it is removed") {
 		t.Errorf("on with the env override = %q", got)
+	}
+}
+
+func TestWithoutOptInATakeWritesAndShowsNothing(t *testing.T) {
+	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	if err := Deliver(dir, s, acct, []Notification{score("run", 70, nil, -time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if d, ok := Take(dir, s, acct, at); ok || d.Welcome {
+			t.Fatalf("showed without opt-in: %+v", d)
+		}
+	}
+	Drop(dir, s, acct, at)
+	if _, err := os.Stat(s.path(dir, kindSub)); !os.IsNotExist(err) {
+		t.Errorf("wrote a subscription without opt-in: %v", err)
+	}
+	if subs := Subscriptions(dir, at, time.Hour); len(subs) != 0 {
+		t.Errorf("subscriptions = %+v", subs)
+	}
+	if _, err := os.Stat(filepath.Join(Dir(dir), welcomeFile)); !os.IsNotExist(err) {
+		t.Errorf("claimed the welcome without opt-in: %v", err)
 	}
 }
 
@@ -99,11 +142,11 @@ func TestEnvMuted(t *testing.T) {
 }
 
 func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
-	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
-	if _, err := (Command{Verb: "off"}).Run(dir, at, false, InAgent); err != nil {
+	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, false, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	deliver := func(n Notification) {
@@ -131,7 +174,7 @@ func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
 }
 
 func TestDropMarksPendingShownWithoutShowingIt(t *testing.T) {
-	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
@@ -145,11 +188,11 @@ func TestDropMarksPendingShownWithoutShowingIt(t *testing.T) {
 }
 
 func TestAMutedTakeKeepsOnlyRunsStillInTheInbox(t *testing.T) {
-	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
-	if _, err := (Command{Verb: "off"}).Run(dir, at, false, InAgent); err != nil {
+	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, false, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 5 {
@@ -165,7 +208,7 @@ func TestAMutedTakeKeepsOnlyRunsStillInTheInbox(t *testing.T) {
 }
 
 func TestAnIdleSessionGetsNothingFromAnEarlierMute(t *testing.T) {
-	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
@@ -189,7 +232,7 @@ func TestAnIdleSessionGetsNothingFromAnEarlierMute(t *testing.T) {
 }
 
 func TestTheFirstSectionOnAMachineGetsTheWelcomeOnce(t *testing.T) {
-	dir := t.TempDir()
+	dir := optedIn(t)
 	a, b := Session{Harness: "agent", ID: "sess-a"}, Session{Harness: "other", ID: "sess-b"}
 	for _, s := range []Session{a, b} {
 		if _, ok := Take(dir, s, acct, at); ok {
@@ -227,7 +270,7 @@ func TestTheFirstSectionOnAMachineGetsTheWelcomeOnce(t *testing.T) {
 }
 
 func TestATurnWithNothingToShowGetsNoSectionOrClosingLine(t *testing.T) {
-	dir := t.TempDir()
+	dir := optedIn(t)
 	s := Session{Harness: "agent", ID: "sess-a"}
 	Take(dir, s, acct, at)
 	if err := Deliver(dir, s, acct, []Notification{{ID: "bare", Type: TypeSessionScore, CreatedAt: at.Add(time.Minute)}}); err != nil {
