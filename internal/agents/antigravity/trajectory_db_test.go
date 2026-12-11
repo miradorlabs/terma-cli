@@ -103,14 +103,49 @@ func writeT3StateTitle(t *testing.T, dbPath, threadID, nativeID, title, updatedA
 	}
 }
 
+func TestResolveAntigravityModel(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		base    string
+		variant string
+		want    string
+	}{
+		{"t3 display label xhigh", "gemini-4-neon", "Gemini 4 Neon (XHigh)", "gemini-4-neon-xhigh"},
+		{"t3 display label high", "gemini-4-neon", "Gemini 4 Neon (High)", "gemini-4-neon-high"},
+		{"t3 display label low", "gemini-4-neon", "Gemini 4 Neon (Low)", "gemini-4-neon-low"},
+		{"t3 display label medium", "gemini-4-neon", "Gemini 4 Neon (Medium)", "gemini-4-neon-medium"},
+		{"t3 display label minimal", "gemini-4-neon", "Gemini 4 Neon (Minimal)", "gemini-4-neon-minimal"},
+		{"t3 display label max", "gemini-4-neon", "Gemini 4 Neon (Max)", "gemini-4-neon-max"},
+		{"t3 display label non-effort paren", "gemini-4-neon", "Gemini 4 Neon (Preview)", "gemini-4-neon"},
+		{"t3 display label multi paren", "gemini-4-neon", "Gemini 4 Neon (High) (Preview)", "gemini-4-neon-high"},
+		{"t3 display label no paren", "gemini-4-neon", "Gemini 4 Neon", "gemini-4-neon"},
+		{"label only rejected", "", "Gemini 4 Neon (XHigh)", ""},
+		{"both labels rejected", "Gemini 4 Neon", "Gemini 4 Neon (High)", ""},
+		{"base already has effort", "claude-opus-5-5-medium", "Claude Opus 5.5 (Medium)", "claude-opus-5-5-medium"},
+		{"native field 19 with display label", "gemini-3.8-flash-n", "Gemini 3.8 Flash (High)", "gemini-3.8-flash-n-high"},
+		{"native field 19 without label", "gemini-3.8-flash-n", "", "gemini-3.8-flash-n"},
+		{"slug variant extends base", "gemini-4-neon", "gemini-4-neon-xhigh", "gemini-4-neon-xhigh"},
+		{"slug variant without base", "", "gemini-4-neon-xhigh", "gemini-4-neon-xhigh"},
+		{"unrelated slug variant keeps base", "gemini-4-neon", "auto", "gemini-4-neon"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolveAntigravityModel(tc.base, tc.variant); got != tc.want {
+				t.Fatalf("resolveAntigravityModel(%q, %q) = %q, want %q", tc.base, tc.variant, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestReadAntigravityTrajectoryModels(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "conv.db")
 	writeTrajectoryDB(t, dbPath, [][]byte{
-		encodeGenMeta([]int64{1, 2}, "gemini-4-neon", "gemini-4-neon-high"),
+		encodeGenMeta([]int64{1, 2}, "gemini-4-neon", "Gemini 4 Neon (High)"),
 		encodeGenMeta([]int64{3, 4}, "gemini-4-neon", ""),
-		encodeGenMeta([]int64{5}, "", "gemini-4-neon-xhigh"),
+		encodeGenMeta([]int64{5}, "gemini-4-neon", "Gemini 4 Neon (XHigh)"),
+		encodeGenMeta([]int64{6}, "", "Gemini 4 Neon (Low)"),
 	})
 
 	models, err := readAntigravityTrajectoryModels(context.Background(), dbPath)
@@ -128,6 +163,9 @@ func TestReadAntigravityTrajectoryModels(t *testing.T) {
 		if got := models.forStep(step); got != want {
 			t.Errorf("forStep(%d) = %q, want %q", step, got, want)
 		}
+	}
+	if got := models.exactForStep(6); got != "" {
+		t.Errorf("label-only row step 6 = %q, want empty", got)
 	}
 
 	emptyPath := filepath.Join(dir, "empty.db")
@@ -154,8 +192,8 @@ func TestAntigravityACPLiveModelFromTrajectoryDBAndTitleFromT3(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTrajectoryDB(t, dbPath, [][]byte{
-		encodeGenMeta([]int64{1, 2}, "gemini-4-neon", "gemini-4-neon-high"),
-		encodeGenMeta([]int64{3}, "gemini-4-neon", "gemini-4-neon-high"),
+		encodeGenMeta([]int64{1, 2}, "gemini-4-neon", "Gemini 4 Neon (High)"),
+		encodeGenMeta([]int64{3}, "gemini-4-neon", "Gemini 4 Neon (High)"),
 	})
 	writeT3StateTitle(t, t3DB, "thread-1", id, "Fix Session Metadata", "2026-12-11T10:00:02Z")
 
@@ -239,7 +277,7 @@ func TestAntigravityHistoryModelFromTrajectoryDBAndTitleFromT3(t *testing.T) {
 	t3DB := t3state.DBPathFromProviderPath(appData)
 	const id = "955d6410-fdcf-4b3f-a4ae-e867d6b3b3b1"
 	writeTrajectoryDB(t, antigravityTrajectoryDBPath(appData, id), [][]byte{
-		encodeGenMeta([]int64{1}, "gemini-4-neon", "gemini-4-neon-xhigh"),
+		encodeGenMeta([]int64{1}, "gemini-4-neon", "Gemini 4 Neon (XHigh)"),
 	})
 	writeT3StateTitle(t, t3DB, "thread-hist", id, "History T3 Title", "2026-12-11T10:00:02Z")
 	g.summaryIn(appData, id, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(repo)}})

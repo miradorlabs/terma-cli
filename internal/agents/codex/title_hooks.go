@@ -21,6 +21,7 @@ const (
 
 type codexTitleState struct {
 	Hash      string    `json:"hash,omitempty"`
+	Source    string    `json:"source,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
 	CheckedAt time.Time `json:"checked_at,omitempty"`
 }
@@ -85,23 +86,27 @@ func captureCodexTitleWithThrottle(ctx context.Context, e hookrun.Env, r *hookru
 	}
 	text := hookrun.TruncateBytes(title.Name, codexTitleMaxText)
 	hash := hookrun.EvidenceID(text)
-	if (last.Hash != "" && hash == last.Hash) || (last.Hash == "" && !last.UpdatedAt.IsZero() && title.UpdatedAt.Equal(last.UpdatedAt)) {
+	source := cmp.Or(title.Source, sourceCodexSessionIndex)
+	sameText := (last.Hash != "" && hash == last.Hash) || (last.Hash == "" && !last.UpdatedAt.IsZero() && title.UpdatedAt.Equal(last.UpdatedAt))
+	sameSource := last.Source == "" || source == last.Source
+	if sameText && sameSource {
 		if throttled {
 			saveChecked(last)
 		}
 		return
 	}
 	attrs := map[string]any{
-		semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: cmp.Or(title.Source, sourceCodexSessionIndex),
+		semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: source,
 		semconv.TermaSessionTitleKey: text, hookrun.AttrProjectID: r.ProjectID,
 	}
+	hadPrev := last.Hash != "" || !last.UpdatedAt.IsZero()
 	at := now
-	if !title.UpdatedAt.IsZero() && !title.UpdatedAt.After(at) {
+	if !hadPrev && !title.UpdatedAt.IsZero() && !title.UpdatedAt.After(at) {
 		at = title.UpdatedAt
 	}
 	if err := e.Spool.Append(e.Routed(r, spool.Event{Time: at, Name: semconv.TermaSessionTitleEvent, SessionID: in.SessionID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs})); err != nil {
 		e.Logf("codex title: %v", err)
 		return
 	}
-	saveChecked(codexTitleState{Hash: hash, UpdatedAt: title.UpdatedAt})
+	saveChecked(codexTitleState{Hash: hash, Source: source, UpdatedAt: title.UpdatedAt})
 }

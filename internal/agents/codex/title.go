@@ -36,7 +36,7 @@ type threadTitle struct {
 
 type codexTitleReaders struct {
 	readIndex   func(ctx context.Context, home, threadID string) (threadTitle, bool, error)
-	readStateDB func(ctx context.Context, dbPath, threadID string) (named, fallback threadTitle, rowFound bool, err error)
+	readStateDB func(ctx context.Context, dbPath, threadID string) (title threadTitle, rowFound bool, err error)
 	readT3      func(ctx context.Context, dbPath, nativeID string) (t3state.Title, bool, error)
 }
 
@@ -60,33 +60,18 @@ func readThreadTitleWith(ctx context.Context, threadID string, r codexTitleReade
 		return threadTitle{}, false, err
 	}
 	idxTitle, idxFound, idxErr := r.readIndex(ctx, home, threadID)
-	if idxFound {
-		return idxTitle, true, nil
+	if idxErr != nil || idxFound {
+		return idxTitle, idxFound, idxErr
 	}
-	named, fallback, dbErr := readStateDBTitleWith(ctx, home, threadID, r.readStateDB)
-	if named.Name != "" {
-		return named, true, nil
+	dbTitle, dbFound, dbErr := readStateDBTitleWith(ctx, home, threadID, r.readStateDB)
+	if dbErr != nil || dbFound {
+		return dbTitle, dbFound, dbErr
 	}
 	t3Title, t3Found, t3Err := r.readT3(ctx, t3state.DefaultDBPath(), threadID)
-	if t3Err == nil && t3Found {
-		return threadTitle{Name: t3Title.Text, Source: t3state.EvidenceSource, UpdatedAt: t3Title.UpdatedAt}, true, nil
-	}
-	if fallback.Name != "" {
-		return fallback, true, nil
-	}
-	if err := ctx.Err(); err != nil {
-		return threadTitle{}, false, err
-	}
-	if idxErr != nil {
-		return threadTitle{}, false, idxErr
-	}
-	if dbErr != nil {
-		return threadTitle{}, false, dbErr
-	}
-	if t3Err != nil {
+	if t3Err != nil || !t3Found {
 		return threadTitle{}, false, t3Err
 	}
-	return threadTitle{}, false, nil
+	return threadTitle{Name: t3Title.Text, Source: t3state.EvidenceSource, UpdatedAt: t3Title.UpdatedAt}, true, nil
 }
 
 func openRegularEvidenceFile(path string) (*os.File, error) {
@@ -178,43 +163,42 @@ func codexStateDBPaths(home string) []string {
 	return paths
 }
 
-func readStateDBTitleWith(ctx context.Context, home, threadID string, readDB func(ctx context.Context, dbPath, threadID string) (named, fallback threadTitle, rowFound bool, err error)) (named, fallback threadTitle, err error) {
+func readStateDBTitleWith(ctx context.Context, home, threadID string, readDB func(ctx context.Context, dbPath, threadID string) (title threadTitle, rowFound bool, err error)) (threadTitle, bool, error) {
 	paths := codexStateDBPaths(home)
 	if len(paths) == 0 {
-		return threadTitle{}, threadTitle{}, nil
+		return threadTitle{}, false, nil
 	}
-	var firstErr error
 	for _, dbPath := range paths {
-		curNamed, curFallback, rowFound, readErr := readDB(ctx, dbPath, threadID)
+		cur, rowFound, readErr := readDB(ctx, dbPath, threadID)
 		if readErr != nil {
 			if ctx.Err() != nil {
-				return threadTitle{}, threadTitle{}, ctx.Err()
+				return threadTitle{}, false, ctx.Err()
 			}
-			if !errors.Is(readErr, fs.ErrNotExist) && firstErr == nil {
-				firstErr = readErr
+			if errors.Is(readErr, fs.ErrNotExist) {
+				continue
 			}
-			continue
+			return threadTitle{}, false, readErr
 		}
-		if curNamed.Name != "" {
-			return curNamed, curFallback, nil
+		if cur.Name != "" {
+			return cur, true, nil
 		}
 		if rowFound {
-			return threadTitle{}, curFallback, nil
+			return threadTitle{}, false, nil
 		}
 	}
-	return threadTitle{}, threadTitle{}, firstErr
+	return threadTitle{}, false, nil
 }
 
-func readSingleStateDBTitle(ctx context.Context, dbPath, threadID string) (named, fallback threadTitle, rowFound bool, err error) {
+func readSingleStateDBTitle(ctx context.Context, dbPath, threadID string) (title threadTitle, rowFound bool, err error) {
 	err = sqliteread.ReadRetry(ctx, dbPath, codexStateDBRetry, codexStateDBWait, func(tx *sql.Tx) error {
 		var qerr error
-		named, fallback, rowFound, qerr = queryCodexStateDBTitle(ctx, tx, threadID)
+		title, rowFound, qerr = queryCodexStateDBTitle(ctx, tx, threadID)
 		return qerr
 	})
 	if err != nil {
-		return threadTitle{}, threadTitle{}, false, err
+		return threadTitle{}, false, err
 	}
-	return named, fallback, rowFound, nil
+	return title, rowFound, nil
 }
 
 func codexThreadsColumns(ctx context.Context, tx *sql.Tx) (map[string]bool, error) {
@@ -237,7 +221,7 @@ func codexThreadsColumns(ctx context.Context, tx *sql.Tx) (map[string]bool, erro
 	return cols, nil
 }
 
-func codexThreadsSelectExprs(cols map[string]bool) (nameExpr, titleExpr, updatedSExpr, updatedMSExpr string) {
+func codexThreadsSelectExprs(cols map[string]bool) (nameExpr, updatedSExpr, updatedMSExpr string) {
 	selText := func(col string) string {
 		if !cols[col] {
 			return "NULL"
@@ -250,23 +234,10 @@ func codexThreadsSelectExprs(cols map[string]bool) (nameExpr, titleExpr, updated
 		}
 		return fmt.Sprintf("CASE WHEN typeof(%[1]s) = 'integer' THEN %[1]s END", col)
 	}
-	return selText("name"), selText("title"), selInt("updated_at"), selInt("updated_at_ms")
+	return selText("name"), selInt("updated_at"), selInt("updated_at_ms")
 }
 
-func codexThreadsOrderBy(cols map[string]bool) string {
-	switch {
-	case cols["updated_at_ms"] && cols["updated_at"]:
-		return " ORDER BY COALESCE(CASE WHEN typeof(updated_at_ms) = 'integer' THEN updated_at_ms END, CASE WHEN typeof(updated_at) = 'integer' THEN updated_at * 1000 END, 0) DESC"
-	case cols["updated_at_ms"]:
-		return " ORDER BY COALESCE(CASE WHEN typeof(updated_at_ms) = 'integer' THEN updated_at_ms END, 0) DESC"
-	case cols["updated_at"]:
-		return " ORDER BY COALESCE(CASE WHEN typeof(updated_at) = 'integer' THEN updated_at END, 0) DESC"
-	default:
-		return ""
-	}
-}
-
-func buildCodexStateDBTitles(rawName, rawTitle sql.NullString, updatedS, updatedMS sql.NullInt64) (named, fallback threadTitle) {
+func buildCodexStateDBTitle(rawName sql.NullString, updatedS, updatedMS sql.NullInt64) threadTitle {
 	var at time.Time
 	switch {
 	case updatedMS.Valid && updatedMS.Int64 > 0:
@@ -275,40 +246,32 @@ func buildCodexStateDBTitles(rawName, rawTitle sql.NullString, updatedS, updated
 		at = time.Unix(updatedS.Int64, 0).UTC()
 	}
 	if n := strings.TrimSpace(rawName.String); n != "" {
-		named = threadTitle{Name: n, Source: sourceCodexStateDB, UpdatedAt: at}
+		return threadTitle{Name: n, Source: sourceCodexStateDB, UpdatedAt: at}
 	}
-	if t := normalizeCodexTitle(rawTitle.String); t != "" {
-		fallback = threadTitle{Name: t, Source: sourceCodexStateDB, UpdatedAt: at}
-	}
-	return named, fallback
+	return threadTitle{}
 }
 
-func queryCodexStateDBTitle(ctx context.Context, tx *sql.Tx, threadID string) (named, fallback threadTitle, rowFound bool, err error) {
+func queryCodexStateDBTitle(ctx context.Context, tx *sql.Tx, threadID string) (title threadTitle, rowFound bool, err error) {
 	cols, err := codexThreadsColumns(ctx, tx)
 	if err != nil {
-		return threadTitle{}, threadTitle{}, false, err
+		return threadTitle{}, false, err
 	}
-	if !cols["id"] || (!cols["name"] && !cols["title"]) {
-		return threadTitle{}, threadTitle{}, false, nil
+	if !cols["id"] || !cols["name"] {
+		return threadTitle{}, false, nil
 	}
-	nameExpr, titleExpr, updatedSExpr, updatedMSExpr := codexThreadsSelectExprs(cols)
-	query := fmt.Sprintf("SELECT %s, %s, %s, %s FROM threads WHERE id = ? LIMIT 1",
-		nameExpr, titleExpr, updatedSExpr, updatedMSExpr)
+	nameExpr, updatedSExpr, updatedMSExpr := codexThreadsSelectExprs(cols)
+	query := fmt.Sprintf("SELECT %s, %s, %s FROM threads WHERE id = ? LIMIT 1",
+		nameExpr, updatedSExpr, updatedMSExpr)
 	var (
-		rawName, rawTitle   sql.NullString
+		rawName             sql.NullString
 		updatedS, updatedMS sql.NullInt64
 	)
-	err = tx.QueryRowContext(ctx, query, threadID).Scan(&rawName, &rawTitle, &updatedS, &updatedMS)
+	err = tx.QueryRowContext(ctx, query, threadID).Scan(&rawName, &updatedS, &updatedMS)
 	if errors.Is(err, sql.ErrNoRows) {
-		return threadTitle{}, threadTitle{}, false, nil
+		return threadTitle{}, false, nil
 	}
 	if err != nil {
-		return threadTitle{}, threadTitle{}, false, err
+		return threadTitle{}, false, err
 	}
-	named, fallback = buildCodexStateDBTitles(rawName, rawTitle, updatedS, updatedMS)
-	return named, fallback, true, nil
-}
-
-func normalizeCodexTitle(s string) string {
-	return strings.Join(strings.Fields(s), " ")
+	return buildCodexStateDBTitle(rawName, updatedS, updatedMS), true, nil
 }

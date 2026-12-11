@@ -4,9 +4,7 @@ import (
 	"bufio"
 	"cmp"
 	"context"
-	"database/sql"
 	"encoding/json"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
@@ -20,10 +18,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-const (
-	codexMaxCachedIndexes  = 8
-	codexMaxCachedStateDBs = 16
-)
+const codexMaxCachedIndexes = 8
 
 var codexSnapshotMaxRows = 16384
 
@@ -32,20 +27,7 @@ type codexIndexSnapshot struct {
 	truncated bool
 }
 
-type codexStateDBRow struct {
-	named    threadTitle
-	fallback threadTitle
-}
-
-type codexStateDBSnapshot struct {
-	rows      map[string]codexStateDBRow
-	truncated bool
-}
-
-var (
-	codexIndexCache = sqliteread.NewSnapshotCache[codexIndexSnapshot](codexMaxCachedIndexes)
-	codexStateCache = sqliteread.NewSnapshotCache[codexStateDBSnapshot](codexMaxCachedStateDBs)
-)
+var codexIndexCache = sqliteread.NewSnapshotCache[codexIndexSnapshot](codexMaxCachedIndexes)
 
 func (p *codexHistoryParser) setTitleReader(ctx context.Context) {
 	p.readTitle = func() (threadTitle, bool) {
@@ -62,7 +44,7 @@ func (p *codexHistoryParser) setTitleReader(ctx context.Context) {
 func readThreadTitleCached(ctx context.Context, threadID string) (threadTitle, bool, error) {
 	return readThreadTitleWith(ctx, threadID, codexTitleReaders{
 		readIndex:   readSessionIndexTitleCached,
-		readStateDB: readSingleStateDBRowCached,
+		readStateDB: readSingleStateDBTitle,
 		readT3:      t3state.ReadTitleCached,
 	})
 }
@@ -121,76 +103,6 @@ func loadAllSessionIndexTitles(ctx context.Context, indexPath string) (codexInde
 		out[rec.ID] = threadTitle{Name: name, Source: sourceCodexSessionIndex, UpdatedAt: rec.UpdatedAt}
 	}
 	return codexIndexSnapshot{titles: out, truncated: truncated}, sc.Err()
-}
-
-func readSingleStateDBRowCached(ctx context.Context, dbPath, threadID string) (named, fallback threadTitle, rowFound bool, err error) {
-	snap, exists, err := codexStateCache.GetOrLoad(ctx, dbPath, true, func(loadCtx context.Context) (codexStateDBSnapshot, error) {
-		return loadStateDBTitleSnapshot(loadCtx, dbPath)
-	})
-	if err != nil || !exists {
-		return threadTitle{}, threadTitle{}, false, err
-	}
-	if row, found := snap.rows[threadID]; found {
-		return row.named, row.fallback, true, nil
-	}
-	if snap.truncated {
-		return readSingleStateDBTitle(ctx, dbPath, threadID)
-	}
-	return threadTitle{}, threadTitle{}, false, nil
-}
-
-func loadStateDBTitleSnapshot(ctx context.Context, dbPath string) (codexStateDBSnapshot, error) {
-	var snap codexStateDBSnapshot
-	err := sqliteread.ReadRetry(ctx, dbPath, codexStateDBRetry, codexStateDBWait, func(tx *sql.Tx) error {
-		var qerr error
-		snap.rows, snap.truncated, qerr = queryAllCodexStateDBTitles(ctx, tx)
-		return qerr
-	})
-	if err != nil {
-		return codexStateDBSnapshot{}, err
-	}
-	return snap, nil
-}
-
-func queryAllCodexStateDBTitles(ctx context.Context, tx *sql.Tx) (map[string]codexStateDBRow, bool, error) {
-	cols, err := codexThreadsColumns(ctx, tx)
-	if err != nil {
-		return nil, false, err
-	}
-	if !cols["id"] || (!cols["name"] && !cols["title"]) {
-		return nil, false, nil
-	}
-	nameExpr, titleExpr, updatedSExpr, updatedMSExpr := codexThreadsSelectExprs(cols)
-	query := fmt.Sprintf("SELECT id, %s, %s, %s, %s FROM threads%s LIMIT ?",
-		nameExpr, titleExpr, updatedSExpr, updatedMSExpr, codexThreadsOrderBy(cols))
-	rows, err := tx.QueryContext(ctx, query, codexSnapshotMaxRows+1)
-	if err != nil {
-		return nil, false, err
-	}
-	out := map[string]codexStateDBRow{}
-	count := 0
-	truncated := false
-	for rows.Next() {
-		count++
-		if count > codexSnapshotMaxRows {
-			truncated = true
-			break
-		}
-		var (
-			id, rawName, rawTitle sql.NullString
-			updatedS, updatedMS   sql.NullInt64
-		)
-		if err := rows.Scan(&id, &rawName, &rawTitle, &updatedS, &updatedMS); err != nil {
-			_ = rows.Close()
-			return nil, false, err
-		}
-		if id.String == "" {
-			continue
-		}
-		named, fallback := buildCodexStateDBTitles(rawName, rawTitle, updatedS, updatedMS)
-		out[id.String] = codexStateDBRow{named: named, fallback: fallback}
-	}
-	return out, truncated, sqliteread.CloseRows(rows)
 }
 
 func (p *codexHistoryParser) finish() error {

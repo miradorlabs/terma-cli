@@ -136,4 +136,21 @@ func TestSnapshotCacheLRUEvictionAndConcurrentAccess(t *testing.T) {
 	if concLoads.Load() != 1 {
 		t.Fatalf("singleflight expected 1 load across 16 goroutines, got %d", concLoads.Load())
 	}
+
+	panicPath := filepath.Join(dir, "panic.txt")
+	if err := os.WriteFile(panicPath, []byte("ok"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	func() {
+		defer func() { _ = recover() }()
+		_, _, _ = concCache.GetOrLoad(context.Background(), panicPath, false, func(context.Context) (string, error) {
+			panic("boom")
+		})
+	}()
+	v, ok, err := concCache.GetOrLoad(context.Background(), panicPath, false, func(context.Context) (string, error) {
+		return "recovered", nil
+	})
+	if err != nil || !ok || v != "recovered" {
+		t.Fatalf("post-panic GetOrLoad = (%q, %v, %v), want (recovered, true, nil)", v, ok, err)
+	}
 }

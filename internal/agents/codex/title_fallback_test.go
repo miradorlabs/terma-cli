@@ -97,6 +97,8 @@ func TestCodexTitleFallbacksAndPriority(t *testing.T) {
 	routeCodex(t, &env)
 	codexDir := os.Getenv("CODEX_HOME")
 	t3Dir := os.Getenv("T3CODE_HOME")
+	hookNow := time.Date(2026, 9, 27, 13, 0, 0, 0, time.UTC)
+	env.Now = hookNow
 
 	writeCodexStateDB(t, codexDir, "state_5.sqlite", []struct {
 		ID        string
@@ -105,9 +107,32 @@ func TestCodexTitleFallbacksAndPriority(t *testing.T) {
 		UpdatedAt int64
 	}{{
 		ID:        replySession,
-		Title:     "  Investigate\n   missing   titles  " + strings.Repeat("x", 70<<10),
+		Title:     "First user prompt should never become a session title",
 		UpdatedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC).Unix(),
 	}})
+
+	if titles := stopCodexTitles(t, env); len(titles) != 0 {
+		t.Fatalf("threads.title without threads.name must emit no title, got %+v", titles)
+	}
+
+	writeCodexT3StateDB(t, t3Dir, replySession, "Fix Codex and Antigravity titles", "2026-09-27T12:10:00.000Z")
+	titles := stopCodexTitles(t, env)
+	if len(titles) != 1 {
+		t.Fatalf("expected T3 title when threads.name is empty, got %+v", titles)
+	}
+	if got := titles[0].Attrs[semconv.TermaSessionTitleKey]; got != "Fix Codex and Antigravity titles" {
+		t.Fatalf("T3 title = %v, want %q", got, "Fix Codex and Antigravity titles")
+	}
+	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != t3state.EvidenceSource {
+		t.Fatalf("T3 source = %v, want %q", got, t3state.EvidenceSource)
+	}
+	if !titles[0].Time.Equal(time.Date(2026, 9, 27, 12, 10, 0, 0, time.UTC)) {
+		t.Fatalf("first emit should keep source UpdatedAt, got %v", titles[0].Time)
+	}
+
+	if again := stopCodexTitles(t, env); len(again) != 0 {
+		t.Fatalf("expected identical T3 title to be deduplicated, got %+v", again)
+	}
 
 	writeCodexStateDB(t, codexDir, "state_6.sqlite", []struct {
 		ID        string
@@ -116,80 +141,50 @@ func TestCodexTitleFallbacksAndPriority(t *testing.T) {
 		UpdatedAt int64
 	}{{
 		ID:        "019c0de0-0000-7000-8000-000000000000",
-		Title:     "Other thread only in newer db",
+		Name:      sql.NullString{String: "Other thread", Valid: true},
+		Title:     "Other prompt",
 		UpdatedAt: time.Date(2026, 9, 27, 12, 1, 0, 0, time.UTC).Unix(),
 	}})
-
-	titles := stopCodexTitles(t, env)
-	if len(titles) != 1 {
-		t.Fatalf("expected state DB fallback title from older DB version, got %+v", titles)
-	}
-	gotLong := titles[0].Attrs[semconv.TermaSessionTitleKey].(string)
-	if !strings.HasPrefix(gotLong, "Investigate missing titles") || len(gotLong) != codexTitleMaxText {
-		t.Fatalf("state DB normalized long title len=%d prefix=%q", len(gotLong), gotLong[:min(len(gotLong), 40)])
-	}
-	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != sourceCodexStateDB {
-		t.Fatalf("state DB source = %v, want %q", got, sourceCodexStateDB)
-	}
-
-	writeCodexStateDB(t, codexDir, "state_6.sqlite", []struct {
+	writeCodexStateDB(t, codexDir, "state_5.sqlite", []struct {
 		ID        string
 		Name      sql.NullString
 		Title     string
 		UpdatedAt int64
 	}{{
 		ID:        replySession,
-		Title:     "Investigate missing titles " + strings.Repeat("x", 70<<10),
-		UpdatedAt: time.Date(2026, 9, 27, 12, 5, 0, 0, time.UTC).Unix(),
-	}})
-	if again := stopCodexTitles(t, env); len(again) != 0 {
-		t.Fatalf("expected identical title with newer updated_at to be deduplicated, got %+v", again)
-	}
-
-	writeCodexT3StateDB(t, t3Dir, replySession, "Fix Codex and Antigravity titles", "2026-09-27T12:10:00.000Z")
-	titles = stopCodexTitles(t, env)
-	if len(titles) != 1 {
-		t.Fatalf("expected upgrade to T3 title, got %+v", titles)
-	}
-	if got := titles[0].Attrs[semconv.TermaSessionTitleKey]; got != "Fix Codex and Antigravity titles" {
-		t.Fatalf("T3 title = %v, want %q", got, "Fix Codex and Antigravity titles")
-	}
-	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != t3state.EvidenceSource {
-		t.Fatalf("T3 source = %v, want %q", got, t3state.EvidenceSource)
-	}
-
-	writeCodexStateDB(t, codexDir, "state_7.sqlite", []struct {
-		ID        string
-		Name      sql.NullString
-		Title     string
-		UpdatedAt int64
-	}{{
-		ID:        replySession,
-		Name:      sql.NullString{String: "Explicit DB name", Valid: true},
+		Name:      sql.NullString{String: "Older DB explicit name", Valid: true},
 		Title:     "Raw prompt",
 		UpdatedAt: time.Date(2026, 9, 27, 12, 20, 0, 0, time.UTC).Unix(),
 	}})
+	env.Now = hookNow.Add(time.Minute)
 	titles = stopCodexTitles(t, env)
 	if len(titles) != 1 {
-		t.Fatalf("expected state DB threads.name to beat T3 title, got %+v", titles)
+		t.Fatalf("expected state DB threads.name (from older DB version when absent from newer) to beat T3 title, got %+v", titles)
 	}
-	if got := titles[0].Attrs[semconv.TermaSessionTitleKey]; got != "Explicit DB name" {
-		t.Fatalf("DB name = %v, want %q", got, "Explicit DB name")
+	if got := titles[0].Attrs[semconv.TermaSessionTitleKey]; got != "Older DB explicit name" {
+		t.Fatalf("DB name = %v, want %q", got, "Older DB explicit name")
 	}
 	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != sourceCodexStateDB {
 		t.Fatalf("DB name source = %v, want %q", got, sourceCodexStateDB)
 	}
+	if !titles[0].Time.Equal(env.Now) {
+		t.Fatalf("replacement emit must be stamped at now (%v), got %v", env.Now, titles[0].Time)
+	}
 
 	titleIndex(t, titleLine(replySession, "Explicit index title", "2026-09-27T12:15:00Z"))
+	env.Now = hookNow.Add(2 * time.Minute)
 	titles = stopCodexTitles(t, env)
 	if len(titles) != 1 {
-		t.Fatalf("expected session_index to beat state DB threads.name even when threads.updated_at is newer, got %+v", titles)
+		t.Fatalf("expected session_index to beat state DB threads.name even when index updated_at is older, got %+v", titles)
 	}
 	if got := titles[0].Attrs[semconv.TermaSessionTitleKey]; got != "Explicit index title" {
 		t.Fatalf("index title = %v, want %q", got, "Explicit index title")
 	}
 	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != sourceCodexSessionIndex {
 		t.Fatalf("index source = %v, want %q", got, sourceCodexSessionIndex)
+	}
+	if !titles[0].Time.Equal(env.Now) {
+		t.Fatalf("higher-priority replacement with older UpdatedAt must be stamped at now (%v), got %v", env.Now, titles[0].Time)
 	}
 }
 
@@ -381,14 +376,25 @@ func TestCodexStateDBEdgeCasesAndErrorPropagation(t *testing.T) {
 		UpdatedAt int64
 	}{{
 		ID:        sid,
-		Title:     "Newer Fallback Title",
+		Title:     "Prompt should not be emitted",
 		UpdatedAt: time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC).Unix(),
 	}})
 	got, found, err = readThreadTitle(context.Background(), sid)
-	if err != nil || !found || got.Name != "Newer Fallback Title" {
-		t.Fatalf("newer DB row with NULL name must stop scanning older DBs: got=(%+v, %v, %v)", got, found, err)
+	if err != nil || found {
+		t.Fatalf("newer DB row with NULL name must stop scanning older DBs and ignore threads.title: got=(%+v, %v, %v)", got, found, err)
 	}
 
+	writeCodexStateDB(t, codexDir, "state_2.sqlite", []struct {
+		ID        string
+		Name      sql.NullString
+		Title     string
+		UpdatedAt int64
+	}{{
+		ID:        sid,
+		Name:      sql.NullString{String: "Newer Named Title", Valid: true},
+		Title:     "Prompt",
+		UpdatedAt: time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC).Unix(),
+	}})
 	dbMinimal, err := sql.Open("sqlite", filepath.Join(codexDir, "state_3.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -398,8 +404,20 @@ func TestCodexStateDBEdgeCasesAndErrorPropagation(t *testing.T) {
 	}
 	_ = dbMinimal.Close()
 	got, found, err = readThreadTitle(context.Background(), sid)
-	if err != nil || !found || got.Name != "Newer Fallback Title" {
-		t.Fatalf("missing name/title cols should degrade cleanly to older DB: got=(%+v, %v, %v)", got, found, err)
+	if err != nil || !found || got.Name != "Newer Named Title" {
+		t.Fatalf("missing name col should degrade cleanly to older DB: got=(%+v, %v, %v)", got, found, err)
+	}
+
+	codexBroken := t.TempDir()
+	t3WithTitle := t.TempDir()
+	t.Setenv("CODEX_HOME", codexBroken)
+	t.Setenv("T3CODE_HOME", t3WithTitle)
+	writeCodexT3StateDB(t, t3WithTitle, sid, "T3 Title Should Not Override Error", "2026-12-10T09:00:00Z")
+	if err := os.WriteFile(filepath.Join(codexBroken, "state_5.sqlite"), []byte("not a sqlite database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, found, err := readThreadTitle(context.Background(), sid); err == nil || found {
+		t.Fatalf("state DB error must not fall through to T3, got (%+v, %v, %v)", got, found, err)
 	}
 
 	codexEmpty := t.TempDir()

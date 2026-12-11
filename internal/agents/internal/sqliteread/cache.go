@@ -117,25 +117,7 @@ func (c *SnapshotCache[T]) GetOrLoad(ctx context.Context, path string, checkWAL 
 		c.inflight[path] = call
 		c.mu.Unlock()
 
-		val, loadErr := load(ctx)
-		call.val, call.err = val, loadErr
-
-		var shouldCache bool
-		if loadErr == nil {
-			if postKey, postExists, postErr := StatKey(path, checkWAL); postErr == nil && postExists && postKey == preKey {
-				shouldCache = true
-			}
-		}
-
-		c.mu.Lock()
-		if cur, ok := c.inflight[path]; ok && cur == call {
-			delete(c.inflight, path)
-		}
-		if shouldCache {
-			c.putLocked(path, preKey, val)
-		}
-		c.mu.Unlock()
-		close(call.done)
+		val, loadErr := c.runLoad(ctx, path, checkWAL, preKey, call, load)
 
 		if errors.Is(loadErr, fs.ErrNotExist) {
 			return zero, false, nil
@@ -145,6 +127,35 @@ func (c *SnapshotCache[T]) GetOrLoad(ctx context.Context, path string, checkWAL 
 		}
 		return val, true, nil
 	}
+}
+
+func (c *SnapshotCache[T]) runLoad(ctx context.Context, path string, checkWAL bool, preKey FileKey, call *cacheCall[T], load func(context.Context) (T, error)) (val T, loadErr error) {
+	completed := false
+	defer func() {
+		shouldCache := false
+		if completed && loadErr == nil {
+			if postKey, postExists, postErr := StatKey(path, checkWAL); postErr == nil && postExists && postKey == preKey {
+				shouldCache = true
+			}
+		}
+		if !completed {
+			call.err = context.Canceled
+		} else {
+			call.val, call.err = val, loadErr
+		}
+		c.mu.Lock()
+		if cur, ok := c.inflight[path]; ok && cur == call {
+			delete(c.inflight, path)
+		}
+		if shouldCache {
+			c.putLocked(path, preKey, val)
+		}
+		c.mu.Unlock()
+		close(call.done)
+	}()
+	val, loadErr = load(ctx)
+	completed = true
+	return val, loadErr
 }
 
 func (c *SnapshotCache[T]) putLocked(path string, key FileKey, val T) {
