@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -93,26 +94,25 @@ func holdOf(b *Backfill) *backfillHold {
 
 func TestBackfillSpawnsTheSupervisedWorkerWithItsEnvironment(t *testing.T) {
 	stateDir := t.TempDir()
-	out := filepath.Join(t.TempDir(), "args")
-	exe := childScript(t, `printf '%s\n' "$@" > `+out+`; env >> `+out+`; exit 0`)
 	j := queueJob(t, stateDir)
-	newTestBackfill(t, stateDir, exe, nil)
-	waitFor(t, "the worker to run", func() bool {
-		b, err := os.ReadFile(out)
-		return err == nil && strings.Contains(string(b), "GOMEMLIMIT")
+	var out strings.Builder
+	b := NewBackfill(BackfillConfig{
+		StateDir: stateDir,
+		Exe:      childScript(t, `printf '%s\n' "$@" "GOMAXPROCS=$GOMAXPROCS" "GOMEMLIMIT=$GOMEMLIMIT" "GIT_DIR=${GIT_DIR+set}"`),
+		Env:      []string{"GIT_DIR=/nope", "GOMAXPROCS=64"},
+		Start: func(cmd *exec.Cmd) error {
+			cmd.Stdout = &out
+			return cmd.Start()
+		},
 	})
-	b, _ := os.ReadFile(out)
-	got := string(b)
-	for _, want := range []string{"history\nupload\n--background\n--supervised\n--profile\ndefault\n--expect-account\nacc1\n--job-gen\n", "GOMAXPROCS=2", "GOMEMLIMIT=200MiB"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("worker saw no %q in:\n%s", want, got)
-		}
-	}
-	if strings.Contains(got, "GIT_DIR") || strings.Contains(got, "GOMAXPROCS=64") {
-		t.Errorf("worker inherited GIT_DIR or the relay's GOMAXPROCS:\n%s", got)
-	}
-	if !strings.Contains(got, "--job-gen\n"+strconv.FormatUint(j.Generation, 10)) {
-		t.Errorf("worker was not told generation %d:\n%s", j.Generation, got)
+	b.runChild(t.Context(), j)
+	want := strings.Join([]string{
+		"history", "upload", "--background", "--supervised", "--profile", "default",
+		"--expect-account", "acc1", "--job-gen", strconv.FormatUint(j.Generation, 10),
+		"GOMAXPROCS=2", "GOMEMLIMIT=200MiB", "GIT_DIR=",
+	}, "\n") + "\n"
+	if got := out.String(); got != want {
+		t.Errorf("worker saw %q, want %q", got, want)
 	}
 }
 
