@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T01:16:45.070821051Z",
+  "generated_at": "2026-12-11T03:50:49.262092425Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1209.21633",
+      "released_at": "2026-12-11T03:20:54Z",
+      "captured_at": "2026-12-11T03:50:49.262092425Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1209.21055",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-11T03:50:49.262092425Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -6270,36 +6296,6 @@
         "New environment variable: CLAUDE_CODE_BRIDGE_CHILD_MACHINE_SETTINGS",
         "New environment variable: CLAUDE_CODE_GATEWAY_HINT_HEADERS",
         "New environment variable: CLAUDE_CODE_OCHRE_KITE"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.272",
-      "released_at": "2026-09-14T23:34:13.565Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.271",
-      "changes": 2,
-      "categories": {
-        "filesystem": 1,
-        "network": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 1,
-        "notable": 1
-      },
-      "undocumented": 2,
-      "highlights": [
-        "New vendor telemetry event: tengu_config_lock_contention",
-        "`git -c core.hooksPath=/dev/null -c core.fsmonitor= -C <repo> ls-files --error-unmatch -- :(icase).cl …` no longer runs at turn (darwin/arm64)"
       ],
       "signing": "valid"
     }
