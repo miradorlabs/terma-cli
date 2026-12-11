@@ -218,3 +218,21 @@ func TestTheFirstSectionOnAMachineGetsTheWelcomeOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestATurnWithNothingToShowGetsNoSectionOrClosingLine(t *testing.T) {
+	dir := t.TempDir()
+	s := Session{Harness: "agent", ID: "sess-a"}
+	Take(dir, s, acct, at)
+	if err := Deliver(dir, s, acct, []Notification{{ID: "bare", Type: TypeSessionScore, CreatedAt: at.Add(time.Minute)}}); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); ok || !d.Empty() || d.Welcome {
+		t.Fatalf("a run with nothing to render produced a section: %+v", d)
+	}
+	if err := Deliver(dir, s, acct, []Notification{score("real", 70, nil, -time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := Take(dir, s, acct, at.Add(2*time.Hour)); !ok || !d.Welcome {
+		t.Errorf("the first real section lost the welcome to an empty turn: %+v", d)
+	}
+}
