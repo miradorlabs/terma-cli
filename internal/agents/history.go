@@ -2,6 +2,8 @@ package agents
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -98,4 +100,18 @@ func HistoryEnvKeys(list []Agent) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+func HistoryNeedsCwd(src HistorySource) bool {
+	if r, ok := src.(interface{ HistoryNeedsCwd() bool }); ok {
+		return r.HistoryNeedsCwd()
+	}
+	if r, ok := src.(HistoryEnvReporter); ok {
+		for _, k := range r.HistoryEnvKeys() {
+			if v := os.Getenv(k); v != "" && !filepath.IsAbs(v) {
+				return true
+			}
+		}
+	}
+	return false
 }

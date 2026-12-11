@@ -13,9 +13,18 @@ import (
 
 func TestHoldingsRetryStopsWhenTheProjectIsDeselectedDuringTheWait(t *testing.T) {
 	t.Parallel()
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusRequestTimeout, http.StatusBadGateway, http.StatusGatewayTimeout} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			testHoldingsDeselectedDuringRetry(t, status)
+		})
+	}
+}
+
+func testHoldingsDeselectedDuringRetry(t *testing.T, status int) {
+	t.Helper()
 	repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	hsrv, calls, _ := holdingsServer(t, 1, http.StatusTooManyRequests, "5")
+	hsrv, calls, _ := holdingsServer(t, 1, status, "5")
 	otlp, order := orderServer(t)
 	state := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	opts := uploadOpts(t.TempDir(), state, otlp, now, numberedSessions(repo, 2, now))
@@ -32,7 +41,7 @@ func TestHoldingsRetryStopsWhenTheProjectIsDeselectedDuringTheWait(t *testing.T)
 		t.Fatal(err)
 	}
 	if calls.Load() != 1 || len(order()) != 0 {
-		t.Fatalf("holdings calls=%d sent=%v, want the throttled request never retried for a deselected project", calls.Load(), order())
+		t.Fatalf("holdings calls=%d sent=%v, want the request never retried for a deselected project", calls.Load(), order())
 	}
 	if sum.SkippedSessions[SkipDeselected] != 2 || len(sum.ProjectIssues) != 1 || sum.ProjectIssues[0].Retryable {
 		t.Fatalf("skipped=%v issues=%+v, want both sessions stopped as deselected and not retryable", sum.SkippedSessions, sum.ProjectIssues)

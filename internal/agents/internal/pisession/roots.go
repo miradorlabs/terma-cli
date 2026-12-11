@@ -151,3 +151,12 @@ func IsOMPProjectDir(dir string, ompRoots []Root) bool {
 	parent := filepath.Dir(canon(dir))
 	return slices.ContainsFunc(ompRoots, func(r Root) bool { return canon(r.Dir) == parent })
 }
+
+func HistoryNeedsCwd() bool {
+	dir := os.Getenv(envAgentDir)
+	session := ExpandTilde(os.Getenv(envSessionDir))
+	xdg := strings.TrimSpace(os.Getenv("XDG_DATA_HOME"))
+	return dir != "" && !filepath.IsAbs(dir) ||
+		session != "" && !filepath.IsAbs(session) ||
+		dir == "" && xdg != "" && !filepath.IsAbs(xdg)
+}

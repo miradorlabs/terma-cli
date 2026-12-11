@@ -18,6 +18,11 @@ type discoveredSource struct {
 }
 
 func discoverSources(ctx context.Context, opts Options, now time.Time, activeWindow time.Duration, sum *Summary) ([]discoveredSource, error) {
+	if opts.BeforeDiscover != nil {
+		if err := opts.BeforeDiscover(opts.Sources); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]discoveredSource, 0, len(opts.Sources))
 	for _, src := range opts.Sources {
 		if err := ctx.Err(); err != nil {

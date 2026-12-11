@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -57,7 +58,6 @@ func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploa
 	if code != 0 {
 		return exitWith(code)
 	}
-	applyDiscoveryJob(job, agents.HistoryEnvKeys(app.agents.All()))
 	lowPriority := procinfo.SetLowPriority
 	if app.lowPriority != nil {
 		lowPriority = app.lowPriority
@@ -129,14 +129,18 @@ func captureDiscoveryEnv(keys []string) map[string]string {
 	return env
 }
 
-func applyDiscoveryJob(job backfillmeta.Job, allowed []string) {
+func applyDiscoveryJob(job backfillmeta.Job, allowed []string, sources []agents.HistorySource) error {
 	applyDiscoveryEnv(job.DiscoveryEnv, allowed)
-	if job.DiscoveryCwd == "" {
-		return
+	if filepath.IsAbs(job.DiscoveryCwd) && os.Chdir(job.DiscoveryCwd) == nil {
+		return nil
 	}
-	if fi, err := os.Stat(job.DiscoveryCwd); err == nil && fi.IsDir() {
-		_ = os.Chdir(job.DiscoveryCwd)
+	for _, src := range sources {
+		if agents.HistoryNeedsCwd(src) {
+			err := fmt.Errorf("cannot resolve relative %s history paths because the original folder is unavailable. Restore it or run `terma history upload --background` again", src.Name())
+			return &historyError{code: historyErrFailed, exit: ExitIncomplete, err: err}
+		}
 	}
+	return nil
 }
 
 func applyDiscoveryEnv(env map[string]string, allowed []string) {
@@ -181,6 +185,9 @@ func (s *supervisedRun) apply(opts *history.Options, _, _ string) {
 	opts.DiscoverWorkers = 1
 	opts.AcquireLock = s.acquireLock
 	opts.OnStoreOpened = s.storeOpened
+	opts.BeforeDiscover = func(sources []agents.HistorySource) error {
+		return applyDiscoveryJob(s.job, agents.HistoryEnvKeys(s.app.agents.All()), sources)
+	}
 	opts.OnFinish = s.finish
 }
 

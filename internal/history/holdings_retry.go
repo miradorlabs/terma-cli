@@ -147,10 +147,8 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 		if hold {
 			gate.passed(resumeAt)
 		}
-		if hold {
-			if err := c.recheck(ctx); err != nil {
-				return err
-			}
+		if err := c.recheck(ctx); err != nil {
+			return err
 		}
 	}
 }

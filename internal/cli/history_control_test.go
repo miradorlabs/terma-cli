@@ -321,6 +321,34 @@ func TestSupervisedWorkerChecksItsJobBeforeAnythingElse(t *testing.T) {
 	}
 }
 
+func TestSupervisedMissingCallerNeverUsesTheRelaysRelativeRoot(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	t.Chdir(filepath.Dir(fx.codexDir))
+	t.Setenv("CODEX_HOME", filepath.Base(fx.codexDir))
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--harness", "codex"); err != nil {
+		t.Fatal(err)
+	}
+	job, err := backfillmeta.UpdateJob(fx.stateDir, fx.account, config.DefaultProfile, func(j *backfillmeta.Job, _ bool) error {
+		j.DiscoveryCwd = filepath.Join(t.TempDir(), "gone")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", strconv.FormatUint(job.Generation, 10))
+	if fx.receivedBy("project-b") != 0 {
+		t.Fatal("the worker uploaded the relay's unrelated session")
+	}
+	if code, ok := exitCodeOf(err); !ok || code != ExitIncomplete {
+		t.Fatalf("worker error = %v, want exit %d", err, ExitIncomplete)
+	}
+	st, err := testApp.historyBackfillStatus(t.Context())
+	if err != nil || st.State != backfillmeta.StateRetryBackoff || !strings.Contains(st.LastError, "original folder") {
+		t.Fatalf("worker status = %+v, %v", st, err)
+	}
+}
+
 func TestSupervisedResultMapsExitCodes(t *testing.T) {
 	cases := []struct {
 		name string
@@ -439,7 +467,11 @@ func TestDiscoveryJobResolvesRelativeRootsLikeTheForeground(t *testing.T) {
 	t.Chdir(caller)
 	t.Setenv("OPENCODE_DB", "beta.db")
 	t.Setenv("PI_CONFIG_DIR", ".pi-alt")
-	keys := []string{"OPENCODE_DB", "PI_CONFIG_DIR"}
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("CODEX_HOME", ".codex")
+	keys := []string{"OPENCODE_DB", "PI_CONFIG_DIR", "CODEX_HOME"}
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -448,7 +480,9 @@ func TestDiscoveryJobResolvesRelativeRootsLikeTheForeground(t *testing.T) {
 	t.Chdir(other)
 	t.Setenv("OPENCODE_DB", "/relay/own.db")
 	t.Setenv("PI_CONFIG_DIR", "/relay/pi")
-	applyDiscoveryJob(job, keys)
+	if err := applyDiscoveryJob(job, keys, nil); err != nil {
+		t.Fatal(err)
+	}
 	if got := os.Getenv("OPENCODE_DB"); got != "beta.db" {
 		t.Errorf("OPENCODE_DB = %q, want the bare name the harness resolves under its data dir", got)
 	}
@@ -463,9 +497,18 @@ func TestDiscoveryJobResolvesRelativeRootsLikeTheForeground(t *testing.T) {
 		t.Errorf("worker cwd = %q, want the caller's %q", got, caller)
 	}
 	t.Chdir(other)
-	applyDiscoveryJob(backfillmeta.Job{DiscoveryCwd: filepath.Join(caller, "gone")}, nil)
-	if got, _ := os.Getwd(); got == filepath.Join(caller, "gone") {
-		t.Error("worker moved into a missing directory")
+	job.DiscoveryCwd = filepath.Join(caller, "gone")
+	if err := applyDiscoveryJob(job, keys, historySources(testApp.agents, map[string]bool{"opencode": true, "omp": true})); err != nil {
+		t.Fatalf("home and data relative paths should not need the original folder: %v", err)
+	}
+	selected := historySources(testApp.agents, map[string]bool{"codex": true})
+	job.DiscoveryCwd = ""
+	if err := applyDiscoveryJob(job, keys, selected); err == nil {
+		t.Error("a relative history root without a recorded working directory was accepted")
+	}
+	job.DiscoveryEnv["CODEX_HOME"] = t.TempDir()
+	if err := applyDiscoveryJob(job, keys, selected); err != nil {
+		t.Fatalf("an absolute history root should not need a working directory: %v", err)
 	}
 }
 
