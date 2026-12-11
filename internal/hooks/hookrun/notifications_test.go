@@ -3,6 +3,7 @@ package hookrun
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -56,8 +57,8 @@ func TestAServerKeyWritesNoSubscription(t *testing.T) {
 	if _, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); ok {
 		t.Fatal("taken with a server key")
 	}
-	if _, err := os.Stat(notifications.Dir(stateDir)); !os.IsNotExist(err) {
-		t.Fatalf("the hook wrote notification state for a server key: %v", err)
+	if subs := notifications.Subscriptions(stateDir, now, time.Hour); len(subs) != 0 {
+		t.Fatalf("the hook wrote a subscription for a server key: %+v", subs)
 	}
 }
 
@@ -68,7 +69,7 @@ func TestSweepKeepsNotificationsTwoDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	for name, age := range map[string]time.Duration{"old.sub.json": 49 * time.Hour, "new.sub.json": 47 * time.Hour, "mute": 30 * 24 * time.Hour, "welcomed": 90 * 24 * time.Hour} {
+	for name, age := range map[string]time.Duration{"old.sub.json": 49 * time.Hour, "new.sub.json": 47 * time.Hour, "mute": 30 * 24 * time.Hour, "welcomed": 90 * 24 * time.Hour, "enabled": 90 * 24 * time.Hour} {
 		path := dir + "/" + name
 		if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
 			t.Fatal(err)
@@ -84,7 +85,7 @@ func TestSweepKeepsNotificationsTwoDays(t *testing.T) {
 	if _, err := os.Stat(dir + "/new.sub.json"); err != nil {
 		t.Errorf("a 47h-old file was swept: %v", err)
 	}
-	for _, kept := range []string{"mute", "welcomed"} {
+	for _, kept := range []string{"mute", "welcomed", "enabled"} {
 		if _, err := os.Stat(dir + "/" + kept); err != nil {
 			t.Errorf("%s was swept: %v", kept, err)
 		}
@@ -110,12 +111,13 @@ func TestTheEnvOverrideDropsWhatArrives(t *testing.T) {
 func TestThePhraseWorksWithoutARoutedProject(t *testing.T) {
 	stateDir := t.TempDir()
 	env := Env{StateDir: stateDir, Cwd: t.TempDir(), Routing: NewRouting("", nil), Now: time.Now()}
-	msg, ok := env.NotificationCommand("terma off")
-	if !ok || msg != "Terma notifications are off. If you ever want them back, type `terma on`." {
-		t.Fatalf("NotificationCommand = %q, %v", msg, ok)
+	msg, ok := env.NotificationCommand("terma on")
+	if !ok || !strings.HasPrefix(msg, "Terma notifications are on (experimental)") || !notifications.Enabled(stateDir) {
+		t.Fatalf("on = %q, %v; enabled %v", msg, ok, notifications.Enabled(stateDir))
 	}
-	if !notifications.ReadMute(stateDir).Active(time.Now().AddDate(1, 0, 0)) {
-		t.Error("the mute was not written")
+	msg, ok = env.NotificationCommand("terma off")
+	if !ok || msg != "Terma notifications are off. If you ever want them back, type `terma on`." || notifications.Enabled(stateDir) {
+		t.Fatalf("off = %q, %v; enabled %v", msg, ok, notifications.Enabled(stateDir))
 	}
 	if _, ok := env.NotificationCommand("terma off now"); ok {
 		t.Error("handled a prompt that is not a command")

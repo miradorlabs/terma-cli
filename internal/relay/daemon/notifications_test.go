@@ -38,6 +38,9 @@ type notifyRig struct {
 func newNotifyRig(t *testing.T) *notifyRig {
 	t.Helper()
 	rig := &notifyRig{t: t, stateDir: t.TempDir(), now: time.Now().UTC().Truncate(time.Second)}
+	if err := notifications.OptIn(rig.stateDir, rig.now); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := routing.Create(rig.stateDir, "default", notifyAcct, func(s *routing.State) error {
 		_, err := s.Select(routing.Project{OrganizationID: "org-a", AuthURL: notifyAuth, ProjectID: "project-a",
 			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{notifyRepo}, Revision: 1, FetchedAt: rig.now,
@@ -175,7 +178,7 @@ func TestNotifierStopsASignedOutProfileUntilRoutingChanges(t *testing.T) {
 	rig.session("sess-1", notifyAcct)
 	rig.answer = refuse(notifications.SignedOut, 0)
 	rig.pass(time.Second)
-	rig.now = rig.now.Add(5 * time.Hour)
+	rig.now = rig.now.Add(24 * time.Hour)
 	rig.session("sess-1", notifyAcct)
 	if n := rig.pass(0); n != 0 {
 		t.Errorf("polled a signed-out profile: %d", n)
@@ -225,24 +228,20 @@ func TestNotifierFetchesAtMostFourAtOnce(t *testing.T) {
 	})
 }
 
-func TestNotifierRetriesASignedOutProfileAfterSixHoursWithoutARoutingChange(t *testing.T) {
+func TestNotifierFetchesNothingWithoutOptIn(t *testing.T) {
 	rig := newNotifyRig(t)
 	rig.session("sess-1", notifyAcct)
-	rig.answer = refuse(notifications.SignedOut, 0)
-	rig.pass(time.Second)
-	rig.now = rig.now.Add(5*time.Hour + 59*time.Minute)
-	rig.session("sess-1", notifyAcct)
-	if n := rig.pass(0); n != 0 {
-		t.Errorf("retried a signed-out profile within 6h: %d", n)
+	if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, false, notifications.InShell); err != nil {
+		t.Fatal(err)
 	}
-	rig.answer = nil
-	rig.now = rig.now.Add(2 * time.Minute)
-	rig.session("sess-1", notifyAcct)
-	if n := rig.pass(0); n != 1 {
-		t.Errorf("a same-account sign-in that left routing unchanged never resumed polling: %d", n)
+	if n := rig.pass(time.Second); n != 0 {
+		t.Errorf("fetched %d without opt-in", n)
+	}
+	if err := notifications.OptIn(rig.stateDir, rig.now); err != nil {
+		t.Fatal(err)
 	}
 	rig.session("sess-1", notifyAcct)
-	if n := rig.pass(time.Minute); n != 1 {
-		t.Errorf("did not keep polling once the endpoint answered: %d", n)
+	if n := rig.pass(time.Second); n != 1 {
+		t.Errorf("fetched %d after opting in", n)
 	}
 }

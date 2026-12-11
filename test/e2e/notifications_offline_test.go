@@ -29,11 +29,11 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 	t.Setenv("TERMA_ENV", "dev")
 	sb := New(t, Isolated)
 	const session = "e2e-notify-session"
-	prompt := func() string {
+	prompt := func(text string) string {
 		t.Helper()
 		cmd := exec.CommandContext(ctx, sb.Terma, "hook", "user-prompt-submit")
 		cmd.Dir, cmd.Env = sb.Repo, sb.termaEnv()
-		payload, _ := json.Marshal(map[string]string{"session_id": session, "cwd": sb.Repo, "hook_event_name": "UserPromptSubmit", "prompt": "hi"})
+		payload, _ := json.Marshal(map[string]string{"session_id": session, "cwd": sb.Repo, "hook_event_name": "UserPromptSubmit", "prompt": text})
 		cmd.Stdin = bytes.NewReader(payload)
 		out, err := cmd.Output()
 		if err != nil {
@@ -41,14 +41,23 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 		}
 		return string(out)
 	}
-	if out := prompt(); out != "" {
+	dir := filepath.Join(sb.TermaConfig, "notifications")
+	if out := prompt("hi"); out != "" {
+		t.Fatalf("a prompt before opting in printed %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); !os.IsNotExist(err) {
+		t.Fatalf("the prompt hook subscribed the session before opting in: %v", err)
+	}
+	if out := prompt("terma on"); !strings.Contains(out, `"decision":"block"`) || !strings.Contains(out, "Terma notifications are on (experimental)") {
+		t.Fatalf("terma on printed %q", out)
+	}
+	if out := prompt("hi"); out != "" {
 		t.Fatalf("the first prompt printed %q before any inbox", out)
 	}
-	dir := filepath.Join(sb.TermaConfig, "notifications")
 	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); err != nil {
 		t.Fatalf("the prompt hook did not subscribe the session: %v", err)
 	}
-	at := time.Now().UTC().Format(time.RFC3339)
+	at := time.Now().UTC().Add(2 * time.Second).Format(time.RFC3339)
 	inbox, _ := json.Marshal(map[string]any{"account": sb.profileLane("default"), "project": sb.ProjectID, "notifications": []map[string]any{
 		{"id": "run-score", "type": "session_score", "created_at": at, "harness": "claude", "session_id": session,
 			"session_score": map[string]any{"score": 74, "do_next": "Name the file to change", "previous_score": 60}},
@@ -64,7 +73,7 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 			AdditionalContext string `json:"additionalContext"`
 		} `json:"hookSpecificOutput"`
 	}
-	out := prompt()
+	out := prompt("hi")
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v: %q", err, out)
 	}
@@ -75,7 +84,7 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 		strings.Contains(out, "systemMessage") {
 		t.Errorf("printed %s", out)
 	}
-	if again := prompt(); again != "" {
+	if again := prompt("hi"); again != "" {
 		t.Errorf("the next prompt printed the same notifications again: %q", again)
 	}
 }

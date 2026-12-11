@@ -61,7 +61,7 @@ func Drop(stateDir string, s Session, o Owner, now time.Time) {
 }
 
 func take(stateDir string, s Session, o Owner, now time.Time, m Mute) (Delivery, bool) {
-	if !o.valid() || !s.Valid() {
+	if !o.valid() || !s.Valid() || !Enabled(stateDir) {
 		return Delivery{}, false
 	}
 	if write(s.path(stateDir, kindSub), Sub{Session: s, Account: o.Account, At: now.UTC()}) != nil {

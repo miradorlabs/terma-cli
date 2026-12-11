@@ -19,7 +19,6 @@ const (
 	notificationsFetches     = 4
 	notificationsTimeout     = 10 * time.Second
 	notificationsUnsupported = 6 * time.Hour
-	notificationsSignedOut   = 6 * time.Hour
 )
 
 type Notifier struct {
@@ -31,7 +30,7 @@ type Notifier struct {
 
 	mu        sync.Mutex
 	hostUntil map[string]time.Time
-	signedOut map[string]signedOutStop
+	signedOut map[string]string
 }
 
 type notifyJob struct {
@@ -72,6 +71,9 @@ func (n *Notifier) now() time.Time {
 }
 
 func (n *Notifier) Pass(ctx context.Context) {
+	if !notifications.Enabled(n.StateDir) {
+		return
+	}
 	now := n.now()
 	subs := notifications.Subscriptions(n.StateDir, now, notificationsWindow)
 	if len(subs) == 0 || n.Deps.LoadConfig == nil {
@@ -125,18 +127,13 @@ func (n *Notifier) plan(sub notifications.Sub, active *config.Config, now time.T
 		return notifyJob{}, false
 	}
 	key := signedOutKey(cp.cfg.ProfileName, t)
-	if stop, stopped := n.signedOut[key]; stopped {
-		if stop.stamp == routingStamp(cp.st, t) && now.Before(stop.until) {
+	if stamp, stopped := n.signedOut[key]; stopped {
+		if stamp == routingStamp(cp.st, t) {
 			return notifyJob{}, false
 		}
 		delete(n.signedOut, key)
 	}
 	return notifyJob{sub: sub, cp: cp, project: t}, true
-}
-
-type signedOutStop struct {
-	stamp string
-	until time.Time
 }
 
 func signedOutKey(profile string, t routing.Project) string {
@@ -168,7 +165,7 @@ func (n *Notifier) refused(err error, j notifyJob) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.hostUntil == nil {
-		n.hostUntil, n.signedOut = map[string]time.Time{}, map[string]signedOutStop{}
+		n.hostUntil, n.signedOut = map[string]time.Time{}, map[string]string{}
 	}
 	now := n.now()
 	until := func(d time.Duration) {
@@ -185,6 +182,6 @@ func (n *Notifier) refused(err error, j notifyJob) {
 	case notifications.Unsupported:
 		until(notificationsUnsupported)
 	case notifications.SignedOut:
-		n.signedOut[signedOutKey(j.cp.cfg.ProfileName, j.project)] = signedOutStop{stamp: routingStamp(j.cp.st, j.project), until: now.Add(notificationsSignedOut)}
+		n.signedOut[signedOutKey(j.cp.cfg.ProfileName, j.project)] = routingStamp(j.cp.st, j.project)
 	}
 }

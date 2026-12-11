@@ -7,7 +7,7 @@ import (
 )
 
 func TestShownKeepsAnUnchangedRunWhileOthersChurn(t *testing.T) {
-	dir, s := t.TempDir(), Session{Harness: "agent", ID: "sess-1"}
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
