@@ -138,6 +138,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 	next.OutcomesTail = c.state.OutcomesTail
 	next.StepOutcomes = c.state.StepOutcomes
 	next.GenMetaNextIdx = c.state.GenMetaNextIdx
+	next.GenMetaFileKey = c.state.GenMetaFileKey
 	next.StepModels = c.state.StepModels
 	next.Model = c.state.Model
 	c.state = next

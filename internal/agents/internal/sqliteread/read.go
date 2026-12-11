@@ -88,6 +88,9 @@ func Read(ctx context.Context, path string, fn func(*sql.Tx) error) error {
 }
 
 func ReadRetry(ctx context.Context, path string, retries int, wait time.Duration, fn func(*sql.Tx) error) error {
+	if retries < 0 {
+		retries = 0
+	}
 	var lastErr error
 	for attempt := 0; attempt <= retries; attempt++ {
 		if attempt > 0 {

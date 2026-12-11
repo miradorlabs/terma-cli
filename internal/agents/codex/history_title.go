@@ -6,13 +6,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -20,25 +16,20 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/t3state"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 const (
-	codexSnapshotMaxRows = 16384
-	codexMaxCachedPaths  = 4
+	codexMaxCachedIndexes  = 8
+	codexMaxCachedStateDBs = 16
 )
 
-type codexFileKey struct {
-	size       int64
-	modNano    int64
-	walExists  bool
-	walSize    int64
-	walModNano int64
-}
+var codexSnapshotMaxRows = 16384
 
 type codexIndexSnapshot struct {
-	key    codexFileKey
-	titles map[string]threadTitle
+	titles    map[string]threadTitle
+	truncated bool
 }
 
 type codexStateDBRow struct {
@@ -47,17 +38,13 @@ type codexStateDBRow struct {
 }
 
 type codexStateDBSnapshot struct {
-	key       codexFileKey
 	rows      map[string]codexStateDBRow
 	truncated bool
 }
 
 var (
-	codexIndexCacheMu sync.Mutex
-	codexIndexCache   = map[string]codexIndexSnapshot{}
-
-	codexStateCacheMu sync.Mutex
-	codexStateCache   = map[string]codexStateDBSnapshot{}
+	codexIndexCache = sqliteread.NewSnapshotCache[codexIndexSnapshot](codexMaxCachedIndexes)
+	codexStateCache = sqliteread.NewSnapshotCache[codexStateDBSnapshot](codexMaxCachedStateDBs)
 )
 
 func (p *codexHistoryParser) setTitleReader(ctx context.Context) {
@@ -73,109 +60,43 @@ func (p *codexHistoryParser) setTitleReader(ctx context.Context) {
 }
 
 func readThreadTitleCached(ctx context.Context, threadID string) (threadTitle, bool, error) {
-	if strings.TrimSpace(threadID) == "" {
-		return threadTitle{}, false, nil
-	}
-	if err := ctx.Err(); err != nil {
-		return threadTitle{}, false, err
-	}
-	home, err := codexHome()
-	if err != nil {
-		return threadTitle{}, false, err
-	}
-	idxTitle, idxFound, idxErr := readSessionIndexTitleCached(ctx, home, threadID)
-	if idxFound {
-		return idxTitle, true, nil
-	}
-	named, fallback, dbErr := readStateDBTitleCached(ctx, home, threadID)
-	if named.Name != "" {
-		return named, true, nil
-	}
-	t3Title, t3Found, t3Err := t3state.ReadTitleCached(ctx, t3state.DefaultDBPath(), threadID)
-	if t3Err == nil && t3Found {
-		return threadTitle{Name: t3Title.Text, Source: t3state.EvidenceSource, UpdatedAt: t3Title.UpdatedAt}, true, nil
-	}
-	if fallback.Name != "" {
-		return fallback, true, nil
-	}
-	if err := ctx.Err(); err != nil {
-		return threadTitle{}, false, err
-	}
-	if idxErr != nil {
-		return threadTitle{}, false, idxErr
-	}
-	if dbErr != nil {
-		return threadTitle{}, false, dbErr
-	}
-	if t3Err != nil {
-		return threadTitle{}, false, t3Err
-	}
-	return threadTitle{}, false, nil
-}
-
-func statCodexFile(path string, checkWAL bool) (codexFileKey, bool, error) {
-	info, err := os.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return codexFileKey{}, false, nil
-	}
-	if err != nil {
-		return codexFileKey{}, false, err
-	}
-	key := codexFileKey{size: info.Size(), modNano: info.ModTime().UnixNano()}
-	if checkWAL {
-		if wal, err := os.Lstat(path + "-wal"); err == nil {
-			key.walExists = true
-			key.walSize = wal.Size()
-			key.walModNano = wal.ModTime().UnixNano()
-		}
-	}
-	return key, true, nil
+	return readThreadTitleWith(ctx, threadID, codexTitleReaders{
+		readIndex:   readSessionIndexTitleCached,
+		readStateDB: readSingleStateDBRowCached,
+		readT3:      t3state.ReadTitleCached,
+	})
 }
 
 func readSessionIndexTitleCached(ctx context.Context, home, threadID string) (threadTitle, bool, error) {
 	indexPath := filepath.Join(home, codexSessionIndex)
-	key, exists, err := statCodexFile(indexPath, false)
+	snap, exists, err := codexIndexCache.GetOrLoad(ctx, indexPath, false, func(loadCtx context.Context) (codexIndexSnapshot, error) {
+		return loadAllSessionIndexTitles(loadCtx, indexPath)
+	})
 	if err != nil || !exists {
 		return threadTitle{}, false, err
 	}
-	codexIndexCacheMu.Lock()
-	snap, ok := codexIndexCache[indexPath]
-	codexIndexCacheMu.Unlock()
-	if !ok || snap.key != key {
-		titles, err := loadAllSessionIndexTitles(ctx, indexPath)
-		if errors.Is(err, fs.ErrNotExist) {
-			return threadTitle{}, false, nil
-		}
-		if err != nil {
-			return threadTitle{}, false, err
-		}
-		if freshKey, exists, statErr := statCodexFile(indexPath, false); statErr == nil && exists {
-			key = freshKey
-		}
-		snap = codexIndexSnapshot{key: key, titles: titles}
-		codexIndexCacheMu.Lock()
-		if len(codexIndexCache) >= codexMaxCachedPaths {
-			clear(codexIndexCache)
-		}
-		codexIndexCache[indexPath] = snap
-		codexIndexCacheMu.Unlock()
+	if title, found := snap.titles[threadID]; found {
+		return title, true, nil
 	}
-	title, found := snap.titles[threadID]
-	return title, found, nil
+	if snap.truncated {
+		return readSessionIndexTitle(ctx, home, threadID)
+	}
+	return threadTitle{}, false, nil
 }
 
-func loadAllSessionIndexTitles(ctx context.Context, indexPath string) (map[string]threadTitle, error) {
-	f, err := os.Open(indexPath)
+func loadAllSessionIndexTitles(ctx context.Context, indexPath string) (codexIndexSnapshot, error) {
+	f, err := openRegularEvidenceFile(indexPath)
 	if err != nil {
-		return nil, err
+		return codexIndexSnapshot{}, err
 	}
 	defer func() { _ = f.Close() }()
 	out := map[string]threadTitle{}
+	truncated := false
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return codexIndexSnapshot{}, ctx.Err()
 		}
 		var rec struct {
 			ID         string    `json:"id"`
@@ -185,96 +106,50 @@ func loadAllSessionIndexTitles(ctx context.Context, indexPath string) (map[strin
 		if json.Unmarshal(sc.Bytes(), &rec) != nil || rec.ID == "" {
 			continue
 		}
-		name := strings.TrimSpace(rec.ThreadName)
+		name := hookrun.TruncateBytes(strings.TrimSpace(rec.ThreadName), codexTitleMaxText)
 		if name == "" {
 			continue
 		}
-		if prev, ok := out[rec.ID]; ok && rec.UpdatedAt.Before(prev.UpdatedAt) {
+		prev, exists := out[rec.ID]
+		if exists && rec.UpdatedAt.Before(prev.UpdatedAt) {
+			continue
+		}
+		if !exists && len(out) >= codexSnapshotMaxRows {
+			truncated = true
 			continue
 		}
 		out[rec.ID] = threadTitle{Name: name, Source: sourceCodexSessionIndex, UpdatedAt: rec.UpdatedAt}
 	}
-	return out, sc.Err()
+	return codexIndexSnapshot{titles: out, truncated: truncated}, sc.Err()
 }
 
-func readStateDBTitleCached(ctx context.Context, home, threadID string) (named, fallback threadTitle, err error) {
-	paths := codexStateDBPaths(home)
-	if len(paths) == 0 {
-		return threadTitle{}, threadTitle{}, nil
-	}
-	var firstErr error
-	for _, dbPath := range paths {
-		row, found, readErr := readSingleStateDBRowCached(ctx, dbPath, threadID)
-		if readErr != nil {
-			if ctx.Err() != nil {
-				return threadTitle{}, threadTitle{}, ctx.Err()
-			}
-			if !errors.Is(readErr, fs.ErrNotExist) && firstErr == nil {
-				firstErr = readErr
-			}
-			continue
-		}
-		if row.named.Name != "" {
-			return row.named, row.fallback, nil
-		}
-		if found {
-			return threadTitle{}, row.fallback, nil
-		}
-	}
-	return threadTitle{}, threadTitle{}, firstErr
-}
-
-func readSingleStateDBRowCached(ctx context.Context, dbPath, threadID string) (codexStateDBRow, bool, error) {
-	key, exists, err := statCodexFile(dbPath, true)
+func readSingleStateDBRowCached(ctx context.Context, dbPath, threadID string) (named, fallback threadTitle, rowFound bool, err error) {
+	snap, exists, err := codexStateCache.GetOrLoad(ctx, dbPath, true, func(loadCtx context.Context) (codexStateDBSnapshot, error) {
+		return loadStateDBTitleSnapshot(loadCtx, dbPath)
+	})
 	if err != nil || !exists {
-		return codexStateDBRow{}, false, err
-	}
-	codexStateCacheMu.Lock()
-	snap, ok := codexStateCache[dbPath]
-	codexStateCacheMu.Unlock()
-	if !ok || snap.key != key {
-		rows, truncated, loadErr := loadStateDBTitleSnapshot(ctx, dbPath)
-		if errors.Is(loadErr, fs.ErrNotExist) {
-			return codexStateDBRow{}, false, nil
-		}
-		if loadErr != nil {
-			return codexStateDBRow{}, false, loadErr
-		}
-		if freshKey, exists, statErr := statCodexFile(dbPath, true); statErr == nil && exists {
-			key = freshKey
-		}
-		snap = codexStateDBSnapshot{key: key, rows: rows, truncated: truncated}
-		codexStateCacheMu.Lock()
-		if len(codexStateCache) >= codexMaxCachedPaths {
-			clear(codexStateCache)
-		}
-		codexStateCache[dbPath] = snap
-		codexStateCacheMu.Unlock()
+		return threadTitle{}, threadTitle{}, false, err
 	}
 	if row, found := snap.rows[threadID]; found {
-		return row, true, nil
+		return row.named, row.fallback, true, nil
 	}
 	if snap.truncated {
-		named, fallback, found, err := readSingleStateDBTitle(ctx, dbPath, threadID)
-		return codexStateDBRow{named: named, fallback: fallback}, found, err
+		return readSingleStateDBTitle(ctx, dbPath, threadID)
 	}
-	return codexStateDBRow{}, false, nil
+	return threadTitle{}, threadTitle{}, false, nil
 }
 
-func loadStateDBTitleSnapshot(ctx context.Context, dbPath string) (map[string]codexStateDBRow, bool, error) {
-	var (
-		out       map[string]codexStateDBRow
-		truncated bool
-	)
+func loadStateDBTitleSnapshot(ctx context.Context, dbPath string) (codexStateDBSnapshot, error) {
+	var snap codexStateDBSnapshot
 	err := sqliteread.ReadRetry(ctx, dbPath, codexStateDBRetry, codexStateDBWait, func(tx *sql.Tx) error {
 		var qerr error
-		out, truncated, qerr = queryAllCodexStateDBTitles(ctx, tx)
+		snap.rows, snap.truncated, qerr = queryAllCodexStateDBTitles(ctx, tx)
 		return qerr
 	})
 	if err != nil {
-		return nil, false, err
+		return codexStateDBSnapshot{}, err
 	}
-	return out, truncated, nil
+	return snap, nil
 }
 
 func queryAllCodexStateDBTitles(ctx context.Context, tx *sql.Tx) (map[string]codexStateDBRow, bool, error) {
@@ -286,8 +161,8 @@ func queryAllCodexStateDBTitles(ctx context.Context, tx *sql.Tx) (map[string]cod
 		return nil, false, nil
 	}
 	nameExpr, titleExpr, updatedSExpr, updatedMSExpr := codexThreadsSelectExprs(cols)
-	query := fmt.Sprintf("SELECT id, %s, %s, %s, %s FROM threads LIMIT ?",
-		nameExpr, titleExpr, updatedSExpr, updatedMSExpr)
+	query := fmt.Sprintf("SELECT id, %s, %s, %s, %s FROM threads%s LIMIT ?",
+		nameExpr, titleExpr, updatedSExpr, updatedMSExpr, codexThreadsOrderBy(cols))
 	rows, err := tx.QueryContext(ctx, query, codexSnapshotMaxRows+1)
 	if err != nil {
 		return nil, false, err
@@ -353,7 +228,7 @@ func (p *codexHistoryParser) emitHistoryTitle() {
 		cStrKV(semconv.SessionIDKey, p.sessionID),
 		cStrKV(semconv.GenAIMainAgentNameKey, codexTool),
 		cStrKV(semconv.TermaEvidenceSourceKey, cmp.Or(title.Source, sourceCodexSessionIndex)),
-		cStrKV(semconv.TermaSessionTitleKey, truncateRunes(title.Name, codexTitleMaxText)),
+		cStrKV(semconv.TermaSessionTitleKey, hookrun.TruncateBytes(title.Name, codexTitleMaxText)),
 		cBoolKV(semconv.TermaSessionHistoricalKey, true),
 	}
 	p.addSupplement(&logspb.LogRecord{

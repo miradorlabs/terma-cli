@@ -18,6 +18,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/t3state"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
 const (
@@ -33,7 +34,21 @@ type threadTitle struct {
 	UpdatedAt time.Time
 }
 
-func readThreadTitle(ctx context.Context, threadID string) (title threadTitle, found bool, err error) {
+type codexTitleReaders struct {
+	readIndex   func(ctx context.Context, home, threadID string) (threadTitle, bool, error)
+	readStateDB func(ctx context.Context, dbPath, threadID string) (named, fallback threadTitle, rowFound bool, err error)
+	readT3      func(ctx context.Context, dbPath, nativeID string) (t3state.Title, bool, error)
+}
+
+func readThreadTitle(ctx context.Context, threadID string) (threadTitle, bool, error) {
+	return readThreadTitleWith(ctx, threadID, codexTitleReaders{
+		readIndex:   readSessionIndexTitle,
+		readStateDB: readSingleStateDBTitle,
+		readT3:      t3state.ReadTitle,
+	})
+}
+
+func readThreadTitleWith(ctx context.Context, threadID string, r codexTitleReaders) (title threadTitle, found bool, err error) {
 	if strings.TrimSpace(threadID) == "" {
 		return threadTitle{}, false, nil
 	}
@@ -44,15 +59,15 @@ func readThreadTitle(ctx context.Context, threadID string) (title threadTitle, f
 	if err != nil {
 		return threadTitle{}, false, err
 	}
-	idxTitle, idxFound, idxErr := readSessionIndexTitle(ctx, home, threadID)
+	idxTitle, idxFound, idxErr := r.readIndex(ctx, home, threadID)
 	if idxFound {
 		return idxTitle, true, nil
 	}
-	named, fallback, dbErr := readStateDBTitle(ctx, home, threadID)
+	named, fallback, dbErr := readStateDBTitleWith(ctx, home, threadID, r.readStateDB)
 	if named.Name != "" {
 		return named, true, nil
 	}
-	t3Title, t3Found, t3Err := t3state.ReadTitle(ctx, t3state.DefaultDBPath(), threadID)
+	t3Title, t3Found, t3Err := r.readT3(ctx, t3state.DefaultDBPath(), threadID)
 	if t3Err == nil && t3Found {
 		return threadTitle{Name: t3Title.Text, Source: t3state.EvidenceSource, UpdatedAt: t3Title.UpdatedAt}, true, nil
 	}
@@ -74,8 +89,25 @@ func readThreadTitle(ctx context.Context, threadID string) (title threadTitle, f
 	return threadTitle{}, false, nil
 }
 
+func openRegularEvidenceFile(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		_ = f.Close()
+		return nil, sqliteread.ErrNotRegular
+	}
+	return f, nil
+}
+
 func readSessionIndexTitle(ctx context.Context, home, threadID string) (title threadTitle, found bool, err error) {
-	f, err := os.Open(filepath.Join(home, codexSessionIndex))
+	f, err := openRegularEvidenceFile(filepath.Join(home, codexSessionIndex))
 	if errors.Is(err, os.ErrNotExist) {
 		return threadTitle{}, false, nil
 	}
@@ -146,14 +178,14 @@ func codexStateDBPaths(home string) []string {
 	return paths
 }
 
-func readStateDBTitle(ctx context.Context, home, threadID string) (named, fallback threadTitle, err error) {
+func readStateDBTitleWith(ctx context.Context, home, threadID string, readDB func(ctx context.Context, dbPath, threadID string) (named, fallback threadTitle, rowFound bool, err error)) (named, fallback threadTitle, err error) {
 	paths := codexStateDBPaths(home)
 	if len(paths) == 0 {
 		return threadTitle{}, threadTitle{}, nil
 	}
 	var firstErr error
 	for _, dbPath := range paths {
-		curNamed, curFallback, rowFound, readErr := readSingleStateDBTitle(ctx, dbPath, threadID)
+		curNamed, curFallback, rowFound, readErr := readDB(ctx, dbPath, threadID)
 		if readErr != nil {
 			if ctx.Err() != nil {
 				return threadTitle{}, threadTitle{}, ctx.Err()
@@ -216,9 +248,22 @@ func codexThreadsSelectExprs(cols map[string]bool) (nameExpr, titleExpr, updated
 		if !cols[col] {
 			return "NULL"
 		}
-		return col
+		return fmt.Sprintf("CASE WHEN typeof(%[1]s) = 'integer' THEN %[1]s END", col)
 	}
 	return selText("name"), selText("title"), selInt("updated_at"), selInt("updated_at_ms")
+}
+
+func codexThreadsOrderBy(cols map[string]bool) string {
+	switch {
+	case cols["updated_at_ms"] && cols["updated_at"]:
+		return " ORDER BY COALESCE(CASE WHEN typeof(updated_at_ms) = 'integer' THEN updated_at_ms END, CASE WHEN typeof(updated_at) = 'integer' THEN updated_at * 1000 END, 0) DESC"
+	case cols["updated_at_ms"]:
+		return " ORDER BY COALESCE(CASE WHEN typeof(updated_at_ms) = 'integer' THEN updated_at_ms END, 0) DESC"
+	case cols["updated_at"]:
+		return " ORDER BY COALESCE(CASE WHEN typeof(updated_at) = 'integer' THEN updated_at END, 0) DESC"
+	default:
+		return ""
+	}
 }
 
 func buildCodexStateDBTitles(rawName, rawTitle sql.NullString, updatedS, updatedMS sql.NullInt64) (named, fallback threadTitle) {

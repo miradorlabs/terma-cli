@@ -302,6 +302,8 @@ func TestTrajectoryDBEdgeCasesAndIncrementalSync(t *testing.T) {
 	unpacked = protowire.AppendVarint(unpacked, 7)
 	unpacked = protowire.AppendTag(unpacked, genMetaStepIndicesField, protowire.VarintType)
 	unpacked = protowire.AppendVarint(unpacked, 8)
+	unpacked = protowire.AppendTag(unpacked, genMetaStepIndicesField, protowire.VarintType)
+	unpacked = protowire.AppendVarint(unpacked, ^uint64(0))
 	unpacked = protowire.AppendTag(unpacked, genMetaModelInfoField, protowire.BytesType)
 	unpacked = protowire.AppendBytes(unpacked, inner)
 
@@ -335,6 +337,11 @@ func TestTrajectoryDBEdgeCasesAndIncrementalSync(t *testing.T) {
 	}
 	if got := models.exactForStep(8); got != "unpacked-model" {
 		t.Errorf("exactForStep(8) = %q, want unpacked-model", got)
+	}
+	for step := range models.byStep {
+		if step < 0 {
+			t.Errorf("overflow varint must not produce negative step index %d", step)
+		}
 	}
 	if got := models.exactForStep(9); got != "partial-ok" {
 		t.Errorf("exactForStep(9) = %q, want partial-ok", got)
@@ -380,8 +387,11 @@ func TestTrajectoryDBEdgeCasesAndIncrementalSync(t *testing.T) {
 	if err := updateAntigravityTrajectoryModels(context.Background(), incDB, &state); err != nil {
 		t.Fatal(err)
 	}
-	if state.GenMetaNextIdx != 2 || state.Model != "model-a" || state.StepModels[1] != "model-a" {
+	if state.GenMetaNextIdx != 2 || state.GenMetaFileKey == nil || state.Model != "model-a" || state.StepModels[1] != "model-a" {
 		t.Fatalf("after first sync: %+v", state)
+	}
+	if err := updateAntigravityTrajectoryModels(context.Background(), incDB, &state); err != nil {
+		t.Fatal(err)
 	}
 	db2, err := sql.Open("sqlite", incDB)
 	if err != nil {
@@ -392,6 +402,8 @@ func TestTrajectoryDBEdgeCasesAndIncrementalSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = db2.Close()
+	future := time.Now().Add(2 * time.Second)
+	_ = os.Chtimes(incDB, future, future)
 	if err := updateAntigravityTrajectoryModels(context.Background(), incDB, &state); err != nil {
 		t.Fatal(err)
 	}
@@ -460,6 +472,8 @@ func TestAntigravityACPMidSessionModelSwitchUpdatesPendingPre(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = db.Close()
+	future := time.Now().Add(2 * time.Second)
+	_ = os.Chtimes(dbPath, future, future)
 	t2Prompt := `{"step_index":2,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-11T10:01:00Z","content":"turn two"}`
 	t2Call := `{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-11T10:01:01Z","input_tokens":60,"output_tokens":12,"content":"reply two"}`
 	writeLines(t1Prompt, t1Call, t2Prompt, t2Call)

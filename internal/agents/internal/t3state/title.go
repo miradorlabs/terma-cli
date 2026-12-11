@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
@@ -22,33 +21,17 @@ const (
 	readRetryBackoff   = 20 * time.Millisecond
 	t3TitleMaxChars    = 1024
 	t3PayloadMaxBytes  = 64 << 10
-	t3SnapshotMaxRows  = 16384
-	t3MaxCachedDBPaths = 4
+	t3MaxCachedDBPaths = 8
 )
+
+var t3SnapshotMaxRows = 16384
 
 type Title struct {
 	Text      string
 	UpdatedAt time.Time
 }
 
-type dbStatKey struct {
-	dbSize     int64
-	dbModNano  int64
-	walExists  bool
-	walSize    int64
-	walModNano int64
-}
-
-type titleSnapshot struct {
-	key       dbStatKey
-	titles    map[string]Title
-	truncated bool
-}
-
-var (
-	titleCacheMu sync.Mutex
-	titleCache   = map[string]titleSnapshot{}
-)
+var titleCache = sqliteread.NewSnapshotCache[map[string]Title](t3MaxCachedDBPaths)
 
 func DefaultDBPath() string {
 	root := os.Getenv(t3HomeEnv)
@@ -105,72 +88,20 @@ func ReadTitleCached(ctx context.Context, dbPath, nativeID string) (Title, bool,
 	if dbPath == "" || nativeID == "" {
 		return Title{}, false, nil
 	}
-	key, exists, err := statDBKey(dbPath)
+	titles, exists, err := titleCache.GetOrLoad(ctx, dbPath, true, func(loadCtx context.Context) (map[string]Title, error) {
+		var out map[string]Title
+		err := sqliteread.ReadRetry(loadCtx, dbPath, readRetries, readRetryBackoff, func(tx *sql.Tx) error {
+			var qerr error
+			out, qerr = queryAllTitles(loadCtx, tx)
+			return qerr
+		})
+		return out, err
+	})
 	if err != nil || !exists {
 		return Title{}, false, err
 	}
-	titleCacheMu.Lock()
-	snap, ok := titleCache[dbPath]
-	titleCacheMu.Unlock()
-	if !ok || snap.key != key {
-		loaded, err := loadSnapshot(ctx, dbPath, key)
-		if errors.Is(err, fs.ErrNotExist) {
-			return Title{}, false, nil
-		}
-		if err != nil {
-			return Title{}, false, err
-		}
-		snap = loaded
-		titleCacheMu.Lock()
-		if len(titleCache) >= t3MaxCachedDBPaths {
-			clear(titleCache)
-		}
-		titleCache[dbPath] = snap
-		titleCacheMu.Unlock()
-	}
-	if title, found := snap.titles[nativeID]; found {
-		return title, true, nil
-	}
-	if snap.truncated {
-		return ReadTitle(ctx, dbPath, nativeID)
-	}
-	return Title{}, false, nil
-}
-
-func statDBKey(dbPath string) (dbStatKey, bool, error) {
-	info, err := os.Lstat(dbPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return dbStatKey{}, false, nil
-	}
-	if err != nil {
-		return dbStatKey{}, false, err
-	}
-	key := dbStatKey{dbSize: info.Size(), dbModNano: info.ModTime().UnixNano()}
-	if wal, err := os.Lstat(dbPath + "-wal"); err == nil {
-		key.walExists = true
-		key.walSize = wal.Size()
-		key.walModNano = wal.ModTime().UnixNano()
-	}
-	return key, true, nil
-}
-
-func loadSnapshot(ctx context.Context, dbPath string, key dbStatKey) (titleSnapshot, error) {
-	var (
-		titles    map[string]Title
-		truncated bool
-	)
-	err := sqliteread.ReadRetry(ctx, dbPath, readRetries, readRetryBackoff, func(tx *sql.Tx) error {
-		var qerr error
-		titles, truncated, qerr = queryAllTitles(ctx, tx)
-		return qerr
-	})
-	if err != nil {
-		return titleSnapshot{}, err
-	}
-	if freshKey, exists, statErr := statDBKey(dbPath); statErr == nil && exists {
-		key = freshKey
-	}
-	return titleSnapshot{key: key, titles: titles, truncated: truncated}, nil
+	title, found := titles[nativeID]
+	return title, found, nil
 }
 
 func hasProjectionColumns(ctx context.Context, tx *sql.Tx) (bool, error) {
@@ -206,23 +137,51 @@ func hasTableColumns(ctx context.Context, tx *sql.Tx, table string, required ...
 	return true, nil
 }
 
+func isPlainJSONToken(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < 0x20 || c > 0x7e || c == '"' || c == '\\' {
+			return false
+		}
+	}
+	return true
+}
+
 func queryTitle(ctx context.Context, tx *sql.Tx, nativeID string) (Title, bool, error) {
 	ok, err := hasProjectionColumns(ctx, tx)
 	if err != nil || !ok {
 		return Title{}, false, err
 	}
 	var rawTitle, rawUpdated sql.NullString
-	err = tx.QueryRowContext(ctx, `
-		SELECT substr(CAST(t.title AS TEXT), 1, ?), t.updated_at
-		FROM orchestration_v2_projection_provider_threads pt
-		JOIN orchestration_v2_projection_threads t ON t.thread_id = pt.thread_id
-		WHERE length(CAST(pt.payload_json AS BLOB)) <= ?
-		  AND json_valid(pt.payload_json)
-		  AND json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') = ?
-		  AND t.deleted_at IS NULL
-		ORDER BY pt.updated_at DESC
-		LIMIT 1
-	`, t3TitleMaxChars, t3PayloadMaxBytes, nativeID).Scan(&rawTitle, &rawUpdated)
+	if isPlainJSONToken(nativeID) {
+		err = tx.QueryRowContext(ctx, `
+			SELECT substr(CAST(t.title AS TEXT), 1, ?), t.updated_at
+			FROM orchestration_v2_projection_provider_threads pt
+			JOIN orchestration_v2_projection_threads t ON t.thread_id = pt.thread_id
+			WHERE length(CAST(pt.payload_json AS BLOB)) <= ?
+			  AND instr(pt.payload_json, ?) > 0
+			  AND json_valid(pt.payload_json)
+			  AND json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') = ?
+			  AND t.deleted_at IS NULL
+			ORDER BY pt.updated_at DESC
+			LIMIT 1
+		`, t3TitleMaxChars, t3PayloadMaxBytes, nativeID, nativeID).Scan(&rawTitle, &rawUpdated)
+	} else {
+		err = tx.QueryRowContext(ctx, `
+			SELECT substr(CAST(t.title AS TEXT), 1, ?), t.updated_at
+			FROM orchestration_v2_projection_provider_threads pt
+			JOIN orchestration_v2_projection_threads t ON t.thread_id = pt.thread_id
+			WHERE length(CAST(pt.payload_json AS BLOB)) <= ?
+			  AND json_valid(pt.payload_json)
+			  AND json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') = ?
+			  AND t.deleted_at IS NULL
+			ORDER BY pt.updated_at DESC
+			LIMIT 1
+		`, t3TitleMaxChars, t3PayloadMaxBytes, nativeID).Scan(&rawTitle, &rawUpdated)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return Title{}, false, nil
 	}
@@ -233,10 +192,10 @@ func queryTitle(ctx context.Context, tx *sql.Tx, nativeID string) (Title, bool, 
 	return title, valid, nil
 }
 
-func queryAllTitles(ctx context.Context, tx *sql.Tx) (map[string]Title, bool, error) {
+func queryAllTitles(ctx context.Context, tx *sql.Tx) (map[string]Title, error) {
 	ok, err := hasProjectionColumns(ctx, tx)
 	if err != nil || !ok {
-		return nil, false, err
+		return nil, err
 	}
 	rows, err := tx.QueryContext(ctx, `
 		SELECT json_extract(pt.payload_json, '$.nativeThreadRef.nativeId'), substr(CAST(t.title AS TEXT), 1, ?), t.updated_at
@@ -247,24 +206,17 @@ func queryAllTitles(ctx context.Context, tx *sql.Tx) (map[string]Title, bool, er
 		  AND t.deleted_at IS NULL
 		ORDER BY pt.updated_at DESC
 		LIMIT ?
-	`, t3TitleMaxChars, t3PayloadMaxBytes, t3SnapshotMaxRows+1)
+	`, t3TitleMaxChars, t3PayloadMaxBytes, t3SnapshotMaxRows)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	out := map[string]Title{}
 	seen := map[string]bool{}
-	count := 0
-	truncated := false
 	for rows.Next() {
-		count++
-		if count > t3SnapshotMaxRows {
-			truncated = true
-			break
-		}
 		var nativeID, rawTitle, rawUpdated sql.NullString
 		if err := rows.Scan(&nativeID, &rawTitle, &rawUpdated); err != nil {
 			_ = rows.Close()
-			return nil, false, err
+			return nil, err
 		}
 		id := strings.TrimSpace(nativeID.String)
 		if id == "" || seen[id] {
@@ -275,7 +227,7 @@ func queryAllTitles(ctx context.Context, tx *sql.Tx) (map[string]Title, bool, er
 			out[id] = title
 		}
 	}
-	return out, truncated, sqliteread.CloseRows(rows)
+	return out, sqliteread.CloseRows(rows)
 }
 
 func buildTitle(raw string, rawUpdated sql.NullString) (Title, bool) {

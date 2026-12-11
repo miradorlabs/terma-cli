@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,6 +26,7 @@ const (
 	antigravityGenMetaMaxTotalBytes = 32 << 20
 	antigravityGenMetaMaxRows       = 4096
 	antigravityGenMetaMaxSteps      = 4096
+	antigravityGenMetaMaxTotalSteps = 16384
 	antigravityMaxStepModels        = 256
 	antigravityTrajectoryTimeout    = time.Second
 	antigravityTrajectoryRetry      = 2
@@ -117,9 +119,15 @@ func readAntigravityLatestModel(ctx context.Context, path string) (string, error
 }
 
 func updateAntigravityTrajectoryModels(ctx context.Context, path string, state *antigravityCallState) error {
-	ready, err := trajectoryDBReady(path)
-	if err != nil || !ready {
+	if path == "" {
+		return nil
+	}
+	preKey, exists, err := sqliteread.StatKey(path, true)
+	if err != nil || !exists || preKey.Size == 0 {
 		return err
+	}
+	if state.GenMetaFileKey != nil && *state.GenMetaFileKey == preKey {
+		return nil
 	}
 	var (
 		nextIdx       = state.GenMetaNextIdx
@@ -137,7 +145,7 @@ func updateAntigravityTrajectoryModels(ctx context.Context, path string, state *
 			return qerr
 		}
 		rows, qerr := tx.QueryContext(ctx,
-			`SELECT idx, CASE WHEN length(data) <= ? THEN data END FROM gen_metadata WHERE idx >= ? ORDER BY idx ASC LIMIT ?`,
+			`SELECT idx, CASE WHEN length(CAST(data AS BLOB)) <= ? THEN data END FROM gen_metadata WHERE idx >= ? ORDER BY idx ASC LIMIT ?`,
 			antigravityGenMetaMaxBytes, state.GenMetaNextIdx, antigravityGenMetaMaxRows)
 		if qerr != nil {
 			return qerr
@@ -173,6 +181,9 @@ func updateAntigravityTrajectoryModels(ctx context.Context, path string, state *
 				for _, step := range steps {
 					delta[step] = model
 				}
+				if len(delta) > antigravityMaxStepModels*2 {
+					pruneAntigravityStepModels(delta)
+				}
 			}
 		}
 		return sqliteread.CloseRows(rows)
@@ -195,6 +206,12 @@ func updateAntigravityTrajectoryModels(ctx context.Context, path string, state *
 		state.Model = steppedLatest
 	} else if state.Model == "" && anyLatest != "" {
 		state.Model = anyLatest
+	}
+	if postKey, postExists, postErr := sqliteread.StatKey(path, true); postErr == nil && postExists && postKey == preKey {
+		k := preKey
+		state.GenMetaFileKey = &k
+	} else {
+		state.GenMetaFileKey = nil
 	}
 	return nil
 }
@@ -235,7 +252,7 @@ func loadAntigravityLatestModel(ctx context.Context, tx *sql.Tx) (string, error)
 		return "", err
 	}
 	rows, err := tx.QueryContext(ctx,
-		`SELECT CASE WHEN length(data) <= ? THEN data END FROM gen_metadata ORDER BY idx DESC LIMIT ?`,
+		`SELECT CASE WHEN length(CAST(data AS BLOB)) <= ? THEN data END FROM gen_metadata ORDER BY idx DESC LIMIT ?`,
 		antigravityGenMetaMaxBytes, antigravityGenMetaMaxRows)
 	if err != nil {
 		return "", err
@@ -277,7 +294,7 @@ func loadAntigravityTrajectoryModels(ctx context.Context, tx *sql.Tx) (antigravi
 		return antigravityTrajectoryModels{}, err
 	}
 	rows, err := tx.QueryContext(ctx,
-		`SELECT CASE WHEN length(data) <= ? THEN data END FROM gen_metadata ORDER BY idx ASC LIMIT ?`,
+		`SELECT CASE WHEN length(CAST(data AS BLOB)) <= ? THEN data END FROM gen_metadata ORDER BY idx ASC LIMIT ?`,
 		antigravityGenMetaMaxBytes, antigravityGenMetaMaxRows)
 	if err != nil {
 		return antigravityTrajectoryModels{}, err
@@ -311,6 +328,9 @@ func loadAntigravityTrajectoryModels(ctx context.Context, tx *sql.Tx) (antigravi
 				out.byStep = map[int64]string{}
 			}
 			for _, step := range steps {
+				if _, exists := out.byStep[step]; !exists && len(out.byStep) >= antigravityGenMetaMaxTotalSteps {
+					continue
+				}
 				out.byStep[step] = model
 			}
 		}
@@ -349,7 +369,7 @@ func parseAntigravityGenMeta(b []byte) (steps []int64, model string) {
 				if k < 0 {
 					break
 				}
-				if len(steps) < antigravityGenMetaMaxSteps {
+				if step <= math.MaxInt64 && len(steps) < antigravityGenMetaMaxSteps {
 					steps = append(steps, int64(step))
 				}
 				v = v[k:]
@@ -360,7 +380,7 @@ func parseAntigravityGenMeta(b []byte) (steps []int64, model string) {
 			if m < 0 {
 				return steps, cmp.Or(variantModel, baseModel)
 			}
-			if len(steps) < antigravityGenMetaMaxSteps {
+			if step <= math.MaxInt64 && len(steps) < antigravityGenMetaMaxSteps {
 				steps = append(steps, int64(step))
 			}
 			b = b[m:]

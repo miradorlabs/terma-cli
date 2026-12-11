@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -57,13 +56,6 @@ func captureCodexTitleWithThrottle(ctx context.Context, e hookrun.Env, r *hookru
 	if throttled && !last.CheckedAt.IsZero() && !now.Before(last.CheckedAt) && now.Sub(last.CheckedAt) < codexPostToolTitleInterval {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, codexCaptureTimeout)
-	defer cancel()
-	title, found, err := readThreadTitle(ctx, in.SessionID)
-	if err != nil {
-		e.Logf("codex title: %v", err)
-		return
-	}
 	saveChecked := func(state codexTitleState) {
 		state.CheckedAt = now
 		if b, err := json.Marshal(state); err == nil {
@@ -75,13 +67,23 @@ func captureCodexTitleWithThrottle(ctx context.Context, e hookrun.Env, r *hookru
 			hookrun.PruneState(dir, now.Add(-spool.MaxAge))
 		}
 	}
+	ctx, cancel := context.WithTimeout(ctx, codexCaptureTimeout)
+	defer cancel()
+	title, found, err := readThreadTitle(ctx, in.SessionID)
+	if err != nil {
+		e.Logf("codex title: %v", err)
+		if throttled {
+			saveChecked(last)
+		}
+		return
+	}
 	if !found {
 		if throttled {
 			saveChecked(last)
 		}
 		return
 	}
-	text := truncateRunes(title.Name, codexTitleMaxText)
+	text := hookrun.TruncateBytes(title.Name, codexTitleMaxText)
 	hash := hookrun.EvidenceID(text)
 	if (last.Hash != "" && hash == last.Hash) || (last.Hash == "" && !last.UpdatedAt.IsZero() && title.UpdatedAt.Equal(last.UpdatedAt)) {
 		if throttled {
@@ -102,14 +104,4 @@ func captureCodexTitleWithThrottle(ctx context.Context, e hookrun.Env, r *hookru
 		return
 	}
 	saveChecked(codexTitleState{Hash: hash, UpdatedAt: title.UpdatedAt})
-}
-
-func truncateRunes(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
 }

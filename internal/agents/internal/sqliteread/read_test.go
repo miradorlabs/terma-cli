@@ -108,6 +108,14 @@ func TestReadRetryBehavior(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || attempts != 1 {
 		t.Fatalf("ReadRetry canceled = (attempts=%d, err=%v), want (1, Canceled)", attempts, err)
 	}
+
+	attempts = 0
+	if err := ReadRetry(context.Background(), path, -5, time.Millisecond, func(*sql.Tx) error {
+		attempts++
+		return nil
+	}); err != nil || attempts != 1 {
+		t.Fatalf("ReadRetry negative retries = (attempts=%d, err=%v), want (1, nil)", attempts, err)
+	}
 }
 
 func names(t *testing.T, dir string) []string {

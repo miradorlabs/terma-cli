@@ -462,3 +462,86 @@ func TestCodexPostToolUseTitleThrottleAndCache(t *testing.T) {
 		t.Fatalf("readThreadTitleCached(state) = (%+v, %v, %v)", got, found, err)
 	}
 }
+
+func TestCodexTimestampTypeDriftTruncationAndErrorThrottle(t *testing.T) {
+	codexDir := t.TempDir()
+	t3Dir := t.TempDir()
+	t.Setenv("CODEX_HOME", codexDir)
+	t.Setenv("T3CODE_HOME", t3Dir)
+
+	const (
+		sidOld = "019c0de0-0000-7000-8000-000000000801"
+		sidNew = "019c0de0-0000-7000-8000-000000000802"
+	)
+	dbPath := filepath.Join(codexDir, "state_5.sqlite")
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE threads (id TEXT PRIMARY KEY, name TEXT, title TEXT, updated_at TEXT, updated_at_ms REAL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO threads VALUES (?, 'Text Timestamp Name', 'Old', '2026-12-11T00:00:00Z', 1234.5), (?, 'Second Row Name', 'New', '2026-12-12T00:00:00Z', 5678.5)`, sidOld, sidNew); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	got, found, err := readThreadTitle(context.Background(), sidOld)
+	if err != nil || !found || got.Name != "Text Timestamp Name" || !got.UpdatedAt.IsZero() {
+		t.Fatalf("non-integer timestamp drift = (%+v, %v, %v)", got, found, err)
+	}
+
+	origMax := codexSnapshotMaxRows
+	codexSnapshotMaxRows = 1
+	defer func() { codexSnapshotMaxRows = origMax }()
+
+	for _, tc := range []struct{ id, want string }{
+		{sidOld, "Text Timestamp Name"},
+		{sidNew, "Second Row Name"},
+	} {
+		got, found, err := readThreadTitleCached(context.Background(), tc.id)
+		if err != nil || !found || got.Name != tc.want {
+			t.Fatalf("truncated cached state lookup(%s) = (%+v, %v, %v), want %q", tc.id, got, found, err, tc.want)
+		}
+	}
+
+	titleIndex(t,
+		titleLine(sidOld, "Index Old", "2026-12-11T00:00:00Z"),
+		titleLine(sidNew, "Index New", "2026-12-12T00:00:00Z"),
+	)
+	for _, tc := range []struct{ id, want string }{
+		{sidOld, "Index Old"},
+		{sidNew, "Index New"},
+	} {
+		got, found, err := readThreadTitleCached(context.Background(), tc.id)
+		if err != nil || !found || got.Name != tc.want {
+			t.Fatalf("truncated cached index lookup(%s) = (%+v, %v, %v), want %q", tc.id, got, found, err, tc.want)
+		}
+	}
+
+	env := fundingEnv(t)
+	routeCodex(t, &env)
+	brokenT3 := os.Getenv("T3CODE_HOME")
+	if err := os.MkdirAll(filepath.Join(brokenT3, "userdata", "statev2.sqlite"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 11, 11, 0, 0, 0, time.UTC)
+	env.Now = now
+	var stderr strings.Builder
+	env.Debug = true
+	env.Stderr = &stderr
+	in := &codexHookInput{SessionID: replySession, Cwd: env.Cwd}
+	captureCodexTitleThrottled(context.Background(), env, r, in, true)
+	if got := strings.Count(stderr.String(), "codex title:"); got != 1 {
+		t.Fatalf("first broken-DB lookup should log once, got %d (%q)", got, stderr.String())
+	}
+	env.Now = now.Add(5 * time.Second)
+	captureCodexTitleThrottled(context.Background(), env, r, in, true)
+	if got := strings.Count(stderr.String(), "codex title:"); got != 1 {
+		t.Fatalf("second throttled lookup within cooldown must not re-hit broken DB, got %d (%q)", got, stderr.String())
+	}
+}
