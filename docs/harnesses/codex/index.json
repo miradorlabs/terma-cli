@@ -11,29 +11,54 @@
       "language": "rust"
     },
     "changelog": "https://github.com/openai/codex/releases",
-    "latest": "0.176.0",
+    "latest": "0.177.0",
     "support": "degraded",
-    "versions_tracked": 113,
+    "versions_tracked": 114,
     "first_tracked": "2026-01-25",
     "last_change": {
-      "from": "0.175.0",
-      "to": "0.176.0",
-      "at": "2026-12-10T20:28:44.106088139Z",
-      "released_at": "2026-12-10T19:58:49.538Z",
-      "changes": 56,
+      "from": "0.176.0",
+      "to": "0.177.0",
+      "at": "2026-12-11T01:16:45.070821051Z",
+      "released_at": "2026-12-11T00:37:24.385Z",
+      "changes": 13,
       "categories": {
-        "behavior": 10,
-        "cli": 3,
-        "config": 22,
-        "filesystem": 6,
-        "prompt": 4,
-        "storage": 1,
-        "telemetry": 6,
-        "tools": 4
+        "config": 9,
+        "telemetry": 4
       }
     }
   },
   "versions": [
+    {
+      "version": "0.177.0",
+      "released_at": "2026-12-11T00:37:24.385Z",
+      "captured_at": "2026-12-11T01:16:45.070821051Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.176.0",
+      "changes": 13,
+      "categories": {
+        "config": 9,
+        "telemetry": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 11,
+        "notable": 2
+      },
+      "undocumented": 8,
+      "highlights": [
+        "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+        "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…",
+        "New telemetry surface: metrics/codex.rollout.persistence.append (2 fields)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T01:16:45.070821051Z",
+      "attempts": 1
+    },
     {
       "version": "0.176.0",
       "released_at": "2026-12-10T19:58:49.538Z",
@@ -150,23 +175,23 @@
       ],
       "support": "unsupported",
       "previous": "0.172.0",
-      "changes": 48,
+      "changes": 247,
       "categories": {
         "behavior": 7,
         "cli": 1,
         "config": 17,
-        "filesystem": 5,
+        "filesystem": 4,
         "prompt": 3,
         "support": 8,
-        "telemetry": 7
+        "telemetry": 207
       },
       "impact": {
         "breaking": 5,
         "degrading": 0,
-        "informational": 26,
-        "notable": 17
+        "informational": 227,
+        "notable": 15
       },
-      "undocumented": 23,
+      "undocumented": 208,
       "highlights": [
         "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
         "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
@@ -179,27 +204,26 @@
     {
       "version": "0.172.0",
       "released_at": "2026-11-24T00:09:39.503Z",
-      "captured_at": "2026-12-04T02:33:27.509079726Z",
+      "captured_at": "2026-12-11T01:16:45.070821051Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "degraded",
       "previous": "0.171.0",
-      "changes": 224,
+      "changes": 18,
       "categories": {
         "config": 13,
         "filesystem": 2,
-        "support": 3,
-        "telemetry": 206
+        "support": 3
       },
       "impact": {
         "breaking": 3,
         "degrading": 0,
-        "informational": 219,
+        "informational": 13,
         "notable": 2
       },
-      "undocumented": 197,
+      "undocumented": 13,
       "highlights": [
         "Terma: Global mode: organization-managed hooks, no trust step now fails on linux/amd64",
         "Terma: Global mode: every session placed in its project now fails on linux/amd64",

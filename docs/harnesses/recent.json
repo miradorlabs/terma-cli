@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T00:37:48.225721943Z",
+  "generated_at": "2026-12-11T01:16:45.070821051Z",
   "versions": [
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.177.0",
+      "released_at": "2026-12-11T00:37:24.385Z",
+      "captured_at": "2026-12-11T01:16:45.070821051Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.176.0",
+      "changes": 13,
+      "categories": {
+        "config": 9,
+        "telemetry": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 11,
+        "notable": 2
+      },
+      "undocumented": 8,
+      "highlights": [
+        "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+        "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…",
+        "New telemetry surface: metrics/codex.rollout.persistence.append (2 fields)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T01:16:45.070821051Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -1204,23 +1237,23 @@
       ],
       "support": "unsupported",
       "previous": "0.172.0",
-      "changes": 48,
+      "changes": 247,
       "categories": {
         "behavior": 7,
         "cli": 1,
         "config": 17,
-        "filesystem": 5,
+        "filesystem": 4,
         "prompt": 3,
         "support": 8,
-        "telemetry": 7
+        "telemetry": 207
       },
       "impact": {
         "breaking": 5,
         "degrading": 0,
-        "informational": 26,
-        "notable": 17
+        "informational": 227,
+        "notable": 15
       },
-      "undocumented": 23,
+      "undocumented": 208,
       "highlights": [
         "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
         "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
@@ -1853,27 +1886,26 @@
       "name": "Codex CLI",
       "version": "0.172.0",
       "released_at": "2026-11-24T00:09:39.503Z",
-      "captured_at": "2026-12-04T02:33:27.509079726Z",
+      "captured_at": "2026-12-11T01:16:45.070821051Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "degraded",
       "previous": "0.171.0",
-      "changes": 224,
+      "changes": 18,
       "categories": {
         "config": 13,
         "filesystem": 2,
-        "support": 3,
-        "telemetry": 206
+        "support": 3
       },
       "impact": {
         "breaking": 3,
         "degrading": 0,
-        "informational": 219,
+        "informational": 13,
         "notable": 2
       },
-      "undocumented": 197,
+      "undocumented": 13,
       "highlights": [
         "Terma: Global mode: organization-managed hooks, no trust step now fails on linux/amd64",
         "Terma: Global mode: every session placed in its project now fails on linux/amd64",
@@ -6268,40 +6300,6 @@
       "highlights": [
         "New vendor telemetry event: tengu_config_lock_contention",
         "`git -c core.hooksPath=/dev/null -c core.fsmonitor= -C <repo> ls-files --error-unmatch -- :(icase).cl …` no longer runs at turn (darwin/arm64)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.271",
-      "released_at": "2026-09-14T19:45:19.456Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.270",
-      "changes": 20,
-      "categories": {
-        "behavior": 4,
-        "caching": 1,
-        "config": 11,
-        "hooks": 1,
-        "tools": 3
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 12,
-        "notable": 8
-      },
-      "undocumented": 14,
-      "highlights": [
-        "DesignSync tool description changed (+208 −190 chars)",
-        "SendMessage tool description changed (+728 −180 chars)",
-        "Workflow tool description changed (+275 −275 chars)"
       ],
       "signing": "valid"
     }

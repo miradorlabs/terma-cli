@@ -1,0 +1,1018 @@
+{
+  "schema_version": 1,
+  "harness": "codex",
+  "from": "0.176.0",
+  "to": "0.177.0",
+  "generated_at": "2026-12-11T01:16:45.070821051Z",
+  "source": {
+    "compare": "https://github.com/openai/codex/compare/rust-v0.176.0...rust-v0.177.0"
+  },
+  "changelog": {
+    "url": "https://github.com/openai/codex/releases/tag/rust-v0.177.0",
+    "text": "## New Features\n\n- Search installed ChatGPT plugins with `/plugins` in Cloud and mention them using autocomplete. (#66558, #66567, #66589)\n- Switch between conversations, side chats, and Command Center tasks while preserving live output and editor state. (#66555, #66565, #66586, #66599)\n- Use numeric counts such as `3w` and `2dd` in Vim mode, alongside new `P`, `X`, and `S` bindings. (#66562, #66588)\n- View automation review cards and task statuses in Dot conversations. (#66536)\n- Export OpenTelemetry signals through your managed gateway using existing credentials. (#66513)\n\n## Bug Fixes\n\n- Ensure steering messages sent during automatic compaction reach the next model request. (#66531)\n- Preserve plugin mentions when recalling, editing, and resubmitting prompts. (#66559)\n- Allow five minutes for loading project instructions, preventing premature timeouts on slow environments. (#66604)\n- Prevent hook-controlled shell and patch arguments from leaking into model metadata. (#66517)\n- Preserve sandbox protections for workspace metadata when resuming workers. (#66576)\n- Fix copied clipboard contents disappearing on OpenBSD. (#66545)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.176.0...rust-v0.177.0\n\n- #66513 Export OpenTelemetry signals through the managed gateway @abhinav-oai\n- #66514 Keep the `never` approval warning when network access is restricted @goodman-oai\n- #66517 Omit hook-controlled shell and patch arguments from model metadata @Aismit\n- #66519 Bound MCP tool call arguments and errors in paginated history @owenlin0\n- #66521 Test TUI status line reflow and rendering across resizes @joesavona\n- #66522 Add visual fixtures for the TUI's UI Tree renderer @joesavona\n- #66523 Add visual reviews and regeneration for UI Tree fixtures @joesavona\n- #66524 Compare UI Tree fixture captures against verified baselines @joesavona\n- #66527 Expand UI tree renderer test coverage @joesavona\n- #66528 Expand UI Tree visual regression coverage @joesavona\n- #66529 Check UI Tree fixtures against pinned React layouts @joesavona\n- #66530 Allow hosts to restrict tools per model step @cazhang-oai\n- #66531 Send queued steers in the first request after auto-compaction @dkovalenko-oai\n- #66532 Carry the source turn's cyber access program into composer predictions @jamy-OAI\n- #66536 Show automation review cards in Dot conversations @fcoury-oai\n- #66540 Verify the file path in the Kitty pet rendering test @dylan-hurd-oai\n- #66541 Wait for model startup in TUI session and steer tests @dylan-hurd-oai\n- #66542 Disable system proxy fallback in TUI analytics tests @dylan-hurd-oai\n- #66545 Keep native clipboard contents available on OpenBSD @fcoury-oai\n- #66547 Include a local environment in MCP interaction tests @dylan-hurd-oai\n- #66548 Set the MCP server working directory in tool scenario tests @dylan-hurd-oai\n- #66550 Skip MCP server lookup for skills without MCP dependencies @won-openai\n- #66553 Stabilize CLI and TUI startup tests @dylan-hurd-oai\n- #66555 Keep live TUI thread views when switching conversations @bc-openai\n- #66558 Add an account plugin catalog for the Cloud picker @bc-openai\n- #66559 Preserve plugin mentions across Codex TUI submission and recall @bc-openai\n- #66562 Support numeric counts in TUI Vim mode @bc-openai\n- #66565 Keep live TUI thread views for side chats @bc-openai\n- #66567 Enable mentions for installed plugins in Codex Cloud @bc-openai\n- #66576 Preserve sandbox metadata protections when resuming workers @viyatb-oai\n- #66580 Defer current-time tool discovery in Code Mode @dylan-hurd-oai\n- #66586 Keep live TUI task views across Command Center switches @bc-openai\n- #66588 Add Vim normal-mode bindings for `P`, `X`, and `S` @bc-openai\n- #66589 Show installed ChatGPT plugins in Cloud `/plugins` @bc-openai\n- #66597 Include steering inputs and attachments in turn metadata @btraut-openai\n- #66599 Reuse live Cloud threads when switching views in the TUI @bc-openai\n- #66604 Give project instruction loading five minutes before timing out @jif-oai"
+  },
+  "summary": {
+    "changes": 13,
+    "categories": {
+      "config": 9,
+      "telemetry": 4
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 11,
+      "notable": 2
+    },
+    "undocumented": 8
+  },
+  "changes": [
+    {
+      "id": "telemetry.surfaces.metrics/codex.rollout.persistence.append",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/codex.rollout.persistence.append"
+      ],
+      "title": "New telemetry surface: metrics/codex.rollout.persistence.append (2 fields)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "keys": {
+          "sample_rate": {
+            "class": "unclassified",
+            "kinds": [
+              "number"
+            ]
+          },
+          "stage": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          }
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/rollout/src/persistence_metrics.rs",
+            "line": 19,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/rollout/src/persistence_metrics.rs#L19"
+          },
+          {
+            "path": "codex-rs/rollout/src/persistence_metrics.rs",
+            "line": 456,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/rollout/src/persistence_metrics.rs#L456"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.metrics/codex.rollout.persistence.bytes_removed",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/codex.rollout.persistence.bytes_removed"
+      ],
+      "title": "New telemetry surface: metrics/codex.rollout.persistence.bytes_removed (4 fields)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "keys": {
+          "decision": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "encoding": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "rollout_item_type": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "sample_rate": {
+            "class": "unclassified",
+            "kinds": [
+              "number"
+            ]
+          }
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/rollout/src/persistence_metrics.rs",
+            "line": 18,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/rollout/src/persistence_metrics.rs#L18"
+          },
+          {
+            "path": "codex-rs/rollout/src/persistence_metrics.rs",
+            "line": 431,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/rollout/src/persistence_metrics.rs#L431"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.metrics/codex.rollout.persistence.item_bytes_v2",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/codex.rollout.persistence.item_bytes_v2"
+      ],
+      "title": "New telemetry surface: metrics/codex.rollout.persistence.item_bytes_v2 (5 fields)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "keys": {
+          "decision": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "encoding": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "rollout_item_type": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "sample_rate": {
+            "class": "unclassified",
+            "kinds": [
+              "number"
+            ]
+          },
+          "stage": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          }
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/rollout/src/persistence_metrics.rs",
+            "line": 17,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/rollout/src/persistence_metrics.rs#L17"
+          },
+          {
+            "path": "codex-rs/rollout/src/persistence_metrics.rs",
+            "line": 358,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/rollout/src/persistence_metrics.rs#L358"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.metrics/codex.rollout.persistence.turn_bytes_v2",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/codex.rollout.persistence.turn_bytes_v2"
+      ],
+      "title": "New telemetry surface: metrics/codex.rollout.persistence.turn_bytes_v2 (4 fields)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "keys": {
+          "encoding": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "outcome": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "sample_rate": {
+            "class": "unclassified",
+            "kinds": [
+              "number"
+            ]
+          },
+          "stage": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          }
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/rollout/src/persistence_metrics.rs",
+            "line": 20,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/rollout/src/persistence_metrics.rs#L20"
+          },
+          {
+            "path": "codex-rs/rollout/src/persistence_metrics.rs",
+            "line": 494,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/rollout/src/persistence_metrics.rs#L494"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.features.defer_current_time_tool",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "features.defer_current_time_tool"
+      ],
+      "title": "New setting: features.defer_current_time_tool",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/features/src/lib.rs",
+            "line": 2579,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/features/src/lib.rs#L2579"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.otel.exporter.enum.gateway",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "otel.exporter",
+        "enum",
+        "gateway"
+      ],
+      "title": "Setting otel.exporter gained value gateway",
+      "impact": "informational",
+      "before": null,
+      "after": "gateway",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server/src/otel_config.rs",
+            "line": 83,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/app-server/src/otel_config.rs#L83"
+          },
+          {
+            "path": "codex-rs/config/src/config_requirements.rs",
+            "line": 2176,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/config/src/config_requirements.rs#L2176"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.otel.metrics_exporter.enum.gateway",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "otel.metrics_exporter",
+        "enum",
+        "gateway"
+      ],
+      "title": "Setting otel.metrics_exporter gained value gateway",
+      "impact": "informational",
+      "before": null,
+      "after": "gateway",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server/src/otel_config.rs",
+            "line": 83,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/app-server/src/otel_config.rs#L83"
+          },
+          {
+            "path": "codex-rs/config/src/config_requirements.rs",
+            "line": 2186,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/config/src/config_requirements.rs#L2186"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.otel.trace_exporter.enum.gateway",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "otel.trace_exporter",
+        "enum",
+        "gateway"
+      ],
+      "title": "Setting otel.trace_exporter gained value gateway",
+      "impact": "informational",
+      "before": null,
+      "after": "gateway",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server/src/otel_config.rs",
+            "line": 83,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/app-server/src/otel_config.rs#L83"
+          },
+          {
+            "path": "codex-rs/config/src/config_requirements.rs",
+            "line": 2181,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/config/src/config_requirements.rs#L2181"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.tui.keymap.default",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "tui.keymap",
+        "default"
+      ],
+      "title": "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+      "impact": "notable",
+      "before": {
+        "agents": {
+          "archive": null,
+          "delete": null,
+          "fork": null,
+          "hide": null,
+          "new_task": null,
+          "new_worktree": null,
+          "next_group": null,
+          "previous_group": null,
+          "rename": null,
+          "resume": null,
+          "search": null,
+          "stop": null,
+          "toggle_grouping": null,
+          "toggle_pin": null
+        },
+        "approval": {
+          "approve": null,
+          "approve_for_prefix": null,
+          "approve_for_session": null,
+          "cancel": null,
+          "decline": null,
+          "deny": null,
+          "open_fullscreen": null,
+          "open_thread": null
+        },
+        "chat": {
+          "decrease_reasoning_effort": null,
+          "edit_queued_message": null,
+          "increase_reasoning_effort": null,
+          "interrupt_turn": null,
+          "next_permission_mode": null,
+          "open_presets": null,
+          "previous_permission_mode": null,
+          "prompt_stack_back": null,
+          "scroll_down": null,
+          "scroll_up": null,
+          "skip_question": null,
+          "toggle_voice": null,
+          "toggle_voice_mute": null
+        },
+        "composer": {
+          "history_search_next": null,
+          "history_search_previous": null,
+          "queue": null,
+          "redo": null,
+          "submit": null,
+          "toggle_shortcuts": null,
+          "undo": null
+        },
+        "editor": {
+          "delete_backward": null,
+          "delete_backward_word": null,
+          "delete_forward": null,
+          "delete_forward_word": null,
+          "insert_newline": null,
+          "kill_line_end": null,
+          "kill_line_start": null,
+          "kill_whole_line": null,
+          "move_down": null,
+          "move_left": null,
+          "move_line_end": null,
+          "move_line_start": null,
+          "move_right": null,
+          "move_up": null,
+          "move_word_left": null,
+          "move_word_right": null,
+          "yank": null
+        },
+        "global": {
+          "change_host": null,
+          "choose_cloud_environment": null,
+          "clear_terminal": null,
+          "close_sidebar_tab": null,
+          "copy": null,
+          "equalize_pane_widths": null,
+          "find_transcript": null,
+          "focus_activity": null,
+          "focus_main_composer": null,
+          "focus_pane_left": null,
+          "focus_pane_right": null,
+          "focus_sidebar_content": null,
+          "focus_sidebar_tabs": null,
+          "hide_pane": null,
+          "leader": null,
+          "maximize_pane_width": null,
+          "minimize_pane_width": null,
+          "move_divider_left": null,
+          "move_divider_right": null,
+          "open_agents": null,
+          "open_external_editor": null,
+          "open_transcript": null,
+          "queue": null,
+          "resize_panes": null,
+          "select_transcript": null,
+          "sidebar_down": null,
+          "sidebar_up": null,
+          "submit": null,
+          "toggle_fast_mode": null,
+          "toggle_pane_zoom": null,
+          "toggle_raw_output": null,
+          "toggle_shortcuts": null,
+          "toggle_side_conversation": null,
+          "toggle_vim_mode": null
+        },
+        "list": {
+          "accept": null,
+          "cancel": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "move_down": null,
+          "move_left": null,
+          "move_right": null,
+          "move_up": null,
+          "page_down": null,
+          "page_up": null
+        },
+        "pager": {
+          "close": null,
+          "close_transcript": null,
+          "find": null,
+          "half_page_down": null,
+          "half_page_up": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "mark_markdown": null,
+          "page_down": null,
+          "page_up": null,
+          "scroll_down": null,
+          "scroll_up": null
+        },
+        "vim_normal": {
+          "append_after_cursor": null,
+          "append_line_end": null,
+          "cancel_operator": null,
+          "change_to_line_end": null,
+          "delete_char": null,
+          "delete_to_line_end": null,
+          "enter_insert": null,
+          "enter_replace_mode": null,
+          "find_backward": null,
+          "find_forward": null,
+          "insert_line_start": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "move_down": null,
+          "move_left": null,
+          "move_line_end": null,
+          "move_line_start": null,
+          "move_right": null,
+          "move_up": null,
+          "move_word_backward": null,
+          "move_word_end": null,
+          "move_word_forward": null,
+          "open_line_above": null,
+          "open_line_below": null,
+          "paste_after": null,
+          "redo": null,
+          "repeat_last_change": null,
+          "replace_char": null,
+          "start_change_operator": null,
+          "start_delete_operator": null,
+          "start_yank_operator": null,
+          "substitute_char": null,
+          "till_backward": null,
+          "till_forward": null,
+          "undo": null,
+          "yank_line": null
+        },
+        "vim_operator": {
+          "cancel": null,
+          "delete_line": null,
+          "motion_down": null,
+          "motion_find_backward": null,
+          "motion_find_forward": null,
+          "motion_jump_bottom": null,
+          "motion_jump_top": null,
+          "motion_left": null,
+          "motion_line_end": null,
+          "motion_line_start": null,
+          "motion_right": null,
+          "motion_till_backward": null,
+          "motion_till_forward": null,
+          "motion_up": null,
+          "motion_word_backward": null,
+          "motion_word_end": null,
+          "motion_word_forward": null,
+          "select_around_text_object": null,
+          "select_inner_text_object": null,
+          "yank_line": null
+        },
+        "vim_search": {
+          "backward": null,
+          "forward": null,
+          "next": null,
+          "previous": null
+        },
+        "vim_text_object": {
+          "backtick": null,
+          "big_word": null,
+          "braces": null,
+          "brackets": null,
+          "cancel": null,
+          "double_quote": null,
+          "parentheses": null,
+          "single_quote": null,
+          "word": null
+        }
+      },
+      "after": {
+        "agents": {
+          "archive": null,
+          "delete": null,
+          "fork": null,
+          "hide": null,
+          "new_task": null,
+          "new_worktree": null,
+          "next_group": null,
+          "previous_group": null,
+          "rename": null,
+          "resume": null,
+          "search": null,
+          "stop": null,
+          "toggle_grouping": null,
+          "toggle_pin": null
+        },
+        "approval": {
+          "approve": null,
+          "approve_for_prefix": null,
+          "approve_for_session": null,
+          "cancel": null,
+          "decline": null,
+          "deny": null,
+          "open_fullscreen": null,
+          "open_thread": null
+        },
+        "chat": {
+          "decrease_reasoning_effort": null,
+          "edit_queued_message": null,
+          "increase_reasoning_effort": null,
+          "interrupt_turn": null,
+          "next_permission_mode": null,
+          "open_presets": null,
+          "previous_permission_mode": null,
+          "prompt_stack_back": null,
+          "scroll_down": null,
+          "scroll_up": null,
+          "skip_question": null,
+          "toggle_voice": null,
+          "toggle_voice_mute": null
+        },
+        "composer": {
+          "history_search_next": null,
+          "history_search_previous": null,
+          "queue": null,
+          "redo": null,
+          "submit": null,
+          "toggle_shortcuts": null,
+          "undo": null
+        },
+        "editor": {
+          "delete_backward": null,
+          "delete_backward_word": null,
+          "delete_forward": null,
+          "delete_forward_word": null,
+          "insert_newline": null,
+          "kill_line_end": null,
+          "kill_line_start": null,
+          "kill_whole_line": null,
+          "move_down": null,
+          "move_left": null,
+          "move_line_end": null,
+          "move_line_start": null,
+          "move_right": null,
+          "move_up": null,
+          "move_word_left": null,
+          "move_word_right": null,
+          "yank": null
+        },
+        "global": {
+          "change_host": null,
+          "choose_cloud_environment": null,
+          "clear_terminal": null,
+          "close_sidebar_tab": null,
+          "copy": null,
+          "equalize_pane_widths": null,
+          "find_transcript": null,
+          "focus_activity": null,
+          "focus_main_composer": null,
+          "focus_pane_left": null,
+          "focus_pane_right": null,
+          "focus_sidebar_content": null,
+          "focus_sidebar_tabs": null,
+          "hide_pane": null,
+          "leader": null,
+          "maximize_pane_width": null,
+          "minimize_pane_width": null,
+          "move_divider_left": null,
+          "move_divider_right": null,
+          "open_agents": null,
+          "open_external_editor": null,
+          "open_transcript": null,
+          "queue": null,
+          "resize_panes": null,
+          "select_transcript": null,
+          "sidebar_down": null,
+          "sidebar_up": null,
+          "submit": null,
+          "toggle_fast_mode": null,
+          "toggle_pane_zoom": null,
+          "toggle_raw_output": null,
+          "toggle_shortcuts": null,
+          "toggle_side_conversation": null,
+          "toggle_vim_mode": null
+        },
+        "list": {
+          "accept": null,
+          "cancel": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "move_down": null,
+          "move_left": null,
+          "move_right": null,
+          "move_up": null,
+          "page_down": null,
+          "page_up": null
+        },
+        "pager": {
+          "close": null,
+          "close_transcript": null,
+          "find": null,
+          "half_page_down": null,
+          "half_page_up": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "mark_markdown": null,
+          "page_down": null,
+          "page_up": null,
+          "scroll_down": null,
+          "scroll_up": null
+        },
+        "vim_normal": {
+          "append_after_cursor": null,
+          "append_line_end": null,
+          "cancel_operator": null,
+          "change_to_line_end": null,
+          "delete_char": null,
+          "delete_char_backward": null,
+          "delete_to_line_end": null,
+          "enter_insert": null,
+          "enter_replace_mode": null,
+          "find_backward": null,
+          "find_forward": null,
+          "insert_line_start": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "move_down": null,
+          "move_left": null,
+          "move_line_end": null,
+          "move_line_start": null,
+          "move_right": null,
+          "move_up": null,
+          "move_word_backward": null,
+          "move_word_end": null,
+          "move_word_forward": null,
+          "open_line_above": null,
+          "open_line_below": null,
+          "paste_after": null,
+          "paste_before": null,
+          "redo": null,
+          "repeat_last_change": null,
+          "replace_char": null,
+          "start_change_operator": null,
+          "start_delete_operator": null,
+          "start_yank_operator": null,
+          "substitute_char": null,
+          "substitute_line": null,
+          "till_backward": null,
+          "till_forward": null,
+          "undo": null,
+          "yank_line": null
+        },
+        "vim_operator": {
+          "cancel": null,
+          "delete_line": null,
+          "motion_down": null,
+          "motion_find_backward": null,
+          "motion_find_forward": null,
+          "motion_jump_bottom": null,
+          "motion_jump_top": null,
+          "motion_left": null,
+          "motion_line_end": null,
+          "motion_line_start": null,
+          "motion_right": null,
+          "motion_till_backward": null,
+          "motion_till_forward": null,
+          "motion_up": null,
+          "motion_word_backward": null,
+          "motion_word_end": null,
+          "motion_word_forward": null,
+          "select_around_text_object": null,
+          "select_inner_text_object": null,
+          "yank_line": null
+        },
+        "vim_search": {
+          "backward": null,
+          "forward": null,
+          "next": null,
+          "previous": null
+        },
+        "vim_text_object": {
+          "backtick": null,
+          "big_word": null,
+          "braces": null,
+          "brackets": null,
+          "cancel": null,
+          "double_quote": null,
+          "parentheses": null,
+          "single_quote": null,
+          "word": null
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/config/src/loader/mod.rs",
+            "line": 1515,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/config/src/loader/mod.rs#L1515"
+          },
+          {
+            "path": "codex-rs/core/src/config/edit.rs",
+            "line": 169,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/core/src/config/edit.rs#L169"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.tui.keymap.vim_normal.default",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "tui.keymap.vim_normal",
+        "default"
+      ],
+      "title": "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…",
+      "impact": "notable",
+      "before": {
+        "append_after_cursor": null,
+        "append_line_end": null,
+        "cancel_operator": null,
+        "change_to_line_end": null,
+        "delete_char": null,
+        "delete_to_line_end": null,
+        "enter_insert": null,
+        "enter_replace_mode": null,
+        "find_backward": null,
+        "find_forward": null,
+        "insert_line_start": null,
+        "jump_bottom": null,
+        "jump_top": null,
+        "move_down": null,
+        "move_left": null,
+        "move_line_end": null,
+        "move_line_start": null,
+        "move_right": null,
+        "move_up": null,
+        "move_word_backward": null,
+        "move_word_end": null,
+        "move_word_forward": null,
+        "open_line_above": null,
+        "open_line_below": null,
+        "paste_after": null,
+        "redo": null,
+        "repeat_last_change": null,
+        "replace_char": null,
+        "start_change_operator": null,
+        "start_delete_operator": null,
+        "start_yank_operator": null,
+        "substitute_char": null,
+        "till_backward": null,
+        "till_forward": null,
+        "undo": null,
+        "yank_line": null
+      },
+      "after": {
+        "append_after_cursor": null,
+        "append_line_end": null,
+        "cancel_operator": null,
+        "change_to_line_end": null,
+        "delete_char": null,
+        "delete_char_backward": null,
+        "delete_to_line_end": null,
+        "enter_insert": null,
+        "enter_replace_mode": null,
+        "find_backward": null,
+        "find_forward": null,
+        "insert_line_start": null,
+        "jump_bottom": null,
+        "jump_top": null,
+        "move_down": null,
+        "move_left": null,
+        "move_line_end": null,
+        "move_line_start": null,
+        "move_right": null,
+        "move_up": null,
+        "move_word_backward": null,
+        "move_word_end": null,
+        "move_word_forward": null,
+        "open_line_above": null,
+        "open_line_below": null,
+        "paste_after": null,
+        "paste_before": null,
+        "redo": null,
+        "repeat_last_change": null,
+        "replace_char": null,
+        "start_change_operator": null,
+        "start_delete_operator": null,
+        "start_yank_operator": null,
+        "substitute_char": null,
+        "substitute_line": null,
+        "till_backward": null,
+        "till_forward": null,
+        "undo": null,
+        "yank_line": null
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/tui/src/keymap/bindings.rs",
+            "line": 39,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/tui/src/keymap/bindings.rs#L39"
+          },
+          {
+            "path": "codex-rs/tui/src/keymap/bindings.rs",
+            "line": 410,
+            "url": "https://github.com/openai/codex/blob/rust-v0.177.0/codex-rs/tui/src/keymap/bindings.rs#L410"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.tui.keymap.vim_normal.delete_char_backward",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "tui.keymap.vim_normal.delete_char_backward"
+      ],
+      "title": "New setting: tui.keymap.vim_normal.delete_char_backward",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Delete the character before the cursor (`X`).",
+        "type": "array|string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.tui.keymap.vim_normal.paste_before",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "tui.keymap.vim_normal.paste_before"
+      ],
+      "title": "New setting: tui.keymap.vim_normal.paste_before",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Paste before cursor or above the current line (`P`).",
+        "type": "array|string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.tui.keymap.vim_normal.substitute_line",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "tui.keymap.vim_normal.substitute_line"
+      ],
+      "title": "New setting: tui.keymap.vim_normal.substitute_line",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Change the current line and enter insert mode (`S`).",
+        "type": "array|string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

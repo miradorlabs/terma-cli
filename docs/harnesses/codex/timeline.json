@@ -3,6 +3,116 @@
   "harness": "codex",
   "steps": [
     {
+      "version": "0.177.0",
+      "previous": "0.176.0",
+      "changes": [
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.append",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.append (2 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.bytes_removed",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.bytes_removed (4 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.item_bytes_v2",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.item_bytes_v2 (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.turn_bytes_v2",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.turn_bytes_v2 (4 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.defer_current_time_tool",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.defer_current_time_tool",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.otel.exporter.enum.gateway",
+          "category": "config",
+          "op": "added",
+          "title": "Setting otel.exporter gained value gateway",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.otel.metrics_exporter.enum.gateway",
+          "category": "config",
+          "op": "added",
+          "title": "Setting otel.metrics_exporter gained value gateway",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.otel.trace_exporter.enum.gateway",
+          "category": "config",
+          "op": "added",
+          "title": "Setting otel.trace_exporter gained value gateway",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.tui.keymap.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.vim_normal.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.tui.keymap.vim_normal.delete_char_backward",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.keymap.vim_normal.delete_char_backward",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.vim_normal.paste_before",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.keymap.vim_normal.paste_before",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.keymap.vim_normal.substitute_line",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.keymap.vim_normal.substitute_line",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.176.0",
       "previous": "0.175.0",
       "changes": [
@@ -2625,316 +2735,6 @@
           "documented": false
         },
         {
-          "id": "telemetry.surfaces.logs/codex.guardian_probe_comparison",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: logs/codex.guardian_probe_comparison (9 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/environments.snapshot.parents.traces/mcp.runtime.resolve_for_step",
-          "category": "telemetry",
-          "op": "added",
-          "title": "Telemetry surfaces.traces/environments.snapshot.parents.traces/mcp.runtime.resolve_for_step added",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "telemetry.surfaces.traces/fs.read_file.parents.traces/app_server.thread_start.create_thread",
-          "category": "telemetry",
-          "op": "added",
-          "title": "Telemetry surfaces.traces/fs.read_file.parents.traces/app_server.thread_start.create_thread added",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/get_model_info.parents.traces/try_run_sampling_request",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surfaces.traces/get_model_info.parents.traces/try_run_sampling_request removed",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_if_dirty.parent",
-          "category": "telemetry",
-          "op": "added",
-          "title": "Telemetry surfaces.traces/mcp.runtime.refresh_if_dirty.parent added",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_if_dirty.parents",
-          "category": "telemetry",
-          "op": "removed",
-          "title": "Telemetry surfaces.traces/mcp.runtime.refresh_if_dirty.parents removed",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_wait.parents.traces/mcp.runtime.resolve_for_step",
-          "category": "telemetry",
-          "op": "added",
-          "title": "Telemetry surfaces.traces/mcp.runtime.refresh_wait.parents.traces/mcp.runtime.resolve_for_step added",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "cli.help.queue -h",
-          "category": "cli",
-          "op": "changed",
-          "title": "Full help text of `queue -h` changed (+105 −0 chars)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.features.daemon_updates",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.daemon_updates",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.features.hosted_search_policy",
-          "category": "config",
-          "op": "removed",
-          "title": "Setting no longer read: features.hosted_search_policy",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "config.options.hooks.Interrupt[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.Interrupt[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.PermissionRequest[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.PermissionRequest[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.PostCompact[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.PostCompact[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.PostModelRequest[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.PostModelRequest[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.PostToolUse[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.PostToolUse[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.PreCompact[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.PreCompact[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.PreModelRequest[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.PreModelRequest[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.PreToolUse[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.PreToolUse[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.SessionEnd[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.SessionEnd[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.SessionStart[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.SessionStart[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.Stop[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.Stop[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.SubagentStart[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.SubagentStart[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.SubagentStop[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.SubagentStop[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.hooks.UserPromptSubmit[].hooks[].onFailure",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: hooks.UserPromptSubmit[].hooks[].onFailure",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.tools.client_search_provider",
-          "category": "config",
-          "op": "removed",
-          "title": "Setting no longer read: tools.client_search_provider",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "filesystem.darwin/arm64.sockets.connections.tcp <proxy>",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "No longer connects to <proxy> (tcp) (darwin/arm64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.exec./proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
-          "category": "filesystem",
-          "op": "changed",
-          "title": "Command changed: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (+446 −442 chars) (linux/amd64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
-          "category": "filesystem",
-          "op": "changed",
-          "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+446 −442 chars) (linux/amd64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
-          "category": "filesystem",
-          "op": "changed",
-          "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+446 −442 chars) (linux/amd64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
-          "category": "filesystem",
-          "op": "changed",
-          "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+446 −442 chars) (linux/amd64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "support.capabilities.global.managed@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: organization-managed hooks, no trust step now passes on linux/amd64",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.global.placement@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.global.placement@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now passes on linux/amd64",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.relay.daemon@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: The shared background server through the relay now fails on darwin/arm64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.status",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma support: degraded → unsupported",
-          "impact": "notable",
-          "documented": false
-        }
-      ]
-    },
-    {
-      "version": "0.172.0",
-      "previous": "0.171.0",
-      "changes": [
-        {
           "id": "telemetry.surfaces.logs/codex.api_request",
           "category": "telemetry",
           "op": "added",
@@ -2947,6 +2747,14 @@
           "category": "telemetry",
           "op": "added",
           "title": "New telemetry surface: logs/codex.conversation_starts (20 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/codex.guardian_probe_comparison",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/codex.guardian_probe_comparison (9 fields)",
           "impact": "informational",
           "documented": false
         },
@@ -3180,7 +2988,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.shell_snapshot (7 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.metrics/codex.shell_snapshot.command",
@@ -3212,7 +3020,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.skills.catalog.entries (7 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.metrics/codex.sqlite.init.count",
@@ -3636,7 +3444,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/capability_roots.resolve (9 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/capability_roots.snapshot_for_step",
@@ -3772,7 +3580,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/environments.resolve (12 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/environments.snapshot",
@@ -3796,7 +3604,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/exec_command (17 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/exec_command/events/codex.tool_result_ready",
@@ -3940,7 +3748,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/initialize (17 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/instructions.load",
@@ -3996,7 +3804,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/mcp.binding.capture (10 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/mcp.binding.catalog_capture",
@@ -4108,7 +3916,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/op.dispatch.shutdown (11 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/op.dispatch.turn_input",
@@ -4420,7 +4228,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/shell_snapshot (10 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/skills.executor.refresh_executor_catalog",
@@ -4444,7 +4252,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/step_context.capture (9 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/stream_request",
@@ -4564,7 +4372,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/unified_exec.exec_command (15 fields)",
           "impact": "informational",
-          "documented": true
+          "documented": false
         },
         {
           "id": "telemetry.surfaces.traces/unified_exec.open_session",
@@ -4582,6 +4390,252 @@
           "impact": "informational",
           "documented": false
         },
+        {
+          "id": "cli.help.queue -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `queue -h` changed (+105 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.daemon_updates",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.daemon_updates",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.hosted_search_policy",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: features.hosted_search_policy",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.hooks.Interrupt[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.Interrupt[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.PermissionRequest[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.PermissionRequest[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.PostCompact[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.PostCompact[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.PostModelRequest[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.PostModelRequest[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.PostToolUse[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.PostToolUse[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.PreCompact[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.PreCompact[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.PreModelRequest[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.PreModelRequest[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.PreToolUse[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.PreToolUse[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.SessionEnd[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.SessionEnd[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.SessionStart[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.SessionStart[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.Stop[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.Stop[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.SubagentStart[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.SubagentStart[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.SubagentStop[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.SubagentStop[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.hooks.UserPromptSubmit[].hooks[].onFailure",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: hooks.UserPromptSubmit[].hooks[].onFailure",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.tools.client_search_provider",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: tools.client_search_provider",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (+446 −442 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+446 −442 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+446 −442 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+446 −442 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.global.managed@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: organization-managed hooks, no trust step now passes on linux/amd64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now passes on linux/amd64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.daemon@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: The shared background server through the relay now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.status",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma support: degraded → unsupported",
+          "impact": "notable",
+          "documented": false
+        }
+      ]
+    },
+    {
+      "version": "0.172.0",
+      "previous": "0.171.0",
+      "changes": [
         {
           "id": "config.options.features.connector_tool_result_passthrough",
           "category": "config",
