@@ -347,3 +347,28 @@ func TestNotifierRejectsAResponseForAnotherSession(t *testing.T) {
 		t.Errorf("cursor = %s; want it left alone", c)
 	}
 }
+
+func TestNotifierQueuedFetchesStopWhenTheMachineOptsOut(t *testing.T) {
+	rig := newNotifyRig(t)
+	for i := range notificationsFetches + 1 {
+		rig.session(fmt.Sprintf("sess-%d", i), notifyAcct)
+	}
+	var inFlight atomic.Int32
+	all := make(chan struct{})
+	rig.answer = func(notifications.Request) (notifications.Response, error) {
+		if inFlight.Add(1) == notificationsFetches {
+			if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, false, notifications.InAgent); err != nil {
+				rig.t.Error(err)
+			}
+			close(all)
+		}
+		select {
+		case <-all:
+		case <-time.After(5 * time.Second):
+		}
+		return notifications.Response{}, nil
+	}
+	if n := rig.pass(time.Second); n != notificationsFetches {
+		t.Errorf("fetched %d times; want %d, then none after terma off", n, notificationsFetches)
+	}
+}
