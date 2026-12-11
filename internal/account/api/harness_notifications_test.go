@@ -30,16 +30,16 @@ func TestPendingHarnessNotificationsPostsTheSessionAndDecodes(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"notifications":[{"id":"run-1","type":"session_score","created_at":"2026-12-08T11:00:00Z","harness":"agent","session_id":"sess-1",
 			"session_score":{"run_id":"run-1","score":72,"rubric_version":"r","scored_at":"2026-12-08T11:00:00Z","went_well":"w","do_next":"n","results":[],"previous_score":60.5}}],
-			"next_since":{"session_score":"2026-12-08T11:00:00Z"}}`))
+			"next_since":{"session_score":"2026-12-08T11:00:00Z","session_score_run_id":"run-1","future_field":[1,2]}}`))
 	}))
 	defer srv.Close()
 	client := newTestClient(t, srv.URL, liveCredential(), "project-123")
-	resp, err := client.PendingHarnessNotifications(context.Background(), notifications.Request{Harness: "agent", SessionID: "sess-1", Since: &notifications.Cursor{SessionScore: &since}})
+	resp, err := client.PendingHarnessNotifications(context.Background(), notifications.Request{Harness: "agent", SessionID: "sess-1", Since: notifications.Cursor(`{"session_score":"` + since.Format(time.RFC3339) + `"}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(resp.Notifications) != 1 || resp.Notifications[0].SessionScore.Score != 72 || *resp.Notifications[0].SessionScore.PreviousScore != 60.5 ||
-		resp.NextSince.SessionScore == nil || resp.NextSince.PromptInsights != nil {
+		string(resp.NextSince) != `{"session_score":"2026-12-08T11:00:00Z","session_score_run_id":"run-1","future_field":[1,2]}` {
 		t.Errorf("response = %+v", resp)
 	}
 }

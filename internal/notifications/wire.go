@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -14,16 +15,12 @@ const (
 	ActionUnspecified   = "unspecified"
 )
 
-type Cursor struct {
-	SessionScore    *time.Time `json:"session_score,omitempty"`
-	SessionInsights *time.Time `json:"session_insights,omitempty"`
-	PromptInsights  *time.Time `json:"prompt_insights,omitempty"`
-}
+type Cursor = json.RawMessage
 
 type Request struct {
-	Harness   string  `json:"harness"`
-	SessionID string  `json:"session_id"`
-	Since     *Cursor `json:"since,omitempty"`
+	Harness   string `json:"harness"`
+	SessionID string `json:"session_id"`
+	Since     Cursor `json:"since,omitempty"`
 }
 
 type Response struct {
