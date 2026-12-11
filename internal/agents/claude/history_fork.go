@@ -82,7 +82,11 @@ func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, age
 	if agentID != "" {
 		return nil
 	}
-	h := claudeHeldPrompt{sid: sid, uuid: rec.UUID, promptID: p.promptID, text: row.displayText, ts: ts, cwd: rec.Cwd, branch: rec.GitBranch, skills: row.skills}
+	text := row.displayText
+	if p.scanOnly {
+		text = ""
+	}
+	h := claudeHeldPrompt{sid: sid, uuid: rec.UUID, promptID: p.promptID, text: text, ts: ts, cwd: rec.Cwd, branch: rec.GitBranch, skills: row.skills}
 	if p.native {
 		return p.appendHeldPrompt(h)
 	}
@@ -145,6 +149,9 @@ func (p *claudeHistoryParser) appendHeldPrompt(h claudeHeldPrompt) error {
 	}
 	if err := p.emitSkillNames(h.cwd, h.branch, h.sid, "", h.promptID, h.skills, h.ts, false); err != nil {
 		return err
+	}
+	if p.scanOnly {
+		return p.appendToSegment(h.cwd, h.branch, nil)
 	}
 	return p.appendToSegment(h.cwd, h.branch, p.makeUserPromptRecord(h.sid, h.uuid, h.promptID, h.text, h.ts))
 }

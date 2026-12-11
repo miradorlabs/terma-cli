@@ -2,6 +2,7 @@ package procinfo
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"encoding/hex"
 	"net/netip"
@@ -31,42 +32,112 @@ func parentOf(pid int) (int, bool) {
 
 const Supported = true
 
-func ownsConn(pid int, c conn) bool {
-	inodes := map[string]bool{}
-	for _, table := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
+func connMatcher(c conn) func(int) bool {
+	inodes := connInodes(c)
+	if len(inodes) == 0 {
+		return nil
+	}
+	return func(pid int) bool {
+		dir := filepath.Join("/proc", strconv.Itoa(pid), "fd")
+		fds, err := os.ReadDir(dir)
+		if err != nil {
+			return false
+		}
+		for _, fd := range fds {
+			if link, err := os.Readlink(filepath.Join(dir, fd.Name())); err == nil && inodes[link] {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+func connInodes(c conn) map[string]bool {
+	return connInodesFrom(c, "/proc/net/tcp", "/proc/net/tcp6")
+}
+
+func connInodesFrom(c conn, tcp4Path, tcp6Path string) map[string]bool {
+	c = conn{client: unmapped(c.client), server: unmapped(c.server)}
+	var v4Pair, v6Pair []byte
+	if c.client.Addr().Is4() && c.server.Addr().Is4() {
+		v4Pair = formatProcPair(c.client, c.server, false)
+		v6Pair = formatProcPair(c.client, c.server, true)
+	} else if c.client.Addr().Is6() && c.server.Addr().Is6() {
+		v6Pair = formatProcPair(c.client, c.server, true)
+	}
+	var inodes map[string]bool
+	scan := func(table string, target []byte) {
+		if len(target) == 0 {
+			return
+		}
 		f, err := os.Open(table)
 		if err != nil {
-			continue
+			return
 		}
+		defer func() { _ = f.Close() }()
 		sc := bufio.NewScanner(f)
 		sc.Scan()
 		for sc.Scan() {
-			fields := strings.Fields(sc.Text())
-			if len(fields) <= 9 {
+			line := sc.Bytes()
+			if !bytes.Contains(line, target) {
 				continue
 			}
-			local, lok := procAddr(fields[1])
-			remote, rok := procAddr(fields[2])
+			fields := bytes.Fields(line)
+			if len(fields) <= 9 || bytes.Equal(fields[9], []byte("0")) {
+				continue
+			}
+			local, lok := procAddr(string(fields[1]))
+			remote, rok := procAddr(string(fields[2]))
 			if lok && rok && c.is(local, remote) {
-				inodes["socket:["+fields[9]+"]"] = true
+				if inodes == nil {
+					inodes = map[string]bool{}
+				}
+				inodes["socket:["+string(fields[9])+"]"] = true
 			}
 		}
-		_ = f.Close()
 	}
-	if len(inodes) == 0 {
-		return false
+	scan(tcp4Path, v4Pair)
+	scan(tcp6Path, v6Pair)
+	return inodes
+}
+
+func formatProcPair(local, remote netip.AddrPort, ipv6 bool) []byte {
+	a := formatProcAddr(local, ipv6)
+	b := formatProcAddr(remote, ipv6)
+	out := make([]byte, 0, len(a)+1+len(b))
+	out = append(out, a...)
+	out = append(out, ' ')
+	out = append(out, b...)
+	return out
+}
+
+func formatProcAddr(ap netip.AddrPort, ipv6 bool) []byte {
+	var raw []byte
+	if ipv6 {
+		a16 := ap.Addr().As16()
+		raw = a16[:]
+	} else {
+		a4 := ap.Addr().As4()
+		raw = a4[:]
 	}
-	dir := filepath.Join("/proc", strconv.Itoa(pid), "fd")
-	fds, err := os.ReadDir(dir)
-	if err != nil {
-		return false
+	var swapped [16]byte
+	for i := 0; i < len(raw); i += 4 {
+		binary.BigEndian.PutUint32(swapped[i:], binary.NativeEndian.Uint32(raw[i:]))
 	}
-	for _, fd := range fds {
-		if link, err := os.Readlink(filepath.Join(dir, fd.Name())); err == nil && inodes[link] {
-			return true
-		}
+	const hexDigits = "0123456789ABCDEF"
+	out := make([]byte, len(raw)*2+5)
+	for i, b := range swapped[:len(raw)] {
+		out[i*2] = hexDigits[b>>4]
+		out[i*2+1] = hexDigits[b&0x0f]
 	}
-	return false
+	p := ap.Port()
+	base := len(raw) * 2
+	out[base] = ':'
+	out[base+1] = hexDigits[(p>>12)&0x0f]
+	out[base+2] = hexDigits[(p>>8)&0x0f]
+	out[base+3] = hexDigits[(p>>4)&0x0f]
+	out[base+4] = hexDigits[p&0x0f]
+	return out
 }
 
 func allPIDs() []int {

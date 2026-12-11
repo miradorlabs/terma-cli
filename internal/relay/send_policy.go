@@ -10,6 +10,7 @@ import (
 type sendTally struct {
 	withheld     int
 	unclassified map[string]int
+	corrupt      bool
 }
 
 func (r *Relay) count(sig Signal, tl sendTally) {
@@ -40,21 +41,22 @@ func (r *Relay) filterQueued(sig Signal, body []byte, pol Policy, project *proje
 		msg = &metricspb.MetricsData{}
 	}
 	if proto.Unmarshal(body, msg) != nil {
-		return nil, sendTally{}
+		return nil, sendTally{corrupt: true}
 	}
 	p := &part{signal: sig, msg: msg}
 	if pol.RequireClaim && hasCatchAll(p) {
 		return nil, sendTally{}
 	}
 	tl := sendTally{unclassified: map[string]int{}}
+	mutated := false
 	if !pol.IncludePrompts || !pol.IncludeToolContent {
-		tl.withheld = r.rules.withhold(p, pol.IncludePrompts, pol.IncludeToolContent, tl.unclassified)
+		tl.withheld, mutated = r.rules.withholdTracked(p, pol.IncludePrompts, pol.IncludeToolContent, tl.unclassified)
 	}
 	if restamp {
 		p.account = project.account
-		nameUser(p, pol)
+		mutated = nameUserChanged(p, pol) || mutated
 	}
-	if !restamp && tl.withheld == 0 && len(tl.unclassified) == 0 {
+	if !mutated && tl.withheld == 0 && len(tl.unclassified) == 0 {
 		return body, tl
 	}
 	out, err := proto.Marshal(msg)
@@ -62,4 +64,17 @@ func (r *Relay) filterQueued(sig Signal, body []byte, pol Policy, project *proje
 		return nil, sendTally{}
 	}
 	return out, tl
+}
+
+func validOTLPBody(sig Signal, body []byte) bool {
+	var msg proto.Message
+	switch sig {
+	case Logs:
+		msg = &logspb.LogsData{}
+	case Traces:
+		msg = &tracepb.TracesData{}
+	default:
+		msg = &metricspb.MetricsData{}
+	}
+	return proto.Unmarshal(body, msg) == nil
 }

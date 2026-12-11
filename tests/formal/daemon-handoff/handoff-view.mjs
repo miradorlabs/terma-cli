@@ -15,6 +15,7 @@ const relayStatus = (v) => {
     else if (pc === "service_wait") waiting.push(`service ${pid}`);
     else if (pc === "init") spawning.push(`relay ${pid} spawning`);
     else if (pc === "after_update") afterUp.push(`relay ${pid} refreshing`);
+    else if (pc === "after_supersede") afterUp.push(`relay ${pid} superseding the relay that took over`);
   }
   const parts = [];
   if (active.length > 0) parts.push(active.join(" + "));
@@ -105,7 +106,8 @@ const labels = {
   ShutEngineDone: "engine exited, wait for workers",
   ShutWorkersDone: "workers done, remove daemon.json",
   RelayUnlockAndExit: "relay unlocks daemon.lock and exits",
-  RelayAfterUpdateSpawn: "afterRelay calls SpawnFrom",
+  RelayAfterUpdateSpawn: "afterRelay calls RespawnFrom",
+  RelayAfterSupersede: "afterRelay supersedes the relay that took over",
   HttpFreshEnterHandler: "fresh conn enters export handler",
   HttpAcceptNew: "new HTTP export arrives",
   HttpFinishExport: "HTTP export finishes",

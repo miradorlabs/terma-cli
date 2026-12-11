@@ -20,7 +20,7 @@ import (
 func TestEnsureRoutingRelaySparesTheRoutingRelayThatTookOver(t *testing.T) {
 	origWait, origFollow, origOurs := GateStopWait, follow, serviceRunsThis
 	GateStopWait = 0
-	serviceRunsThis = func(string) bool { return false }
+	serviceRunsThis = func(string, string) bool { return false }
 	var superseded atomic.Bool
 	follow = func(string, string) { superseded.Store(true) }
 	t.Cleanup(func() { GateStopWait, follow, serviceRunsThis = origWait, origFollow, origOurs })

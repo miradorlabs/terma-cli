@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -51,6 +52,39 @@ func TestEvidence(t *testing.T) {
 	for s, want := range map[string]bool{"12.345678901234567890": true, "0": true, "": false, "1.2.3": false, "-1": false, "1e3": false} {
 		if ValidCreditBalance(s) != want {
 			t.Errorf("ValidCreditBalance(%q) = %v", s, !want)
+		}
+	}
+}
+
+func TestEvidenceLabelParityAndBoundaries(t *testing.T) {
+	t.Parallel()
+	ref := regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,128}$`)
+	samples := []string{
+		"",
+		"a",
+		"Z",
+		"0",
+		".",
+		":",
+		"_",
+		"-",
+		"a_b.c:d-e",
+		strings.Repeat("x", 128),
+		strings.Repeat("x", 129),
+		"has space",
+		"a/b",
+		"a\nb",
+		"café",
+		"ラベル",
+		"a\u0080b",
+	}
+	for b := range 256 {
+		samples = append(samples, string([]byte{byte(b)}))
+		samples = append(samples, "a"+string([]byte{byte(b)})+"z")
+	}
+	for _, s := range samples {
+		if got, want := EvidenceLabel.MatchString(s), ref.MatchString(s); got != want {
+			t.Errorf("EvidenceLabel.MatchString(%q) = %v, want %v", s, got, want)
 		}
 	}
 }

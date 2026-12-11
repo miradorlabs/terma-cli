@@ -53,11 +53,31 @@ type claudeTranscriptLine struct {
 	DurationMs                *int64                 `json:"durationMs"`
 	ID                        string                 `json:"id"`
 	Params                    json.RawMessage        `json:"params"`
-	Message                   json.RawMessage        `json:"message"`
+	Message                   claudeMessageField     `json:"message"`
 	PermissionDecision        *struct {
 		Decision string `json:"decision"`
 		Source   string `json:"source"`
 	} `json:"permissionDecision"`
+}
+
+type claudeMessageField struct {
+	v *claudeMessageEnvelope
+}
+
+func (m *claudeMessageField) UnmarshalJSON(b []byte) error {
+	m.v = nil
+	if bytes.Equal(b, []byte("null")) {
+		m.v = &claudeMessageEnvelope{}
+		return nil
+	}
+	if len(b) == 0 || b[0] != '{' {
+		return nil
+	}
+	var env claudeMessageEnvelope
+	if json.Unmarshal(b, &env) == nil {
+		m.v = &env
+	}
+	return nil
 }
 
 type claudeMessageEnvelope struct {
@@ -81,20 +101,27 @@ type claudeUsage struct {
 	} `json:"cache_creation"`
 }
 
+type claudeContentSize int
+
+func (s *claudeContentSize) UnmarshalJSON(b []byte) error {
+	*s = claudeContentSize(len(bytes.TrimSpace(b)))
+	return nil
+}
+
 type claudeContentBlock struct {
-	Type      string          `json:"type"`
-	Text      string          `json:"text"`
-	Thinking  string          `json:"thinking"`
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Input     json.RawMessage `json:"input"`
-	ToolUseID string          `json:"tool_use_id"`
-	IsError   bool            `json:"is_error"`
-	Content   json.RawMessage `json:"content"`
+	Type      string            `json:"type"`
+	Text      string            `json:"text"`
+	Thinking  string            `json:"thinking"`
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
+	Input     json.RawMessage   `json:"input"`
+	ToolUseID string            `json:"tool_use_id"`
+	IsError   bool              `json:"is_error"`
+	Content   claudeContentSize `json:"content"`
 }
 
 func (p *claudeHistoryParser) recordAPIRequestMeta(rec *claudeTranscriptLine, defaultAgentID string) {
-	if rec.ID == "" {
+	if p.scanOnly || rec.ID == "" {
 		return
 	}
 	var params struct {
@@ -179,6 +206,9 @@ func (p *claudeHistoryParser) handleSystem(rec *claudeTranscriptLine, defaultAge
 	if err := p.flushPendingCall(); err != nil {
 		return err
 	}
+	if p.scanOnly {
+		return p.holdOrAppendSupplemental(rec.Cwd, rec.GitBranch, agentID, nil, true)
+	}
 	ts := parseClaudeTime(rec.Timestamp)
 	sid := cmp.Or(p.sessionID, rec.SessionID)
 	p.bytes.Compact(agentID, 0)
@@ -209,7 +239,9 @@ func (p *claudeHistoryParser) handleSystem(rec *claudeTranscriptLine, defaultAge
 
 func (p *claudeHistoryParser) handleMetaUser(rec *claudeTranscriptLine, sid, agentID string, rawContent json.RawMessage, ts time.Time) error {
 	meta := extractClaudeMetaContent(rawContent)
-	p.bytes.AddMessages(agentID, meta.rawBytes)
+	if !p.scanOnly {
+		p.bytes.AddMessages(agentID, meta.rawBytes)
+	}
 	p.setCaveat(agentID, rec.IsMeta && meta.isCaveat)
 	if meta.skillText == "" {
 		return nil
@@ -230,17 +262,20 @@ func (p *claudeHistoryParser) handleMetaUser(rec *claudeTranscriptLine, sid, age
 
 func (p *claudeHistoryParser) emitSkillNames(cwd, branch, sid, agentID, promptID string, skills []string, ts time.Time, hold bool) error {
 	for _, skill := range skills {
-		lr := contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
-			TimeNano:       claudeTimeNano(ts),
-			SessionID:      sid,
-			MainAgent:      claudeTool,
-			EvidenceSource: sourceClaudeTranscript,
-			SkillName:      skill,
-			SkillSource:    semconv.TermaSkillSourcePrompt,
-			TurnID:         promptID,
-			Identity:       p.agentIdentity(agentID),
-			Historical:     true,
-		})
+		var lr *logspb.LogRecord
+		if !p.scanOnly {
+			lr = contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
+				TimeNano:       claudeTimeNano(ts),
+				SessionID:      sid,
+				MainAgent:      claudeTool,
+				EvidenceSource: sourceClaudeTranscript,
+				SkillName:      skill,
+				SkillSource:    semconv.TermaSkillSourcePrompt,
+				TurnID:         promptID,
+				Identity:       p.agentIdentity(agentID),
+				Historical:     true,
+			})
+		}
 		var err error
 		if hold {
 			err = p.holdOrAppendSupplemental(cwd, branch, agentID, lr, false)
@@ -273,19 +308,22 @@ func (p *claudeHistoryParser) emitToolSkill(cwd, branch, sid, agentID, promptID,
 	if !ok {
 		return "", nil
 	}
-	lr := contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
-		TimeNano:       claudeTimeNano(ts),
-		SessionID:      sid,
-		MainAgent:      claudeTool,
-		EvidenceSource: sourceClaudeTranscript,
-		SkillName:      skill,
-		SkillSource:    semconv.TermaSkillSourceTool,
-		TurnID:         promptID,
-		ToolCallID:     toolUseID,
-		ToolName:       tool.Name,
-		Identity:       p.agentIdentity(agentID),
-		Historical:     true,
-	})
+	var lr *logspb.LogRecord
+	if !p.scanOnly {
+		lr = contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
+			TimeNano:       claudeTimeNano(ts),
+			SessionID:      sid,
+			MainAgent:      claudeTool,
+			EvidenceSource: sourceClaudeTranscript,
+			SkillName:      skill,
+			SkillSource:    semconv.TermaSkillSourceTool,
+			TurnID:         promptID,
+			ToolCallID:     toolUseID,
+			ToolName:       tool.Name,
+			Identity:       p.agentIdentity(agentID),
+			Historical:     true,
+		})
+	}
 	if err := p.appendSupplemental(cwd, branch, lr); err != nil {
 		return "", err
 	}
@@ -301,8 +339,11 @@ func (p *claudeHistoryParser) appendSupplemental(cwd, branch string, lr *logspb.
 	p.segStarted = true
 	p.segCwd = cmp.Or(cwd, p.segCwd)
 	p.segBranch = cmp.Or(p.segBranch, branch)
-	p.suppRecords = append(p.suppRecords, lr)
-	if len(p.suppRecords) >= claudeMaxSegRecords {
+	if !p.scanOnly {
+		p.suppRecords = append(p.suppRecords, lr)
+	}
+	p.suppCount++
+	if p.suppCount >= claudeMaxSegRecords {
 		return p.flushSegment()
 	}
 	return nil

@@ -6,7 +6,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"regexp"
 	"strings"
 	"time"
 )
@@ -21,7 +20,23 @@ type FundingEvidence struct {
 
 const EvidenceFileLimit = 2 << 20
 
-var EvidenceLabel = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,128}$`)
+type evidenceLabelMatcher struct{}
+
+func (evidenceLabelMatcher) MatchString(s string) bool {
+	if len(s) == 0 || len(s) > 128 {
+		return false
+	}
+	for i := range len(s) {
+		switch c := s[i]; {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '_', c == '.', c == ':', c == '-':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+var EvidenceLabel evidenceLabelMatcher
 
 func ReadEvidenceJSON(path string) (map[string]json.RawMessage, string) {
 	st, err := os.Lstat(path)

@@ -8,7 +8,8 @@ handoff-finding-ensure-wrong-pid	ensureSignalsAnyRelay	NoWrongPIDSignaled	fail:N
 handoff-finding-stale-follow-orphan	noFollowOnSupersede	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
 handoff-finding-stale-follow-orphan	staleFollowerBlocks	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
 handoff-liveness-service	noServiceRestartOnReplaced	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
-handoff-twin-update-gate-handoff	noAfterRelaySpawn	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
+handoff-finding-update-gate-orphan	noAfterRelaySpawn	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
+handoff-finding-update-gate-orphan	afterRelaySpawnFrom	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
 handoff-shutdown-update	noSrvCloseOnTimeout	NoDeadlock	fail:Deadlock	deadlock
 handoff-shutdown-update	noGraceCancel	NoDeadlock	fail:Deadlock	deadlock
 handoff-shutdown-update	updaterBlockingSend	NoDeadlock	fail:Deadlock	deadlock

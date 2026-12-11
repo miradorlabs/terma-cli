@@ -44,7 +44,6 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 
 	if seg.NativeLogs != nil {
 		native := proto.CloneOf(seg.NativeLogs)
-		ensureHistorical(native)
 		if filter != nil {
 			filter.FilterLogs(native, prompts, toolContent)
 		}
@@ -61,7 +60,6 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 
 	if seg.NativeTraces != nil {
 		native := proto.CloneOf(seg.NativeTraces)
-		ensureHistoricalTraces(native)
 		if filter != nil {
 			filter.FilterTraces(native, prompts, toolContent)
 		}
@@ -76,7 +74,6 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 	if seg.SupplementalLogs != nil {
 		supp := proto.CloneOf(seg.SupplementalLogs)
 		filterSupplementalLogs(supp, prompts, toolContent)
-		ensureHistorical(supp)
 		stampSupplemental(supp, stamp)
 		ensureHistorical(supp)
 		if n := countLogs(supp); n > 0 {
@@ -138,25 +135,31 @@ func stampSupplemental(msg *logspb.LogsData, opts relay.StampOptions) {
 }
 
 func setAttr(res *resourcepb.Resource, key, val string) {
-	v := &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: val}}
-	for _, kv := range res.Attributes {
-		if kv.GetKey() == key {
-			kv.Value = v
-			return
-		}
-	}
-	res.Attributes = append(res.Attributes, &commonpb.KeyValue{Key: key, Value: v})
+	res.Attributes = upsertAttr(res.Attributes, key, &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: val}})
 }
 
 func setHistoricalAttr(attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
-	boolTrue := &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}}
+	return upsertAttr(attrs, semconv.TermaSessionHistoricalKey, &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}})
+}
+
+func upsertAttr(attrs []*commonpb.KeyValue, key string, v *commonpb.AnyValue) []*commonpb.KeyValue {
+	kept := attrs[:0]
+	found := false
 	for _, kv := range attrs {
-		if kv.GetKey() == semconv.TermaSessionHistoricalKey {
-			kv.Value = boolTrue
-			return attrs
+		if kv.GetKey() == key {
+			if found {
+				continue
+			}
+			found = true
+			kv.Value = v
 		}
+		kept = append(kept, kv)
 	}
-	return append(attrs, &commonpb.KeyValue{Key: semconv.TermaSessionHistoricalKey, Value: boolTrue})
+	clear(attrs[len(kept):])
+	if found {
+		return kept
+	}
+	return append(kept, &commonpb.KeyValue{Key: key, Value: v})
 }
 
 func ensureHistorical(msg *logspb.LogsData) {

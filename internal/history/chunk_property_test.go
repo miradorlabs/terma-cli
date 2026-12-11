@@ -22,13 +22,32 @@ import (
 )
 
 func propHasHistoricalTrue(attrs []*commonpb.KeyValue) bool {
+	n := 0
 	for _, kv := range attrs {
-		if kv.GetKey() == semconv.TermaSessionHistoricalKey {
-			b, ok := kv.GetValue().GetValue().(*commonpb.AnyValue_BoolValue)
-			return ok && b.BoolValue
+		if kv.GetKey() != semconv.TermaSessionHistoricalKey {
+			continue
+		}
+		n++
+		if b, ok := kv.GetValue().GetValue().(*commonpb.AnyValue_BoolValue); !ok || !b.BoolValue {
+			return false
 		}
 	}
-	return false
+	return n == 1
+}
+
+func propHistoricalNoise(rng *rand.Rand, attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
+	values := []*commonpb.AnyValue{
+		{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}},
+		{Value: &commonpb.AnyValue_BoolValue{BoolValue: false}},
+		{Value: &commonpb.AnyValue_StringValue{StringValue: "nope"}},
+		{Value: &commonpb.AnyValue_IntValue{IntValue: 0}},
+		nil,
+	}
+	for range rng.IntN(4) {
+		kv := &commonpb.KeyValue{Key: semconv.TermaSessionHistoricalKey, Value: proto.CloneOf(values[rng.IntN(len(values))])}
+		attrs = slices.Insert(attrs, rng.IntN(len(attrs)+1), kv)
+	}
+	return attrs
 }
 
 func propSeqAttr(attrs []*commonpb.KeyValue) string {
@@ -47,9 +66,9 @@ func propMakeLogsBatch(rng *rand.Rand, startSeq int, maxPayload int) (*logspb.Lo
 	nRes := 1 + rng.IntN(3)
 	for r := range nRes {
 		rl := &logspb.ResourceLogs{
-			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
+			Resource: &resourcepb.Resource{Attributes: propHistoricalNoise(rng, []*commonpb.KeyValue{
 				{Key: "service.name", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: fmt.Sprintf("svc-%d", r)}}},
-			}},
+			})},
 			SchemaUrl: "https://schema.example/logs",
 		}
 		nScopes := 1 + rng.IntN(3)
@@ -67,10 +86,10 @@ func propMakeLogsBatch(rng *rand.Rand, startSeq int, maxPayload int) (*logspb.Lo
 				sl.LogRecords = append(sl.LogRecords, &logspb.LogRecord{
 					TimeUnixNano: uint64(time.Date(2026, 12, 1, 0, 0, seq, 0, time.UTC).UnixNano()),
 					Body:         &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: strings.Repeat("a", padLen)}},
-					Attributes: []*commonpb.KeyValue{
+					Attributes: propHistoricalNoise(rng, []*commonpb.KeyValue{
 						{Key: "seq.id", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: id}}},
 						{Key: "session.id", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "s-hist"}}},
-					},
+					}),
 				})
 			}
 			rl.ScopeLogs = append(rl.ScopeLogs, sl)
@@ -87,9 +106,9 @@ func propMakeTracesBatch(rng *rand.Rand, startSeq int, maxPayload int) (*tracepb
 	nRes := 1 + rng.IntN(3)
 	for r := range nRes {
 		rs := &tracepb.ResourceSpans{
-			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
+			Resource: &resourcepb.Resource{Attributes: propHistoricalNoise(rng, []*commonpb.KeyValue{
 				{Key: "service.name", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: fmt.Sprintf("tsvc-%d", r)}}},
-			}},
+			})},
 			SchemaUrl: "https://schema.example/traces",
 		}
 		nScopes := 1 + rng.IntN(3)
@@ -111,11 +130,11 @@ func propMakeTracesBatch(rng *rand.Rand, startSeq int, maxPayload int) (*tracepb
 					Name:              "span-" + id,
 					StartTimeUnixNano: t0,
 					EndTimeUnixNano:   t0 + 1000,
-					Attributes: []*commonpb.KeyValue{
+					Attributes: propHistoricalNoise(rng, []*commonpb.KeyValue{
 						{Key: "seq.id", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: id}}},
 						{Key: "session.id", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "s-hist"}}},
 						{Key: "payload", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: strings.Repeat("b", padLen)}}},
-					},
+					}),
 				})
 			}
 			rs.ScopeSpans = append(rs.ScopeSpans, ss)
@@ -291,6 +310,7 @@ func FuzzChunkWriterLogsAndTraces(f *testing.F) {
 	f.Add([]byte{10, 20, 30, 40}, uint16(512), uint8(2))
 	f.Add([]byte{0, 128, 64, 255, 1, 2, 3}, uint16(384), uint8(4))
 	f.Add([]byte{50, 50, 50, 50, 50, 50, 50, 50}, uint16(700), uint8(8))
+	f.Add([]byte{3, 7, 11, 15, 35, 99, 131, 255}, uint16(900), uint8(3))
 
 	f.Fuzz(func(t *testing.T, sizes []byte, rawMax uint16, groupMod uint8) {
 		if len(sizes) > 48 {
@@ -309,6 +329,19 @@ func FuzzChunkWriterLogsAndTraces(f *testing.F) {
 		var curSL *logspb.ScopeLogs
 		var curSS *tracepb.ScopeSpans
 
+		hist := func(sz byte, attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
+			values := []*commonpb.AnyValue{
+				{Value: &commonpb.AnyValue_BoolValue{BoolValue: sz&4 != 0}},
+				{Value: &commonpb.AnyValue_StringValue{StringValue: "nope"}},
+				{Value: &commonpb.AnyValue_BoolValue{BoolValue: false}},
+				nil,
+			}
+			for j := range int(sz & 3) {
+				kv := &commonpb.KeyValue{Key: semconv.TermaSessionHistoricalKey, Value: proto.CloneOf(values[(int(sz>>3)+j)%len(values)])}
+				attrs = slices.Insert(attrs, (int(sz>>5)+j)%(len(attrs)+1), kv)
+			}
+			return attrs
+		}
 		for i, sz := range sizes {
 			pad := int(sz)
 			id := fmt.Sprintf("F%03d", i)
@@ -317,31 +350,31 @@ func FuzzChunkWriterLogsAndTraces(f *testing.F) {
 				if curSL == nil || len(curSL.LogRecords) >= groupSize {
 					curSL = &logspb.ScopeLogs{}
 					logs.ResourceLogs = append(logs.ResourceLogs, &logspb.ResourceLogs{
-						Resource:  &resourcepb.Resource{},
+						Resource:  &resourcepb.Resource{Attributes: hist(sz>>1, nil)},
 						ScopeLogs: []*logspb.ScopeLogs{curSL},
 					})
 				}
 				curSL.LogRecords = append(curSL.LogRecords, &logspb.LogRecord{
 					Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: strings.Repeat("l", pad)}},
-					Attributes: []*commonpb.KeyValue{
+					Attributes: hist(sz, []*commonpb.KeyValue{
 						{Key: "seq.id", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: id}}},
-					},
+					}),
 				})
 			} else {
 				wantTraces = append(wantTraces, id)
 				if curSS == nil || len(curSS.Spans) >= groupSize {
 					curSS = &tracepb.ScopeSpans{}
 					traces.ResourceSpans = append(traces.ResourceSpans, &tracepb.ResourceSpans{
-						Resource:   &resourcepb.Resource{},
+						Resource:   &resourcepb.Resource{Attributes: hist(sz>>1, nil)},
 						ScopeSpans: []*tracepb.ScopeSpans{curSS},
 					})
 				}
 				curSS.Spans = append(curSS.Spans, &tracepb.Span{
 					Name: "s-" + id,
-					Attributes: []*commonpb.KeyValue{
+					Attributes: hist(sz, []*commonpb.KeyValue{
 						{Key: "seq.id", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: id}}},
 						{Key: "data", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: strings.Repeat("t", pad)}}},
-					},
+					}),
 				})
 			}
 		}

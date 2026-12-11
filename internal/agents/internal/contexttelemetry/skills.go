@@ -95,8 +95,20 @@ func ExtractBaseDirSkill(text string) string {
 	return name
 }
 
+func MayCarryToolSkill(toolName string) bool {
+	lower := strings.ToLower(strings.TrimSpace(toolName))
+	switch lower {
+	case "skill", "read_skill", "load_skill", "use_skill", "invoke_skill", "get_skill":
+		return true
+	}
+	return IsFileReadTool(lower)
+}
+
 func ExtractToolSkill(toolName string, input any) (string, bool) {
 	lower := strings.ToLower(strings.TrimSpace(toolName))
+	if !MayCarryToolSkill(lower) {
+		return "", false
+	}
 	m := toStringMap(input)
 	switch lower {
 	case "skill", "read_skill", "load_skill", "use_skill", "invoke_skill", "get_skill":

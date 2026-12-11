@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -30,22 +31,30 @@ func userHookCommand(q string) func(event string) string {
 	}
 }
 
-var plainCommandPath = regexp.MustCompile(`^[A-Za-z]:(\\[A-Za-z0-9._-]+)+$`)
+var plainCommandPath = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^[A-Za-z]:(\\[A-Za-z0-9._-]+)+$`)
+})
 
 const hookEnvParts = `((?:[A-Z_][A-Z0-9_]*='(?:[^']|'\\'')*' )*)`
 
-var userHookParts = regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+') \] && ` + hookEnvParts + `('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
+var userHookParts = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+') \] && ` + hookEnvParts + `('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
+})
 
-var bareHookParts = regexp.MustCompile(`^command -v ('(?:[^']|'\\'')+') >/dev/null 2>&1 && ` + hookEnvParts + `('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
+var bareHookParts = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^command -v ('(?:[^']|'\\'')+') >/dev/null 2>&1 && ` + hookEnvParts + `('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
+})
 
-var shellWrapShape = regexp.MustCompile(`^sh -c ('(?:[^']|'\\'')+')$`)
+var shellWrapShape = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^sh -c ('(?:[^']|'\\'')+')$`)
+})
 
 func ShellWrap(command string) string {
 	return "sh -c " + shellQuote(command)
 }
 
 func unwrapShellHook(command string) (string, bool) {
-	m := shellWrapShape.FindStringSubmatch(command)
+	m := shellWrapShape().FindStringSubmatch(command)
 	if m == nil {
 		return command, false
 	}
@@ -63,9 +72,9 @@ func parseUserHookCommand(command string) (bin, event string, bare, ok bool) {
 
 func parseUserHook(command string) (bin string, env map[string]string, event string, bare, ok bool) {
 	command, _ = unwrapShellHook(command)
-	m := userHookParts.FindStringSubmatch(command)
+	m := userHookParts().FindStringSubmatch(command)
 	if m == nil {
-		m, bare = bareHookParts.FindStringSubmatch(command), true
+		m, bare = bareHookParts().FindStringSubmatch(command), true
 	}
 	if m == nil || m[1] != m[3] {
 		return "", nil, "", false, false
@@ -87,7 +96,7 @@ func SystemCmd() string {
 
 func WindowsHookCommand(cmdPath, command string) (string, bool) {
 	terma, env, event, bare, ok := parseUserHook(command)
-	if !ok || bare || len(env) > 0 || !shellSafe(terma) || !plainCommandPath.MatchString(cmdPath) {
+	if !ok || bare || len(env) > 0 || !shellSafe(terma) || !plainCommandPath().MatchString(cmdPath) {
 		return "", false
 	}
 	q := `"` + terma + `"`

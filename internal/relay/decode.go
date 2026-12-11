@@ -35,12 +35,18 @@ func readBody(req *http.Request) ([]byte, error) {
 func (r *Relay) decode(s Signal, body []byte, isJSON bool, cutoff time.Time, idx *laneIndex) (map[string]*part, int, error) {
 	unmarshal := proto.Unmarshal
 	if isJSON {
-		fixed, err := hexIDsToBase64(body)
-		if err != nil {
-			return nil, 0, err
+		body = hexIDsToBase64(body)
+		opts := protojson.UnmarshalOptions{DiscardUnknown: true}
+		unmarshal = func(b []byte, m proto.Message) error {
+			if err := opts.Unmarshal(b, m); err == nil {
+				return nil
+			}
+			clean, err := sanitizeJSONForProto(b)
+			if err != nil {
+				return err
+			}
+			return opts.Unmarshal(clean, m)
 		}
-		body = fixed
-		unmarshal = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal
 	}
 	learn := func(traceID, session string, claimed bool) { r.learnTraceIn(idx, traceID, session, claimed) }
 	known := func(traceID string) (string, bool) { return r.traceOfIn(idx, traceID) }

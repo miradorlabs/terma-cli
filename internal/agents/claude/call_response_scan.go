@@ -300,7 +300,7 @@ func (s *claudeLiveScanner) handleUser(rec *claudeAssistantRecord) {
 			if blk.Type != "tool_result" {
 				continue
 			}
-			n := int64(len(bytes.TrimSpace(blk.Content)))
+			n := int64(blk.Content)
 			tu := s.state.ToolUses[blk.ToolUseID]
 			delete(s.state.ToolUses, blk.ToolUseID)
 			if contexttelemetry.IsFileReadTool(tu.Name) {

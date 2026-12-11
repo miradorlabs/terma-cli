@@ -4,10 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +20,84 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
+
+type otlpAttr struct {
+	Key   string    `json:"key"`
+	Value otlpValue `json:"value"`
+}
+
+type otlpValue struct {
+	String *string     `json:"stringValue,omitempty"`
+	Int    *string     `json:"intValue,omitempty"`
+	Double *float64    `json:"doubleValue,omitempty"`
+	Bool   *bool       `json:"boolValue,omitempty"`
+	Array  *otlpValues `json:"arrayValue,omitempty"`
+	KVList *otlpKVList `json:"kvlistValue,omitempty"`
+}
+
+type otlpValues struct {
+	Values []otlpValue `json:"values"`
+}
+
+type otlpKVList struct {
+	Values []otlpAttr `json:"values"`
+}
+
+func attrOf(key string, v any) otlpAttr {
+	return otlpAttr{Key: key, Value: valueOf(v)}
+}
+
+func attrsOf(attrs map[string]any) []otlpAttr {
+	out := make([]otlpAttr, 0, len(attrs))
+	for _, k := range slices.Sorted(maps.Keys(attrs)) {
+		out = append(out, attrOf(k, attrs[k]))
+	}
+	return out
+}
+
+func valueOf(v any) otlpValue {
+	var a otlpValue
+	switch x := v.(type) {
+	case nil:
+	case string:
+		a.String = &x
+	case bool:
+		a.Bool = &x
+	case int:
+		s := strconv.Itoa(x)
+		a.Int = &s
+	case int64:
+		s := strconv.FormatInt(x, 10)
+		a.Int = &s
+	case float64:
+		if x == float64(int64(x)) {
+			s := strconv.FormatInt(int64(x), 10)
+			a.Int = &s
+		} else {
+			a.Double = &x
+		}
+	case []any:
+		a.Array = arrayOf(x)
+	case []string:
+		a.Array = arrayOf(x)
+	case []map[string]any:
+		a.Array = arrayOf(x)
+	case map[string]any:
+		a.KVList = &otlpKVList{Values: attrsOf(x)}
+	default:
+		s := fmt.Sprint(v)
+		a.String = &s
+	}
+	return a
+}
+
+func arrayOf[T any](items []T) *otlpValues {
+	values := make([]otlpValue, 0, len(items))
+	for _, item := range items {
+		values = append(values, valueOf(item))
+	}
+	return &otlpValues{Values: values}
+}
 
 func TestOTLPSenderEncodesTheRecord(t *testing.T) {
 	t.Parallel()
