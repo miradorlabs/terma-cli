@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -163,6 +164,11 @@ func (n *Notifier) fetch(ctx context.Context, j notifyJob) {
 	resp, err := n.Deps.PendingNotifications(ctx, j.cp.cfg, owner.Account, j.project, req)
 	if err != nil {
 		n.refused(err, j)
+		return
+	}
+	if slices.ContainsFunc(resp.Notifications, func(x notifications.Notification) bool {
+		return x.Harness != "" && x.Harness != s.Harness || x.SessionID != "" && x.SessionID != s.ID
+	}) {
 		return
 	}
 	if notifications.Deliver(n.StateDir, s, owner, resp.Notifications) != nil {

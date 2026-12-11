@@ -328,3 +328,22 @@ func TestNotifierQueuedFetchesRespectARefusalFromAnEarlierOne(t *testing.T) {
 		t.Errorf("fetched %d times; want %d, then none after the host throttled", n, notificationsFetches)
 	}
 }
+
+func TestNotifierRejectsAResponseForAnotherSession(t *testing.T) {
+	rig := newNotifyRig(t)
+	s := rig.session("sess-1", notifyAcct)
+	rig.answer = func(notifications.Request) (notifications.Response, error) {
+		return notifications.Response{
+			Notifications: []notifications.Notification{{ID: "run-1", Type: notifications.TypeSessionScore, Harness: "agent", SessionID: "sess-other",
+				CreatedAt: rig.now, SessionScore: &notifications.Score{Score: 70}}},
+			NextSince: notifications.Cursor(`{"session_score":"x"}`),
+		}, nil
+	}
+	rig.pass(time.Second)
+	if in, _ := notifications.ReadInbox(rig.stateDir, s); len(in.Notifications) != 0 {
+		t.Errorf("inbox = %+v; want another session's notification rejected", in.Notifications)
+	}
+	if c := notifications.ReadCursor(rig.stateDir, s, notifications.Owner{Account: notifyAcct, Project: "project-a"}); c != nil {
+		t.Errorf("cursor = %s; want it left alone", c)
+	}
+}
