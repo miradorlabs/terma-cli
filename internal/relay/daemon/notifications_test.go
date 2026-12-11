@@ -245,3 +245,43 @@ func TestNotifierFetchesNothingWithoutOptIn(t *testing.T) {
 		t.Errorf("fetched %d after opting in", n)
 	}
 }
+
+func TestNotifierPollsEvery30To60SecondsWithJitter(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rig := newNotifyRig(t)
+		rig.session("sess-1", notifyAcct)
+		var mu sync.Mutex
+		var passes []time.Time
+		load := rig.n.Deps.LoadConfig
+		rig.n.Deps.LoadConfig = func() (*config.Config, error) {
+			mu.Lock()
+			passes = append(passes, time.Now())
+			mu.Unlock()
+			return load()
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		start := time.Now()
+		go rig.n.Run(ctx)
+		time.Sleep(time.Hour)
+		cancel()
+		synctest.Wait()
+		mu.Lock()
+		defer mu.Unlock()
+		if len(passes) < 60 || len(passes) > 120 {
+			t.Fatalf("%d passes in an hour, want 60 to 120", len(passes))
+		}
+		waits := map[time.Duration]bool{}
+		prev := start
+		for _, at := range passes {
+			w := at.Sub(prev)
+			if w < 30*time.Second || w >= time.Minute {
+				t.Errorf("waited %v between passes, want [30s, 60s)", w)
+			}
+			waits[w] = true
+			prev = at
+		}
+		if len(waits) < 10 {
+			t.Errorf("only %d distinct waits in %d passes: not jittered", len(waits), len(passes))
+		}
+	})
+}

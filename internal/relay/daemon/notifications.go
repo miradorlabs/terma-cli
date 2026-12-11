@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"math/rand/v2"
 	"strconv"
 	"sync"
 	"time"
@@ -15,6 +16,8 @@ import (
 
 const (
 	NotificationsEvery       = time.Minute
+	notificationsMinWait     = 30 * time.Second
+	notificationsMaxWait     = time.Minute
 	notificationsWindow      = 2 * time.Hour
 	notificationsFetches     = 4
 	notificationsTimeout     = 10 * time.Second
@@ -25,7 +28,6 @@ type Notifier struct {
 	Deps     Deps
 	StateDir string
 	Router   relay.Router
-	Every    time.Duration
 	Now      func() time.Time
 
 	mu        sync.Mutex
@@ -47,20 +49,21 @@ func (n *Notifier) Run(ctx context.Context) {
 	if n.Deps.PendingNotifications == nil || n.Router == nil {
 		return
 	}
-	every := n.Every
-	if every <= 0 {
-		every = NotificationsEvery
-	}
-	tick := time.NewTicker(every)
-	defer tick.Stop()
+	wait := time.NewTimer(notificationsWait())
+	defer wait.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
+		case <-wait.C:
 			n.Pass(ctx)
+			wait.Reset(notificationsWait())
 		}
 	}
+}
+
+func notificationsWait() time.Duration {
+	return notificationsMinWait + rand.N(notificationsMaxWait-notificationsMinWait)
 }
 
 func (n *Notifier) now() time.Time {
