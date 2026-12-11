@@ -75,6 +75,7 @@ func Render(ns []Notification, shown []string, now time.Time) Delivery {
 				add(&score, n.ID, capLine("[SCORE]"+tag+" "+scoreLine(*n.SessionScore)))
 			}
 		case TypeSessionInsights:
+			nAsks = 0
 			for i, c := range n.SessionInsights.Cards {
 				text, ask := insightLine(c, tag)
 				switch {
