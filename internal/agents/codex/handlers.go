@@ -28,6 +28,7 @@ const (
 	sourceCodexRollout      = "codex_rollout"
 	sourceCodexHook         = "codex_hook"
 	sourceCodexSessionIndex = "codex_session_index"
+	sourceCodexStateDB      = "codex_state_db"
 )
 
 const codexCaptureTimeout = time.Second
@@ -198,7 +199,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	}
 	captureCodexFunding(ctx, env, r, in)
 	captureCodexDesktopActivity(ctx, env, r, in)
-	captureCodexTitle(ctx, env, r, in, captureCodexReplies(ctx, env, r, in))
+	captureCodexTitleThrottled(ctx, env, r, in, captureCodexReplies(ctx, env, r, in))
 	candidates, commits := codexEditedPaths(in, env.Cwd)
 	if len(candidates) == 0 {
 		return nil

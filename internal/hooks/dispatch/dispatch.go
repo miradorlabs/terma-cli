@@ -23,6 +23,11 @@ var gitHookEvents = map[string]agents.Event{
 	"pre-push":           {Handler: hookrun.PrePush},
 }
 
+func IsGitHookEvent(event string) bool {
+	_, ok := gitHookEvents[event]
+	return ok
+}
+
 type Request struct {
 	Event           string
 	Args            []string

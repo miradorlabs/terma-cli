@@ -8,11 +8,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
-var userHookShape = regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") \] && ` + hookEnvParts + `('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user [a-z0-9-]+ \|\| true$`)
+var userHookShape = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") \] && ` + hookEnvParts + `('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user [a-z0-9-]+ \|\| true$`)
+})
 
 func CallsTerma(entry json.RawMessage) bool {
 	var v any
@@ -91,7 +94,7 @@ func MarshalOrdered(m map[string]json.RawMessage) ([]byte, error) {
 func ownedHookCommand(command string) bool {
 	command = strings.TrimSpace(command)
 	command, _ = unwrapShellHook(command)
-	return userHookShape.MatchString(command) || bareHookParts.MatchString(command)
+	return userHookShape().MatchString(command) || bareHookParts().MatchString(command)
 }
 
 func SameHookEntry(existing, want json.RawMessage) bool {

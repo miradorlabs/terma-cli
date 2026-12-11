@@ -3,7 +3,8 @@ package codex
 type turnFields struct {
 	Cwd            string `json:"cwd"`
 	ThreadSettings struct {
-		Cwd string `json:"cwd"`
+		Cwd   string `json:"cwd"`
+		Model string `json:"model"`
 	} `json:"thread_settings"`
 }
 

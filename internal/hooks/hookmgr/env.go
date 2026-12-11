@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/tailscale/hujson"
 )
@@ -21,7 +22,9 @@ const (
 
 var hookEnvKeys = []string{envConfigDir, envStateDir, envDataHome, envTermaEnv}
 
-var hookEnvAssignment = regexp.MustCompile(`([A-Z_][A-Z0-9_]*)='((?:[^']|'\\'')*)' `)
+var hookEnvAssignment = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`([A-Z_][A-Z0-9_]*)='((?:[^']|'\\'')*)' `)
+})
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
@@ -58,7 +61,7 @@ func parseHookEnv(prefix string) (map[string]string, bool) {
 	env := map[string]string{}
 	rest := prefix
 	for rest != "" {
-		m := hookEnvAssignment.FindStringSubmatchIndex(rest)
+		m := hookEnvAssignment().FindStringSubmatchIndex(rest)
 		if m == nil || m[0] != 0 {
 			return nil, false
 		}

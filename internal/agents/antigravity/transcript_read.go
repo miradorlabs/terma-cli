@@ -13,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/sqliteread"
 )
 
 type antigravityPendingPre struct {
@@ -40,6 +41,10 @@ type antigravityCallState struct {
 	OutcomesOffset      int64                          `json:"outcomes_offset,omitempty"`
 	OutcomesTail        string                         `json:"outcomes_tail,omitempty"`
 	StepOutcomes        map[int64]bool                 `json:"step_outcomes,omitempty"`
+	GenMetaNextIdx      int64                          `json:"gen_meta_next_idx,omitempty"`
+	GenMetaFileKey      *sqliteread.FileKey            `json:"gen_meta_file_key,omitempty"`
+	StepModels          map[int64]string               `json:"step_models,omitempty"`
+	Model               string                         `json:"model,omitempty"`
 }
 
 const antigravityLineLimit = 8 << 20
