@@ -384,7 +384,7 @@ export default async function (omp: any) {
   omp.on("input", async (event: any, ctx: any) => {
     try {
       const text = typeof event?.text === "string" ? event.text : ""
-      if (text.length > 64 || !/^\s*terma\s+\S/i.test(text)) return undefined
+      if (text.length > 64 || !/^\s*["'`]?\s*term(?:a|inal)\s+\S/i.test(text)) return undefined
       const msg = await hookOutput("omp-command", { text }, PROMPT_TIMEOUT_MS)
       if (!msg) return undefined
       ctx?.ui?.notify?.(msg, "info")
