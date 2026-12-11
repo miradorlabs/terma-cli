@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T16:51:27.773581955Z",
+  "generated_at": "2026-12-11T17:21:59.603952633Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1209.22210",
+      "released_at": "2026-12-11T16:59:42Z",
+      "captured_at": "2026-12-11T17:21:59.603952633Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1209.21633",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-11T17:21:59.603952633Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -6270,38 +6296,6 @@
         "exec tool description changed (+470 −237 chars)",
         "New setting: features.api_key_model_discovery",
         "New setting: features.network_proxy.credentials"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.275",
-      "released_at": "2026-09-17T20:20:31.805Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.274",
-      "changes": 16,
-      "categories": {
-        "behavior": 2,
-        "config": 13,
-        "hooks": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 12,
-        "notable": 4
-      },
-      "undocumented": 14,
-      "highlights": [
-        "Behaviour: compaction_command tools changed: 24 → 25",
-        "Behaviour: subagents tools advisor added",
-        "Setting policyHelper.refreshIntervalMs lost value 60000"
       ],
       "signing": "valid"
     }
