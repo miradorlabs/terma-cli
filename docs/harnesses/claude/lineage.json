@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.345",
-    "builds": 122
+    "newest": "2.1.346",
+    "builds": 123
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -18096,6 +18096,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.NODE_ENVendWaitersbusySinceidleWaitersvalveTimeredgeAtforeground": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.346",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.NODE_ENVexecutablePath": {
       "kind": "env_var",
       "ranges": [
@@ -18145,8 +18156,8 @@
       "ranges": [
         {
           "since": "2.1.340",
-          "until": null,
-          "removed": null
+          "until": "2.1.345",
+          "removed": "2.1.346"
         }
       ],
       "since_bounded": true

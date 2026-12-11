@@ -7,27 +7,58 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.345",
+    "latest": "2.1.346",
     "support": "degraded",
-    "versions_tracked": 122,
+    "versions_tracked": 123,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.341",
-      "to": "2.1.345",
-      "at": "2026-12-10T19:27:49.348276337Z",
-      "released_at": "2026-12-10T19:01:30.239Z",
-      "changes": 50,
+      "from": "2.1.345",
+      "to": "2.1.346",
+      "at": "2026-12-11T19:10:28.641004216Z",
+      "released_at": "2026-12-11T18:45:41.515Z",
+      "changes": 15,
       "categories": {
         "config": 2,
-        "filesystem": 5,
-        "hooks": 24,
-        "prompt": 2,
-        "telemetry": 15,
-        "tools": 2
+        "filesystem": 1,
+        "telemetry": 11,
+        "tools": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.346",
+      "released_at": "2026-12-11T18:45:41.515Z",
+      "captured_at": "2026-12-11T19:10:28.641004216Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.345",
+      "changes": 15,
+      "categories": {
+        "config": 2,
+        "filesystem": 1,
+        "telemetry": 11,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 14,
+        "notable": 1
+      },
+      "undocumented": null,
+      "highlights": [
+        "Bash tool description changed (+422 −396 chars)",
+        "New telemetry field: gen_ai.request.max_tokens on traces/claude_code.llm_request",
+        "New telemetry field: gen_ai.request.stream on traces/claude_code.llm_request"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T19:10:28.641004216Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.345",
       "released_at": "2026-12-10T19:01:30.239Z",

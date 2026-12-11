@@ -1,7 +1,42 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T18:02:43.695515669Z",
+  "generated_at": "2026-12-11T19:10:28.641004216Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.346",
+      "released_at": "2026-12-11T18:45:41.515Z",
+      "captured_at": "2026-12-11T19:10:28.641004216Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.345",
+      "changes": 15,
+      "categories": {
+        "config": 2,
+        "filesystem": 1,
+        "telemetry": 11,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 14,
+        "notable": 1
+      },
+      "undocumented": null,
+      "highlights": [
+        "Bash tool description changed (+422 −396 chars)",
+        "New telemetry field: gen_ai.request.max_tokens on traces/claude_code.llm_request",
+        "New telemetry field: gen_ai.request.stream on traces/claude_code.llm_request"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T19:10:28.641004216Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -6267,35 +6302,6 @@
         "Interactive system prompt removed",
         "Tool removed: TaskOutput",
         "Side request POST /v1/messages claude-opus-5 removed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.276",
-      "released_at": "2026-09-18T01:39:31.986Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.275",
-      "changes": 2,
-      "categories": {
-        "behavior": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 2
-      },
-      "undocumented": 1,
-      "highlights": [
-        "Behaviour: compaction_command tools changed: 25 → 24",
-        "Behaviour: subagents tools advisor removed"
       ],
       "signing": "valid"
     }
