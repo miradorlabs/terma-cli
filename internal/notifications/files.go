@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -143,7 +144,9 @@ func Deliver(stateDir string, s Session, o Owner, ns []Notification) error {
 	if !ok || in.Owner != o {
 		ok, in = false, Inbox{Owner: o}
 	}
-	merged := Merge(in.Notifications, ns)
+	var shown shownFile
+	read(s.path(stateDir, kindShown), &shown)
+	merged := Merge(in.Notifications, ns, func(id string) bool { return !slices.Contains(shown.IDs, id) })
 	if ok && len(merged) == len(in.Notifications) && sameIDs(merged, in.Notifications) {
 		return nil
 	}

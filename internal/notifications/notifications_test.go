@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +38,7 @@ func tips(id string, cs ...PromptInsight) Notification {
 
 func TestMergeKeepsTheNewestRunOfEachTypeOnce(t *testing.T) {
 	got := Merge([]Notification{score("old", 50, nil, time.Hour), cards("c1", time.Hour)},
-		[]Notification{score("new", 70, nil, time.Minute), score("new", 70, nil, time.Minute), {ID: "bad", Type: TypeSessionScore}, {ID: "", Type: TypePromptInsights}})
+		[]Notification{score("new", 70, nil, time.Minute), score("new", 70, nil, time.Minute), {ID: "bad", Type: TypeSessionScore}, {ID: "", Type: TypePromptInsights}}, nil)
 	if len(got) != 2 || got[0].ID != "c1" || got[1].ID != "new" {
 		t.Fatalf("merged = %+v", got)
 	}
@@ -191,5 +192,30 @@ func TestInvalidSessionsWriteNothing(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(Dir(dir)); len(entries) != 1 || entries[0].Name() != enabledFile {
 		t.Errorf("wrote notification state for an invalid session: %v", entries)
+	}
+}
+
+func TestAnInsightsRunKeepsItsUnshownCardsWhenATrimmedRunFollows(t *testing.T) {
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
+	Take(dir, s, acct, at)
+	deliver := func(n Notification) {
+		t.Helper()
+		if err := Deliver(dir, s, acct, []Notification{n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deliver(cards("run-a", time.Hour, Insight{Title: "First card", Recommendation: "r"}))
+	deliver(cards("run-b", 30*time.Minute, Insight{Title: "Second card", Recommendation: "r"}))
+	d, ok := Take(dir, s, acct, at)
+	if !ok || !strings.Contains(d.Context, "First card") || !strings.Contains(d.Context, "Second card") {
+		t.Fatalf("a trimmed later run hid the earlier run's unshown card: %+v, %v", d, ok)
+	}
+	deliver(cards("run-c", 10*time.Minute, Insight{Title: "Third card", Recommendation: "r"}))
+	in, _ := ReadInbox(dir, s)
+	if got := ids(in.Notifications); !slices.Equal(got, []string{"run-c"}) {
+		t.Errorf("inbox = %v; want the shown runs gone", got)
+	}
+	if d, ok := Take(dir, s, acct, at); !ok || strings.Contains(d.Context, "First card") || !strings.Contains(d.Context, "Third card") {
+		t.Errorf("next take = %+v, %v; want only the new card", d, ok)
 	}
 }

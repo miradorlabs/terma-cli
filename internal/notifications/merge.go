@@ -9,19 +9,23 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-func Merge(have, add []Notification) []Notification {
+func Merge(have, add []Notification, open func(id string) bool) []Notification {
 	latest := map[string]Notification{}
+	all := map[string]Notification{}
 	for _, n := range slices.Concat(have, add) {
 		if n.ID == "" || !n.carries() {
 			continue
 		}
+		all[n.ID] = n
 		if prev, ok := latest[n.Type]; !ok || n.CreatedAt.After(prev.CreatedAt) {
 			latest[n.Type] = n
 		}
 	}
 	out := make([]Notification, 0, len(latest))
-	for _, n := range latest {
-		out = append(out, n)
+	for _, n := range all {
+		if latest[n.Type].ID == n.ID || n.Type == TypeSessionInsights && open != nil && open(n.ID) {
+			out = append(out, n)
+		}
 	}
 	slices.SortFunc(out, func(a, b Notification) int {
 		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
