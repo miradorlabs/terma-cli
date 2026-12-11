@@ -37,6 +37,9 @@ func readThreadTitle(ctx context.Context, threadID string) (title threadTitle, f
 	if strings.TrimSpace(threadID) == "" {
 		return threadTitle{}, false, nil
 	}
+	if err := ctx.Err(); err != nil {
+		return threadTitle{}, false, err
+	}
 	home, err := codexHome()
 	if err != nil {
 		return threadTitle{}, false, err
@@ -49,17 +52,24 @@ func readThreadTitle(ctx context.Context, threadID string) (title threadTitle, f
 	if named.Name != "" {
 		return named, true, nil
 	}
-	if t3Title, t3Found, t3Err := t3state.ReadTitle(ctx, t3state.DefaultDBPath(), threadID); t3Err == nil && t3Found {
+	t3Title, t3Found, t3Err := t3state.ReadTitle(ctx, t3state.DefaultDBPath(), threadID)
+	if t3Err == nil && t3Found {
 		return threadTitle{Name: t3Title.Text, Source: t3state.EvidenceSource, UpdatedAt: t3Title.UpdatedAt}, true, nil
 	}
 	if fallback.Name != "" {
 		return fallback, true, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return threadTitle{}, false, err
 	}
 	if idxErr != nil {
 		return threadTitle{}, false, idxErr
 	}
 	if dbErr != nil {
 		return threadTitle{}, false, dbErr
+	}
+	if t3Err != nil {
+		return threadTitle{}, false, t3Err
 	}
 	return threadTitle{}, false, nil
 }
@@ -143,12 +153,7 @@ func readStateDBTitle(ctx context.Context, home, threadID string) (named, fallba
 	}
 	var firstErr error
 	for _, dbPath := range paths {
-		var curNamed, curFallback threadTitle
-		readErr := sqliteread.ReadRetry(ctx, dbPath, codexStateDBRetry, codexStateDBWait, func(tx *sql.Tx) error {
-			var qerr error
-			curNamed, curFallback, qerr = queryCodexStateDBTitle(ctx, tx, threadID)
-			return qerr
-		})
+		curNamed, curFallback, rowFound, readErr := readSingleStateDBTitle(ctx, dbPath, threadID)
 		if readErr != nil {
 			if ctx.Err() != nil {
 				return threadTitle{}, threadTitle{}, ctx.Err()
@@ -161,36 +166,46 @@ func readStateDBTitle(ctx context.Context, home, threadID string) (named, fallba
 		if curNamed.Name != "" {
 			return curNamed, curFallback, nil
 		}
-		if fallback.Name == "" && curFallback.Name != "" {
-			fallback = curFallback
+		if rowFound {
+			return threadTitle{}, curFallback, nil
 		}
-	}
-	if fallback.Name != "" {
-		return threadTitle{}, fallback, nil
 	}
 	return threadTitle{}, threadTitle{}, firstErr
 }
 
-func queryCodexStateDBTitle(ctx context.Context, tx *sql.Tx, threadID string) (named, fallback threadTitle, err error) {
+func readSingleStateDBTitle(ctx context.Context, dbPath, threadID string) (named, fallback threadTitle, rowFound bool, err error) {
+	err = sqliteread.ReadRetry(ctx, dbPath, codexStateDBRetry, codexStateDBWait, func(tx *sql.Tx) error {
+		var qerr error
+		named, fallback, rowFound, qerr = queryCodexStateDBTitle(ctx, tx, threadID)
+		return qerr
+	})
+	if err != nil {
+		return threadTitle{}, threadTitle{}, false, err
+	}
+	return named, fallback, rowFound, nil
+}
+
+func codexThreadsColumns(ctx context.Context, tx *sql.Tx) (map[string]bool, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT name FROM pragma_table_info('threads')`)
 	if err != nil {
-		return threadTitle{}, threadTitle{}, err
+		return nil, err
 	}
 	cols := map[string]bool{}
 	for rows.Next() {
 		var col string
 		if err := rows.Scan(&col); err != nil {
 			_ = rows.Close()
-			return threadTitle{}, threadTitle{}, err
+			return nil, err
 		}
 		cols[col] = true
 	}
 	if err := sqliteread.CloseRows(rows); err != nil {
-		return threadTitle{}, threadTitle{}, err
+		return nil, err
 	}
-	if !cols["id"] || (!cols["name"] && !cols["title"]) {
-		return threadTitle{}, threadTitle{}, nil
-	}
+	return cols, nil
+}
+
+func codexThreadsSelectExprs(cols map[string]bool) (nameExpr, titleExpr, updatedSExpr, updatedMSExpr string) {
 	selText := func(col string) string {
 		if !cols[col] {
 			return "NULL"
@@ -203,19 +218,10 @@ func queryCodexStateDBTitle(ctx context.Context, tx *sql.Tx, threadID string) (n
 		}
 		return col
 	}
-	query := fmt.Sprintf("SELECT %s, %s, %s, %s FROM threads WHERE id = ? LIMIT 1",
-		selText("name"), selText("title"), selInt("updated_at"), selInt("updated_at_ms"))
-	var (
-		rawName, rawTitle   sql.NullString
-		updatedS, updatedMS sql.NullInt64
-	)
-	err = tx.QueryRowContext(ctx, query, threadID).Scan(&rawName, &rawTitle, &updatedS, &updatedMS)
-	if errors.Is(err, sql.ErrNoRows) {
-		return threadTitle{}, threadTitle{}, nil
-	}
-	if err != nil {
-		return threadTitle{}, threadTitle{}, err
-	}
+	return selText("name"), selText("title"), selInt("updated_at"), selInt("updated_at_ms")
+}
+
+func buildCodexStateDBTitles(rawName, rawTitle sql.NullString, updatedS, updatedMS sql.NullInt64) (named, fallback threadTitle) {
 	var at time.Time
 	switch {
 	case updatedMS.Valid && updatedMS.Int64 > 0:
@@ -229,7 +235,33 @@ func queryCodexStateDBTitle(ctx context.Context, tx *sql.Tx, threadID string) (n
 	if t := normalizeCodexTitle(rawTitle.String); t != "" {
 		fallback = threadTitle{Name: t, Source: sourceCodexStateDB, UpdatedAt: at}
 	}
-	return named, fallback, nil
+	return named, fallback
+}
+
+func queryCodexStateDBTitle(ctx context.Context, tx *sql.Tx, threadID string) (named, fallback threadTitle, rowFound bool, err error) {
+	cols, err := codexThreadsColumns(ctx, tx)
+	if err != nil {
+		return threadTitle{}, threadTitle{}, false, err
+	}
+	if !cols["id"] || (!cols["name"] && !cols["title"]) {
+		return threadTitle{}, threadTitle{}, false, nil
+	}
+	nameExpr, titleExpr, updatedSExpr, updatedMSExpr := codexThreadsSelectExprs(cols)
+	query := fmt.Sprintf("SELECT %s, %s, %s, %s FROM threads WHERE id = ? LIMIT 1",
+		nameExpr, titleExpr, updatedSExpr, updatedMSExpr)
+	var (
+		rawName, rawTitle   sql.NullString
+		updatedS, updatedMS sql.NullInt64
+	)
+	err = tx.QueryRowContext(ctx, query, threadID).Scan(&rawName, &rawTitle, &updatedS, &updatedMS)
+	if errors.Is(err, sql.ErrNoRows) {
+		return threadTitle{}, threadTitle{}, false, nil
+	}
+	if err != nil {
+		return threadTitle{}, threadTitle{}, false, err
+	}
+	named, fallback = buildCodexStateDBTitles(rawName, rawTitle, updatedS, updatedMS)
+	return named, fallback, true, nil
 }
 
 func normalizeCodexTitle(s string) string {

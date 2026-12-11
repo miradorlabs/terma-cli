@@ -63,13 +63,14 @@ func writeCodexT3StateDB(t *testing.T, t3Home, nativeID, title, updatedAt string
 	}
 	defer func() { _ = db.Close() }()
 	if _, err := db.Exec(`
-		CREATE TABLE orchestration_v2_projection_threads (
+		CREATE TABLE IF NOT EXISTS orchestration_v2_projection_threads (
 			thread_id TEXT PRIMARY KEY,
 			title TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
 			deleted_at TEXT
 		);
-		CREATE TABLE orchestration_v2_projection_provider_threads (
+		CREATE TABLE IF NOT EXISTS orchestration_v2_projection_provider_threads (
+			provider_thread_id TEXT PRIMARY KEY,
 			thread_id TEXT NOT NULL,
 			payload_json TEXT NOT NULL,
 			updated_at TEXT NOT NULL
@@ -83,10 +84,10 @@ func writeCodexT3StateDB(t *testing.T, t3Home, nativeID, title, updatedAt string
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO orchestration_v2_projection_threads (thread_id, title, updated_at, deleted_at) VALUES ('t1', ?, ?, NULL)`, title, updatedAt); err != nil {
+	if _, err := db.Exec(`INSERT OR REPLACE INTO orchestration_v2_projection_threads (thread_id, title, updated_at, deleted_at) VALUES ('t1', ?, ?, NULL)`, title, updatedAt); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO orchestration_v2_projection_provider_threads (thread_id, payload_json, updated_at) VALUES ('t1', ?, ?)`, string(payload), updatedAt); err != nil {
+	if _, err := db.Exec(`INSERT OR REPLACE INTO orchestration_v2_projection_provider_threads (provider_thread_id, thread_id, payload_json, updated_at) VALUES ('pt1', 't1', ?, ?)`, string(payload), updatedAt); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -348,5 +349,116 @@ func TestCodexHistoryEmitsTitleAndMatchesScanOnly(t *testing.T) {
 	}
 	if !slices.Equal(readCodexShapes(t, hf, true, false), readCodexShapes(t, hf, true, true)) {
 		t.Fatalf("ScanOnly mismatch for unplaced rollout")
+	}
+}
+
+func TestCodexStateDBEdgeCasesAndErrorPropagation(t *testing.T) {
+	codexDir := t.TempDir()
+	t3Dir := t.TempDir()
+	t.Setenv("CODEX_HOME", codexDir)
+	t.Setenv("T3CODE_HOME", t3Dir)
+
+	const sid = "019c0de0-0000-7000-8000-000000000777"
+	wantMS := time.Date(2026, 12, 10, 8, 30, 0, 123_000_000, time.UTC)
+	dbMS, err := sql.Open("sqlite", filepath.Join(codexDir, "state_1.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dbMS.Exec(`CREATE TABLE threads (id TEXT PRIMARY KEY, name TEXT, updated_at_ms INTEGER); INSERT INTO threads VALUES (?, 'MS Title', ?)`, sid, wantMS.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	_ = dbMS.Close()
+
+	got, found, err := readThreadTitle(context.Background(), sid)
+	if err != nil || !found || got.Name != "MS Title" || !got.UpdatedAt.Equal(wantMS) {
+		t.Fatalf("updated_at_ms = (%+v, %v, %v), want MS Title at %v", got, found, err, wantMS)
+	}
+
+	writeCodexStateDB(t, codexDir, "state_2.sqlite", []struct {
+		ID        string
+		Name      sql.NullString
+		Title     string
+		UpdatedAt int64
+	}{{
+		ID:        sid,
+		Title:     "Newer Fallback Title",
+		UpdatedAt: time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC).Unix(),
+	}})
+	got, found, err = readThreadTitle(context.Background(), sid)
+	if err != nil || !found || got.Name != "Newer Fallback Title" {
+		t.Fatalf("newer DB row with NULL name must stop scanning older DBs: got=(%+v, %v, %v)", got, found, err)
+	}
+
+	dbMinimal, err := sql.Open("sqlite", filepath.Join(codexDir, "state_3.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dbMinimal.Exec(`CREATE TABLE threads (id TEXT PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = dbMinimal.Close()
+	got, found, err = readThreadTitle(context.Background(), sid)
+	if err != nil || !found || got.Name != "Newer Fallback Title" {
+		t.Fatalf("missing name/title cols should degrade cleanly to older DB: got=(%+v, %v, %v)", got, found, err)
+	}
+
+	codexEmpty := t.TempDir()
+	t3Broken := t.TempDir()
+	t.Setenv("CODEX_HOME", codexEmpty)
+	t.Setenv("T3CODE_HOME", t3Broken)
+	if err := os.MkdirAll(filepath.Join(t3Broken, "userdata", "statev2.sqlite"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := readThreadTitle(context.Background(), sid); err == nil || found {
+		t.Fatalf("non-regular T3 DB should propagate t3Err, got (%v, %v)", found, err)
+	}
+}
+
+func TestCodexPostToolUseTitleThrottleAndCache(t *testing.T) {
+	env := fundingEnv(t)
+	routeCodex(t, &env)
+	codexDir := os.Getenv("CODEX_HOME")
+	t3Dir := os.Getenv("T3CODE_HOME")
+
+	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	env.Now = now
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := &codexHookInput{SessionID: replySession, Cwd: env.Cwd}
+
+	captureCodexTitleThrottled(context.Background(), env, r, in, true)
+	writeCodexT3StateDB(t, t3Dir, replySession, "Arrived During Cooldown", "2026-12-11T10:00:05Z")
+
+	env.Now = now.Add(5 * time.Second)
+	captureCodexTitleThrottled(context.Background(), env, r, in, true)
+	if titles := hookruntest.Named(hookruntest.Spooled(t, env.Spool), semconv.TermaSessionTitleEvent); len(titles) != 0 {
+		t.Fatalf("throttled PostToolUse within cooldown should skip lookup, got %+v", titles)
+	}
+
+	captureCodexTitle(context.Background(), env, r, in, true)
+	if titles := hookruntest.Named(hookruntest.Spooled(t, env.Spool), semconv.TermaSessionTitleEvent); len(titles) != 1 {
+		t.Fatalf("unthrottled Stop/SessionEnd must immediately capture title, got %+v", titles)
+	}
+
+	got, found, err := readThreadTitleCached(context.Background(), replySession)
+	if err != nil || !found || got.Name != "Arrived During Cooldown" {
+		t.Fatalf("readThreadTitleCached(t3) = (%+v, %v, %v)", got, found, err)
+	}
+	writeCodexStateDB(t, codexDir, "state_5.sqlite", []struct {
+		ID        string
+		Name      sql.NullString
+		Title     string
+		UpdatedAt int64
+	}{{
+		ID:        replySession,
+		Name:      sql.NullString{String: "Cached State Name", Valid: true},
+		Title:     "Raw",
+		UpdatedAt: now.Unix(),
+	}})
+	got, found, err = readThreadTitleCached(context.Background(), replySession)
+	if err != nil || !found || got.Name != "Cached State Name" {
+		t.Fatalf("readThreadTitleCached(state) = (%+v, %v, %v)", got, found, err)
 	}
 }

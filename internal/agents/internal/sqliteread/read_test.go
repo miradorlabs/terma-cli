@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDSNKeepsTheAuthorityEmpty(t *testing.T) {
@@ -59,6 +60,53 @@ func TestReadOpensAClosedDatabaseWithoutWritingBesideIt(t *testing.T) {
 	}
 	if err := Read(context.Background(), filepath.Join(dir, "absent.db"), func(*sql.Tx) error { return nil }); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("absent database: %v", err)
+	}
+}
+
+func TestReadRetryBehavior(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "retry.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE t (v TEXT); INSERT INTO t VALUES ('ok')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	attempts := 0
+	var got string
+	err = ReadRetry(context.Background(), path, 2, time.Millisecond, func(tx *sql.Tx) error {
+		attempts++
+		if attempts == 1 {
+			return ErrChanged
+		}
+		return tx.QueryRow(`SELECT v FROM t`).Scan(&got)
+	})
+	if err != nil || got != "ok" || attempts != 2 {
+		t.Fatalf("ReadRetry transient = (%q, attempts=%d, err=%v), want ('ok', 2, nil)", got, attempts, err)
+	}
+
+	sentinel := errors.New("boom")
+	attempts = 0
+	err = ReadRetry(context.Background(), path, 3, time.Millisecond, func(*sql.Tx) error {
+		attempts++
+		return sentinel
+	})
+	if !errors.Is(err, sentinel) || attempts != 1 {
+		t.Fatalf("ReadRetry non-retryable = (attempts=%d, err=%v), want (1, sentinel)", attempts, err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	attempts = 0
+	err = ReadRetry(ctx, path, 3, time.Second, func(*sql.Tx) error {
+		attempts++
+		cancel()
+		return ErrChanged
+	})
+	if !errors.Is(err, context.Canceled) || attempts != 1 {
+		t.Fatalf("ReadRetry canceled = (attempts=%d, err=%v), want (1, Canceled)", attempts, err)
 	}
 }
 

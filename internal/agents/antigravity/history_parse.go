@@ -20,7 +20,7 @@ type antigravityReplay struct {
 	identity contexttelemetry.AgentIdentity
 	out      func(spool.Event) error
 	refuses  func(name string, args json.RawMessage) bool
-	modelFor func(step int64) string
+	modelFor func(step int64) (exact, latest string)
 
 	last                int64
 	pending             []spool.Event
@@ -100,7 +100,8 @@ func (r *antigravityReplay) step(s antigravityStep) error {
 		r.header = &antigravityHeader{turn: r.turn, at: at, prompt: &prompt}
 	case s.Type == "PLANNER_RESPONSE":
 		if s.Model == "" && r.modelFor != nil {
-			s.Model = r.modelFor(*s.StepIndex)
+			exact, latest := r.modelFor(*s.StepIndex)
+			s.Model = cmp.Or(exact, r.model, latest)
 		}
 		if r.header == nil && r.turn == "" {
 			r.turn = "turn-0"

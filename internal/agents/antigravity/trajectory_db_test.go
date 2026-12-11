@@ -289,3 +289,229 @@ func TestAntigravityHistoryModelFromTrajectoryDBAndTitleFromT3(t *testing.T) {
 		t.Fatalf("missing events: start=%v call=%v reply=%v title=%v", sawStart, sawCall, sawReply, sawTitle)
 	}
 }
+
+func TestTrajectoryDBEdgeCasesAndIncrementalSync(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+
+	var unpacked []byte
+	var inner []byte
+	inner = protowire.AppendTag(inner, genMetaBaseModelField, protowire.BytesType)
+	inner = protowire.AppendString(inner, "unpacked-model")
+	unpacked = protowire.AppendTag(unpacked, genMetaStepIndicesField, protowire.VarintType)
+	unpacked = protowire.AppendVarint(unpacked, 7)
+	unpacked = protowire.AppendTag(unpacked, genMetaStepIndicesField, protowire.VarintType)
+	unpacked = protowire.AppendVarint(unpacked, 8)
+	unpacked = protowire.AppendTag(unpacked, genMetaModelInfoField, protowire.BytesType)
+	unpacked = protowire.AppendBytes(unpacked, inner)
+
+	corrupt := append(encodeGenMeta([]int64{9}, "partial-ok", ""), 0xff, 0xff)
+
+	dbPath := filepath.Join(dir, "edges.db")
+	writeTrajectoryDB(t, dbPath, [][]byte{
+		encodeGenMeta([]int64{1}, "model-stepped", ""),
+		encodeGenMeta(nil, "aux-stepless", ""),
+		unpacked,
+		corrupt,
+	})
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO gen_metadata (idx, data, size) VALUES (4, zeroblob(?), ?)`, antigravityGenMetaMaxBytes+1, antigravityGenMetaMaxBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	models, err := readAntigravityTrajectoryModels(context.Background(), dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := models.exactForStep(1); got != "model-stepped" {
+		t.Errorf("exactForStep(1) = %q, want model-stepped", got)
+	}
+	if got := models.exactForStep(7); got != "unpacked-model" {
+		t.Errorf("exactForStep(7) = %q, want unpacked-model", got)
+	}
+	if got := models.exactForStep(8); got != "unpacked-model" {
+		t.Errorf("exactForStep(8) = %q, want unpacked-model", got)
+	}
+	if got := models.exactForStep(9); got != "partial-ok" {
+		t.Errorf("exactForStep(9) = %q, want partial-ok", got)
+	}
+	if got := models.exactForStep(42); got != "" {
+		t.Errorf("exactForStep(42) = %q, want empty", got)
+	}
+	if got := models.latest; got != "partial-ok" {
+		t.Errorf("latest = %q, want partial-ok (stepless aux must not override stepped)", got)
+	}
+
+	latest, err := readAntigravityLatestModel(context.Background(), dbPath)
+	if err != nil || latest != "partial-ok" {
+		t.Fatalf("readAntigravityLatestModel = (%q, %v), want partial-ok", latest, err)
+	}
+
+	steplessDB := filepath.Join(dir, "stepless.db")
+	writeTrajectoryDB(t, steplessDB, [][]byte{encodeGenMeta(nil, "only-stepless", "")})
+	latest, err = readAntigravityLatestModel(context.Background(), steplessDB)
+	if err != nil || latest != "only-stepless" {
+		t.Fatalf("stepless latest = (%q, %v), want only-stepless", latest, err)
+	}
+
+	driftDB := filepath.Join(dir, "drift.db")
+	ddb, err := sql.Open("sqlite", driftDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ddb.Exec(`CREATE TABLE gen_metadata (id INTEGER PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = ddb.Close()
+	if got, err := readAntigravityTrajectoryModels(context.Background(), driftDB); err != nil || got.latest != "" {
+		t.Fatalf("schema drift = (%+v, %v), want empty nil", got, err)
+	}
+
+	incDB := filepath.Join(dir, "inc.db")
+	writeTrajectoryDB(t, incDB, [][]byte{
+		encodeGenMeta([]int64{1}, "model-a", ""),
+		encodeGenMeta(nil, "aux-ignore", ""),
+	})
+	var state antigravityCallState
+	if err := updateAntigravityTrajectoryModels(context.Background(), incDB, &state); err != nil {
+		t.Fatal(err)
+	}
+	if state.GenMetaNextIdx != 2 || state.Model != "model-a" || state.StepModels[1] != "model-a" {
+		t.Fatalf("after first sync: %+v", state)
+	}
+	db2, err := sql.Open("sqlite", incDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blobB := encodeGenMeta([]int64{3}, "model-b", "")
+	if _, err := db2.Exec(`INSERT INTO gen_metadata (idx, data, size) VALUES (2, ?, ?)`, blobB, len(blobB)); err != nil {
+		t.Fatal(err)
+	}
+	_ = db2.Close()
+	if err := updateAntigravityTrajectoryModels(context.Background(), incDB, &state); err != nil {
+		t.Fatal(err)
+	}
+	if state.GenMetaNextIdx != 3 || state.Model != "model-b" || state.StepModels[3] != "model-b" {
+		t.Fatalf("after incremental sync: %+v", state)
+	}
+}
+
+func TestAntigravityACPMidSessionModelSwitchUpdatesPendingPre(t *testing.T) {
+	root := hookruntest.InitRepo(t)
+	home := isolatedHome(t)
+	t3Root := filepath.Join(home, ".t3")
+	provider := filepath.Join(t3Root, "userdata", "providers", "antigravity", filepath.Base(t3Provider))
+	appData := filepath.Join(provider, t3AppDataDir)
+	const id = "955d6410-fdcf-4b3f-a4ae-e867d6b3b3b9"
+	dbPath := filepath.Join(appData, "conversations", id+".db")
+	transcript := filepath.Join(appData, "brain", id, ".system_generated", "logs", antigravityTranscriptName)
+	if err := os.MkdirAll(filepath.Dir(transcript), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeTrajectoryDB(t, dbPath, [][]byte{
+		encodeGenMeta([]int64{1}, "model-a", ""),
+	})
+
+	policy := hookruntest.Admitting(root)
+	policy.Mode = "global"
+	policy.IncludePrompts = true
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
+	stateDir := t.TempDir()
+	run := func(h func(context.Context, hookrun.Env) error, body map[string]any) {
+		t.Helper()
+		body["conversationId"] = id
+		body["workspacePaths"] = []string{root}
+		body["transcriptPath"] = dbPath
+		b, _ := json.Marshal(body)
+		var stdout bytes.Buffer
+		env := hookrun.Env{
+			StateDir: stateDir, Now: time.Now(), Cwd: filepath.Join(provider, "config"),
+			Policy: policy, Agents: []string{Agent{}.Name()},
+			Stdin: bytes.NewReader(b), Stdout: &stdout, Spool: sp, Version: "test",
+		}
+		if err := h(context.Background(), env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeLines := func(lines ...string) {
+		t.Helper()
+		if err := os.WriteFile(transcript, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	run(preInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 0})
+	t1Prompt := `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-11T10:00:00Z","content":"turn one"}`
+	t1Call := `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-11T10:00:01Z","input_tokens":50,"output_tokens":10,"content":"reply one"}`
+	writeLines(t1Prompt, t1Call)
+	run(postInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 0})
+
+	run(preInvocation, map[string]any{"invocationNum": 2, "initialNumSteps": 2})
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blobB := encodeGenMeta([]int64{3}, "model-b", "")
+	if _, err := db.Exec(`INSERT INTO gen_metadata (idx, data, size) VALUES (1, ?, ?)`, blobB, len(blobB)); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	t2Prompt := `{"step_index":2,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-11T10:01:00Z","content":"turn two"}`
+	t2Call := `{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-11T10:01:01Z","input_tokens":60,"output_tokens":12,"content":"reply two"}`
+	writeLines(t1Prompt, t1Call, t2Prompt, t2Call)
+	run(postInvocation, map[string]any{"invocationNum": 2, "initialNumSteps": 2})
+
+	spooled := hookruntest.Spooled(t, sp)
+	var preTurn2Model string
+	for _, ev := range hookruntest.Named(spooled, semconv.TermaSessionObservationEvent) {
+		if ev.Attrs[semconv.TermaHookEventKey] == "PreInvocation" && ev.Attrs[semconv.TermaTurnIDKey] == "turn-3" {
+			preTurn2Model, _ = ev.Attrs[semconv.GenAIRequestModelKey].(string)
+		}
+	}
+	if preTurn2Model != "model-b" {
+		t.Fatalf("turn-3 PreInvocation model = %q, want model-b", preTurn2Model)
+	}
+	calls := hookruntest.Named(spooled, semconv.TermaModelCallEvent)
+	if len(calls) != 2 || calls[0].Attrs[semconv.GenAIRequestModelKey] != "model-a" || calls[1].Attrs[semconv.GenAIRequestModelKey] != "model-b" {
+		t.Fatalf("model_call models = %+v, want [model-a, model-b]", calls)
+	}
+}
+
+func TestAntigravityHistoryModelPrefersPriorTurnOverFutureLatest(t *testing.T) {
+	g := newHistoryRig(t)
+	repo := hookruntest.InitRepo(t)
+	appData := g.t3AppData("antigravity", "abc")
+	const id = "955d6410-fdcf-4b3f-a4ae-e867d6b3b3b2"
+	writeTrajectoryDB(t, antigravityTrajectoryDBPath(appData, id), [][]byte{
+		encodeGenMeta([]int64{1}, "model-turn-1", ""),
+		encodeGenMeta([]int64{5}, "model-turn-2", ""),
+	})
+	g.summaryIn(appData, id, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(repo)}})
+	g.conversationIn(appData, id,
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-11T10:00:00Z","content":"t1"}`,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-11T10:00:01Z","input_tokens":10,"output_tokens":5,"content":"r1"}`,
+		`{"step_index":2,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-11T10:00:02Z","input_tokens":10,"output_tokens":5,"content":"r2"}`,
+		`{"step_index":4,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-11T10:01:00Z","content":"t2"}`,
+		`{"step_index":5,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-11T10:01:01Z","input_tokens":10,"output_tokens":5,"content":"r3"}`,
+	)
+
+	records, _ := g.read(id, agents.HistoryReadOptions{IncludeSupplemental: true, AdmitPath: agyAdmit(repo)})
+	var callModels []string
+	for _, r := range records {
+		if r.name != semconv.TermaModelCallEvent {
+			continue
+		}
+		for _, kv := range r.attrs {
+			if kv.GetKey() == semconv.GenAIRequestModelKey {
+				callModels = append(callModels, kv.GetValue().GetStringValue())
+			}
+		}
+	}
+	if len(callModels) != 3 || callModels[0] != "model-turn-1" || callModels[1] != "model-turn-1" || callModels[2] != "model-turn-2" {
+		t.Fatalf("callModels = %v, want [model-turn-1 model-turn-1 model-turn-2]", callModels)
+	}
+}

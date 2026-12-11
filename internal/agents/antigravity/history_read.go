@@ -13,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/t3state"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -53,22 +54,9 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	if placed {
 		title = func() (antigravityTitle, bool) { return antigravityHistoryTitle(ctx, appData, file.SessionID) }
 	}
-	var (
-		modelsLoaded bool
-		models       antigravityTrajectoryModels
-	)
-	modelFor := func(step int64) string {
-		if !modelsLoaded {
-			modelsLoaded = true
-			if m, err := readAntigravityTrajectoryModels(ctx, antigravityTrajectoryDBPath(appData, file.SessionID)); err == nil {
-				models = m
-			}
-		}
-		return models.forStep(step)
-	}
 	if !opts.IncludeSupplemental {
 		count := 0
-		r := &antigravityReplay{id: file.SessionID, out: func(spool.Event) error { count++; return nil }, refuses: refuses, modelFor: modelFor}
+		r := &antigravityReplay{id: file.SessionID, out: func(spool.Event) error { count++; return nil }, refuses: refuses}
 		if err := replayAntigravity(ctx, file.Path, r, title); err != nil || count == 0 {
 			return err
 		}
@@ -77,6 +65,19 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	}
 	if !placed {
 		return nil
+	}
+	var (
+		modelsLoaded bool
+		models       antigravityTrajectoryModels
+	)
+	modelFor := func(step int64) (string, string) {
+		if !modelsLoaded {
+			modelsLoaded = true
+			if m, err := readAntigravityTrajectoryModels(ctx, antigravityTrajectoryDBPath(appData, file.SessionID)); err == nil {
+				models = m
+			}
+		}
+		return models.exactForStep(step), models.latest
 	}
 	start, identity := antigravityParentLink(file.SessionID, summary, opts.ParentPresent)
 	r := &antigravityReplay{id: file.SessionID, start: start, identity: identity, refuses: refuses, modelFor: modelFor}
@@ -125,7 +126,7 @@ func antigravityParentLink(id string, child antigravitySummary, present func(str
 }
 
 func antigravityHistoryTitle(ctx context.Context, appData, id string) (antigravityTitle, bool) {
-	title, found, err := readAntigravityTitleFor(ctx, appData, id)
+	title, found, err := readAntigravityTitleForWith(ctx, appData, id, t3state.ReadTitleCached)
 	if err != nil || !found {
 		return antigravityTitle{}, false
 	}

@@ -113,6 +113,10 @@ type antigravityTitle struct {
 }
 
 func readAntigravityTitleFor(ctx context.Context, appData, id string) (antigravityTitle, bool, error) {
+	return readAntigravityTitleForWith(ctx, appData, id, t3state.ReadTitle)
+}
+
+func readAntigravityTitleForWith(ctx context.Context, appData, id string, readT3 func(context.Context, string, string) (t3state.Title, bool, error)) (antigravityTitle, bool, error) {
 	if appData == "" || id == "" {
 		return antigravityTitle{}, false, nil
 	}
@@ -124,7 +128,7 @@ func readAntigravityTitleFor(ctx context.Context, appData, id string) (antigravi
 	if dbPath == "" {
 		return antigravityTitle{}, false, nil
 	}
-	t3Title, ok, err := t3state.ReadTitle(ctx, dbPath, id)
+	t3Title, ok, err := readT3(ctx, dbPath, id)
 	if err != nil || !ok {
 		return antigravityTitle{}, false, err
 	}
@@ -137,13 +141,10 @@ func (c *antigravityConversation) spoolTitle(ctx context.Context) {
 	}
 	appData := antigravityAppData(c.in)
 	attrs := map[string]any{semconv.GenAIMainAgentNameKey: antigravityTool, semconv.TermaEvidenceSourceKey: sourceAntigravityAnnotations}
-	hookrun.SpoolTitle(c.at(c.e), c.r, antigravityTitleDir, c.in.id(), attrs, func() (string, bool, error) {
+	hookrun.SpoolTitleWithSource(c.at(c.e), c.r, antigravityTitleDir, c.in.id(), attrs, func() (string, string, bool, error) {
 		readCtx, cancel := context.WithTimeout(ctx, antigravityTitleTimeout)
 		defer cancel()
 		title, found, err := readAntigravityTitleFor(readCtx, appData, c.in.id())
-		if found && title.Source != "" {
-			attrs[semconv.TermaEvidenceSourceKey] = title.Source
-		}
-		return title.Text, found, err
+		return title.Text, title.Source, found, err
 	})
 }

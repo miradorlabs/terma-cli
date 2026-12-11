@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,6 +94,91 @@ func TestReadTitleMissingFileOrTables(t *testing.T) {
 	_ = db.Close()
 	if _, found, err := ReadTitle(context.Background(), otherDB, "id-1"); err != nil || found {
 		t.Fatalf("unrelated schema = (%v, %v), want (false, nil)", found, err)
+	}
+}
+
+func TestReadTitleSchemaDriftAndPayloadBounds(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	driftDB := filepath.Join(dir, "drift.sqlite")
+	db, err := sql.Open("sqlite", driftDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		CREATE TABLE orchestration_v2_projection_provider_threads (thread_id TEXT, updated_at TEXT);
+		CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT, title TEXT, updated_at TEXT);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	if _, found, err := ReadTitle(context.Background(), driftDB, "native-1"); err != nil || found {
+		t.Fatalf("schema drift ReadTitle = (%v, %v), want (false, nil)", found, err)
+	}
+	if _, found, err := ReadTitleCached(context.Background(), driftDB, "native-1"); err != nil || found {
+		t.Fatalf("schema drift ReadTitleCached = (%v, %v), want (false, nil)", found, err)
+	}
+
+	boundsDB := filepath.Join(dir, "bounds.sqlite")
+	bdb := createTestDB(t, boundsDB)
+	hugePayload := `{"nativeThreadRef":{"nativeId":"huge-id"},"pad":"` + strings.Repeat("a", t3PayloadMaxBytes+100) + `"}`
+	if _, err := bdb.Exec(`
+		INSERT INTO orchestration_v2_projection_threads (thread_id, title, updated_at, deleted_at) VALUES
+			('t-huge', 'Should Skip', '2026-12-11T16:00:00Z', NULL),
+			('t-ok', 'Bounded Title', '2026-12-11T16:00:00Z', NULL);
+		INSERT INTO orchestration_v2_projection_provider_threads (provider_thread_id, thread_id, updated_at, payload_json) VALUES
+			('pt-huge', 't-huge', '2026-12-11T16:00:00Z', ?),
+			('pt-ok', 't-ok', '2026-12-11T16:00:00Z', '{"nativeThreadRef":{"nativeId":"ok-id"}}');
+	`, hugePayload); err != nil {
+		t.Fatal(err)
+	}
+	_ = bdb.Close()
+
+	if _, found, err := ReadTitle(context.Background(), boundsDB, "huge-id"); err != nil || found {
+		t.Fatalf("oversized payload = (%v, %v), want (false, nil)", found, err)
+	}
+	got, found, err := ReadTitleCached(context.Background(), boundsDB, "ok-id")
+	if err != nil || !found || got.Text != "Bounded Title" {
+		t.Fatalf("ReadTitleCached(ok-id) = (%+v, %v, %v), want Bounded Title", got, found, err)
+	}
+}
+
+func TestReadTitleCachedInvalidatesOnUpdate(t *testing.T) {
+	t.Parallel()
+	dbPath := filepath.Join(t.TempDir(), "userdata", stateDBName)
+	db := createTestDB(t, dbPath)
+	if _, err := db.Exec(`
+		INSERT INTO orchestration_v2_projection_threads (thread_id, title, updated_at, deleted_at) VALUES
+			('t-1', 'Initial Title', '2026-12-11T15:00:00Z', NULL);
+		INSERT INTO orchestration_v2_projection_provider_threads (provider_thread_id, thread_id, updated_at, payload_json) VALUES
+			('pt-1', 't-1', '2026-12-11T15:00:00Z', '{"nativeThreadRef":{"nativeId":"cached-1"}}');
+	`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	got, found, err := ReadTitleCached(context.Background(), dbPath, "cached-1")
+	if err != nil || !found || got.Text != "Initial Title" {
+		t.Fatalf("first ReadTitleCached = (%+v, %v, %v)", got, found, err)
+	}
+	if _, found, err := ReadTitleCached(context.Background(), dbPath, "absent"); err != nil || found {
+		t.Fatalf("cached miss = (%v, %v)", found, err)
+	}
+
+	db2, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db2.Exec(`UPDATE orchestration_v2_projection_threads SET title = 'Renamed Cached Title Longer' WHERE thread_id = 't-1'`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db2.Close()
+	future := time.Now().Add(2 * time.Second)
+	_ = os.Chtimes(dbPath, future, future)
+
+	got, found, err = ReadTitleCached(context.Background(), dbPath, "cached-1")
+	if err != nil || !found || got.Text != "Renamed Cached Title Longer" {
+		t.Fatalf("invalidated ReadTitleCached = (%+v, %v, %v)", got, found, err)
 	}
 }
 

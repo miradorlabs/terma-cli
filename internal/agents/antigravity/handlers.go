@@ -143,7 +143,7 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 	if acp && conv.held && !conv.sawPrompt {
 		conv.state.PendingPre = &antigravityPendingPre{
 			TurnID:          turn,
-			ModelName:       model,
+			ModelName:       in.ModelName,
 			InvocationNum:   in.InvocationNum,
 			InitialNumSteps: in.InitialNumSteps,
 			ExecutionNum:    in.ExecutionNum,

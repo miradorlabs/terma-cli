@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
-	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
 )
@@ -26,32 +25,19 @@ func readAntigravitySummariesDB(ctx context.Context, path string, ids []string) 
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	var err error
-	for attempt := 0; attempt <= antigravitySummaryRetries; attempt++ {
-		if attempt > 0 {
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(antigravitySummaryBackoff):
-			}
-		}
-		var summaries map[string]antigravitySummary
-		err = sqliteread.Read(ctx, path, func(tx *sql.Tx) error {
-			summaries, err = loadAntigravitySummariesDB(ctx, tx, ids)
-			return err
-		})
-		switch {
-		case err == nil:
-			return summaries, nil
-		case errors.Is(err, fs.ErrNotExist):
-			return nil, nil
-		case ctx.Err() != nil:
-			return nil, ctx.Err()
-		case !errors.Is(err, sqliteread.ErrChanged):
-			return nil, err
-		}
+	var summaries map[string]antigravitySummary
+	err := sqliteread.ReadRetry(ctx, path, antigravitySummaryRetries, antigravitySummaryBackoff, func(tx *sql.Tx) error {
+		var qerr error
+		summaries, qerr = loadAntigravitySummariesDB(ctx, tx, ids)
+		return qerr
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
 	}
-	return nil, err
+	if err != nil {
+		return nil, err
+	}
+	return summaries, nil
 }
 
 func loadAntigravitySummariesDB(ctx context.Context, tx *sql.Tx, ids []string) (map[string]antigravitySummary, error) {

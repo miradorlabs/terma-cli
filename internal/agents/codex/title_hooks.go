@@ -15,14 +15,26 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-const codexTitleMaxText = 256
+const (
+	codexTitleMaxText          = 256
+	codexPostToolTitleInterval = 30 * time.Second
+)
 
 type codexTitleState struct {
 	Hash      string    `json:"hash,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
+	CheckedAt time.Time `json:"checked_at,omitempty"`
 }
 
 func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput, collected bool) {
+	captureCodexTitleWithThrottle(ctx, e, r, in, collected, false)
+}
+
+func captureCodexTitleThrottled(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput, collected bool) {
+	captureCodexTitleWithThrottle(ctx, e, r, in, collected, true)
+}
+
+func captureCodexTitleWithThrottle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput, collected, throttled bool) {
 	if !collected || e.Spool == nil || !session.ValidID(in.SessionID) || !repliesConsented(e.Consent(r)) {
 		return
 	}
@@ -41,6 +53,10 @@ func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *
 	if readErr == nil && json.Unmarshal(b, &last) != nil {
 		last = codexTitleState{}
 	}
+	now := e.Time()
+	if throttled && !last.CheckedAt.IsZero() && !now.Before(last.CheckedAt) && now.Sub(last.CheckedAt) < codexPostToolTitleInterval {
+		return
+	}
 	ctx, cancel := context.WithTimeout(ctx, codexCaptureTimeout)
 	defer cancel()
 	title, found, err := readThreadTitle(ctx, in.SessionID)
@@ -48,19 +64,36 @@ func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *
 		e.Logf("codex title: %v", err)
 		return
 	}
+	saveChecked := func(state codexTitleState) {
+		state.CheckedAt = now
+		if b, err := json.Marshal(state); err == nil {
+			if err := hookrun.WriteState(path, b); err != nil {
+				e.Logf("title state: %v", err)
+			}
+		}
+		if os.IsNotExist(readErr) {
+			hookrun.PruneState(dir, now.Add(-spool.MaxAge))
+		}
+	}
 	if !found {
+		if throttled {
+			saveChecked(last)
+		}
 		return
 	}
 	text := truncateRunes(title.Name, codexTitleMaxText)
 	hash := hookrun.EvidenceID(text)
 	if (last.Hash != "" && hash == last.Hash) || (last.Hash == "" && !last.UpdatedAt.IsZero() && title.UpdatedAt.Equal(last.UpdatedAt)) {
+		if throttled {
+			saveChecked(last)
+		}
 		return
 	}
 	attrs := map[string]any{
 		semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: cmp.Or(title.Source, sourceCodexSessionIndex),
 		semconv.TermaSessionTitleKey: text, hookrun.AttrProjectID: r.ProjectID,
 	}
-	at := e.Time()
+	at := now
 	if !title.UpdatedAt.IsZero() && !title.UpdatedAt.After(at) {
 		at = title.UpdatedAt
 	}
@@ -68,14 +101,7 @@ func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *
 		e.Logf("codex title: %v", err)
 		return
 	}
-	if b, err := json.Marshal(codexTitleState{Hash: hash, UpdatedAt: title.UpdatedAt}); err == nil {
-		if err := hookrun.WriteState(path, b); err != nil {
-			e.Logf("title state: %v", err)
-		}
-	}
-	if os.IsNotExist(readErr) {
-		hookrun.PruneState(dir, e.Time().Add(-spool.MaxAge))
-	}
+	saveChecked(codexTitleState{Hash: hash, UpdatedAt: title.UpdatedAt})
 }
 
 func truncateRunes(s string, n int) string {

@@ -37,7 +37,8 @@ type antigravityConversation struct {
 	failedSteps  map[int64]bool
 	failedLoaded bool
 	models       antigravityTrajectoryModels
-	modelsLoaded bool
+	modelsSynced bool
+	latestSynced bool
 
 	content *antigravityContent
 	paths   *antigravityPaths
@@ -138,29 +139,71 @@ func (c *antigravityConversation) stepOutcomes() map[int64]bool {
 	return c.failedSteps
 }
 
-func (c *antigravityConversation) trajectoryModels(ctx context.Context) antigravityTrajectoryModels {
-	if !c.modelsLoaded {
-		c.modelsLoaded = true
-		dbPath := antigravityTrajectoryDBPath(antigravityAppData(c.in), c.in.id())
-		if dbPath != "" {
-			readCtx, cancel := context.WithTimeout(ctx, antigravityTrajectoryTimeout)
-			defer cancel()
-			models, err := readAntigravityTrajectoryModels(readCtx, dbPath)
-			if err != nil {
-				c.e.Logf("antigravity trajectory db: %v", err)
-			} else {
-				c.models = models
-			}
-		}
+func (c *antigravityConversation) syncTrajectoryModels(ctx context.Context, step int64) {
+	dbPath := antigravityTrajectoryDBPath(antigravityAppData(c.in), c.in.id())
+	if dbPath == "" {
+		c.modelsSynced = true
+		c.latestSynced = true
+		return
 	}
-	return c.models
+	if c.held {
+		if c.modelsSynced {
+			return
+		}
+		c.modelsSynced = true
+		readCtx, cancel := context.WithTimeout(ctx, antigravityTrajectoryTimeout)
+		defer cancel()
+		if err := updateAntigravityTrajectoryModels(readCtx, dbPath, &c.state); err != nil {
+			c.e.Logf("antigravity trajectory db: %v", err)
+		}
+		return
+	}
+	if step < 0 {
+		if c.latestSynced || c.modelsSynced {
+			return
+		}
+		c.latestSynced = true
+		readCtx, cancel := context.WithTimeout(ctx, antigravityTrajectoryTimeout)
+		defer cancel()
+		latest, err := readAntigravityLatestModel(readCtx, dbPath)
+		if err != nil {
+			c.e.Logf("antigravity trajectory db: %v", err)
+		} else if latest != "" {
+			c.models.latest = latest
+		}
+		return
+	}
+	if c.modelsSynced {
+		return
+	}
+	c.modelsSynced = true
+	c.latestSynced = true
+	readCtx, cancel := context.WithTimeout(ctx, antigravityTrajectoryTimeout)
+	defer cancel()
+	models, err := readAntigravityTrajectoryModels(readCtx, dbPath)
+	if err != nil {
+		c.e.Logf("antigravity trajectory db: %v", err)
+	} else {
+		c.models = models
+	}
 }
 
 func (c *antigravityConversation) modelFor(ctx context.Context, step int64, explicit string) string {
 	model := cmp.Or(explicit, c.in.ModelName)
-	if model == "" {
-		model = cmp.Or(c.trajectoryModels(ctx).forStep(step), c.state.Model)
+	if model != "" {
+		c.state.Model = model
+		return model
 	}
+	c.syncTrajectoryModels(ctx, step)
+	if c.held {
+		if step >= 0 {
+			if stepModel := c.state.StepModels[step]; stepModel != "" {
+				return stepModel
+			}
+		}
+		return c.state.Model
+	}
+	model = cmp.Or(c.models.forStep(step), c.state.Model)
 	if model != "" {
 		c.state.Model = model
 	}

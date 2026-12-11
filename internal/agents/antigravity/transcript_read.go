@@ -40,6 +40,8 @@ type antigravityCallState struct {
 	OutcomesOffset      int64                          `json:"outcomes_offset,omitempty"`
 	OutcomesTail        string                         `json:"outcomes_tail,omitempty"`
 	StepOutcomes        map[int64]bool                 `json:"step_outcomes,omitempty"`
+	GenMetaNextIdx      int64                          `json:"gen_meta_next_idx,omitempty"`
+	StepModels          map[int64]string               `json:"step_models,omitempty"`
 	Model               string                         `json:"model,omitempty"`
 }
 
