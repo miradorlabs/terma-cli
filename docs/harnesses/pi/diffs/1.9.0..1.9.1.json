@@ -3,7 +3,7 @@
   "harness": "pi",
   "from": "1.9.0",
   "to": "1.9.1",
-  "generated_at": "2026-12-10T22:01:05.939124153Z",
+  "generated_at": "2026-12-11T04:26:31.679402896Z",
   "source": {
     "compare": "https://github.com/earendil-works/pi/compare/v1.9.0...v1.9.1"
   },
@@ -12,19 +12,18 @@
     "text": "### New Features\n\n- Shipped Radius memberships. Radius extends Pi, starting with Inference. Read more [here](https://earendil.com/posts/radius/).\n\n### Changed\n\n- The system prompt now names the model it is sent to in a `model` section, which follows model switches. Without it, Qwen4 35B A3B skipped reasoning on about half of its agent turns.\n- Radius now defaults to `deepseek-v4.1-flash`; the `balanced` virtual model was retired.\n\n### Fixed\n\n- Fixed the exported session header (`/export`, `/share`, `--export`) to count the same token and cost usage as `/session`: tool results, cache warming, compactions and branch summaries, not only assistant replies ([#12762](https://github.com/earendil-works/pi/issues/12762), [#12763](https://github.com/earendil-works/pi/pull/12763) by [@acmerfight](https://github.com/acmerfight))\n- Fixed slow resizes and redraws of long transcripts, where width measurement of framed lines (box drawing, block elements) and other non-ASCII text such as Latin, arrows and CJK fell back to `Intl.Segmenter` on every line ([#12869](https://github.com/earendil-works/pi/issues/12869), [#12883](https://github.com/earendil-works/pi/pull/12883) by [@muyiyr](https://github.com/muyiyr))\n- Fixed `pi update` on Bun global installs resetting a launcher edited to run pi on Bun (`#!/usr/bin/env bun`) back to Node; the update now keeps the Bun shebang\n- Fixed pi hanging on exit, `/reload`, or disabling an MCP server when a stdio server's launcher exited and left a process holding its output open; closing now gives up after about 2.5 seconds ([#12749](https://github.com/earendil-works/pi/issues/12749))\n- Fixed MCP servers started through a wrapper (`cmd /c x.bat`, `npx`) and what they started being left running on Windows when pi exits without closing them, for example after a crash or a repeated SIGTERM during shutdown ([#12749](https://github.com/earendil-works/pi/issues/12749))"
   },
   "summary": {
-    "changes": 3,
+    "changes": 2,
     "categories": {
       "config": 1,
-      "prompt": 1,
-      "request": 1
+      "prompt": 1
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
-      "informational": 2,
+      "informational": 1,
       "notable": 1
     },
-    "undocumented": 2
+    "undocumented": 1
   },
   "changes": [
     {
@@ -49,33 +48,6 @@
       "terma": null,
       "source": null,
       "documented": true
-    },
-    {
-      "id": "request.headers.user-agent",
-      "category": "request",
-      "op": "changed",
-      "path": [
-        "request",
-        "headers",
-        "user-agent"
-      ],
-      "title": "Header user-agent: pi/<version> (darwin; node/v24.22.3; arm64) → pi/<version> (darwin; node/v24.23.0; arm64)",
-      "impact": "informational",
-      "before": "pi/<version> (darwin; node/v24.22.3; arm64)",
-      "after": "pi/<version> (darwin; node/v24.23.0; arm64)",
-      "text_diff": null,
-      "terma": null,
-      "source": {
-        "refs": [
-          {
-            "path": "packages/ai/src/api/anthropic-messages.ts",
-            "line": 1190,
-            "url": "https://github.com/earendil-works/pi/blob/v1.9.1/packages/ai/src/api/anthropic-messages.ts#L1190"
-          }
-        ],
-        "gone": false
-      },
-      "documented": false
     },
     {
       "id": "config.options.radiusIntroShown",

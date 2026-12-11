@@ -4532,7 +4532,7 @@ Newest build censused: 1.9.1.
 | `gen_ai.usage.total_cost` | safe | number | 1.2.0 | yes |
 | `gen_ai.usage.total_tokens` | safe | number | 1.2.0 | **no** (last 1.7.0) |
 | `pi.auth.oauth` | unclassified | bool | 1.8.0 | yes |
-| `pi.call.id` | safe | text | 1.8.0 | yes |
+| `pi.call.id` | safe | number, text | 1.8.0 | yes |
 | `pi.completion.length` | unclassified | number | 1.8.0 | yes |
 | `pi.cost.from_provider` | unclassified | bool | 1.8.0 | yes |
 | `pi.mode` | safe | text | 1.8.0 | yes |

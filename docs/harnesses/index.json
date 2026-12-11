@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T03:50:49.262092425Z",
+  "generated_at": "2026-12-11T04:26:31.679402896Z",
   "harnesses": [
     {
       "id": "claude",
@@ -257,13 +257,12 @@
       "last_change": {
         "from": "1.9.0",
         "to": "1.9.1",
-        "at": "2026-12-10T22:01:05.939124153Z",
+        "at": "2026-12-11T04:26:31.679402896Z",
         "released_at": "2026-12-10T21:52:16.716Z",
-        "changes": 3,
+        "changes": 2,
         "categories": {
           "config": 1,
-          "prompt": 1,
-          "request": 1
+          "prompt": 1
         }
       }
     },

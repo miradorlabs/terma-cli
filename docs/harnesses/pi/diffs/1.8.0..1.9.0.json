@@ -3,7 +3,7 @@
   "harness": "pi",
   "from": "1.8.0",
   "to": "1.9.0",
-  "generated_at": "2026-12-10T15:47:45.808410623Z",
+  "generated_at": "2026-12-11T04:26:31.679402896Z",
   "source": {
     "compare": "https://github.com/earendil-works/pi/compare/v1.8.0...v1.9.0"
   },
