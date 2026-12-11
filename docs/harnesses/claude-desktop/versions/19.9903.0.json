@@ -7512,7 +7512,10 @@
               "user_type"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "tengu_headless_latency"
+        ]
       },
       "POST claude.ai/api/event_logging/v2/batch": {
         "events": {
@@ -8046,7 +8049,15 @@
               "properties"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "desktop_ccd_keep_awake_held",
+          "desktop_ccd_remote_control_auto_enable",
+          "desktop_ccd_session_initialized",
+          "desktop_ccd_session_visibility_changed",
+          "desktop_ccd_transcript_newest_page",
+          "desktop_session_title_set"
+        ]
       }
     }
   },

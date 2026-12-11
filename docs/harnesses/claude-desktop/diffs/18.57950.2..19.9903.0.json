@@ -3,21 +3,21 @@
   "harness": "claude-desktop",
   "from": "18.57950.2",
   "to": "19.9903.0",
-  "generated_at": "2026-12-10T16:25:32.798203894Z",
+  "generated_at": "2026-12-11T06:58:31.710615436Z",
   "source": null,
   "changelog": null,
   "summary": {
-    "changes": 35,
+    "changes": 29,
     "categories": {
       "cli": 14,
-      "network": 11,
+      "network": 5,
       "tools": 10
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 0,
-      "notable": 35
+      "notable": 29
     },
     "undocumented": null
   },
@@ -707,102 +707,6 @@
       "documented": null
     },
     {
-      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_keep_awake_held",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST claude.ai/api/event_logging/v2/batch",
-        "events",
-        "desktop_ccd_keep_awake_held"
-      ],
-      "title": "Vendor telemetry event no longer sent: desktop_ccd_keep_awake_held",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "auth",
-          "auth.account_uuid",
-          "auth.organization_uuid",
-          "event_name",
-          "metadata",
-          "timestamp",
-          "user_properties",
-          "user_properties.user_id"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_remote_control_auto_enable",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST claude.ai/api/event_logging/v2/batch",
-        "events",
-        "desktop_ccd_remote_control_auto_enable"
-      ],
-      "title": "Vendor telemetry event no longer sent: desktop_ccd_remote_control_auto_enable",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "auth",
-          "auth.account_uuid",
-          "auth.organization_uuid",
-          "event_name",
-          "metadata",
-          "timestamp",
-          "user_properties",
-          "user_properties.user_id"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_initialized",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST claude.ai/api/event_logging/v2/batch",
-        "events",
-        "desktop_ccd_session_initialized"
-      ],
-      "title": "Vendor telemetry event no longer sent: desktop_ccd_session_initialized",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "auth",
-          "auth.account_uuid",
-          "auth.organization_uuid",
-          "event_name",
-          "metadata",
-          "timestamp",
-          "user_properties",
-          "user_properties.user_id"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
       "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_start_wait",
       "category": "network",
       "op": "removed",
@@ -814,38 +718,6 @@
         "desktop_ccd_session_start_wait"
       ],
       "title": "Vendor telemetry event no longer sent: desktop_ccd_session_start_wait",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "auth",
-          "auth.account_uuid",
-          "auth.organization_uuid",
-          "event_name",
-          "metadata",
-          "timestamp",
-          "user_properties",
-          "user_properties.user_id"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_visibility_changed",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST claude.ai/api/event_logging/v2/batch",
-        "events",
-        "desktop_ccd_session_visibility_changed"
-      ],
-      "title": "Vendor telemetry event no longer sent: desktop_ccd_session_visibility_changed",
       "impact": "notable",
       "before": {
         "count": 1,
@@ -913,70 +785,6 @@
       "impact": "notable",
       "before": {
         "count": 1,
-        "fields": [
-          "auth",
-          "auth.account_uuid",
-          "auth.organization_uuid",
-          "event_name",
-          "metadata",
-          "timestamp",
-          "user_properties",
-          "user_properties.user_id"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_transcript_newest_page",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST claude.ai/api/event_logging/v2/batch",
-        "events",
-        "desktop_ccd_transcript_newest_page"
-      ],
-      "title": "Vendor telemetry event no longer sent: desktop_ccd_transcript_newest_page",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "auth",
-          "auth.account_uuid",
-          "auth.organization_uuid",
-          "event_name",
-          "metadata",
-          "timestamp",
-          "user_properties",
-          "user_properties.user_id"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_session_title_set",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST claude.ai/api/event_logging/v2/batch",
-        "events",
-        "desktop_session_title_set"
-      ],
-      "title": "Vendor telemetry event no longer sent: desktop_session_title_set",
-      "impact": "notable",
-      "before": {
-        "count": 2,
         "fields": [
           "auth",
           "auth.account_uuid",

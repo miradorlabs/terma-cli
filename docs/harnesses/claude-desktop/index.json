@@ -7,40 +7,59 @@
     "homepage": "https://claude.ai/download",
     "source": null,
     "latest": "19.9903.1",
-    "support": "untested",
+    "support": "supported",
     "versions_tracked": 20,
     "first_tracked": "2026-11-03",
     "last_change": {
       "from": "19.9903.0",
       "to": "19.9903.1",
-      "at": "2026-12-11T00:37:48.225721943Z",
+      "at": "2026-12-11T06:58:31.710615436Z",
       "released_at": "2026-12-10T23:37:47.614Z",
-      "changes": 0,
-      "categories": {}
+      "changes": 14,
+      "categories": {
+        "binary": 3,
+        "cli": 1,
+        "config": 2,
+        "hooks": 3,
+        "request": 1,
+        "side_requests": 4
+      }
     }
   },
   "versions": [
     {
       "version": "19.9903.1",
       "released_at": "2026-12-10T23:37:47.614Z",
-      "captured_at": "2026-12-11T00:37:48.225721943Z",
-      "platforms": [],
-      "support": "untested",
+      "captured_at": "2026-12-11T06:58:31.710615436Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
       "previous": "19.9903.0",
-      "changes": 0,
-      "categories": {},
+      "changes": 14,
+      "categories": {
+        "binary": 3,
+        "cli": 1,
+        "config": 2,
+        "hooks": 3,
+        "request": 1,
+        "side_requests": 4
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
-        "notable": 0
+        "informational": 8,
+        "notable": 6
       },
       "undocumented": null,
-      "highlights": [],
-      "signing": null,
-      "partial": true,
-      "attempted_at": "2026-12-11T00:37:48.225721943Z",
-      "attempts": 1
+      "highlights": [
+        "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+        "Side request POST /v1/messages claude-opus-5-5 system.2.text changed",
+        "Side request POST /v1/messages claude-opus-5-5 system.0.text changed"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T06:58:31.710615436Z",
+      "attempts": 2
     },
     {
       "version": "19.9903.0",
@@ -51,17 +70,17 @@
       ],
       "support": "supported",
       "previous": "18.57950.2",
-      "changes": 35,
+      "changes": 29,
       "categories": {
         "cli": 14,
-        "network": 11,
+        "network": 5,
         "tools": 10
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 35
+        "notable": 29
       },
       "undocumented": null,
       "highlights": [
@@ -183,21 +202,20 @@
       ],
       "support": "supported",
       "previous": "18.35363.0",
-      "changes": 3,
+      "changes": 2,
       "categories": {
-        "network": 2,
+        "network": 1,
         "prompt": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 3
+        "notable": 2
       },
       "undocumented": null,
       "highlights": [
         "Injected context changed (+53 −53 chars)",
-        "Vendor telemetry event no longer sent: tengu_headless_latency",
         "Vendor telemetry event no longer sent: claudeai.epitaxy.renderer.long_task"
       ],
       "signing": "valid",

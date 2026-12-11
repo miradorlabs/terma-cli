@@ -5,7 +5,120 @@
     {
       "version": "19.9903.1",
       "previous": "19.9903.0",
-      "changes": []
+      "changes": [
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: claude-cli/2.1.341 (external, claude-desktop-3p, agent-sd… → claude-cli/2.1.345 (external, claude-desktop-3p, agent-sd…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5.system.0.text",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5.system.2.text",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 system.2.text changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5.system.0.text",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5.system.2.text",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 system.2.text changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.Stop.keys.context_window",
+          "category": "hooks",
+          "op": "added",
+          "title": "Stop hook payload field context_window added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.Stop.keys.context_window.context_window_size",
+          "category": "hooks",
+          "op": "added",
+          "title": "Stop hook payload field context_window.context_window_size added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.Stop.keys.model",
+          "category": "hooks",
+          "op": "added",
+          "title": "Stop hook payload field model added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CLAUDE_AGENT_SDK_VERSION",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.341 → 0.3.345",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.BUN_ENVisMappedTypeNodeprocess",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: BUN_ENVisMappedTypeNodeprocess",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.BUN_ENVprocess",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: BUN_ENVprocess",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.download",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.download: https://downloads.claude.ai/claude-code-releases/2.1.341/… → https://downloads.claude.ai/claude-code-releases/2.1.345/…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.sdk",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.sdk: @anthropic-ai/claude-agent-sdk 0.3.341 → @anthropic-ai/claude-agent-sdk 0.3.345",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.version",
+          "category": "binary",
+          "op": "changed",
+          "title": "Runs its agent's build 2.1.345 (was 2.1.341)",
+          "impact": "notable",
+          "documented": null
+        }
+      ]
     },
     {
       "version": "19.9903.0",
@@ -220,42 +333,10 @@
           "documented": null
         },
         {
-          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_keep_awake_held",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: desktop_ccd_keep_awake_held",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_remote_control_auto_enable",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: desktop_ccd_remote_control_auto_enable",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_initialized",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: desktop_ccd_session_initialized",
-          "impact": "notable",
-          "documented": null
-        },
-        {
           "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_start_wait",
           "category": "network",
           "op": "removed",
           "title": "Vendor telemetry event no longer sent: desktop_ccd_session_start_wait",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_visibility_changed",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: desktop_ccd_session_visibility_changed",
           "impact": "notable",
           "documented": null
         },
@@ -272,22 +353,6 @@
           "category": "network",
           "op": "removed",
           "title": "Vendor telemetry event no longer sent: desktop_ccd_start_session_on_demand_conversation",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_transcript_newest_page",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: desktop_ccd_transcript_newest_page",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_session_title_set",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: desktop_session_title_set",
           "impact": "notable",
           "documented": null
         }
@@ -1880,14 +1945,6 @@
           "category": "prompt",
           "op": "changed",
           "title": "Injected context changed (+53 −53 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_headless_latency",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: tengu_headless_latency",
           "impact": "notable",
           "documented": null
         },

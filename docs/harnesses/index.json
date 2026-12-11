@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T06:40:49.674012655Z",
+  "generated_at": "2026-12-11T06:58:31.710615436Z",
   "harnesses": [
     {
       "id": "claude",
@@ -36,16 +36,23 @@
       "homepage": "https://claude.ai/download",
       "source": null,
       "latest": "19.9903.1",
-      "support": "untested",
+      "support": "supported",
       "versions_tracked": 20,
       "first_tracked": "2026-11-03",
       "last_change": {
         "from": "19.9903.0",
         "to": "19.9903.1",
-        "at": "2026-12-11T00:37:48.225721943Z",
+        "at": "2026-12-11T06:58:31.710615436Z",
         "released_at": "2026-12-10T23:37:47.614Z",
-        "changes": 0,
-        "categories": {}
+        "changes": 14,
+        "categories": {
+          "binary": 3,
+          "cli": 1,
+          "config": 2,
+          "hooks": 3,
+          "request": 1,
+          "side_requests": 4
+        }
       }
     },
     {
