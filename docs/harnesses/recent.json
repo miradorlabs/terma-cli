@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T06:58:31.710615436Z",
+  "generated_at": "2026-12-11T10:02:17.811656567Z",
   "versions": [
     {
       "harness": "codex",
@@ -85,8 +85,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-11T03:50:49.262092425Z",
-      "attempts": 1
+      "attempted_at": "2026-12-11T10:02:17.811656567Z",
+      "attempts": 2
     },
     {
       "harness": "codex",
