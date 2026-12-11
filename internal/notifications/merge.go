@@ -108,7 +108,7 @@ func take(stateDir string, s Session, o Owner, now time.Time, m Mute) (Delivery,
 	d := Render(pending, shown.IDs, now)
 	keep := kept(in.Notifications, shown.IDs, d.IDs, ids(dropped))
 	if d.Empty() {
-		if len(dropped) > 0 {
+		if len(dropped) > 0 || len(d.IDs) > 0 {
 			_ = write(shownPath, shownFile{IDs: keep})
 		}
 		return Delivery{}, false
