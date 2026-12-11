@@ -3,6 +3,7 @@ package notifications
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -289,5 +290,37 @@ func TestAKeptRunWithNothingToShowIsClosed(t *testing.T) {
 	}
 	if in, _ := ReadInbox(dir, s); !slices.Equal(ids(in.Notifications), []string{"run-next"}) {
 		t.Errorf("inbox = %v; want the closed empty run gone", ids(in.Notifications))
+	}
+}
+
+func TestAFetchedRunReplacesAStoredOneWithTheSameTime(t *testing.T) {
+	got := Merge([]Notification{tips("p-b", PromptInsight{})}, []Notification{tips("p-a", PromptInsight{})}, nil)
+	if !slices.Equal(ids(got), []string{"p-a"}) {
+		t.Fatalf("merged = %v; want the fetched run", ids(got))
+	}
+}
+
+func TestDeliverKeepsAnInboxItCannotRead(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a file this user cannot read")
+	}
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
+	kept := cards("run-0", 2*time.Hour, Insight{Title: "Kept", Recommendation: "r"})
+	if err := Deliver(dir, s, acct, []Notification{kept}); err != nil {
+		t.Fatal(err)
+	}
+	path := s.path(dir, kindInbox)
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	err := Deliver(dir, s, acct, []Notification{cards("run-1", time.Hour, Insight{Title: "T", Recommendation: "r"})})
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err == nil {
+		t.Fatal("Deliver replaced an inbox it could not read")
+	}
+	if in, _ := ReadInbox(dir, s); !slices.Equal(ids(in.Notifications), []string{"run-0"}) {
+		t.Errorf("inbox = %v; want run-0 kept", ids(in.Notifications))
 	}
 }

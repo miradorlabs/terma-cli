@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -139,6 +141,9 @@ func ReadInbox(stateDir string, s Session) (Inbox, bool) {
 func Deliver(stateDir string, s Session, o Owner, ns []Notification) error {
 	if !o.valid() {
 		return errors.New("notifications are delivered for one account and project")
+	}
+	if _, err := os.ReadFile(s.path(stateDir, kindInbox)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read the notifications inbox: %w", err)
 	}
 	in, ok := ReadInbox(stateDir, s)
 	if !ok || in.Owner != o {

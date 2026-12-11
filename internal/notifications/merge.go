@@ -17,7 +17,7 @@ func Merge(have, add []Notification, open func(id string) bool) []Notification {
 			continue
 		}
 		all[n.ID] = n
-		if prev, ok := latest[n.Type]; !ok || n.CreatedAt.After(prev.CreatedAt) {
+		if prev, ok := latest[n.Type]; !ok || !n.CreatedAt.Before(prev.CreatedAt) {
 			latest[n.Type] = n
 		}
 	}
