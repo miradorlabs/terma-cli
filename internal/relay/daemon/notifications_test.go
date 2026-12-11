@@ -175,7 +175,7 @@ func TestNotifierStopsASignedOutProfileUntilRoutingChanges(t *testing.T) {
 	rig.session("sess-1", notifyAcct)
 	rig.answer = refuse(notifications.SignedOut, 0)
 	rig.pass(time.Second)
-	rig.now = rig.now.Add(24 * time.Hour)
+	rig.now = rig.now.Add(5 * time.Hour)
 	rig.session("sess-1", notifyAcct)
 	if n := rig.pass(0); n != 0 {
 		t.Errorf("polled a signed-out profile: %d", n)
@@ -223,4 +223,26 @@ func TestNotifierFetchesAtMostFourAtOnce(t *testing.T) {
 			t.Errorf("peak in flight %d, want %d", p, notificationsFetches)
 		}
 	})
+}
+
+func TestNotifierRetriesASignedOutProfileAfterSixHoursWithoutARoutingChange(t *testing.T) {
+	rig := newNotifyRig(t)
+	rig.session("sess-1", notifyAcct)
+	rig.answer = refuse(notifications.SignedOut, 0)
+	rig.pass(time.Second)
+	rig.now = rig.now.Add(5*time.Hour + 59*time.Minute)
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(0); n != 0 {
+		t.Errorf("retried a signed-out profile within 6h: %d", n)
+	}
+	rig.answer = nil
+	rig.now = rig.now.Add(2 * time.Minute)
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(0); n != 1 {
+		t.Errorf("a same-account sign-in that left routing unchanged never resumed polling: %d", n)
+	}
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(time.Minute); n != 1 {
+		t.Errorf("did not keep polling once the endpoint answered: %d", n)
+	}
 }
