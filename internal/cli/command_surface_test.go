@@ -18,7 +18,7 @@ var primaryCommands = []string{
 }
 
 var advancedCommands = []string{
-	"agents", "auth", "config", "hook", "launch", "nate", "relay", "route", "spool", "status", "tools", "version",
+	"agents", "auth", "config", "hook", "launch", "nate", "notifications", "relay", "route", "spool", "status", "tools", "version",
 }
 
 func commandNamed(root *cobra.Command, name string) *cobra.Command {
@@ -116,7 +116,7 @@ func TestEveryCommandAMessageNamesExists(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if d.IsDir() || !shipped(path) {
+			if d.IsDir() || !shipped(path) || agentPhraseSource(path) {
 				return nil
 			}
 			data, err := os.ReadFile(path)
@@ -188,6 +188,13 @@ func TestHelpHidesInternalEnvironments(t *testing.T) {
 	walk(root)
 }
 
+var agentPhraseSources = []string{"internal/notifications/mute.go"}
+
+func agentPhraseSource(path string) bool {
+	abs, err := filepath.Abs(path)
+	return err == nil && slices.ContainsFunc(agentPhraseSources, func(src string) bool { return strings.HasSuffix(filepath.ToSlash(abs), "/"+src) })
+}
+
 var hiddenCommandSources = []string{
 	"internal/cli/config.go", "internal/relay/service/windows.go",
 }
@@ -208,7 +215,7 @@ func TestMessagesNameOnlyPrimaryCommands(t *testing.T) {
 		}
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
-		if slices.Contains(hiddenCommandSources, rel) {
+		if slices.Contains(hiddenCommandSources, rel) || agentPhraseSource(path) {
 			return nil
 		}
 		data, err := os.ReadFile(path)

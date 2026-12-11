@@ -27,21 +27,22 @@ import (
 func (app *App) relayDeps() daemon.Deps {
 	pols := app.policies()
 	return daemon.Deps{
-		Version:        app.version,
-		Correlators:    app.agents.With[shape.Correlator](),
-		Capturers:      app.agents.With[shape.Capturer](),
-		AgentName:      app.agents.NameForTool,
-		RelayTargets:   app.agents.RelayTargets,
-		Endpoint:       app.delivery().Endpoint,
-		User:           app.relayUser,
-		HookPolicy:     app.hookPolicy,
-		LoadConfig:     app.loadConfig,
-		RefreshPolicy:  pols.Refresh,
-		RefreshProject: pols.RefreshProject,
-		ProjectUser:    app.selectedProjectUser,
-		ActiveProfile:  app.activeProfileName,
-		LoadProfile:    app.loadProfileConfig,
-		Bind:           app.bindRelay,
+		Version:              app.version,
+		Correlators:          app.agents.With[shape.Correlator](),
+		Capturers:            app.agents.With[shape.Capturer](),
+		AgentName:            app.agents.NameForTool,
+		RelayTargets:         app.agents.RelayTargets,
+		Endpoint:             app.delivery().Endpoint,
+		User:                 app.relayUser,
+		HookPolicy:           app.hookPolicy,
+		LoadConfig:           app.loadConfig,
+		RefreshPolicy:        pols.Refresh,
+		RefreshProject:       pols.RefreshProject,
+		PendingNotifications: pols.PendingNotifications,
+		ProjectUser:          app.selectedProjectUser,
+		ActiveProfile:        app.activeProfileName,
+		LoadProfile:          app.loadProfileConfig,
+		Bind:                 app.bindRelay,
 	}
 }
 

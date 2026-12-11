@@ -30,6 +30,7 @@ type antigravityHookInput struct {
 	WorkspacePaths []string        `json:"workspacePaths"`
 	Cwd            string          `json:"cwd"`
 	ModelName      string          `json:"modelName"`
+	LastUserInput  string          `json:"lastUserInput"`
 	TranscriptPath string          `json:"transcriptPath"`
 	Error          string          `json:"error"`
 	StepIdx        json.RawMessage `json:"stepIdx"`
@@ -90,7 +91,8 @@ func antigravityAck(env hookrun.Env) {
 }
 
 func preInvocation(ctx context.Context, env hookrun.Env) error {
-	defer antigravityAck(env)
+	inject := ""
+	defer func() { antigravityRespond(env, inject) }()
 	in, ok := antigravityInput(env)
 	if !ok {
 		return nil
@@ -100,11 +102,17 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 	invocation, _, invocationKnown := hookrun.JSONNumber(in.InvocationNum, true)
 	steps, _, stepsKnown := hookrun.JSONNumber(in.InitialNumSteps, true)
 	first := (!invocationKnown || invocation == 0) && (!stepsKnown || steps <= 1)
+	if !acp && invocationKnown && invocation == 0 {
+		inject = antigravityCommand(env, in.LastUserInput)
+	}
 	r, err := env.Repo(ctx)
 	if err != nil {
 		env.Logf("not in a git repository: %v", err)
 		antigravitySkipCalls(env, in)
 		return nil
+	}
+	if !acp && invocationKnown && invocation == 0 && inject == "" {
+		inject = antigravityNotifications(ctx, env, in.id())
 	}
 	if !acp && invocationKnown && invocation != 0 {
 		return nil

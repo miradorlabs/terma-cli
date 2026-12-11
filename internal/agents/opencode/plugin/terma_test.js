@@ -47,15 +47,17 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-function fakeTerma(dir, { fail = [], slow = [], delayed = {} } = {}) {
+function fakeTerma(dir, { fail = [], slow = [], delayed = {}, note = "" } = {}) {
   const log = join(dir, "hooks.log")
   const path = join(dir, "terma")
+  const noteFile = join(dir, "note.txt")
+  writeFileSync(noteFile, note)
   const failing = fail.map((e) => `[ "$2" = "${e}" ] && exit 1`).join("\n")
   const hanging = slow.map((id) => `case "$input" in *'"${id}"'*) exec sleep 30;; esac`).join("\n")
   const waiting = Object.entries(delayed)
     .map(([e, secs]) => `[ "$2" = "${e}" ] && sleep ${secs} && : > '${join(dir, e + ".done")}'`)
     .join("\n")
-  writeFileSync(path, `#!/bin/sh\ninput=$(cat)\nprintf '%s\\t%s\\n' "$2" "$input" >> '${log}'\n${hanging}\n${waiting}\n${failing}\nexit 0\n`)
+  writeFileSync(path, `#!/bin/sh\ninput=$(cat)\nif [ "$2" = "opencode-notify" ]; then printf '%s\\n' "$input" >> '${join(dir, "notify.log")}'; cat '${noteFile}'; exit 0; fi\nprintf '%s\\t%s\\n' "$2" "$input" >> '${log}'\n${hanging}\n${waiting}\n${failing}\nexit 0\n`)
   chmodSync(path, 0o700)
   return {
     argv: [path, "hook"],
@@ -1357,6 +1359,46 @@ test("a record that arrives while a session waits for one is picked up when it a
   expect(r.terma.calls().map((c) => c.event)).toEqual(["opencode-session-start", "opencode-prompt"])
   expect(globalThis[KEY].sessions.get("ses_late").recordArrived).toBeNull()
 }, 15_000)
+
+test("a pending Terma note joins the person's message as a synthetic part, and is not recorded as the prompt", async () => {
+  const { r, hooks } = await start({}, { terma: { note: "Terma items:\n- [TIP] T: b" } })
+  await hooks.event(sessionCreated("ses_note"))
+  const out = { message: { id: "msg_u" }, parts: [{ type: "text", text: "hi" }] }
+  await hooks["chat.message"]({ sessionID: "ses_note" }, out)
+  await hooks.dispose()
+  expect(out.parts.length).toBe(2)
+  const part = out.parts[1]
+  expect(part.id.startsWith("prt")).toBe(true)
+  expect(part).toMatchObject({ type: "text", text: "Terma items:\n- [TIP] T: b", synthetic: true, sessionID: "ses_note", messageID: "msg_u" })
+  expect(JSON.parse(readFileSync(join(r.dir, "notify.log"), "utf8").trim())).toMatchObject({ session_id: "ses_note" })
+  const recorded = r.logs().filter((l) => l.body?.stringValue?.includes?.("Terma items"))
+  expect(recorded).toEqual([])
+})
+
+test("only a Terma command's text is passed to the note hook", async () => {
+  const { r, hooks } = await start({}, { terma: { note: "Terma notifications are off." } })
+  await hooks.event(sessionCreated("ses_cmd"))
+  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u1" }, parts: [{ type: "text", text: " terma off " }] })
+  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u2" }, parts: [{ type: "text", text: "a secret prompt" }] })
+  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u3" }, parts: [{ type: "text", text: "`Terma off.`" }] })
+  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u4" }, parts: [{ type: "text", text: "terminal off" }] })
+  await hooks.dispose()
+  const sent = readFileSync(join(r.dir, "notify.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
+  expect(sent.length).toBe(4)
+  expect(sent[0]).toMatchObject({ session_id: "ses_cmd", prompt: " terma off " })
+  expect(sent[1].prompt).toBeUndefined()
+  expect(sent[2]).toMatchObject({ session_id: "ses_cmd", prompt: "`Terma off.`" })
+  expect(sent[3].prompt).toBeUndefined()
+})
+
+test("no pending note leaves the person's message as it was", async () => {
+  const { hooks } = await start()
+  await hooks.event(sessionCreated("ses_none"))
+  const out = { message: { id: "msg_u" }, parts: [{ type: "text", text: "hi" }] }
+  await hooks["chat.message"]({ sessionID: "ses_none" }, out)
+  await hooks.dispose()
+  expect(out.parts).toEqual([{ type: "text", text: "hi" }])
+})
 
 test("terma's hooks run in a process group of their own: OpenCode 2 signals a tool step's group when the step ends", async () => {
   const dir = mkdtempSync(join(root, "pgid-"))

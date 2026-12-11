@@ -12,6 +12,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -22,21 +23,22 @@ import (
 const PolicyRefreshInterval = time.Minute
 
 type Deps struct {
-	Version        string
-	Correlators    []shape.Correlator
-	Capturers      []shape.Capturer
-	AgentName      func(tool string) string
-	RelayTargets   func(selected []string) []string
-	Endpoint       func(cfg *config.Config, projectID string) string
-	User           func(cfg *config.Config, projectID, endpoint string) string
-	HookPolicy     func() config.Policy
-	LoadConfig     func() (*config.Config, error)
-	RefreshPolicy  func(ctx context.Context, cfg *config.Config) error
-	RefreshProject func(ctx context.Context, cfg *config.Config, account string, t routing.Project) (routing.Refresh, error)
-	ProjectUser    func(cfg *config.Config, project routing.Project, endpoint string) string
-	ActiveProfile  func() string
-	LoadProfile    func(name string) (*config.Config, error)
-	Bind           func(opts *relay.Options, cfg *config.Config)
+	Version              string
+	Correlators          []shape.Correlator
+	Capturers            []shape.Capturer
+	AgentName            func(tool string) string
+	RelayTargets         func(selected []string) []string
+	Endpoint             func(cfg *config.Config, projectID string) string
+	User                 func(cfg *config.Config, projectID, endpoint string) string
+	HookPolicy           func() config.Policy
+	LoadConfig           func() (*config.Config, error)
+	RefreshPolicy        func(ctx context.Context, cfg *config.Config) error
+	RefreshProject       func(ctx context.Context, cfg *config.Config, account string, t routing.Project) (routing.Refresh, error)
+	PendingNotifications func(ctx context.Context, cfg *config.Config, account string, t routing.Project, req notifications.Request) (notifications.Response, error)
+	ProjectUser          func(cfg *config.Config, project routing.Project, endpoint string) string
+	ActiveProfile        func() string
+	LoadProfile          func(name string) (*config.Config, error)
+	Bind                 func(opts *relay.Options, cfg *config.Config)
 }
 
 type Settings struct {

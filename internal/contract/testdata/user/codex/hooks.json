@@ -97,8 +97,7 @@
           {
             "type": "command",
             "command": "[ -x '/usr/local/bin/terma' ] && '/usr/local/bin/terma' hook --user codex-user-prompt-submit || true",
-            "timeout": 10,
-            "async": true
+            "timeout": 10
           }
         ]
       }

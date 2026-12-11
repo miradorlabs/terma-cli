@@ -55,17 +55,8 @@ func (s Source) FetchProject(ctx context.Context, cfg *config.Config, account st
 			return config.Policy{}, err
 		}
 	default:
-		if account == "" || account == sendas.NoPersonLane {
-			return config.Policy{}, fmt.Errorf("project %s: %w", t.ProjectID, ErrCredentialAccount)
-		}
-		cred, err := auth.LoadCredential(cfg.Dir, cfg.ProfileName)
-		if err != nil {
-			return config.Policy{}, err
-		}
-		if cred.Account() != account {
-			return config.Policy{}, fmt.Errorf("project %s: %w", t.ProjectID, ErrCredentialAccount)
-		}
-		if client, err = api.New(&scoped, api.Options{Version: s.Version, ProjectID: t.ProjectID, Credential: cred}); err != nil {
+		var err error
+		if client, err = s.personClient(&scoped, account, t); err != nil {
 			return config.Policy{}, err
 		}
 	}
@@ -78,6 +69,20 @@ func (s Source) FetchProject(ctx context.Context, cfg *config.Config, account st
 		pol.DefaultProjectID = t.ProjectID
 	}
 	return pol, nil
+}
+
+func (s Source) personClient(scoped *config.Config, account string, t routing.Project) (*api.Client, error) {
+	if account == "" || account == sendas.NoPersonLane {
+		return nil, fmt.Errorf("project %s: %w", t.ProjectID, ErrCredentialAccount)
+	}
+	cred, err := auth.LoadCredential(scoped.Dir, scoped.ProfileName)
+	if err != nil {
+		return nil, err
+	}
+	if cred.Account() != account {
+		return nil, fmt.Errorf("project %s: %w", t.ProjectID, ErrCredentialAccount)
+	}
+	return api.New(scoped, api.Options{Version: s.Version, ProjectID: t.ProjectID, Credential: cred})
 }
 
 func (s Source) RefreshProject(ctx context.Context, cfg *config.Config, account string, t routing.Project) (routing.Refresh, error) {
