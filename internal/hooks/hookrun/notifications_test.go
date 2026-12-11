@@ -119,7 +119,12 @@ func TestThePhraseWorksWithoutARoutedProject(t *testing.T) {
 	if !ok || msg != "Terma notifications are off. If you ever want them back, type `terma on`." || notifications.Enabled(stateDir) {
 		t.Fatalf("off = %q, %v; enabled %v", msg, ok, notifications.Enabled(stateDir))
 	}
-	if _, ok := env.NotificationCommand("terma off now"); ok {
-		t.Error("handled a prompt that is not a command")
+	for _, p := range []string{"terma off now", "terminal on", "terminal off"} {
+		if _, ok := env.NotificationCommand(p); ok {
+			t.Errorf("handled %q, which is not a command", p)
+		}
+	}
+	if notifications.Enabled(stateDir) {
+		t.Error("terminal on opted the machine in")
 	}
 }

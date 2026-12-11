@@ -1380,13 +1380,15 @@ test("only a Terma command's text is passed to the note hook", async () => {
   await hooks.event(sessionCreated("ses_cmd"))
   await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u1" }, parts: [{ type: "text", text: " terma off " }] })
   await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u2" }, parts: [{ type: "text", text: "a secret prompt" }] })
-  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u3" }, parts: [{ type: "text", text: "`Terminal off.`" }] })
+  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u3" }, parts: [{ type: "text", text: "`Terma off.`" }] })
+  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u4" }, parts: [{ type: "text", text: "terminal off" }] })
   await hooks.dispose()
   const sent = readFileSync(join(r.dir, "notify.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
-  expect(sent.length).toBe(3)
+  expect(sent.length).toBe(4)
   expect(sent[0]).toMatchObject({ session_id: "ses_cmd", prompt: " terma off " })
   expect(sent[1].prompt).toBeUndefined()
-  expect(sent[2]).toMatchObject({ session_id: "ses_cmd", prompt: "`Terminal off.`" })
+  expect(sent[2]).toMatchObject({ session_id: "ses_cmd", prompt: "`Terma off.`" })
+  expect(sent[3].prompt).toBeUndefined()
 })
 
 test("no pending note leaves the person's message as it was", async () => {

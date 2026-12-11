@@ -32,8 +32,10 @@ func TestParseCommandMatchesOnlyTheWholePrompt(t *testing.T) {
 		"Terma snooze.":                  {Verb: "snooze", Snooze: "today"},
 		"`terma snooze`":                 {Verb: "snooze", Snooze: "today"},
 		"\"terma off!\"":                 {Verb: "off"},
-		"Terminal snooze.":               {Verb: "snooze", Snooze: "today"},
-		"terminal on":                    {Verb: "on"},
+		"Terminal snooze.":               {},
+		"terminal on":                    {},
+		"terminal off":                   {},
+		"`terminal off.`":                {},
 		"terminal snooze is not working": {},
 		"terma. off":                     {},
 	} {
