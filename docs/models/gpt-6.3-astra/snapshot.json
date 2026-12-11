@@ -112,7 +112,8 @@
       "openrouter": [
         "file",
         "image",
-        "text"
+        "text",
+        "audio"
       ]
     },
     "knowledge_cutoff": {
