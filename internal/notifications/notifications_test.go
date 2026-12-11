@@ -76,8 +76,8 @@ func TestRenderTagsEachItemByWhatTheAgentMayDoWithIt(t *testing.T) {
 	if len(d.IDs) != 3 {
 		t.Errorf("ids = %v", d.IDs)
 	}
-	if empty := render(cards("e", 0, Insight{Remediation: "x"})); !empty.Empty() || len(empty.IDs) != 0 {
-		t.Errorf("an untitled card rendered: %+v", empty)
+	if empty := render(cards("e", 0, Insight{Remediation: "x"})); !empty.Empty() || !slices.Equal(empty.IDs, []string{"e"}) {
+		t.Errorf("an untitled card rendered, or its run was left open: %+v", empty)
 	}
 	long := strings.Repeat("word ", 400)
 	var many []Insight
@@ -268,5 +268,26 @@ func TestEachInsightsRunHasItsOwnAskCap(t *testing.T) {
 	d := Render([]Notification{cards("run-a", time.Hour, a...), cards("run-b", time.Minute, b...)}, nil, at)
 	if got := strings.Count(d.Context, "[ASK"); got != maxAsks+len(b) {
 		t.Errorf("showed %d asks, want %d: an earlier run's asks used up a later run's cap", got, maxAsks+len(b))
+	}
+}
+
+func TestAKeptRunWithNothingToShowIsClosed(t *testing.T) {
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
+	Take(dir, s, acct, at)
+	if err := Deliver(dir, s, acct, []Notification{cards("run-empty", time.Hour, Insight{})}); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := Take(dir, s, acct, at); ok || !d.Empty() || d.Welcome {
+		t.Fatalf("a run with nothing to show produced a section: %+v", d)
+	}
+	var shown shownFile
+	if !read(s.path(dir, kindShown), &shown) || !slices.Contains(shown.IDs, "run-empty") {
+		t.Fatalf("shown = %+v; want the empty run closed", shown)
+	}
+	if err := Deliver(dir, s, acct, []Notification{cards("run-next", 10*time.Minute, Insight{Title: "Next", Recommendation: "r"})}); err != nil {
+		t.Fatal(err)
+	}
+	if in, _ := ReadInbox(dir, s); !slices.Equal(ids(in.Notifications), []string{"run-next"}) {
+		t.Errorf("inbox = %v; want the closed empty run gone", ids(in.Notifications))
 	}
 }

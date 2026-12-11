@@ -113,10 +113,10 @@ func Render(ns []Notification, shown []string, now time.Time) Delivery {
 		budget -= len(entry)
 		put[l.key] = true
 	}
-	if b.Len() == 0 {
-		return Delivery{}
+	var d Delivery
+	if b.Len() > 0 {
+		d.Context = header + b.String()
 	}
-	d := Delivery{Context: header + b.String()}
 	for _, p := range picks {
 		if !slices.ContainsFunc(p.keys, func(k string) bool { return !seen[k] && !put[k] }) {
 			d.IDs = append(d.IDs, p.id)
