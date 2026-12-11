@@ -55,15 +55,16 @@ const notes = []
 const ctx = { cwd: "/work", sessionManager: { getSessionId: () => "s1" }, ui: { notify: (m, l) => notes.push(l + ":" + m) } }
 const a = await h.input({ text: " terma off ", source: "interactive" }, ctx)
 const b = await h.input({ text: "hello", source: "interactive" }, ctx)
-console.log(JSON.stringify([a, b === undefined ? "undefined" : b, notes]))`
+const c = await h.input({ text: "\"Terminal off.\"", source: "interactive" }, ctx)
+console.log(JSON.stringify([a, b === undefined ? "undefined" : b, c, notes]))`
 	out, err := exec.Command(node, "--input-type=module", "-e", drive, ext).CombinedOutput()
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}
-	if got, want := strings.TrimSpace(string(out)), `[{"action":"handled"},"undefined",["info:Terma notifications are off."]]`; got != want {
+	if got, want := strings.TrimSpace(string(out)), `[{"action":"handled"},"undefined",{"action":"handled"},["info:Terma notifications are off.","info:Terma notifications are off."]]`; got != want {
 		t.Errorf("input returned %s, want %s", got, want)
 	}
-	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \"}\n" {
+	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \"}\nomp-command {\"text\":\"\\\"Terminal off.\\\"\"}\n" {
 		t.Errorf("hook calls = %q, want one omp-command for the phrase only", got)
 	}
 }

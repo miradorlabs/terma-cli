@@ -63,9 +63,6 @@ type Command struct {
 
 var snoozes = map[string]bool{"1h": true, "today": true, "1w": true}
 
-// ParseCommand matches a prompt that is only a Terma command. It forgives
-// what dictation and copying add: capitals, surrounding quotes or backticks,
-// a closing full stop, and "terminal" for "terma".
 func ParseCommand(prompt string) (Command, bool) {
 	p := strings.Trim(strings.ToLower(strings.TrimSpace(prompt)), "`'\".!?, \t\r\n")
 	f := strings.Fields(p)
