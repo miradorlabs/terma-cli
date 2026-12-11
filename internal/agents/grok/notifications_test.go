@@ -79,7 +79,7 @@ func TestGrokPostToolUseShowsNotificationsOnce(t *testing.T) {
 	r.seed(t)
 	r.call(t, readFileCall())
 	c := r.decoded(t)
-	if !strings.Contains(c, "### 🔔 Terma") || !strings.Contains(c, "ask_user_question") || !strings.Contains(c, grokWhen+" Then end your reply") || strings.Contains(c, notifications.AnswerFirst) ||
+	if !strings.Contains(c, "### 🔔 Terma") || !strings.Contains(c, "ask_user_question") || !strings.Contains(c, grokWhen+" Then end only this reply") || strings.Contains(c, notifications.AnswerFirst) ||
 		!strings.Contains(c, "<terma_data>\nTerma items:\n- [SCORE] Session score 71 (was 55): State the goal first\n- [ASK add_rule] Run the tests: run go test before finishing | Proposed change: Add a rule to run go test before finishing") {
 		t.Errorf("model context = %q", c)
 	}
