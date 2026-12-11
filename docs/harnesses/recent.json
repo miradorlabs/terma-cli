@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T16:25:44.31209834Z",
+  "generated_at": "2026-12-11T16:51:27.773581955Z",
   "versions": [
     {
       "harness": "codex",
@@ -186,32 +186,34 @@
       "name": "Pi",
       "version": "1.9.1",
       "released_at": "2026-12-10T21:52:16.716Z",
-      "captured_at": "2026-12-11T10:38:18.05195261Z",
+      "captured_at": "2026-12-11T16:51:27.773581955Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.9.0",
-      "changes": 2,
+      "changes": 3,
       "categories": {
         "config": 1,
-        "prompt": 1
+        "prompt": 1,
+        "request": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 1,
+        "informational": 2,
         "notable": 1
       },
-      "undocumented": 1,
+      "undocumented": 2,
       "highlights": [
         "System prompt changed (+63 −0 chars)",
+        "Header user-agent: pi/<version> (darwin; node/v24.22.3; arm64) → pi/<version> (darwin; node/v24.23.0; arm64)",
         "New setting: radiusIntroShown"
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-11T10:38:18.05195261Z",
-      "attempts": 3
+      "attempted_at": "2026-12-11T16:51:27.773581955Z",
+      "attempts": 4
     },
     {
       "harness": "codex",
