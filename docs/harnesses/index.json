@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T04:26:31.679402896Z",
+  "generated_at": "2026-12-11T05:08:45.276371439Z",
   "harnesses": [
     {
       "id": "claude",
@@ -61,10 +61,10 @@
       "changelog": "https://github.com/openai/codex/releases",
       "latest": "0.177.0",
       "support": "degraded",
-      "versions_tracked": 114,
+      "versions_tracked": 115,
       "first_tracked": "2026-01-25",
       "last_change": {
-        "from": "0.176.0",
+        "from": "0.176.1",
         "to": "0.177.0",
         "at": "2026-12-11T01:16:45.070821051Z",
         "released_at": "2026-12-11T00:37:24.385Z",

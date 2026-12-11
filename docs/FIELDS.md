@@ -1091,66 +1091,6 @@ Newest build censused: 0.177.0.
 | `stage` | safe | text | 0.166.0 | yes |
 | `status` | safe | text | 0.166.0 | yes |
 
-### `metrics/codex.skills.shadow_selection`
-
-| Key | Class | Values | First censused | In 0.177.0 |
-|---|---|---|---|---|
-| `candidate_set_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `method` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_script` | prompt · withheld | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `status` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-
-### `metrics/codex.skills.shadow_selection.catalog_entries`
-
-| Key | Class | Values | First censused | In 0.177.0 |
-|---|---|---|---|---|
-| `candidate_set_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `method` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_script` | prompt · withheld | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `status` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-
-### `metrics/codex.skills.shadow_selection.duration_ms`
-
-| Key | Class | Values | First censused | In 0.177.0 |
-|---|---|---|---|---|
-| `candidate_set_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `method` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_script` | prompt · withheld | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `status` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-
-### `metrics/codex.skills.shadow_selection.query_terms`
-
-| Key | Class | Values | First censused | In 0.177.0 |
-|---|---|---|---|---|
-| `candidate_set_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `method` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_script` | prompt · withheld | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `status` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-
-### `metrics/codex.skills.shadow_selection.reduction_bps`
-
-| Key | Class | Values | First censused | In 0.177.0 |
-|---|---|---|---|---|
-| `candidate_set_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `method` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_script` | prompt · withheld | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `status` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-
-### `metrics/codex.skills.shadow_selection.selected_entries`
-
-| Key | Class | Values | First censused | In 0.177.0 |
-|---|---|---|---|---|
-| `candidate_set_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `method` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_script` | prompt · withheld | text | 0.161.0 | **no** (last 0.173.0) |
-| `query_truncated` | unclassified | bool | 0.161.0 | **no** (last 0.173.0) |
-| `status` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-
 ### `metrics/codex.sqlite.init.count`
 
 | Key | Class | Values | First censused | In 0.177.0 |
@@ -3603,21 +3543,6 @@ Newest build censused: 0.177.0.
 | `target` | safe | text | 0.174.0 | yes |
 | `thread.id` | safe | number | 0.174.0 | yes |
 | `thread.name` | safe | text | 0.174.0 | yes |
-
-### `traces/skills.shadow_selection.rank`
-
-| Key | Class | Values | First censused | In 0.177.0 |
-|---|---|---|---|---|
-| `busy_ns` | safe | number | 0.161.0 | **no** (last 0.173.0) |
-| `catalog_entries` | unclassified | number | 0.161.0 | **no** (last 0.173.0) |
-| `code.file.path` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `code.line.number` | safe | number | 0.161.0 | **no** (last 0.173.0) |
-| `code.module.name` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `idle_ns` | safe | number | 0.161.0 | **no** (last 0.173.0) |
-| `mirador.project.id` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `target` | safe | text | 0.161.0 | **no** (last 0.173.0) |
-| `thread.id` | safe | number | 0.161.0 | **no** (last 0.173.0) |
-| `thread.name` | safe | text | 0.161.0 | **no** (last 0.173.0) |
 
 ### `traces/skills_for_config`
 

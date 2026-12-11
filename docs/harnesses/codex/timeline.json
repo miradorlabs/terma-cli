@@ -4,7 +4,7 @@
   "steps": [
     {
       "version": "0.177.0",
-      "previous": "0.176.0",
+      "previous": "0.176.1",
       "changes": [
         {
           "id": "telemetry.surfaces.metrics/codex.rollout.persistence.append",
@@ -111,6 +111,11 @@
           "documented": false
         }
       ]
+    },
+    {
+      "version": "0.176.1",
+      "previous": "0.176.0",
+      "changes": []
     },
     {
       "version": "0.176.0",

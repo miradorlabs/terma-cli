@@ -13,10 +13,10 @@
     "changelog": "https://github.com/openai/codex/releases",
     "latest": "0.177.0",
     "support": "degraded",
-    "versions_tracked": 114,
+    "versions_tracked": 115,
     "first_tracked": "2026-01-25",
     "last_change": {
-      "from": "0.176.0",
+      "from": "0.176.1",
       "to": "0.177.0",
       "at": "2026-12-11T01:16:45.070821051Z",
       "released_at": "2026-12-11T00:37:24.385Z",
@@ -37,7 +37,7 @@
         "linux/amd64"
       ],
       "support": "degraded",
-      "previous": "0.176.0",
+      "previous": "0.176.1",
       "changes": 13,
       "categories": {
         "config": 9,
@@ -57,6 +57,30 @@
       ],
       "signing": "valid",
       "attempted_at": "2026-12-11T01:16:45.070821051Z",
+      "attempts": 1
+    },
+    {
+      "version": "0.176.1",
+      "released_at": "2026-12-11T04:51:01.721Z",
+      "captured_at": "2026-12-11T05:08:45.276371439Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.176.0",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T05:08:45.276371439Z",
       "attempts": 1
     },
     {

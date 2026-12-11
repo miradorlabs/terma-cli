@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-11T04:26:30Z",
+  "generated_at": "2026-12-11T05:08:44Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -10431,7 +10431,7 @@
       "platform": "linux/amd64",
       "capability": "global.commits",
       "result": "fail",
-      "last_run": "2026-12-11T01:08:00.193853783Z",
+      "last_run": "2026-12-11T04:59:48.644636668Z",
       "terma": "terma version dev",
       "test": "TestGlobalModeClaude/installed-2.1.341"
     },
@@ -10441,7 +10441,7 @@
       "platform": "linux/amd64",
       "capability": "global.placement",
       "result": "fail",
-      "last_run": "2026-12-11T01:08:00.193855677Z",
+      "last_run": "2026-12-11T04:59:48.644638521Z",
       "terma": "terma version dev",
       "test": "TestGlobalModeClaude/installed-2.1.341"
     },
@@ -10451,7 +10451,7 @@
       "platform": "linux/amd64",
       "capability": "relay.content_allowed",
       "result": "pass",
-      "last_run": "2026-12-11T01:08:09.884090257Z",
+      "last_run": "2026-12-11T04:59:57.120230957Z",
       "first_passed": "2026-12-09T18:35:24.230262066Z",
       "terma": "terma version dev",
       "test": "TestRelayClaude/installed-2.1.341/content"
@@ -10462,7 +10462,7 @@
       "platform": "linux/amd64",
       "capability": "relay.content_withheld",
       "result": "pass",
-      "last_run": "2026-12-11T01:08:11.075854624Z",
+      "last_run": "2026-12-11T04:59:58.152402802Z",
       "first_passed": "2026-12-09T18:35:25.476604609Z",
       "terma": "terma version dev",
       "test": "TestRelayClaude/installed-2.1.341/withheld"
@@ -10473,7 +10473,7 @@
       "platform": "linux/amd64",
       "capability": "relay.only_opted_in",
       "result": "pass",
-      "last_run": "2026-12-11T01:09:03.151019391Z",
+      "last_run": "2026-12-11T05:00:49.447478372Z",
       "first_passed": "2026-12-09T18:36:17.229205601Z",
       "terma": "terma version dev",
       "test": "TestRelayNegativeControls/installed-2.1.341"
@@ -10484,7 +10484,7 @@
       "platform": "linux/amd64",
       "capability": "relay.resumed_elsewhere",
       "result": "pass",
-      "last_run": "2026-12-11T01:09:12.960123907Z",
+      "last_run": "2026-12-11T05:00:59.029540366Z",
       "first_passed": "2026-12-09T18:36:27.054578061Z",
       "terma": "terma version dev",
       "test": "TestRelayResumedElsewhere/installed-2.1.341"
@@ -10495,7 +10495,7 @@
       "platform": "linux/amd64",
       "capability": "relay.telemetry",
       "result": "pass",
-      "last_run": "2026-12-11T01:08:11.075873519Z",
+      "last_run": "2026-12-11T04:59:58.152421988Z",
       "first_passed": "2026-12-09T18:35:25.476627444Z",
       "terma": "terma version dev",
       "test": "TestRelayClaude/installed-2.1.341"
@@ -11166,6 +11166,28 @@
       "first_passed": "2026-12-10T20:22:17.546007Z",
       "terma": "terma version dev",
       "test": "TestRelayCodexDesktopResumedElsewhere/v0.176.0"
+    },
+    {
+      "harness": "codex-desktop",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.desktop",
+      "result": "pass",
+      "last_run": "2026-12-11T05:01:44.721309Z",
+      "first_passed": "2026-12-11T05:01:44.721309Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodexDesktop/v0.176.1"
+    },
+    {
+      "harness": "codex-desktop",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.resumed_elsewhere",
+      "result": "pass",
+      "last_run": "2026-12-11T05:01:59.62255Z",
+      "first_passed": "2026-12-11T05:01:59.62255Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodexDesktopResumedElsewhere/v0.176.1"
     },
     {
       "harness": "codex-desktop",
@@ -14307,6 +14329,157 @@
       "first_passed": "2026-12-10T20:20:17.329376882Z",
       "terma": "terma version dev",
       "test": "TestRelayCodex/v0.176.0"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "global.placement",
+      "result": "fail",
+      "last_run": "2026-12-11T04:58:38.271513Z",
+      "terma": "terma version dev",
+      "test": "TestGlobalModeCodex/v0.176.1"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.cold_start",
+      "result": "pass",
+      "last_run": "2026-12-11T05:05:35.961719Z",
+      "first_passed": "2026-12-11T05:05:35.961719Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodexColdStart/v0.176.1"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.content_allowed",
+      "result": "pass",
+      "last_run": "2026-12-11T05:05:09.691969Z",
+      "first_passed": "2026-12-11T05:05:09.691969Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodex/v0.176.1/content"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.content_withheld",
+      "result": "pass",
+      "last_run": "2026-12-11T05:05:22.829846Z",
+      "first_passed": "2026-12-11T05:05:22.829846Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodex/v0.176.1/withheld"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.daemon",
+      "result": "pass",
+      "last_run": "2026-12-11T05:02:51.550046Z",
+      "first_passed": "2026-12-11T05:02:51.550046Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodexDaemonTUI/v0.176.1"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.equivalent",
+      "result": "pass",
+      "last_run": "2026-12-11T05:07:34.275367Z",
+      "first_passed": "2026-12-11T05:07:34.275367Z",
+      "terma": "terma version dev",
+      "test": "TestRelayWorkloadsCodex/v0.176.1"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.replaced_mid_turn",
+      "result": "pass",
+      "last_run": "2026-12-11T05:04:57.930157Z",
+      "first_passed": "2026-12-11T05:04:57.930157Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodexMidTurn/v0.176.1/hook/replaced"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.resumed_elsewhere",
+      "result": "pass",
+      "last_run": "2026-12-11T05:03:19.878863Z",
+      "first_passed": "2026-12-11T05:03:19.878863Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodexResumedElsewhere/v0.176.1"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.telemetry",
+      "result": "pass",
+      "last_run": "2026-12-11T05:05:22.829881Z",
+      "first_passed": "2026-12-11T05:05:22.829881Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodex/v0.176.1"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "linux/amd64",
+      "capability": "global.managed",
+      "result": "fail",
+      "last_run": "2026-12-11T04:59:53.163862667Z",
+      "terma": "terma version dev",
+      "test": "TestGlobalModeManagedConfig/v0.176.1"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "linux/amd64",
+      "capability": "global.placement",
+      "result": "fail",
+      "last_run": "2026-12-11T04:59:52.919256519Z",
+      "terma": "terma version dev",
+      "test": "TestGlobalModeCodex/v0.176.1"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "linux/amd64",
+      "capability": "relay.content_allowed",
+      "result": "pass",
+      "last_run": "2026-12-11T05:00:09.581749987Z",
+      "first_passed": "2026-12-11T05:00:09.581749987Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodex/v0.176.1/content"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "linux/amd64",
+      "capability": "relay.content_withheld",
+      "result": "pass",
+      "last_run": "2026-12-11T05:00:21.165907632Z",
+      "first_passed": "2026-12-11T05:00:21.165907632Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodex/v0.176.1/withheld"
+    },
+    {
+      "harness": "codex",
+      "version": "0.176.1",
+      "platform": "linux/amd64",
+      "capability": "relay.telemetry",
+      "result": "pass",
+      "last_run": "2026-12-11T05:00:21.165930906Z",
+      "first_passed": "2026-12-11T05:00:21.165930906Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodex/v0.176.1"
     },
     {
       "harness": "codex",

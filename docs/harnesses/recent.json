@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T04:26:31.679402896Z",
+  "generated_at": "2026-12-11T05:08:45.276371439Z",
   "versions": [
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.176.1",
+      "released_at": "2026-12-11T04:51:01.721Z",
+      "captured_at": "2026-12-11T05:08:45.276371439Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.176.0",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": "valid",
+      "attempted_at": "2026-12-11T05:08:45.276371439Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -39,7 +65,7 @@
         "linux/amd64"
       ],
       "support": "degraded",
-      "previous": "0.176.0",
+      "previous": "0.176.1",
       "changes": 13,
       "categories": {
         "config": 9,
@@ -6264,36 +6290,6 @@
         "Injected context changed (+379 −332 chars)",
         "Interactive session's injected context changed (+379 −332 chars)",
         "SendMessage tool description changed (+324 −0 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.273",
-      "released_at": "2026-09-15T18:06:34.098Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.272",
-      "changes": 3,
-      "categories": {
-        "config": 3
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 3,
-        "notable": 0
-      },
-      "undocumented": 2,
-      "highlights": [
-        "New environment variable: CLAUDE_CODE_BRIDGE_CHILD_MACHINE_SETTINGS",
-        "New environment variable: CLAUDE_CODE_GATEWAY_HINT_HEADERS",
-        "New environment variable: CLAUDE_CODE_OCHRE_KITE"
       ],
       "signing": "valid"
     }
