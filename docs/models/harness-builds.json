@@ -14488,7 +14488,7 @@
           ]
         },
         "0.172.0": {
-          "captured_at": "2026-12-04T02:33:27.509079726Z",
+          "captured_at": "2026-12-11T01:16:45.070821051Z",
           "captured": true,
           "uses": [
             {
@@ -14617,6 +14617,38 @@
         },
         "0.176.0": {
           "captured_at": "2026-12-10T20:28:44.106088139Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-6.2-sol",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": false,
+                "reasoning": {
+                  "context": "all_turns",
+                  "effort": "low"
+                },
+                "text": {
+                  "verbosity": "low"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-6.2-sol",
+              "role": "compaction"
+            },
+            {
+              "model": "gpt-6.2-sol",
+              "role": "subagents"
+            }
+          ]
+        },
+        "0.177.0": {
+          "captured_at": "2026-12-11T01:16:45.070821051Z",
           "captured": true,
           "uses": [
             {
