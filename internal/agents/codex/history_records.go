@@ -30,6 +30,9 @@ const (
 
 func (p *codexHistoryParser) setCwd(cwd string) error {
 	if cwd != p.cwd {
+		if (p.cwd != "" && cwd != "") || (p.emittedAny && cwd != p.segCwd) {
+			p.multiCwd = true
+		}
 		for callID := range p.pendingCalls {
 			p.priorCwdCalls[callID] = true
 		}
@@ -45,6 +48,7 @@ func (p *codexHistoryParser) setCwd(cwd string) error {
 }
 
 func (p *codexHistoryParser) ensureSegment(ts time.Time) {
+	p.emittedAny = true
 	if !p.segStarted {
 		p.segStarted = true
 		p.segCwd = p.cwd

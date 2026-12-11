@@ -21,6 +21,13 @@ type titleState struct {
 }
 
 func SpoolTitle(e Env, r *Repo, stateDir, sessionID string, attrs map[string]any, read func() (title string, found bool, err error)) {
+	SpoolTitleWithSource(e, r, stateDir, sessionID, attrs, func() (string, string, bool, error) {
+		title, found, err := read()
+		return title, "", found, err
+	})
+}
+
+func SpoolTitleWithSource(e Env, r *Repo, stateDir, sessionID string, attrs map[string]any, read func() (title, source string, found bool, err error)) {
 	if e.Spool == nil || !session.ValidID(sessionID) {
 		return
 	}
@@ -48,7 +55,7 @@ func SpoolTitle(e Env, r *Repo, stateDir, sessionID string, attrs map[string]any
 		}
 		return
 	}
-	title, found, err := read()
+	title, source, found, err := read()
 	if err != nil {
 		e.Logf("title: %v", err)
 		return
@@ -59,6 +66,12 @@ func SpoolTitle(e Env, r *Repo, stateDir, sessionID string, attrs map[string]any
 		return
 	}
 	out := maps.Clone(attrs)
+	if out == nil {
+		out = map[string]any{}
+	}
+	if source != "" {
+		out[semconv.TermaEvidenceSourceKey] = source
+	}
 	out[semconv.TermaSessionTitleKey], out[AttrProjectID] = title, r.ProjectID
 	if err := e.Spool.Append(e.Routed(r, spool.Event{Time: e.Time(), Name: semconv.TermaSessionTitleEvent, SessionID: sessionID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: out})); err != nil {
 		e.Logf("title: %v", err)

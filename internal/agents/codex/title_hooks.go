@@ -1,12 +1,12 @@
 package codex
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"time"
-	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -14,13 +14,27 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-const codexTitleMaxText = 256
+const (
+	codexTitleMaxText          = 256
+	codexPostToolTitleInterval = 30 * time.Second
+)
 
 type codexTitleState struct {
+	Hash      string    `json:"hash,omitempty"`
+	Source    string    `json:"source,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
+	CheckedAt time.Time `json:"checked_at,omitempty"`
 }
 
 func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput, collected bool) {
+	captureCodexTitleWithThrottle(ctx, e, r, in, collected, false)
+}
+
+func captureCodexTitleThrottled(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput, collected bool) {
+	captureCodexTitleWithThrottle(ctx, e, r, in, collected, true)
+}
+
+func captureCodexTitleWithThrottle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput, collected, throttled bool) {
 	if !collected || e.Spool == nil || !session.ValidID(in.SessionID) || !repliesConsented(e.Consent(r)) {
 		return
 	}
@@ -39,44 +53,60 @@ func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *
 	if readErr == nil && json.Unmarshal(b, &last) != nil {
 		last = codexTitleState{}
 	}
+	now := e.Time()
+	if throttled && !last.CheckedAt.IsZero() && !now.Before(last.CheckedAt) && now.Sub(last.CheckedAt) < codexPostToolTitleInterval {
+		return
+	}
+	saveChecked := func(state codexTitleState) {
+		state.CheckedAt = now
+		if b, err := json.Marshal(state); err == nil {
+			if err := hookrun.WriteState(path, b); err != nil {
+				e.Logf("title state: %v", err)
+			}
+		}
+		if os.IsNotExist(readErr) {
+			hookrun.PruneState(dir, now.Add(-spool.MaxAge))
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, codexCaptureTimeout)
 	defer cancel()
 	title, found, err := readThreadTitle(ctx, in.SessionID)
 	if err != nil {
 		e.Logf("codex title: %v", err)
+		if throttled {
+			saveChecked(last)
+		}
 		return
 	}
-	if !found || title.UpdatedAt.Equal(last.UpdatedAt) {
+	if !found {
+		if throttled {
+			saveChecked(last)
+		}
+		return
+	}
+	text := hookrun.TruncateBytes(title.Name, codexTitleMaxText)
+	hash := hookrun.EvidenceID(text)
+	source := cmp.Or(title.Source, sourceCodexSessionIndex)
+	sameText := (last.Hash != "" && hash == last.Hash) || (last.Hash == "" && !last.UpdatedAt.IsZero() && title.UpdatedAt.Equal(last.UpdatedAt))
+	sameSource := last.Source == "" || source == last.Source
+	if sameText && sameSource {
+		if throttled {
+			saveChecked(last)
+		}
 		return
 	}
 	attrs := map[string]any{
-		semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: sourceCodexSessionIndex,
-		semconv.TermaSessionTitleKey: truncateRunes(title.Name, codexTitleMaxText), hookrun.AttrProjectID: r.ProjectID,
+		semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: source,
+		semconv.TermaSessionTitleKey: text, hookrun.AttrProjectID: r.ProjectID,
 	}
-	at := e.Time()
-	if !title.UpdatedAt.IsZero() && !title.UpdatedAt.After(at) {
+	hadPrev := last.Hash != "" || !last.UpdatedAt.IsZero()
+	at := now
+	if !hadPrev && !title.UpdatedAt.IsZero() && !title.UpdatedAt.After(at) {
 		at = title.UpdatedAt
 	}
 	if err := e.Spool.Append(e.Routed(r, spool.Event{Time: at, Name: semconv.TermaSessionTitleEvent, SessionID: in.SessionID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs})); err != nil {
 		e.Logf("codex title: %v", err)
 		return
 	}
-	if b, err := json.Marshal(codexTitleState{UpdatedAt: title.UpdatedAt}); err == nil {
-		if err := hookrun.WriteState(path, b); err != nil {
-			e.Logf("title state: %v", err)
-		}
-	}
-	if os.IsNotExist(readErr) {
-		hookrun.PruneState(dir, e.Time().Add(-spool.MaxAge))
-	}
-}
-
-func truncateRunes(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
+	saveChecked(codexTitleState{Hash: hash, Source: source, UpdatedAt: title.UpdatedAt})
 }

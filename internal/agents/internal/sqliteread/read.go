@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -84,6 +85,35 @@ func Read(ctx context.Context, path string, fn func(*sql.Tx) error) error {
 		return readLive(ctx, path, pre, fn, false)
 	}
 	return err
+}
+
+func ReadRetry(ctx context.Context, path string, retries int, wait time.Duration, fn func(*sql.Tx) error) error {
+	if retries < 0 {
+		retries = 0
+	}
+	var lastErr error
+	for attempt := 0; attempt <= retries; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+		err := Read(ctx, path, fn)
+		switch {
+		case err == nil:
+			return nil
+		case errors.Is(err, fs.ErrNotExist):
+			return err
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case !errors.Is(err, ErrChanged):
+			return err
+		}
+		lastErr = err
+	}
+	return lastErr
 }
 
 func readClosed(ctx context.Context, path string, pre os.FileInfo, fn func(*sql.Tx) error) error {

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -15,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/t3state"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -51,9 +50,9 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	refuses := antigravityHistoryRefuses(func() []string {
 		return antigravityHistoryCwds(appData, file.SessionID, place.cwd, summary.workspaces)
 	}, opts.AdmitPath)
-	var title func() (string, bool)
+	var title func() (antigravityTitle, bool)
 	if placed {
-		title = func() (string, bool) { return antigravityHistoryTitle(appData, file.SessionID) }
+		title = func() (antigravityTitle, bool) { return antigravityHistoryTitle(ctx, appData, file.SessionID) }
 	}
 	if !opts.IncludeSupplemental {
 		count := 0
@@ -67,8 +66,21 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	if !placed {
 		return nil
 	}
+	var (
+		modelsLoaded bool
+		models       antigravityTrajectoryModels
+	)
+	modelFor := func(step int64) (string, string) {
+		if !modelsLoaded {
+			modelsLoaded = true
+			if m, err := readAntigravityTrajectoryModels(ctx, antigravityTrajectoryDBPath(appData, file.SessionID)); err == nil {
+				models = m
+			}
+		}
+		return models.exactForStep(step), models.latest
+	}
 	start, identity := antigravityParentLink(file.SessionID, summary, opts.ParentPresent)
-	r := &antigravityReplay{id: file.SessionID, start: start, identity: identity, refuses: refuses}
+	r := &antigravityReplay{id: file.SessionID, start: start, identity: identity, refuses: refuses, modelFor: modelFor}
 	var batch []spool.Event
 	flush := func() error {
 		if len(batch) == 0 {
@@ -113,14 +125,10 @@ func antigravityParentLink(id string, child antigravitySummary, present func(str
 	return link, identity
 }
 
-func antigravityHistoryTitle(appData, id string) (string, bool) {
-	dir := filepath.Join(appData, "annotations")
-	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return "", false
-	}
-	title, found, err := readAntigravityTitle(filepath.Join(dir, id+".pbtxt"))
+func antigravityHistoryTitle(ctx context.Context, appData, id string) (antigravityTitle, bool) {
+	title, found, err := readAntigravityTitleForWith(ctx, appData, id, t3state.ReadTitleCached)
 	if err != nil || !found {
-		return "", false
+		return antigravityTitle{}, false
 	}
 	return title, true
 }

@@ -64,6 +64,9 @@ type codexHistoryParser struct {
 	segCount       int
 	segNative      []*logspb.LogRecord
 	segSupplements []*logspb.LogRecord
+	multiCwd       bool
+	emittedAny     bool
+	readTitle      func() (threadTitle, bool)
 }
 
 func newCodexHistoryParser(sessionID string, includeSupplemental, scanOnly bool, emit func(agents.HistorySegment) error) *codexHistoryParser {
@@ -115,10 +118,6 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		return p.handleResponseItem(rec.Payload, ts, offset)
 	}
 	return nil
-}
-
-func (p *codexHistoryParser) finish() error {
-	return p.flushSegment()
 }
 
 func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time.Time) error {
