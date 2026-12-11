@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T21:39:30.195651489Z",
+  "generated_at": "2026-12-11T19:13:53.756990501Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -14,7 +14,7 @@
       "name": "OpenAI",
       "docs": "https://developers.openai.com/api/docs/models",
       "changelog": "https://developers.openai.com/api/docs/changelog",
-      "models": 22
+      "models": 23
     },
     {
       "id": "google",
@@ -62,15 +62,15 @@
       "released_at": "2026-11-17",
       "first_seen": "2026-11-17T17:52:19.903341675Z",
       "predecessor": "gpt-6-astra",
-      "successor": null,
+      "successor": "gpt-6.3-astra",
       "context_window": 1050000,
       "max_output": 128000,
       "knowledge_cutoff": "2026-05-18",
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-10T15:26:42.214150516Z",
-        "changes": 1
+        "at": "2026-12-11T19:13:53.756990501Z",
+        "changes": 2
       },
       "probed": false
     },
@@ -857,8 +857,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-12T22:38:32.071670157Z",
-        "changes": 2
+        "at": "2026-12-11T19:13:53.756990501Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -1082,7 +1082,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-17T17:52:19.903341675Z",
+        "at": "2026-12-11T19:13:53.756990501Z",
         "changes": 1
       },
       "probed": false
@@ -1289,7 +1289,7 @@
       "reasoning": null,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-17T17:52:19.903341675Z",
+        "at": "2026-12-11T19:13:53.756990501Z",
         "changes": 1
       },
       "probed": false
@@ -1483,6 +1483,24 @@
         "at": "2026-12-04T20:38:25.172642251Z",
         "changes": 1
       },
+      "probed": false
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "vendor": "openai",
+      "name": "GPT-6.3 Astra",
+      "family": "gpt-astra",
+      "status": null,
+      "released_at": null,
+      "first_seen": "2026-12-11T19:13:53.756990501Z",
+      "predecessor": "gpt-6.2-astra",
+      "successor": null,
+      "context_window": 1050000,
+      "max_output": 128000,
+      "knowledge_cutoff": "2026-05-18",
+      "reasoning": true,
+      "harnesses": [],
+      "last_change": null,
       "probed": false
     },
     {

@@ -3,6 +3,50 @@
   "id": "gpt-6.2-astra",
   "steps": [
     {
+      "at": "2026-12-11T19:13:53.756990501Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/description",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "description"
+          ],
+          "title": "Description: Our most capable model for your hardest projects, from start to finish. → A reasoning model for coding, computer use, and document editing.",
+          "impact": "notable",
+          "before": "Our most capable model for your hardest projects, from start to finish.",
+          "after": "A reasoning model for coding, computer use, and document editing.",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+67 −116 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,9 +2,7 @@\n \n > For the complete documentation index, see [llms.txt](/llms.txt). Markdown versions of documentation pages are available by appending `.md` to the page URL.\n \n-> Our most capable model for your hardest projects, from start to finish.\n-\n-**Latest** · State-of-the-art intelligence\n+> A reasoning model for coding, computer use, and document editing.\n \n Model ID: `gpt-6.2-astra`\n \n",
+          "stats": {
+            "added_chars": 67,
+            "removed_chars": 116
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-10T15:26:42.214150516Z",
       "event": "changed",
       "changes": [

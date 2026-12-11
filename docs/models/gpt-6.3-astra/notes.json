@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "gpt-6.3-astra",
+  "predecessor": "gpt-6.2-astra",
+  "whats_new": null,
+  "vendor_highlights": [
+    "GPT-6.3 Astra is available in the Responses API and Chat Completions for complex coding, visual design, and research.",
+    "Use the video understanding tool (video_read) in the Responses API to let GPT-6.3 Astra choose which parts of a video to inspect.",
+    "Persistent reasoning is now in beta in the Responses API."
+  ],
+  "changelog": [
+    {
+      "date": "2026-12-11",
+      "url": "https://developers.openai.com/api/docs/changelog",
+      "text": "Feature · Model: gpt-6.3-astra · API: v1/responses · API: v1/chat/completions\n\n[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) is available in the Responses API and Chat Completions for complex coding, visual design, and research. In the Responses API, you can [send audio directly](https://developers.openai.com/api/docs/guides/audio-understanding) and ask about speech or other sounds without transcribing the recording first.\n\nSee how to [migrate from GPT-6.2 Astra](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#gpt-6.3-astra-migration-quickstart)."
+    },
+    {
+      "date": "2026-12-11",
+      "url": "https://developers.openai.com/api/docs/changelog",
+      "text": "Feature · Model: gpt-6.3-astra · API: v1/responses\n\nUse the [video understanding tool](https://developers.openai.com/api/docs/guides/tools-video-understanding) (`video_read`) in the Responses API to let GPT-6.3 Astra choose which parts of a video to inspect. It can revisit a segment to sample more frames or listen to the audio."
+    },
+    {
+      "date": "2026-12-11",
+      "url": "https://developers.openai.com/api/docs/changelog",
+      "text": "Feature · Model: gpt-6.3-astra · API: v1/responses\n\n[Persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning) is now in beta in the Responses API. Give GPT-6.3 Astra a goal and up to 24 hours per turn to use tools, check its work, and try another approach."
+    }
+  ],
+  "changes": [
+    {
+      "id": "facts/input_modalities/audio",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "input_modalities",
+        "audio"
+      ],
+      "title": "Input added: audio",
+      "impact": "notable",
+      "before": null,
+      "after": "audio",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/tools/video_read",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "tools",
+        "video_read"
+      ],
+      "title": "Built-in tool added: video_read",
+      "impact": "notable",
+      "before": null,
+      "after": "video_read",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Input added: audio",
+    "Built-in tool added: video_read"
+  ]
+}

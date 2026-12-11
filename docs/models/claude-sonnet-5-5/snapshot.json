@@ -457,8 +457,8 @@
       "role": "alias",
       "label": "opusplan",
       "first": "2.1.284",
-      "last": "2.1.345",
-      "builds": 54,
+      "last": "2.1.346",
+      "builds": 55,
       "current": true
     },
     {
@@ -467,8 +467,8 @@
       "role": "alias",
       "label": "sonnet",
       "first": "2.1.284",
-      "last": "2.1.345",
-      "builds": 54,
+      "last": "2.1.346",
+      "builds": 55,
       "current": true
     },
     {
@@ -477,8 +477,8 @@
       "role": "alias",
       "label": "sonnet[1m]",
       "first": "2.1.284",
-      "last": "2.1.345",
-      "builds": 54,
+      "last": "2.1.346",
+      "builds": 55,
       "current": true
     }
   ]

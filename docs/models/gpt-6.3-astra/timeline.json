@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "gpt-6.3-astra",
+  "steps": [
+    {
+      "at": "2026-12-11T19:13:53.756990501Z",
+      "event": "listed",
+      "changes": []
+    }
+  ]
+}

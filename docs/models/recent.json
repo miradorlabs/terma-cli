@@ -1,7 +1,28 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T21:39:30.195651489Z",
+  "generated_at": "2026-12-11T19:13:53.756990501Z",
   "events": [
+    {
+      "at": "2026-12-11T19:13:53.756990501Z",
+      "model": "gpt-6.3-astra",
+      "vendor": "openai",
+      "name": "GPT-6.3 Astra",
+      "event": "listed",
+      "changes": 0,
+      "highlights": []
+    },
+    {
+      "at": "2026-12-11T19:13:53.756990501Z",
+      "model": "gpt-6.2-astra",
+      "vendor": "openai",
+      "name": "GPT-6.2 Astra",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Description: Our most capable model for your hardest projects, from start to finish. → A reasoning model for coding, computer use, and document editing.",
+        "Model page changed (+67 −116 chars)"
+      ]
+    },
     {
       "at": "2026-12-09T16:43:59.976929522Z",
       "model": "claude-sonnet-5-5",
