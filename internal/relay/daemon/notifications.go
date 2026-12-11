@@ -89,15 +89,16 @@ func (n *Notifier) Pass(ctx context.Context) {
 	sem := make(chan struct{}, notificationsFetches)
 	var wg sync.WaitGroup
 	for _, sub := range subs {
-		job, ok := n.plan(sub, active, now)
-		if !ok {
-			continue
-		}
 		select {
 		case <-ctx.Done():
 			wg.Wait()
 			return
 		case sem <- struct{}{}:
+		}
+		job, ok := n.plan(sub, active, n.now())
+		if !ok {
+			<-sem
+			continue
 		}
 		wg.Go(func() {
 			defer func() { <-sem }()
@@ -108,6 +109,9 @@ func (n *Notifier) Pass(ctx context.Context) {
 }
 
 func (n *Notifier) plan(sub notifications.Sub, active *config.Config, now time.Time) (notifyJob, bool) {
+	if !notifications.Enabled(n.StateDir) {
+		return notifyJob{}, false
+	}
 	raw, live := claim.Read(n.StateDir, sub.ID, now)
 	if !live || raw.Kind == "" && raw.ProjectID == "" || raw.Account != sub.Account {
 		return notifyJob{}, false
@@ -122,6 +126,10 @@ func (n *Notifier) plan(sub notifications.Sub, active *config.Config, now time.T
 	}
 	t, ok := cp.st.Project(routed.Queued.Enrollment)
 	if !ok || t.AuthURL != cp.cfg.AuthURL || !t.Policy.Validated() || t.Policy.Expired(now) {
+		return notifyJob{}, false
+	}
+	rc := n.Router.Recheck(routed.Queued.Enrollment, sub.Account)
+	if rc.StateID() != cp.st.StateID || rc.Entry(routed.Queued).Verdict != relay.SendNow {
 		return notifyJob{}, false
 	}
 	n.mu.Lock()

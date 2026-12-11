@@ -286,3 +286,45 @@ func TestNotifierPollsEvery30To60SecondsWithJitter(t *testing.T) {
 		}
 	})
 }
+
+func TestNotifierRechecksARouteCachedBeforeAPolicyChange(t *testing.T) {
+	rig := newNotifyRig(t)
+	rig.session("sess-1", notifyAcct)
+	if n := rig.pass(time.Second); n != 1 {
+		t.Fatalf("fetched %d times", n)
+	}
+	if _, err := routing.Update(rig.stateDir, "default", routing.Expect{Account: notifyAcct}, func(s *routing.State) error {
+		tm := s.Projects[0]
+		p := tm.Policy
+		p.Repositories, p.Revision = []string{"github.com/acme/other"}, 2
+		_, err := s.ApplyRefresh(routing.Refresh{EnrollmentID: tm.EnrollmentID, Epoch: tm.Epoch, Policy: &p, At: rig.now})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := rig.pass(0); n != 0 {
+		t.Errorf("fetched %d times for a repository the project no longer admits", n)
+	}
+}
+
+func TestNotifierQueuedFetchesRespectARefusalFromAnEarlierOne(t *testing.T) {
+	rig := newNotifyRig(t)
+	for i := range notificationsFetches + 1 {
+		rig.session(fmt.Sprintf("sess-%d", i), notifyAcct)
+	}
+	var inFlight atomic.Int32
+	all := make(chan struct{})
+	rig.answer = func(notifications.Request) (notifications.Response, error) {
+		if inFlight.Add(1) == notificationsFetches {
+			close(all)
+		}
+		select {
+		case <-all:
+		case <-time.After(5 * time.Second):
+		}
+		return refuse(notifications.Throttled, time.Hour)(notifications.Request{})
+	}
+	if n := rig.pass(time.Second); n != notificationsFetches {
+		t.Errorf("fetched %d times; want %d, then none after the host throttled", n, notificationsFetches)
+	}
+}
