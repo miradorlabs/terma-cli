@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T19:13:53.756990501Z",
+  "generated_at": "2026-12-11T19:25:47.706556863Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -32,6 +32,27 @@
     }
   ],
   "models": [
+    {
+      "id": "gpt-6.3-astra",
+      "vendor": "openai",
+      "name": "GPT-6.3 Astra",
+      "family": "gpt-astra",
+      "status": null,
+      "released_at": "2026-12-11",
+      "first_seen": "2026-12-11T19:13:53.756990501Z",
+      "predecessor": "gpt-6.2-astra",
+      "successor": null,
+      "context_window": 1050000,
+      "max_output": 128000,
+      "knowledge_cutoff": "2026-05-18",
+      "reasoning": true,
+      "harnesses": [],
+      "last_change": {
+        "at": "2026-12-11T19:25:47.706556863Z",
+        "changes": 3
+      },
+      "probed": false
+    },
     {
       "id": "gemini-4-neon",
       "vendor": "google",
@@ -1483,24 +1504,6 @@
         "at": "2026-12-04T20:38:25.172642251Z",
         "changes": 1
       },
-      "probed": false
-    },
-    {
-      "id": "gpt-6.3-astra",
-      "vendor": "openai",
-      "name": "GPT-6.3 Astra",
-      "family": "gpt-astra",
-      "status": null,
-      "released_at": null,
-      "first_seen": "2026-12-11T19:13:53.756990501Z",
-      "predecessor": "gpt-6.2-astra",
-      "successor": null,
-      "context_window": 1050000,
-      "max_output": 128000,
-      "knowledge_cutoff": "2026-05-18",
-      "reasoning": true,
-      "harnesses": [],
-      "last_change": null,
       "probed": false
     },
     {

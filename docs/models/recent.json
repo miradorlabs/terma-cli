@@ -1,7 +1,20 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T19:13:53.756990501Z",
+  "generated_at": "2026-12-11T19:25:47.706556863Z",
   "events": [
+    {
+      "at": "2026-12-11T19:25:47.706556863Z",
+      "model": "gpt-6.3-astra",
+      "vendor": "openai",
+      "name": "GPT-6.3 Astra",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Open weights: now no",
+        "Release date: now 2026-12-11",
+        "Sampling parameters: now no"
+      ]
+    },
     {
       "at": "2026-12-11T19:13:53.756990501Z",
       "model": "gpt-6.3-astra",

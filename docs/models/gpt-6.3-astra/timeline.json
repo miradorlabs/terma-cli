@@ -3,6 +3,63 @@
   "id": "gpt-6.3-astra",
   "steps": [
     {
+      "at": "2026-12-11T19:25:47.706556863Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/open_weights",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "open_weights"
+          ],
+          "title": "Open weights: now no",
+          "impact": "notable",
+          "before": null,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/released_at",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "released_at"
+          ],
+          "title": "Release date: now 2026-12-11",
+          "impact": "notable",
+          "before": null,
+          "after": "2026-12-11",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/sampling_parameters",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "sampling_parameters"
+          ],
+          "title": "Sampling parameters: now no",
+          "impact": "notable",
+          "before": null,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-11T19:13:53.756990501Z",
       "event": "listed",
       "changes": []

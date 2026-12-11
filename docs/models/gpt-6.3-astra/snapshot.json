@@ -33,17 +33,20 @@
     "max_input": 922000,
     "max_output": 128000,
     "name": "GPT-6.3 Astra",
+    "open_weights": false,
     "output_modalities": [
       "text"
     ],
     "reasoning": true,
     "reasoning_efforts": [
-      "max",
-      "xhigh",
-      "high",
+      "low",
       "medium",
-      "low"
+      "high",
+      "xhigh",
+      "max"
     ],
+    "released_at": "2026-12-11",
+    "sampling_parameters": false,
     "structured_outputs": true,
     "tool_calling": true,
     "tools": [
@@ -66,6 +69,7 @@
   },
   "provenance": {
     "context_window": {
+      "models.dev": 1050000,
       "openai-docs": 1050000,
       "openrouter": 1050000
     },
@@ -94,6 +98,12 @@
       ]
     },
     "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "pdf",
+        "audio"
+      ],
       "openai-docs": [
         "text",
         "image",
@@ -106,20 +116,30 @@
       ]
     },
     "knowledge_cutoff": {
+      "models.dev": "2026-05-18",
       "openai-docs": "2026-05-18"
     },
     "max_input": {
+      "models.dev": 922000,
       "openai-docs": 922000
     },
     "max_output": {
+      "models.dev": 128000,
       "openai-docs": 128000,
       "openrouter": 128000
     },
     "name": {
+      "models.dev": "GPT-6.3 Astra",
       "openai-docs": "GPT-6.3 Astra",
       "openrouter": "GPT-6.3 Astra"
     },
+    "open_weights": {
+      "models.dev": false
+    },
     "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
       "openai-docs": [
         "text"
       ],
@@ -128,10 +148,18 @@
       ]
     },
     "reasoning": {
+      "models.dev": true,
       "openai-docs": true,
       "openrouter": true
     },
     "reasoning_efforts": {
+      "models.dev": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
       "openrouter": [
         "max",
         "xhigh",
@@ -140,10 +168,18 @@
         "low"
       ]
     },
+    "released_at": {
+      "models.dev": "2026-12-11"
+    },
+    "sampling_parameters": {
+      "models.dev": false
+    },
     "structured_outputs": {
+      "models.dev": true,
       "openai-docs": true
     },
     "tool_calling": {
+      "models.dev": true,
       "openai-docs": true,
       "openrouter": true
     },
@@ -171,6 +207,7 @@
   },
   "disagreements": [],
   "sources": {
+    "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
     "openrouter": "https://openrouter.ai/openai/gpt-6.3-astra"
   },
