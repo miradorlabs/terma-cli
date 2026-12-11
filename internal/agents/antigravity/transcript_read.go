@@ -40,6 +40,7 @@ type antigravityCallState struct {
 	OutcomesOffset      int64                          `json:"outcomes_offset,omitempty"`
 	OutcomesTail        string                         `json:"outcomes_tail,omitempty"`
 	StepOutcomes        map[int64]bool                 `json:"step_outcomes,omitempty"`
+	Model               string                         `json:"model,omitempty"`
 }
 
 const antigravityLineLimit = 8 << 20

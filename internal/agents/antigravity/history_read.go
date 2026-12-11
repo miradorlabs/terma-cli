@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -51,13 +49,26 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	refuses := antigravityHistoryRefuses(func() []string {
 		return antigravityHistoryCwds(appData, file.SessionID, place.cwd, summary.workspaces)
 	}, opts.AdmitPath)
-	var title func() (string, bool)
+	var title func() (antigravityTitle, bool)
 	if placed {
-		title = func() (string, bool) { return antigravityHistoryTitle(appData, file.SessionID) }
+		title = func() (antigravityTitle, bool) { return antigravityHistoryTitle(ctx, appData, file.SessionID) }
+	}
+	var (
+		modelsLoaded bool
+		models       antigravityTrajectoryModels
+	)
+	modelFor := func(step int64) string {
+		if !modelsLoaded {
+			modelsLoaded = true
+			if m, err := readAntigravityTrajectoryModels(ctx, antigravityTrajectoryDBPath(appData, file.SessionID)); err == nil {
+				models = m
+			}
+		}
+		return models.forStep(step)
 	}
 	if !opts.IncludeSupplemental {
 		count := 0
-		r := &antigravityReplay{id: file.SessionID, out: func(spool.Event) error { count++; return nil }, refuses: refuses}
+		r := &antigravityReplay{id: file.SessionID, out: func(spool.Event) error { count++; return nil }, refuses: refuses, modelFor: modelFor}
 		if err := replayAntigravity(ctx, file.Path, r, title); err != nil || count == 0 {
 			return err
 		}
@@ -68,7 +79,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		return nil
 	}
 	start, identity := antigravityParentLink(file.SessionID, summary, opts.ParentPresent)
-	r := &antigravityReplay{id: file.SessionID, start: start, identity: identity, refuses: refuses}
+	r := &antigravityReplay{id: file.SessionID, start: start, identity: identity, refuses: refuses, modelFor: modelFor}
 	var batch []spool.Event
 	flush := func() error {
 		if len(batch) == 0 {
@@ -113,14 +124,10 @@ func antigravityParentLink(id string, child antigravitySummary, present func(str
 	return link, identity
 }
 
-func antigravityHistoryTitle(appData, id string) (string, bool) {
-	dir := filepath.Join(appData, "annotations")
-	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return "", false
-	}
-	title, found, err := readAntigravityTitle(filepath.Join(dir, id+".pbtxt"))
+func antigravityHistoryTitle(ctx context.Context, appData, id string) (antigravityTitle, bool) {
+	title, found, err := readAntigravityTitleFor(ctx, appData, id)
 	if err != nil || !found {
-		return "", false
+		return antigravityTitle{}, false
 	}
 	return title, true
 }

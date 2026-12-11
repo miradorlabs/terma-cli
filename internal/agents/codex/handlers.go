@@ -28,6 +28,7 @@ const (
 	sourceCodexRollout      = "codex_rollout"
 	sourceCodexHook         = "codex_hook"
 	sourceCodexSessionIndex = "codex_session_index"
+	sourceCodexStateDB      = "codex_state_db"
 )
 
 const codexCaptureTimeout = time.Second

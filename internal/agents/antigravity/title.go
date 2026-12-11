@@ -1,12 +1,14 @@
 package antigravity
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
@@ -15,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/dynamicpb"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/t3state"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
@@ -23,14 +26,27 @@ const sourceAntigravityAnnotations = "antigravity_annotations"
 
 var antigravityTitleDir = hookrun.AgentStateDir(Agent{}.Name(), "titles")
 
-const antigravityAnnotationsMaxBytes = 64 << 10
+const (
+	antigravityAnnotationsMaxBytes = 64 << 10
+	antigravityTitleTimeout        = time.Second
+)
 
-func antigravityAnnotations(in *antigravityHookInput) string {
+func antigravityAppData(in *antigravityHookInput) string {
+	if appData, ok := antigravityTrajectoryAppData(in); ok {
+		return appData
+	}
 	transcript := antigravityTranscript(in)
 	if transcript == "" {
 		return ""
 	}
-	appData := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(transcript)))))
+	return filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(transcript)))))
+}
+
+func antigravityAnnotations(in *antigravityHookInput) string {
+	appData := antigravityAppData(in)
+	if appData == "" {
+		return ""
+	}
 	return filepath.Join(appData, "annotations", in.id()+".pbtxt")
 }
 
@@ -91,13 +107,43 @@ func readAntigravityTitle(path string) (title string, found bool, err error) {
 	return title, title != "", nil
 }
 
-func (c *antigravityConversation) spoolTitle() {
+type antigravityTitle struct {
+	Text   string
+	Source string
+}
+
+func readAntigravityTitleFor(ctx context.Context, appData, id string) (antigravityTitle, bool, error) {
+	if appData == "" || id == "" {
+		return antigravityTitle{}, false, nil
+	}
+	annotations := filepath.Join(appData, "annotations", id+".pbtxt")
+	if title, found, err := readAntigravityTitle(annotations); err != nil || found {
+		return antigravityTitle{Text: title, Source: sourceAntigravityAnnotations}, found, err
+	}
+	dbPath := t3state.DBPathFromProviderPath(appData)
+	if dbPath == "" {
+		return antigravityTitle{}, false, nil
+	}
+	t3Title, ok, err := t3state.ReadTitle(ctx, dbPath, id)
+	if err != nil || !ok {
+		return antigravityTitle{}, false, err
+	}
+	return antigravityTitle{Text: t3Title.Text, Source: t3state.EvidenceSource}, true, nil
+}
+
+func (c *antigravityConversation) spoolTitle(ctx context.Context) {
 	if !c.held || !c.contentFor().prompts {
 		return
 	}
-	path := antigravityAnnotations(c.in)
+	appData := antigravityAppData(c.in)
 	attrs := map[string]any{semconv.GenAIMainAgentNameKey: antigravityTool, semconv.TermaEvidenceSourceKey: sourceAntigravityAnnotations}
 	hookrun.SpoolTitle(c.at(c.e), c.r, antigravityTitleDir, c.in.id(), attrs, func() (string, bool, error) {
-		return readAntigravityTitle(path)
+		readCtx, cancel := context.WithTimeout(ctx, antigravityTitleTimeout)
+		defer cancel()
+		title, found, err := readAntigravityTitleFor(readCtx, appData, c.in.id())
+		if found && title.Source != "" {
+			attrs[semconv.TermaEvidenceSourceKey] = title.Source
+		}
+		return title.Text, found, err
 	})
 }

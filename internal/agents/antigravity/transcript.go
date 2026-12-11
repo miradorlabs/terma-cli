@@ -120,7 +120,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 				c.flushPendingPre(ctx, own, antigravityLineTime(s, e.Time()), true)
 			}
 		}
-		return c.send(s, own)
+		return c.send(ctx, s, own)
 	})
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		e.Logf("antigravity transcript: %v", err)
@@ -137,6 +137,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 	next.OutcomesOffset = c.state.OutcomesOffset
 	next.OutcomesTail = c.state.OutcomesTail
 	next.StepOutcomes = c.state.StepOutcomes
+	next.Model = c.state.Model
 	c.state = next
 	return err == nil
 }
@@ -151,7 +152,7 @@ func (c *antigravityConversation) flushPendingPre(ctx context.Context, turn stri
 		turn = p.TurnID
 	}
 	in := &antigravityHookInput{
-		ModelName:       cmp.Or(p.ModelName, c.in.ModelName),
+		ModelName:       c.modelFor(ctx, -1, cmp.Or(p.ModelName, c.in.ModelName)),
 		InvocationNum:   p.InvocationNum,
 		InitialNumSteps: p.InitialNumSteps,
 		ExecutionNum:    p.ExecutionNum,
@@ -169,7 +170,7 @@ func (c *antigravityConversation) flushPendingPre(ctx context.Context, turn stri
 	})
 }
 
-func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
+func (c *antigravityConversation) send(ctx context.Context, s antigravityStep, turn string) bool {
 	e, r, id := c.e, c.r, c.in.id()
 	at := antigravityLineTime(s, e.Time())
 	if !isAntigravityAuxiliaryStep(s) {
@@ -203,6 +204,11 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 		}
 		return true
 	case s.Type == "PLANNER_RESPONSE":
+		if s.Model == "" {
+			s.Model = c.modelFor(ctx, *s.StepIndex, "")
+		} else {
+			c.state.Model = s.Model
+		}
 		ev := antigravityCallEventWithContext(id, s, turn, c.state.ContextWindow, c.state.CompactionThreshold, c.state.Bytes, contexttelemetry.AgentIdentity{})
 		ev.Time = c.stamp(at)
 		if !e.EmitFor(r, ev) {
@@ -215,7 +221,7 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 				return false
 			}
 		}
-		return c.sendToolCalls(s, turn, at)
+		return c.sendToolCalls(ctx, s, turn, at)
 	case isAntigravityCompactionStep(s.Type):
 		ev := antigravityCompactionEvent(id, s, turn, contexttelemetry.AgentIdentity{}, c.state.ContextWindow, c.state.CompactionThreshold)
 		ev.Time = c.stamp(at)
@@ -247,14 +253,14 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 	return true
 }
 
-func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, at time.Time) bool {
+func (c *antigravityConversation) sendToolCalls(ctx context.Context, s antigravityStep, turn string, at time.Time) bool {
 	if !c.acp || len(s.ToolCalls) == 0 {
 		return true
 	}
 	e, r, id := c.e, c.r, c.in.id()
 	outcomes := c.stepOutcomes()
 	hookStep, _, hasHookStep := hookrun.JSONNumber(c.in.StepIdx, true)
-	model := cmp.Or(s.Model, c.in.ModelName)
+	model := c.modelFor(ctx, *s.StepIndex, s.Model)
 	for i, tc := range s.ToolCalls {
 		stepIdx := *s.StepIndex + int64(i) + 1
 		if slices.Contains(c.state.EmittedToolSteps, stepIdx) {

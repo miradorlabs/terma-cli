@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"os"
@@ -17,6 +18,7 @@ import (
 const codexTitleMaxText = 256
 
 type codexTitleState struct {
+	Hash      string    `json:"hash,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
@@ -46,12 +48,17 @@ func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *
 		e.Logf("codex title: %v", err)
 		return
 	}
-	if !found || title.UpdatedAt.Equal(last.UpdatedAt) {
+	if !found {
+		return
+	}
+	text := truncateRunes(title.Name, codexTitleMaxText)
+	hash := hookrun.EvidenceID(text)
+	if (last.Hash != "" && hash == last.Hash) || (last.Hash == "" && !last.UpdatedAt.IsZero() && title.UpdatedAt.Equal(last.UpdatedAt)) {
 		return
 	}
 	attrs := map[string]any{
-		semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: sourceCodexSessionIndex,
-		semconv.TermaSessionTitleKey: truncateRunes(title.Name, codexTitleMaxText), hookrun.AttrProjectID: r.ProjectID,
+		semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: cmp.Or(title.Source, sourceCodexSessionIndex),
+		semconv.TermaSessionTitleKey: text, hookrun.AttrProjectID: r.ProjectID,
 	}
 	at := e.Time()
 	if !title.UpdatedAt.IsZero() && !title.UpdatedAt.After(at) {
@@ -61,7 +68,7 @@ func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *
 		e.Logf("codex title: %v", err)
 		return
 	}
-	if b, err := json.Marshal(codexTitleState{UpdatedAt: title.UpdatedAt}); err == nil {
+	if b, err := json.Marshal(codexTitleState{Hash: hash, UpdatedAt: title.UpdatedAt}); err == nil {
 		if err := hookrun.WriteState(path, b); err != nil {
 			e.Logf("title state: %v", err)
 		}

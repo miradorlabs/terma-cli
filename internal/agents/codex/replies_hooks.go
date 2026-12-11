@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"os"
@@ -66,7 +67,7 @@ func captureCodexReplies(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 				attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.AgentType)
 			}
 			contexttelemetry.ApplyContextWindowMap(attrs, reply.ContextWindow, reply.CompactionThreshold)
-			for k, v := range map[string]string{semconv.TermaTurnIDKey: reply.TurnID, semconv.TermaMessagePhaseKey: reply.Phase, semconv.GenAIRequestModelKey: in.Model} {
+			for k, v := range map[string]string{semconv.TermaTurnIDKey: reply.TurnID, semconv.TermaMessagePhaseKey: reply.Phase, semconv.GenAIRequestModelKey: cmp.Or(reply.Model, in.Model)} {
 				hookrun.BoundedAttr(attrs, k, v)
 			}
 			at := e.Time()

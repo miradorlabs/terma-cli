@@ -1,0 +1,352 @@
+package codex
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	_ "modernc.org/sqlite"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/t3state"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/spool"
+)
+
+func writeCodexStateDB(t *testing.T, home, filename string, rows []struct {
+	ID        string
+	Name      sql.NullString
+	Title     string
+	UpdatedAt int64
+}) {
+	t.Helper()
+	dbPath := filepath.Join(home, filename)
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`
+		CREATE TABLE IF NOT EXISTS threads (
+			id TEXT PRIMARY KEY,
+			name TEXT,
+			title TEXT NOT NULL,
+			updated_at INTEGER NOT NULL
+		);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if _, err := db.Exec(`INSERT OR REPLACE INTO threads (id, name, title, updated_at) VALUES (?, ?, ?, ?)`, r.ID, r.Name, r.Title, r.UpdatedAt); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func writeCodexT3StateDB(t *testing.T, t3Home, nativeID, title, updatedAt string) {
+	t.Helper()
+	userdata := filepath.Join(t3Home, "userdata")
+	if err := os.MkdirAll(userdata, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(userdata, "statev2.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`
+		CREATE TABLE orchestration_v2_projection_threads (
+			thread_id TEXT PRIMARY KEY,
+			title TEXT NOT NULL,
+			updated_at TEXT NOT NULL,
+			deleted_at TEXT
+		);
+		CREATE TABLE orchestration_v2_projection_provider_threads (
+			thread_id TEXT NOT NULL,
+			payload_json TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		);
+	`); err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(map[string]any{
+		"nativeThreadRef": map[string]any{"nativeId": nativeID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO orchestration_v2_projection_threads (thread_id, title, updated_at, deleted_at) VALUES ('t1', ?, ?, NULL)`, title, updatedAt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO orchestration_v2_projection_provider_threads (thread_id, payload_json, updated_at) VALUES ('t1', ?, ?)`, string(payload), updatedAt); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCodexTitleFallbacksAndPriority(t *testing.T) {
+	env := fundingEnv(t)
+	routeCodex(t, &env)
+	codexDir := os.Getenv("CODEX_HOME")
+	t3Dir := os.Getenv("T3CODE_HOME")
+
+	writeCodexStateDB(t, codexDir, "state_5.sqlite", []struct {
+		ID        string
+		Name      sql.NullString
+		Title     string
+		UpdatedAt int64
+	}{{
+		ID:        replySession,
+		Title:     "  Investigate\n   missing   titles  " + strings.Repeat("x", 70<<10),
+		UpdatedAt: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC).Unix(),
+	}})
+
+	writeCodexStateDB(t, codexDir, "state_6.sqlite", []struct {
+		ID        string
+		Name      sql.NullString
+		Title     string
+		UpdatedAt int64
+	}{{
+		ID:        "019c0de0-0000-7000-8000-000000000000",
+		Title:     "Other thread only in newer db",
+		UpdatedAt: time.Date(2026, 9, 27, 12, 1, 0, 0, time.UTC).Unix(),
+	}})
+
+	titles := stopCodexTitles(t, env)
+	if len(titles) != 1 {
+		t.Fatalf("expected state DB fallback title from older DB version, got %+v", titles)
+	}
+	gotLong := titles[0].Attrs[semconv.TermaSessionTitleKey].(string)
+	if !strings.HasPrefix(gotLong, "Investigate missing titles") || len(gotLong) != codexTitleMaxText {
+		t.Fatalf("state DB normalized long title len=%d prefix=%q", len(gotLong), gotLong[:min(len(gotLong), 40)])
+	}
+	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != sourceCodexStateDB {
+		t.Fatalf("state DB source = %v, want %q", got, sourceCodexStateDB)
+	}
+
+	writeCodexStateDB(t, codexDir, "state_6.sqlite", []struct {
+		ID        string
+		Name      sql.NullString
+		Title     string
+		UpdatedAt int64
+	}{{
+		ID:        replySession,
+		Title:     "Investigate missing titles " + strings.Repeat("x", 70<<10),
+		UpdatedAt: time.Date(2026, 9, 27, 12, 5, 0, 0, time.UTC).Unix(),
+	}})
+	if again := stopCodexTitles(t, env); len(again) != 0 {
+		t.Fatalf("expected identical title with newer updated_at to be deduplicated, got %+v", again)
+	}
+
+	writeCodexT3StateDB(t, t3Dir, replySession, "Fix Codex and Antigravity titles", "2026-09-27T12:10:00.000Z")
+	titles = stopCodexTitles(t, env)
+	if len(titles) != 1 {
+		t.Fatalf("expected upgrade to T3 title, got %+v", titles)
+	}
+	if got := titles[0].Attrs[semconv.TermaSessionTitleKey]; got != "Fix Codex and Antigravity titles" {
+		t.Fatalf("T3 title = %v, want %q", got, "Fix Codex and Antigravity titles")
+	}
+	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != t3state.EvidenceSource {
+		t.Fatalf("T3 source = %v, want %q", got, t3state.EvidenceSource)
+	}
+
+	writeCodexStateDB(t, codexDir, "state_7.sqlite", []struct {
+		ID        string
+		Name      sql.NullString
+		Title     string
+		UpdatedAt int64
+	}{{
+		ID:        replySession,
+		Name:      sql.NullString{String: "Explicit DB name", Valid: true},
+		Title:     "Raw prompt",
+		UpdatedAt: time.Date(2026, 9, 27, 12, 20, 0, 0, time.UTC).Unix(),
+	}})
+	titles = stopCodexTitles(t, env)
+	if len(titles) != 1 {
+		t.Fatalf("expected state DB threads.name to beat T3 title, got %+v", titles)
+	}
+	if got := titles[0].Attrs[semconv.TermaSessionTitleKey]; got != "Explicit DB name" {
+		t.Fatalf("DB name = %v, want %q", got, "Explicit DB name")
+	}
+	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != sourceCodexStateDB {
+		t.Fatalf("DB name source = %v, want %q", got, sourceCodexStateDB)
+	}
+
+	titleIndex(t, titleLine(replySession, "Explicit index title", "2026-09-27T12:15:00Z"))
+	titles = stopCodexTitles(t, env)
+	if len(titles) != 1 {
+		t.Fatalf("expected session_index to beat state DB threads.name even when threads.updated_at is newer, got %+v", titles)
+	}
+	if got := titles[0].Attrs[semconv.TermaSessionTitleKey]; got != "Explicit index title" {
+		t.Fatalf("index title = %v, want %q", got, "Explicit index title")
+	}
+	if got := titles[0].Attrs[semconv.TermaEvidenceSourceKey]; got != sourceCodexSessionIndex {
+		t.Fatalf("index source = %v, want %q", got, sourceCodexSessionIndex)
+	}
+}
+
+func TestCodexSessionEndRepliesFallbackToRolloutModel(t *testing.T) {
+	env := fundingEnv(t)
+	routeCodex(t, &env)
+	path := filepath.Join(os.Getenv("CODEX_HOME"), "sessions", "2026", "09", "19", "rollout-2026-09-19T12-18-12-"+replySession+".jsonl")
+	hookruntest.WriteFile(t, filepath.Dir(path), filepath.Base(path), strings.Join([]string{
+		`{"type":"session_meta","payload":{"id":"` + replySession + `","cwd":` + strconv.Quote(env.Cwd) + `}}`,
+		`{"timestamp":"2026-09-19T18:18:39.000Z","type":"event_msg","payload":{"type":"task_started","turn_id":"` + replyTurn + `","trace_id":"` + replyTrace + `"}}`,
+		`{"timestamp":"2026-09-19T18:18:39.100Z","type":"turn_context","payload":{"turn_id":"` + replyTurn + `","cwd":` + strconv.Quote(env.Cwd) + `,"collaboration_mode":{"settings":{"model":"gpt-6-collab"}}}}`,
+		`{"timestamp":"2026-09-19T18:18:41.265Z","type":"response_item","payload":{"type":"message","role":"assistant","id":"msg_m1","phase":"commentary","content":[{"type":"output_text","text":"First reply."}]}}`,
+		`{"timestamp":"2026-09-19T18:19:00.000Z","type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"cwd":` + strconv.Quote(env.Cwd) + `,"model":"gpt-6.1-pro"}}}`,
+		`{"timestamp":"2026-09-19T18:19:47.000Z","type":"response_item","payload":{"type":"message","role":"assistant","id":"msg_m2","phase":"final_answer","content":[{"type":"output_text","text":"Second reply."}]}}`,
+		`{"timestamp":"2026-09-19T18:19:48.000Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"` + replyTurn + `"}}`,
+	}, "\n")+"\n")
+
+	b, _ := json.Marshal(map[string]any{"session_id": replySession, "cwd": env.Cwd, "transcript_path": path})
+	env.Stdin = strings.NewReader(string(b))
+	if err := sessionEnd(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	var replies []spool.Event
+	for _, e := range hookruntest.Spooled(t, env.Spool) {
+		if e.Name == semconv.TermaAssistantMessageEvent {
+			replies = append(replies, e)
+		}
+	}
+	if len(replies) != 2 {
+		t.Fatalf("expected 2 replies, got %d: %+v", len(replies), replies)
+	}
+	if got := replies[0].Attrs[semconv.GenAIRequestModelKey]; got != "gpt-6-collab" {
+		t.Fatalf("reply[0] model = %v, want %q", got, "gpt-6-collab")
+	}
+	if got := replies[1].Attrs[semconv.GenAIRequestModelKey]; got != "gpt-6.1-pro" {
+		t.Fatalf("reply[1] model = %v, want %q", got, "gpt-6.1-pro")
+	}
+}
+
+func TestCodexHistoryEmitsTitleAndMatchesScanOnly(t *testing.T) {
+	codexDir := t.TempDir()
+	t3Dir := t.TempDir()
+	t.Setenv("CODEX_HOME", codexDir)
+	t.Setenv("T3CODE_HOME", t3Dir)
+
+	sid := "019c0de0-0000-7000-8000-000000000999"
+	writeCodexT3StateDB(t, t3Dir, sid, "History T3 Title", "2026-12-01T10:05:00Z")
+
+	path := filepath.Join(codexDir, "sessions", "2026", "12", "01", "rollout-2026-12-01T10-00-00-"+sid+".jsonl")
+	writeRollout := func(extraLines ...string) {
+		lines := []string{
+			`{"timestamp":"2026-12-01T10:00:00Z","type":"session_meta","payload":{"id":"` + sid + `","timestamp":"2026-12-01T10:00:00Z","cwd":"/work/a","originator":"codex_cli_rs","cli_version":"0.159.3"}}`,
+			`{"timestamp":"2026-12-01T10:00:01Z","type":"turn_context","payload":{"turn_id":"turn-1","cwd":"/work/a","model":"gpt-6.2-astra"}}`,
+			`{"timestamp":"2026-12-01T10:00:02Z","type":"response_item","payload":{"type":"message","role":"assistant","id":"msg_1","content":[{"type":"output_text","text":"done"}]}}`,
+		}
+		lines = append(lines, extraLines...)
+		hookruntest.WriteFile(t, filepath.Dir(path), filepath.Base(path), strings.Join(lines, "\n")+"\n")
+	}
+
+	writeRollout()
+	hf := agents.HistoryFile{Path: path, SessionID: sid}
+
+	var titles []map[string]string
+	err := (Agent{}).ReadHistory(context.Background(), hf, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		if seg.SupplementalLogs == nil {
+			return nil
+		}
+		for _, rl := range seg.SupplementalLogs.ResourceLogs {
+			for _, sl := range rl.ScopeLogs {
+				for _, lr := range sl.LogRecords {
+					if lr.EventName != semconv.TermaSessionTitleEvent {
+						continue
+					}
+					m := map[string]string{}
+					for _, kv := range lr.Attributes {
+						m[kv.Key] = kv.Value.GetStringValue()
+					}
+					titles = append(titles, m)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(titles) != 1 {
+		t.Fatalf("expected 1 history title, got %d: %+v", len(titles), titles)
+	}
+	if titles[0][semconv.TermaSessionTitleKey] != "History T3 Title" || titles[0][semconv.TermaEvidenceSourceKey] != t3state.EvidenceSource {
+		t.Fatalf("unexpected history title attrs: %+v", titles[0])
+	}
+
+	full := readCodexShapes(t, hf, true, false)
+	scan := readCodexShapes(t, hf, true, true)
+	if !slices.Equal(full, scan) {
+		t.Fatalf("ScanOnly mismatch with title present:\nfull=%+v\nscan=%+v", full, scan)
+	}
+
+	writeRollout(
+		`{"timestamp":"2026-12-01T10:01:00Z","type":"turn_context","payload":{"turn_id":"turn-2","cwd":"/work/b","model":"gpt-6.2-astra"}}`,
+		`{"timestamp":"2026-12-01T10:01:02Z","type":"response_item","payload":{"type":"message","role":"assistant","id":"msg_2","content":[{"type":"output_text","text":"other repo"}]}}`,
+	)
+	titles = nil
+	err = (Agent{}).ReadHistory(context.Background(), hf, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		if seg.SupplementalLogs == nil {
+			return nil
+		}
+		for _, rl := range seg.SupplementalLogs.ResourceLogs {
+			for _, sl := range rl.ScopeLogs {
+				for _, lr := range sl.LogRecords {
+					if lr.EventName == semconv.TermaSessionTitleEvent {
+						titles = append(titles, map[string]string{"found": "true"})
+					}
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(titles) != 0 {
+		t.Fatalf("multi-cwd rollout must withhold history title, got %+v", titles)
+	}
+	fullMulti := readCodexShapes(t, hf, true, false)
+	scanMulti := readCodexShapes(t, hf, true, true)
+	if !slices.Equal(fullMulti, scanMulti) {
+		t.Fatalf("ScanOnly mismatch for multi-cwd rollout:\nfull=%+v\nscan=%+v", fullMulti, scanMulti)
+	}
+
+	hookruntest.WriteFile(t, filepath.Dir(path), filepath.Base(path), strings.Join([]string{
+		`{"timestamp":"2026-12-01T10:00:00Z","type":"session_meta","payload":{"id":"` + sid + `","timestamp":"2026-12-01T10:00:00Z","originator":"codex_cli_rs"}}`,
+		`{"timestamp":"2026-12-01T10:00:02Z","type":"response_item","payload":{"type":"message","role":"assistant","id":"msg_1","content":[{"type":"output_text","text":"no cwd"}]}}`,
+	}, "\n")+"\n")
+	titles = nil
+	err = (Agent{}).ReadHistory(context.Background(), hf, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		if seg.SupplementalLogs == nil {
+			return nil
+		}
+		for _, rl := range seg.SupplementalLogs.ResourceLogs {
+			for _, sl := range rl.ScopeLogs {
+				for _, lr := range sl.LogRecords {
+					if lr.EventName == semconv.TermaSessionTitleEvent {
+						titles = append(titles, map[string]string{"found": "true"})
+					}
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(titles) != 0 {
+		t.Fatalf("unplaced rollout without cwd must withhold history title, got %+v", titles)
+	}
+	if !slices.Equal(readCodexShapes(t, hf, true, false), readCodexShapes(t, hf, true, true)) {
+		t.Fatalf("ScanOnly mismatch for unplaced rollout")
+	}
+}

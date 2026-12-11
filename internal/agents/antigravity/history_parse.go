@@ -20,6 +20,7 @@ type antigravityReplay struct {
 	identity contexttelemetry.AgentIdentity
 	out      func(spool.Event) error
 	refuses  func(name string, args json.RawMessage) bool
+	modelFor func(step int64) string
 
 	last                int64
 	pending             []spool.Event
@@ -98,6 +99,9 @@ func (r *antigravityReplay) step(s antigravityStep) error {
 		prompt := s
 		r.header = &antigravityHeader{turn: r.turn, at: at, prompt: &prompt}
 	case s.Type == "PLANNER_RESPONSE":
+		if s.Model == "" && r.modelFor != nil {
+			s.Model = r.modelFor(*s.StepIndex)
+		}
 		if r.header == nil && r.turn == "" {
 			r.turn = "turn-0"
 			r.header = &antigravityHeader{turn: r.turn}
@@ -243,7 +247,7 @@ func (r *antigravityReplay) toolCalls(s antigravityStep, at time.Time) error {
 	return nil
 }
 
-func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, title func() (string, bool)) error {
+func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, title func() (antigravityTitle, bool)) error {
 	r.outcomes, r.barriers = readAntigravityStepRuns(path)
 	var stepErr error
 	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, r.refuses, func(s antigravityStep) bool {
@@ -265,13 +269,13 @@ func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, t
 	if title == nil || r.last == 0 {
 		return nil
 	}
-	text, found := title()
+	got, found := title()
 	if !found {
 		return nil
 	}
 	return r.emit(time.Time{}, spool.Event{Name: semconv.TermaSessionTitleEvent, SessionID: r.id, Attrs: map[string]any{
 		semconv.GenAIMainAgentNameKey:  antigravityTool,
-		semconv.TermaEvidenceSourceKey: sourceAntigravityAnnotations,
-		semconv.TermaSessionTitleKey:   hookrun.TruncateBytes(text, hookrun.TitleMaxBytes),
+		semconv.TermaEvidenceSourceKey: cmp.Or(got.Source, sourceAntigravityAnnotations),
+		semconv.TermaSessionTitleKey:   hookrun.TruncateBytes(got.Text, hookrun.TitleMaxBytes),
 	}})
 }

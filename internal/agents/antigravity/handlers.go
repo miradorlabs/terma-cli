@@ -121,7 +121,8 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		first = invocationKnown && invocation == 1 && (!stepsKnown || steps == 0) && (!conv.held || conv.began)
 	}
 	turn := beginAntigravityTurnAfter(env, r, in, conv.state.Step)
-	sess := env.NewSession(r, id, antigravityTool, in.ModelName)
+	model := conv.modelFor(ctx, -1, in.ModelName)
+	sess := env.NewSession(r, id, antigravityTool, model)
 	now := sess.UpdatedAt
 	if active, _ := r.Store.Active(now, 0); active != nil && active.ID == id && !active.StartedAt.IsZero() {
 		sess.StartedAt = active.StartedAt
@@ -132,24 +133,30 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		conv.at(env).EmitStart(r, sess, withAgentVersion(map[string]any{}, version))
 	}
 	read := conv.read(ctx)
+	if model = conv.modelFor(ctx, -1, in.ModelName); model != "" && model != sess.Model {
+		sess.Model = model
+		env.SetActive(r, sess)
+	}
 	if conv.turn != "" {
 		turn = conv.turn
 	}
 	if acp && conv.held && !conv.sawPrompt {
 		conv.state.PendingPre = &antigravityPendingPre{
 			TurnID:          turn,
-			ModelName:       in.ModelName,
+			ModelName:       model,
 			InvocationNum:   in.InvocationNum,
 			InitialNumSteps: in.InitialNumSteps,
 			ExecutionNum:    in.ExecutionNum,
 		}
 	} else {
+		obsIn := *in
+		obsIn.ModelName = model
 		conv.at(env).CaptureObservation(ctx, r, hookrun.Observation{
 			Tool: antigravityTool, Source: sourceAntigravityHook, StateDir: antigravityObservationDir,
-			SessionID: id, Hook: "PreInvocation", TurnID: turn, Attrs: antigravityObservationAttrs(in, "PreInvocation", turn, read, version),
+			SessionID: id, Hook: "PreInvocation", TurnID: turn, Attrs: antigravityObservationAttrs(&obsIn, "PreInvocation", turn, read, version),
 		})
 	}
-	conv.spoolTitle()
+	conv.spoolTitle(ctx)
 	return nil
 }
 
@@ -231,6 +238,8 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		}
 	}
 	conv.read(ctx)
+	model := conv.modelFor(ctx, conv.call.step, in.ModelName)
+	sess.Model = model
 	if conv.turn != "" && conv.turn != turn {
 		turn = conv.turn
 		if called {
@@ -238,6 +247,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		}
 	}
 	if called {
+		hookrun.BoundedAttr(call, semconv.GenAIRequestModelKey, model)
 		skillName := ""
 		if in.Error == "" && !refused && in.ToolCall != nil && conv.contentFor().tools {
 			if sk, ok := contexttelemetry.ExtractToolSkill(in.ToolCall.Name, in.ToolCall.Args); ok {
@@ -329,13 +339,6 @@ func antigravityObserve(ctx context.Context, env hookrun.Env, hook string) error
 		}
 	}
 	turnEnded := hook == "Stop" || (hook == "PostInvocation" && acp)
-	if turnEnded {
-		now := env.Time()
-		if active, _ := r.Store.Active(now, 0); active != nil && active.ID == in.id() {
-			active.UpdatedAt, active.Model = now, cmp.Or(in.ModelName, active.Model)
-			_ = r.Store.SetActive(*active)
-		}
-	}
 	begun := antigravityTurnBegun(env, in.id())
 	turn := antigravityTurnID(env, r, in.id())
 	conv := openAntigravityConversation(ctx, env, r, in)
@@ -343,6 +346,14 @@ func antigravityObserve(ctx context.Context, env hookrun.Env, hook string) error
 	version := lazyAntigravityVersion(ctx, env)
 	conv.version = version
 	read := conv.read(ctx)
+	model := conv.modelFor(ctx, -1, in.ModelName)
+	if turnEnded {
+		now := env.Time()
+		if active, _ := r.Store.Active(now, 0); active != nil && active.ID == in.id() {
+			active.UpdatedAt, active.Model = now, cmp.Or(model, active.Model)
+			_ = r.Store.SetActive(*active)
+		}
+	}
 	if conv.turn != "" && conv.turn != turn {
 		turn = conv.turn
 		if len(conv.turnBytes) > 0 {
@@ -355,12 +366,14 @@ func antigravityObserve(ctx context.Context, env hookrun.Env, hook string) error
 		}
 		endAntigravityTurnBegun(env, in.id(), begun)
 	}
+	obsIn := *in
+	obsIn.ModelName = model
 	conv.at(env).CaptureObservation(ctx, r, hookrun.Observation{
 		Tool: antigravityTool, Source: sourceAntigravityHook, StateDir: antigravityObservationDir,
-		SessionID: in.id(), Hook: hook, TurnID: turn, Attrs: antigravityObservationAttrs(in, hook, turn, read, version),
+		SessionID: in.id(), Hook: hook, TurnID: turn, Attrs: antigravityObservationAttrs(&obsIn, hook, turn, read, version),
 	})
 	if turnEnded {
-		conv.spoolTitle()
+		conv.spoolTitle(ctx)
 	}
 	if hook == "PostInvocation" && acp && env.Spool != nil && env.Flush != nil {
 		env.Flush()

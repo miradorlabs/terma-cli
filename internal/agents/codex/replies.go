@@ -2,6 +2,7 @@ package codex
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,7 @@ type reply struct {
 	Phase               string
 	TurnID              string
 	TraceID             string
+	Model               string
 	ContextWindow       int64
 	CompactionThreshold int64
 	At                  time.Time
@@ -34,6 +36,7 @@ type replyCursor struct {
 	Anchor              string `json:"anchor"`
 	TurnID              string `json:"turn_id,omitempty"`
 	TraceID             string `json:"trace_id,omitempty"`
+	Model               string `json:"model,omitempty"`
 	ContextWindow       int64  `json:"context_window,omitempty"`
 	CompactionThreshold int64  `json:"compaction_threshold,omitempty"`
 	Skipping            bool   `json:"skipping,omitempty"`
@@ -130,14 +133,20 @@ func codexReplyFrom(line []byte, cursor *replyCursor, sessionID string, maxText 
 		Timestamp time.Time `json:"timestamp"`
 		Type      string    `json:"type"`
 		Payload   struct {
-			Type             string `json:"type"`
-			Role             string `json:"role"`
-			ID               string `json:"id"`
-			Phase            string `json:"phase"`
-			TurnID           string `json:"turn_id"`
-			TraceID          string `json:"trace_id"`
-			ContextWindow    int64  `json:"model_context_window"`
-			AutoCompactLimit int64  `json:"model_auto_compact_token_limit"`
+			Type              string `json:"type"`
+			Role              string `json:"role"`
+			ID                string `json:"id"`
+			Phase             string `json:"phase"`
+			TurnID            string `json:"turn_id"`
+			TraceID           string `json:"trace_id"`
+			Model             string `json:"model"`
+			CollaborationMode struct {
+				Settings struct {
+					Model string `json:"model"`
+				} `json:"settings"`
+			} `json:"collaboration_mode"`
+			ContextWindow    int64 `json:"model_context_window"`
+			AutoCompactLimit int64 `json:"model_auto_compact_token_limit"`
 			Info             *struct {
 				ModelContextWindow int64 `json:"model_context_window"`
 				AutoCompactLimit   int64 `json:"model_auto_compact_token_limit"`
@@ -170,7 +179,17 @@ func codexReplyFrom(line []byte, cursor *replyCursor, sessionID string, maxText 
 		}
 	}
 	switch {
+	case rec.Type == "event_msg" && rec.Payload.Type == "thread_settings_applied":
+		if hookrun.ShortLabel(rec.Payload.ThreadSettings.Model) {
+			cursor.Model = rec.Payload.ThreadSettings.Model
+		}
+		return reply{}, false
 	case rec.Type == "turn_context", rec.Type == "event_msg" && (rec.Payload.Type == "task_started" || rec.Payload.Type == "turn_started"):
+		if rec.Type == "turn_context" {
+			if m := cmp.Or(rec.Payload.Model, rec.Payload.CollaborationMode.Settings.Model); hookrun.ShortLabel(m) {
+				cursor.Model = m
+			}
+		}
 		if rec.Payload.TurnID != cursor.TurnID {
 			cursor.TurnID, cursor.TraceID = "", ""
 			if hookrun.EvidenceLabel.MatchString(rec.Payload.TurnID) {
@@ -199,7 +218,7 @@ func codexReplyFrom(line []byte, cursor *replyCursor, sessionID string, maxText 
 	}
 	reply := reply{
 		ID: rec.Payload.ID, Text: full,
-		TurnID: cursor.TurnID, TraceID: cursor.TraceID,
+		TurnID: cursor.TurnID, TraceID: cursor.TraceID, Model: cursor.Model,
 		ContextWindow: cursor.ContextWindow, CompactionThreshold: cursor.CompactionThreshold,
 		At: rec.Timestamp, Cwd: cursor.Cwd,
 	}

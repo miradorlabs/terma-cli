@@ -12,7 +12,15 @@ import (
 
 func TestMain(m *testing.M) {
 	onWindows = false
-	os.Exit(m.Run())
+	t3Home, err := os.MkdirTemp("", "terma-codex-t3")
+	if err == nil {
+		_ = os.Setenv("T3CODE_HOME", t3Home)
+	}
+	code := m.Run()
+	if t3Home != "" {
+		_ = os.RemoveAll(t3Home)
+	}
+	os.Exit(code)
 }
 
 func runningOnWindows(t *testing.T, on bool) {

@@ -184,6 +184,7 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, opts.ScanOnly, emit)
+	p.setTitleReader(ctx)
 	f, err := os.Open(file.Path)
 	if err != nil {
 		return err
