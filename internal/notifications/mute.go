@@ -82,7 +82,7 @@ var snoozes = map[string]bool{"1h": true, "today": true, "1w": true}
 func ParseCommand(prompt string) (Command, bool) {
 	p := strings.Trim(strings.ToLower(strings.TrimSpace(prompt)), "`'\".!?, \t\r\n")
 	f := strings.Fields(p)
-	if len(f) < 2 || (f[0] != "terma" && f[0] != "terminal") {
+	if len(f) < 2 || f[0] != "terma" {
 		return Command{}, false
 	}
 	switch {
