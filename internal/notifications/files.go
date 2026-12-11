@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -108,16 +109,24 @@ func Subscriptions(stateDir string, now time.Time, within time.Duration) []Sub {
 	return out
 }
 
-func ReadCursor(stateDir string, s Session, o Owner) *Cursor {
+func ReadCursor(stateDir string, s Session, o Owner) Cursor {
 	var c sinceFile
-	if !s.Valid() || !o.valid() || !read(s.path(stateDir, kindSince), &c) || c.Owner != o {
+	if !s.Valid() || !o.valid() || !read(s.path(stateDir, kindSince), &c) || c.Owner != o || !isObject(c.Since) {
 		return nil
 	}
-	return &c.Since
+	return c.Since
 }
 
 func WriteCursor(stateDir string, s Session, o Owner, since Cursor) error {
+	if !isObject(since) {
+		return nil
+	}
 	return write(s.path(stateDir, kindSince), sinceFile{Owner: o, Since: since})
+}
+
+func isObject(c Cursor) bool {
+	t := bytes.TrimSpace(c)
+	return len(t) > 0 && t[0] == '{' && json.Valid(t)
 }
 
 func ReadInbox(stateDir string, s Session) (Inbox, bool) {

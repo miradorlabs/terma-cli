@@ -149,11 +149,27 @@ func TestCursorIsKeptPerAccount(t *testing.T) {
 	if ReadCursor(dir, s, acct) != nil {
 		t.Fatal("a cursor with no file")
 	}
-	if err := WriteCursor(dir, s, acct, Cursor{SessionScore: &at}); err != nil {
+	const sent = `{"session_score":"2026-12-08T12:00:00Z","session_score_run_id":"run-7","prompt_insights_run_id":"","next_thing":{"x":1}}`
+	if err := WriteCursor(dir, s, acct, Cursor(sent)); err != nil {
 		t.Fatal(err)
 	}
-	if c := ReadCursor(dir, s, acct); c == nil || !c.SessionScore.Equal(at) {
-		t.Errorf("cursor = %+v", c)
+	if c := ReadCursor(dir, s, acct); string(c) != sent {
+		t.Errorf("cursor = %s, want %s", c, sent)
+	}
+	for _, empty := range []string{"", "null", "[]"} {
+		if err := WriteCursor(dir, s, acct, Cursor(empty)); err != nil {
+			t.Fatal(err)
+		}
+		if c := ReadCursor(dir, s, acct); string(c) != sent {
+			t.Errorf("a %q next_since replaced the cursor: %s", empty, c)
+		}
+	}
+	old := `{"account":"` + acct.Account + `","project":"` + acct.Project + `","since":{"session_score":"2026-12-08T10:00:00Z","prompt_insights":"2026-12-08T09:00:00Z"}}`
+	if err := os.WriteFile(s.path(dir, kindSince), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if c := ReadCursor(dir, s, acct); string(c) != `{"session_score":"2026-12-08T10:00:00Z","prompt_insights":"2026-12-08T09:00:00Z"}` {
+		t.Errorf("a cursor file from before run ids = %s", c)
 	}
 	if ReadCursor(dir, s, other) != nil || ReadCursor(dir, s, moved) != nil {
 		t.Error("another account or project read the cursor")

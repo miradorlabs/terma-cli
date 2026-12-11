@@ -103,11 +103,12 @@ func TestNotifierRoundTripsTheCursor(t *testing.T) {
 	rig := newNotifyRig(t)
 	s := rig.session("sess-1", notifyAcct)
 	since := rig.now
+	next := `{"session_score":"` + since.Format(time.RFC3339Nano) + `","session_score_run_id":"run-1","session_insights":null,"future_field":{"a":[1,"x"]}}`
 	rig.answer = func(notifications.Request) (notifications.Response, error) {
 		return notifications.Response{
 			Notifications: []notifications.Notification{{ID: "run-1", Type: notifications.TypeSessionScore, CreatedAt: since,
 				SessionScore: &notifications.Score{Score: 70}}},
-			NextSince: notifications.Cursor{SessionScore: &since},
+			NextSince: notifications.Cursor(next),
 		}, nil
 	}
 	if n := rig.pass(time.Second); n != 1 {
@@ -120,8 +121,8 @@ func TestNotifierRoundTripsTheCursor(t *testing.T) {
 		t.Errorf("inbox = %+v, %v", in, ok)
 	}
 	rig.pass(time.Minute)
-	if got := rig.reqs[1].Since; got == nil || got.SessionScore == nil || !got.SessionScore.Equal(since) {
-		t.Errorf("second request since = %+v, want the first answer's next_since", got)
+	if got := string(rig.reqs[1].Since); got != next {
+		t.Errorf("second request since = %s, want the first answer's next_since unchanged: %s", got, next)
 	}
 }
 
