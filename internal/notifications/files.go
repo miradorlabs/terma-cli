@@ -142,10 +142,12 @@ func Deliver(stateDir string, s Session, o Owner, ns []Notification) error {
 	if !o.valid() {
 		return errors.New("notifications are delivered for one account and project")
 	}
-	if _, err := os.ReadFile(s.path(stateDir, kindInbox)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	data, err := os.ReadFile(s.path(stateDir, kindInbox))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("read the notifications inbox: %w", err)
 	}
-	in, ok := ReadInbox(stateDir, s)
+	var in Inbox
+	ok := err == nil && s.Valid() && json.Unmarshal(data, &in) == nil
 	if !ok || in.Owner != o {
 		ok, in = false, Inbox{Owner: o}
 	}
