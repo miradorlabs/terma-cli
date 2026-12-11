@@ -286,3 +286,17 @@ func TestATurnWithNothingToShowGetsNoSectionOrClosingLine(t *testing.T) {
 		t.Errorf("the first real section lost the welcome to an empty turn: %+v", d)
 	}
 }
+
+func TestOnWhileAlreadyOnKeepsUnseenCards(t *testing.T) {
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
+	Take(dir, s, acct, at)
+	if err := Deliver(dir, s, acct, []Notification{score("waiting", 70, nil, -time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), false, InAgent); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); !ok || !strings.Contains(d.Context, "Session score 70") {
+		t.Errorf("a second terma on dropped an unseen card: %+v, %v", d, ok)
+	}
+}

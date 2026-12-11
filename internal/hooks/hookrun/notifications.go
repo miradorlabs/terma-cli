@@ -20,6 +20,9 @@ func (e Env) notifyingProject(ctx context.Context) (string, bool) {
 }
 
 func (e Env) TakeNotifications(ctx context.Context, harness, sessionID string) (notifications.Delivery, bool) {
+	if !notifications.Enabled(e.StateDir) {
+		return notifications.Delivery{}, false
+	}
 	project, ok := e.notifyingProject(ctx)
 	if !ok {
 		return notifications.Delivery{}, false

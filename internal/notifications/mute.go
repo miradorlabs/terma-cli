@@ -122,8 +122,10 @@ func (c Command) Run(stateDir string, now time.Time, envOff bool, f Form) (strin
 		}
 		return "Terma notifications muted until " + until.Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner." + envNote(envOff), nil
 	case "on":
-		if err := write(mutePath(stateDir), Mute{Until: now}); err != nil {
-			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+		if !enabled || ReadMute(stateDir).Active(now) {
+			if err := write(mutePath(stateDir), Mute{Until: now}); err != nil {
+				return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+			}
 		}
 		if err := OptIn(stateDir, now); err != nil {
 			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
@@ -150,10 +152,10 @@ func snoozeUntil(d string, now time.Time) time.Time {
 
 func status(m Mute, enabled bool, now time.Time, envOff bool, f Form) string {
 	switch {
+	case !enabled || m.Forever:
+		return offNote(f) + envNote(envOff)
 	case envOff:
 		return "Terma notifications are off: " + MuteEnv + "=off is set. Remove it to turn them back on."
-	case !enabled || m.Forever:
-		return offNote(f)
 	case m.Active(now):
 		return "Terma notifications are muted until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner."
 	}
