@@ -25,6 +25,9 @@ func TestPendingHarnessNotificationsPostsTheSessionAndDecodes(t *testing.T) {
 		if body["harness"] != "agent" || body["session_id"] != "sess-1" || body["since"].(map[string]any)["session_score"] != "2026-12-08T10:00:00Z" {
 			t.Errorf("body = %v", body)
 		}
+		if c := body["since"].(map[string]any); c["session_score_run_id"] != "run-0" || c["x_future"] != float64(1) {
+			t.Errorf("the cursor's run id or unknown field was not sent: %v", body)
+		}
 		if _, ok := body["since"].(map[string]any)["prompt_insights"]; ok {
 			t.Errorf("an unset cursor kind was sent: %v", body)
 		}
@@ -34,7 +37,7 @@ func TestPendingHarnessNotificationsPostsTheSessionAndDecodes(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := newTestClient(t, srv.URL, liveCredential(), "project-123")
-	resp, err := client.PendingHarnessNotifications(context.Background(), notifications.Request{Harness: "agent", SessionID: "sess-1", Since: notifications.Cursor(`{"session_score":"` + since.Format(time.RFC3339) + `"}`)})
+	resp, err := client.PendingHarnessNotifications(context.Background(), notifications.Request{Harness: "agent", SessionID: "sess-1", Since: notifications.Cursor(`{"session_score":"` + since.Format(time.RFC3339) + `","session_score_run_id":"run-0","x_future":1}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
