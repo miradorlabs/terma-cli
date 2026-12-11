@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -217,5 +218,55 @@ func TestAnInsightsRunKeepsItsUnshownCardsWhenATrimmedRunFollows(t *testing.T) {
 	}
 	if d, ok := Take(dir, s, acct, at); !ok || strings.Contains(d.Context, "First card") || !strings.Contains(d.Context, "Third card") {
 		t.Errorf("next take = %+v, %v; want only the new card", d, ok)
+	}
+}
+
+func TestRetainedInsightsRunsEachKeepTheirAsksAndDeferredCards(t *testing.T) {
+	dir, s := optedIn(t), Session{Harness: "agent", ID: "sess-1"}
+	Take(dir, s, acct, at)
+	var big []Insight
+	for i := range 10 {
+		big = append(big, Insight{Title: fmt.Sprintf("Habit%02d", i), Recommendation: strings.Repeat("r", 900)})
+	}
+	if err := Deliver(dir, s, acct, []Notification{cards("run-a", time.Hour, big...)}); err != nil {
+		t.Fatal(err)
+	}
+	first, ok := Take(dir, s, acct, at)
+	if !ok || strings.Count(first.Context, "[HABIT]") == len(big) {
+		t.Fatalf("want the budget to defer some of run-a's cards: %v", ok)
+	}
+	var asks []Insight
+	for i := range 3 {
+		asks = append(asks, Insight{Title: fmt.Sprintf("Ask%d", i), Recommendation: "r", Remediation: "x"})
+	}
+	if err := Deliver(dir, s, acct, []Notification{cards("run-b", 30*time.Minute, asks...)}); err != nil {
+		t.Fatal(err)
+	}
+	seen := strings.Count(first.Context, "[HABIT]")
+	gotAsks := 0
+	for range 4 {
+		d, ok := Take(dir, s, acct, at)
+		if !ok {
+			break
+		}
+		seen += strings.Count(d.Context, "[HABIT]")
+		gotAsks += strings.Count(d.Context, "[ASK")
+	}
+	if seen != len(big) || gotAsks != len(asks) {
+		t.Errorf("showed %d of run-a's %d deferred-or-shown cards and %d of run-b's %d asks", seen, len(big), gotAsks, len(asks))
+	}
+}
+
+func TestEachInsightsRunHasItsOwnAskCap(t *testing.T) {
+	var a, b []Insight
+	for i := range maxAsks {
+		a = append(a, Insight{Title: fmt.Sprintf("A%d", i), Recommendation: "r", Remediation: "x"})
+	}
+	for i := range 2 {
+		b = append(b, Insight{Title: fmt.Sprintf("B%d", i), Recommendation: "r", Remediation: "x"})
+	}
+	d := Render([]Notification{cards("run-a", time.Hour, a...), cards("run-b", time.Minute, b...)}, nil, at)
+	if got := strings.Count(d.Context, "[ASK"); got != maxAsks+len(b) {
+		t.Errorf("showed %d asks, want %d: an earlier run's asks used up a later run's cap", got, maxAsks+len(b))
 	}
 }

@@ -31,7 +31,10 @@ func Merge(have, add []Notification, open func(id string) bool) []Notification {
 		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
 			return c
 		}
-		return cmp.Compare(a.Type, b.Type)
+		if c := cmp.Compare(a.Type, b.Type); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
 	})
 	return out
 }
