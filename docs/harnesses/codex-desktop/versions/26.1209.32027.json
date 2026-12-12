@@ -2,15 +2,15 @@
   "schema_version": 1,
   "harness": "codex-desktop",
   "version": "26.1209.32027",
-  "platform": "",
+  "platform": "darwin/arm64",
   "captured_at": "2026-12-12T07:03:38.808233046Z",
   "capture": {
     "partial": true,
     "notes": [
       "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
     ],
-    "attempted_at": "2026-12-12T13:22:39.7148777Z",
-    "attempts": 2,
+    "attempted_at": "2026-12-12T19:32:50.857967146Z",
+    "attempts": 3,
     "announced_at": "2026-12-12T07:03:38.808233046Z"
   },
   "side_requests": null

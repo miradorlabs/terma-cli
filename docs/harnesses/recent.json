@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T18:37:38.928630626Z",
+  "generated_at": "2026-12-12T19:32:50.857967146Z",
   "versions": [
     {
       "harness": "t3",
@@ -34,7 +34,9 @@
       "version": "26.1209.32027",
       "released_at": "2026-12-12T06:57:12Z",
       "captured_at": "2026-12-12T07:03:38.808233046Z",
-      "platforms": [],
+      "platforms": [
+        "darwin/arm64"
+      ],
       "support": "untested",
       "previous": "26.1209.22210",
       "changes": 0,
@@ -49,8 +51,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-12T13:22:39.7148777Z",
-      "attempts": 2
+      "attempted_at": "2026-12-12T19:32:50.857967146Z",
+      "attempts": 3
     },
     {
       "harness": "codex",
