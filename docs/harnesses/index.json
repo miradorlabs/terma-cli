@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T10:46:26.879808649Z",
+  "generated_at": "2026-12-12T12:26:05.854814349Z",
   "harnesses": [
     {
       "id": "claude",
@@ -284,15 +284,15 @@
         "language": "typescript"
       },
       "changelog": "https://github.com/pingdotgg/t3code/releases",
-      "latest": "0.1.15",
+      "latest": "0.1.16",
       "support": "supported",
-      "versions_tracked": 12,
+      "versions_tracked": 13,
       "first_tracked": "2026-10-02",
       "last_change": {
-        "from": "0.1.14",
-        "to": "0.1.15",
-        "at": "2026-12-08T03:20:49.875698419Z",
-        "released_at": "2026-12-08T03:14:27.399Z",
+        "from": "0.1.15",
+        "to": "0.1.16",
+        "at": "2026-12-12T12:26:05.854814349Z",
+        "released_at": "2026-12-12T12:03:35.074Z",
         "changes": 0,
         "categories": {}
       }

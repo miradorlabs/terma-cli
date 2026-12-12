@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T10:46:26.879808649Z",
+  "generated_at": "2026-12-12T12:26:05.854814349Z",
   "versions": [
+    {
+      "harness": "t3",
+      "name": "T3 Code",
+      "version": "0.1.16",
+      "released_at": "2026-12-12T12:03:35.074Z",
+      "captured_at": "2026-12-12T12:26:05.854814349Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.1.15",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-12T12:26:05.854814349Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6257,44 +6283,6 @@
         "collaboration/spawn_agent tool description changed (+0 −135 chars)",
         "Behaviour: compaction added",
         "Behaviour: sandbox approval added"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.280",
-      "released_at": "2026-09-22T15:44:39.443Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.278",
-      "changes": 41,
-      "categories": {
-        "behavior": 2,
-        "cli": 3,
-        "config": 16,
-        "filesystem": 2,
-        "model": 7,
-        "network": 2,
-        "prompt": 7,
-        "request": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 21,
-        "notable": 20
-      },
-      "undocumented": 24,
-      "highlights": [
-        "Model alias \"opus\": claude-opus-5 → claude-opus-5-5",
-        "Model alias \"opus[1m]\": claude-opus-5 → claude-opus-5-5",
-        "Default model: claude-opus-5 → claude-opus-5-5"
       ],
       "signing": "valid"
     }
