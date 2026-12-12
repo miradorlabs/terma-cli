@@ -18484,7 +18484,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.telemetry",
     "result": "pass",
-    "last_run": "2026-12-12T12:25:14.484261Z",
+    "last_run": "2026-12-12T18:36:54.529121Z",
     "first_passed": "2026-12-12T12:25:14.484261Z",
     "terma": "terma version dev",
     "test": "TestRelayT3/v0.1.16"
