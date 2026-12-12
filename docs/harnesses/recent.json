@@ -1,7 +1,31 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T06:57:32.936310366Z",
+  "generated_at": "2026-12-12T07:03:38.808233046Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1209.32027",
+      "released_at": "2026-12-12T06:57:12Z",
+      "captured_at": "2026-12-12T07:03:38.808233046Z",
+      "platforms": [],
+      "support": "untested",
+      "previous": "26.1209.22210",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-12T07:03:38.808233046Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -6267,34 +6291,6 @@
         "Model alias \"opus\": claude-opus-5 → claude-opus-5-5",
         "Model alias \"opus[1m]\": claude-opus-5 → claude-opus-5-5",
         "Default model: claude-opus-5 → claude-opus-5-5"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.278",
-      "released_at": "2026-09-19T01:48:59.758Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.277",
-      "changes": 1,
-      "categories": {
-        "storage": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 1,
-        "notable": 0
-      },
-      "undocumented": 1,
-      "highlights": [
-        "On-disk telemetry removed"
       ],
       "signing": "valid"
     }
