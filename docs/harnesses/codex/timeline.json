@@ -3,6 +3,36 @@
   "harness": "codex",
   "steps": [
     {
+      "version": "0.177.4",
+      "previous": "0.177.3",
+      "changes": [
+        {
+          "id": "cli.commands.codex archive.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `codex archive` changed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.archive --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `archive --help` changed (+105 −0 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.login -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `login -h` changed (+0 −105 chars)",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.177.3",
       "previous": "0.177.1",
       "changes": [

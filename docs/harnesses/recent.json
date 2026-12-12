@@ -1,7 +1,39 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T19:32:50.857967146Z",
+  "generated_at": "2026-12-12T22:29:10.071016412Z",
   "versions": [
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.177.4",
+      "released_at": "2026-12-12T22:05:14.056Z",
+      "captured_at": "2026-12-12T22:29:10.071016412Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.177.3",
+      "changes": 3,
+      "categories": {
+        "cli": 3
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 0
+      },
+      "undocumented": 3,
+      "highlights": [
+        "Description of `codex archive` changed",
+        "Full help text of `archive --help` changed (+105 −0 chars)",
+        "Full help text of `login -h` changed (+0 −105 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-12T22:29:10.071016412Z",
+      "attempts": 1
+    },
     {
       "harness": "t3",
       "name": "T3 Code",
@@ -6246,41 +6278,6 @@
       "undocumented": 1,
       "highlights": [
         "collaboration/spawn_agent tool description changed (+768 −778 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.156.0",
-      "released_at": "2026-09-22T19:55:37.255Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.155.1",
-      "changes": 93,
-      "categories": {
-        "behavior": 9,
-        "binary": 1,
-        "cli": 13,
-        "config": 63,
-        "filesystem": 6,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 69,
-        "notable": 24
-      },
-      "undocumented": 48,
-      "highlights": [
-        "collaboration/spawn_agent tool description changed (+0 −135 chars)",
-        "Behaviour: compaction added",
-        "Behaviour: sandbox approval added"
       ],
       "signing": "valid"
     }
