@@ -5,7 +5,16 @@
     {
       "version": "1.10.0",
       "previous": "1.9.1",
-      "changes": []
+      "changes": [
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: pi/<version> (darwin; node/v24.23.0; arm64) → pi/<version> (darwin; node/v24.22.3; arm64)",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
     },
     {
       "version": "1.9.1",

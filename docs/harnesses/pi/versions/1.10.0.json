@@ -3,7 +3,7 @@
   "harness": "pi",
   "version": "1.10.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-12T04:40:22.576301679Z",
+  "captured_at": "2026-12-12T10:46:26.879808649Z",
   "capture": {
     "command": [
       "pi",
@@ -18,22 +18,22 @@
       "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
     ],
     "sections": {
-      "behavior": "2026-12-12T04:40:22.576301679Z",
+      "behavior": "2026-12-12T10:46:26.879808649Z",
       "binary": "2026-12-11T22:34:20.347592519Z",
       "caching": "2026-12-11T22:34:20.347592519Z",
       "cli": "2026-12-11T22:34:20.347592519Z",
       "config": "2026-12-11T22:34:20.347592519Z",
       "model": "2026-12-11T22:34:20.347592519Z",
       "prompt": "2026-12-11T22:34:20.347592519Z",
-      "request": "2026-12-11T22:34:20.347592519Z",
+      "request": "2026-12-12T10:46:26.879808649Z",
       "side_requests": "2026-12-11T22:34:20.347592519Z",
       "storage": "2026-12-11T22:34:20.347592519Z",
       "support": "2026-12-11T22:34:20.347592519Z",
       "telemetry": "2026-12-11T22:34:20.347592519Z",
       "tools": "2026-12-11T22:34:20.347592519Z"
     },
-    "attempted_at": "2026-12-12T04:40:22.576301679Z",
-    "attempts": 2,
+    "attempted_at": "2026-12-12T10:46:26.879808649Z",
+    "attempts": 3,
     "announced_at": "2026-12-11T22:34:20.347592519Z"
   },
   "model": {
@@ -192,7 +192,7 @@
       "accept-language": "*",
       "authorization": "[redacted]",
       "sec-fetch-mode": "cors",
-      "user-agent": "pi/<version> (darwin; node/v24.23.0; arm64)",
+      "user-agent": "pi/<version> (darwin; node/v24.22.3; arm64)",
       "x-stainless-lang": "js",
       "x-stainless-package-version": "7.59.0",
       "x-stainless-runtime": "node"
@@ -210,9 +210,9 @@
         "429": {
           "attempts": 4,
           "backoff_ms": [
-            2035,
-            4064,
-            8057
+            2017,
+            4021,
+            8028
           ],
           "failed": 3,
           "failed_first": 3,
@@ -224,9 +224,9 @@
         "500": {
           "attempts": 4,
           "backoff_ms": [
-            2034,
-            4058,
-            8062
+            2023,
+            4038,
+            8035
           ],
           "failed": 3,
           "failed_first": 3,

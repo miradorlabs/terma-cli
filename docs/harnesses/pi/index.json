@@ -18,36 +18,42 @@
     "last_change": {
       "from": "1.9.1",
       "to": "1.10.0",
-      "at": "2026-12-12T04:40:22.576301679Z",
+      "at": "2026-12-12T10:46:26.879808649Z",
       "released_at": "2026-12-11T22:25:19.042Z",
-      "changes": 0,
-      "categories": {}
+      "changes": 1,
+      "categories": {
+        "request": 1
+      }
     }
   },
   "versions": [
     {
       "version": "1.10.0",
       "released_at": "2026-12-11T22:25:19.042Z",
-      "captured_at": "2026-12-12T04:40:22.576301679Z",
+      "captured_at": "2026-12-12T10:46:26.879808649Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.9.1",
-      "changes": 0,
-      "categories": {},
+      "changes": 1,
+      "categories": {
+        "request": 1
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
+        "informational": 1,
         "notable": 0
       },
-      "undocumented": 0,
-      "highlights": [],
+      "undocumented": 1,
+      "highlights": [
+        "Header user-agent: pi/<version> (darwin; node/v24.23.0; arm64) → pi/<version> (darwin; node/v24.22.3; arm64)"
+      ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-12T04:40:22.576301679Z",
-      "attempts": 2
+      "attempted_at": "2026-12-12T10:46:26.879808649Z",
+      "attempts": 3
     },
     {
       "version": "1.9.1",
