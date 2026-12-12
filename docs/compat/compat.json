@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-12T00:47:26Z",
+  "generated_at": "2026-12-12T04:40:21Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -17807,7 +17807,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.content_allowed",
       "result": "pass",
-      "last_run": "2026-12-11T22:31:59.839303Z",
+      "last_run": "2026-12-12T04:37:57.241923Z",
       "first_passed": "2026-12-11T22:31:59.839303Z",
       "terma": "terma version dev",
       "test": "TestRelayPi/v1.10.0/everything"
@@ -17818,7 +17818,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.content_withheld",
       "result": "pass",
-      "last_run": "2026-12-11T22:32:05.426374Z",
+      "last_run": "2026-12-12T04:38:03.599446Z",
       "first_passed": "2026-12-11T22:32:05.426374Z",
       "terma": "terma version dev",
       "test": "TestRelayPi/v1.10.0/prompts_withheld"
@@ -17829,7 +17829,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.equivalent",
       "result": "pass",
-      "last_run": "2026-12-11T22:31:54.880889Z",
+      "last_run": "2026-12-12T04:37:51.114948Z",
       "first_passed": "2026-12-11T22:31:54.880889Z",
       "terma": "terma version dev",
       "test": "TestRelayWorkloadsPi/v1.10.0"
@@ -17840,7 +17840,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.only_opted_in",
       "result": "pass",
-      "last_run": "2026-12-11T22:33:29.62958Z",
+      "last_run": "2026-12-12T04:39:24.568336Z",
       "first_passed": "2026-12-11T22:33:29.62958Z",
       "terma": "terma version dev",
       "test": "TestRelayPiOutsideARepository/v1.10.0"
@@ -17851,7 +17851,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.telemetry",
       "result": "pass",
-      "last_run": "2026-12-11T22:32:17.813142Z",
+      "last_run": "2026-12-12T04:38:16.608508Z",
       "first_passed": "2026-12-11T22:32:17.813142Z",
       "terma": "terma version dev",
       "test": "TestRelayPi/v1.10.0"
