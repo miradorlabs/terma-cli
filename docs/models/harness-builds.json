@@ -14822,6 +14822,38 @@
             }
           ]
         },
+        "0.177.3": {
+          "captured_at": "2026-12-11T23:53:45.18931154Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-6.3-astra",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": false,
+                "reasoning": {
+                  "context": "all_turns",
+                  "effort": "low"
+                },
+                "text": {
+                  "verbosity": "low"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-6.3-astra",
+              "role": "compaction"
+            },
+            {
+              "model": "gpt-6.3-astra",
+              "role": "subagents"
+            }
+          ]
+        },
         "0.90.0": {
           "captured_at": "2026-11-05T09:54:28.532441Z",
           "captured": true,

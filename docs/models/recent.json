@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T20:27:36.366555349Z",
+  "generated_at": "2026-12-12T00:38:01.349745882Z",
   "events": [
+    {
+      "at": "2026-12-12T00:38:01.349745882Z",
+      "model": "gpt-6.3-astra",
+      "vendor": "openai",
+      "name": "GPT-6.3 Astra",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Codex CLI uses it as its compaction model",
+        "Codex CLI uses it as its default model",
+        "Codex CLI uses it as its subagents' model"
+      ]
+    },
+    {
+      "at": "2026-12-12T00:38:01.349745882Z",
+      "model": "gpt-6.2-sol",
+      "vendor": "openai",
+      "name": "GPT-6.2 Sol",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Codex CLI stopped using it as its compaction model",
+        "Codex CLI stopped using it as its default model",
+        "Codex CLI stopped using it as its subagents' model"
+      ]
+    },
     {
       "at": "2026-12-11T20:27:36.366555349Z",
       "model": "gpt-6.3-astra",

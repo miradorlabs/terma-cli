@@ -230,7 +230,7 @@
       "first": "0.169.1",
       "last": "0.177.1",
       "builds": 11,
-      "current": true,
+      "current": false,
       "params": {
         "include": [
           "reasoning.encrypted_content"
@@ -253,7 +253,7 @@
       "first": "0.169.1",
       "last": "0.177.1",
       "builds": 11,
-      "current": true
+      "current": false
     },
     {
       "harness": "codex",
@@ -262,7 +262,7 @@
       "first": "0.169.1",
       "last": "0.177.1",
       "builds": 11,
-      "current": true
+      "current": false
     }
   ]
 }
