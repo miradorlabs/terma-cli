@@ -1,7 +1,20 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T00:38:01.349745882Z",
+  "generated_at": "2026-12-13T09:16:01.12740494Z",
   "events": [
+    {
+      "at": "2026-12-13T09:16:01.12740494Z",
+      "model": "grok-4.3",
+      "vendor": "xai",
+      "name": "Grok 4.3",
+      "event": "changed",
+      "changes": 5,
+      "highlights": [
+        "Batch API: no longer stated (was yes)",
+        "Description: no longer stated (was Fast, reliable model with strong tool calling and instruction following capabilities.)",
+        "Input added: pdf"
+      ]
+    },
     {
       "at": "2026-12-12T00:38:01.349745882Z",
       "model": "gpt-6.3-astra",
