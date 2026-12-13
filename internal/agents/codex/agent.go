@@ -126,7 +126,6 @@ func (a Agent) RemoveNotifier() (bool, error) { return exporter{dir: a.ConfigDir
 
 var (
 	_ agents.Notifier       = Agent{}
-	_ agents.StateKeeper    = Agent{}
 	_ agents.UserHooksTrust = Agent{}
 	_ agents.Covered        = Agent{}
 	_ agents.ContentConsent = Agent{}
@@ -142,8 +141,4 @@ var (
 func userHooksPath() (string, error) {
 	path, err := (exporter{}).ConfigPath()
 	return filepath.Join(filepath.Dir(path), "hooks.json"), err
-}
-
-func (Agent) StateDirs() []string {
-	return []string{codexFundingCursorDir, codexReplyCursorDir, codexDesktopCursorDir, codexTitleStateDir, codexExpectedDir}
 }

@@ -106,7 +106,6 @@ func (Agent) TelemetrySwitch() string { return exporter{}.TelemetrySwitch() }
 
 var (
 	_ agents.StatusLiner      = Agent{}
-	_ agents.StateKeeper      = Agent{}
 	_ agents.ContentConsent   = Agent{}
 	_ agents.EmissionChecker  = Agent{}
 	_ agents.Covered          = Agent{}
@@ -117,9 +116,5 @@ var (
 	_ agents.UserHooks        = Agent{}
 	_ agents.ManagedHooks     = Agent{}
 )
-
-func (Agent) StateDirs() []string {
-	return []string{claudeSubagentDir, statusLineStateDir, claudeTitleStateDir, claudeAccountStateDir, claudeLimitStateDir, claudeCallResponseStateDir}
-}
 
 func (Agent) ContentConsented(c hookrun.Consent) bool { return titleConsented(c) }

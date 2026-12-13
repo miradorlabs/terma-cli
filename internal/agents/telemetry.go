@@ -81,11 +81,6 @@ type StatusLineState struct {
 	Overrides  []string
 }
 
-type StateKeeper interface {
-	Agent
-	StateDirs() []string
-}
-
 type Notifier interface {
 	Agent
 	RemoveNotifier() (bool, error)

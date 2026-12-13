@@ -86,7 +86,6 @@ func (Agent) ContentConsented(c hookrun.Consent) bool { return contentConsented(
 
 var (
 	_ agents.Covered              = Agent{}
-	_ agents.StateKeeper          = Agent{}
 	_ agents.Agent                = Agent{}
 	_ agents.Present              = Agent{}
 	_ agents.PayloadReader        = Agent{}
@@ -102,7 +101,3 @@ var (
 	_ agents.Renderer             = Agent{}
 	_ agents.ContentConsent       = Agent{}
 )
-
-func (Agent) StateDirs() []string {
-	return []string{antigravityObservationDir, antigravityTurnDir, antigravityCallDir, antigravityStatusLineDir, antigravityVersionDir, antigravityTitleDir}
-}
