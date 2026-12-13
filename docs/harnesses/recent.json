@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T22:29:10.071016412Z",
+  "generated_at": "2026-12-13T00:50:35.743281203Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1209.41427",
+      "released_at": "2026-12-13T00:27:44Z",
+      "captured_at": "2026-12-13T00:50:35.743281203Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1209.32027",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-13T00:50:35.743281203Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -57,8 +83,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-12T18:37:38.928630626Z",
-      "attempts": 2
+      "attempted_at": "2026-12-13T00:50:35.743281203Z",
+      "attempts": 3
     },
     {
       "harness": "codex-desktop",
@@ -6250,34 +6276,6 @@
         "New vendor telemetry event: tengu_context_announcement",
         "New vendor telemetry event: tengu_reminder_fold_recorded",
         "New command at startup: `sh -c uname -s …` (darwin/arm64)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.156.1",
-      "released_at": "2026-09-23T02:45:25.21Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.156.0",
-      "changes": 1,
-      "categories": {
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 1
-      },
-      "undocumented": 1,
-      "highlights": [
-        "collaboration/spawn_agent tool description changed (+768 −778 chars)"
       ],
       "signing": "valid"
     }
