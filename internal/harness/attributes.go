@@ -1,7 +1,9 @@
 package harness
 
+import "github.com/miradorlabs/terma-cli/internal/semconv"
+
 const (
-	AttrServiceName = "service.name"
+	AttrServiceName = semconv.ServiceNameKey
 
 	AttrEnduserID = "enduser.id"
 )

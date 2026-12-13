@@ -7,8 +7,8 @@ import (
 )
 
 var genericSafeKeys = setOf(
-	"session.id", "gen_ai.conversation.id",
-	"tool_use_id", "gen_ai.tool.call.id", "gen_ai.response.id",
+	semconv.SessionIDKey, "gen_ai.conversation.id",
+	"tool_use_id", semconv.GenAIToolCallIDKey, "gen_ai.response.id",
 	"event.name", "event.timestamp",
 	semconv.MiradorProjectIDKey, semconv.TermaVersionKey, semconv.TermaRelayAttributionKey, semconv.TermaRelaySessionIDKey, semconv.TermaAccountSeatIDKey,
 	semconv.GenAIMainAgentNameKey, semconv.GenAIConversationCompactedKey,
@@ -24,11 +24,11 @@ var genericSafeKeys = setOf(
 	semconv.TermaContextBreakdownFilesBytesKey, semconv.TermaContextBreakdownSummaryBytesKey,
 	semconv.TermaContextBreakdownMessagesBytesKey,
 	semconv.TermaSkillSourceKey, semconv.TermaSkillTriggerKey,
-	"model", "gen_ai.request.model", "gen_ai.response.model", "gen_ai.system", "gen_ai.provider.name",
-	"gen_ai.operation.name", "gen_ai.response.finish_reasons",
+	"model", semconv.GenAIRequestModelKey, semconv.GenAIResponseModelKey, "gen_ai.system", semconv.GenAIProviderNameKey,
+	"gen_ai.operation.name", semconv.GenAIResponseFinishReasonsKey,
 	"terminal.type", "source",
 	"endpoint", "http.response.status_code", "status", "success", "decision", "attempt",
-	"tool_name", "tool", "gen_ai.tool.name",
+	"tool_name", "tool", semconv.GenAIToolNameKey,
 	"input_tokens", "output_tokens", "cache_read_tokens",
 	"prompt_length", "response_length", "duration_ms", "ttft_ms",
 	"code.file.path", "code.line.number", "code.module.name", "thread.name",
@@ -43,11 +43,11 @@ var genericSafeKeys = setOf(
 	"feature", "mcp_tool",
 	"os_platform", "os_release", "start_time", "end_time",
 	"gen_ai.tool.call_id", "gen_ai.token.type", "gen_ai.output.type",
-	"gen_ai.prompt.name", "gen_ai.agent.name", "gen_ai.request.seed", "gen_ai.request.presence_penalty",
+	"gen_ai.prompt.name", semconv.GenAIAgentNameKey, "gen_ai.request.seed", "gen_ai.request.presence_penalty",
 	"gen_ai.request.max_tokens", "gen_ai.request.frequency_penalty", "gen_ai.request.choice.count",
 	"process.pid", "process.owner", "process.command", "process.executable.name", "process.executable.path",
 	"process.runtime.name", "process.runtime.version", "process.runtime.description",
-	"service.name", "service.version", "host.arch", "host.name", "os.type", "os.version",
+	semconv.ServiceNameKey, semconv.ServiceVersionKey, "host.arch", semconv.HostNameKey, "os.type", "os.version",
 	"telemetry.sdk.language", "telemetry.sdk.name", "telemetry.sdk.version",
 )
 
