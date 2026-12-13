@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-13T00:50:35.743281203Z",
+  "generated_at": "2026-12-13T06:56:54.255052942Z",
   "versions": [
     {
       "harness": "codex-desktop",
@@ -25,8 +25,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-13T00:50:35.743281203Z",
-      "attempts": 1
+      "attempted_at": "2026-12-13T06:56:54.255052942Z",
+      "attempts": 2
     },
     {
       "harness": "codex",
@@ -83,8 +83,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-13T00:50:35.743281203Z",
-      "attempts": 3
+      "attempted_at": "2026-12-13T06:56:54.255052942Z",
+      "attempts": 4
     },
     {
       "harness": "codex-desktop",
