@@ -50,8 +50,6 @@ func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 		agents.CapabilitySupport{Level: agents.SupportPartial, Note: "native OTLP through the local relay only; AI credits, no cost; the CLI exports when started through the shell function setup writes, VS Code from its agent host, and Copilot Chat's own agent in VS Code not at all"}
 }
 
-func (Agent) StateDirs() []string { return []string{copilotTitleStateDir} }
-
 func (Agent) ContentConsented(c hookrun.Consent) bool { return titleConsented(c) }
 
 var (
@@ -59,6 +57,5 @@ var (
 	_ agents.Surfaced       = Agent{}
 	_ agents.Agent          = Agent{}
 	_ agents.Present        = Agent{}
-	_ agents.StateKeeper    = Agent{}
 	_ agents.ContentConsent = Agent{}
 )

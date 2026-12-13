@@ -1,6 +1,9 @@
 package copilot
 
-import "github.com/miradorlabs/terma-cli/internal/relay/shape"
+import (
+	"github.com/miradorlabs/terma-cli/internal/relay/shape"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+)
 
 func (Agent) Correlation() shape.Correlation {
 	return shape.Correlation{SessionKeys: []shape.SessionKey{shape.GenAIConversationID}}
@@ -17,18 +20,18 @@ func (Agent) CaptureRules() shape.CaptureRules {
 			"github.copilot.interaction_id", "github.copilot.turn_id", "github.copilot.turn_count", "github.copilot.initiator",
 			"github.copilot.service_request_id", "github.copilot.agent.type", "gen_ai.request.previous_response.id",
 			"github.copilot.model_call.response_id", "github.copilot.model_call.span_id",
-			"gen_ai.tool.type", "gen_ai.token.modality", "process.exit.code", "enduser.pseudo.id", "service.instance.id",
+			semconv.GenAIToolTypeKey, "gen_ai.token.modality", "process.exit.code", "enduser.pseudo.id", "service.instance.id",
 			"github.copilot.hook.type", "github.copilot.hook.invocation_id", "github.copilot.hook.decision", "github.copilot.hook.tool_names",
 			"github.copilot.user.message.source", "github.copilot.user.message.interaction_id", "github.copilot.user.message.turn_id",
 			"github.copilot.context.mcp_server_names", "github.copilot.mcp.server.name", "github.copilot.mcp.server.name_hash",
 			"github.copilot.mcp.server.state", "github.copilot.mcp.server.source",
 			"github.copilot.sandbox.backend", "github.copilot.sandbox.control", "github.copilot.sandbox.decision_kind",
 			"github.copilot.sandbox.enforcement_point", "github.copilot.sandbox.outcome", "github.copilot.sandbox.platform",
-			"error.type", "exception.type", "github.copilot.error_code",
+			semconv.ErrorTypeKey, "exception.type", "github.copilot.error_code",
 			"github.copilot.permission.kind", "github.copilot.permission.result",
 			"github.copilot.tool.parameters.mcp_server_name", "github.copilot.tool.parameters.mcp_tool_name",
 			"service.namespace",
-			"gen_ai.request.reasoning.level",
+			semconv.GenAIRequestReasoningLevelKey,
 			"github.copilot.session.timing.phase", "github.copilot.session.timing.segment",
 			"github.copilot.session.timing.outcome", "github.copilot.session.timing.creationOrigin",
 			"github.copilot.session.timing.interactionId", "github.copilot.session.timing.requestId",

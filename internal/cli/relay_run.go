@@ -8,13 +8,11 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"slices"
 	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -197,21 +195,12 @@ func (app *App) updateAuto(install selfupdate.Install) string {
 }
 
 func (app *App) sweepHookState(ctx context.Context) {
-	dirs := app.hookStateDirs()
 	for {
-		hookrun.Sweep(app.stateDir, time.Now(), dirs)
+		hookrun.Sweep(app.stateDir, time.Now())
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(time.Hour):
 		}
 	}
-}
-
-func (app *App) hookStateDirs() []string {
-	dirs := slices.Clone(hookrun.StateDirs)
-	for _, k := range app.agents.With[agents.StateKeeper]() {
-		dirs = append(dirs, k.StateDirs()...)
-	}
-	return dirs
 }

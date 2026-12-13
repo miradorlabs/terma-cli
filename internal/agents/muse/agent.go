@@ -92,8 +92,6 @@ func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 
 func (Agent) ContentConsented(c hookrun.Consent) bool { return contentConsented(c) }
 
-func (Agent) StateDirs() []string { return []string{cursorDir} }
-
 var (
 	_ agents.Agent           = Agent{}
 	_ agents.Present         = Agent{}
@@ -105,7 +103,6 @@ var (
 	_ agents.TimeoutProvider = Agent{}
 	_ agents.PayloadReader   = Agent{}
 	_ agents.VersionReporter = Agent{}
-	_ agents.StateKeeper     = Agent{}
 	_ agents.ContentConsent  = Agent{}
 	_ agents.Declarative     = Agent{}
 	_ agents.HistorySource   = Agent{}

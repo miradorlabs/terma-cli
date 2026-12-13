@@ -73,11 +73,8 @@ func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 
 var (
 	_ agents.Covered       = Agent{}
-	_ agents.StateKeeper   = Agent{}
 	_ agents.PayloadReader = Agent{}
 	_ agents.Agent         = Agent{}
 	_ agents.Present       = Agent{}
 	_ agents.UserHooks     = Agent{}
 )
-
-func (Agent) StateDirs() []string { return []string{cursorObservationDir} }

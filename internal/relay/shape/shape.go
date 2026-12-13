@@ -3,6 +3,8 @@ package shape
 import (
 	"crypto/sha256"
 	"encoding/hex"
+
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 type SessionKey struct {
@@ -14,7 +16,7 @@ type SessionKey struct {
 }
 
 var (
-	SessionID           = SessionKey{Attr: "session.id", Rank: 10}
+	SessionID           = SessionKey{Attr: semconv.SessionIDKey, Rank: 10}
 	GenAIConversationID = SessionKey{Attr: "gen_ai.conversation.id", Rank: 30}
 )
 

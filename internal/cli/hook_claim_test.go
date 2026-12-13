@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -81,7 +83,7 @@ func TestHooksSendNothingOnceTornDown(t *testing.T) {
 	if out, err := runTerma(t, "spool", "flush"); err == nil || !strings.Contains(err.Error(), "not set up") {
 		t.Errorf("a flush after teardown = %v:\n%s", err, out)
 	}
-	for _, dir := range append(testApp.hookStateDirs(), spool.Dir, claim.DirName) {
+	for _, dir := range append(slices.Clone(hookrun.StateDirs), hookrun.AgentsDir, spool.Dir, claim.DirName) {
 		if _, err := os.Stat(filepath.Join(testApp.stateDir, dir)); !os.IsNotExist(err) {
 			t.Errorf("%s is back after teardown: %v", dir, err)
 		}

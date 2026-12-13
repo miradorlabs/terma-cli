@@ -3,6 +3,7 @@ package hookrun
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,10 +94,12 @@ const (
 
 var StateDirs = []string{fundingStateDir, legacyTurnStateDir, legacyRunsStateDir}
 
-func Sweep(dir string, now time.Time, dirs []string) {
-	for _, d := range dirs {
-		PruneState(filepath.Join(dir, d), now.Add(-spool.MaxAge))
+func Sweep(dir string, now time.Time) {
+	cutoff := now.Add(-spool.MaxAge)
+	for _, d := range StateDirs {
+		PruneState(filepath.Join(dir, d), cutoff)
 	}
+	sweepAgentState(filepath.Join(dir, AgentsDir), cutoff)
 	workspaces := filepath.Join(dir, project.WorkspacesDir)
 	stores, _ := os.ReadDir(workspaces)
 	for _, d := range stores {
@@ -106,4 +109,20 @@ func Sweep(dir string, now time.Time, dirs []string) {
 			_ = os.Remove(root)
 		}
 	}
+}
+
+func sweepAgentState(root string, before time.Time) {
+	info, err := os.Lstat(root)
+	if err != nil || !info.IsDir() {
+		return
+	}
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() {
+			return nil
+		}
+		if path != root {
+			PruneState(path, before)
+		}
+		return nil
+	})
 }

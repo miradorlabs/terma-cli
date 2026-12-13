@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -52,7 +53,7 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 		filepath.Join(stateDir, spool.Dir, spool.EventsFile),
 		filepath.Join(stateDir, config.PoliciesDir, "project.json"), filepath.Join(stateDir, config.PoliciesDir, "project.json.lock"),
 	}
-	for _, dir := range testApp.hookStateDirs() {
+	for _, dir := range append(append([]string(nil), hookrun.StateDirs...), hookrun.AgentStateDir("claude", "titles"), hookrun.AgentStateDir("grok", "skills")) {
 		hookState = append(hookState, filepath.Join(stateDir, dir, "a.json"))
 	}
 	for _, path := range hookState {
