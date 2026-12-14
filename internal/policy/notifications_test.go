@@ -25,7 +25,7 @@ func TestPendingNotificationsClassifiesRefusals(t *testing.T) {
 		{http.StatusServiceUnavailable, notifications.Transient},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != "/v1/harness-notifications/pending" || r.Header.Get("X-Mirador-Project") != "project-b" {
+			if r.URL.Path != "/v1/harness-notifications/poll" || r.Header.Get("X-Mirador-Project") != "project-b" {
 				t.Errorf("%s project=%q", r.URL.Path, r.Header.Get("X-Mirador-Project"))
 			}
 			w.Header().Set("Retry-After", "5")

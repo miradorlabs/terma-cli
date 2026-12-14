@@ -16,7 +16,7 @@ func TestPendingHarnessNotificationsPostsTheSessionAndDecodes(t *testing.T) {
 	t.Parallel()
 	since := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/v1/harness-notifications/pending" || r.Header.Get("X-Mirador-Project") != "project-123" ||
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/harness-notifications/poll" || r.Header.Get("X-Mirador-Project") != "project-123" ||
 			r.Header.Get("Authorization") != "Bearer "+liveCredential().AccessToken {
 			t.Errorf("%s %s project=%q auth=%q", r.Method, r.URL.Path, r.Header.Get("X-Mirador-Project"), r.Header.Get("Authorization"))
 		}
