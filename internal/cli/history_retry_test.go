@@ -304,3 +304,43 @@ func TestSupersededHistoryRetryYields(t *testing.T) {
 		t.Fatalf("superseded job exit=%d", code)
 	}
 }
+
+func TestReviewDeferredDeadlineAllowsOnlyCurrentPeers(t *testing.T) {
+	dir := t.TempDir()
+	markReady(t, dir)
+	job, err := backfillmeta.UpdateJob(dir, "account", "default", func(j *backfillmeta.Job, _ bool) error { j.DesiredState = backfillmeta.DesiredRunning; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := history.OpenStoreForUpload(dir, job.Account, job.Profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := &supervisedRun{app: &App{stateDir: dir}, job: job, account: job.Account, profile: job.Profile, cancel: cancel, independentRetry: true}
+	for _, delay := range []time.Duration{time.Hour, time.Second} {
+		if _, ok := errors.AsType[*history.TransientError](s.retry(history.RetryPhaseUpload).DeferRetry(history.PauseStateThrottled, delay)); !ok || ctx.Err() != nil {
+			t.Fatal("peer canceled")
+		}
+	}
+	validate := func(run *supervisedRun) int {
+		_, code := s.app.validateSupervisedJob(historyUploadArgs{expectAccount: job.Account, jobGen: job.Generation, sup: run}, job.Environment, "", "", false, job.Account, job.Profile)
+		return code
+	}
+	if validate(s) != 0 || validate(nil) != ExitYielded {
+		t.Fatal("wrong worker allowed through saved wait")
+	}
+	sum := history.Summary{SentSessions: 1, SkippedSegments: map[string]int{history.SkipRecordTooLarge: 1}}
+	if err := s.finish(ctx, store, sum, nil); err != nil {
+		t.Fatal(err)
+	}
+	st, _, err := store.ReadBackfillStatus(ctx)
+	if err != nil || st.State != backfillmeta.StateThrottled || st.LastError != backfillmeta.DroppedWarning {
+		t.Fatalf("retry status %+v err=%v", st, err)
+	}
+	if err := backfillmeta.SetWait(dir, job, history.PauseStateOffline, time.Now().Add(2*time.Hour)); err != nil || validate(s) != ExitYielded {
+		t.Fatal("external deadline ignored", err)
+	}
+}

@@ -16,6 +16,14 @@ import (
 )
 
 func TestHoldingsFallbackChecksEveryProject(t *testing.T) {
+	testHoldingsFallbackChecksEveryProject(t, false)
+}
+
+func TestReviewHoldingsFallbackChecksEveryProject(t *testing.T) {
+	testHoldingsFallbackChecksEveryProject(t, true)
+}
+
+func testHoldingsFallbackChecksEveryProject(t *testing.T, review bool) {
 	for _, change := range []bool{false, true} {
 		var calls atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -30,10 +38,21 @@ func TestHoldingsFallbackChecksEveryProject(t *testing.T) {
 		repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 		now := time.Now()
 		state := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
-		otlp, _ := orderServer(t)
+		var otlp *httptest.Server
+		if review {
+			state.Profile = "default"
+			otlp = httptest.NewServer(new(reviewCapture))
+			defer otlp.Close()
+		} else {
+			otlp, _ = orderServer(t)
+		}
 		src := numberedSessions(repo, 1, now)
 		src.files[0].ParentSessionID = "parent"
 		opts := uploadOpts(t.TempDir(), state, otlp, now, src)
+		if review {
+			opts.ReviewUploads = true
+			opts.UserIDFor = func(routing.Project, string) string { return "person" }
+		}
 		opts.Holdings = batchChecker(server)
 		opts.ReloadState = func() (routing.State, error) {
 			fresh := state
@@ -50,6 +69,14 @@ func TestHoldingsFallbackChecksEveryProject(t *testing.T) {
 }
 
 func TestRecoveredWorktreeRechecksBindingBeforeEachAttempt(t *testing.T) {
+	testRecoveredWorktreeRechecksBindingBeforeEachAttempt(t, false)
+}
+
+func TestReviewRecoveredWorktreeRechecksBindingBeforeEachAttempt(t *testing.T) {
+	testRecoveredWorktreeRechecksBindingBeforeEachAttempt(t, true)
+}
+
+func testRecoveredWorktreeRechecksBindingBeforeEachAttempt(t *testing.T, review bool) {
 	for _, phase := range []string{"ancestor", "fallback", "ingest", "positive"} {
 		t.Run(phase, func(t *testing.T) {
 			db, cwd, _ := missingWorktree(t)
@@ -60,6 +87,11 @@ func TestRecoveredWorktreeRechecksBindingBeforeEachAttempt(t *testing.T) {
 				}
 			}
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if review && r.URL.Path == endPath {
+					w.Header().Set(reviewHeader, "1")
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
 				if calls.Add(1) == 1 {
 					invalidate()
 					if phase == "fallback" {
@@ -76,6 +108,11 @@ func TestRecoveredWorktreeRechecksBindingBeforeEachAttempt(t *testing.T) {
 			writeOldFile(t, path, now)
 			src := sessionsSource("claude", cwd, now, agents.HistoryFile{SessionID: "s-0", Path: path, ModTime: now.Add(-3 * time.Hour)})
 			opts := uploadOpts(t.TempDir(), twoOrgState(now, true), srv, now, src)
+			if review {
+				opts.ReviewUploads = true
+				opts.State.Profile = "default"
+				opts.UserIDFor = func(routing.Project, string) string { return "person" }
+			}
 			seedWorktreeCache(t, opts, cachedSegment{Cwd: cwd, FallbackRepoURL: "https://github.com/org-a/app", RecordCount: 1})
 			opts.Transport.Sleep = func(context.Context, time.Duration) error { return nil }
 			want := int32(1)

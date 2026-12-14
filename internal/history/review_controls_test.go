@@ -271,6 +271,10 @@ func TestReviewLaterInventoriesDoNotResetPasses(t *testing.T) {
 }
 
 func TestReviewProjectThrottle(t *testing.T) {
+	t.Run("inline", func(t *testing.T) { testReviewProjectThrottle(t, false) })
+	t.Run("deferred", func(t *testing.T) { testReviewProjectThrottle(t, true) })
+}
+func testReviewProjectThrottle(t *testing.T, durable bool) {
 	for _, blocked := range []string{"project-a", "project-b"} {
 		for _, phase := range []string{"holdings", "data"} {
 			t.Run(blocked+"/"+phase, func(t *testing.T) {
@@ -313,6 +317,19 @@ func TestReviewProjectThrottle(t *testing.T) {
 						}
 					}
 				}
+				var deferred atomic.Int32
+				if durable {
+					o.Transport.DeferRetry = func(state string, wait time.Duration) error {
+						if state != PauseStateThrottled || wait < time.Minute {
+							t.Errorf("deferred %s %v", state, wait)
+						}
+						deferred.Add(1)
+						return &TransientError{Err: errors.New("deferred")}
+					}
+					if h, ok := o.Holdings.(*APIHoldingsChecker); ok {
+						h.DeferRetry = o.Transport.DeferRetry
+					}
+				}
 				waited := false
 				o.Transport.Sleep = func(ctx context.Context, d time.Duration) error {
 					if d < time.Second {
@@ -330,7 +347,7 @@ func TestReviewProjectThrottle(t *testing.T) {
 					}
 				}
 				sum, err := Upload(ctx, o)
-				if err != nil || !waited || len(sum.ProjectIssues) != 1 || !sum.ProjectIssues[0].Retryable || len(c.ends) != 1 {
+				if err != nil || waited == durable || (deferred.Load() == 1) != durable || len(sum.ProjectIssues) != 1 || !sum.ProjectIssues[0].Retryable || len(c.ends) != 1 {
 					t.Fatal(sum, err, waited, len(c.ends))
 				}
 				if phase == "holdings" {

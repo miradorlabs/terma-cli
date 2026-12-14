@@ -33,6 +33,7 @@ func (app *App) reviewOptions(opts *history.Options, args historyUploadArgs, cfg
 		env = args.sup.job.DiscoveryEnv
 		cwd = args.sup.job.DiscoveryCwd
 		opts.ReviewRequest = args.sup.job.RequestID
+		args.sup.independentRetry = len(opts.State.Projects) > 1
 	}
 	raw, _ := json.Marshal([]any{env, cwd})
 	digest := sha256.Sum256(raw)

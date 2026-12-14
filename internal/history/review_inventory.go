@@ -43,6 +43,9 @@ func (o Options) authority(st routing.State, t routing.Project) string {
 
 func (p *inventory) binding(t routing.Project) *projectInventory {
 	ri := &projectInventory{cutoff: p.opts.Since}
+	if p.opts.blockedLegacy[t.EnrollmentID] != nil {
+		return ri
+	}
 	var names []string
 	for _, src := range p.opts.Sources {
 		if sourceConsented(src, p.opts, t.Policy.Global()) {
@@ -134,7 +137,7 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 	if err != nil {
 		return err
 	}
-	planner.cache = newScanCache(ctx, opts, opts.Now())
+	planner.cache = newScanCache(opts, opts.Now())
 	complete := false
 	defer func() { planner.cache.finish(complete) }()
 	for _, ds := range sources {
@@ -166,7 +169,7 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 	}
 	ids := slices.Sorted(maps.Keys(p.works))
 	var waits projectWaits
-	if opts.Supervised && len(ids) > 1 {
+	if opts.Supervised && len(ids) > 1 && opts.Transport.DeferRetry == nil {
 		ctx = context.WithValue(ctx, projectWaitKey{}, &waits)
 	}
 	plan := UploadPlan{HoldingsChecked: true, Projects: []PlanProject{}, SkippedSessions: map[string]int{}}

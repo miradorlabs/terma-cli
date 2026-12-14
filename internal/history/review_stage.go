@@ -40,6 +40,8 @@ DELETE FROM review_stage;
 DELETE FROM review_groups;
 `
 
+type stagedPaths struct{ Unknown, Recovered map[string]bool }
+
 type inventory struct {
 	watches         map[string]*sourceWatch
 	opts            Options
@@ -108,11 +110,21 @@ func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *rou
 						continue
 					}
 					eid := seg.target.Project.EnrollmentID
+					if planner.opts.blockedLegacy[eid] != nil {
+						p.sum.addSkippedSegment(SkipUnreadable, 1)
+						continue
+					}
 					cutoff := p.routes[eid].cutoff
 					if (file.OutsideSince || !cutoff.IsZero() && !file.ModTime.IsZero() && file.ModTime.Before(cutoff)) && !planner.resumableByRoute[eid][scan.key] {
 						continue
 					}
 					sp := planner.addBucketPlan(eid, seg.target.Project, scan.key, file, scan.companions, ds.src, seg.records, 0)
+					if seg.target.recovered {
+						if sp.recoveredCwds == nil {
+							sp.recoveredCwds = map[string]bool{}
+						}
+						sp.recoveredCwds[seg.target.Checkout.Cwd] = true
+					}
 					if seg.target.Location.Kind == routing.Unknown {
 						if sp.unknownCwds == nil {
 							sp.unknownCwds = map[string]bool{}
@@ -194,7 +206,7 @@ func (p *inventory) stageMember(ctx context.Context, stmt *sql.Stmt, w *routeWor
 	if _, err := reviewHome([16]byte{}, f.SourceSystem, root); err != nil || len(f.SessionID) > 512 {
 		known = false
 	}
-	cwds, err := json.Marshal(sp.unknownCwds)
+	cwds, err := json.Marshal(stagedPaths{Unknown: sp.unknownCwds, Recovered: sp.recoveredCwds})
 	if err != nil {
 		return err
 	}
@@ -220,9 +232,11 @@ func (p *inventory) page(ctx context.Context, eid, where string, args ...any) ([
 			if err := rows.Scan(&sp.key, &source, &id, &raw, &sp.records, &sp.sourceBytes, &sp.review.digest, &sp.review.content, &sp.review.parent, &sp.review.resume); err != nil {
 				return err
 			}
-			if err := json.Unmarshal([]byte(raw), &sp.unknownCwds); err != nil {
+			var paths stagedPaths
+			if err := json.Unmarshal([]byte(raw), &paths); err != nil {
 				return err
 			}
+			sp.unknownCwds, sp.recoveredCwds = paths.Unknown, paths.Recovered
 			sp.source = p.sources[source]
 			sp.file = p.files[source].bySession[id]
 			sp.companions = p.files[source].companions(sp.file)
