@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T06:36:38.787107106Z",
+  "generated_at": "2026-12-14T18:18:01.746583922Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -286,8 +286,8 @@
         "codex-desktop"
       ],
       "last_change": {
-        "at": "2026-11-17T23:12:13.967477009Z",
-        "changes": 3
+        "at": "2026-12-14T18:18:01.746583922Z",
+        "changes": 1
       },
       "probed": false
     },
