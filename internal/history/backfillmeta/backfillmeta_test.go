@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -323,4 +324,28 @@ func TestLegacyRelayCanObserveDeadlineWithoutRewritingNewJobFields(t *testing.T)
 	if err != nil || !found || got.WaitState != StateOffline || !got.NextAttemptAt.Equal(until) {
 		t.Errorf("lost old wait: %+v err=%v", got, err)
 	}
+}
+
+func TestReviewIntentProbesDoNotSignalTakeover(t *testing.T) {
+	dir := t.TempDir()
+	release, err := AcquireBackground(dir, acct, prof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for range 8 {
+		wg.Go(func() {
+			<-start
+			for range 100 {
+				if IntentBusy(dir, acct, prof) {
+					t.Error("another background probe was mistaken for a foreground request")
+					return
+				}
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
 }
