@@ -24,6 +24,17 @@ func (p *codexHistoryParser) decodePayload(raw json.RawMessage, v any) bool {
 	return err == nil
 }
 
+func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time.Time) error {
+	var pl struct {
+		Usage *codexUsageNumbers `json:"usage"`
+	}
+	if !p.decodePayload(raw, &pl) || pl.Usage == nil {
+		return nil
+	}
+	p.seenUsageRecord = true
+	return p.emitModelCall(*pl.Usage, ts)
+}
+
 func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time) error {
 	var pl struct {
 		ID               string          `json:"id"`

@@ -136,17 +136,6 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	return nil
 }
 
-func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time.Time) error {
-	var pl struct {
-		Usage *codexUsageNumbers `json:"usage"`
-	}
-	if !p.decodePayload(raw, &pl) || pl.Usage == nil {
-		return nil
-	}
-	p.seenUsageRecord = true
-	return p.emitModelCall(*pl.Usage, ts)
-}
-
 func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) error {
 	var pl struct {
 		Type             string          `json:"type"`
