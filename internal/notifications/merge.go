@@ -2,6 +2,9 @@ package notifications
 
 import (
 	"cmp"
+	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"slices"
 	"time"
@@ -82,7 +85,11 @@ func take(stateDir string, s Session, o Owner, now time.Time, m Mute) (Delivery,
 	defer unlock()
 	in, mine := ReadInbox(stateDir, s, o)
 	var shown shownFile
-	if !read(shownPath, &shown) {
+	data, err := os.ReadFile(shownPath)
+	if err == nil {
+		err = json.Unmarshal(data, &shown)
+	}
+	if err != nil && (!mine || !errors.Is(err, fs.ErrNotExist)) {
 		var seen []string
 		if mine {
 			seen = ids(in.Notifications)
