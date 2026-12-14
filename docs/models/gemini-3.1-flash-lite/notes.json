@@ -4,7 +4,7 @@
   "predecessor": "gemini-3.1-flash-lite-preview",
   "whats_new": null,
   "vendor_highlights": [
-    "Launched Gemini 3.1 Flash-Lite Preview, the first Flash-Lite model in the Gemini 3 series."
+    "Released gemini-3.1-flash-lite, the generally available (GA) version of Gemini 3.1 Flash-Lite, optimized for speed, scale, and cost efficiency."
   ],
   "changelog": [
     {
@@ -21,11 +21,6 @@
       "date": "2026-05-07",
       "url": "https://ai.google.dev/gemini-api/docs/changelog",
       "text": "*   Released `gemini-3.1-flash-lite`, the generally available (GA) version of\n    [Gemini 3.1 Flash-Lite](/docs/models/gemini-3.1-flash-lite), optimized for\n    speed, scale, and cost efficiency."
-    },
-    {
-      "date": "2026-03-03",
-      "url": "https://ai.google.dev/gemini-api/docs/changelog",
-      "text": "*   Launched Gemini 3.1 Flash-Lite Preview, the first Flash-Lite model in the\n    Gemini 3 series. Read the [model\n    page](/docs/models/gemini-3.1-flash-lite-preview) for specs, specific\n    updates, and developer guidance."
     }
   ],
   "changes": [

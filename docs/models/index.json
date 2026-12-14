@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T03:47:50.94590419Z",
+  "generated_at": "2026-12-14T03:57:10.989519578Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -144,19 +144,19 @@
       "vendor": "google",
       "name": "Gemini 4 Carbon",
       "family": "gemini-carbon",
-      "status": null,
+      "status": "unlisted",
       "released_at": "2026-11-10",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": null,
       "successor": null,
       "context_window": 1048576,
-      "max_output": 65536,
+      "max_output": 32768,
       "knowledge_cutoff": "2026-03",
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-14T03:47:50.94590419Z",
-        "changes": 2
+        "at": "2026-12-14T03:57:10.989519578Z",
+        "changes": 12
       },
       "probed": false
     },
@@ -228,19 +228,19 @@
       "vendor": "google",
       "name": "Gemini 4 Argon",
       "family": "gemini-argon",
-      "status": null,
+      "status": "unlisted",
       "released_at": "2026-10-13",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": null,
       "successor": null,
       "context_window": 1048576,
-      "max_output": 65536,
+      "max_output": 32768,
       "knowledge_cutoff": "2026-03",
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-14T03:47:50.94590419Z",
-        "changes": 4
+        "at": "2026-12-14T03:57:10.989519578Z",
+        "changes": 12
       },
       "probed": false
     },
@@ -429,7 +429,7 @@
       "vendor": "google",
       "name": "Gemini 3.8 Flash",
       "family": "gemini-flash",
-      "status": null,
+      "status": "unlisted",
       "released_at": "2026-09-02",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": "gemini-3.6-flash",
@@ -440,8 +440,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-14T03:47:50.94590419Z",
-        "changes": 2
+        "at": "2026-12-14T03:57:10.989519578Z",
+        "changes": 8
       },
       "probed": false
     },
@@ -742,9 +742,9 @@
     {
       "id": "gemini-3.1-flash-lite",
       "vendor": "google",
-      "name": "Gemini 3.1 Flash-Lite",
+      "name": "Gemini 3.1 Flash Lite",
       "family": "gemini-flash-lite",
-      "status": null,
+      "status": "unlisted",
       "released_at": "2026-05-07",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": "gemini-3.1-flash-lite-preview",
@@ -755,8 +755,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-14T03:47:50.94590419Z",
-        "changes": 3
+        "at": "2026-12-14T03:57:10.989519578Z",
+        "changes": 8
       },
       "probed": false
     },
@@ -1027,9 +1027,9 @@
     {
       "id": "gemini-3-flash-preview",
       "vendor": "google",
-      "name": "Gemini 3 Flash preview",
+      "name": "Gemini 3 Flash Preview",
       "family": "gemini-flash",
-      "status": null,
+      "status": "unlisted",
       "released_at": "2025-12-17",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": "gemini-2.5-flash",
@@ -1040,8 +1040,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-14T03:47:50.94590419Z",
-        "changes": 2
+        "at": "2026-12-14T03:57:10.989519578Z",
+        "changes": 8
       },
       "probed": false
     },
