@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
 func (app *App) newTeardownCommand() *cobra.Command {
@@ -88,6 +90,12 @@ key itself is revoked in the Terma web app.`,
 }
 
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
+	unlock, err := selfupdate.LockRefresh(ctx, app.stateDir, true)
+	if err != nil {
+		return fmt.Errorf("wait for terma's refresh of agent configs: %w", err)
+	}
+	release := sync.OnceFunc(unlock)
+	defer release()
 	warned := map[string]bool{}
 	warn := func(label, what string) {
 		if !warned[what] {
@@ -159,6 +167,7 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		}
 		fmt.Fprintln(out, "Stopped the relay and removed its state.")
 	}
+	release()
 	if err := app.removeRoutingState(); err != nil {
 		return fmt.Errorf("remove routing state: %w", err)
 	}

@@ -138,6 +138,9 @@ func Lock(dir string) (func(), error) {
 }
 
 func LockRefresh(ctx context.Context, dir string, wait bool) (func(), error) {
+	if dir == "" {
+		return func() {}, nil
+	}
 	if err := os.MkdirAll(filepath.Join(dir, Dir), 0o700); err != nil {
 		return nil, err
 	}

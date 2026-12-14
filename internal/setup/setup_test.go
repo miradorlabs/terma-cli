@@ -75,3 +75,27 @@ func TestSetupRefusesWhatItCannotDoSafely(t *testing.T) {
 		t.Fatalf("a cancelled setup carried on: %v", log)
 	}
 }
+
+func TestSetupHoldsTheMachineWhileItStartsTheRelayAndWritesMachineHooks(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	var log []string
+	s := steps(&log, policy())
+	s.HoldMachine = func(context.Context) (func(), error) {
+		log = append(log, "hold")
+		return func() { log = append(log, "release") }, nil
+	}
+	if _, err := Run(t.Context(), &config.Config{Dir: dir, StateDir: dir, OrganizationID: "org_a", AuthURL: "https://auth.example"}, s); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"sign-in", "choose", "recorded", "projects", "spool-key", "hold", "relay", "machine-hooks", "release", "check-in"}
+	if !slices.Equal(log, want) {
+		t.Fatalf("steps = %v, want %v", log, want)
+	}
+
+	log = nil
+	s.HoldMachine = func(context.Context) (func(), error) { return nil, errors.New("busy") }
+	if _, err := Run(t.Context(), &config.Config{Dir: dir, StateDir: dir, OrganizationID: "org_a", AuthURL: "https://auth.example"}, s); err == nil || slices.Contains(log, "relay") {
+		t.Fatalf("setup went on without the machine: %v, steps %v", err, log)
+	}
+}

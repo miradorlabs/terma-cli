@@ -91,13 +91,22 @@ func (app *App) postUpdateRefresh(ctx context.Context) {
 	if !app.stateReady() || selfupdate.OptedOut(os.Getenv) {
 		return
 	}
-	up, err := app.refresher().PostUpdate(ctx)
 	log := daemon.NewLog(claim.Dir(app.stateDir))
 	defer log.Close()
-	if len(up.Changed) > 0 {
-		log.Printf("terma %s refreshed %d file(s) an earlier version installed", app.version, len(up.Changed))
+	if running, ok := daemon.RunningRelay(claim.Dir(app.stateDir)); ok && running.Version != app.version {
+		res, err := app.refresher().Hooks(ctx)
+		app.logRefresh(log, res.Changed, res.ReadOnly, err)
+		return
 	}
-	for _, ro := range up.ReadOnly {
+	up, err := app.refresher().PostUpdate(ctx)
+	app.logRefresh(log, up.Changed, up.ReadOnly, err)
+}
+
+func (app *App) logRefresh(log *daemon.Log, changed []string, readOnly []*config.ReadOnlyError, err error) {
+	if len(changed) > 0 {
+		log.Printf("terma %s refreshed %d file(s) an earlier version installed", app.version, len(changed))
+	}
+	for _, ro := range readOnly {
 		log.Printf("terma %s could not refresh %s: it is read-only; the next terma command says how to fix it", app.version, ro.Path)
 	}
 	if err != nil {
@@ -124,14 +133,6 @@ func (app *App) refreshHooksOnRelayStart(log *daemon.Log) func(context.Context) 
 			return
 		}
 		res, err := app.refresher().Hooks(ctx)
-		if len(res.Changed) > 0 {
-			log.Printf("terma %s refreshed %d agent config(s) an earlier version installed", app.version, len(res.Changed))
-		}
-		for _, ro := range res.ReadOnly {
-			log.Printf("terma %s could not refresh %s: it is read-only; the next terma command says how to fix it", app.version, ro.Path)
-		}
-		if err != nil {
-			log.Printf("terma %s could not refresh the agent configs an earlier version installed (%v); the next terma command retries", app.version, err)
-		}
+		app.logRefresh(log, res.Changed, res.ReadOnly, err)
 	}
 }

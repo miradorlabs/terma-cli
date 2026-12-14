@@ -2,11 +2,15 @@ package cli
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/relay"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
@@ -66,7 +70,7 @@ func TestPostUpdateRespectsAnOptOut(t *testing.T) {
 	requireStale(t, statusLine)
 }
 
-func TestARelayStartRefreshesTheAgentConfigsOnce(t *testing.T) {
+func TestARelayStartRefreshesTheAgentConfigsAndThenWritesNothing(t *testing.T) {
 	gitRepo(t)
 	sandboxMachine(t)
 	asRelease(t, "9.9.7")
@@ -82,7 +86,65 @@ func TestARelayStartRefreshesTheAgentConfigsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(data), "refreshed 1 agent config(s)"); n != 1 {
+	if n := strings.Count(string(data), "refreshed 1 file(s)"); n != 1 {
 		t.Fatalf("the relay log says it refreshed %d times:\n%s", n, data)
 	}
+}
+
+func TestPostUpdateLeavesTheFullRefreshToARunningRelayOfAnEarlierRelease(t *testing.T) {
+	gitRepo(t)
+	sandboxMachine(t)
+	t.Chdir(t.TempDir())
+	dir, err := daemon.Dir(testApp.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(claim.TokenPath(testApp.stateDir), []byte("tok\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan daemon.Result, 1)
+	go func() {
+		res, err := daemon.Run(ctx, daemon.Config{StateDir: testApp.stateDir, Addr: "127.0.0.1:0", Idle: time.Hour, Version: "1.2.0",
+			Engine: relay.Options{Dir: filepath.Join(dir, relay.OutboxDir)}})
+		if err != nil {
+			t.Error(err)
+		}
+		done <- res
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	awaitRelayRecord(t, dir, 15*time.Second, done)
+
+	asRelease(t, "1.3.0")
+	markReady(t, testApp.stateDir)
+	statusLine := plantStaleStatusLine(t)
+	if _, err := runTerma(t, "post-update"); err != nil {
+		t.Fatal(err)
+	}
+	requireRefreshed(t, statusLine)
+	if !selfupdate.NeedsRefresh(testApp.stateDir, "1.3.0") {
+		t.Fatal("post-update recorded the release while the relay of 1.2.0 still had to quiesce and refresh")
+	}
+	select {
+	case res := <-done:
+		t.Fatalf("post-update stopped the relay of the earlier release: %+v", res)
+	case <-time.After(1500 * time.Millisecond):
+	}
+}
+
+func TestTeardownWaitsForARefreshInProgress(t *testing.T) {
+	gitRepo(t)
+	sandboxMachine(t)
+	statusLine := plantStaleStatusLine(t)
+	unlock, err := selfupdate.LockRefresh(t.Context(), testApp.stateDir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	if err := testApp.undoSetup(ctx, io.Discard, true); err == nil || !strings.Contains(err.Error(), "refresh of agent configs") {
+		t.Fatalf("undoSetup while a refresh held the lock = %v", err)
+	}
+	requireStale(t, statusLine)
 }
