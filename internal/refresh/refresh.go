@@ -65,7 +65,11 @@ func (r Refresher) Machine() (changed []string, readOnly []*config.ReadOnlyError
 	refreshed := map[string]bool{}
 	for _, a := range r.Agents.With[agents.MachineRefresher]() {
 		refreshed[a.Name()] = true
-		path, ok, err := a.RefreshMachine()
+		refresh := a.RefreshMachine
+		if s, ok := a.(agents.StaticMachineRefresher); r.Background && ok {
+			refresh = s.RefreshMachineStatic
+		}
+		path, ok, err := refresh()
 		note(a.Name(), path, ok, err)
 	}
 	for _, a := range r.Agents.With[agents.UserHooks]() {
@@ -94,7 +98,12 @@ func (r Refresher) refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 	dir := filepath.Dir(path)
 	env := hookmgr.PreservedHookEnv(hookmgr.TermaHookEnv(data), hookmgr.HookEnv(r.ConfigDir, r.StateDir, r.Getenv))
 	cmd := agents.HookCommand(a, termas[0], env)
-	plan, err := a.PlanUserHooks(dir, cmd, true)
+	var plan hookmgr.Plan
+	if r.Background {
+		plan, err = agents.PlanUserHooksStatic(a, dir, cmd, true)
+	} else {
+		plan, err = a.PlanUserHooks(dir, cmd, true)
+	}
 	if err != nil {
 		return path, false, err
 	}

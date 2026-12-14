@@ -173,18 +173,24 @@ func (a Agent) InstallStatusLine() (bool, error) {
 }
 
 func (a Agent) RefreshMachine() (string, bool, error) {
+	return a.refreshMachine(true)
+}
+
+func (a Agent) RefreshMachineStatic() (string, bool, error) {
+	return a.refreshMachine(false)
+}
+
+func (a Agent) refreshMachine(includeBare bool) (string, bool, error) {
 	var changed []string
-	var errs []error
-	for _, refresh := range []func() (string, bool, error){a.refreshHooksFile, a.refreshStatusLine} {
-		path, ok, err := refresh()
-		if err != nil {
-			errs = append(errs, err)
-		}
-		if ok && path != "" {
-			changed = append(changed, path)
-		}
+	hooks, updated, hookErr := a.refreshHooks(includeBare)
+	if updated && hooks != "" {
+		changed = append(changed, hooks)
 	}
-	return strings.Join(changed, ", "), len(changed) > 0, errors.Join(errs...)
+	status, updated, statusErr := a.refreshStatusLine()
+	if updated && status != "" {
+		changed = append(changed, status)
+	}
+	return strings.Join(changed, ", "), len(changed) > 0, errors.Join(hookErr, statusErr)
 }
 
 func (a Agent) refreshStatusLine() (string, bool, error) {

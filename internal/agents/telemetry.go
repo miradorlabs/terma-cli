@@ -60,6 +60,11 @@ type MachineRefresher interface {
 	RefreshMachine() (path string, changed bool, err error)
 }
 
+type StaticMachineRefresher interface {
+	MachineRefresher
+	RefreshMachineStatic() (path string, changed bool, err error)
+}
+
 type ContentConsent interface {
 	ContentConsented(hookrun.Consent) bool
 }
