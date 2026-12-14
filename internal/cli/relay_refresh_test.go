@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
-	"github.com/miradorlabs/terma-cli/internal/relay/service"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
@@ -70,9 +69,9 @@ func TestRelayStartRefreshesWhatIsStaleAndLeavesTheReleaseToTheInteractiveRefres
 	if selfupdate.NeedsRefresh(app.stateDir, app.version) {
 		t.Fatalf("the interactive refresh did not record the release: %s", &out)
 	}
-	app.refreshOnRelayStart(t.Context(), daemon.NewLog(t.TempDir()), nil)
+	app.refreshOnRelayStart(t.Context(), daemon.NewLog(t.TempDir()))
 	stale = true
-	app.refreshOnRelayStart(t.Context(), daemon.NewLog(t.TempDir()), nil)
+	app.refreshOnRelayStart(t.Context(), daemon.NewLog(t.TempDir()))
 	if !stale {
 		t.Fatal("a relay start refreshed a recorded release")
 	}
@@ -80,18 +79,17 @@ func TestRelayStartRefreshesWhatIsStaleAndLeavesTheReleaseToTheInteractiveRefres
 
 func TestRelayStartLeavesFailuresForRetry(t *testing.T) {
 	for _, tc := range []struct {
-		name             string
-		agent, migration error
+		name  string
+		agent error
 	}{
-		{"agent", errors.New("busy"), nil},
-		{"migration", nil, errors.New("busy")},
-		{"read-only", &config.ReadOnlyError{Path: "/settings", Err: os.ErrPermission}, nil},
+		{"agent", errors.New("busy")},
+		{"read-only", &config.ReadOnlyError{Path: "/settings", Err: os.ErrPermission}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := relayRefreshApp(t, agentstest.Refreshing{Agent: agentstest.Agent{ID: "a"}, Err: tc.agent})
 			dir := t.TempDir()
 			log := daemon.NewLog(dir)
-			app.refreshOnRelayStart(t.Context(), log, tc.migration)
+			app.refreshOnRelayStart(t.Context(), log)
 			log.Close()
 			data, err := os.ReadFile(filepath.Join(dir, daemon.LogFile))
 			if err != nil || !strings.Contains(string(data), "could not refresh") || !selfupdate.NeedsRefresh(app.stateDir, app.version) {
@@ -108,31 +106,13 @@ func TestRelayStartLeavesFailuresForRetry(t *testing.T) {
 	}
 }
 
-func TestRelayStartDefersStaleServiceRepair(t *testing.T) {
-	if !service.Supported() {
-		t.Skip("no relay service")
-	}
-	app := relayRefreshApp(t, agentstest.Agent{ID: "a"})
-	path, _ := daemon.ServiceInstalled(app.stateDir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte("stale"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	app.refreshOnRelayStart(t.Context(), nil, nil)
-	if got, err := os.ReadFile(path); err != nil || string(got) != "stale" || !selfupdate.NeedsRefresh(app.stateDir, app.version) {
-		t.Fatalf("relay replaced or settled its own stale service: %q, %v", got, err)
-	}
-}
-
 func TestRelayStartSkipsDevAndOptOut(t *testing.T) {
 	app := relayRefreshApp(t, agentstest.Refreshing{Agent: agentstest.Agent{ID: "a"}, Path: "/settings"})
 	app.version = "dev"
-	app.refreshOnRelayStart(t.Context(), nil, nil)
+	app.refreshOnRelayStart(t.Context(), nil)
 	app.version = "1.2.3"
 	t.Setenv("TERMA_NO_UPDATE_CHECK", "1")
-	app.refreshOnRelayStart(t.Context(), nil, nil)
+	app.refreshOnRelayStart(t.Context(), nil)
 	if _, err := os.Stat(filepath.Join(app.stateDir, selfupdate.Dir)); !os.IsNotExist(err) {
 		t.Fatalf("unexpected update state: %v", err)
 	}
@@ -157,9 +137,9 @@ func TestRelayStartExcludesConcurrentRelayAndInteractiveRefresh(t *testing.T) {
 	app := relayRefreshApp(t, a)
 	synctest.Test(t, func(t *testing.T) {
 		a.release = make(chan struct{})
-		go app.refreshOnRelayStart(t.Context(), nil, nil)
+		go app.refreshOnRelayStart(t.Context(), nil)
 		synctest.Wait()
-		app.refreshOnRelayStart(t.Context(), nil, nil)
+		app.refreshOnRelayStart(t.Context(), nil)
 		var out bytes.Buffer
 		app.refreshAfterUpgrade(t.Context(), &out)
 		if a.runs != 1 || out.Len() != 0 || !selfupdate.NeedsRefresh(app.stateDir, app.version) {
@@ -172,4 +152,14 @@ func TestRelayStartExcludesConcurrentRelayAndInteractiveRefresh(t *testing.T) {
 			t.Fatalf("once the relay let go: %d runs, recorded %v", a.runs, !selfupdate.NeedsRefresh(app.stateDir, app.version))
 		}
 	})
+}
+
+func TestSetupTakesTheRefreshLockInTheStateDirectory(t *testing.T) {
+	setupMachine(t, newFakeAuth(t))
+	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(testApp.stateDir, selfupdate.Dir, "refresh.lock")); err != nil {
+		t.Fatalf("setup took no refresh lock in %s: %v", testApp.stateDir, err)
+	}
 }

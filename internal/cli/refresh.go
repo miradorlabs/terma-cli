@@ -76,19 +76,12 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	}
 }
 
-func (app *App) refreshOnRelayStart(ctx context.Context, log *daemon.Log, migrationErr error) {
+func (app *App) refreshOnRelayStart(ctx context.Context, log *daemon.Log) {
 	if selfupdate.OptedOut(os.Getenv) {
 		return
 	}
 	r := app.refresher()
-	r.Background = true
-	r.RelayService = func(context.Context) (string, bool, error) {
-		if state := daemon.CheckService(app.stateDir); state.Installed && !state.Current {
-			return "", false, fmt.Errorf("%s is stale and is left for the next terma command or relay update to rewrite", state.Path)
-		}
-		return "", false, nil
-	}
-	r.Migrate = func(context.Context) ([]string, error) { return nil, migrationErr }
+	r.Background, r.RelayService, r.Migrate = true, nil, nil
 	up, err := r.AfterUpgrade(ctx)
 	if len(up.Changed) > 0 {
 		log.Printf("terma %s refreshed %d file(s) an earlier version installed", app.version, len(up.Changed))

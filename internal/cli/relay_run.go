@@ -59,9 +59,8 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 			install := app.installed()
 			engine.InstallMethod = install.Method
 			engine.UpdateAuto = func() string { return app.updateAuto(install) }
-			var migrationErr error
 			onStart := []func(context.Context){
-				func(ctx context.Context) { app.refreshOnRelayStart(ctx, log, migrationErr) },
+				func(ctx context.Context) { app.refreshOnRelayStart(ctx, log) },
 			}
 			res, err := daemon.Run(ctx, daemon.Config{
 				StateDir: app.stateDir, Addr: addr, Idle: idle, Service: asService, Follow: follow, Launch: launch, Environment: cfg.Environment, Version: app.version, Log: log,
@@ -69,12 +68,12 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 				OnRelay: func(r *relay.Relay) {
 					names, skipped := app.serverKeyProfilesToMigrate()
 					wrote, err := app.writeServerKeyRouting(names)
-					migrationErr = errors.Join(skipped, err)
+					err = errors.Join(skipped, err)
 					for _, path := range wrote {
 						log.Printf("wrote %s: the routing state of a server-key profile set up before project routing", path)
 					}
-					if migrationErr != nil {
-						log.Printf("a server-key profile's routing state could not be written (%v): run `terma setup` with TERMA_API_KEY set", migrationErr)
+					if err != nil {
+						log.Printf("a server-key profile's routing state could not be written (%v): run `terma setup` with TERMA_API_KEY set", err)
 					}
 					onRelay(r)
 				},
