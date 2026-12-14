@@ -184,3 +184,39 @@ func TestReviewPlansUseDiskIndexes(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewFallbackWhilePreparing(t *testing.T) {
+	for _, caseName := range []string{"unsent", "lost", "restart"} {
+		t.Run(caseName, func(t *testing.T) {
+			s := openTestStore(t, t.TempDir())
+			run := seedReview(t, s, "a", 1)
+			f, err := s.transfer(t.Context(), "a", "1")
+			if err != nil || f == nil {
+				t.Fatal(err)
+			}
+			r := &reviewSend{family: f, key: "1", chunk: Chunk{Path: otlpLogsPath, Body: []byte("data")}, last: true, member: &reviewMember{seal: func(context.Context) (bool, error) { return true, nil }}}
+			if h, err := r.header(t.Context(), otlpLogsPath, true); err != nil || h == "" {
+				t.Fatal(err)
+			}
+			switch caseName {
+			case "lost":
+				if err := r.response(postResult{}, errors.New("lost response")); err != nil {
+					t.Fatal(err)
+				}
+			case "restart":
+				r.family, err = s.transfer(t.Context(), "a", "1")
+				if err != nil || r.family == nil {
+					t.Fatal(err)
+				}
+			}
+			if h, err := r.header(t.Context(), legacyOTLPLogsPath, true); err != nil || h != "" {
+				t.Fatal(err)
+			}
+			var possible bool
+			err = s.db.QueryRowContext(t.Context(), "SELECT possible FROM review_slots WHERE run=? AND lost=1 AND terminal=0", run).Scan(&possible)
+			if err != nil || possible != (caseName != "unsent") {
+				t.Fatal(err, possible)
+			}
+		})
+	}
+}

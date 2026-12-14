@@ -53,7 +53,7 @@ func (f *familyTransfer) retire() error {
 		return nil
 	}
 	err := f.store.write(true, func(ctx context.Context, tx *sql.Tx) error {
-		return changeOne(ctx, tx, `UPDATE review_slots SET lost=1,possible=possible OR terminal,terminal=0,pending_hash='',pending_path='',pending_key='' WHERE run=? AND rank=? AND result=0`, f.run, f.rank)
+		return changeOne(ctx, tx, `UPDATE review_slots SET lost=1,possible=possible OR ?,terminal=0,pending_hash='',pending_path='',pending_key='' WHERE run=? AND rank=? AND result=0`, f.possible, f.run, f.rank)
 	})
 	if err == nil {
 		f.lost = true

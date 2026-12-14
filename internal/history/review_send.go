@@ -62,12 +62,7 @@ func (r *reviewSend) response(res postResult, doErr error) error {
 	if res.status == http.StatusUnauthorized || res.status == http.StatusTooManyRequests {
 		return nil
 	}
-	r.err = f.store.write(true, func(ctx context.Context, tx *sql.Tx) error {
-		return changeOne(ctx, tx, `UPDATE review_slots SET possible=?,lost=1,terminal=0,pending_key='',pending_path='',pending_hash='' WHERE run=? AND rank=? AND result=0`, f.possible, f.run, f.rank)
-	})
-	if r.err == nil {
-		f.lost = true
-	}
+	r.err = f.retire()
 	return r.err
 }
 
