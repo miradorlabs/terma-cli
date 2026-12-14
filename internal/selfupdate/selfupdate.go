@@ -64,7 +64,6 @@ type Client struct {
 	ReleaseKeys  []ed25519.PublicKey
 	Binary       os.FileInfo
 	RunsHomebrew bool
-	PostUpdate   func(ctx context.Context, terma string)
 	upgrade      func(ctx context.Context, m Manager, r UpgradeRequest) (string, error)
 	installed    string
 }

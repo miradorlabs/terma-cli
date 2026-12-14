@@ -22,6 +22,7 @@ type Refresher struct {
 	RelayService func(ctx context.Context) (path string, changed bool, err error)
 	Migrate      func(ctx context.Context) (wrote []string, err error)
 	Ready        func() bool
+	Background   bool
 }
 
 func (r Refresher) machine(ctx context.Context) ([]string, []*config.ReadOnlyError, error) {
@@ -147,48 +148,26 @@ type Upgrade struct {
 }
 
 func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {
-	unlock, due, err := r.due(ctx)
-	if !due {
+	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
+		return Upgrade{}, nil
+	}
+	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, false)
+	if flock.IsBusy(err) {
 		return Upgrade{}, nil
 	}
 	if err != nil {
 		return Upgrade{Due: true}, err
 	}
 	defer unlock()
+	if !r.ready() || !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
+		return Upgrade{}, nil
+	}
 	changed, readOnly, err := r.machine(ctx)
 	up := Upgrade{Due: true, Changed: changed, ReadOnly: readOnly}
-	if err != nil {
+	if err != nil || r.Background && len(readOnly) > 0 {
 		return up, err
 	}
 	return up, selfupdate.SaveRefreshed(r.StateDir, r.Version)
-}
-
-func (r Refresher) Hooks(ctx context.Context) (Result, error) {
-	unlock, due, err := r.due(ctx)
-	if !due || err != nil {
-		return Result{}, err
-	}
-	defer unlock()
-	changed, readOnly, err := r.Machine()
-	return Result{Changed: changed, ReadOnly: readOnly}, err
-}
-
-func (r Refresher) due(ctx context.Context) (unlock func(), due bool, err error) {
-	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
-		return nil, false, nil
-	}
-	unlock, err = selfupdate.LockRefresh(ctx, r.StateDir, false)
-	if flock.IsBusy(err) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, true, err
-	}
-	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) || !r.ready() {
-		unlock()
-		return nil, false, nil
-	}
-	return unlock, true, nil
 }
 
 func (r Refresher) ready() bool {

@@ -164,9 +164,6 @@ func (c *Client) install(ctx context.Context, i Install, rel *Release, r Upgrade
 
 func (c *Client) Maintain(ctx context.Context, configDir, stateDir, exe string, out io.Writer) {
 	o := c.auto(ctx, CommandCheckInterval, configDir, stateDir, exe, out)
-	if o.Installed != "" && c.PostUpdate != nil {
-		c.PostUpdate(ctx, InstallOf(exe, o.Installed).Terma())
-	}
 	switch {
 	case o.Err != nil:
 		fmt.Fprintf(out, "Automatic update failed: %v. Run `terma update` to retry.\n", o.Err)

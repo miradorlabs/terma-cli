@@ -96,7 +96,6 @@ Every command is safe to run again.`,
 		app.newHistoryCommand(),
 		app.newDoctorCommand(),
 		app.newUpdateCommand(),
-		app.newPostUpdateCommand(),
 		app.newTeardownCommand(),
 		app.newAuthCommand(),
 		app.newHookCommand(),
@@ -183,7 +182,7 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 	}
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		case "agents", "auth", "auth-header", "hook", "launch", "post-update", "spool", "tools", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
+		case "agents", "auth", "auth-header", "hook", "launch", "spool", "tools", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
 			return false
 		}
 	}
@@ -281,7 +280,7 @@ func (app *App) skillsInstaller() *skillinstall.Installer {
 }
 
 func (app *App) updateClient() *selfupdate.Client {
-	return &selfupdate.Client{Version: app.version, Binary: app.binaryInfo(), PostUpdate: app.runPostUpdate}
+	return &selfupdate.Client{Version: app.version, Binary: app.binaryInfo()}
 }
 
 func (app *App) configure(dir, stateDir string) {

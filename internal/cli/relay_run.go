@@ -59,22 +59,26 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 			install := app.installed()
 			engine.InstallMethod = install.Method
 			engine.UpdateAuto = func() string { return app.updateAuto(install) }
+			var migrationErr error
+			onStart := []func(context.Context){
+				func(ctx context.Context) { app.refreshOnRelayStart(ctx, log, migrationErr) },
+			}
 			res, err := daemon.Run(ctx, daemon.Config{
 				StateDir: app.stateDir, Addr: addr, Idle: idle, Service: asService, Follow: follow, Launch: launch, Environment: cfg.Environment, Version: app.version, Log: log,
 				Engine: engine,
 				OnRelay: func(r *relay.Relay) {
 					names, skipped := app.serverKeyProfilesToMigrate()
 					wrote, err := app.writeServerKeyRouting(names)
-					err = errors.Join(skipped, err)
+					migrationErr = errors.Join(skipped, err)
 					for _, path := range wrote {
 						log.Printf("wrote %s: the routing state of a server-key profile set up before project routing", path)
 					}
-					if err != nil {
-						log.Printf("a server-key profile's routing state could not be written (%v): run `terma setup` with TERMA_API_KEY set", err)
+					if migrationErr != nil {
+						log.Printf("a server-key profile's routing state could not be written (%v): run `terma setup` with TERMA_API_KEY set", migrationErr)
 					}
 					onRelay(r)
 				},
-				Workers: []func(context.Context){projectWorker, notifyWorker, app.sweepHookState, app.refreshHooksOnRelayStart(log)},
+				Workers: append([]func(context.Context){projectWorker, notifyWorker, app.sweepHookState}, onStart...),
 				Updater: app.relayUpdater(install),
 				Listening: func(at net.Addr, hold time.Duration) {
 					if !quiet {
@@ -142,24 +146,17 @@ func (app *App) relayUpdater(install selfupdate.Install) *daemon.Updater {
 		replaced := client.Replaced(install.Exe)
 		unlock()
 		if replaced {
-			return app.refreshedHooks(ctx, install, put.replaced(app.replacedBy(ctx, install))), nil
+			return put.replaced(app.replacedBy(ctx, install)), nil
 		}
 		if app.updateAuto(install) != semconv.TermaUpdateAutoOn {
 			return daemon.Pass{}, nil
 		}
 		o := client.Auto(ctx, app.dir, app.stateDir, install.Exe, nil)
 		if o.Replaced {
-			return app.refreshedHooks(ctx, install, put.replaced(app.replacedBy(ctx, install))), nil
+			return put.replaced(app.replacedBy(ctx, install)), nil
 		}
-		return app.refreshedHooks(ctx, install, put.installed(o.Installed)), o.Err
+		return put.installed(o.Installed), o.Err
 	}}
-}
-
-func (app *App) refreshedHooks(ctx context.Context, install selfupdate.Install, pass daemon.Pass) daemon.Pass {
-	if selfupdate.Newer(app.version, pass.Installed) {
-		app.runPostUpdate(ctx, install.Terma())
-	}
-	return pass
 }
 
 type relayInstalls struct{ last string }

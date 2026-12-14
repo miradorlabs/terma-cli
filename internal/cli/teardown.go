@@ -91,14 +91,14 @@ key itself is revoked in the Terma web app.`,
 
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
 	unlock, err := selfupdate.LockRefresh(ctx, app.stateDir, true)
-	switch {
-	case ctx.Err() != nil:
-		return fmt.Errorf("wait for terma's refresh of agent configs: %w", ctx.Err())
-	case err != nil:
+	if err != nil {
 		unlock = func() {}
 	}
 	release := sync.OnceFunc(unlock)
 	defer release()
+	if ctx.Err() != nil {
+		return fmt.Errorf("wait for terma's refresh of agent configs: %w", ctx.Err())
+	}
 	warned := map[string]bool{}
 	warn := func(label, what string) {
 		if !warned[what] {

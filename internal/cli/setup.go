@@ -227,13 +227,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			project = name
 			return pol, err
 		},
-		HoldMachine: func(ctx context.Context) (func(), error) {
-			unlock, err := selfupdate.LockRefresh(ctx, app.stateDir, true)
-			if err != nil {
-				return nil, fmt.Errorf("wait for terma's refresh of agent configs: %w", err)
-			}
-			return unlock, nil
-		},
 		ConnectRelay: func(ctx context.Context, names []string) error {
 			phase("Starting the relay…")
 			if f.relayAddr != "" {

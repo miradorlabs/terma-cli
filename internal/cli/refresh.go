@@ -7,11 +7,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/spf13/cobra"
-
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/refresh"
-	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/relay/service"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
@@ -79,59 +76,27 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	}
 }
 
-func (app *App) newPostUpdateCommand() *cobra.Command {
-	return &cobra.Command{
-		Use:    "post-update",
-		Short:  "Refresh the agents' configs an earlier version installed; an update runs it by itself",
-		Hidden: true,
-		Args:   cobra.NoArgs,
-		Run: func(cmd *cobra.Command, _ []string) {
-			app.refreshHooks(cmd.Context())
-		},
-	}
-}
-
-func (app *App) refreshHooks(ctx context.Context) {
-	if !app.stateReady() {
+func (app *App) refreshOnRelayStart(ctx context.Context, log *daemon.Log, migrationErr error) {
+	if selfupdate.OptedOut(os.Getenv) {
 		return
 	}
-	log := daemon.NewLog(claim.Dir(app.stateDir))
-	defer log.Close()
-	res, err := app.refresher().Hooks(ctx)
-	app.logRefresh(log, res.Changed, res.ReadOnly, err)
-}
-
-func (app *App) logRefresh(log *daemon.Log, changed []string, readOnly []*config.ReadOnlyError, err error) {
-	if len(changed) > 0 {
-		log.Printf("terma %s refreshed %d file(s) an earlier version installed", app.version, len(changed))
+	r := app.refresher()
+	r.Background = true
+	r.RelayService = func(context.Context) (string, bool, error) {
+		if state := daemon.CheckService(app.stateDir); state.Installed && !state.Current {
+			return "", false, fmt.Errorf("%s needs an update outside the running relay", state.Path)
+		}
+		return "", false, nil
 	}
-	for _, ro := range readOnly {
+	r.Migrate = func(context.Context) ([]string, error) { return nil, migrationErr }
+	up, err := r.AfterUpgrade(ctx)
+	if len(up.Changed) > 0 {
+		log.Printf("terma %s refreshed %d file(s) an earlier version installed", app.version, len(up.Changed))
+	}
+	for _, ro := range up.ReadOnly {
 		log.Printf("terma %s could not refresh %s: it is read-only; the next terma command says how to fix it", app.version, ro.Path)
 	}
 	if err != nil {
 		log.Printf("terma %s could not refresh what an earlier version installed (%v); the next terma command retries", app.version, err)
-	}
-}
-
-func (app *App) runPostUpdate(ctx context.Context, terma string) {
-	if terma == "" {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, refreshTimeout)
-	defer cancel()
-	if err := app.backgroundStep(ctx, io.Discard, terma, "post-update"); err != nil {
-		log := daemon.NewLog(claim.Dir(app.stateDir))
-		defer log.Close()
-		log.Printf("terma could not run %s post-update: %v", terma, err)
-	}
-}
-
-func (app *App) refreshHooksOnRelayStart(log *daemon.Log) func(context.Context) {
-	return func(ctx context.Context) {
-		if selfupdate.OptedOut(os.Getenv) {
-			return
-		}
-		res, err := app.refresher().Hooks(ctx)
-		app.logRefresh(log, res.Changed, res.ReadOnly, err)
 	}
 }

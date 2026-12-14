@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/refresh"
 )
 
 func steps(log *[]string, pol config.Policy) Steps {
@@ -76,26 +78,23 @@ func TestSetupRefusesWhatItCannotDoSafely(t *testing.T) {
 	}
 }
 
-func TestSetupHoldsTheMachineWhileItStartsTheRelayAndWritesMachineHooks(t *testing.T) {
+func TestSetupExcludesRefreshUntilMachineHooksAreWritten(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	var log []string
 	s := steps(&log, policy())
-	s.HoldMachine = func(context.Context) (func(), error) {
-		log = append(log, "hold")
-		return func() { log = append(log, "release") }, nil
+	r := refresh.Refresher{StateDir: dir, Version: "1.2.3", Agents: agents.New(), Background: true}
+	check := func(ctx context.Context, _ []string) error {
+		if up, err := r.AfterUpgrade(ctx); err != nil || up.Due {
+			t.Fatalf("relay refresh during setup = %+v, %v", up, err)
+		}
+		return nil
 	}
-	if _, err := Run(t.Context(), &config.Config{Dir: dir, StateDir: dir, OrganizationID: "org_a", AuthURL: "https://auth.example"}, s); err != nil {
+	s.ConnectRelay, s.MachineHooks = check, check
+	if _, err := Run(t.Context(), &config.Config{Dir: dir, StateDir: dir}, s); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"sign-in", "choose", "recorded", "projects", "spool-key", "hold", "relay", "machine-hooks", "release", "check-in"}
-	if !slices.Equal(log, want) {
-		t.Fatalf("steps = %v, want %v", log, want)
-	}
-
-	log = nil
-	s.HoldMachine = func(context.Context) (func(), error) { return nil, errors.New("busy") }
-	if _, err := Run(t.Context(), &config.Config{Dir: dir, StateDir: dir, OrganizationID: "org_a", AuthURL: "https://auth.example"}, s); err == nil || slices.Contains(log, "relay") {
-		t.Fatalf("setup went on without the machine: %v, steps %v", err, log)
+	if up, err := r.AfterUpgrade(t.Context()); err != nil || !up.Due {
+		t.Fatalf("refresh after setup = %+v, %v", up, err)
 	}
 }
