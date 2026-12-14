@@ -1,0 +1,287 @@
+package history
+
+import (
+	"database/sql"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+)
+
+func missingWorktree(t *testing.T) (*sql.DB, string, string) {
+	t.Helper()
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("T3CODE_HOME", home)
+	t.Setenv("GIT_DIR", "")
+	cwd := filepath.Join(home, "worktrees", "app", "t3-old")
+	repo := filepath.Join(home, "app")
+	for _, dir := range []string{filepath.Dir(cwd), filepath.Join(home, "userdata"), filepath.Join(repo, ".git")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".git", "config"), []byte("[remote \"origin\"]\nurl = git@github.com:org-a/app.git\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", filepath.Join(home, "userdata", "statev2.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(`
+		PRAGMA journal_mode=WAL;
+		CREATE TABLE orchestration_v2_projection_provider_threads(thread_id TEXT, provider TEXT, payload_json TEXT);
+		CREATE TABLE orchestration_v2_projection_threads(thread_id TEXT, project_id TEXT, payload_json TEXT, deleted_at TEXT);
+		CREATE TABLE projection_projects(project_id TEXT, workspace_root TEXT, deleted_at TEXT);
+		INSERT INTO orchestration_v2_projection_provider_threads VALUES
+			('thread', 'claudeAgent', '{"nativeThreadRef":{"nativeId":"s-0"}}'),
+			('thread', 'codex', '{"nativeThreadRef":{"nativeId":"witness"}}'),
+			('thread', 'opencode', '{"nativeThreadRef":{"nativeId":"other"}}');
+		INSERT INTO orchestration_v2_projection_threads VALUES ('thread', 'project', json_object('worktreePath', ?1), NULL);
+		INSERT INTO projection_projects VALUES ('project', ?2, NULL);
+	`, cwd, repo); err != nil {
+		t.Fatal(err)
+	}
+	return db, cwd, repo
+}
+
+func withWitness(cwd string) map[string]worktreeOrigin {
+	return map[string]worktreeOrigin{
+		cwd: {remote: "https://github.com/org-a/app", witnesses: []agents.WorktreeWitness{{Source: "codex", ID: "witness"}}},
+	}
+}
+
+func TestDeletedWorktreeRoutesOnlyBoundSessions(t *testing.T) {
+	db, cwd, _ := missingWorktree(t)
+	now := time.Now()
+	resolver := newCwdResolver(twoOrgState(now, true), "", false, "", "", now)
+	check := func(seg agents.HistorySegment, wantProject, wantSkip string) {
+		t.Helper()
+		target, ok, reason := resolver.resolve(t.Context(), seg)
+		if ok != (wantProject != "") || target.Project.ProjectID != wantProject || reason != wantSkip {
+			t.Fatalf("source=%q session=%q cwd=%q: got %q %v %q, want %q %q",
+				seg.SourceSystem, seg.SessionID, seg.Cwd, target.Project.ProjectID, ok, reason, wantProject, wantSkip)
+		}
+	}
+	seg := agents.HistorySegment{SourceSystem: "claude", SessionID: "s-0", Cwd: cwd}
+	check(seg, "", SkipMissingCwd)
+	resolver.worktrees = withWitness(cwd)
+	check(seg, "project-a", "")
+	check(agents.HistorySegment{SourceSystem: "opencode", SessionID: "s-0", Cwd: cwd}, "", SkipMissingCwd)
+	check(agents.HistorySegment{SourceSystem: "opencode", SessionID: "other", Cwd: cwd}, "project-a", "")
+	check(agents.HistorySegment{SourceSystem: "claude", SessionID: "other", Cwd: cwd}, "", SkipMissingCwd)
+	check(agents.HistorySegment{SourceSystem: "claude", SessionID: "s-0", Cwd: filepath.Join(cwd, "nested")}, "", SkipMissingCwd)
+	other := seg
+	other.ExpectedOutsideGit = true
+	check(other, "", SkipMissingCwd)
+	other = seg
+	other.UnverifiedRepo = true
+	check(other, "", SkipOriginMismatch)
+	other = seg
+	other.FallbackRepoURL = "https://github.com/org-b/secret"
+	check(other, "project-b", "")
+	if _, err := db.Exec("UPDATE projection_projects SET deleted_at='gone'"); err != nil {
+		t.Fatal(err)
+	}
+	check(seg, "", SkipMissingCwd)
+}
+
+func TestDeletedWorktreeFailsClosed(t *testing.T) {
+	for _, tc := range []struct{ name, mutation string }{
+		{"different project also claims path", `INSERT INTO orchestration_v2_projection_threads SELECT 'new', 'other', payload_json, NULL FROM orchestration_v2_projection_threads`},
+		{"session bound to another thread", `
+			INSERT INTO orchestration_v2_projection_threads VALUES ('new', 'project', '{}', NULL);
+			INSERT INTO orchestration_v2_projection_provider_threads VALUES ('new','claudeAgent','{"nativeThreadRef":{"nativeId":"s-0"}}')`},
+		{"deleted thread", "UPDATE orchestration_v2_projection_threads SET deleted_at='gone'"},
+		{"unbound evidence", "DELETE FROM orchestration_v2_projection_provider_threads WHERE provider='codex'"},
+		{"oversized conflicting project", `INSERT INTO orchestration_v2_projection_threads SELECT 'new', 'other', json_set(payload_json,'$.padding',hex(zeroblob(33000))), NULL FROM orchestration_v2_projection_threads`},
+		{"oversized conflicting session", `
+			INSERT INTO orchestration_v2_projection_threads VALUES ('new', 'project', '{}', NULL);
+			INSERT INTO orchestration_v2_projection_provider_threads SELECT 'new', provider, json_set(payload_json,'$.padding',hex(zeroblob(33000))) FROM orchestration_v2_projection_provider_threads WHERE provider='claudeAgent'`},
+		{"missing project", "DELETE FROM projection_projects"},
+		{"bad metadata", "UPDATE orchestration_v2_projection_threads SET payload_json='invalid'"},
+		{"oversized projection", "UPDATE orchestration_v2_projection_threads SET payload_json=json_set(payload_json,'$.padding',hex(zeroblob(33000)))"},
+		{"incompatible schema", "DROP TABLE orchestration_v2_projection_provider_threads"},
+		{"unknown provider", "UPDATE orchestration_v2_projection_provider_threads SET provider='unrecognized'"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, cwd, _ := missingWorktree(t)
+			if _, err := db.Exec(tc.mutation); err != nil {
+				t.Fatal(err)
+			}
+			expectWorktreeSkip(t, cwd)
+		})
+	}
+	t.Run("ambient Git override", func(t *testing.T) {
+		_, cwd, root := missingWorktree(t)
+		t.Setenv("GIT_DIR", filepath.Join(root, ".git"))
+		expectWorktreeSkip(t, cwd)
+	})
+	t.Run("changed owner same repo name", func(t *testing.T) {
+		_, cwd, root := missingWorktree(t)
+		if err := os.WriteFile(filepath.Join(root, ".git", "config"), []byte("[remote \"origin\"]\nurl = https://github.com/org-b/app.git\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		expectWorktreeSkip(t, cwd)
+	})
+	t.Run("dangling worktree link", func(t *testing.T) {
+		_, cwd, _ := missingWorktree(t)
+		if err := os.Symlink(cwd+"-missing", cwd); err != nil {
+			t.Skip(err)
+		}
+		expectWorktreeSkip(t, cwd)
+	})
+}
+
+func expectWorktreeSkip(t *testing.T, cwd string) {
+	t.Helper()
+	now := time.Now()
+	resolver := newCwdResolver(twoOrgState(now, true), "", false, "", "", now)
+	resolver.worktrees = withWitness(cwd)
+	seg := agents.HistorySegment{SourceSystem: "claude", SessionID: "s-0", Cwd: cwd}
+	if _, ok, reason := resolver.resolve(t.Context(), seg); ok || reason != SkipMissingCwd {
+		t.Fatalf("routed=%v, reason=%q, want missing cwd", ok, reason)
+	}
+}
+
+func seedWorktreeCache(t *testing.T, opts Options, segs ...cachedSegment) {
+	t.Helper()
+	store, err := OpenStoreForUpload(opts.StateDir, opts.Account, opts.Profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	if err := store.putScanCacheRows([]scanCacheRow{{sourceSystem: "codex", sessionID: "witness", segments: segs}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDeletedWorktreeColdAndWarmUpload(t *testing.T) {
+	_, cwd, _ := missingWorktree(t)
+	now := time.Now().UTC()
+	old := now.Add(-6 * time.Hour)
+	src := &countingSource{stubHistorySource: &stubHistorySource{source: "claude", segments: map[string][]agents.HistorySegment{}}}
+	for _, id := range []string{"s-0", "s-1"} {
+		path := filepath.Join(t.TempDir(), id+".jsonl")
+		writeOldFile(t, path, now)
+		src.files = append(src.files, agents.HistoryFile{SourceSystem: "claude", SessionID: id, Path: path, ModTime: old})
+		src.segments[id] = []agents.HistorySegment{makeNativeSegment("claude", id, cwd, "FROM_"+id, old)}
+	}
+	src.segments["s-0"] = append(src.segments["s-0"], makeNativeSegment("claude", "s-0", filepath.Join(cwd, "nested"), "PRIVATE_NESTED", old))
+	srv, received := captureServer(t)
+	opts := uploadOpts(t.TempDir(), twoOrgState(now, false), srv, now, src)
+	seedWorktreeCache(t, opts, cachedSegment{Cwd: cwd, FallbackRepoURL: "https://github.com/org-a/app", RecordCount: 1})
+	opts.State.Projects = opts.State.Projects[1:]
+	sum, err := Upload(t.Context(), opts)
+	if err != nil || sum.SentSessions != 0 || len(received()) != 0 || sum.SkippedSegments[SkipNotCollected] != 1 {
+		t.Fatalf("excluded repo cold scan: %+v, %v", sum, err)
+	}
+
+	opts.State = twoOrgState(now, true)
+	opts.DryRun = true
+	sum, err = Upload(t.Context(), opts)
+	if err != nil || len(sum.Planned) != 1 || sum.Planned[0].ProjectID != "project-a" || sum.Planned[0].Sessions != 1 || len(received()) != 0 {
+		t.Fatalf("dry run: %+v, %v", sum, err)
+	}
+	before := src.reads.Load()
+	opts.DryRun = false
+	sum, err = Upload(t.Context(), opts)
+	if err != nil || sum.SentSessions != 1 || sum.SentRecords != 1 || sum.SkippedSegments[SkipMissingCwd] != 2 || src.reads.Load()-before != 1 {
+		t.Fatalf("warm upload: %+v, %v, extra reads %d", sum, err, src.reads.Load()-before)
+	}
+	bodies := received()
+	if len(bodies) != 1 {
+		t.Fatalf("sent to %d projects, want only one", len(bodies))
+	}
+	checkSent(t, bodies["project-a"], []string{"FROM_s-0", "github.com/org-a/app"}, []string{"FROM_s-1", "PRIVATE_NESTED"})
+}
+
+func TestDeletedWorktreeEvidenceIsIsolatedAndFrozen(t *testing.T) {
+	_, cwd, _ := missingWorktree(t)
+	opts := Options{StateDir: t.TempDir(), Account: "acc1", Profile: "default"}
+	seg := agents.HistorySegment{SourceSystem: "claude", SessionID: "s-0", Cwd: cwd}
+	prior := cachedSegment{Cwd: cwd, FallbackRepoURL: "https://github.com/org-a/app", RecordCount: 1}
+	seedWorktreeCache(t, opts, prior)
+	frozen := worktreeOrigins(t.Context(), opts)
+	if !frozen[cwd].verified(t.Context(), seg) {
+		t.Fatal("expected exact witness")
+	}
+	for _, key := range [][2]string{{"acc2", "default"}, {"acc1", "other"}} {
+		other := opts
+		other.Account, other.Profile = key[0], key[1]
+		if worktreeOrigins(t.Context(), other)[cwd].verified(t.Context(), seg) {
+			t.Fatal("used evidence from another account or profile")
+		}
+	}
+	for _, conflict := range []cachedSegment{
+		{Cwd: cwd, FallbackRepoURL: "https://github.com/org-b/app", RecordCount: 1},
+		{Cwd: cwd, FallbackRepoURL: prior.FallbackRepoURL, UnverifiedRepo: true, RecordCount: 1},
+		{Cwd: cwd, FallbackRepoURL: prior.FallbackRepoURL, ExpectedOutsideGit: true, RecordCount: 1},
+	} {
+		seedWorktreeCache(t, opts, prior, conflict)
+		if worktreeOrigins(t.Context(), opts)[cwd].verified(t.Context(), seg) {
+			t.Fatal("accepted ambiguous cached evidence")
+		}
+	}
+	if !frozen[cwd].verified(t.Context(), seg) {
+		t.Fatal("scan changed the evidence for an ongoing upload")
+	}
+}
+
+func TestDeletedWorktreePreservesObservedLinkedOrigin(t *testing.T) {
+	_, cwd, repo := missingWorktree(t)
+	if err := os.Unsetenv("GIT_DIR"); err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath="}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("commit", "--allow-empty", "-qm", "initial")
+	git("worktree", "add", "-q", "--detach", cwd)
+	now := time.Now().UTC()
+	path := filepath.Join(t.TempDir(), "s-0.jsonl")
+	writeOldFile(t, path, now)
+	src := &stubHistorySource{
+		source:   "claude",
+		files:    []agents.HistoryFile{{SourceSystem: "claude", SessionID: "s-0", Path: path, ModTime: now.Add(-3 * time.Hour)}},
+		segments: map[string][]agents.HistorySegment{"s-0": {makeNativeSegment("claude", "s-0", cwd, "OBSERVED", now.Add(-4*time.Hour))}},
+	}
+	srv, received := captureServer(t)
+	opts := uploadOpts(t.TempDir(), twoOrgState(now, true), srv, now, src)
+	held := NewHeldSet()
+	held.Add("claude", "s-0")
+	opts.Holdings = stubHoldings{heldByProject: map[string]HeldSet{"project-a": held}}
+	sum, err := Upload(t.Context(), opts)
+	if err != nil || sum.SentSessions != 0 || sum.SkippedSessions[SkipAlreadyHeld] != 1 {
+		t.Fatalf("capture before cleanup: %+v, %v", sum, err)
+	}
+	git("worktree", "remove", cwd)
+	opts.Holdings = stubHoldings{}
+	git("remote", "set-url", "origin", "https://github.com/org-b/app.git")
+	seedWorktreeCache(t, opts, cachedSegment{Cwd: cwd, FallbackRepoURL: "https://github.com/org-b/app", RecordCount: 1})
+	for _, token := range []string{"changed", "changed-again", "changed-again"} {
+		src.files[0].CacheToken = token
+		sum, err = Upload(t.Context(), opts)
+		if err != nil || sum.SkippedSegments[SkipMissingCwd] != 1 || len(received()) != 0 {
+			t.Fatalf("cache refresh lost the original owner: %+v, %v", sum, err)
+		}
+	}
+	git("remote", "set-url", "origin", "https://github.com/org-a/app.git")
+	seedWorktreeCache(t, opts)
+	sum, err = Upload(t.Context(), opts)
+	if err != nil || sum.SentSessions != 1 || len(received()) != 1 {
+		t.Fatalf("no historical worktree origin: %+v, %v", sum, err)
+	}
+	checkSent(t, received()["project-a"], []string{"OBSERVED"}, nil)
+}

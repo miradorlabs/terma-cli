@@ -9,6 +9,8 @@ import (
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/t3state"
 )
 
 type HistoryFile struct {
@@ -54,6 +56,16 @@ type HistorySegment struct {
 	SupplementalLogs   *logspb.LogsData
 	RecordCount        int
 	StreamOffsets      map[string]int64
+}
+
+type WorktreeWitness = t3state.WorktreeWitness
+
+func (seg HistorySegment) IsWorktreePath() bool {
+	return t3state.IsWorktreePath(seg.Cwd)
+}
+
+func (seg HistorySegment) WorktreeWorkspace(ctx context.Context, witnesses []WorktreeWitness) string {
+	return t3state.WorktreeWorkspace(ctx, seg.SourceSystem, seg.SessionID, seg.Cwd, witnesses)
 }
 
 type HistorySource interface {

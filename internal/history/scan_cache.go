@@ -25,6 +25,7 @@ const (
 )
 
 type cachedSegment struct {
+	WorktreeRemote     string `json:"worktree_remote,omitempty"`
 	Cwd                string `json:"cwd,omitempty"`
 	FallbackRepoURL    string `json:"fallback_repo_url,omitempty"`
 	FallbackBranch     string `json:"fallback_branch,omitempty"`
@@ -245,13 +246,7 @@ func (c *scanCache) lookup(ctx context.Context, sourceSystem, sessionID string, 
 		c.misses++
 	}
 	c.mu.Unlock()
-	if !hit {
-		return nil, false
-	}
-	if c.store != nil {
-		c.stage(row)
-	}
-	return row.segments, true
+	return row.segments, hit
 }
 
 func (c *scanCache) stage(row scanCacheRow) {

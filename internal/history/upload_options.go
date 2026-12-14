@@ -56,7 +56,8 @@ type Options struct {
 	BeforeDiscover   func([]agents.HistorySource) error
 	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
 
-	store *Store
+	store     *Store
+	worktrees map[string]worktreeOrigin
 }
 
 type StatusStore interface {

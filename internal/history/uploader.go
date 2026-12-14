@@ -192,7 +192,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		return sum, err
 	}
 
+	opts.worktrees = worktreeOrigins(ctx, opts)
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
+	resolver.worktrees = opts.worktrees
 	if !opts.PlanFirst && !opts.DryRun {
 		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, nowFn, activeWindow, maxReqBytes, report, &sum)
 		return sum, werr

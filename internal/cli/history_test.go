@@ -567,6 +567,22 @@ func jsonQuote(s string) string {
 	return string(b)
 }
 
+func TestRenderHistorySummaryExplainsMissingCwd(t *testing.T) {
+	t.Parallel()
+	for _, dry := range []bool{true, false} {
+		var b strings.Builder
+		renderHistorySummary(&b, history.Summary{DryRun: dry, SkippedSegments: map[string]int{history.SkipMissingCwd: 5}})
+		if !strings.Contains(b.String(), "missing_cwd=5\nmissing_cwd counts parts of sessions") {
+			t.Errorf("missing folder explanation absent from summary: %s", b.String())
+		}
+		b.Reset()
+		renderHistorySummary(&b, history.Summary{DryRun: dry, SkippedSegments: map[string]int{history.SkipNoCwd: 1}})
+		if strings.Contains(b.String(), "missing_cwd") {
+			t.Errorf("unexpected missing folder explanation in summary: %s", b.String())
+		}
+	}
+}
+
 func TestRenderHistorySummaryNamesUnreadablePaths(t *testing.T) {
 	t.Parallel()
 	var b strings.Builder

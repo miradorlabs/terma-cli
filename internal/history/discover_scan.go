@@ -1,6 +1,7 @@
 package history
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"sync"
@@ -134,16 +135,30 @@ func scanHistoryFile(
 	if cache.enabled() {
 		fp, cacheable = fingerprintHistoryFile(src, f)
 	}
+	var priorOrigins map[string]string
 	if cacheable {
-		if segs, hit := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp); hit {
-			for _, cs := range segs {
+		segs, hit := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp)
+		if hit {
+			for i, cs := range segs {
 				if err := ctx.Err(); err != nil {
 					res.err = err
 					return res
 				}
-				res.addSegment(ctx, cs.segment(f.SourceSystem, f.SessionID), resolver, consented)
+				remote := res.addSegment(ctx, cs.segment(f.SourceSystem, f.SessionID), resolver, consented)
+				if cache.store != nil && cs.WorktreeRemote == "" {
+					segs[i].WorktreeRemote = remote
+				}
 			}
+			cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: segs})
 			return res
+		}
+		for _, cs := range segs {
+			if cs.WorktreeRemote != "" {
+				if priorOrigins == nil {
+					priorOrigins = make(map[string]string)
+				}
+				priorOrigins[cs.Cwd] = cs.WorktreeRemote
+			}
 		}
 	}
 	var fresh []cachedSegment
@@ -151,10 +166,12 @@ func scanHistoryFile(
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		remote := res.addSegment(ctx, seg, resolver, consented)
 		if seg.RecordCount > 0 && cacheable {
-			fresh = append(fresh, cachedSegmentOf(seg))
+			cs := cachedSegmentOf(seg)
+			cs.WorktreeRemote = cmp.Or(priorOrigins[cs.Cwd], remote)
+			fresh = append(fresh, cs)
 		}
-		res.addSegment(ctx, seg, resolver, consented)
 		return nil
 	})
 	if res.err == nil && cacheable {
@@ -163,7 +180,7 @@ func scanHistoryFile(
 	return res
 }
 
-func (res *fileScan) addSegment(ctx context.Context, seg agents.HistorySegment, resolver *cwdResolver, consented func(global bool) bool) {
+func (res *fileScan) addSegment(ctx context.Context, seg agents.HistorySegment, resolver *cwdResolver, consented func(global bool) bool) string {
 	target, ok, skipReason := resolver.resolve(ctx, seg)
 	if ok && !consented(target.Project.Policy.Global()) {
 		ok, skipReason = false, SkipNotSelected
@@ -171,4 +188,8 @@ func (res *fileScan) addSegment(ctx context.Context, seg agents.HistorySegment, 
 	if seg.RecordCount > 0 {
 		res.segs = append(res.segs, segSummary{target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
 	}
+	if ok && target.Checkout.Worktree != "" && target.Checkout.Root == seg.Cwd && seg.IsWorktreePath() {
+		return sanitizeCachedRemote(target.Checkout.Remote)
+	}
+	return ""
 }

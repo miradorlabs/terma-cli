@@ -59,6 +59,7 @@ func uploadOneSession(
 		return &routeStop{skipReason: skipReason, reason: reasonDetail}, nil
 	}
 	sessionResolver := newCwdResolver(freshState, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
+	sessionResolver.worktrees = opts.worktrees
 	preparedPolicy := freshProject.Policy
 	if !sourceConsented(sp.source, opts, preparedPolicy.Global()) {
 		l.skip(sp, SkipNotSelected)

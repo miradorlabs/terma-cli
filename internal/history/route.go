@@ -41,6 +41,7 @@ type cwdResolver struct {
 	now              time.Time
 	mu               sync.Mutex
 	cache            map[string]cachedCwd
+	worktrees        map[string]worktreeOrigin
 }
 
 func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyProject, serverKeyAuthURL string, now time.Time) *cwdResolver {
@@ -70,6 +71,17 @@ func (r *cwdResolver) admitPath(enrollment string) func(cwd, target string, isDi
 }
 
 func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (RouteTarget, bool, string) {
+	target, ok, reason := r.resolveCached(ctx, seg)
+	if reason == SkipMissingCwd && seg.FallbackRepoURL == "" && !seg.UnverifiedRepo && !seg.ExpectedOutsideGit {
+		if origin := r.worktrees[seg.Cwd]; origin.verified(ctx, seg) {
+			seg.FallbackRepoURL = origin.remote
+			return r.resolveUncached(ctx, seg)
+		}
+	}
+	return target, ok, reason
+}
+
+func (r *cwdResolver) resolveCached(ctx context.Context, seg agents.HistorySegment) (RouteTarget, bool, string) {
 	cwd := strings.TrimSpace(seg.Cwd)
 	if cwd == "" {
 		return RouteTarget{}, false, SkipNoCwd
