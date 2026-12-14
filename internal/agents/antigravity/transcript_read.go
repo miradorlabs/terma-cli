@@ -95,7 +95,7 @@ var antigravityKept = map[string]bool{
 	"CHECKPOINT":         true,
 }
 
-func readAntigravitySteps(ctx context.Context, path string, last antigravityCallState, prompt int64, refuses func(name string, args json.RawMessage) bool, emit func(s antigravityStep) bool) (antigravityCallState, error) {
+func readAntigravitySteps(ctx context.Context, path string, last antigravityCallState, prompt int64, refuses func(name string, args json.RawMessage) bool, emit func(s antigravityStep) bool, onLoss ...func()) (antigravityCallState, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 	if err != nil {
 		return last, err
@@ -149,6 +149,9 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 				err = nil
 			}
 			return stop(), err
+		}
+		if len(onLoss) > 0 && onLoss[0] != nil && (line == nil || !json.Valid(line)) {
+			onLoss[0]()
 		}
 		if line == nil {
 			forget()

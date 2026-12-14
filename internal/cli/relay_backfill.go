@@ -17,7 +17,11 @@ func (app *App) relayBackfill(engine *relay.Options, logf func(string, ...any)) 
 	if err != nil {
 		return nil
 	}
-	b := daemon.NewBackfill(daemon.BackfillConfig{StateDir: app.stateDir, Exe: exe, Check: app.backfillJobReady, Logf: logf})
+	cfg := daemon.BackfillConfig{StateDir: app.stateDir, Exe: exe, Check: app.backfillJobReady, Logf: logf}
+	if historyUploadV1 == "on" {
+		cfg.RetryEnd = app.retryHistoryEnd
+	}
+	b := daemon.NewBackfill(cfg)
 	engine.HistoryBackfill = b.Stats
 	engine.HistoryNudge = b.Nudge
 	return b

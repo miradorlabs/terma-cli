@@ -91,6 +91,14 @@ func soakFault(w http.ResponseWriter, step string) bool {
 func (s *soakServer) handle(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	switch {
+	case r.URL.Path == endPath:
+		body, err := io.ReadAll(r.Body)
+		if err != nil || len(body) != endLength {
+			w.WriteHeader(400)
+			return
+		}
+		w.Header().Set(reviewHeader, "1")
+		w.WriteHeader(204)
 	case r.URL.Path == otlpLogsPath || r.URL.Path == otlpTracesPath:
 		if soakFault(w, s.next(&s.otlpPlan)) {
 			_, _ = io.Copy(io.Discard, r.Body)
@@ -112,6 +120,10 @@ func (s *soakServer) handle(w http.ResponseWriter, r *http.Request) {
 		s.seen[h]++
 		s.reqs = append(s.reqs, soakReq{path: r.URL.Path, project: r.Header.Get(sendas.ProjectHeader), start: start, end: end, wire: len(raw), decoded: len(body), hash: h, duplicat: s.seen[h] > 1})
 		s.mu.Unlock()
+		if r.Header.Get(reviewHeader) != "" {
+			w.Header().Set(reviewHeader, "1")
+			w.Header().Set(sessionHeader, "1")
+		}
 		w.WriteHeader(http.StatusOK)
 	case r.Method == http.MethodPost && r.URL.Path == aiSessionsHoldingsPath:
 		if soakFault(w, s.next(&s.holdingPlan)) {

@@ -180,6 +180,7 @@ func isNetworkError(err error) bool {
 }
 
 type postResult struct {
+	headers     http.Header
 	status      int
 	body        []byte
 	retryAfter  string
@@ -206,7 +207,15 @@ func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendR
 		return postResult{}, err
 	}
 	t.attachBody(ctx, httpReq, body)
-	httpReq.Header.Set("Content-Type", "application/x-protobuf")
+	if path == endPath {
+		httpReq.Header.Set("Content-Type", "application/octet-stream")
+		httpReq.Header.Set("Accept-Encoding", "identity")
+	} else {
+		httpReq.Header.Set("Content-Type", "application/x-protobuf")
+	}
+	if req.marker != "" {
+		httpReq.Header.Set(reviewHeader, req.marker)
+	}
 	if gzipped {
 		httpReq.Header.Set("Content-Encoding", "gzip")
 	}
@@ -226,6 +235,7 @@ func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendR
 	}
 	return postResult{
 		status:      resp.StatusCode,
+		headers:     resp.Header,
 		body:        respBody,
 		retryAfter:  resp.Header.Get("Retry-After"),
 		contentType: resp.Header.Get("Content-Type"),

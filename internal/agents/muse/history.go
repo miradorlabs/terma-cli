@@ -153,7 +153,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	}
 	if !opts.IncludeSupplemental {
 		n := &counter{}
-		p := &parser{c: c, root: file.SessionID, rule: rule, out: n}
+		p := &parser{onLoss: opts.OnLoss, c: c, root: file.SessionID, rule: rule, out: n}
 		if _, err := p.sweepAll(ctx, file.Path, &limits{}, nil); err != nil || n.n == 0 {
 			return err
 		}
@@ -164,7 +164,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	col := &collector{}
-	p := &parser{c: c, root: file.SessionID, rule: rule, out: col}
+	p := &parser{onLoss: opts.OnLoss, c: c, root: file.SessionID, rule: rule, out: col}
 	offsets, frozen := map[string]int64{}, map[string]bool{}
 	var emitErr error
 	flush := func() {

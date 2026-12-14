@@ -152,6 +152,15 @@ func scanHistoryFile(
 	fp, cacheable := scanFingerprint{}, false
 	if cache.enabled() {
 		fp, cacheable = fingerprintHistoryFile(src, f)
+		if cacheable && cache.verify {
+			if _, db := src.(agents.HistorySessionStatter); db {
+				cacheable = false
+			} else {
+				digest, err := sourceDigest(ctx, src, f)
+				cacheable = err == nil && len(companions) == 0
+				fp.tokenHash = digest
+			}
+		}
 	}
 	var priorOrigins map[string]string
 	if cacheable {

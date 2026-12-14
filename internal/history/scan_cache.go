@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	scanCacheParserVersion = 5
+	scanCacheParserVersion = 6
 	scanCacheWriteBatch    = 100
 	scanCachePruneAge      = 90 * 24 * time.Hour
 )
@@ -55,6 +55,7 @@ type scanCache struct {
 	store    *Store
 	snapshot map[string]scanCacheRow
 	workers  int
+	verify   bool
 	now      time.Time
 	mu       sync.Mutex
 	pending  []scanCacheRow
@@ -73,7 +74,7 @@ func discoverWorkersFor(opts Options) int {
 }
 
 func newScanCache(opts Options, now time.Time) *scanCache {
-	c := &scanCache{workers: discoverWorkersFor(opts), now: now}
+	c := &scanCache{verify: opts.ReviewUploads && !opts.DryRun && !opts.ServerKey, workers: discoverWorkersFor(opts), now: now}
 	if opts.worktrees != nil {
 		c.store = opts.store
 	}

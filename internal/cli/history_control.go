@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -126,8 +127,17 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 	}
 	discoveryEnv := captureDiscoveryEnv(agents.HistoryEnvKeys(app.agents.All()))
 	discoveryCwd, _ := os.Getwd()
+	var request string
+	if historyUploadV1 == "on" && !serverKey {
+		id, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		request = id.String()
+	}
 	job, err := backfillmeta.UpdateJob(app.stateDir, lane, cfg.ProfileName, func(j *backfillmeta.Job, _ bool) error {
 		*j = backfillmeta.Job{
+			RequestID:        request,
 			Environment:      cfg.Environment,
 			ExpectUser:       expectUser,
 			ServerKey:        serverKey,

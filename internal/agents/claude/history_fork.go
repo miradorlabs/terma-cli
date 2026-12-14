@@ -68,6 +68,9 @@ func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
 	p.promptID = ""
 	clear(p.pendingCmd)
 	p.unmarkedCopies = !p.forkedFromOtherSession(rec) && !p.otherSession(rec.SessionID)
+	if p.unmarkedCopies && p.onLoss != nil {
+		p.onLoss()
+	}
 }
 
 func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, agentID string, row claudeUserRow, ts time.Time) error {

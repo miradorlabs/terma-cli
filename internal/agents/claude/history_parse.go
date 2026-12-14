@@ -71,6 +71,7 @@ type claudePendingCall struct {
 }
 
 type claudeHistoryParser struct {
+	onLoss            func()
 	sessionID         string
 	scanOnly          bool
 	emit              func(agents.HistorySegment) error
@@ -148,11 +149,17 @@ func (p *claudeHistoryParser) finish() error {
 
 func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) error {
 	line = bytes.TrimSpace(line)
+	if len(line) > 0 && line[0] != '{' && p.onLoss != nil {
+		p.onLoss()
+	}
 	if len(line) == 0 || line[0] != '{' {
 		return nil
 	}
 	var rec claudeTranscriptLine
 	if json.Unmarshal(line, &rec) != nil {
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return nil
 	}
 	if rec.SessionID != "" && session.ValidID(rec.SessionID) && p.sessionID == "" {

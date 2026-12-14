@@ -128,6 +128,7 @@ type grokEnd struct {
 }
 
 type grokReplay struct {
+	onLoss     func()
 	dir        *os.Root
 	home       string
 	id         string
@@ -188,6 +189,9 @@ func (r *grokReplay) run(ctx context.Context, updates io.Reader) error {
 func (r *grokReplay) line(lineNo int64, raw []byte) error {
 	var l grokLine
 	if raw[0] != '{' || json.Unmarshal(raw, &l) != nil {
+		if r.onLoss != nil {
+			r.onLoss()
+		}
 		if r.fork {
 			return errUnverifiedFork
 		}
@@ -206,6 +210,9 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 		return nil
 	}
 	if json.Unmarshal(l.Params.Update, &u) != nil {
+		if r.onLoss != nil {
+			r.onLoss()
+		}
 		return nil
 	}
 	if u.Kind == "" {

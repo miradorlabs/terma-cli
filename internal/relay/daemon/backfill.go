@@ -45,6 +45,7 @@ const (
 var backfillBackoff = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute}
 
 type BackfillConfig struct {
+	RetryEnd    func(context.Context, backfillmeta.Job)
 	StateDir    string
 	Exe         string
 	Env         []string
@@ -69,8 +70,9 @@ type backfillHold struct {
 }
 
 type Backfill struct {
-	cfg   BackfillConfig
-	nudge chan struct{}
+	endCursor int
+	cfg       BackfillConfig
+	nudge     chan struct{}
 
 	mu        sync.Mutex
 	running   *backfillmeta.Job
@@ -139,16 +141,19 @@ func (b *Backfill) Run(stopCtx context.Context) {
 			b.runChild(stopCtx, job)
 			continue
 		}
+		finish := b.idleEnd(stopCtx)
 		t := time.NewTimer(b.pollDelay())
 		select {
 		case <-stopCtx.Done():
 			t.Stop()
+			finish()
 			return
 		case <-b.nudge:
 			t.Stop()
 			b.releaseNudgeHolds()
 		case <-t.C:
 		}
+		finish()
 	}
 }
 
@@ -166,6 +171,25 @@ func (b *Backfill) pollDelay() time.Duration {
 		return b.cfg.Poll
 	}
 	return min(b.cfg.Poll, max(0, at.Sub(b.cfg.Now())))
+}
+
+func (b *Backfill) idleEnd(ctx context.Context) func() {
+	if b.cfg.RetryEnd == nil {
+		return func() {}
+	}
+	jobs, _ := backfillmeta.DiscoverJobs(b.cfg.StateDir)
+	for range jobs {
+		j := jobs[b.endCursor%len(jobs)]
+		b.endCursor = (b.endCursor + 1) % len(jobs)
+		if j.ServerKey || j.DesiredState != backfillmeta.DesiredRunning && j.DesiredState != backfillmeta.DesiredIdle {
+			continue
+		}
+		work, cancel := context.WithTimeout(ctx, 5*time.Second)
+		done := make(chan struct{})
+		go func() { defer close(done); b.cfg.RetryEnd(work, j) }()
+		return func() { cancel(); <-done }
+	}
+	return func() {}
 }
 
 func (b *Backfill) next() (backfillmeta.Job, bool) {

@@ -352,6 +352,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		transport.Retry = args.sup.retry(history.RetryPhaseUpload)
 		holdings.Retry = args.sup.retry(history.RetryPhaseHoldings)
 	}
+	app.reviewOptions(&opts, args, cfg)
 	applyHistoryWaits(opts, transport, holdings)
 	sum, uploadErr := history.Upload(uploadCtx, opts)
 

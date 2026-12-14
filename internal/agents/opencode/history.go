@@ -234,3 +234,29 @@ func eachRow(ctx context.Context, tx *sql.Tx, q, id string, fn func(string, int6
 	}
 	return closeRows(rows)
 }
+
+func (Agent) RecheckSingleHistory(ctx context.Context, f agents.HistoryFile, _ agents.HistoryDiscoverOptions) bool {
+	paths, bad := opencodeDBPaths()
+	if bad != "" || len(paths) != 1 || paths[0] != f.Path {
+		return false
+	}
+	return withOpenCodeDB(ctx, f.Path, func(tx *sql.Tx) error {
+		schema, err := detectSchema(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for _, table := range []string{"session", "session_v2"} {
+			if table == "session" && !schema.v1() || table == "session_v2" && !schema.v2() {
+				continue
+			}
+			var linked bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+table+" WHERE parent_id=? OR (id=? AND coalesce(parent_id,'')<>''))", f.SessionID, f.SessionID).Scan(&linked); err != nil {
+				return err
+			}
+			if linked {
+				return fs.ErrInvalid
+			}
+		}
+		return nil
+	}) == nil
+}

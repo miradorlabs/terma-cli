@@ -39,6 +39,7 @@ type HistoryDiscoverOptions struct {
 }
 
 type HistoryReadOptions struct {
+	OnLoss              func()
 	IncludeSupplemental bool
 	ScanOnly            bool
 	DisableScanCache    func()
@@ -145,3 +146,5 @@ func HistoryNeedsCwd(src HistorySource) bool {
 	}
 	return false
 }
+
+type HistoryLogWitness interface{ HistoryLogWitness(string) bool }

@@ -18,6 +18,7 @@ import (
 )
 
 type codexHistoryParser struct {
+	onLoss              func()
 	sessionID           string
 	includeSupplemental bool
 	scanOnly            bool
@@ -108,6 +109,9 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		switch rec.Type {
 		case "", "session_meta", "turn_context", "event_msg":
 			return err
+		}
+		if p.onLoss != nil {
+			p.onLoss()
 		}
 		return nil
 	}

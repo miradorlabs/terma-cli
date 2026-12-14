@@ -37,10 +37,21 @@ const (
 	nanosPerMilli = 1_000_000
 )
 
+type lossObserver struct{}
+
+func noteInvalid(ctx context.Context, data []byte) {
+	if fn, ok := ctx.Value(lossObserver{}).(func()); ok && !json.Valid(data) {
+		fn()
+	}
+}
+
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	emit = histmeta.Emit(opts, emit)
 	if file.CompanionReadError != "" {
 		return fs.ErrPermission
+	}
+	if opts.OnLoss != nil {
+		ctx = context.WithValue(ctx, lossObserver{}, opts.OnLoss)
 	}
 	scanOnly := opts.ScanOnly || !opts.IncludeSupplemental
 	var sess *ocSession

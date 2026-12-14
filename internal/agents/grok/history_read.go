@@ -52,6 +52,7 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 		return nil
 	}
 	r := newGrokReplay(file.SessionID, s, grokCount)
+	r.onLoss = opts.OnLoss
 	r.dir, r.home = loc.dir, home
 	parentID := ""
 	if child {

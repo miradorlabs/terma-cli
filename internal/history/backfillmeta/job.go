@@ -27,6 +27,7 @@ const jobLockWait = 5 * time.Second
 
 type Job struct {
 	FirstGeneration  uint64            `json:"first_generation,omitempty"`
+	RequestID        string            `json:"request_id,omitempty"`
 	Generation       uint64            `json:"generation"`
 	Account          string            `json:"account"`
 	Profile          string            `json:"profile"`

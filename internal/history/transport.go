@@ -96,6 +96,8 @@ func (e *TransientError) Error() string { return e.Err.Error() }
 func (e *TransientError) Unwrap() error { return e.Err }
 
 type SendRequest struct {
+	review           *reviewSend
+	marker           string
 	Endpoint         string
 	Path             string
 	ProjectID        string
@@ -239,13 +241,19 @@ func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
 		p.release(reserved)
 		return false, nil
 	}
+	path := t.pathFor(req)
+	marker, err := req.review.header(ctx, path, nameProject)
+	if err != nil {
+		p.release(reserved)
+		return true, err
+	}
 	if req.BeforeAttempt != nil {
 		if err := req.BeforeAttempt(ctx); err != nil {
 			p.release(reserved)
 			return true, err
 		}
 	}
-	if !s.gateClear(gateEpoch) {
+	if !s.gateClear(gateEpoch) || credentialStale(credAt, t.instant()) || path != t.pathFor(req) {
 		p.release(reserved)
 		return false, nil
 	}
@@ -254,18 +262,21 @@ func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
 		s.slotOverruns++
 		return false, nil
 	}
-	return s.post(ctx, reserved, bearer, nameProject)
+	return s.post(ctx, reserved, bearer, nameProject, path, marker)
 }
 
-func (s *sendAttempt) post(ctx context.Context, reserved slot, bearer string, nameProject bool) (bool, error) {
+func (s *sendAttempt) post(ctx context.Context, reserved slot, bearer string, nameProject bool, path, marker string) (bool, error) {
 	t, p, req := s.t, s.p, s.req
-	path := t.pathFor(req)
+	req.marker = marker
 	var res postResult
 	var doErr error
 	started := t.instant()
 	t.Keepalive.runInFlight(ctx, RetryPhaseUpload, func() {
 		res, doErr = t.postOnce(ctx, s.client, req, s.body, s.gzipped, path, bearer, nameProject)
 	})
+	if err := req.review.response(res, doErr); err != nil {
+		return true, err
+	}
 	if doErr != nil {
 		if ctx.Err() != nil {
 			return true, ctx.Err()

@@ -15,6 +15,7 @@ import (
 )
 
 type antigravityReplay struct {
+	onLoss   func()
 	id       string
 	start    map[string]any
 	identity contexttelemetry.AgentIdentity
@@ -254,7 +255,7 @@ func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, t
 	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, r.refuses, func(s antigravityStep) bool {
 		stepErr = r.step(s)
 		return stepErr == nil
-	})
+	}, r.onLoss)
 	if stepErr != nil {
 		return stepErr
 	}

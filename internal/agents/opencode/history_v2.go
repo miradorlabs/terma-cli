@@ -192,6 +192,7 @@ func loadV2(ctx context.Context, tx *sql.Tx, schema dbSchema, id string) (sessio
 		}
 		var it v2Item
 		if json.Unmarshal(data, &it) != nil {
+			noteInvalid(ctx, data)
 			continue
 		}
 		it.Type, it.ID = cmp.Or(it.Type, kind), cmp.Or(it.ID, callID)

@@ -1,0 +1,105 @@
+{
+  "run": "019b78a0-0000-7000-8000-000000000001",
+  "source": "claude",
+  "root": "root",
+  "home": "bc1e83c5f32aa4f3ed7770bd9955962c14d8c22849d9017b5183c64bc1b47b72",
+  "requests": [
+    {
+      "path": "/v1/historical/logs",
+      "header": "1/019b78a0-0000-7000-8000-000000000001/1/4/1/0/0/bc1e83c5f32aa4f3ed7770bd9955962c14d8c22849d9017b5183c64bc1b47b72"
+    },
+    {
+      "path": "/v1/historical/traces",
+      "header": "1/019b78a0-0000-7000-8000-000000000001/1/4/1/1/0/bc1e83c5f32aa4f3ed7770bd9955962c14d8c22849d9017b5183c64bc1b47b72"
+    },
+    {
+      "path": "/v1/historical/logs",
+      "header": "1/019b78a0-0000-7000-8000-000000000001/1/4/1/2/1/bc1e83c5f32aa4f3ed7770bd9955962c14d8c22849d9017b5183c64bc1b47b72"
+    }
+  ],
+  "ends": [
+    {
+      "name": "empty",
+      "total": 0,
+      "sent": 0,
+      "skipped": 0,
+      "failed": 0,
+      "untracked": 0,
+      "uncertain": 0,
+      "excluded": 0,
+      "indices": [],
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "body_hex": "01019b78a000007000800000000000000100000000000000000000000000000000000000000000000000000000e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "held",
+      "total": 0,
+      "sent": 0,
+      "skipped": 0,
+      "failed": 0,
+      "untracked": 0,
+      "uncertain": 0,
+      "excluded": 4,
+      "indices": [],
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "body_hex": "01019b78a000007000800000000000000100000000000000000000000000000000000000000000000000000004e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "failed",
+      "total": 4,
+      "sent": 0,
+      "skipped": 0,
+      "failed": 4,
+      "untracked": 0,
+      "uncertain": 0,
+      "excluded": 0,
+      "indices": [],
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "body_hex": "01019b78a000007000800000000000000100000004000000000000000000000004000000000000000000000000e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "skipped",
+      "total": 4,
+      "sent": 0,
+      "skipped": 4,
+      "failed": 0,
+      "untracked": 0,
+      "uncertain": 0,
+      "excluded": 0,
+      "indices": [],
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "body_hex": "01019b78a000007000800000000000000100000004000000000000000400000000000000000000000000000000e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "partial",
+      "total": 4,
+      "sent": 2,
+      "skipped": 1,
+      "failed": 1,
+      "untracked": 0,
+      "uncertain": 0,
+      "excluded": 0,
+      "indices": [
+        1,
+        3
+      ],
+      "digest": "b1807ed471e3f842e70faec75041f7e0ca7f254d66a2bb10215c8279abafad10",
+      "body_hex": "01019b78a000007000800000000000000100000004000000020000000100000001000000000000000000000000b1807ed471e3f842e70faec75041f7e0ca7f254d66a2bb10215c8279abafad10"
+    },
+    {
+      "name": "uncertain",
+      "total": 4,
+      "sent": 1,
+      "skipped": 0,
+      "failed": 1,
+      "untracked": 1,
+      "uncertain": 1,
+      "excluded": 2,
+      "indices": [
+        1
+      ],
+      "digest": "b40711a88c7039756fb8a73827eabe2c0fe5a0346ca7e0a104adc0fc764f528d",
+      "body_hex": "01019b78a000007000800000000000000100000004000000010000000000000001000000010000000100000002b40711a88c7039756fb8a73827eabe2c0fe5a0346ca7e0a104adc0fc764f528d"
+    }
+  ]
+}

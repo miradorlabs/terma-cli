@@ -39,6 +39,7 @@ func sourceConsentMemo(src agents.HistorySource, opts Options) func(global bool)
 }
 
 type routeSessionPlan struct {
+	review            *reviewMember
 	key               string
 	file              agents.HistoryFile
 	companions        []agents.HistoryFile
@@ -140,7 +141,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	}
 
 	opts = opts.serialized()
-	if userIDFor := opts.UserIDFor; userIDFor != nil {
+	if userIDFor := opts.UserIDFor; userIDFor != nil && (!opts.ReviewUploads || opts.DryRun || opts.ServerKey) {
 		var userMu sync.Mutex
 		userCache := map[string]string{}
 		opts.UserIDFor = func(project routing.Project, endpoint string) string {
@@ -212,6 +213,14 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	opts.worktrees = worktreeOrigins(ctx, opts)
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
 	resolver.worktrees = opts.worktrees
+	if opts.ReviewUploads && !opts.ServerKey && !opts.DryRun {
+		planner := &routePlanner{opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys, labelFor: labelFor, sum: &sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}}
+		err = reviewUpload(ctx, planner, activeWindow, report, &planTotal)
+		if errors.Is(err, context.Canceled) {
+			sum.Interrupted = true
+		}
+		return sum, err
+	}
 	if !opts.PlanFirst && !opts.DryRun {
 		wavePlanned := func(remaining int) {
 			listed = remaining + handledSessions(&sum)

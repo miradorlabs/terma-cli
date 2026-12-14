@@ -384,3 +384,17 @@ func readCopilotWorkspace(dir *os.Root) (copilotWorkspace, fs.FileInfo, error) {
 	}
 	return w, info, nil
 }
+
+func (Agent) RecheckSingleHistory(ctx context.Context, f agents.HistoryFile, opts agents.HistoryDiscoverOptions) bool {
+	dir, err := copilotSessionsDir()
+	if err != nil || ctx.Err() != nil {
+		return false
+	}
+	root, err := openCopilotRoot(dir)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = root.Close() }()
+	now, ok := discoverCopilotSession(root, dir, f.SessionID, opts, opts.Now)
+	return ok && !now.Active && now.CompanionReadError == "" && f.Path == now.Path && slices.Equal(f.ExtraPaths, now.ExtraPaths)
+}

@@ -166,6 +166,9 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 			return err
 		}
 		line, over, rerr := pisession.ReadLineBounded(br, maxLine)
+		if opts.OnLoss != nil && (over || len(bytes.TrimSpace(line)) > 0 && !json.Valid(line)) {
+			opts.OnLoss()
+		}
 		if trimmed := bytes.TrimSpace(line); !over && len(trimmed) > 0 && trimmed[0] == '{' {
 			if !header {
 				if header, err = p.start(ctx, trimmed); err != nil {
@@ -222,3 +225,5 @@ func (p *parser) start(ctx context.Context, line []byte) (bool, error) {
 }
 
 var _ agents.HistorySource = Agent{}
+
+func (Agent) SelfContainedHistory() bool { return true }

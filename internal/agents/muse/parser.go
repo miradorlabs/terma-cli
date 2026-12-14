@@ -21,6 +21,7 @@ const (
 )
 
 type parser struct {
+	onLoss func()
 	c      *cursor
 	root   string
 	rule   contentRule
@@ -41,10 +42,16 @@ func (p *parser) line(name string, line []byte) bool { return p.frame(name, line
 func (p *parser) frame(name string, line []byte, depth int) bool {
 	var e envelope
 	if json.Unmarshal(line, &e) != nil {
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return true
 	}
 	if e.RetainedFrame != "" {
 		if depth >= maxFrameDepth {
+			if p.onLoss != nil {
+				p.onLoss()
+			}
 			return true
 		}
 		for _, ch := range e.Children {
@@ -179,10 +186,16 @@ func (p *parser) model(name string) string {
 func (p *parser) runtime(name string, e envelope) bool {
 	var rp runPayload
 	if json.Unmarshal(e.Payload, &rp) != nil {
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return true
 	}
 	var ev runEvent
 	if len(rp.Event) == 0 || json.Unmarshal(rp.Event, &ev) != nil {
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return true
 	}
 	switch rp.Kind {

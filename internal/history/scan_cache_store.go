@@ -23,7 +23,9 @@ func scanCacheRowFrom(scan func(dest ...any) error) (scanCacheRow, bool, error) 
 	if err := scan(&row.sourceSystem, &row.sessionID, &row.fp.filePath, &row.fp.modTimeNS, &row.fp.sizeBytes, &row.fp.fileCount, &row.fp.extraDigest, &row.fp.tokenHash, &version, &segs, &row.seenNS); err != nil {
 		return scanCacheRow{}, false, err
 	}
-	if version != scanCacheParserVersion {
+	if version == 1 {
+		row.fp.tokenHash = "obsolete"
+	} else if version != scanCacheParserVersion {
 		return scanCacheRow{}, false, nil
 	}
 	if err := json.Unmarshal([]byte(segs), &row.segments); err != nil {

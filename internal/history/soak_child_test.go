@@ -55,6 +55,8 @@ type soakMetrics struct {
 	YieldNoticeAt  time.Time
 	ReturnedAt     time.Time
 	DiscoveredFile int
+	LedgerBytes    int64
+	MaxProgressGap time.Duration
 }
 
 func soakEnv(home string) map[string]string {
@@ -127,9 +129,12 @@ func runSoakChild(cfg soakCfg) soakMetrics {
 		},
 		OfflineWait: cfg.OfflineWait,
 	}
+	st.Profile = "default"
+	last := start
 	var once sync.Once
 	var mu sync.Mutex
 	opts := Options{
+		ReviewUploads: os.Getenv("SOAK_REVIEW") == "1", UserIDFor: func(routing.Project, string) string { return "person" },
 		StateDir: cfg.StateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "soak",
 		State: st, Sources: soakSources(cfg.Sources), Filter: confFilter(), Holdings: holdings, Transport: tr,
 		EndpointFor:     func(string) string { return cfg.URL },
@@ -142,6 +147,8 @@ func runSoakChild(cfg soakCfg) soakMetrics {
 		Progress: func(ev ProgressEvent) {
 			mu.Lock()
 			defer mu.Unlock()
+			m.MaxProgressGap = max(m.MaxProgressGap, time.Since(last))
+			last = time.Now()
 			switch ev.Kind {
 			case ProgressDiscover:
 				if m.FirstDiscover == 0 {
@@ -153,6 +160,12 @@ func runSoakChild(cfg soakCfg) soakMetrics {
 		},
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	if opts.ReviewUploads {
+		progress := opts.Progress
+		tr.Keepalive = NewKeepalive(func(ev RetryWaitEvent) { progress(ProgressEvent{Kind: ProgressRetryWait, RetryWait: &ev}) }, 0)
+		opts.Progress = func(ev ProgressEvent) { tr.Keepalive.Mark(); progress(ev) }
+		defer tr.Keepalive.Heartbeat(ctx, RetryPhaseDiscover)()
+	}
 	defer cancel()
 	if cfg.Preempt {
 		opts.Supervised = true
@@ -201,6 +214,14 @@ func runSoakChild(cfg soakCfg) soakMetrics {
 	sum, err := Upload(ctx, opts)
 	mu.Lock()
 	defer mu.Unlock()
+	m.MaxProgressGap = max(m.MaxProgressGap, time.Since(last))
+	if path, err := DBPath(cfg.StateDir, "acc1", "default"); err == nil {
+		for _, suffix := range []string{"", "-wal", "-shm"} {
+			if fi, err := os.Stat(path + suffix); err == nil {
+				m.LedgerBytes += fi.Size()
+			}
+		}
+	}
 	m.ReturnedAt = time.Now()
 	m.Wall = time.Since(start)
 	m.PeakRSSMiB = peakRSSMiB()

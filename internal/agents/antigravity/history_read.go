@@ -58,7 +58,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	}
 	if !opts.IncludeSupplemental {
 		count := 0
-		r := &antigravityReplay{id: file.SessionID, out: func(spool.Event) error { count++; return nil }, refuses: refuses}
+		r := &antigravityReplay{onLoss: opts.OnLoss, id: file.SessionID, out: func(spool.Event) error { count++; return nil }, refuses: refuses}
 		if err := replayAntigravity(ctx, file.Path, r, title); err != nil || count == 0 {
 			return err
 		}
@@ -82,7 +82,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		return models.exactForStep(step), models.latest
 	}
 	start, identity := antigravityParentLink(file.SessionID, summary, opts.ParentPresent)
-	r := &antigravityReplay{id: file.SessionID, start: start, identity: identity, refuses: refuses, modelFor: modelFor}
+	r := &antigravityReplay{onLoss: opts.OnLoss, id: file.SessionID, start: start, identity: identity, refuses: refuses, modelFor: modelFor}
 	var batch []spool.Event
 	flush := func() error {
 		if len(batch) == 0 {

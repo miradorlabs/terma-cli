@@ -176,6 +176,7 @@ func loadV1Parts(ctx context.Context, tx *sql.Tx, id string, decoded []v1Decoded
 			_ = rows.Close()
 			return nil, err
 		}
+		noteInvalid(ctx, data)
 		role := roles[msgID]
 		if role != "user" && role != "assistant" {
 			continue
@@ -203,6 +204,7 @@ func queryMsgs(ctx context.Context, tx *sql.Tx, q, id string) ([]msgRow, error) 
 			_ = rows.Close()
 			return nil, err
 		}
+		noteInvalid(ctx, m.data)
 		out = append(out, m)
 	}
 	return out, closeRows(rows)

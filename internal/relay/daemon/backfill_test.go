@@ -325,3 +325,38 @@ func TestBackfillStopsAWorkerWhoseJobFileBecameUnreadable(t *testing.T) {
 		t.Error("an unreadable job file let the worker keep running")
 	}
 }
+
+func TestReviewIdleEndNudge(t *testing.T) {
+	dir := t.TempDir()
+	job := queueJob(t, dir)
+	if ok, err := backfillmeta.MarkIdleIf(dir, bfAccount, bfProfile, job.Generation); !ok || err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan struct{}, 2)
+	stopped := make(chan struct{}, 2)
+	b, stop := newTestBackfill(t, dir, "unused", func(cfg *BackfillConfig) {
+		cfg.Poll = time.Hour
+		cfg.RetryEnd = func(ctx context.Context, j backfillmeta.Job) {
+			if j.DesiredState != backfillmeta.DesiredIdle {
+				t.Error(j.DesiredState)
+			}
+			started <- struct{}{}
+			<-ctx.Done()
+			stopped <- struct{}{}
+		}
+	})
+	wait := func(c chan struct{}, d time.Duration) {
+		t.Helper()
+		select {
+		case <-c:
+		case <-time.After(d):
+			t.Fatal("notice worker did not yield")
+		}
+	}
+	wait(started, time.Second)
+	b.Nudge()
+	wait(stopped, 300*time.Millisecond)
+	wait(started, time.Second)
+	stop()
+	wait(stopped, 300*time.Millisecond)
+}

@@ -35,6 +35,7 @@ type ompPendingPrompt struct {
 }
 
 type ompHistoryParser struct {
+	onLoss              func()
 	rootSessionID       string
 	includeSupplemental bool
 	metaOnly            bool
@@ -120,6 +121,9 @@ func (p *ompHistoryParser) handleLine(line []byte) error {
 	}
 	var rec ompLine
 	if json.Unmarshal(line, &rec) != nil {
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return nil
 	}
 	if rec.Runtime != nil && rec.Runtime.Version != "" && p.serviceVersion == "" {
@@ -250,6 +254,9 @@ func (p *ompHistoryParser) handleMessage(rec *ompLine, entryTS time.Time) error 
 	}
 	var msg ompMessage
 	if json.Unmarshal(rec.Message, &msg) != nil {
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return nil
 	}
 	p.updateContextWindow(msg.ContextWindow, msg.CompactionThreshold)

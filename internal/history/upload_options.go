@@ -13,6 +13,13 @@ import (
 )
 
 type Options struct {
+	ReviewAllowed    func() bool
+	ReviewSources    []agents.HistorySource
+	pump             *noticePump
+	ReviewUploads    bool
+	ReviewRequest    string
+	ReviewSince      string
+	ReviewDiscovery  string
 	StateDir         string
 	Profile          string
 	Account          string
