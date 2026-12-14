@@ -1,12 +1,14 @@
 # Verify historical session queue and holdings checks (TLA+)
 
-Five TLA+ models cover session scheduling, holdings, preemption and background jobs. The [upload checks](../history-upload/README.md) cover request admission, Codex ancestor eligibility and retries. The queue and holdings models start with the admitted sessions and IDs.
+Six TLA+ models cover session scheduling, holdings, preemption and background jobs. The [upload checks](../history-upload/README.md) cover request admission, Codex ancestor eligibility and retries. The queue and holdings models start with the admitted sessions and IDs.
 
 1. `HistorySessionQueue.tla` models `sessionQueue.pool`, `finished[p]` parent-before-child ordering (including chains deeper than the worker count and cyclic parent metadata), `settled[]` and `remaining` accounting on early route stops and `maxConsecutiveRejections`, `routeLedger` batched `Done` saves (`doneSaveBatch = 16`) with immediate `markInProgress` writes, `RouteState` disjointness across abrupt crashes and restarts, and per-session strike counting across consecutive runs (`SessionRecord.Attempts`, `routeBucket.struck`, `maxInProgressFailures`), so one session whose sends always return 5xx cannot block its project forever (QA #74 P1-1).
 2. `HistoryHoldings.tla` models `APIHoldingsChecker.Check`, `forEachFilter`, `checkFilter`, and `getPage` sharing one `pauseGate` (`wait`/`hold`/`passed` without epoch) across multi-page filter chunks, overlapping HTTP 429/503 `Retry-After` holds, throttle budget exhaustion, `context.WithCancelCause` first-error preservation, and `HeldSet` integrity.
 3. `HistoryPreempt.tla` [plan-3] models foreground-preempts-background coordination for full-history upload: the `upload.intent` and `upload.lock` flocks, `backfill.json` (generation, desired state, account), a foreground `terma history upload`, the supervised background worker with its `IntentBusy` probes, 100 ms yield watcher and 300 ms fast-yield watchdog, `Store.FenceAndClose` plus lock release while an OAuth rotation (`api.RotationActive`) settles, user `pause`/`resume`, account switches, and the relay supervisor that respawns the worker.
 4. `HistoryBackfill.tla` checks discovery in the original home, deadlines across pause and restart, sibling progress, and isolation of replacement jobs.
 5. `HistoryOutage.tla` checks how a job remembers offline retries separately for lookups and uploads across worker restarts.
+
+6. `HistoryReview.tla` covers the optional personal upload journal, project close and retry guards described below.
 
 TLC explores interleavings of parent waits, early stops, abrupt crashes, overlapping 429 holds and lock handoffs.
 
@@ -272,3 +274,18 @@ The preemption model uses three rotation ticks and a two-tick foreground wait. T
 ## Keeping it in step
 
 When covered Go code changes, update the matching actions and code map, add a vacuity break for any new guard, rerun `tests/formal/run.sh history-queue`, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.
+
+## Personal upload markers
+
+`HistoryReview.tla` covers one representative frozen rank and an independent project with a due notice. The model starts after ranking. A state represents durable storage, so interruption between actions leaves the journal intact. One change to the moving cutoff and one full restart are allowed. `review-safety` checks a three-chunk family and three observations. `review-live` checks two chunks and one observation with strong fairness for the independent project and recurring authorization. An indefinitely signed-out machine has no delivery guarantee.
+
+| Action | Implementation | Guard tested by the negative control |
+|---|---|---|
+| Recover | `review_inventory.go` and `review_freeze.go` | `drift` changes the original cutoff |
+| Prepare, Prefix | `review_request.go`, `review_send.go` and `session_attempt.go` | `earlySeal` bypasses a required prefix |
+| Rewrite, Restart | `review_dispatch.go` and `review_request.go` | `replayChanged` reuses a possible seal after a rewrite |
+| Seal, Lose | `review_request.go` and `review_store.go` | `noWitness` accepts an empty witness chain and `forgetAmbiguity` loses a possible terminal |
+| Observe, Converge | `review_pass.go` | `earlySkip` settles an unreadable slot prematurely |
+| Fence, Deliver, DeliverPeer | `review_outbox.go`, `internal/cli/history_review.go` and `internal/relay/daemon/backfill.go` | `ignoreFence` posts without consent, `mutateEnd` changes the retry and `starvePeer` couples independent projects |
+
+The model represents a retry by the same disposition. Go tests exercise exact bytes, rank digests, SQLite rollback, cross-mode ownership, real transport responses, staging query plans and native file discovery. The model assumes atomic commits and collision-resistant hashes. It makes no claim about downstream storage.

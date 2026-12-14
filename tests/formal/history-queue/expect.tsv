@@ -15,3 +15,5 @@ preempt-safety	pass
 preempt-liveness	pass	ForegroundEventuallyRuns
 backfill-safety	pass
 outage-safety	pass
+review-safety	pass
+review-live	pass	PeerProgress

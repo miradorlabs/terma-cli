@@ -170,3 +170,7 @@ Total runtime across all 8 configs and 18 vacuity breaks is ~1.8 minutes on a `l
 ## Keeping it in step
 
 When covered Go code changes, update the matching actions and code map in `DaemonHandoff.tla` and this README, add a vacuity break for any new guard, rerun the full suite in a `large` Boat sandbox, and advance the sync commit above only once every config and break reports `OK`.
+
+## Idle history notice retries
+
+`internal/relay/daemon/backfill.go` starts at most one idle notice callback per poll. It cancels and joins that callback on a nudge, poll or stop before dispatching a child. The callback uses the same account and profile lock as the supervised worker. The [review model](../history-queue/README.md#personal-upload-markers) checks the authorization fence and independent progress under fairness. The preemption model covers lock exclusion. `TestReviewIdleEndNudge` and `TestReviewBusyRelay` check the actual cancellation and SQLite paths. The shutdown model continues to cover the sender and updater.

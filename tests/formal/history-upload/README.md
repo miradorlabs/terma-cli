@@ -211,3 +211,7 @@ The worktree model follows one missing path in one account and profile. The path
 ## Keeping it in step
 
 When covered Go code changes, update the matching actions and code map, add a vacuity break for any new guard, rerun `tests/formal/run.sh history-upload`, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.
+
+## Optional personal history planning
+
+`uploader.go` uses `review_inventory.go`, `review_stage.go` and `review_freeze.go` for enabled personal uploads. Scan windows share the discovery resolver and retain the existing per-batch holdings guards. `session_attempt.go` buffers the final chunk and `transport.go` performs the marker check before the last ordinary admission check. Legacy fallback first retires the journal. The existing transport model covers ordinary gate, wake, pacing and retry behavior. The separate [review model](../history-queue/README.md#personal-upload-markers) covers recovery and seal decisions. Native discovery equivalence and companion changes are checked in Go.

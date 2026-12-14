@@ -16,6 +16,7 @@ mkdir -p "$out"
 
 spec_of() {
   case "$1" in
+    review-*) echo HistoryReview ;;
     queue-*) echo HistorySessionQueue ;;
     holdings-*) echo HistoryHoldings ;;
     preempt-*) echo HistoryPreempt ;;
