@@ -71,6 +71,29 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 	if err := os.WriteFile(strings.TrimSuffix(shown[0], ".shown.json")+".inbox.json", inbox, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	credsPath := filepath.Join(sb.TermaConfig, "user-credentials.json")
+	original, err := os.ReadFile(credsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var creds map[string]map[string]any
+	if err := json.Unmarshal(original, &creds); err != nil {
+		t.Fatal(err)
+	}
+	creds["default"]["retired_at"] = time.Now().UTC()
+	retired, _ := json.Marshal(creds)
+	sb.writeAbs(credsPath, string(retired))
+	sub := filepath.Join(dir, "claude~"+session+".sub.json")
+	if err := os.Remove(sub); err != nil {
+		t.Fatal(err)
+	}
+	if out := prompt("hi"); out != "" {
+		t.Fatalf("retired sign-in received cached feedback: %q", out)
+	}
+	if _, err := os.Stat(sub); !os.IsNotExist(err) {
+		t.Fatalf("retired sign-in renewed its subscription: %v", err)
+	}
+	sb.writeAbs(credsPath, string(original))
 	var got struct {
 		HookSpecificOutput struct {
 			HookEventName     string `json:"hookEventName"`

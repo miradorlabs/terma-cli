@@ -8,7 +8,7 @@ import (
 )
 
 func (e Env) notifyingProject(ctx context.Context) (string, bool) {
-	if e.ServerKey || e.Account == "" || e.Routing == nil || !e.Routing.Usable() || e.Routing.state.Account != e.Account {
+	if e.ServerKey || e.Account == "" || e.Routing == nil || !e.Routing.Usable() || e.Routing.WithholdNotifications || e.Routing.state.Account != e.Account {
 		return "", false
 	}
 	r, err := e.routeHere(ctx)
