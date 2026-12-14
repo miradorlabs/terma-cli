@@ -45,7 +45,7 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 		for _, p := range res.Changed {
 			fmt.Fprintf(out, "  updated %s\n", p)
 		}
-	case len(res.ReadOnly) == 0:
+	case len(res.ReadOnly) == 0 && err == nil:
 		fmt.Fprintf(out, "Nothing to refresh: what terma installed already matches %s.\n", app.version)
 	}
 	printReadOnlyRefresh(out, res.ReadOnly)
@@ -84,7 +84,7 @@ func (app *App) refreshOnRelayStart(ctx context.Context, log *daemon.Log, migrat
 	r.Background = true
 	r.RelayService = func(context.Context) (string, bool, error) {
 		if state := daemon.CheckService(app.stateDir); state.Installed && !state.Current {
-			return "", false, fmt.Errorf("%s needs an update outside the running relay", state.Path)
+			return "", false, fmt.Errorf("%s is stale and is left for the next terma command or relay update to rewrite", state.Path)
 		}
 		return "", false, nil
 	}

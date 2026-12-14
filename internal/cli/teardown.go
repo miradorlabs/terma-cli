@@ -97,7 +97,7 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	release := sync.OnceFunc(unlock)
 	defer release()
 	if ctx.Err() != nil {
-		return fmt.Errorf("wait for terma's refresh of agent configs: %w", ctx.Err())
+		return fmt.Errorf("teardown stopped while waiting for a refresh of agent configs: %w", ctx.Err())
 	}
 	warned := map[string]bool{}
 	warn := func(label, what string) {
