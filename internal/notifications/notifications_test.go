@@ -135,7 +135,7 @@ func TestTakeShowsEachNotificationOnceAndFailsClosed(t *testing.T) {
 	if err := Deliver(dir, s, acct, []Notification{cards("r3", -2*time.Minute, Insight{Title: "T", Recommendation: "R", RemediationFor: ForAgent})}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(s.path(dir, kindShown), []byte("{"), 0o600); err != nil {
+	if err := os.WriteFile(s.path(dir, acct, kindShown), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := Take(dir, s, acct, at); ok {
@@ -168,7 +168,7 @@ func TestCursorIsKeptPerAccount(t *testing.T) {
 		}
 	}
 	old := `{"account":"` + acct.Account + `","project":"` + acct.Project + `","since":{"session_score":"2026-12-08T10:00:00Z","prompt_insights":"2026-12-08T09:00:00Z"}}`
-	if err := os.WriteFile(s.path(dir, kindSince), []byte(old), 0o600); err != nil {
+	if err := os.WriteFile(s.path(dir, acct, kindSince), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if c := ReadCursor(dir, s, acct); string(c) != `{"session_score":"2026-12-08T10:00:00Z","prompt_insights":"2026-12-08T09:00:00Z"}` {
@@ -177,7 +177,7 @@ func TestCursorIsKeptPerAccount(t *testing.T) {
 	if ReadCursor(dir, s, other) != nil || ReadCursor(dir, s, moved) != nil {
 		t.Error("another account or project read the cursor")
 	}
-	if err := os.WriteFile(s.path(dir, kindSince), []byte("nope"), 0o600); err != nil {
+	if err := os.WriteFile(s.path(dir, acct, kindSince), []byte("nope"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if ReadCursor(dir, s, acct) != nil {
@@ -213,7 +213,7 @@ func TestAnInsightsRunKeepsItsUnshownCardsWhenATrimmedRunFollows(t *testing.T) {
 		t.Fatalf("a trimmed later run hid the earlier run's unshown card: %+v, %v", d, ok)
 	}
 	deliver(cards("run-c", 10*time.Minute, Insight{Title: "Third card", Recommendation: "r"}))
-	in, _ := ReadInbox(dir, s)
+	in, _ := ReadInbox(dir, s, acct)
 	if got := ids(in.Notifications); !slices.Equal(got, []string{"run-c"}) {
 		t.Errorf("inbox = %v; want the shown runs gone", got)
 	}
@@ -282,13 +282,13 @@ func TestAKeptRunWithNothingToShowIsClosed(t *testing.T) {
 		t.Fatalf("a run with nothing to show produced a section: %+v", d)
 	}
 	var shown shownFile
-	if !read(s.path(dir, kindShown), &shown) || !slices.Contains(shown.IDs, "run-empty") {
+	if !read(s.path(dir, acct, kindShown), &shown) || !slices.Contains(shown.IDs, "run-empty") {
 		t.Fatalf("shown = %+v; want the empty run closed", shown)
 	}
 	if err := Deliver(dir, s, acct, []Notification{cards("run-next", 10*time.Minute, Insight{Title: "Next", Recommendation: "r"})}); err != nil {
 		t.Fatal(err)
 	}
-	if in, _ := ReadInbox(dir, s); !slices.Equal(ids(in.Notifications), []string{"run-next"}) {
+	if in, _ := ReadInbox(dir, s, acct); !slices.Equal(ids(in.Notifications), []string{"run-next"}) {
 		t.Errorf("inbox = %v; want the closed empty run gone", ids(in.Notifications))
 	}
 }
@@ -309,7 +309,7 @@ func TestDeliverKeepsAnInboxItCannotRead(t *testing.T) {
 	if err := Deliver(dir, s, acct, []Notification{kept}); err != nil {
 		t.Fatal(err)
 	}
-	path := s.path(dir, kindInbox)
+	path := s.path(dir, acct, kindInbox)
 	if err := os.Chmod(path, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestDeliverKeepsAnInboxItCannotRead(t *testing.T) {
 	if err == nil {
 		t.Fatal("Deliver replaced an inbox it could not read")
 	}
-	if in, _ := ReadInbox(dir, s); !slices.Equal(ids(in.Notifications), []string{"run-0"}) {
+	if in, _ := ReadInbox(dir, s, acct); !slices.Equal(ids(in.Notifications), []string{"run-0"}) {
 		t.Errorf("inbox = %v; want run-0 kept", ids(in.Notifications))
 	}
 }

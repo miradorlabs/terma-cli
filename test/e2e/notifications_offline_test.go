@@ -64,7 +64,11 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 		{"id": "run-cards", "type": "session_insights", "created_at": at, "harness": "claude", "session_id": session,
 			"session_insights": map[string]any{"cards": []map[string]any{{"id": "c1", "title": "Run the tests", "recommendation": "run them before finishing", "remediation": "Add a rule to run the tests", "remediation_for": "agent", "action_type": "add_rule"}}}},
 	}})
-	if err := os.WriteFile(filepath.Join(dir, "claude~"+session+".inbox.json"), inbox, 0o600); err != nil {
+	shown, err := filepath.Glob(filepath.Join(dir, "claude~"+session+"~*.shown.json"))
+	if err != nil || len(shown) != 1 {
+		t.Fatalf("shown files = %v, %v", shown, err)
+	}
+	if err := os.WriteFile(strings.TrimSuffix(shown[0], ".shown.json")+".inbox.json", inbox, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var got struct {

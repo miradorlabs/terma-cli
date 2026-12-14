@@ -20,8 +20,11 @@ func TestSweepKeepsTheShownListOfAnActiveSession(t *testing.T) {
 	if _, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
-	shown := filepath.Join(notifications.Dir(stateDir), "agent~sess-1.shown.json")
-	if err := os.Chtimes(shown, start, start); err != nil {
+	shown, err := filepath.Glob(filepath.Join(notifications.Dir(stateDir), "agent~sess-1~*.shown.json"))
+	if err != nil || len(shown) != 1 {
+		t.Fatalf("shown files = %v, %v", shown, err)
+	}
+	if err := os.Chtimes(shown[0], start, start); err != nil {
 		t.Fatal(err)
 	}
 	now := start.Add(49 * time.Hour)
@@ -38,5 +41,9 @@ func TestSweepKeepsTheShownListOfAnActiveSession(t *testing.T) {
 	}
 	if d, ok := env.TakeNotifications(context.Background(), "agent", "sess-1"); !ok || !strings.Contains(d.Context, "Session score 80") {
 		t.Errorf("a session prompting for over 48h lost its shown list to the sweep: %+v, %v", d, ok)
+	}
+	Sweep(stateDir, now.Add(49*time.Hour), StateDirs)
+	if _, err := os.Stat(shown[0]); !os.IsNotExist(err) {
+		t.Errorf("an idle session retained its shown list: %v", err)
 	}
 }

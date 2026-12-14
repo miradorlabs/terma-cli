@@ -121,7 +121,7 @@ func TestWithoutOptInATakeWritesAndShowsNothing(t *testing.T) {
 		}
 	}
 	Drop(dir, s, acct, at)
-	if _, err := os.Stat(s.path(dir, kindSub)); !os.IsNotExist(err) {
+	if _, err := os.Stat(s.subPath(dir)); !os.IsNotExist(err) {
 		t.Errorf("wrote a subscription without opt-in: %v", err)
 	}
 	if subs := Subscriptions(dir, at, time.Hour); len(subs) != 0 {
@@ -204,7 +204,7 @@ func TestAMutedTakeKeepsOnlyRunsStillInTheInbox(t *testing.T) {
 		Take(dir, s, acct, at.Add(10*time.Minute))
 	}
 	var shown shownFile
-	if !read(s.path(dir, kindShown), &shown) || len(shown.IDs) != 1 || shown.IDs[0] != "run-4" {
+	if !read(s.path(dir, acct, kindShown), &shown) || len(shown.IDs) != 1 || shown.IDs[0] != "run-4" {
 		t.Errorf("shown = %+v; want only the run still in the inbox", shown)
 	}
 }

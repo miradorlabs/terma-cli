@@ -28,6 +28,7 @@ const (
 type notifyRig struct {
 	t        *testing.T
 	stateDir string
+	project  string
 	now      time.Time
 	n        *Notifier
 	mu       sync.Mutex
@@ -37,7 +38,7 @@ type notifyRig struct {
 
 func newNotifyRig(t *testing.T) *notifyRig {
 	t.Helper()
-	rig := &notifyRig{t: t, stateDir: t.TempDir(), now: time.Now().UTC().Truncate(time.Second)}
+	rig := &notifyRig{t: t, stateDir: t.TempDir(), project: "project-a", now: time.Now().UTC().Truncate(time.Second)}
 	if err := notifications.OptIn(rig.stateDir, rig.now); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func newNotifyRig(t *testing.T) *notifyRig {
 	clock := func() time.Time { return rig.now }
 	d := Deps{LoadConfig: func() (*config.Config, error) { return cfg, nil }}
 	d.PendingNotifications = func(_ context.Context, got *config.Config, account string, t routing.Project, req notifications.Request) (notifications.Response, error) {
-		if account != notifyAcct || got.ProfileName != "default" || t.ProjectID != "project-a" {
+		if account != notifyAcct || got.ProfileName != "default" || t.ProjectID != rig.project {
 			rig.t.Errorf("fetched for %s, %s, %s", account, got.ProfileName, t.ProjectID)
 		}
 		rig.mu.Lock()
@@ -117,13 +118,63 @@ func TestNotifierRoundTripsTheCursor(t *testing.T) {
 	if rig.reqs[0].Since != nil || rig.reqs[0].Harness != "agent" || rig.reqs[0].SessionID != "sess-1" {
 		t.Errorf("first request = %+v; want no since without a cursor file", rig.reqs[0])
 	}
-	if in, ok := notifications.ReadInbox(rig.stateDir, s); !ok || in.Account != notifyAcct || in.Project != "project-a" || len(in.Notifications) != 1 {
+	owner := notifications.Owner{Account: notifyAcct, Project: rig.project}
+	if in, ok := notifications.ReadInbox(rig.stateDir, s, owner); !ok || in.Owner != owner || len(in.Notifications) != 1 {
 		t.Errorf("inbox = %+v, %v", in, ok)
 	}
 	rig.pass(time.Minute)
 	if got := string(rig.reqs[1].Since); got != next {
 		t.Errorf("second request since = %s, want the first answer's next_since unchanged: %s", got, next)
 	}
+}
+
+func TestNotifierResumesAfterSwitchingProjects(t *testing.T) {
+	rig := newNotifyRig(t)
+	const repoB = "github.com/acme/other"
+	if _, err := routing.Update(rig.stateDir, "default", routing.Expect{Account: notifyAcct}, func(st *routing.State) error {
+		b := st.Projects[0]
+		b.ProjectID, b.Policy.ProjectID = "project-b", "project-b"
+		b.Policy.Repositories = []string{repoB}
+		_, err := st.Select(b)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s := notifications.Session{Harness: "agent", ID: "sess-1"}
+	visit := func(project, repo, wantSince string) string {
+		t.Helper()
+		rig.project = project
+		owner := notifications.Owner{Account: notifyAcct, Project: project}
+		claim.Write(rig.stateDir, s.ID, claim.Claim{Kind: claim.KindRepository, Repository: config.Repository{Origin: repo}, Profile: "default", Account: notifyAcct}, rig.now)
+		if d, ok := notifications.Take(rig.stateDir, s, owner, rig.now); ok {
+			t.Fatalf("before fetching %s showed %+v", project, d)
+		}
+		run := "run-" + project
+		next := `{"session_score_run_id":"` + run + `"}`
+		rig.answer = func(notifications.Request) (notifications.Response, error) {
+			return notifications.Response{
+				Notifications: []notifications.Notification{{ID: run, Type: notifications.TypeSessionScore, CreatedAt: rig.now, SessionScore: &notifications.Score{Score: 70}}},
+				NextSince:     notifications.Cursor(next),
+			}, nil
+		}
+		if n := rig.pass(time.Minute); n != 1 {
+			t.Fatalf("fetched %s %d times", project, n)
+		}
+		if got := string(rig.reqs[len(rig.reqs)-1].Since); got != wantSince {
+			t.Errorf("%s sent since %q, want %q", project, got, wantSince)
+		}
+		d, ok := notifications.Take(rig.stateDir, s, owner, rig.now)
+		if ok != (wantSince == "") || ok && (len(d.IDs) != 1 || d.IDs[0] != run) {
+			t.Errorf("after fetching %s showed %+v, %v", project, d, ok)
+		}
+		return next
+	}
+	sinceA := visit("project-a", notifyRepo, "")
+	visit("project-b", repoB, "")
+	if in, ok := notifications.ReadInbox(rig.stateDir, s, notifications.Owner{Account: notifyAcct, Project: "project-a"}); !ok || len(in.Notifications) != 1 {
+		t.Errorf("project B displaced A's inbox: %+v", in)
+	}
+	visit("project-a", notifyRepo, sinceA)
 }
 
 func TestNotifierPollsOnlyLiveRecentSessionsOfItsAccount(t *testing.T) {
@@ -340,10 +391,11 @@ func TestNotifierRejectsAResponseForAnotherSession(t *testing.T) {
 		}, nil
 	}
 	rig.pass(time.Second)
-	if in, _ := notifications.ReadInbox(rig.stateDir, s); len(in.Notifications) != 0 {
+	owner := notifications.Owner{Account: notifyAcct, Project: rig.project}
+	if in, _ := notifications.ReadInbox(rig.stateDir, s, owner); len(in.Notifications) != 0 {
 		t.Errorf("inbox = %+v; want another session's notification rejected", in.Notifications)
 	}
-	if c := notifications.ReadCursor(rig.stateDir, s, notifications.Owner{Account: notifyAcct, Project: "project-a"}); c != nil {
+	if c := notifications.ReadCursor(rig.stateDir, s, owner); c != nil {
 		t.Errorf("cursor = %s; want it left alone", c)
 	}
 }

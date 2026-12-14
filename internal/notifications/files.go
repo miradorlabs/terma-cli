@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,8 +41,13 @@ func (s Session) Valid() bool { return harnessName.MatchString(s.Harness) && ses
 
 func Dir(stateDir string) string { return filepath.Join(stateDir, DirName) }
 
-func (s Session) path(stateDir, kind string) string {
-	return filepath.Join(Dir(stateDir), s.Harness+separator+s.ID+"."+kind+".json")
+func (s Session) subPath(stateDir string) string {
+	return filepath.Join(Dir(stateDir), s.Harness+separator+s.ID+"."+kindSub+".json")
+}
+
+func (s Session) path(stateDir string, o Owner, kind string) string {
+	sum := sha256.Sum256([]byte(o.Account + "\x00" + o.Project))
+	return filepath.Join(Dir(stateDir), s.Harness+separator+s.ID+separator+fmt.Sprintf("%x", sum[:16])+"."+kind+".json")
 }
 
 type Sub struct {
@@ -101,7 +107,7 @@ func Subscriptions(stateDir string, now time.Time, within time.Duration) []Sub {
 		harness, id, ok := strings.Cut(base, separator)
 		s := Session{Harness: harness, ID: id}
 		var sub Sub
-		if !ok || !s.Valid() || !read(s.path(stateDir, kindSub), &sub) || sub.Session != s || sub.Account == "" {
+		if !ok || !s.Valid() || !read(s.subPath(stateDir), &sub) || sub.Session != s || sub.Account == "" {
 			continue
 		}
 		if age := now.Sub(sub.At); age < 0 || age >= within {
@@ -114,7 +120,7 @@ func Subscriptions(stateDir string, now time.Time, within time.Duration) []Sub {
 
 func ReadCursor(stateDir string, s Session, o Owner) Cursor {
 	var c sinceFile
-	if !s.Valid() || !o.valid() || !read(s.path(stateDir, kindSince), &c) || c.Owner != o || !isObject(c.Since) {
+	if !s.Valid() || !o.valid() || !read(s.path(stateDir, o, kindSince), &c) || c.Owner != o || !isObject(c.Since) {
 		return nil
 	}
 	return c.Since
@@ -124,7 +130,7 @@ func WriteCursor(stateDir string, s Session, o Owner, since Cursor) error {
 	if !isObject(since) {
 		return nil
 	}
-	return write(s.path(stateDir, kindSince), sinceFile{Owner: o, Since: since})
+	return write(s.path(stateDir, o, kindSince), sinceFile{Owner: o, Since: since})
 }
 
 func isObject(c Cursor) bool {
@@ -132,9 +138,9 @@ func isObject(c Cursor) bool {
 	return len(t) > 0 && t[0] == '{' && json.Valid(t)
 }
 
-func ReadInbox(stateDir string, s Session) (Inbox, bool) {
+func ReadInbox(stateDir string, s Session, o Owner) (Inbox, bool) {
 	var in Inbox
-	ok := s.Valid() && read(s.path(stateDir, kindInbox), &in)
+	ok := s.Valid() && o.valid() && read(s.path(stateDir, o, kindInbox), &in) && in.Owner == o
 	return in, ok
 }
 
@@ -142,7 +148,8 @@ func Deliver(stateDir string, s Session, o Owner, ns []Notification) error {
 	if !o.valid() {
 		return errors.New("notifications are delivered for one account and project")
 	}
-	data, err := os.ReadFile(s.path(stateDir, kindInbox))
+	path := s.path(stateDir, o, kindInbox)
+	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("read the notifications inbox: %w", err)
 	}
@@ -152,13 +159,13 @@ func Deliver(stateDir string, s Session, o Owner, ns []Notification) error {
 		ok, in = false, Inbox{Owner: o}
 	}
 	var shown shownFile
-	read(s.path(stateDir, kindShown), &shown)
+	read(s.path(stateDir, o, kindShown), &shown)
 	merged := Merge(in.Notifications, ns, func(id string) bool { return !slices.Contains(shown.IDs, id) })
 	if ok && len(merged) == len(in.Notifications) && sameIDs(merged, in.Notifications) {
 		return nil
 	}
 	in.Notifications = merged
-	return write(s.path(stateDir, kindInbox), in)
+	return write(path, in)
 }
 
 func sameIDs(a, b []Notification) bool {

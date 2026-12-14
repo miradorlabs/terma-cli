@@ -1,10 +1,24 @@
 package notifications
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func TestPersonStepsLeaveAllFourAsksForAgents(t *testing.T) {
+	var person Insight
+	if err := json.Unmarshal([]byte(`{"title":"Plan","recommendation":"Outline first","remediation":"Name the goal.\nList the files.","remediation_for":"person","action_type":"add_rule"}`), &person); err != nil {
+		t.Fatal(err)
+	}
+	agent := Insight{Title: "Tests", Remediation: "Add a test rule", RemediationFor: ForAgent, ActionType: "add_rule"}
+	d := render(cards("run", 0, person, agent, agent, agent, agent))
+	if !strings.Contains(d.Context, "[HABIT] Plan: Outline first | Name the goal. List the files.") ||
+		strings.Count(d.Context, "[ASK add_rule] Tests") != 4 || strings.Count(d.Context, "Proposed change:") != 4 {
+		t.Errorf("context = %s", d.Context)
+	}
+}
 
 func TestRenderNeverCutsAnAsk(t *testing.T) {
 	wide := strings.Repeat("界", maxLine)

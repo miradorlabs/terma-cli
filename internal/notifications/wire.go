@@ -11,6 +11,7 @@ const (
 	TypeSessionInsights = "session_insights"
 	TypePromptInsights  = "prompt_insights"
 	ForAgent            = "agent"
+	ForPerson           = "person"
 	ActionAddSkill      = "add_skill"
 	ActionUnspecified   = "unspecified"
 )

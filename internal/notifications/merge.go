@@ -71,17 +71,16 @@ func take(stateDir string, s Session, o Owner, now time.Time, m Mute) (Delivery,
 	if !o.valid() || !s.Valid() || !Enabled(stateDir) {
 		return Delivery{}, false
 	}
-	if write(s.path(stateDir, kindSub), Sub{Session: s, Account: o.Account, At: now.UTC()}) != nil {
+	if write(s.subPath(stateDir), Sub{Session: s, Account: o.Account, At: now.UTC()}) != nil {
 		return Delivery{}, false
 	}
-	shownPath := s.path(stateDir, kindShown)
+	shownPath := s.path(stateDir, o, kindShown)
 	unlock, err := flock.TryLock(shownPath + ".lock")
 	if err != nil {
 		return Delivery{}, false
 	}
 	defer unlock()
-	in, haveInbox := ReadInbox(stateDir, s)
-	mine := haveInbox && in.Owner == o
+	in, mine := ReadInbox(stateDir, s, o)
 	var shown shownFile
 	if !read(shownPath, &shown) {
 		var seen []string

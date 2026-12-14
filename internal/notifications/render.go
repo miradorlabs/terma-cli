@@ -171,7 +171,10 @@ func insightLine(c Insight, tag string) (string, bool) {
 	switch {
 	case text == "":
 		return "", false
-	case fix == "":
+	case fix == "" || c.RemediationFor == ForPerson:
+		if fix != "" {
+			text += " | " + fix
+		}
 		return capLine("[HABIT]" + tag + " " + text), false
 	}
 	kind := c.ActionType
