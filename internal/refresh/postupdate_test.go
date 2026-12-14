@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 
@@ -18,7 +19,7 @@ func TestOneRefreshRunsWhileAnotherHoldsTheLock(t *testing.T) {
 		dir := t.TempDir()
 		release := make(chan struct{})
 		runs := 0
-		r := Refresher{StateDir: dir, Version: "v8.0.0", Agents: agents.New(),
+		r := Refresher{StateDir: dir, Version: "v8.0.0", Agents: agents.New(agentstest.Refreshing{Agent: agentstest.Agent{ID: "a"}, Path: "/x"}),
 			Migrate: func(context.Context) ([]string, error) { runs++; <-release; return nil, nil }}
 		first := make(chan Upgrade, 1)
 		go func() {
@@ -44,6 +45,29 @@ func TestOneRefreshRunsWhileAnotherHoldsTheLock(t *testing.T) {
 		}
 		if selfupdate.NeedsRefresh(dir, "v8.0.0") {
 			t.Fatal("the refresh holding the lock did not record the release")
+		}
+	})
+}
+
+func TestRunRechecksSetupAfterWaitingForTheLock(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var ready atomic.Bool
+		ready.Store(true)
+		r := Refresher{StateDir: t.TempDir(), Version: "v9.6.0", Agents: agents.New(), Ready: ready.Load}
+		unlock, err := selfupdate.LockRefresh(t.Context(), r.StateDir, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() {
+			_, err := r.Run(t.Context())
+			done <- err
+		}()
+		synctest.Wait()
+		ready.Store(false)
+		unlock()
+		if err := <-done; !errors.Is(err, ErrTornDown) {
+			t.Fatalf("Run after teardown = %v, want ErrTornDown", err)
 		}
 	})
 }

@@ -305,6 +305,25 @@ func TestACommandsUpdateRunsTheNewBinarysPostUpdate(t *testing.T) {
 	}
 }
 
+func TestMaintainSkipsPostUpdateWithoutAnInstall(t *testing.T) {
+	b := newBrewed(t)
+	b.brew(t, "exit 0")
+	u := &upgrades{b: b, t: t, answers: []any{errors.New("upgrade failed")}}
+	c := relayAt(t, "1.0.0", b.link, "offline", u)
+	c.PostUpdate = func(_ context.Context, path string) { t.Errorf("ran %s post-update without an install", path) }
+	configDir, stateDir := t.TempDir(), lookedBefore(t, c.Version)
+	var out strings.Builder
+	c.Maintain(t.Context(), configDir, stateDir, b.link, &out)
+	if out.Len() != 0 || len(u.asked) != 0 {
+		t.Fatalf("unexpected update on the current release: %s", &out)
+	}
+	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: c.Version, Latest: "1.0.1", Published: time.Now()})
+	c.Maintain(t.Context(), configDir, stateDir, b.link, &out)
+	if !strings.Contains(out.String(), "upgrade failed") {
+		t.Fatalf("missing upgrade error: %s", &out)
+	}
+}
+
 func TestARelayStoppingDuringItsLookStartsNoInstall(t *testing.T) {
 	b := newBrewed(t)
 	b.brew(t, "exit 0")
