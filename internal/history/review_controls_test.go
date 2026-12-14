@@ -256,6 +256,15 @@ func TestReviewLaterInventoriesDoNotResetPasses(t *testing.T) {
 	o.Supervised = true
 	src.files = src.files[:1]
 	freezeThenCancel(t, o)
+	store, err := OpenStoreForUpload(o.StateDir, o.Account, o.Profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var original uuid.UUID
+	err = store.db.QueryRowContext(t.Context(), "SELECT run FROM review_runs WHERE closed=0").Scan(&original)
+	if closeErr := store.Close(); err != nil || closeErr != nil {
+		t.Fatal(err, closeErr)
+	}
 	src.files[0].CompanionReadError = "unreadable"
 	for i := range 3 {
 		src.files = src.files[:i+2]
@@ -267,7 +276,26 @@ func TestReviewLaterInventoriesDoNotResetPasses(t *testing.T) {
 	if len(c.ends) != 4 {
 		t.Fatal(c.ends)
 	}
-	requireClose(t, o, c, 1, 0, 1)
+	seen := map[uuid.UUID]bool{}
+	for _, b := range c.ends {
+		if len(b) != endLength {
+			t.Fatal("invalid end", b)
+		}
+		id, err := uuid.FromBytes(b[1:17])
+		if err != nil || seen[id] {
+			t.Fatal("invalid or duplicate run", id, err)
+		}
+		seen[id] = true
+		one := &reviewCapture{ends: [][]byte{b}}
+		if id == original {
+			requireClose(t, o, one, 1, 0, 1, 0, 0, 0)
+		} else {
+			requireClose(t, o, one, 1, 1, 0, 0, 0, 0)
+		}
+	}
+	if !seen[original] {
+		t.Fatal("missing original end")
+	}
 }
 
 func TestReviewProjectThrottle(t *testing.T) {
