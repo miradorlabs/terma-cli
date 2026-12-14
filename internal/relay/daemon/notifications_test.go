@@ -225,12 +225,35 @@ func TestNotifierHonoursRetryAfter(t *testing.T) {
 	}
 }
 
-func TestNotifierStopsASignedOutProfileUntilRoutingChanges(t *testing.T) {
+func TestNotifierRetriesAfterSignInWithUnchangedRouting(t *testing.T) {
+	rig := newNotifyRig(t)
+	rig.session("sess-1", notifyAcct)
+	rig.answer = refuse(notifications.SignedOut, 0)
+	if n := rig.pass(time.Second); n != 1 {
+		t.Fatalf("initial fetches = %d, want 1", n)
+	}
+	for attempt := range 2 {
+		if n := rig.pass(30*time.Minute - time.Second); n != 0 {
+			t.Fatalf("retried early after refusal %d: %d fetches", attempt+1, n)
+		}
+		if attempt == 1 {
+			rig.answer = nil
+		}
+		if n := rig.pass(time.Second); n != 1 {
+			t.Fatalf("fetches at retry deadline after refusal %d = %d, want 1", attempt+1, n)
+		}
+	}
+	if n := rig.pass(time.Minute); n != 1 {
+		t.Errorf("fetches after successful retry = %d, want 1", n)
+	}
+}
+
+func TestNotifierResumesASignedOutProjectEarlyWhenRoutingChanges(t *testing.T) {
 	rig := newNotifyRig(t)
 	rig.session("sess-1", notifyAcct)
 	rig.answer = refuse(notifications.SignedOut, 0)
 	rig.pass(time.Second)
-	rig.now = rig.now.Add(24 * time.Hour)
+	rig.now = rig.now.Add(5 * time.Minute)
 	rig.session("sess-1", notifyAcct)
 	if n := rig.pass(0); n != 0 {
 		t.Errorf("polled a signed-out profile: %d", n)

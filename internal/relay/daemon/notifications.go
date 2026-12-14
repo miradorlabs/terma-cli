@@ -23,6 +23,7 @@ const (
 	notificationsFetches     = 4
 	notificationsTimeout     = 10 * time.Second
 	notificationsUnsupported = 6 * time.Hour
+	notificationsSignInRetry = 30 * time.Minute
 )
 
 type Notifier struct {
@@ -33,7 +34,12 @@ type Notifier struct {
 
 	mu        sync.Mutex
 	hostUntil map[string]time.Time
-	signedOut map[string]string
+	signedOut map[string]signedOutPause
+}
+
+type signedOutPause struct {
+	stamp string
+	until time.Time
 }
 
 type notifyJob struct {
@@ -139,8 +145,8 @@ func (n *Notifier) plan(sub notifications.Sub, active *config.Config, now time.T
 		return notifyJob{}, false
 	}
 	key := signedOutKey(cp.cfg.ProfileName, t)
-	if stamp, stopped := n.signedOut[key]; stopped {
-		if stamp == routingStamp(cp.st, t) {
+	if pause, stopped := n.signedOut[key]; stopped {
+		if now.Before(pause.until) && pause.stamp == routingStamp(cp.st, t) {
 			return notifyJob{}, false
 		}
 		delete(n.signedOut, key)
@@ -182,7 +188,7 @@ func (n *Notifier) refused(err error, j notifyJob) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.hostUntil == nil {
-		n.hostUntil, n.signedOut = map[string]time.Time{}, map[string]string{}
+		n.hostUntil, n.signedOut = map[string]time.Time{}, map[string]signedOutPause{}
 	}
 	now := n.now()
 	until := func(d time.Duration) {
@@ -199,6 +205,9 @@ func (n *Notifier) refused(err error, j notifyJob) {
 	case notifications.Unsupported:
 		until(notificationsUnsupported)
 	case notifications.SignedOut:
-		n.signedOut[signedOutKey(j.cp.cfg.ProfileName, j.project)] = routingStamp(j.cp.st, j.project)
+		n.signedOut[signedOutKey(j.cp.cfg.ProfileName, j.project)] = signedOutPause{
+			stamp: routingStamp(j.cp.st, j.project),
+			until: now.Add(notificationsSignInRetry),
+		}
 	}
 }
