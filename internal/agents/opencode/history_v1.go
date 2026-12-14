@@ -183,6 +183,8 @@ func loadV1Parts(ctx context.Context, tx *sql.Tx, id string, decoded []v1Decoded
 		if json.Unmarshal(data, &p.part) != nil {
 			noteInvalid(ctx)
 			p.part = v1Part{}
+		} else if p.part.Type == "" || p.part.Type == "tool" && p.part.State.v == nil {
+			noteInvalid(ctx)
 		}
 		if scanOnly && role == "assistant" {
 			p.part.Text = ""

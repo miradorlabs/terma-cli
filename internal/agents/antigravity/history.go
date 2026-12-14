@@ -201,3 +201,7 @@ func antigravityHistoryAppData(transcript, sessionID string) (string, bool) {
 }
 
 func (Agent) HistoryRoots() ([]string, error) { return antigravityAppDataDirs() }
+
+func (Agent) HistorySubtree(name string) bool {
+	return name == "brain" || name == "conversations" || name == antigravitySummariesName || strings.HasPrefix(name, antigravitySummariesDBName)
+}

@@ -61,12 +61,16 @@ type claudeTranscriptLine struct {
 }
 
 type claudeMessageField struct {
-	v *claudeMessageEnvelope
+	null bool
+	v    *claudeMessageEnvelope
 }
 
-func (m claudeMessageField) validContent() bool {
-	if m.v == nil || len(m.v.Content) == 0 {
+func (m claudeMessageField) validContent(assistant bool) bool {
+	if m.v == nil || m.null {
 		return false
+	}
+	if len(m.v.Content) == 0 {
+		return assistant && (m.v.Usage != nil || m.v.StopReason != "" || m.v.Model == "<synthetic>")
 	}
 	var blocks []claudeContentBlock
 	return m.v.Content[0] == '"' || m.v.Content[0] == '[' && json.Unmarshal(m.v.Content, &blocks) == nil
@@ -74,7 +78,8 @@ func (m claudeMessageField) validContent() bool {
 
 func (m *claudeMessageField) UnmarshalJSON(b []byte) error {
 	m.v = nil
-	if bytes.Equal(b, []byte("null")) {
+	m.null = bytes.Equal(b, []byte("null"))
+	if m.null {
 		m.v = &claudeMessageEnvelope{}
 		return nil
 	}

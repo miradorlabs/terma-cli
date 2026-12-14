@@ -49,7 +49,7 @@ func (p *inventory) send(ctx context.Context, w *routeWork) error {
 	ri := p.routes[eid]
 	after := reviewGroup{category: -1, offset: ri.offset}
 
-	for {
+	for ri.total > 0 {
 		groups, err := p.nextGroups(ctx, eid, after)
 		if err != nil {
 			return err
@@ -238,9 +238,6 @@ func (p *inventory) sameFamily(ctx context.Context, g reviewGroup, plans []*rout
 		return true
 	}
 	src := p.sources[g.source]
-	if p.watches[g.source].unchanged() {
-		return true
-	}
 	if local, ok := src.(interface{ SelfContainedHistory() bool }); ok && local.SelfContainedHistory() {
 		return true
 	}
@@ -255,33 +252,25 @@ func (p *inventory) sameFamily(ctx context.Context, g reviewGroup, plans []*rout
 	}); ok && len(plans) == 1 && single.RecheckSingleHistory(ctx, root, opts) {
 		return true
 	}
-	files, err := src.DiscoverHistory(ctx, opts)
-	if err != nil {
+	expected := p.files[g.source]
+	current := p.watches[g.source].snapshot(ctx, src, opts, expected)
+	if current == nil {
 		return false
 	}
-	expected := p.files[g.source]
-	count := 0
-	for _, file := range files {
-		if ctx.Err() != nil {
-			return false
-		}
-		if file.OneWayParent && file.SessionID != g.root {
-			continue
-		}
-		if file.SessionID != g.root && file.ParentSessionID == "" {
-			continue
-		}
-		cur, ok := expected.familyRoot(file)
-		if !ok || cur != g.root {
-			continue
-		}
-		old, seen := expected.bySession[file.SessionID]
-		if !seen || file.Active || file.CompanionReadError != "" || !sameDiscovery(old, file) {
-			return false
-		}
-		count++
+	if current == expected {
+		return true
 	}
-	return count == len(plans)
+	latest, ok := current.bySession[g.root]
+	if !ok || len(current.companions(latest))+1 != len(plans) {
+		return false
+	}
+	for _, sp := range plans {
+		file, seen := current.bySession[sp.file.SessionID]
+		if !seen || file.Active || file.CompanionReadError != "" || !sameDiscovery(sp.file, file) {
+			return false
+		}
+	}
+	return true
 }
 
 func sameDiscovery(a, b agents.HistoryFile) bool {

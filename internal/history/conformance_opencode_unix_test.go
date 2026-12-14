@@ -201,29 +201,49 @@ func TestReviewOpenCodeTypedPart(t *testing.T) {
 		if src.Name() != "opencode" {
 			continue
 		}
-		e := newConfEnv(t, src, conformanceDrivers()[src.Name()])
-		r := openCodeConfRig(e)
-		id := openCodeConfID("loss", "_part")
-		openCodeConfV2Session(r, id, e.repoA, "title", r.at, nil, nil)
-		openCodeConfV2Msg(r, id, "msg1", "user", 1, r.at+100, ocObj{"text": "hello"})
-		openCodeConfV2Reply(r, id, "msg2", 2, r.at+110, 7, "reply", ocObj{"type": "text", "text": 42})
-		if err := r.db.Close(); err != nil {
-			t.Fatal(err)
+		for _, kind := range []string{"v1-tool", "v2-tool", "v2-text", "v2-prompt"} {
+			t.Run(kind, func(t *testing.T) {
+				e := newConfEnv(t, src, conformanceDrivers()[src.Name()])
+				r := openCodeConfRig(e)
+				id := openCodeConfID("loss", "_part")
+				part := openCodeConfTool("call", "bash", ocObj{}, "ok", nil)
+				part["state"].(ocObj)["title"] = 42
+				if kind == "v1-tool" {
+					r.v1(id, "", e.repoA, "title")
+					openCodeConfV1User(r, id, "msg1", r.at+100, "hello")
+					openCodeConfV1Reply(r, id, "msg2", "msg1", e.repoA, r.at+110, 7, "reply", part)
+				} else {
+					openCodeConfV2Session(r, id, e.repoA, "title", r.at, nil, nil)
+					openCodeConfV2Msg(r, id, "msg1", "user", 1, r.at+100, ocObj{"text": "hello"})
+					if kind == "v2-prompt" {
+						openCodeConfV2Reply(r, id, "msg2", 2, r.at+110, 7, "reply")
+						openCodeConfV2Msg(r, id, "msg3", "user", 3, r.at+200, ocObj{"content": []ocObj{{"type": "text", "text": 42}}})
+					} else {
+						if kind == "v2-text" {
+							part = ocObj{"type": "text", "text": 42}
+						}
+						openCodeConfV2Reply(r, id, "msg2", 2, r.at+110, 7, "reply", part)
+					}
+				}
+				if err := r.db.Close(); err != nil {
+					t.Fatal(err)
+				}
+				c := new(reviewCapture)
+				srv := httptest.NewServer(c)
+				defer srv.Close()
+				st := singleProjectRoutingState(e.now, "acc1", "org-a", "project-a", "github.com/org-a/app", true, true)
+				st.Profile = "default"
+				o := uploadOpts(e.stateDir, st, srv, e.now, src)
+				o.Filter = confFilter()
+				o.ConsentFor = selectedAgents(src.Name())
+				o.ReviewUploads = true
+				o.UserIDFor = func(routing.Project, string) string { return "person" }
+				if sum, err := Upload(t.Context(), o); err != nil || sum.SentSessions != 1 {
+					t.Fatal(sum, err)
+				}
+				requireLossOutcome(t, c, true)
+			})
 		}
-		c := new(reviewCapture)
-		srv := httptest.NewServer(c)
-		defer srv.Close()
-		st := singleProjectRoutingState(e.now, "acc1", "org-a", "project-a", "github.com/org-a/app", true, true)
-		st.Profile = "default"
-		o := uploadOpts(e.stateDir, st, srv, e.now, src)
-		o.Filter = confFilter()
-		o.ConsentFor = selectedAgents(src.Name())
-		o.ReviewUploads = true
-		o.UserIDFor = func(routing.Project, string) string { return "person" }
-		if sum, err := Upload(t.Context(), o); err != nil || sum.SentSessions != 1 {
-			t.Fatal(sum, err)
-		}
-		requireLossOutcome(t, c, true)
 		return
 	}
 	t.Fatal("source not registered")

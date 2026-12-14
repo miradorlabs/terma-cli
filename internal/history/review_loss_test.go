@@ -138,7 +138,14 @@ func TestReviewOversize(t *testing.T) {
 func TestReviewRecordLoss(t *testing.T) {
 	reg, sources := historySources(t)
 	for _, src := range sources {
-		for _, kind := range []string{"typed", "truncated"} {
+		kinds := []string{"typed", "truncated"}
+		if src.Name() == "pi" {
+			kinds = append(kinds, "nested")
+		}
+		if src.Name() == "claude" {
+			kinds = append(kinds, "usage")
+		}
+		for _, kind := range kinds {
 			t.Run(src.Name()+"/"+kind, func(t *testing.T) {
 				if !reg.IsSupported(src.Name()) {
 					t.Skip("unsupported on this platform")
@@ -188,6 +195,12 @@ func TestReviewRecordLoss(t *testing.T) {
 				default:
 					t.Fatal("missing required typed-loss case")
 				}
+				switch kind {
+				case "nested":
+					tail = `{"type":"message","id":"bad","message":{"role":"user","content":[{"type":"text","text":42}]}}`
+				case "usage":
+					tail = `{"type":"assistant","message":{"role":"assistant","model":"<synthetic>","usage":{"output_tokens":0}}}`
+				}
 				if tail != "" {
 					b, err := os.ReadFile(path)
 					if err != nil {
@@ -213,7 +226,7 @@ func TestReviewRecordLoss(t *testing.T) {
 				if err != nil || sum.SentSessions != 1 {
 					t.Fatal(err, sum)
 				}
-				requireLossOutcome(t, c, true)
+				requireLossOutcome(t, c, kind != "usage")
 			})
 		}
 	}

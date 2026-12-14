@@ -342,3 +342,36 @@ func TestReviewProjectThrottle(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewShortRetryStaysInPass(t *testing.T) {
+	for _, fault := range []string{"429", "reset"} {
+		t.Run(fault, func(t *testing.T) {
+			c := new(reviewCapture)
+			o, _ := twoReviewProjects(t, c)
+			o.Transport.InfiniteThrottle = true
+			o.Transport.InfiniteOffline = true
+			c.respond = func(w http.ResponseWriter, n int) {
+				if n != 1 {
+					return
+				}
+				if fault == "reset" {
+					conn, _, err := http.NewResponseController(w).Hijack()
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					_ = conn.Close()
+					return
+				}
+				w.Header().Set("Retry-After", "2")
+				w.WriteHeader(429)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+			defer cancel()
+			sum, err := Upload(ctx, o)
+			if err != nil || len(sum.ProjectIssues) != 0 || sum.SentSessions != 2 || len(c.ends) != 2 || len(c.markers) != 3 || c.markers[0] != c.markers[1] {
+				t.Fatal(sum, err, c.markers)
+			}
+		})
+	}
+}

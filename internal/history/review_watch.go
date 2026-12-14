@@ -17,13 +17,14 @@ type historyRoots interface {
 }
 
 type treeWatch interface {
-	add(string) error
+	add(string, fs.DirEntry) error
 	clean() bool
 	close()
 }
 
 type sourceWatch struct {
 	mu      sync.Mutex
+	current *familyIndex
 	paths   []string
 	initial []os.FileInfo
 	roots   historyRoots
@@ -65,6 +66,7 @@ func watchRoots(ctx context.Context, roots historyRoots) *sourceWatch {
 		return nil
 	}
 	w := &sourceWatch{paths: paths, roots: roots, watch: monitor}
+	filter, scoped := roots.(interface{ HistorySubtree(string) bool })
 	remaining := 32768
 	for _, path := range paths {
 		info, err := os.Lstat(path)
@@ -83,11 +85,19 @@ func watchRoots(ctx context.Context, roots historyRoots) *sourceWatch {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			remaining--
+			if scoped && filepath.Dir(name) == path && !filter.HistorySubtree(d.Name()) {
+				if d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if d.IsDir() {
+				remaining--
+			}
 			if remaining < 0 || d.Type()&os.ModeSymlink != 0 {
 				return fs.ErrInvalid
 			}
-			return monitor.add(name)
+			return monitor.add(name, d)
 		})
 		if err != nil {
 			monitor.close()
@@ -98,11 +108,6 @@ func watchRoots(ctx context.Context, roots historyRoots) *sourceWatch {
 }
 
 func (w *sourceWatch) unchanged() bool {
-	if w == nil {
-		return false
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
 	if w.watch == nil {
 		return false
 	}
@@ -119,10 +124,38 @@ func (w *sourceWatch) unchanged() bool {
 			return false
 		}
 	}
-	if !w.watch.clean() {
-		w.watch.close()
-		w.watch = nil
-		return false
+	return w.watch.clean()
+}
+
+func (w *sourceWatch) snapshot(ctx context.Context, src agents.HistorySource, opts agents.HistoryDiscoverOptions, initial *familyIndex) *familyIndex {
+	if w != nil {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if w.unchanged() {
+			if w.current != nil {
+				return w.current
+			}
+			return initial
+		}
+		if w.watch != nil {
+			w.watch.close()
+			w.watch = nil
+			if next := watchRoots(ctx, w.roots); next != nil {
+				w.paths, w.initial, w.watch = next.paths, next.initial, next.watch
+			}
+		}
 	}
-	return true
+	files, err := src.DiscoverHistory(ctx, opts)
+	if err != nil {
+		if w != nil && w.watch != nil {
+			w.watch.close()
+			w.watch = nil
+		}
+		return nil
+	}
+	current := newFamilyIndex(files)
+	if w != nil && w.watch != nil {
+		w.current = current
+	}
+	return current
 }

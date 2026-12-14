@@ -296,6 +296,9 @@ func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string
 				out.events = append(out.events, ocEvent{kind: evSystem, cwd: cwd, systemBytes: n})
 			}
 		case "user":
+			if ctx.Value(lossObserver{}) != nil && d.Text == "" && len(d.Content) > 0 && json.Unmarshal(d.Content, new([]contentItem)) != nil {
+				noteInvalid(ctx)
+			}
 			turn = ""
 			if cwd != "" {
 				turn = m.id
@@ -315,6 +318,9 @@ func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string
 				out.events = append(out.events, ocEvent{kind: evCall, cwd: cwd, call: c})
 			}
 			for _, it := range content {
+				if it.Type == "tool" && it.State.v == nil {
+					noteInvalid(ctx)
+				}
 				if t := r.tool(m, it, turn, cwd, scanOnly); t != nil {
 					out.events = append(out.events, ocEvent{kind: evTool, cwd: cwd, tool: t})
 				}

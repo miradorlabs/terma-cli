@@ -141,9 +141,19 @@ func decodeEntry(line []byte, onLoss func()) (piEntry, bool) {
 			onLoss()
 		} else if e.Message.Role == "user" || e.Message.Role == "assistant" {
 			raw := e.Message.Content
-			var blocks []piPart
+			var blocks []struct {
+				piPart
+				Text *string `json:"text"`
+			}
 			if len(raw) == 0 || raw[0] != '"' && (raw[0] != '[' || json.Unmarshal(raw, &blocks) != nil) {
 				onLoss()
+			} else {
+				for _, block := range blocks {
+					if block.Type == "text" && block.Text == nil {
+						onLoss()
+						break
+					}
+				}
 			}
 		}
 	}

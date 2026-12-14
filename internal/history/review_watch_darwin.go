@@ -1,6 +1,10 @@
 package history
 
-import "golang.org/x/sys/unix"
+import (
+	"io/fs"
+
+	"golang.org/x/sys/unix"
+)
 
 type vnodeWatch struct {
 	queue int
@@ -20,7 +24,13 @@ func newTreeWatch() treeWatch {
 	unix.CloseOnExec(fd)
 	return &vnodeWatch{queue: fd, limit: int(min(lim.Cur/8, 8192))}
 }
-func (w *vnodeWatch) add(path string) error {
+func (w *vnodeWatch) add(path string, d fs.DirEntry) error {
+	if d.IsDir() {
+		var st unix.Statfs_t
+		if unix.Statfs(path, &st) != nil || st.Flags&unix.MNT_LOCAL == 0 {
+			return fs.ErrInvalid
+		}
+	}
 	if len(w.files) >= w.limit {
 		return unix.EMFILE
 	}

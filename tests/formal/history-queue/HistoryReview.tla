@@ -83,7 +83,7 @@ Fence ==
 Deliver ==
     /\ ~active /\ notice # "ack" /\ (permitted \/ Break = "ignoreFence")
     /\ enrolled \/ Break = "regrant"
-    /\ postedWithoutConsent' = ~permitted \/ ~enrolled
+    /\ postedWithoutConsent' = (~permitted \/ ~enrolled)
     /\ notice' \in IF Break = "mutateEnd" THEN {"different","ack"} ELSE {notice,"ack"}
     /\ UNCHANGED <<data, cutoff, frozen, permitted, peer, missing, enrolled>>
 

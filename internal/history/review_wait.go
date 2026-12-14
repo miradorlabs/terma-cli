@@ -6,6 +6,10 @@ import (
 	"time"
 )
 
+func (t *throttleTracker) deferWait(wait time.Duration) bool {
+	return t.infinite && (wait >= keepaliveInterval || t.attempt > shortRetryAttempts)
+}
+
 type projectWaitKey struct{}
 type projectWaits struct {
 	mu     sync.Mutex

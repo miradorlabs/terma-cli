@@ -33,7 +33,7 @@ func TestReviewTreeDiscovery(t *testing.T) {
 		if src.Name() != "codex" {
 			continue
 		}
-		for _, n := range []int{1, 8, 64} {
+		for _, n := range []int{1, 8, 32, 64} {
 			t.Run(fmt.Sprint(n), func(t *testing.T) {
 				d := conformanceDrivers()[src.Name()]
 				e := newConfEnv(t, src, d)
@@ -52,9 +52,13 @@ func TestReviewTreeDiscovery(t *testing.T) {
 				o.ConsentFor = selectedAgents(src.Name())
 				o.Filter = confFilter()
 				o.UserIDFor = func(routing.Project, string) string { return "person" }
-				if n == 1 {
+				if n == 1 || n == 32 {
 					o.Progress = func(ev ProgressEvent) {
 						if ev.Kind == ProgressPlan {
+							if n == 32 {
+								d.session(e, "unrelated", e.repoA)
+								return
+							}
 							child := confUUID("codex", "late", 2)
 							source := map[string]any{"subagent": map[string]any{"thread_spawn": map[string]any{"parent_thread_id": parent, "depth": 1}}}
 							newCodexConfRollout(e).meta(child, e.repoA, source).turn("child", e.repoA).user("new").reply("late").usage(9).done("child").write(e, child)
@@ -70,7 +74,11 @@ func TestReviewTreeDiscovery(t *testing.T) {
 					requireClose(t, o, c, 1, 0, 0, 0, 1)
 				} else {
 					requireClose(t, o, c, uint32(n), uint32(n))
-					if runtime.GOOS == "linux" && wrapped.discoveries.Load() != 1 {
+					want := int64(1)
+					if n == 32 {
+						want = 2
+					}
+					if runtime.GOOS == "linux" && wrapped.discoveries.Load() != want {
 						t.Fatal("repeated whole-tree discovery")
 					}
 				}
