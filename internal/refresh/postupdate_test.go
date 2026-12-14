@@ -124,8 +124,11 @@ func TestARelayStartRefreshesOnlyTheAgentsAndLeavesTheReleaseOpen(t *testing.T) 
 	t.Parallel()
 	dir := t.TempDir()
 	r := Refresher{StateDir: dir, Version: "v9.5.0", Agents: agents.New(agentstest.Refreshing{Agent: agentstest.Agent{ID: "a"}, Path: "/x"}),
-		RelayService: func(context.Context) (string, bool, error) { t.Error("a relay start refreshed the relay's service"); return "", false, nil },
-		Migrate:      func(context.Context) ([]string, error) { t.Error("a relay start migrated state"); return nil, nil }}
+		RelayService: func(context.Context) (string, bool, error) {
+			t.Error("a relay start refreshed the relay's service")
+			return "", false, nil
+		},
+		Migrate: func(context.Context) ([]string, error) { t.Error("a relay start migrated state"); return nil, nil }}
 	if res, err := r.Hooks(t.Context()); err != nil || len(res.Changed) != 1 {
 		t.Fatalf("Hooks = %+v, %v", res, err)
 	}
