@@ -16,6 +16,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
+type reviewConsent struct {
+	Generation int64
+	Required   []string
+}
+
 type projectInventory struct {
 	authority, sources string
 	total, offset      int
@@ -24,7 +29,7 @@ type projectInventory struct {
 }
 
 func (o Options) authority(st routing.State, t routing.Project) string {
-	if o.ServerKey || o.EndpointFor == nil || o.UserIDFor == nil || st.Account != o.Account || st.Profile != o.Profile || t.AuthURL != o.AuthURL || t.OrganizationID == "" || t.ProjectID == "" {
+	if st.StateID != o.State.StateID || st.ConsentGeneration != o.State.ConsentGeneration || o.ServerKey || o.EndpointFor == nil || o.UserIDFor == nil || st.Account != o.Account || st.Profile != o.Profile || t.AuthURL != o.AuthURL || t.OrganizationID == "" || t.ProjectID == "" {
 		return ""
 	}
 	endpoint := o.EndpointFor(t.ProjectID)
@@ -33,7 +38,7 @@ func (o Options) authority(st routing.State, t routing.Project) string {
 		return ""
 	}
 	t.Policy.FetchedAt = time.Time{}
-	return reviewHash(st.StateID, st.ConsentGeneration, st.Account, st.Profile, t.EnrollmentID, t.OrganizationID, t.ProjectID, t.AuthURL, t.Personal, t.Policy, user, endpoint)
+	return reviewHash(st.StateID, st.Account, st.Profile, t.EnrollmentID, t.OrganizationID, t.ProjectID, t.AuthURL, t.Personal, t.Policy, user, endpoint)
 }
 
 func (p *inventory) binding(t routing.Project) *projectInventory {
@@ -48,7 +53,7 @@ func (p *inventory) binding(t routing.Project) *projectInventory {
 		return ri
 	}
 	slices.Sort(names)
-	b, _ := json.Marshal(names)
+	b, _ := json.Marshal(reviewConsent{Generation: p.opts.State.ConsentGeneration, Required: names})
 	ri.sources = string(b)
 	ri.authority = p.opts.authority(p.opts.State, t)
 	return ri
@@ -123,6 +128,8 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 			result = err
 		}
 	}()
+	stopWatching := p.watchSources(ctx)
+	defer stopWatching()
 	sources, err := discoverSources(ctx, p.opts, opts.Now(), window, sum)
 	if err != nil {
 		return err
@@ -138,26 +145,39 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 	complete = true
 	report(ProgressEvent{Kind: ProgressDiscover, Total: sum.DiscoveredFiles, Skips: maps.Clone(sum.SkippedSessions)})
 	emitDiscoveryBlocked(planner.held, report)
-	if len(p.works) == 0 && sum.DiscoveredFiles == 0 && sum.UnreadableRoots == 0 && len(opts.State.Projects) == 1 {
-		t := opts.State.Projects[0]
-		if p.routes[t.EnrollmentID].authority != "" {
+	if len(p.works) == 0 && sum.DiscoveredFiles == 0 && sum.UnreadableRoots == 0 {
+		var selected []routing.Project
+		for _, project := range opts.State.Projects {
+			if p.routes[project.EnrollmentID].authority == "" {
+				continue
+			}
+			state, cur, _, _, ok, err := recheckRouteProject(opts, project.EnrollmentID, opts.Now())
+			if err != nil {
+				return err
+			}
+			if ok && opts.authority(state, cur) == p.routes[project.EnrollmentID].authority {
+				selected = append(selected, cur)
+			}
+		}
+		if len(selected) == 1 {
+			t := selected[0]
 			p.works[t.EnrollmentID] = &routeWork{b: &routeBucket{project: t, label: planner.labelFor(t), sessions: map[string]*routeSessionPlan{}}, st: p.states[t.EnrollmentID], skipped: map[string]int{}}
 		}
 	}
 	ids := slices.Sorted(maps.Keys(p.works))
-	for _, eid := range ids {
-		w := p.works[eid]
-		if _, blocked := p.blocked[w.b.project.OrganizationID]; blocked {
-			continue
-		}
-		if err := p.holdings(ctx, w); err != nil {
-			return err
-		}
+	var waits projectWaits
+	if opts.Supervised && len(ids) > 1 {
+		ctx = context.WithValue(ctx, projectWaitKey{}, &waits)
 	}
 	plan := UploadPlan{HoldingsChecked: true, Projects: []PlanProject{}, SkippedSessions: map[string]int{}}
 	for _, eid := range ids {
 		w := p.works[eid]
 		t := w.b.project
+		if _, blocked := p.blocked[t.OrganizationID]; !blocked {
+			if err := p.holdings(ctx, w); err != nil {
+				return err
+			}
+		}
 		if reason, blocked := p.blocked[t.OrganizationID]; blocked && w.b.carry == nil {
 			stopRouteWithIssue(w.b, 0, SkipOrgAccessLost, reason, BlockPhasePlan, report, sum)
 		}
@@ -196,8 +216,8 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 		if err := p.freeze(ctx, w, &plan); err != nil {
 			return err
 		}
+		p.opts.pump.signal()
 	}
-	p.opts.pump.signal()
 	*planTotal = plan.Sessions
 	report(ProgressEvent{Kind: ProgressPlan, Plan: &plan})
 	for _, eid := range ids {
@@ -219,6 +239,9 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 			return err
 		}
 		sum.PendingReview = pending
+		if err := waits.finish(ctx, opts.Transport); err != nil {
+			return err
+		}
 	}
 	appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), p.states, planner.labelFor, sum)
 	slices.SortStableFunc(sum.ProjectIssues, func(a, b ProjectIssue) int { return strings.Compare(a.EnrollmentID, b.EnrollmentID) })

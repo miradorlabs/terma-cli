@@ -32,6 +32,7 @@ type HistoryFile struct {
 }
 
 type HistoryDiscoverOptions struct {
+	Verify        bool
 	ObserveOrigin func(cwd, remote string)
 	Since         time.Time
 	Now           time.Time

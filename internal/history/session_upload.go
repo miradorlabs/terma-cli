@@ -87,6 +87,9 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 		if !ok {
 			return &preAttemptStopError{skipReason: checkSkip, reason: checkReason}
 		}
+		if sp.review != nil && sp.review.transfer != nil && !sp.review.transfer.lost && (opts.State.StateID != checkState.StateID || opts.State.ConsentGeneration != checkState.ConsentGeneration) {
+			return &preAttemptStopError{skipReason: SkipDeselected, reason: "project selections changed after discovery"}
+		}
 		if !routingPoliciesMatch(freshState, checkState, curNow) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during upload; re-run to apply updated policy"}
 		}

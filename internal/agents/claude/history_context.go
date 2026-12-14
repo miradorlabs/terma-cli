@@ -64,6 +64,14 @@ type claudeMessageField struct {
 	v *claudeMessageEnvelope
 }
 
+func (m claudeMessageField) validContent() bool {
+	if m.v == nil || len(m.v.Content) == 0 {
+		return false
+	}
+	var blocks []claudeContentBlock
+	return m.v.Content[0] == '"' || m.v.Content[0] == '[' && json.Unmarshal(m.v.Content, &blocks) == nil
+}
+
 func (m *claudeMessageField) UnmarshalJSON(b []byte) error {
 	m.v = nil
 	if bytes.Equal(b, []byte("null")) {

@@ -39,8 +39,8 @@ const (
 
 type lossObserver struct{}
 
-func noteInvalid(ctx context.Context, data []byte) {
-	if fn, ok := ctx.Value(lossObserver{}).(func()); ok && !json.Valid(data) {
+func noteInvalid(ctx context.Context) {
+	if fn, ok := ctx.Value(lossObserver{}).(func()); ok {
 		fn()
 	}
 }

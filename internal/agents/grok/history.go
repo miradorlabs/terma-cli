@@ -282,3 +282,11 @@ func (s *grokDiscovery) files(opts agents.HistoryDiscoverOptions) []agents.Histo
 	})
 	return out
 }
+
+func (Agent) HistoryRoots() ([]string, error) {
+	dir, err := grokSessionsDir()
+	if err != nil {
+		return nil, err
+	}
+	return []string{dir}, nil
+}

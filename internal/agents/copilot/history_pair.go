@@ -110,7 +110,7 @@ func (r *cpReplay) assistant(ev cpEnvelope) {
 		AgentID              string          `json:"agentId"`
 		ParentToolCallID     string          `json:"parentToolCallId"`
 	}
-	if !decodeCp(ev.Data, &d) {
+	if !r.decodeCp(ev.Data, &d) {
 		return
 	}
 	scope := r.scopeOf(ev, d.AgentID, d.ParentToolCallID)
@@ -158,7 +158,7 @@ func (r *cpReplay) usage(ev cpEnvelope) {
 		APICallIDFromUsageID bool    `json:"apiCallIdFromUsageId"`
 		AgentID              string  `json:"agentId"`
 	}
-	if !decodeCp(ev.Data, &d) {
+	if !r.decodeCp(ev.Data, &d) {
 		return
 	}
 	u := d.Usage

@@ -41,6 +41,7 @@ DELETE FROM review_groups;
 `
 
 type inventory struct {
+	watches         map[string]*sourceWatch
 	opts            Options
 	intent, request string
 	sources         map[string]agents.HistorySource
@@ -66,68 +67,76 @@ func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *rou
 		parallelPage(len(files), planner.cache.workerCount(), func(i int) {
 			scans[i] = scanHistoryFile(ctx, ds.src, files[i], fam, planner.resumableKeys, planner.resolver, consent, planner.cache)
 		})
-		for i, file := range files {
-			if err := ctx.Err(); err != nil {
+		if err := p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {
+			stmt, err := tx.PrepareContext(ctx, `INSERT INTO review_stage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,0,? AND (NOT ? OR EXISTS(
+            SELECT 1 FROM review_members WHERE enrollment=? AND member=?)), '', '')`)
+			if err != nil {
 				return err
 			}
-			p.sum.DiscoveredFiles++
-			scan := scans[i]
-			if scan.err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				scan.skip = SkipUnreadable
-				if errors.Is(scan.err, fs.ErrNotExist) {
-					scan.skip = SkipMissingFile
-				}
-			}
-			if scan.skip != "" {
-				if err := p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {
-					_, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO review_observed VALUES(?,?,?)", source, scan.key, scan.skip)
-					return err
-				}); err != nil {
+			defer func() { _ = stmt.Close() }()
+			for i, file := range files {
+				if err := ctx.Err(); err != nil {
 					return err
 				}
-				if scan.unreadable != "" {
-					p.sum.addUnreadable(scan.unreadable)
-				}
-				p.sum.addSkippedSession(scan.skip, 1)
-				if scan.skip == SkipActive || scan.skip == SkipUnreadable {
-					p.sum.addDeferred(scan.skip, source, file.SessionID)
-				}
-				continue
-			}
-			for _, seg := range scan.segs {
-				if !seg.ok {
-					planner.noteUnrouted(file, scan.key, seg)
-					continue
-				}
-				eid := seg.target.Project.EnrollmentID
-				cutoff := p.routes[eid].cutoff
-				if (file.OutsideSince || !cutoff.IsZero() && !file.ModTime.IsZero() && file.ModTime.Before(cutoff)) && !planner.resumableByRoute[eid][scan.key] {
-					continue
-				}
-				sp := planner.addBucketPlan(eid, seg.target.Project, scan.key, file, scan.companions, ds.src, seg.records, 0)
-				if seg.target.Location.Kind == routing.Unknown {
-					if sp.unknownCwds == nil {
-						sp.unknownCwds = map[string]bool{}
+				p.sum.DiscoveredFiles++
+				scan := scans[i]
+				if scan.err != nil {
+					if ctx.Err() != nil {
+						return ctx.Err()
 					}
-					sp.unknownCwds[seg.target.Checkout.Cwd] = true
+					scan.skip = SkipUnreadable
+					if errors.Is(scan.err, fs.ErrNotExist) {
+						scan.skip = SkipMissingFile
+					}
 				}
-			}
-			for eid, b := range planner.buckets {
-				sp := b.sessions[scan.key]
-				if sp == nil {
+				if scan.skip != "" {
+					if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO review_observed VALUES(?,?,?)", source, scan.key, scan.skip); err != nil {
+						return err
+					}
+					if scan.unreadable != "" {
+						p.sum.addUnreadable(scan.unreadable)
+					}
+					p.sum.addSkippedSession(scan.skip, 1)
+					if scan.skip == SkipActive || scan.skip == SkipUnreadable {
+						p.sum.addDeferred(scan.skip, source, file.SessionID)
+					}
 					continue
 				}
-				delete(b.sessions, scan.key)
-				if p.works[eid] == nil {
-					p.works[eid] = &routeWork{b: b, st: p.states[eid], skipped: map[string]int{}}
+				for _, seg := range scan.segs {
+					if !seg.ok {
+						planner.noteUnrouted(file, scan.key, seg)
+						continue
+					}
+					eid := seg.target.Project.EnrollmentID
+					cutoff := p.routes[eid].cutoff
+					if (file.OutsideSince || !cutoff.IsZero() && !file.ModTime.IsZero() && file.ModTime.Before(cutoff)) && !planner.resumableByRoute[eid][scan.key] {
+						continue
+					}
+					sp := planner.addBucketPlan(eid, seg.target.Project, scan.key, file, scan.companions, ds.src, seg.records, 0)
+					if seg.target.Location.Kind == routing.Unknown {
+						if sp.unknownCwds == nil {
+							sp.unknownCwds = map[string]bool{}
+						}
+						sp.unknownCwds[seg.target.Checkout.Cwd] = true
+					}
 				}
-				if err := p.stageMember(ctx, p.works[eid], sp, fam); err != nil {
-					return err
+				for eid, b := range planner.buckets {
+					sp := b.sessions[scan.key]
+					if sp == nil {
+						continue
+					}
+					delete(b.sessions, scan.key)
+					if p.works[eid] == nil {
+						p.works[eid] = &routeWork{b: b, st: p.states[eid], skipped: map[string]int{}}
+					}
+					if err := p.stageMember(ctx, stmt, p.works[eid], sp, fam); err != nil {
+						return err
+					}
 				}
 			}
+			return nil
+		}); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -145,7 +154,7 @@ func parallelPage(size, workers int, fn func(int)) {
 	wg.Wait()
 }
 
-func (p *inventory) stageMember(ctx context.Context, w *routeWork, sp *routeSessionPlan, fam *familyIndex) error {
+func (p *inventory) stageMember(ctx context.Context, stmt *sql.Stmt, w *routeWork, sp *routeSessionPlan, fam *familyIndex) error {
 	f := sp.file
 	eid := w.b.project.EnrollmentID
 	root, known := fam.familyRoot(f)
@@ -193,11 +202,8 @@ func (p *inventory) stageMember(ctx context.Context, w *routeWork, sp *routeSess
 	if wasFailed && !prev.SourceModTime.IsZero() && f.ModTime.After(prev.SourceModTime) {
 		eligible = false
 	}
-	return p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO review_stage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,0,? AND (NOT ? OR EXISTS(
-            SELECT 1 FROM review_members WHERE enrollment=? AND member=?)), '', '')`, eid, sp.key, f.SourceSystem, root, len(sp.companions)+1, len(parents), parent, string(cwds), sp.records, sp.sourceBytes, resume, skip, eligible, w.st.IsInProgress(sp.key), eid, sp.key)
-		return err
-	})
+	_, err = stmt.ExecContext(ctx, eid, sp.key, f.SourceSystem, root, len(sp.companions)+1, len(parents), parent, string(cwds), sp.records, sp.sourceBytes, resume, skip, eligible, w.st.IsInProgress(sp.key), eid, sp.key)
+	return err
 }
 
 func (p *inventory) page(ctx context.Context, eid, where string, args ...any) ([]*routeSessionPlan, error) {

@@ -226,7 +226,7 @@ func scanAntigravityMetaParents(ctx context.Context, brain string) map[string]st
 		if !ok || unreadable != "" {
 			continue
 		}
-		for _, child := range antigravityTranscriptChildren(transcript) {
+		for _, child := range antigravityTranscriptChildren(ctx, transcript) {
 			if child == id || !session.ValidID(child) {
 				continue
 			}
@@ -243,14 +243,14 @@ func scanAntigravityMetaParents(ctx context.Context, brain string) map[string]st
 	return parents
 }
 
-func antigravityTranscriptChildren(path string) []string {
+func antigravityTranscriptChildren(ctx context.Context, path string) []string {
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return nil
 	}
 	size, modTime := info.Size(), info.ModTime()
 	hit, ok := antigravitySubagentCache.get(path)
-	if ok && hit.size == size && hit.modTime.Equal(modTime) {
+	if ctx.Value(freshRead{}) == nil && ok && hit.size == size && hit.modTime.Equal(modTime) {
 		return hit.children
 	}
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)

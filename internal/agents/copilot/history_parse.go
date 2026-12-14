@@ -64,6 +64,7 @@ type cpInteraction struct {
 }
 
 type cpReplay struct {
+	onLoss              func()
 	sessionID           string
 	scanOnly            bool
 	ws                  copilotWorkspace
@@ -125,11 +126,17 @@ func (r *cpReplay) resetTurns() {
 	r.compactionStarts, r.compactions, r.skillLoads, r.skillToolCalls = nil, nil, nil, nil
 }
 
-func decodeCp(raw json.RawMessage, v any) bool {
+func (r *cpReplay) decodeCp(raw json.RawMessage, v any) bool {
 	if len(raw) == 0 {
+		if r.onLoss != nil {
+			r.onLoss()
+		}
 		return false
 	}
 	err := json.Unmarshal(raw, v)
+	if r.onLoss != nil && (err != nil || string(raw) == "null") {
+		r.onLoss()
+	}
 	if _, typed := errors.AsType[*json.UnmarshalTypeError](err); typed {
 		return true
 	}
@@ -158,7 +165,7 @@ func parseCopilotTime(s string) time.Time {
 
 func (r *cpReplay) line(b []byte) {
 	var ev cpEnvelope
-	if !decodeCp(b, &ev) || ev.Checkpoint || ev.Type == "" {
+	if !r.decodeCp(b, &ev) || ev.Checkpoint || ev.Type == "" {
 		return
 	}
 	r.seq++
@@ -178,7 +185,7 @@ func (r *cpReplay) line(b []byte) {
 			Detached            string    `json:"detachedFromSpawningParentSessionId"`
 			Context             cpContext `json:"context"`
 		}
-		if !decodeCp(ev.Data, &d) {
+		if !r.decodeCp(ev.Data, &d) {
 			return
 		}
 		r.startSession = cmp.Or(r.startSession, d.SessionID)
@@ -196,14 +203,14 @@ func (r *cpReplay) line(b []byte) {
 			CompactionThreshold int64     `json:"compactionThreshold"`
 			Context             cpContext `json:"context"`
 		}
-		if decodeCp(ev.Data, &d) {
+		if r.decodeCp(ev.Data, &d) {
 			r.model = cmp.Or(d.SelectedModel, r.model)
 			r.updateContextWindow(cmp.Or(d.ContextWindow, d.MaxContextTokens), d.CompactionThreshold)
 			r.context(d.Context, false)
 		}
 	case "session.context_changed":
 		var d cpContext
-		if decodeCp(ev.Data, &d) {
+		if r.decodeCp(ev.Data, &d) {
 			r.context(d, d.PendingGitContext)
 		}
 	case "session.model_change":
@@ -213,7 +220,7 @@ func (r *cpReplay) line(b []byte) {
 			MaxContextTokens    int64  `json:"maxContextTokens"`
 			CompactionThreshold int64  `json:"compactionThreshold"`
 		}
-		if decodeCp(ev.Data, &d) && ev.AgentID == "" {
+		if r.decodeCp(ev.Data, &d) && ev.AgentID == "" {
 			r.model = cmp.Or(d.NewModel, r.model)
 			r.updateContextWindow(cmp.Or(d.ContextWindow, d.MaxContextTokens), d.CompactionThreshold)
 		}
@@ -227,7 +234,7 @@ func (r *cpReplay) line(b []byte) {
 		var d struct {
 			Surface string `json:"surface"`
 		}
-		if decodeCp(ev.Data, &d) && ev.AgentID == "" {
+		if r.decodeCp(ev.Data, &d) && ev.AgentID == "" {
 			r.byokProvider = byokSurface(d.Surface)
 		}
 	case "session.info":
@@ -235,13 +242,13 @@ func (r *cpReplay) line(b []byte) {
 			InfoType string `json:"infoType"`
 			Message  string `json:"message"`
 		}
-		if decodeCp(ev.Data, &d) && d.InfoType == "fork" && strings.HasPrefix(d.Message, "Forked from ") {
+		if r.decodeCp(ev.Data, &d) && d.InfoType == "fork" && strings.HasPrefix(d.Message, "Forked from ") {
 			r.forkMsg = d.Message
 			r.resetTurns()
 		}
 	case "user.message":
 		var d cpUserMessage
-		if decodeCp(ev.Data, &d) {
+		if r.decodeCp(ev.Data, &d) {
 			r.userMessage(ev, d)
 		}
 	case "assistant.turn_start":
@@ -250,7 +257,7 @@ func (r *cpReplay) line(b []byte) {
 			ParentToolCallID string `json:"parentToolCallId"`
 			AgentID          string `json:"agentId"`
 		}
-		if !decodeCp(ev.Data, &d) {
+		if !r.decodeCp(ev.Data, &d) {
 			return
 		}
 		if agent := cmp.Or(ev.AgentID, d.AgentID); agent != "" {
@@ -424,7 +431,7 @@ func (r *cpReplay) sessionError(ev cpEnvelope) {
 		ServiceRequestID string `json:"serviceRequestId"`
 		StatusCode       int64  `json:"statusCode"`
 	}
-	if !decodeCp(ev.Data, &d) {
+	if !r.decodeCp(ev.Data, &d) {
 		return
 	}
 	if d.ErrorCode == "no_account" || d.ErrorCode == "ai_credit_soft_cap_exhausted" || d.ErrorType == "no_account" {

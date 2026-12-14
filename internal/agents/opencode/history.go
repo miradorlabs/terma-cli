@@ -235,27 +235,52 @@ func eachRow(ctx context.Context, tx *sql.Tx, q, id string, fn func(string, int6
 	return closeRows(rows)
 }
 
-func (Agent) RecheckSingleHistory(ctx context.Context, f agents.HistoryFile, _ agents.HistoryDiscoverOptions) bool {
+func (Agent) RecheckHistoryFamily(ctx context.Context, f agents.HistoryFile, companions []agents.HistoryFile) bool {
 	paths, bad := opencodeDBPaths()
 	if bad != "" || len(paths) != 1 || paths[0] != f.Path {
 		return false
+	}
+	parents := map[string]string{f.SessionID: f.ParentSessionID}
+	for _, c := range companions {
+		if c.Path != f.Path {
+			return false
+		}
+		parents[c.SessionID] = c.ParentSessionID
 	}
 	return withOpenCodeDB(ctx, f.Path, func(tx *sql.Tx) error {
 		schema, err := detectSchema(ctx, tx)
 		if err != nil {
 			return err
 		}
+		seen := map[string]bool{}
 		for _, table := range []string{"session", "session_v2"} {
 			if table == "session" && !schema.v1() || table == "session_v2" && !schema.v2() {
 				continue
 			}
-			var linked bool
-			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+table+" WHERE parent_id=? OR (id=? AND coalesce(parent_id,'')<>''))", f.SessionID, f.SessionID).Scan(&linked); err != nil {
-				return err
+			for id := range parents {
+				rows, err := tx.QueryContext(ctx, "SELECT id,coalesce(parent_id,'') FROM "+table+" WHERE parent_id=? OR id=?", id, id)
+				if err != nil {
+					return err
+				}
+				for rows.Next() {
+					var member, parent string
+					if err := rows.Scan(&member, &parent); err != nil {
+						_ = rows.Close()
+						return err
+					}
+					if expected, ok := parents[member]; !ok || expected != parent {
+						_ = rows.Close()
+						return fs.ErrInvalid
+					}
+					seen[member] = true
+				}
+				if err := closeRows(rows); err != nil {
+					return err
+				}
 			}
-			if linked {
-				return fs.ErrInvalid
-			}
+		}
+		if len(seen) != len(parents) {
+			return fs.ErrInvalid
 		}
 		return nil
 	}) == nil

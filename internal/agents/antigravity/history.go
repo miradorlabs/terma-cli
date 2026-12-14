@@ -66,6 +66,9 @@ func realDir(path string) bool {
 }
 
 func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
+	if opts.Verify {
+		ctx = context.WithValue(ctx, freshRead{}, true)
+	}
 	appDatas, err := antigravityAppDataDirs()
 	if err != nil {
 		return nil, err
@@ -196,3 +199,5 @@ func antigravityHistoryAppData(transcript, sessionID string) (string, bool) {
 	}
 	return filepath.Dir(brain), true
 }
+
+func (Agent) HistoryRoots() ([]string, error) { return antigravityAppDataDirs() }

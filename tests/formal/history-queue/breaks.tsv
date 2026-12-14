@@ -72,3 +72,6 @@ review-safety	earlySkip	EnoughPasses	fail:EnoughPasses	invariant
 review-safety	ignoreFence	OptIn	fail:OptIn	invariant
 review-safety	mutateEnd	ImmutableNotice	fail:ImmutableNotice	invariant
 review-live	starvePeer	PeerProgress	fail:PeerProgress	property
+review-safety	lostObserver	CompleteSource	fail:CompleteSource	invariant
+review-safety	regrant	OptIn	fail:OptIn	invariant
+review-live	stall	PeerProgress	fail:PeerProgress	property

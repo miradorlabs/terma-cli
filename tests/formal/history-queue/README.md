@@ -277,10 +277,13 @@ When covered Go code changes, update the matching actions and code map, add a va
 
 ## Personal upload markers
 
-`HistoryReview.tla` covers one representative frozen rank and an independent project with a due notice. The model starts after ranking. A state represents durable storage, so interruption between actions leaves the journal intact. One change to the moving cutoff and one full restart are allowed. `review-safety` checks a three-chunk family and three observations. `review-live` checks two chunks and one observation with strong fairness for the independent project and recurring authorization. An indefinitely signed-out machine has no delivery guarantee.
+`HistoryReview.tla` covers one representative frozen rank and an independent project with a due notice. The model starts after ranking. A state represents durable storage, so interruption between actions leaves the journal intact. One change to the moving cutoff and one full restart are allowed. `review-safety` checks a three-chunk family and three observations. `review-live` checks two chunks and one observation with strong fairness for releasing the stalled attempt and for the independent project and recurring authorization. An indefinitely signed-out machine has no delivery guarantee.
 
 | Action | Implementation | Guard tested by the negative control |
 |---|---|---|
+| Prepare | `review_scan.go` and the history parsers | `lostObserver` allows a required record to disappear before sealing. Go tests inject native parser failures. |
+| Withdraw, Deliver | `review_inventory.go` and `review_outbox.go` | `regrant` authorizes the former enrollment after withdrawal |
+| ReleaseWait | `review_wait.go` and `review_outbox.go` | `stall` holds a peer behind the oldest retry |
 | Recover | `review_inventory.go` and `review_freeze.go` | `drift` changes the original cutoff |
 | Prepare, Prefix | `review_request.go`, `review_send.go` and `session_attempt.go` | `earlySeal` bypasses a required prefix |
 | Rewrite, Restart | `review_dispatch.go` and `review_request.go` | `replayChanged` reuses a possible seal after a rewrite |

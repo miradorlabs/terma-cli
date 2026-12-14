@@ -176,12 +176,12 @@ func loadV1Parts(ctx context.Context, tx *sql.Tx, id string, decoded []v1Decoded
 			_ = rows.Close()
 			return nil, err
 		}
-		noteInvalid(ctx, data)
 		role := roles[msgID]
 		if role != "user" && role != "assistant" {
 			continue
 		}
 		if json.Unmarshal(data, &p.part) != nil {
+			noteInvalid(ctx)
 			p.part = v1Part{}
 		}
 		if scanOnly && role == "assistant" {
@@ -204,7 +204,7 @@ func queryMsgs(ctx context.Context, tx *sql.Tx, q, id string) ([]msgRow, error) 
 			_ = rows.Close()
 			return nil, err
 		}
-		noteInvalid(ctx, m.data)
+
 		out = append(out, m)
 	}
 	return out, closeRows(rows)
@@ -216,12 +216,16 @@ type v1Decoded struct {
 	copied bool
 }
 
-func decodeV1(s sessionRow, msgs []msgRow) []v1Decoded {
+func decodeV1(ctx context.Context, s sessionRow, msgs []msgRow) []v1Decoded {
 	out := make([]v1Decoded, 0, len(msgs))
 	for _, r := range msgs {
 		var m v1Message
 		if json.Unmarshal(r.data, &m) != nil {
+			noteInvalid(ctx)
 			continue
+		}
+		if m.Role == "" {
+			noteInvalid(ctx)
 		}
 		created := minPos(r.created, m.Time.get(func(t *msTime) *float64 { return t.Created }))
 		out = append(out, v1Decoded{row: r, msg: m, copied: created > 0 && created < s.created})
@@ -261,7 +265,7 @@ func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[s
 	if err != nil {
 		return nil, err
 	}
-	decoded := decodeV1(s, msgs)
+	decoded := decodeV1(ctx, s, msgs)
 	legacy := resolveLegacyCwds(s.directory, legacyMsgsOf(decoded))
 	if survivors != nil {
 		decoded = surviving(decoded, survivors)

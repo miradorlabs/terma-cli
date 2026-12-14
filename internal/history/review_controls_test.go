@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -146,5 +148,197 @@ func TestReviewCancelledEndReplay(t *testing.T) {
 	o.ReviewAllowed = func() bool { return true }
 	if err := RetryHistoryEnd(t.Context(), o); err != nil || len(c.ends) != 2 || !bytes.Equal(c.ends[0], c.ends[1]) {
 		t.Fatal(err, c.ends)
+	}
+}
+
+func TestReviewStalledRelay(t *testing.T) {
+	c := new(reviewCapture)
+	o, _ := twoReviewProjects(t, c)
+	var seen []string
+	c.endResponse = func(w http.ResponseWriter, r *http.Request, n int) {
+		seen = append(seen, r.Header.Get(sendas.ProjectHeader))
+		switch n {
+		case 1, 2:
+			w.Header().Set("Retry-After", "61")
+			w.WriteHeader(429)
+		case 3:
+			<-r.Context().Done()
+		default:
+			w.WriteHeader(204)
+		}
+	}
+	if _, err := Upload(t.Context(), o); err != nil {
+		t.Fatal(err)
+	}
+	o.Now = func() time.Time { return reviewNow.Add(2 * time.Minute) }
+	o.ReviewAllowed = func() bool { return true }
+	for range 2 {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		err := RetryHistoryEnd(ctx, o)
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(seen) != 4 || seen[2] == seen[3] {
+		t.Fatal(seen)
+	}
+}
+
+func TestReviewConsentContinuity(t *testing.T) {
+	for _, withdraw := range []bool{false, true} {
+		c := new(reviewCapture)
+		o, src := twoReviewProjects(t, c)
+		src.files = src.files[:1]
+		other := o.State.Projects[1]
+		o.State.Projects = o.State.Projects[:1:1]
+		original := o.State.Projects[0]
+		freezeThenCancel(t, o)
+		if _, err := o.State.Select(other); err != nil {
+			t.Fatal(err)
+		}
+		o.State.ConsentGeneration++
+		c.endResponse = func(w http.ResponseWriter, _ *http.Request, n int) {
+			if n == 1 {
+				w.Header().Set("Retry-After", "61")
+				w.WriteHeader(429)
+				return
+			}
+			w.WriteHeader(204)
+		}
+		if sum, err := Upload(t.Context(), o); err != nil || sum.SentSessions != 1 || len(c.ends) != 1 || len(c.markers) != 1 || c.markers[0] == "" {
+			t.Fatal(sum, err, c.markers, c.ends)
+		}
+		o.ReviewAllowed = func() bool { return true }
+		o.Now = func() time.Time { return reviewNow.Add(2 * time.Minute) }
+		remove := o.State.Projects[1]
+		if withdraw {
+			remove = original
+		}
+		if !o.State.Deselect(remove.EnrollmentID) {
+			t.Fatal("deselect")
+		}
+		o.State.ConsentGeneration++
+		if withdraw {
+			id, err := o.State.Select(original)
+			if err != nil || id == original.EnrollmentID {
+				t.Fatal(id, err)
+			}
+			o.State.ConsentGeneration++
+		}
+		if err := RetryHistoryEnd(t.Context(), o); err != nil {
+			t.Fatal(err)
+		}
+		if withdraw && len(c.ends) != 1 || !withdraw && (len(c.ends) != 2 || !bytes.Equal(c.ends[0], c.ends[1])) {
+			t.Fatal(withdraw, c.ends)
+		}
+	}
+}
+
+func TestReviewEmptyWithExpiredPeer(t *testing.T) {
+	c := new(reviewCapture)
+	o, src := twoReviewProjects(t, c)
+	src.files = nil
+	o.State.Projects[1].Policy.FetchedAt = time.Time{}
+	if _, err := Upload(t.Context(), o); err != nil || len(c.ends) != 1 {
+		t.Fatal(err, c.ends)
+	}
+	requireClose(t, o, c, 0, 0, 0, 0, 0, 0, 0)
+}
+
+func TestReviewLaterInventoriesDoNotResetPasses(t *testing.T) {
+	c := new(reviewCapture)
+	src := numberedSessions("", 4, reviewNow)
+	o := reviewOptions(t, c, src)
+	o.ReviewRequest = uuid.NewString()
+	o.Supervised = true
+	src.files = src.files[:1]
+	freezeThenCancel(t, o)
+	src.files[0].CompanionReadError = "unreadable"
+	for i := range 3 {
+		src.files = src.files[:i+2]
+		sum, err := Upload(t.Context(), o)
+		if err != nil || sum.SentSessions != 1 || sum.PendingReview != (i < 2) {
+			t.Fatal(i, sum, err)
+		}
+	}
+	if len(c.ends) != 4 {
+		t.Fatal(c.ends)
+	}
+	requireClose(t, o, c, 1, 0, 1)
+}
+
+func TestReviewProjectThrottle(t *testing.T) {
+	for _, blocked := range []string{"project-a", "project-b"} {
+		for _, phase := range []string{"holdings", "data"} {
+			t.Run(blocked+"/"+phase, func(t *testing.T) {
+				c := new(reviewCapture)
+				o, _ := twoReviewProjects(t, c)
+				o.Transport.InfiniteThrottle = true
+				o.Transport.InfiniteOffline = true
+				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+				defer cancel()
+				got := make(chan string, 1)
+				c.endResponse = func(w http.ResponseWriter, r *http.Request, n int) {
+					if n == 1 {
+						got <- r.Header.Get(sendas.ProjectHeader)
+					}
+					w.WriteHeader(204)
+				}
+				if phase == "holdings" {
+					srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						b, _ := io.ReadAll(r.Body)
+						project, id := "project-a", "s-01"
+						if bytes.Contains(b, []byte("s-02")) {
+							project, id = "project-b", "s-02"
+						}
+						w.Header().Set("Content-Type", "application/json")
+						if project == blocked {
+							w.Header().Set("Retry-After", "60")
+							w.WriteHeader(429)
+							_, _ = w.Write([]byte(`{"error":{"code":"THROTTLED","message":"wait"}}`))
+							return
+						}
+						_, _ = fmt.Fprintf(w, `{"project_id":%q,"holdings":[{"source_system":"claude","session_id":%q}]}`, project, id)
+					}))
+					defer srv.Close()
+					o.Holdings = &APIHoldingsChecker{ClientFor: historyAPIClient(srv), InfiniteThrottle: true, InfiniteOffline: true}
+				} else {
+					c.respond = func(w http.ResponseWriter, n int) {
+						if c.projects[n-1] == blocked {
+							w.Header().Set("Retry-After", "60")
+							w.WriteHeader(429)
+						}
+					}
+				}
+				waited := false
+				o.Transport.Sleep = func(ctx context.Context, d time.Duration) error {
+					if d < time.Second {
+						return nil
+					}
+					waited = true
+					select {
+					case p := <-got:
+						if p == blocked {
+							t.Error("blocked peer finished")
+						}
+						return nil
+					case <-ctx.Done():
+						return ctx.Err()
+					}
+				}
+				sum, err := Upload(ctx, o)
+				if err != nil || !waited || len(sum.ProjectIssues) != 1 || !sum.ProjectIssues[0].Retryable || len(c.ends) != 1 {
+					t.Fatal(sum, err, waited, len(c.ends))
+				}
+				if phase == "holdings" {
+					requireClose(t, o, c, 0, 0, 0, 0, 0, 0, 1)
+				} else {
+					requireClose(t, o, c, 1, 1)
+				}
+			})
+		}
 	}
 }

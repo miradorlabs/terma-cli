@@ -94,6 +94,7 @@ func newOmpHistoryParser(rootSessionID string, includeSupplemental bool, emit fu
 func (p *ompHistoryParser) resetForFile(sessionID, parentID, agentID string, subagent bool) {
 	clear(p.pendingTools)
 	*p = ompHistoryParser{
+		onLoss:              p.onLoss,
 		rootSessionID:       p.rootSessionID,
 		includeSupplemental: p.includeSupplemental,
 		metaOnly:            p.metaOnly,
@@ -116,11 +117,11 @@ func (p *ompHistoryParser) readFile(ctx context.Context, path, defaultSessionID,
 
 func (p *ompHistoryParser) handleLine(line []byte) error {
 	line = bytes.TrimSpace(line)
-	if len(line) == 0 || line[0] != '{' {
+	if len(line) == 0 {
 		return nil
 	}
 	var rec ompLine
-	if json.Unmarshal(line, &rec) != nil {
+	if line[0] != '{' || json.Unmarshal(line, &rec) != nil {
 		if p.onLoss != nil {
 			p.onLoss()
 		}
@@ -249,15 +250,15 @@ func (p *ompHistoryParser) handleSessionInit(rec *ompLine) {
 }
 
 func (p *ompHistoryParser) handleMessage(rec *ompLine, entryTS time.Time) error {
-	if len(rec.Message) == 0 {
-		return nil
-	}
 	var msg ompMessage
 	if json.Unmarshal(rec.Message, &msg) != nil {
 		if p.onLoss != nil {
 			p.onLoss()
 		}
 		return nil
+	}
+	if p.onLoss != nil && (msg.Role == "" || (msg.Role == "user" || msg.Role == "assistant") && !validMessageContent(msg.Content)) {
+		p.onLoss()
 	}
 	p.updateContextWindow(msg.ContextWindow, msg.CompactionThreshold)
 	msgTS := messageTime(msg.Timestamp, entryTS)

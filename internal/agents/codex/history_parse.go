@@ -140,7 +140,7 @@ func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time
 	var pl struct {
 		Usage *codexUsageNumbers `json:"usage"`
 	}
-	if json.Unmarshal(raw, &pl) != nil || pl.Usage == nil {
+	if !p.decodePayload(raw, &pl) || pl.Usage == nil {
 		return nil
 	}
 	p.seenUsageRecord = true
@@ -199,6 +199,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		}
 		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
 			return err
+		}
+		if p.onLoss != nil {
+			p.onLoss()
 		}
 		return nil
 	}
@@ -329,7 +332,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			ContentItemKinds []string `json:"content_item_kinds"`
 		} `json:"internal_chat_message_metadata_passthrough"`
 	}
-	if json.Unmarshal(raw, &pl) != nil {
+	if !p.decodePayload(raw, &pl) {
 		return nil
 	}
 	switch pl.Type {

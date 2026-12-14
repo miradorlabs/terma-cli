@@ -63,7 +63,7 @@ func readAntigravitySummaries(ctx context.Context, appData string, ids []string)
 	}
 	s.db, s.dbErr = cachedSummariesDB(ctx, s.dbPath, ids)
 	s.pb = sync.OnceValues(func() (func(id string) (antigravitySummary, bool), error) {
-		return readAntigravitySummariesPB(s.pbPath)
+		return readAntigravitySummariesPB(s.pbPath, ctx.Value(freshRead{}) != nil)
 	})
 	return s
 }
@@ -98,13 +98,13 @@ func (s antigravitySummaries) lookup(id string) (antigravitySummary, string, err
 	return summary, "", nil
 }
 
-func readAntigravitySummariesPB(path string) (func(id string) (antigravitySummary, bool), error) {
+func readAntigravitySummariesPB(path string, fresh ...bool) (func(id string) (antigravitySummary, bool), error) {
 	var lastErr error
 	for attempt := 0; attempt <= antigravitySummaryRetries; attempt++ {
 		if attempt > 0 {
 			time.Sleep(antigravitySummaryBackoff)
 		}
-		summaries, size, modTime, err := loadAntigravitySummaries(path)
+		summaries, size, modTime, err := loadAntigravitySummaries(path, len(fresh) > 0 && fresh[0])
 		if err == nil {
 			return func(id string) (antigravitySummary, bool) {
 				s, ok := summaries[id]
@@ -123,7 +123,7 @@ func readAntigravitySummariesPB(path string) (func(id string) (antigravitySummar
 	return nil, lastErr
 }
 
-func loadAntigravitySummaries(path string) (map[string]antigravitySummary, int64, time.Time, error) {
+func loadAntigravitySummaries(path string, fresh bool) (map[string]antigravitySummary, int64, time.Time, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 	if err != nil {
 		return nil, 0, time.Time{}, err
@@ -138,7 +138,7 @@ func loadAntigravitySummaries(path string) (map[string]antigravitySummary, int64
 	}
 	size, modTime := info.Size(), info.ModTime()
 	hit, ok := antigravitySummaryCache.get(path)
-	if ok && hit.size == size && hit.modTime.Equal(modTime) {
+	if !fresh && ok && hit.size == size && hit.modTime.Equal(modTime) {
 		return hit.summaries, size, modTime, nil
 	}
 	b, err := io.ReadAll(io.LimitReader(f, antigravitySummariesMaxBytes+1))

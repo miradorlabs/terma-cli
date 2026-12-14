@@ -32,7 +32,7 @@ func (p *inventory) reopenFailures(ctx context.Context, tx *sql.Tx, eid string) 
 	}
 }
 
-func (p *inventory) completePass(ctx context.Context, w *routeWork, stopped, progress bool) error {
+func (p *inventory) completePass(ctx context.Context, w *routeWork, stopped bool) error {
 	eid := w.b.project.EnrollmentID
 	if p.routes[eid].resumeOnly {
 		return nil
@@ -55,7 +55,7 @@ func (p *inventory) completePass(ctx context.Context, w *routeWork, stopped, pro
 			if err != nil {
 				return err
 			}
-			if err := p.observe(ctx, tx, eid, run, intent == p.intent, stopped, progress); err != nil {
+			if err := p.observe(ctx, tx, eid, run, intent == p.intent, stopped); err != nil {
 				return err
 			}
 			after = run
@@ -73,7 +73,7 @@ const observedMembers = `SELECT m.member,coalesce(a.skip,o.reason,?) FROM review
  WHERE m.run=? AND m.result=0 AND (? OR a.member IS NOT NULL)
  AND (? OR coalesce(a.skip,o.reason,?)<>'')`
 
-func (p *inventory) observe(ctx context.Context, tx *sql.Tx, eid, run string, same, stopped, progress bool) error {
+func (p *inventory) observe(ctx context.Context, tx *sql.Tx, eid, run string, same, stopped bool) error {
 	var unobserved bool
 	if same {
 		rows, err := tx.QueryContext(ctx, "SELECT DISTINCT source FROM review_slots WHERE run=? AND result=0", run)
@@ -122,7 +122,7 @@ func (p *inventory) observe(ctx context.Context, tx *sql.Tx, eid, run string, sa
 		}
 		fp := hex.EncodeToString(h.Sum(nil))
 		var passes int
-		if err := tx.QueryRowContext(ctx, `UPDATE review_runs SET deferred=?,passes=CASE WHEN ? THEN 0 WHEN deferred=? AND NOT ? THEN passes+1 ELSE 1 END WHERE run=? RETURNING passes`, fp, count == 0, fp, progress, run).Scan(&passes); err != nil {
+		if err := tx.QueryRowContext(ctx, `UPDATE review_runs SET deferred=?,passes=CASE WHEN ? THEN 0 WHEN deferred=? THEN passes+1 ELSE 1 END WHERE run=? RETURNING passes`, fp, count == 0, fp, run).Scan(&passes); err != nil {
 			return err
 		}
 		settle = passes >= 3

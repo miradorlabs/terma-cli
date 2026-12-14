@@ -126,11 +126,25 @@ type parser struct {
 	supp    []*logspb.LogRecord
 }
 
-func decodeEntry(line []byte) (piEntry, bool) {
+func decodeEntry(line []byte, onLoss func()) (piEntry, bool) {
 	var e piEntry
 	if err := json.Unmarshal(line, &e); err != nil {
+		if onLoss != nil {
+			onLoss()
+		}
 		if _, ok := errors.AsType[*json.UnmarshalTypeError](err); !ok {
 			return piEntry{}, false
+		}
+	}
+	if onLoss != nil && e.Type == "message" {
+		if e.ID == "" || e.Message == nil || e.Message.Role == "" {
+			onLoss()
+		} else if e.Message.Role == "user" || e.Message.Role == "assistant" {
+			raw := e.Message.Content
+			var blocks []piPart
+			if len(raw) == 0 || raw[0] != '"' && (raw[0] != '[' || json.Unmarshal(raw, &blocks) != nil) {
+				onLoss()
+			}
 		}
 	}
 	return e, e.ID != ""

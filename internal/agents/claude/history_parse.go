@@ -162,6 +162,9 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 		}
 		return nil
 	}
+	if p.onLoss != nil && (rec.Type == "user" || rec.Type == "assistant") && !rec.Message.validContent() {
+		p.onLoss()
+	}
 	if rec.SessionID != "" && session.ValidID(rec.SessionID) && p.sessionID == "" {
 		p.sessionID = rec.SessionID
 	}

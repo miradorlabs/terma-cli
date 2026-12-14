@@ -355,6 +355,9 @@ func (p *parser) task(name string, e envelope, rp runPayload, ev runEvent) bool 
 func (p *parser) auxiliary(name string, e envelope, run string, ev runEvent) bool {
 	var a attribution
 	if len(ev.Record) == 0 || json.Unmarshal(ev.Record, &a) != nil {
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return true
 	}
 	if a.Quantity.Reported == nil || !*a.Quantity.Reported || a.Owner.OwnerType != "reminder_child" && a.UsageFamily != "compaction" {

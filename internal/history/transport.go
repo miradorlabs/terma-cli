@@ -247,6 +247,18 @@ func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
 		p.release(reserved)
 		return true, err
 	}
+	if credentialStale(credAt, t.instant()) && req.review != nil && req.review.last {
+		var named bool
+		t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { bearer, named, err = t.credential(ctx, req) })
+		if err != nil || named != nameProject {
+			p.release(reserved)
+			if retry, ok := errors.AsType[*credentialRetryError](err); ok {
+				return false, s.waitOffline(ctx, &TransientError{Err: retry.Err}, 0, RetryPhaseSignIn)
+			}
+			return err != nil, err
+		}
+		credAt = t.instant()
+	}
 	if req.BeforeAttempt != nil {
 		if err := req.BeforeAttempt(ctx); err != nil {
 			p.release(reserved)

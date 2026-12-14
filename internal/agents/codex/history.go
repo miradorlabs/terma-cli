@@ -376,3 +376,11 @@ type codexUsageNumbers struct {
 	ReasoningOutputTokens int64 `json:"reasoning_output_tokens"`
 	TotalTokens           int64 `json:"total_tokens"`
 }
+
+func (Agent) HistoryRoots() ([]string, error) {
+	home, err := codexHome()
+	if err != nil {
+		return nil, err
+	}
+	return []string{filepath.Join(home, "sessions"), filepath.Join(home, "archived_sessions")}, nil
+}

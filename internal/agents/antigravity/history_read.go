@@ -27,6 +27,9 @@ const (
 )
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+	if opts.OnLoss != nil {
+		ctx = context.WithValue(ctx, freshRead{}, true)
+	}
 	emit = histmeta.Emit(opts, emit)
 	appData, ok := antigravityHistoryAppData(file.Path, file.SessionID)
 	if !ok {

@@ -145,6 +145,9 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 		}
 		line, n, err := antigravityLine(br)
 		if err != nil {
+			if n > 0 && len(onLoss) > 0 && onLoss[0] != nil {
+				onLoss[0]()
+			}
 			if errors.Is(err, io.EOF) {
 				err = nil
 			}
@@ -166,11 +169,17 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 		}
 		var s antigravityStep
 		if json.Unmarshal(line, &s) != nil {
+			if len(onLoss) > 0 && onLoss[0] != nil {
+				onLoss[0]()
+			}
 			forget()
 			advance(n)
 			continue
 		}
 		if s.StepIndex == nil || *s.StepIndex < 0 {
+			if len(onLoss) > 0 && onLoss[0] != nil {
+				onLoss[0]()
+			}
 			if s.Type == "PLANNER_RESPONSE" {
 				forget()
 			}
@@ -270,7 +279,7 @@ func antigravityLine(br *bufio.Reader) (line []byte, n int64, err error) {
 		case errors.Is(err, bufio.ErrBufferFull):
 			continue
 		case err != nil:
-			return nil, 0, err
+			return nil, n, err
 		case over:
 			return nil, n, nil
 		}

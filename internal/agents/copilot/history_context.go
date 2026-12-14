@@ -52,7 +52,7 @@ func (r *cpReplay) compactionStart(ev cpEnvelope) {
 		MaxContextTokens int64  `json:"maxContextTokens"`
 		Threshold        int64  `json:"compactionThreshold"`
 	}
-	_ = decodeCp(ev.Data, &d)
+	_ = r.decodeCp(ev.Data, &d)
 	r.updateContextWindow(cmp.Or(d.ContextWindow, d.MaxContextTokens), d.Threshold)
 	scope := r.scopeOf(ev, d.AgentID, d.ParentToolCallID)
 	if r.compactionStarts == nil {
@@ -82,7 +82,7 @@ func (r *cpReplay) compactionComplete(ev cpEnvelope) {
 		DurationMs          float64 `json:"durationMs"`
 		Model               string  `json:"model"`
 	}
-	_ = decodeCp(ev.Data, &d)
+	_ = r.decodeCp(ev.Data, &d)
 	r.updateContextWindow(cmp.Or(d.ContextWindow, d.MaxContextTokens), d.CompactionThreshold)
 	scope := r.scopeOf(ev, d.AgentID, d.ParentToolCallID)
 	summary := cmp.Or(d.Summary, d.SummaryContent)
@@ -126,7 +126,7 @@ func (r *cpReplay) skillInvoked(ev cpEnvelope) {
 		AgentID          string `json:"agentId"`
 		ParentToolCallID string `json:"parentToolCallId"`
 	}
-	if !decodeCp(ev.Data, &d) {
+	if !r.decodeCp(ev.Data, &d) {
 		return
 	}
 	skillName := cmp.Or(d.Name, d.SkillName, d.Skill)

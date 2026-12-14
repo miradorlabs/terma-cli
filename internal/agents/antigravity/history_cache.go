@@ -14,6 +14,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
+type freshRead struct{}
+
 const antigravityCacheMax = 4096
 
 type boundedCache[K comparable, V any] struct {
@@ -64,6 +66,9 @@ func summaryDBStamp(path string) string {
 func cachedSummariesDB(ctx context.Context, path string, ids []string) (map[string]antigravitySummary, error) {
 	if len(ids) == 0 {
 		return nil, nil
+	}
+	if ctx.Value(freshRead{}) != nil {
+		return readAntigravitySummariesDB(ctx, path, ids)
 	}
 	stamp := summaryDBStamp(path)
 	entry, ok := antigravitySummaryDBCache.get(path)
@@ -141,6 +146,9 @@ func metaParentsFingerprint(brain string) (string, bool) {
 
 func antigravityMetaParents(ctx context.Context, appData string) map[string]string {
 	brain := filepath.Join(appData, "brain")
+	if ctx.Value(freshRead{}) != nil {
+		return scanAntigravityMetaParents(ctx, brain)
+	}
 	fp, ok := metaParentsFingerprint(brain)
 	if !ok {
 		return nil

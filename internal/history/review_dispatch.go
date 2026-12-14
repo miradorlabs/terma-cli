@@ -48,7 +48,7 @@ func (p *inventory) send(ctx context.Context, w *routeWork) error {
 	q.held = w.held
 	ri := p.routes[eid]
 	after := reviewGroup{category: -1, offset: ri.offset}
-	sentBefore := p.sum.SentSessions
+
 	for {
 		groups, err := p.nextGroups(ctx, eid, after)
 		if err != nil {
@@ -104,11 +104,11 @@ func (p *inventory) send(ctx context.Context, w *routeWork) error {
 			if !stop.settled && !stop.terminal {
 				return nil
 			}
-			return p.completePass(ctx, w, true, p.sum.SentSessions > sentBefore)
+			return p.completePass(ctx, w, true)
 		}
 		after = groups[len(groups)-1]
 	}
-	return p.completePass(ctx, w, false, p.sum.SentSessions > sentBefore)
+	return p.completePass(ctx, w, false)
 }
 
 func (p *inventory) uploadFamily(ctx context.Context, q sessionQueue, g reviewGroup) (int, *routeStop, error) {
@@ -238,10 +238,18 @@ func (p *inventory) sameFamily(ctx context.Context, g reviewGroup, plans []*rout
 		return true
 	}
 	src := p.sources[g.source]
+	if p.watches[g.source].unchanged() {
+		return true
+	}
 	if local, ok := src.(interface{ SelfContainedHistory() bool }); ok && local.SelfContainedHistory() {
 		return true
 	}
-	opts := agents.HistoryDiscoverOptions{Since: p.opts.Since, Now: p.opts.Now(), ActiveWindow: p.window}
+	opts := agents.HistoryDiscoverOptions{Verify: true, Since: p.opts.Since, Now: p.opts.Now(), ActiveWindow: p.window}
+	if local, ok := src.(interface {
+		RecheckHistoryFamily(context.Context, agents.HistoryFile, []agents.HistoryFile) bool
+	}); ok && local.RecheckHistoryFamily(ctx, root, plans[0].companions) {
+		return true
+	}
 	if single, ok := src.(interface {
 		RecheckSingleHistory(context.Context, agents.HistoryFile, agents.HistoryDiscoverOptions) bool
 	}); ok && len(plans) == 1 && single.RecheckSingleHistory(ctx, root, opts) {

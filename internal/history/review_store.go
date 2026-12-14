@@ -131,7 +131,7 @@ func (id slotID) settle(ctx context.Context, tx *sql.Tx, d disposition, now time
 	if _, err := tx.ExecContext(ctx, "UPDATE review_members SET result=? WHERE run=? AND rank=? AND result=0", d, id.run, id.rank); err != nil {
 		return err
 	}
-	if err := changeOne(ctx, tx, `UPDATE review_runs SET remaining=remaining-1 WHERE run=? AND remaining>0 AND closed=0`, id.run); err != nil {
+	if err := changeOne(ctx, tx, `UPDATE review_runs SET remaining=remaining-1,passes=CASE WHEN ? THEN 0 ELSE passes END WHERE run=? AND remaining>0 AND closed=0`, d == sent, id.run); err != nil {
 		return err
 	}
 	return closeReady(ctx, tx, id.run, now)
@@ -145,6 +145,11 @@ func finishMember(ctx context.Context, tx *sql.Tx, enrollment, key string, d dis
 	}
 	if err != nil {
 		return err
+	}
+	if d == untracked {
+		if _, err := tx.ExecContext(ctx, "UPDATE review_runs SET passes=0 WHERE run=? AND passes>0", id.run); err != nil {
+			return err
+		}
 	}
 	var n int
 	var worst disposition

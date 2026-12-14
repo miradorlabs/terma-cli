@@ -235,13 +235,13 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 	}
 	switch u.Kind {
 	case "user_message_chunk":
-		txt := chunkText(u.Content)
+		txt := r.chunkText(u.Content)
 		r.bytes.AddMessages("", int64(len(txt)))
 		if !inherited {
 			r.userChunk(t, &u, lineNo, at)
 		}
 	case "agent_message_chunk":
-		txt := chunkText(u.Content)
+		txt := r.chunkText(u.Content)
 		r.bytes.AddMessages("", int64(len(txt)))
 		if !inherited {
 			t.reply.WriteString(txt)
@@ -279,12 +279,18 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 	return nil
 }
 
-func chunkText(raw json.RawMessage) string {
+func (r *grokReplay) chunkText(raw json.RawMessage) string {
 	var c struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
 	}
-	if json.Unmarshal(raw, &c) != nil || c.Type != "text" {
+	if json.Unmarshal(raw, &c) != nil || c.Type == "" {
+		if r.onLoss != nil {
+			r.onLoss()
+		}
+		return ""
+	}
+	if c.Type != "text" {
 		return ""
 	}
 	return c.Text
@@ -292,7 +298,7 @@ func chunkText(raw json.RawMessage) string {
 
 func (r *grokReplay) userChunk(t *grokTurn, u *grokUpdate, lineNo, at int64) {
 	t.model = cmp.Or(t.model, u.Meta.ModelID)
-	txt := chunkText(u.Content)
+	txt := r.chunkText(u.Content)
 	if u.Meta.SyntheticPrompt {
 		for _, sk := range contexttelemetry.ExtractPromptSkills(txt) {
 			t.promptSkills = append(t.promptSkills, grokPromptSkill{line: lineNo, at: at, name: sk})

@@ -221,7 +221,7 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 			Path string `json:"path"`
 		} `json:"fileEdits"`
 	}
-	if !decodeCp(ev.Data, &d) || d.ToolCallID == "" {
+	if !r.decodeCp(ev.Data, &d) || d.ToolCallID == "" {
 		return
 	}
 	var perm struct {
@@ -280,7 +280,7 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 			}
 		}
 	case "permission.completed":
-		if decodeCp(ev.Data, &perm) && strings.HasPrefix(perm.Result.Kind, "denied-") {
+		if r.decodeCp(ev.Data, &perm) && strings.HasPrefix(perm.Result.Kind, "denied-") {
 			t.denied = true
 			t.end = later(t.end, r.now)
 		}
@@ -312,7 +312,7 @@ func (r *cpReplay) subagent(ev cpEnvelope) {
 		AgentType  string  `json:"agentType"`
 		DurationMs float64 `json:"durationMs"`
 	}
-	if !decodeCp(ev.Data, &d) || d.ToolCallID == "" {
+	if !r.decodeCp(ev.Data, &d) || d.ToolCallID == "" {
 		return
 	}
 	key, s := r.subFor(d.ToolCallID, ev.Type == "subagent.started")

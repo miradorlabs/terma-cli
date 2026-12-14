@@ -301,6 +301,11 @@ func buildOmpToolResultJSON(rawContent, rawDetails json.RawMessage, details *omp
 	return marshalCompactJSON(out)
 }
 
+func validMessageContent(raw json.RawMessage) bool {
+	var blocks []ompContentBlock
+	return len(raw) > 0 && (raw[0] == '"' || raw[0] == '[' && json.Unmarshal(raw, &blocks) == nil)
+}
+
 func parseOmpContentBlocks(raw json.RawMessage) []ompContentBlock {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] != '[' {

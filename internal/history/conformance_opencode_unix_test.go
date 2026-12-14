@@ -4,11 +4,14 @@ package history
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 func openCodeConfRig(e *confEnv) *ocRig {
@@ -190,4 +193,38 @@ func TestOpenCodeConformanceV1Fork(t *testing.T) {
 		return
 	}
 	t.Fatal("opencode is not a registered history source")
+}
+
+func TestReviewOpenCodeTypedPart(t *testing.T) {
+	_, sources := historySources(t)
+	for _, src := range sources {
+		if src.Name() != "opencode" {
+			continue
+		}
+		e := newConfEnv(t, src, conformanceDrivers()[src.Name()])
+		r := openCodeConfRig(e)
+		id := openCodeConfID("loss", "_part")
+		openCodeConfV2Session(r, id, e.repoA, "title", r.at, nil, nil)
+		openCodeConfV2Msg(r, id, "msg1", "user", 1, r.at+100, ocObj{"text": "hello"})
+		openCodeConfV2Reply(r, id, "msg2", 2, r.at+110, 7, "reply", ocObj{"type": "text", "text": 42})
+		if err := r.db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		c := new(reviewCapture)
+		srv := httptest.NewServer(c)
+		defer srv.Close()
+		st := singleProjectRoutingState(e.now, "acc1", "org-a", "project-a", "github.com/org-a/app", true, true)
+		st.Profile = "default"
+		o := uploadOpts(e.stateDir, st, srv, e.now, src)
+		o.Filter = confFilter()
+		o.ConsentFor = selectedAgents(src.Name())
+		o.ReviewUploads = true
+		o.UserIDFor = func(routing.Project, string) string { return "person" }
+		if sum, err := Upload(t.Context(), o); err != nil || sum.SentSessions != 1 {
+			t.Fatal(sum, err)
+		}
+		requireLossOutcome(t, c, true)
+		return
+	}
+	t.Fatal("source not registered")
 }

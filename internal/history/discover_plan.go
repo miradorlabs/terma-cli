@@ -32,6 +32,7 @@ func discoverSources(ctx context.Context, opts Options, now time.Time, activeWin
 			return nil, err
 		}
 		files, err := src.DiscoverHistory(ctx, agents.HistoryDiscoverOptions{
+			Verify:       opts.ReviewUploads && !opts.DryRun && !opts.ServerKey,
 			Since:        opts.Since,
 			Now:          now,
 			ActiveWindow: activeWindow,

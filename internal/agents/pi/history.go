@@ -174,7 +174,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 				if header, err = p.start(ctx, trimmed); err != nil {
 					return err
 				}
-			} else if e, ok := decodeEntry(trimmed); ok {
+			} else if e, ok := decodeEntry(trimmed, opts.OnLoss); ok {
 				if err := p.handle(e); err != nil {
 					return err
 				}

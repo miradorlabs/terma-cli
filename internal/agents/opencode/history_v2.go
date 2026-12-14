@@ -192,8 +192,11 @@ func loadV2(ctx context.Context, tx *sql.Tx, schema dbSchema, id string) (sessio
 		}
 		var it v2Item
 		if json.Unmarshal(data, &it) != nil {
-			noteInvalid(ctx, data)
+			noteInvalid(ctx)
 			continue
+		}
+		if string(data) == "null" {
+			noteInvalid(ctx)
 		}
 		it.Type, it.ID = cmp.Or(it.Type, kind), cmp.Or(it.ID, callID)
 		it.created, it.updated = created, updated
@@ -257,7 +260,8 @@ func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string
 	r := &v2Read{s: s}
 	decoded := make([]v2Message, len(msgs))
 	for i, m := range msgs {
-		if json.Unmarshal(m.data, &decoded[i]) != nil {
+		if json.Unmarshal(m.data, &decoded[i]) != nil || string(m.data) == "null" {
+			noteInvalid(ctx)
 			decoded[i] = v2Message{}
 		}
 		if m.kind == "location-switched" {
@@ -303,7 +307,9 @@ func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string
 			}
 			content := items[m.id]
 			if len(content) == 0 {
-				_ = json.Unmarshal(d.Content, &content)
+				if len(d.Content) > 0 && json.Unmarshal(d.Content, &content) != nil {
+					noteInvalid(ctx)
+				}
 			}
 			if c := r.assistant(m, d, content, turn, scanOnly); c != nil {
 				out.events = append(out.events, ocEvent{kind: evCall, cwd: cwd, call: c})

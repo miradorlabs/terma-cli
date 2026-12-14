@@ -69,11 +69,9 @@ func readCopilotHistory(ctx context.Context, rootPath string, file agents.Histor
 	}
 	r := newCpReplay(file.SessionID, ws)
 	r.scanOnly = opts.ScanOnly || !opts.IncludeSupplemental
+	r.onLoss = opts.OnLoss
 	for _, name := range append(chain, copilotEventsName) {
 		if err := eachCopilotLine(ctx, dir, name, func(b []byte) {
-			if opts.OnLoss != nil && !json.Valid(b) {
-				opts.OnLoss()
-			}
 			r.line(b)
 		}); err != nil {
 			return err

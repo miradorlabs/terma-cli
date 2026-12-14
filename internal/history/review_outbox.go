@@ -59,15 +59,15 @@ func (o Options) endAllowed(ctx context.Context, n endNotice) bool {
 	if err != nil || !ok || t.ProjectID != n.project || n.authority == "" || o.authority(st, t) != n.authority {
 		return false
 	}
-	var required []string
-	if json.Unmarshal([]byte(n.sources), &required) != nil || len(required) == 0 {
+	var consent reviewConsent
+	if json.Unmarshal([]byte(n.sources), &consent) != nil || len(consent.Required) == 0 || st.ConsentGeneration < consent.Generation {
 		return false
 	}
 	sources := o.ReviewSources
 	if sources == nil {
 		sources = o.Sources
 	}
-	for _, name := range required {
+	for _, name := range consent.Required {
 		allowed := false
 		for _, src := range sources {
 			if name == src.SourceSystem() && sourceConsented(src, o, t.Policy.Global()) {
@@ -126,7 +126,11 @@ func (o Options) deliver(ctx context.Context, n endNotice) (bool, time.Duration)
 }
 
 func (o Options) attemptNotice(ctx context.Context, n endNotice) error {
-	attempt, cancel := context.WithTimeout(ctx, controlDeadline)
+	limit := controlDeadline
+	if deadline, ok := ctx.Deadline(); ok {
+		limit = min(limit, time.Until(deadline)*4/5)
+	}
+	attempt, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	valid := n.valid()
 	ack, wait := false, time.Duration(-1)
@@ -276,6 +280,12 @@ func RetryHistoryEnd(ctx context.Context, o Options) error {
 	}
 	if err != nil || n.due > o.Now().UnixNano() {
 		return err
+	}
+	if o.ReloadState != nil {
+		o.State, err = o.ReloadState()
+		if err != nil {
+			return err
+		}
 	}
 	probe, err := db.BeginTx(ctx, nil)
 	if err != nil {

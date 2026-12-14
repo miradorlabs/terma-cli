@@ -78,6 +78,9 @@ func (p *parser) sweepFile(ctx context.Context, name, path string, lim *limits) 
 		if err != nil {
 			return stopped, err
 		}
+		if n > 0 && line == nil && p.onLoss != nil {
+			p.onLoss()
+		}
 		if !complete {
 			return reachedEnd, nil
 		}
@@ -141,11 +144,18 @@ func (p *parser) sweepAll(ctx context.Context, rootPath string, lim *limits, don
 	for _, id := range p.c.linkedChildren() {
 		path, ok := childLog(rootPath, id)
 		if !ok {
+			if p.onLoss != nil {
+				p.onLoss()
+			}
 			continue
 		}
 		out, err := sweep(id, path)
 		switch {
-		case err != nil && !errors.Is(err, os.ErrNotExist):
+		case errors.Is(err, os.ErrNotExist):
+			if p.onLoss != nil {
+				p.onLoss()
+			}
+		case err != nil:
 			return stopped, err
 		case err == nil && out != reachedEnd:
 			return out, nil
