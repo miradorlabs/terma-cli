@@ -124,7 +124,7 @@ func TestExtensionInjectsPromptNotifications(t *testing.T) {
 				t.Fatal(err)
 			}
 			drive := `const mod = await import(process.argv[1]); const h = {}; await mod.default({ on: (n, fn) => { h[n] = fn } })
-const ctx = { cwd: "/work", sessionManager: { getSessionId: () => "s1" } }
+const ctx = { agent: { kind: "main" }, cwd: "/work", sessionManager: { getSessionId: () => "s1" } }
 const r = await h.before_agent_start({ prompt: "/skill:lint go" }, ctx)
 console.log(r === undefined ? "undefined" : JSON.stringify(r))`
 			out, err := exec.Command(node, "--input-type=module", "-e", drive, ext).CombinedOutput()

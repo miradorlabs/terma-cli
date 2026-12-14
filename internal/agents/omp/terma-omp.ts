@@ -368,11 +368,10 @@ export default async function (omp: any) {
   omp.on("before_agent_start", async (event: any, ctx: any) => {
     try {
       const s = sessionOf(ctx)
-      const parent = parentOf(ctx)
-      const notes = s && !parent ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd }, PROMPT_TIMEOUT_MS) : Promise.resolve("")
+      const notes = s && ctx?.agent?.kind === "main" ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd }, PROMPT_TIMEOUT_MS) : Promise.resolve("")
       const skills = extractPromptSkills(event?.prompt)
       if (skills.length > 0 && s) {
-        void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skills, skill_source: "prompt", parent_session_id: parent || undefined })
+        void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skills, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
       }
       sendTitle(ctx)
       const text = await notes
@@ -384,7 +383,7 @@ export default async function (omp: any) {
 
   omp.on("input", async (event: any, ctx: any) => {
     try {
-      if (event?.source !== "interactive" || parentOf(ctx)) return undefined
+      if (event?.source !== "interactive" || ctx?.agent?.kind !== "main") return undefined
       const text = typeof event?.text === "string" ? event.text : ""
       if (text.length > 64 || !/^\s*["'`]?\s*terma\s+\S/i.test(text)) return undefined
       const msg = await hookOutput("omp-command", { text }, PROMPT_TIMEOUT_MS)

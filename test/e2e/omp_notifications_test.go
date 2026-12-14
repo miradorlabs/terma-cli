@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sync/atomic"
@@ -12,7 +13,7 @@ import (
 	"time"
 )
 
-func TestOmpNotificationCommandStaysLocal(t *testing.T) {
+func TestOmpNotificationCommandAndTangent(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
 		sb := New(t, Isolated)
 		sb.RelayAgents = []string{"omp"}
@@ -32,7 +33,16 @@ func TestOmpNotificationCommandStaysLocal(t *testing.T) {
 		defer provider.Close()
 		sb.UseOmpProvider(provider.URL)
 		sb.UseRelay(RelayOptions{Start: true})
-		env := append(sb.termaEnv(), "OMP_SKIP_SETUP=1")
+		sb.writeAbs(filepath.Join(sb.Home, ".omp", "agent", "extensions", "observe-turn.ts"), `import { writeFileSync } from "node:fs"
+export default function (omp) {
+  omp.on("before_agent_start", event => {
+    if (event.prompt === "terma on") writeFileSync(process.env.OMP_TEST_DIR + "/command-turn", "")
+  })
+  omp.on("agent_end", (_, ctx) => {
+    writeFileSync(process.env.OMP_TEST_DIR + "/" + ctx.agent.kind, ctx.sessionManager.getSessionId())
+  })
+}`)
+		env := append(sb.termaEnv(), "OMP_SKIP_SETUP=1", "OMP_TEST_DIR="+sb.Dir)
 		term, err := Start(sb.Repo, env, 36, 140, b.Path, "--model", "fake/m")
 		if err != nil {
 			t.Fatal(err)
@@ -57,6 +67,30 @@ func TestOmpNotificationCommandStaysLocal(t *testing.T) {
 		}
 		if leaked.Load() {
 			t.Fatal("terma on reached the model provider")
+		}
+		subscription := func(kind string) string {
+			t.Helper()
+			path := filepath.Join(sb.Dir, kind)
+			var id []byte
+			if !waitUntil(15*time.Second, func() bool {
+				id, _ = os.ReadFile(path)
+				return len(id) > 0
+			}) {
+				t.Fatalf("missing %s turn\n%s", kind, term.Screen())
+			}
+			return filepath.Join(sb.TermaConfig, "notifications", "omp~"+string(id)+".sub.json")
+		}
+		if !fileExists(subscription("main")) {
+			t.Fatal("ordinary prompt did not subscribe")
+		}
+		if fileExists(filepath.Join(sb.Dir, "command-turn")) {
+			t.Fatal("terma on started an agent turn")
+		}
+		if err := term.Type("/tan OMP_TANGENT_PROMPT"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(subscription("sub")); !os.IsNotExist(err) {
+			t.Fatalf("expected no subscription for a /tan clone, got %v", err)
 		}
 	})
 }

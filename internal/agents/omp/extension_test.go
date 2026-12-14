@@ -25,9 +25,9 @@ const dir = "/home/dev/.omp/agent/sessions/-work"
 const parentFile = dir + "/2026-11-21T13-14-22-769Z_01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf.jsonl"
 let title = ""
 const sm = (id, file, header) => ({ getSessionId: () => id, getSessionFile: () => file, getHeader: () => header, getSessionName: () => header.parentSession ? "" : title })
-const parent = { cwd: "/work", sessionManager: sm("01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf", parentFile, { id: "01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf" }) }
-const child = { cwd: "/work", sessionManager: sm("01a1fe3e-6e03-7557-b1af-a171883bcfca", parentFile.replace(/\.jsonl$/, "") + "/EchoSub.jsonl", { parentSession: parentFile }) }
-const fork = { cwd: "/work", sessionManager: sm("01a1fe3f-0000-7000-8000-000000000003", dir + "/2026-11-21T14-00-00-000Z_01a1fe3f-0000-7000-8000-000000000003.jsonl", { parentSession: parentFile }) }
+const parent = { agent: { kind: "main" }, cwd: "/work", sessionManager: sm("01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf", parentFile, { id: "01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf" }) }
+const child = { agent: { kind: "sub" }, cwd: "/work", sessionManager: sm("01a1fe3e-6e03-7557-b1af-a171883bcfca", parentFile.replace(/\.jsonl$/, "") + "/EchoSub.jsonl", { parentSession: parentFile }) }
+const fork = { agent: { kind: "main" }, cwd: "/work", sessionManager: sm("01a1fe3f-0000-7000-8000-000000000003", dir + "/2026-11-21T14-00-00-000Z_01a1fe3f-0000-7000-8000-000000000003.jsonl", { parentSession: parentFile }) }
 await handlers.session_start({ reason: "startup" }, parent)
 await handlers.before_agent_start({ prompt: "do it" }, parent)
 title = "Fix the flaky build"
@@ -50,7 +50,11 @@ handlers.tool_result({ toolName: "bash", toolCallId: "bash|fc_14", isError: fals
 await handlers.session_start({ reason: "startup" }, child)
 await handlers.input({ text: "terma on", source: "interactive" }, child)
 await handlers.before_agent_start({ prompt: "/skill:lint go" }, child)
+const tan = { agent: { kind: "sub", depth: 0 }, cwd: "/work", sessionManager: sm("tan-id", dir + "/tan.jsonl", { parentSession: parent.sessionManager.getSessionId() }) }
+await handlers.input({ text: "terma on", source: "interactive" }, tan)
+await handlers.before_agent_start({ prompt: "tangent" }, tan)
 await handlers.session_start({ reason: "startup" }, fork)
+await handlers.before_agent_start({ prompt: "ordinary fork" }, fork)
 const fs = await import("node:fs")
 fs.writeFileSync(tmp + "/Scout_2.jsonl", '{"type":"title","v":1,"title":""}\n{"type":"session","version":3,"id":"01a1fe3e-6e03-7557-b1af-a171883bcfca"}\n')
 const nested = { cwd: "/work", sessionManager: sm("01a1fe40-0000-7000-8000-000000000004", tmp + "/Scout_2/Inner.jsonl", { parentSession: tmp + "/Scout_2.jsonl" }) }
@@ -146,8 +150,18 @@ func TestExtensionUnderNode(t *testing.T) {
 	if skills := byEvent["omp-skill"]; len(skills) != 1 || skills[0]["parent_session_id"] != "01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf" {
 		t.Errorf("missing child skill telemetry: %v", skills)
 	}
-	if len(starts) != 4 || len(byEvent["omp-notify"]) != 2 || len(byEvent["omp-session-end"]) != 1 {
-		t.Errorf("prompts %v, ends %v", byEvent["omp-notify"], byEvent["omp-session-end"])
+	var notified []string
+	for _, call := range byEvent["omp-notify"] {
+		notified = append(notified, call["session_id"].(string))
+	}
+	slices.Sort(notified)
+	const mainID = "01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf"
+	const forkID = "01a1fe3f-0000-7000-8000-000000000003"
+	if !slices.Equal(notified, []string{mainID, mainID, forkID}) {
+		t.Errorf("notification sessions %v, want the two main prompts and the ordinary fork", notified)
+	}
+	if len(starts) != 4 || len(byEvent["omp-session-end"]) != 1 {
+		t.Errorf("starts %v, ends %v", starts, byEvent["omp-session-end"])
 	}
 	if reaches := byEvent["omp-tool-reach"]; len(reaches) != 0 {
 		t.Errorf("omp-tool-reach calls = %v; want none", reaches)
@@ -338,7 +352,7 @@ func TestExtensionStandsDownOnlyInPi(t *testing.T) {
 				t.Fatal(err)
 			}
 			script := `const mod = await import(process.argv[1]); const h = {}; await mod.default({ on: (n, fn) => { h[n] = fn } })
-const ctx = { cwd: "/work", sessionManager: { getSessionId: () => "s1" } }
+const ctx = { agent: { kind: "main" }, cwd: "/work", sessionManager: { getSessionId: () => "s1" } }
 await h.session_start?.({ reason: "startup" }, ctx)
 await h.before_agent_start?.({ prompt: "do it" }, ctx)
 await h.session_shutdown?.({}, ctx)
