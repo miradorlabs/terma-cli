@@ -167,6 +167,9 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		}
 		fmt.Fprintln(out, "Stopped the relay and removed its state.")
 	}
+	if err := os.Remove(filepath.Join(app.stateDir, config.StateFormatFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("mark terma's state torn down: %w", err)
+	}
 	release()
 	if err := app.removeRoutingState(); err != nil {
 		return fmt.Errorf("remove routing state: %w", err)

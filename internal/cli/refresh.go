@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,7 +19,7 @@ import (
 )
 
 func (app *App) refresher() refresh.Refresher {
-	return refresh.Refresher{ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting}
+	return refresh.Refresher{ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting, Ready: app.stateReady}
 }
 
 func (app *App) refreshRelayService(ctx context.Context) (path string, changed bool, err error) {
@@ -38,6 +39,9 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	}
 	out = style.Highlight(out)
 	res, err := app.refresher().Run(ctx)
+	if errors.Is(err, refresh.ErrTornDown) {
+		return errTornDown
+	}
 	switch {
 	case len(res.Changed) > 0:
 		fmt.Fprintf(out, "Refreshed for terma %s:\n", app.version)
@@ -93,7 +97,7 @@ func (app *App) postUpdateRefresh(ctx context.Context) {
 	}
 	log := daemon.NewLog(claim.Dir(app.stateDir))
 	defer log.Close()
-	if running, ok := daemon.RunningRelay(claim.Dir(app.stateDir)); ok && running.Version != app.version {
+	if running, ok := daemon.RunningRelay(claim.Dir(app.stateDir)); daemon.Running(claim.Dir(app.stateDir)) && (!ok || running.Version != app.version) {
 		res, err := app.refresher().Hooks(ctx)
 		app.logRefresh(log, res.Changed, res.ReadOnly, err)
 		return

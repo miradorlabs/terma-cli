@@ -141,3 +141,22 @@ func TestARelayStartRefreshesOnlyTheAgentsAndLeavesTheReleaseOpen(t *testing.T) 
 		t.Fatalf("a development build's relay start = %+v, %v", res, err)
 	}
 }
+
+func TestNoRefreshRunsOnceTheMachineIsTornDown(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	r := Refresher{StateDir: dir, Version: "v9.6.0", Agents: agents.New(agentstest.Refreshing{Agent: agentstest.Agent{ID: "a"}, Path: "/x"}),
+		Ready: func() bool { return false }}
+	if _, err := r.Run(t.Context()); !errors.Is(err, ErrTornDown) {
+		t.Fatalf("Run on a torn-down machine = %v", err)
+	}
+	if up, err := r.PostUpdate(t.Context()); up.Due || err != nil {
+		t.Fatalf("PostUpdate on a torn-down machine = %+v, %v", up, err)
+	}
+	if res, err := r.Hooks(t.Context()); len(res.Changed) != 0 || err != nil {
+		t.Fatalf("Hooks on a torn-down machine = %+v, %v", res, err)
+	}
+	if !selfupdate.NeedsRefresh(dir, "v9.6.0") {
+		t.Fatal("a torn-down machine recorded the release")
+	}
+}

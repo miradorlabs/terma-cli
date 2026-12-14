@@ -21,6 +21,7 @@ type Refresher struct {
 	Version      string
 	RelayService func(ctx context.Context) (path string, changed bool, err error)
 	Migrate      func(ctx context.Context) (wrote []string, err error)
+	Ready        func() bool
 }
 
 func (r Refresher) machine(ctx context.Context) ([]string, []*config.ReadOnlyError, error) {
@@ -120,12 +121,17 @@ type Result struct {
 	ReadOnly []*config.ReadOnlyError
 }
 
+var ErrTornDown = errors.New("terma was torn down while the refresh waited")
+
 func (r Refresher) Run(ctx context.Context) (Result, error) {
 	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, true)
 	if err != nil {
 		return Result{}, err
 	}
 	defer unlock()
+	if !r.ready() {
+		return Result{}, ErrTornDown
+	}
 	changed, readOnly, err := r.machine(ctx)
 	res := Result{Changed: changed, ReadOnly: readOnly}
 	if err != nil {
@@ -149,20 +155,14 @@ func (r Refresher) PostUpdate(ctx context.Context) (Upgrade, error) {
 }
 
 func (r Refresher) afterUpgrade(ctx context.Context, settleReadOnly bool) (Upgrade, error) {
-	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
-		return Upgrade{}, nil
-	}
-	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, false)
-	if flock.IsBusy(err) {
+	unlock, due, err := r.due(ctx)
+	if !due {
 		return Upgrade{}, nil
 	}
 	if err != nil {
 		return Upgrade{Due: true}, err
 	}
 	defer unlock()
-	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
-		return Upgrade{}, nil
-	}
 	changed, readOnly, err := r.machine(ctx)
 	up := Upgrade{Due: true, Changed: changed, ReadOnly: readOnly}
 	if err != nil || len(readOnly) > 0 && !settleReadOnly {
@@ -172,20 +172,33 @@ func (r Refresher) afterUpgrade(ctx context.Context, settleReadOnly bool) (Upgra
 }
 
 func (r Refresher) Hooks(ctx context.Context) (Result, error) {
-	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
-		return Result{}, nil
-	}
-	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, false)
-	if flock.IsBusy(err) {
-		return Result{}, nil
-	}
-	if err != nil {
+	unlock, due, err := r.due(ctx)
+	if !due || err != nil {
 		return Result{}, err
 	}
 	defer unlock()
-	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
-		return Result{}, nil
-	}
 	changed, readOnly, err := r.Machine()
 	return Result{Changed: changed, ReadOnly: readOnly}, err
+}
+
+func (r Refresher) due(ctx context.Context) (unlock func(), due bool, err error) {
+	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
+		return nil, false, nil
+	}
+	unlock, err = selfupdate.LockRefresh(ctx, r.StateDir, false)
+	if flock.IsBusy(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, true, err
+	}
+	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) || !r.ready() {
+		unlock()
+		return nil, false, nil
+	}
+	return unlock, true, nil
+}
+
+func (r Refresher) ready() bool {
+	return r.Ready == nil || r.Ready()
 }

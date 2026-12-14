@@ -75,6 +75,7 @@ func TestARelayStartRefreshesTheAgentConfigsAndThenWritesNothing(t *testing.T) {
 	sandboxMachine(t)
 	asRelease(t, "9.9.7")
 	statusLine := plantStaleStatusLine(t)
+	markReady(t, testApp.stateDir)
 	dir := t.TempDir()
 	log := daemon.NewLog(dir)
 	defer log.Close()
@@ -111,6 +112,7 @@ func TestPostUpdateLeavesTheFullRefreshToARunningRelayOfAnEarlierRelease(t *test
 			t.Error(err)
 		}
 		done <- res
+		close(done)
 	}()
 	t.Cleanup(func() { cancel(); <-done })
 	awaitRelayRecord(t, dir, 15*time.Second, done)
