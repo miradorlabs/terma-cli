@@ -21,7 +21,6 @@ const (
 	keepaliveInterval      = 30 * time.Second
 	throttleJitterPct      = 25
 	retryAfterCeiling      = 24 * time.Hour
-	infiniteThrottleCap    = 5 * time.Minute
 	legacyOTLPLogsPath     = "/v1/logs"
 	legacyOTLPTracesPath   = "/v1/traces"
 	reasonOrgNotAccessible = "ORG_NOT_ACCESSIBLE"
@@ -116,7 +115,7 @@ func (tt *throttleTracker) next(retryAfter time.Duration) (time.Duration, bool) 
 	}
 	tt.attempt++
 	if tt.infinite {
-		return min(positiveJitter(min(base, infiniteThrottleCap), throttleJitterPct, tt.rand), infiniteThrottleCap), true
+		return min(positiveJitter(base, throttleJitterPct, tt.rand), retryAfterCeiling), true
 	}
 	wait := positiveJitter(base, throttleJitterPct, tt.rand)
 	if tt.elapsed+wait > tt.budget {

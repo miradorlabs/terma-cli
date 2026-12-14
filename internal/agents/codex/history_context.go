@@ -3,6 +3,7 @@ package codex
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"time"
 	"unicode/utf8"
 
@@ -32,8 +33,8 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 			RepositoryURL string `json:"repository_url"`
 		} `json:"git"`
 	}
-	if json.Unmarshal(raw, &pl) != nil {
-		return nil
+	if json.Unmarshal(raw, &pl) != nil || string(raw) == "null" {
+		return errors.New("invalid Codex session metadata")
 	}
 	if id := cmp.Or(pl.ID, pl.SessionID); session.ValidID(id) && p.sessionID == "" {
 		p.sessionID = id

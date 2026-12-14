@@ -43,6 +43,9 @@ type supervisedRun struct {
 	fence       func()
 	exit        int
 	exitSet     bool
+	retryState  string
+	retryAt     time.Time
+	retryErr    error
 }
 
 func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploadArgs) error {
@@ -108,7 +111,7 @@ func (app *App) validateSupervisedJob(args historyUploadArgs, env, project, serv
 	if err != nil || !found {
 		return backfillmeta.Job{}, ExitNotSetUp
 	}
-	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning {
+	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning || job.NextAttemptAt.After(time.Now()) {
 		return job, ExitYielded
 	}
 	serverKey := serverKeySignIn || lane == sendas.NoPersonLane
@@ -180,6 +183,7 @@ func supervisedValidityError(code int) error {
 func (s *supervisedRun) apply(opts *history.Options) {
 	opts.Supervised = true
 	opts.JobGeneration = s.job.Generation
+	opts.FirstGeneration = s.job.FirstGeneration
 	opts.InfiniteOffline = true
 	opts.InfiniteThrottle = true
 	opts.DiscoverWorkers = 1
@@ -302,6 +306,18 @@ func (s *supervisedRun) hardExit(code int) {
 	os.Exit(code)
 }
 
+func (s *supervisedRun) deferRetry(state string, wait time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	until := time.Now().Add(wait)
+	if until.After(s.retryAt) {
+		s.retryState, s.retryAt = state, until
+		s.retryErr = backfillmeta.SetWait(s.app.stateDir, s.job, state, until)
+	}
+	s.cancel()
+	return context.Canceled
+}
+
 func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, sum history.Summary, uploadErr error) error {
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), statusWriteTimeout)
 	defer cancel()
@@ -311,14 +327,15 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		prev, found, _ = status.ReadBackfillStatus(wctx)
 	}
 	out := decideSupervisedOutcome(sum, uploadErr, s.yielded.Load(), prev, found, s.job.Generation)
-	s.mu.Lock()
-	s.exit, s.exitSet = out.exit, true
-	s.mu.Unlock()
-	if out.idle {
-		_, _ = backfillmeta.MarkIdleIf(s.app.stateDir, s.account, s.profile, s.job.Generation)
+	if s.retryState != "" && !s.yielded.Load() {
+		out = supervisedOutcome{state: s.retryState, exit: ExitIncomplete}
+		if s.retryErr != nil {
+			out.state, out.lastError = backfillmeta.StateRetryBackoff, s.retryErr.Error()
+		}
+		out = withDroppedWarning(out, sum, prev, found, s.job.Generation)
 	}
 	if status == nil {
-		return nil
+		return uploadErr
 	}
 	next := prev
 	if !found || !backfillmeta.CarriesCounters(prev, s.job.Generation) {
@@ -330,8 +347,23 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	next.UpdatedAt = time.Now().UTC()
 	next.WorkerPID = os.Getpid()
 	next.SessionsFailed = max(next.SessionsFailed, countFailed(sum))
-	_ = status.WriteBackfillStatus(wctx, next)
-	return nil
+	err := status.WriteBackfillStatus(wctx, next)
+	if err == nil {
+		switch {
+		case out.idle:
+			_, err = backfillmeta.MarkIdleIf(s.app.stateDir, s.account, s.profile, s.job.Generation)
+		case out.state == backfillmeta.StateDeferredRetry:
+			window, _ := parseHistoryActiveWindow(s.job.ActiveWindow)
+			err = backfillmeta.SetWait(s.app.stateDir, s.job, out.state, next.UpdatedAt.Add(max(window, time.Hour)))
+		}
+	}
+	if err != nil {
+		out.exit = ExitIncomplete
+	}
+	s.mu.Lock()
+	s.exit, s.exitSet = out.exit, true
+	s.mu.Unlock()
+	return err
 }
 
 func countFailed(sum history.Summary) int {
@@ -347,6 +379,9 @@ func countFailed(sum history.Summary) int {
 func (s *supervisedRun) result(err error) error {
 	if s.yielded.Load() || errors.Is(err, history.ErrYielded) {
 		return exitWith(ExitYielded)
+	}
+	if s.retryState != "" && errors.Is(err, context.Canceled) {
+		return exitWith(ExitIncomplete)
 	}
 	if he, ok := errors.AsType[*historyError](err); ok {
 		return exitWith(he.exit)

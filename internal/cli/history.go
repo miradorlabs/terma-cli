@@ -349,6 +349,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	}
 	if supervised {
 		args.sup.apply(&opts)
+		transport.DeferRetry, holdings.DeferRetry = args.sup.deferRetry, args.sup.deferRetry
 	}
 	applyHistoryWaits(opts, transport, holdings)
 	sum, uploadErr := history.Upload(uploadCtx, opts)

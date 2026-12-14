@@ -26,6 +26,7 @@ const (
 const jobLockWait = 5 * time.Second
 
 type Job struct {
+	FirstGeneration  uint64            `json:"first_generation,omitempty"`
 	Generation       uint64            `json:"generation"`
 	Account          string            `json:"account"`
 	Profile          string            `json:"profile"`
@@ -43,6 +44,8 @@ type Job struct {
 	OfflineWait      string            `json:"offline_wait,omitempty"`
 	Harnesses        []string          `json:"harnesses,omitempty"`
 	MaxRate          string            `json:"max_rate,omitempty"`
+	NextAttemptAt    time.Time         `json:"next_attempt_at,omitzero"`
+	WaitState        string            `json:"wait_state,omitempty"`
 	UpdatedAtNS      int64             `json:"updated_at_ns"`
 }
 
@@ -130,10 +133,17 @@ func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
 		return Job{}, false, nil
 	}
 	j, err := UpdateJob(stateDir, account, profile, func(j *Job, found bool) error {
-		if !found {
+		if !found || j.DesiredState == DesiredIdle {
 			return fs.ErrNotExist
 		}
+		if j.FirstGeneration == 0 {
+			j.FirstGeneration = j.Generation
+		}
 		j.DesiredState = state
+		if !Waiting(j.WaitState) {
+			j.WaitState = ""
+			j.NextAttemptAt = time.Time{}
+		}
 		return nil
 	})
 	if errors.Is(err, fs.ErrNotExist) {
@@ -143,6 +153,27 @@ func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
 }
 
 func MarkIdleIf(stateDir, account, profile string, generation uint64) (bool, error) {
+	return updateCurrent(stateDir, account, profile, generation, func(j *Job) {
+		j.DesiredState = DesiredIdle
+		j.WaitState = ""
+		j.NextAttemptAt = time.Time{}
+	})
+}
+
+func SetWait(stateDir string, job Job, state string, until time.Time) error {
+	_, err := updateCurrent(stateDir, job.Account, job.Profile, job.Generation, func(j *Job) {
+		if Waiting(j.WaitState) && j.NextAttemptAt.After(until) && j.NextAttemptAt.After(time.Now()) {
+			return
+		}
+		j.WaitState, j.NextAttemptAt = state, until.UTC()
+		if Waiting(state) {
+			j.UpdatedAtNS = time.Now().UnixNano()
+		}
+	})
+	return err
+}
+
+func updateCurrent(stateDir, account, profile string, generation uint64, apply func(*Job)) (bool, error) {
 	root, err := Root(stateDir, account, profile)
 	if err != nil {
 		return false, err
@@ -153,7 +184,7 @@ func MarkIdleIf(stateDir, account, profile string, generation uint64) (bool, err
 		if err != nil || !found || j.Generation != generation {
 			return err
 		}
-		j.DesiredState = DesiredIdle
+		apply(&j)
 		marked = true
 		return writeJob(root, j)
 	})

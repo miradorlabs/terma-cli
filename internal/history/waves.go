@@ -20,6 +20,7 @@ const (
 )
 
 type historyFamily struct {
+	resume  bool
 	srcIdx  int
 	src     agents.HistorySource
 	files   []agents.HistoryFile
@@ -34,12 +35,21 @@ type waveRouteState struct {
 	struck   bool
 }
 
-func buildFamilies(sources []discoveredSource) []historyFamily {
+func buildFamilies(sources []discoveredSource, resumable map[string]bool) []historyFamily {
 	var out []historyFamily
 	for i, ds := range sources {
 		out = append(out, familiesOf(i, ds.src, ds.files)...)
 	}
+	for i, fam := range out {
+		out[i].resume = slices.ContainsFunc(fam.files, func(f agents.HistoryFile) bool { return resumable[SessionKey(f.SourceSystem, f.SessionID)] })
+	}
 	slices.SortStableFunc(out, func(a, b historyFamily) int {
+		if a.resume != b.resume {
+			if a.resume {
+				return -1
+			}
+			return 1
+		}
 		return cmp.Or(b.modTime.Compare(a.modTime), strings.Compare(a.src.SourceSystem(), b.src.SourceSystem()), strings.Compare(a.minID, b.minID))
 	})
 	return out
@@ -162,6 +172,7 @@ func runWaves(
 	labelFor func(routing.Project) string,
 	now time.Time,
 	activeWindow time.Duration,
+	listedTotal *int,
 	report func(ProgressEvent),
 	sum *Summary,
 ) error {
@@ -174,20 +185,25 @@ func runWaves(
 		listed += len(ds.files)
 	}
 	report(ProgressEvent{Kind: ProgressDiscover, Total: listed, Skips: maps.Clone(sum.SkippedSessions)})
-	cache := newScanCache(ctx, opts, now)
+	cache := newScanCache(opts, now)
 	completed := false
 	defer func() { cache.finish(completed) }()
 	routes := map[string]*waveRouteState{}
 	orgBlocked := map[string]string{}
-	for _, wave := range sliceWaves(buildFamilies(sources), defaultWaveFamilies, waveSourceByteSoftCap) {
+	for _, wave := range sliceWaves(buildFamilies(sources, resumableKeys), defaultWaveFamilies, waveSourceByteSoftCap) {
 		p := &routePlanner{
 			opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys,
 			labelFor: labelFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
 		}
 		for _, ds := range waveSources(wave) {
+			listed -= len(ds.files)
 			if err := p.planFiles(ctx, ds.src, ds.files); err != nil {
 				return err
 			}
+		}
+		*listedTotal = listed + handledSessions(sum)
+		for _, b := range p.buckets {
+			*listedTotal += len(b.sessions)
 		}
 		eids := slices.Sorted(maps.Keys(p.buckets))
 		for _, eid := range eids {

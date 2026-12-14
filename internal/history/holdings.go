@@ -73,8 +73,10 @@ type APIHoldingsChecker struct {
 	Sleep            func(context.Context, time.Duration) error
 	Rand             func() float64
 	OfflineWait      time.Duration
+	OfflineWaitSet   bool
 	InfiniteOffline  bool
 	InfiniteThrottle bool
+	DeferRetry       func(state string, wait time.Duration) error
 	Now              func() time.Time
 	Recheck          func(context.Context) error
 

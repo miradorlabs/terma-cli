@@ -90,5 +90,6 @@ func resolveHistoryRates(spec string, cfg config.Config, background bool) (histo
 
 func applyHistoryWaits(opts history.Options, transport *history.Transport, holdings *history.APIHoldingsChecker) {
 	transport.OfflineWait, transport.InfiniteOffline, transport.InfiniteThrottle = opts.OfflineWait, opts.InfiniteOffline, opts.InfiniteThrottle
+	holdings.OfflineWaitSet = true
 	holdings.OfflineWait, holdings.InfiniteOffline, holdings.InfiniteThrottle = opts.OfflineWait, opts.InfiniteOffline, opts.InfiniteThrottle
 }

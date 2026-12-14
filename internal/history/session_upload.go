@@ -45,7 +45,7 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 	if !ok {
 		return &routeStop{skipReason: skipReason, reason: reasonDetail}, nil
 	}
-	if len(sp.unknownCwds) != 0 && !routingPoliciesMatch(opts.State, freshState, now) {
+	if (len(sp.unknownCwds) != 0 || len(sp.recoveredCwds) != 0) && !routingPoliciesMatch(opts.State, freshState, now) {
 		return &routeStop{skipReason: SkipPolicyChanged, reason: "routing or content policy changed after discovery; re-run to apply updated policy"}, nil
 	}
 	sessionResolver := newCwdResolver(freshState, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)

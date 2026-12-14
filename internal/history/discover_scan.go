@@ -138,7 +138,7 @@ func scanHistoryFile(
 	}
 	var priorOrigins map[string]string
 	if cacheable {
-		segs, hit := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp)
+		segs, hit, refresh := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp)
 		if hit && !f.RequiresCheckout {
 			for i, cs := range segs {
 				if err := ctx.Err(); err != nil {
@@ -146,12 +146,15 @@ func scanHistoryFile(
 					return res
 				}
 				remote := res.addSegment(ctx, cs.segment(f.SourceSystem, f.SessionID), resolver, consented)
-				if cache.store != nil && cs.WorktreeRemote == "" {
+				if cache.store != nil && cs.WorktreeRemote == "" && remote != "" {
+					refresh = true
 					segs[i].WorktreeRemote = remote
 				}
 			}
 			if !slices.ContainsFunc(res.segs, func(s segSummary) bool { return s.ok && s.target.Location.Kind == routing.Unknown }) {
-				cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: segs})
+				if refresh {
+					cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: segs})
+				}
 				return res
 			}
 			res.segs = nil

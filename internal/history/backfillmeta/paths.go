@@ -34,7 +34,7 @@ func ProfileDir(stateDir, account, profile, label string) (string, error) {
 	if !ValidSegment(profile) {
 		return "", fmt.Errorf("invalid %s profile %q", label, profile)
 	}
-	return filepath.Join(stateDir, Dir, "@"+account, profile), nil
+	return filepath.Abs(filepath.Join(stateDir, Dir, "@"+account, profile))
 }
 
 func DBPath(stateDir, account, profile string) (string, error) {

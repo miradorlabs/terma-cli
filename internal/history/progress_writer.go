@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+
 	"sync"
 	"time"
 
@@ -14,17 +15,18 @@ const (
 )
 
 type progressWriter struct {
-	mu         sync.Mutex
-	store      *Store
-	base       backfillmeta.Status
-	last       time.Time
-	interval   time.Duration
-	now        func() time.Time
-	wire       func() int64
-	cur        backfillmeta.Status
-	lastWire   int64
-	lastWireAt time.Time
-	pause      string
+	mu              sync.Mutex
+	firstGeneration uint64
+	store           *Store
+	base            backfillmeta.Status
+	last            time.Time
+	interval        time.Duration
+	now             func() time.Time
+	wire            func() int64
+	cur             backfillmeta.Status
+	lastWire        int64
+	lastWireAt      time.Time
+	pause           string
 }
 
 func newProgressWriter(store *Store, gen uint64, pid int, now func() time.Time, wire func() int64) *progressWriter {
@@ -75,6 +77,9 @@ func (p *progressWriter) observe(sum *Summary, remaining int, force bool) {
 	p.cur.BytesSent = p.base.BytesSent + sum.SentBytes
 	if remaining >= 0 {
 		p.cur.SessionsRemaining = remaining
+	}
+	if sum.SkippedSegments[SkipRecordTooLarge] > 0 || sum.SkippedSessions[SkipRecordTooLarge] > 0 {
+		p.cur.LastError = backfillmeta.DroppedWarning
 	}
 	p.flushLocked(force)
 }
@@ -146,8 +151,15 @@ func (p *progressWriter) flushLocked(force bool) {
 	case PauseStateThrottled:
 		st.State = backfillmeta.StateThrottled
 	}
-	if prev, ok, err := p.store.ReadBackfillStatus(context.Background()); err == nil && ok && prev.Generation == st.Generation {
-		st.DeferredFingerprint, st.DeferredPasses = prev.DeferredFingerprint, prev.DeferredPasses
+	if prev, ok, err := p.store.ReadBackfillStatus(context.Background()); err == nil && ok {
+		if prev.Generation == st.Generation {
+			st.DeferredFingerprint, st.DeferredPasses = prev.DeferredFingerprint, prev.DeferredPasses
+			if st.LastError == "" {
+				st.LastError = prev.LastError
+			}
+		} else if prev.HasDropsSince(p.firstGeneration) {
+			st.LastError = backfillmeta.DroppedWarning
+		}
 	}
 	st.UpdatedAt = now
 	_ = p.store.WriteBackfillStatus(context.Background(), st)

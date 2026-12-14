@@ -98,7 +98,10 @@ func discoverAndPlan(
 	if err != nil {
 		return nil, nil, err
 	}
-	cache := newScanCache(ctx, opts, now)
+	cache := newScanCache(opts, now)
+	if opts.DryRun {
+		cache.loadPreview(ctx, opts, sources, resumableKeys)
+	}
 	completed := false
 	defer func() { cache.finish(completed) }()
 	p := &routePlanner{
@@ -157,6 +160,10 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 				continue
 			}
 			eid := rs.target.Project.EnrollmentID
+			if opts.blockedLegacy[eid] != nil {
+				sum.addSkippedSegment(SkipUnreadable, 1)
+				continue
+			}
 			if f.OutsideSince && !p.resumableByRoute[eid][key] {
 				continue
 			}
@@ -170,6 +177,12 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			if !opts.DryRun {
 				sp := p.addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
 				sp.unknownCwds = unknownCwds
+				if rs.target.recovered {
+					if sp.recoveredCwds == nil {
+						sp.recoveredCwds = make(map[string]bool)
+					}
+					sp.recoveredCwds[rs.target.Checkout.Cwd] = true
+				}
 			}
 		}
 		if !opts.DryRun || !anyRouted {
@@ -228,6 +241,9 @@ func (p *routePlanner) measureDryRun(ctx context.Context, src agents.HistorySour
 		return nil
 	}
 	for eid, est := range byRoute {
+		if p.opts.blockedLegacy[eid] != nil {
+			continue
+		}
 		p.addBucketPlan(eid, est.project, key, f, companions, src, est.records, est.bytes)
 	}
 	return nil

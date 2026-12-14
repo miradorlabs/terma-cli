@@ -51,13 +51,15 @@ type Options struct {
 	InfiniteOffline  bool
 	InfiniteThrottle bool
 	JobGeneration    uint64
+	FirstGeneration  uint64
 	AcquireLock      func() (func(), error)
 	OnStoreOpened    func(fenceAndClose func())
 	BeforeDiscover   func([]agents.HistorySource) error
 	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
 
-	store     *Store
-	worktrees map[string]worktreeOrigin
+	blockedLegacy map[string]error
+	store         *Store
+	worktrees     map[string]worktreeOrigin
 }
 
 type StatusStore interface {

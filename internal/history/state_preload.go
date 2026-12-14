@@ -12,6 +12,9 @@ func preloadStates(opts Options, store *Store) (map[string]RouteState, map[strin
 	byRoute := map[string]map[string]bool{}
 	resumable := map[string]bool{}
 	for _, t := range opts.State.Projects {
+		if opts.blockedLegacy[t.EnrollmentID] != nil {
+			continue
+		}
 		var (
 			st  RouteState
 			err error

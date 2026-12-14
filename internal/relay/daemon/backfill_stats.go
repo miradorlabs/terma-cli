@@ -67,7 +67,7 @@ func (b *Backfill) readStats() *relay.HistoryBackfillStats {
 		cancel()
 		if err == nil && found {
 			var current bool
-			st, current = backfillmeta.ForGeneration(st, j.Generation)
+			st, current = j.Status(st)
 			if current {
 				out.State = st.State
 			}
@@ -84,6 +84,7 @@ func (b *Backfill) readStats() *relay.HistoryBackfillStats {
 			out.State = backfillmeta.StateRunning
 		}
 	}
+	lastError := out.LastError
 	b.mu.Lock()
 	h := b.holds[jobKey(j)]
 	if h != nil && h.generation == j.Generation && pid == 0 && j.DesiredState == backfillmeta.DesiredRunning {
@@ -94,5 +95,9 @@ func (b *Backfill) readStats() *relay.HistoryBackfillStats {
 		}
 	}
 	b.mu.Unlock()
+	if pid == 0 && j.DesiredState == backfillmeta.DesiredRunning && j.NextAttemptAt.After(b.cfg.Now()) {
+		out.State, out.NextAttemptAt = j.WaitState, j.NextAttemptAt
+		out.LastError = lastError
+	}
 	return out
 }

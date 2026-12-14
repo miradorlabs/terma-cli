@@ -210,6 +210,7 @@ func TestDecideSupervisedOutcome(t *testing.T) {
 func TestHistoryBackgroundQueuesAJobAndNamesOnlyPrimaryCommands(t *testing.T) {
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)
+	earliest := time.Now().Add(-90 * 24 * time.Hour)
 	out, errOut, err := termaRun{}.exec(t, "history", "upload", "--background", "--since", "90d", "--max-rate", "2Mbps")
 	if err != nil {
 		t.Fatalf("--background: %v\n%s%s", err, out, errOut)
@@ -221,7 +222,8 @@ func TestHistoryBackgroundQueuesAJobAndNamesOnlyPrimaryCommands(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("job = %v %v", found, err)
 	}
-	if job.Generation != 1 || job.DesiredState != backfillmeta.DesiredRunning || job.DesiredSince != "90d" || job.MaxRate != "2Mbps" || job.Environment == "" {
+	cutoff, parseErr := time.Parse(time.RFC3339Nano, job.DesiredSince)
+	if job.Generation != 1 || job.DesiredState != backfillmeta.DesiredRunning || parseErr != nil || cutoff.Before(earliest) || cutoff.After(time.Now().Add(-90*24*time.Hour)) || job.MaxRate != "2Mbps" || job.Environment == "" {
 		t.Fatalf("job = %+v", job)
 	}
 	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background"); err != nil {

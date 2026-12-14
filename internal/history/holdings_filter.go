@@ -121,6 +121,7 @@ func filterHeldCandidates(
 type holdingsGuardKey struct{}
 
 type holdingsGuard struct {
+	global  bool
 	byID    map[string][]*routeSessionPlan
 	opts    Options
 	recheck func(context.Context) error
@@ -128,26 +129,22 @@ type holdingsGuard struct {
 
 func checkCandidateHoldings(ctx context.Context, opts Options, fresh routing.State, b *routeBucket, ids []string) (HeldSet, error) {
 	ctx = withHoldingsRecheck(ctx, holdingsRouteRecheck(opts, fresh, b.project.EnrollmentID))
-	var byID map[string][]*routeSessionPlan
+	byID := make(map[string][]*routeSessionPlan)
+	protected := false
 	for _, sp := range b.sessions {
-		if len(sp.unknownCwds) == 0 {
-			continue
-		}
-		if byID == nil {
-			byID = make(map[string][]*routeSessionPlan)
-		}
+		protected = protected || len(sp.unknownCwds)+len(sp.recoveredCwds) > 0
 		byID[sp.file.SessionID] = append(byID[sp.file.SessionID], sp)
 		for _, id := range ancestorIDs(sp) {
 			byID[id] = append(byID[id], sp)
 		}
 	}
-	if len(byID) != 0 {
-		guard := &holdingsGuard{byID, opts, holdingsRouteRecheck(opts, opts.State, b.project.EnrollmentID)}
+	guard := &holdingsGuard{b.project.Policy.Global(), byID, opts, holdingsRouteRecheck(opts, opts.State, b.project.EnrollmentID)}
+	if protected {
 		if err := guard.check(ctx, ids); err != nil {
 			return HeldSet{}, err
 		}
-		ctx = context.WithValue(ctx, holdingsGuardKey{}, guard)
 	}
+	ctx = context.WithValue(ctx, holdingsGuardKey{}, guard)
 	return opts.Holdings.Check(ctx, b.project, ids)
 }
 
@@ -169,7 +166,7 @@ func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
 			}
 			seen[sp] = true
 			source := sp.file.SourceSystem
-			if !sp.stillMissing(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, true) {
+			if !sp.stillMissing(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
@@ -178,8 +175,5 @@ func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
 			consented[source] = true
 		}
 	}
-	if len(consented) != 0 {
-		return g.recheck(ctx)
-	}
-	return nil
+	return g.recheck(ctx)
 }

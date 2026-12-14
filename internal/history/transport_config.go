@@ -202,6 +202,9 @@ func (s *sendAttempt) waitOffline(ctx context.Context, final error, status int, 
 		if !t.InfiniteOffline {
 			wait = min(wait, t.OfflineWait-elapsed)
 		}
+		if t.DeferRetry != nil {
+			return t.DeferRetry(PauseStateOffline, wait)
+		}
 		s.offline.paused = true
 		t.pauseState(PauseStateOffline, final.Error())
 	}

@@ -72,7 +72,7 @@ func TestFamiliesSortNewestFirstAcrossAgentsAndStayWhole(t *testing.T) {
 		agents.HistoryFile{SessionID: "new", ModTime: now.Add(-2 * time.Hour)},
 		agents.HistoryFile{SessionID: "mid", ModTime: now.Add(-50 * time.Hour)},
 	)
-	fams := buildFamilies([]discoveredSource{{src: old, files: old.files}, {src: recent, files: recent.files}})
+	fams := buildFamilies([]discoveredSource{{src: old, files: old.files}, {src: recent, files: recent.files}}, nil)
 	var got []string
 	for _, f := range fams {
 		var ids []string
@@ -102,7 +102,7 @@ func TestWavesKeepAThousandChildFamilyInOneWave(t *testing.T) {
 		files = append(files, agents.HistoryFile{SourceSystem: "claude", SessionID: fmt.Sprintf("solo-%04d", i), ModTime: now.Add(-time.Duration(i+2) * time.Minute)})
 	}
 	src := &stubHistorySource{source: "claude", files: files}
-	waves := sliceWaves(buildFamilies([]discoveredSource{{src: src, files: files}}), defaultWaveFamilies, waveSourceByteSoftCap)
+	waves := sliceWaves(buildFamilies([]discoveredSource{{src: src, files: files}}, nil), defaultWaveFamilies, waveSourceByteSoftCap)
 	if len(waves) != 2 || len(waves[0]) != defaultWaveFamilies {
 		t.Fatalf("waves = %d (first %d families), want 250 then the rest", len(waves), len(waves[0]))
 	}

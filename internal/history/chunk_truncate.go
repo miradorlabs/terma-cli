@@ -21,7 +21,7 @@ const (
 )
 
 var truncateExemptKeys = map[string]bool{
-	"session.id":                      true,
+	semconv.SessionIDKey:              true,
 	"gen_ai.conversation.id":          true,
 	"event.name":                      true,
 	semconv.MiradorProjectIDKey:       true,
@@ -90,9 +90,13 @@ func stampTruncated(attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
 	return append(attrs, &commonpb.KeyValue{Key: semconv.TermaRecordTruncatedKey, Value: v})
 }
 
+func exemptFromTruncation(key string) bool {
+	return truncateExemptKeys[key] || key == "id" || strings.HasSuffix(key, ".id") || strings.HasSuffix(key, "_id")
+}
+
 func collectAttrLeaves(leaves []truncLeaf, prefix string, attrs []*commonpb.KeyValue) []truncLeaf {
 	for _, kv := range attrs {
-		if kv.GetValue() == nil || truncateExemptKeys[kv.GetKey()] {
+		if kv.GetValue() == nil || exemptFromTruncation(kv.GetKey()) {
 			continue
 		}
 		leaves = collectValueLeaves(leaves, prefix+"/"+kv.GetKey(), kv.Value)
@@ -117,7 +121,7 @@ func collectValueLeaves(leaves []truncLeaf, path string, v *commonpb.AnyValue) [
 		}
 	case *commonpb.AnyValue_KvlistValue:
 		for _, kv := range x.KvlistValue.GetValues() {
-			if kv.GetValue() != nil {
+			if kv.GetValue() != nil && !exemptFromTruncation(kv.GetKey()) {
 				leaves = collectValueLeaves(leaves, path+"/"+kv.GetKey(), kv.Value)
 			}
 		}
@@ -165,24 +169,42 @@ func shrinkLeaves(env proto.Message, leaves []truncLeaf, maxBytes int) bool {
 		}
 		return a - b
 	})
-	for _, idx := range order {
-		l := leaves[idx]
-		cur := l.get()
-		if len(cur) <= truncateLeafKeep+len(truncatedSuffix) {
-			continue
+	original := make([]string, len(order))
+	for i, idx := range order {
+		original[i] = leaves[idx].get()
+	}
+	applied := 0
+	fits := func(n int) bool {
+		for applied < n {
+			cur := original[applied]
+			if len(cur) > truncateLeafKeep+len(truncatedSuffix) {
+				leaves[order[applied]].set(cutUTF8(cur, truncateLeafKeep) + truncatedSuffix)
+			}
+			applied++
 		}
-		excess := size - maxBytes
-		keep := max(truncateLeafKeep, len(cur)-excess-len(truncatedSuffix))
-		if keep >= len(cur) {
-			continue
+		for applied > n {
+			applied--
+			leaves[order[applied]].set(original[applied])
 		}
-		l.set(cutUTF8(cur, keep) + truncatedSuffix)
-		size = proto.Size(env)
-		if size <= maxBytes {
-			return true
+		return proto.Size(env) <= maxBytes
+	}
+	if !fits(len(order)) {
+		return false
+	}
+	lo, hi := 0, len(order)
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if fits(mid) {
+			hi = mid
+		} else {
+			lo = mid
 		}
 	}
-	return false
+	fits(lo)
+	cur := original[lo]
+	keep := max(truncateLeafKeep, len(cur)-(proto.Size(env)-maxBytes)-len(truncatedSuffix))
+	leaves[order[lo]].set(cutUTF8(cur, keep) + truncatedSuffix)
+	return proto.Size(env) <= maxBytes
 }
 
 func cutUTF8(s string, n int) string {

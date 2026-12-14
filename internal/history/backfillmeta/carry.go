@@ -1,5 +1,21 @@
 package backfillmeta
 
+import "strings"
+
+const DroppedWarning = "Some records were too large to upload."
+
+func (st Status) HasDropsSince(first uint64) bool {
+	return first > 0 && st.Generation >= first && strings.HasPrefix(st.LastError, DroppedWarning)
+}
+
+func (j Job) Status(st Status) (Status, bool) {
+	out, current := ForGeneration(st, j.Generation)
+	if !current && st.HasDropsSince(j.FirstGeneration) {
+		out.LastError = DroppedWarning
+	}
+	return out, current
+}
+
 func CarriesCounters(prev Status, gen uint64) bool {
 	return prev.Generation == gen || prev.State != StateComplete && prev.State != StateCompleteWithIssues
 }

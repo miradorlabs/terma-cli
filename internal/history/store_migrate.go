@@ -25,7 +25,7 @@ type legacyState struct {
 	state RouteState
 }
 
-func legacyStateFiles(dir, account, profile string) ([]legacyState, error) {
+func legacyStateFiles(dir, account, profile string, blocked map[string]error) ([]legacyState, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if isNotExist(err) {
@@ -36,7 +36,7 @@ func legacyStateFiles(dir, account, profile string) ([]legacyState, error) {
 	var out []legacyState
 	for _, ent := range entries {
 		name := ent.Name()
-		if strings.HasPrefix(name, ".") || name == backfillmeta.JobFile || !strings.HasSuffix(name, legacyStateSuffix) || !ent.Type().IsRegular() {
+		if strings.HasPrefix(name, ".") || name == backfillmeta.JobFile || !strings.HasSuffix(name, legacyStateSuffix) {
 			continue
 		}
 		enrollment := strings.TrimSuffix(name, legacyStateSuffix)
@@ -45,6 +45,10 @@ func legacyStateFiles(dir, account, profile string) ([]legacyState, error) {
 		}
 		path := filepath.Join(dir, name)
 		st, err := readLegacyState(path, account, profile, enrollment)
+		if err != nil && blocked != nil {
+			blocked[enrollment] = err
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -55,6 +59,13 @@ func legacyStateFiles(dir, account, profile string) ([]legacyState, error) {
 }
 
 func readLegacyState(path, account, profile, enrollment string) (RouteState, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return RouteState{}, err
+	}
+	if !fi.Mode().IsRegular() {
+		return RouteState{}, fmt.Errorf("history state %s is not a regular file", path)
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return RouteState{}, err
@@ -66,21 +77,37 @@ func readLegacyState(path, account, profile, enrollment string) (RouteState, err
 	if st.Account != account || st.Profile != profile || st.Enrollment != enrollment {
 		return RouteState{}, fmt.Errorf("history state %s identity mismatch", path)
 	}
+	if st.Version != stateSchemaVersion {
+		return RouteState{}, fmt.Errorf("unsupported history state version %d", st.Version)
+	}
+	for k, rec := range st.Done {
+		if rec.SourceSystem == "" || rec.SessionID == "" || k != SessionKey(rec.SourceSystem, rec.SessionID) || rec.AckedChunks != 0 || rec.AckedChainHash != "" {
+			return RouteState{}, fmt.Errorf("invalid completion in %s", path)
+		}
+		for _, offset := range rec.StreamOffsets {
+			if offset < 0 {
+				return RouteState{}, fmt.Errorf("invalid offset in %s", path)
+			}
+		}
+	}
+	for k, rec := range st.InProgress {
+		if k != SessionKey(rec.SourceSystem, rec.SessionID) {
+			return RouteState{}, fmt.Errorf("invalid session in %s", path)
+		}
+	}
+	for k, rec := range st.Failed {
+		if k != SessionKey(rec.SourceSystem, rec.SessionID) {
+			return RouteState{}, fmt.Errorf("invalid failure in %s", path)
+		}
+	}
 	return st, nil
 }
 
-func ensureMigratedDB(path, account, profile string) error {
-	if dbExists(path) {
-		return nil
-	}
+func ensureMigratedDB(path, account, profile string, legacy []legacyState) error {
 	if fi, err := os.Lstat(path); err == nil && !fi.Mode().IsRegular() {
 		return fmt.Errorf("history ledger %s is not a regular file", path)
 	}
 	dir := filepath.Dir(path)
-	legacy, err := legacyStateFiles(dir, account, profile)
-	if err != nil {
-		return err
-	}
 	tmp := path + ledgerTempSuffix
 	for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
 		if err := os.Remove(tmp + suffix); err != nil && !isNotExist(err) {
@@ -143,7 +170,16 @@ func buildLedger(tmp, account, profile string, legacy []legacyState) error {
 
 func retireLegacy(legacy []legacyState) error {
 	for _, l := range legacy {
-		if err := os.Rename(l.path, l.path+migratedSuffix); err != nil && !isNotExist(err) {
+		dest := l.path + migratedSuffix
+		for n := 1; ; n++ {
+			if _, err := os.Lstat(dest); isNotExist(err) {
+				break
+			} else if err != nil {
+				return err
+			}
+			dest = fmt.Sprintf("%s%s.%d", l.path, migratedSuffix, n)
+		}
+		if err := os.Rename(l.path, dest); err != nil && !isNotExist(err) {
 			return err
 		}
 	}
@@ -153,13 +189,21 @@ func retireLegacy(legacy []legacyState) error {
 	return nil
 }
 
-func (s *Store) importStrayJSON() error {
-	legacy, err := legacyStateFiles(filepath.Dir(s.path), s.account, s.profile)
-	if err != nil || len(legacy) == 0 {
-		return err
+func (s *Store) importStrayJSON(legacy []legacyState) error {
+	if len(legacy) == 0 {
+		return nil
 	}
 	if err := s.write(true, func(ctx context.Context, tx *sql.Tx) error {
 		for _, l := range legacy {
+			for key, rec := range l.state.Done {
+				if rec.UpdatedAt.IsZero() || l.state.ProjectID == "" {
+					continue
+				}
+				if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE enrollment=? AND session_key=? AND project_id=? AND source_system=? AND session_id=? AND state='failed' AND updated_at_ns<?`,
+					l.state.Enrollment, key, l.state.ProjectID, rec.SourceSystem, rec.SessionID, toNS(rec.UpdatedAt)); err != nil {
+					return err
+				}
+			}
 			if err := importRouteState(ctx, tx, "INSERT OR IGNORE", l.state); err != nil {
 				return err
 			}

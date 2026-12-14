@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 const historyStatusRead = 3 * time.Second
@@ -40,11 +42,24 @@ func (app *App) newHistoryStatusCommand() *cobra.Command {
 		Short: "Show how the background history upload is going",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if app.flags.output != "" {
+				format, err := app.resolveFormat()
+				if err != nil {
+					return err
+				}
+				switch format {
+				case output.FormatJSON:
+					asJSON = true
+				case output.FormatTable:
+				default:
+					return fmt.Errorf("history status supports table and json output, not %s", format)
+				}
+			}
 			st, err := app.historyBackfillStatus(cmd.Context())
 			if err != nil {
 				return err
 			}
-			if asJSON || app.flags.output == "json" {
+			if asJSON {
 				enc := json.NewEncoder(cmd.OutOrStdout())
 				enc.SetIndent("", "  ")
 				return enc.Encode(st)
@@ -83,7 +98,7 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 		}
 		if ok {
 			if found {
-				st, current = backfillmeta.ForGeneration(st, job.Generation)
+				st, current = job.Status(st)
 			}
 			out.State, out.WorkerPID = st.State, st.WorkerPID
 			if !current {
@@ -98,6 +113,10 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 	switch {
 	case found && job.DesiredState == backfillmeta.DesiredPaused:
 		out.State = backfillmeta.StatePaused
+	case found && job.DesiredState == backfillmeta.DesiredRunning && job.WaitState == backfillmeta.StatePausedAuth:
+		out.State, out.LastError = job.WaitState, "check this profile's sign-in with `terma setup`"
+	case found && job.DesiredState == backfillmeta.DesiredRunning && job.NextAttemptAt.After(time.Now()):
+		out.State = job.WaitState
 	case current && (out.State == backfillmeta.StateRunning || backfillmeta.Waiting(out.State)) && !out.WorkerAlive:
 		out.State = backfillmeta.StateIdle
 		if found && job.DesiredState == backfillmeta.DesiredRunning {

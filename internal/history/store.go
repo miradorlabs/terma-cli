@@ -128,6 +128,10 @@ func dbExists(path string) bool {
 }
 
 func OpenStoreForUpload(stateDir, account, profile string) (*Store, error) {
+	return openUploadStore(stateDir, account, profile, nil)
+}
+
+func openUploadStore(stateDir, account, profile string, blocked map[string]error) (*Store, error) {
 	path, err := DBPath(stateDir, account, profile)
 	if err != nil {
 		return nil, err
@@ -135,14 +139,21 @@ func OpenStoreForUpload(stateDir, account, profile string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	if err := ensureMigratedDB(path, account, profile); err != nil {
+	legacy, err := legacyStateFiles(filepath.Dir(path), account, profile, blocked)
+	if err != nil {
 		return nil, err
+	}
+	if !dbExists(path) {
+		if err := ensureMigratedDB(path, account, profile, legacy); err != nil {
+			return nil, err
+		}
+		legacy = nil
 	}
 	s, err := openStore(path, account, profile)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.importStrayJSON(); err != nil {
+	if err := s.importStrayJSON(legacy); err != nil {
 		_ = s.Close()
 		return nil, err
 	}
@@ -161,7 +172,11 @@ func openStore(path, account, profile string) (*Store, error) {
 	db.SetMaxIdleConns(1)
 	db.SetConnMaxLifetime(0)
 	s := &Store{db: db, path: path, account: account, profile: profile}
-	if err := initSchema(context.Background(), db, account, profile); err != nil {
+	if err := checkMeta(context.Background(), db, account, profile); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if _, err := db.ExecContext(context.Background(), storeDDL); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -174,7 +189,7 @@ func initSchema(ctx context.Context, q queryer, account, profile string) error {
 		return fmt.Errorf("create history ledger: %w", err)
 	}
 	for k, v := range map[string]string{"schema_version": storeSchemaVersion, "account": account, "profile": profile} {
-		if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)`, k, v); err != nil {
+		if _, err := q.ExecContext(ctx, `INSERT INTO meta (key, value) VALUES (?, ?)`, k, v); err != nil {
 			return err
 		}
 	}

@@ -127,6 +127,7 @@ type Transport struct {
 	OfflineWait      time.Duration
 	InfiniteOffline  bool
 	InfiniteThrottle bool
+	DeferRetry       func(state string, wait time.Duration) error
 	OnPauseState     func(state, lastErr string)
 	Now              func() time.Time
 	Sleep            func(context.Context, time.Duration) error
@@ -312,6 +313,9 @@ func (s *sendAttempt) waitThrottle(ctx context.Context, status int, retryAfter s
 	if !ok {
 		s.p.gate.bump()
 		return &TransientError{Err: fmt.Errorf("ingest returned HTTP %d and asked to wait %s, past the %s wait budget", status, wait.Round(time.Second), throttleWaitBudget)}
+	}
+	if t.DeferRetry != nil {
+		return t.DeferRetry(PauseStateThrottled, wait)
 	}
 	resumeAt := t.instant().add(wait)
 	s.p.gate.holdAt(resumeAt)

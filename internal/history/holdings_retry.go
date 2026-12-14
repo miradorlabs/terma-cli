@@ -62,17 +62,24 @@ type offlineTracker struct {
 }
 
 func (o *offlineTracker) next() (time.Duration, bool) {
+	bounded := !o.infinite && o.limit >= 0
+	if bounded && o.elapsed >= o.limit {
+		return 0, false
+	}
 	var base time.Duration
 	if o.attempt < offlineFastRetries {
 		base = offlineFastBase << o.attempt
 	} else {
-		if !o.infinite && o.elapsed >= o.limit {
+		if !o.infinite && o.limit < 0 {
 			return 0, false
 		}
 		base = min(offlineSustainedBase<<min(o.attempt-offlineFastRetries, 5), offlineSustainedMax)
 	}
 	o.attempt++
 	wait := positiveJitter(base, throttleJitterPct, o.rand)
+	if bounded {
+		wait = min(wait, o.limit-o.elapsed)
+	}
 	o.elapsed += wait
 	return wait, true
 }
@@ -102,7 +109,11 @@ func (c *APIHoldingsChecker) sleepFn(client *api.Client) func(context.Context, t
 
 func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Client, gate *pauseGate, call func(context.Context) error) error {
 	throttle := newThrottleTrackerFor(c.Rand, c.InfiniteThrottle)
-	offline := &offlineTracker{limit: c.OfflineWait, infinite: c.InfiniteOffline, rand: c.randFn()}
+	limit := c.OfflineWait
+	if limit == 0 && !c.OfflineWaitSet {
+		limit = -1
+	}
+	offline := &offlineTracker{limit: limit, infinite: c.InfiniteOffline, rand: c.randFn()}
 	short := 0
 	sleep := c.sleepFn(client)
 	for {
@@ -134,6 +145,14 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 		if !ok {
 			return err
 		}
+		if c.DeferRetry != nil {
+			if kind == holdingsThrottled {
+				return c.DeferRetry(PauseStateThrottled, wait)
+			}
+			if kind == holdingsOffline && offline.attempt > offlineFastRetries {
+				return c.DeferRetry(PauseStateOffline, wait)
+			}
+		}
 		if kind == holdingsOffline {
 			client.CloseIdleConnections()
 		}
@@ -160,10 +179,11 @@ func (c *APIHoldingsChecker) holdingsBackoff(kind holdingsFailure, err error, th
 		return w, true, ok
 	case holdingsThrottled:
 		apiErr, _ := errors.AsType[*api.Error](err)
-		w, ok := throttle.next(apiErr.RetryAfter)
-		if c.InfiniteThrottle {
-			w = min(w, infiniteThrottleCap)
+		after := apiErr.RetryAfter
+		if c.InfiniteThrottle && apiErr.RetryAfterHeader != "" {
+			after = parseRetryAfter(apiErr.RetryAfterHeader, c.now(), retryAfterCeiling)
 		}
+		w, ok := throttle.next(after)
 		return w, true, ok
 	case holdingsShortRetry:
 		if *short >= shortRetryAttempts {

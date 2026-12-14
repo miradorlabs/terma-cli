@@ -96,7 +96,10 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		return nil
 	}
 	var rec codexRolloutLine
-	if json.Unmarshal(line, &rec) != nil {
+	if err := json.Unmarshal(line, &rec); err != nil {
+		if rec.Type == "session_meta" || bytes.Contains(line, []byte(`"session_meta"`)) {
+			return err
+		}
 		return nil
 	}
 	var ts time.Time

@@ -24,6 +24,21 @@ type supervisedOutcome struct {
 }
 
 func decideSupervisedOutcome(sum history.Summary, uploadErr error, yielded bool, prev backfillmeta.Status, prevFound bool, gen uint64) supervisedOutcome {
+	out := classifySupervisedOutcome(sum, uploadErr, yielded, prev, prevFound, gen)
+	return withDroppedWarning(out, sum, prev, prevFound, gen)
+}
+
+func withDroppedWarning(out supervisedOutcome, sum history.Summary, prev backfillmeta.Status, prevFound bool, gen uint64) supervisedOutcome {
+	if sum.SkippedSegments[history.SkipRecordTooLarge] > 0 || sum.SkippedSessions[history.SkipRecordTooLarge] > 0 || prevFound && prev.Generation == gen && prev.HasDropsSince(gen) {
+		if out.state == backfillmeta.StateComplete {
+			out.state = backfillmeta.StateCompleteWithIssues
+		}
+		out.lastError = strings.TrimSpace(backfillmeta.DroppedWarning + " " + out.lastError)
+	}
+	return out
+}
+
+func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded bool, prev backfillmeta.Status, prevFound bool, gen uint64) supervisedOutcome {
 	sameGen := prevFound && prev.Generation == gen
 	keep := supervisedOutcome{}
 	if sameGen {
@@ -48,7 +63,7 @@ func decideSupervisedOutcome(sum history.Summary, uploadErr error, yielded bool,
 	unreadable := sum.SkippedSessions[history.SkipUnreadable] > 0 || sum.UnreadableRoots > 0 || sum.RetryableDiscoveryBlocked > 0
 	if !active && !unreadable {
 		out := supervisedOutcome{state: backfillmeta.StateComplete, idle: true}
-		if hasNewHistoryFailures(sum) {
+		if hasNewHistoryFailures(sum) || sameGen && prev.SessionsFailed > 0 {
 			out.state, out.lastError = backfillmeta.StateCompleteWithIssues, firstIssue(sum)
 		}
 		return out
@@ -63,7 +78,7 @@ func decideSupervisedOutcome(sum history.Summary, uploadErr error, yielded bool,
 		passes = prev.DeferredPasses + 1
 	}
 	detail := deferredDetail(sum)
-	if passes >= deferredConvergePasses {
+	if !active && passes >= deferredConvergePasses {
 		return supervisedOutcome{state: backfillmeta.StateCompleteWithIssues, lastError: detail, fingerprint: fp, passes: passes, idle: true}
 	}
 	return supervisedOutcome{state: backfillmeta.StateDeferredRetry, exit: ExitRetryDeferred, lastError: detail, fingerprint: fp, passes: passes}

@@ -13,7 +13,7 @@ func (s *Store) WriteBackfillStatus(ctx context.Context, st backfillmeta.Status)
 	if st.UpdatedAt.IsZero() {
 		st.UpdatedAt = time.Now()
 	}
-	return s.write(false, func(_ context.Context, tx *sql.Tx) error {
+	return s.write(st.State == backfillmeta.StateComplete || st.State == backfillmeta.StateCompleteWithIssues, func(_ context.Context, tx *sql.Tx) error {
 		wctx := context.WithoutCancel(ctx)
 		_, err := tx.ExecContext(wctx, `INSERT INTO backfill_status (id, `+backfillmeta.StatusColumns+`) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET

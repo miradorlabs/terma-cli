@@ -156,18 +156,29 @@ func (b *Backfill) next() (backfillmeta.Job, bool) {
 	}
 	now := b.cfg.Now()
 	for _, j := range jobs {
-		if !b.ready(j, now) {
+		if j.NextAttemptAt.After(now) || !b.ready(j, now) {
+			continue
+		}
+		if backfillmeta.IntentBusy(b.cfg.StateDir, j.Account, j.Profile) || backfillmeta.LockBusy(b.cfg.StateDir, j.Account, j.Profile) {
+			b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: now.Add(b.cfg.Poll)})
 			continue
 		}
 		if b.cfg.Check != nil {
 			if err := b.cfg.Check(j); err != nil {
 				b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, lastErr: err.Error(), until: now.Add(backfillAuthRecheck), onNudge: true})
+				if j.WaitState != backfillmeta.StatePausedAuth {
+					if err := backfillmeta.SetWait(b.cfg.StateDir, j, backfillmeta.StatePausedAuth, time.Time{}); err != nil {
+						b.logf("history backfill: %v", err)
+					}
+				}
 				continue
 			}
 		}
-		if backfillmeta.IntentBusy(b.cfg.StateDir, j.Account, j.Profile) || backfillmeta.LockBusy(b.cfg.StateDir, j.Account, j.Profile) {
-			b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true})
-			continue
+		if j.WaitState != "" {
+			if err := backfillmeta.SetWait(b.cfg.StateDir, j, "", time.Time{}); err != nil {
+				b.backoff(j, 0, err.Error())
+				continue
+			}
 		}
 		return j, true
 	}
@@ -294,13 +305,12 @@ func (b *Backfill) superviseChild(stopCtx context.Context, j backfillmeta.Job, c
 			b.drain(cmd, waited)
 			return 0, true
 		case <-b.nudge:
-			if b.superseded(j) {
-				closeStdin()
-			}
 		case <-tick.C:
-			if b.superseded(j) {
-				closeStdin()
-			}
+		}
+		if b.superseded(j) {
+			closeStdin()
+			b.drain(cmd, waited)
+			return 0, true
 		}
 	}
 }

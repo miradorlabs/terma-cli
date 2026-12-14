@@ -43,6 +43,7 @@ type routeSessionPlan struct {
 	companions     []agents.HistoryFile
 	source         agents.HistorySource
 	unknownCwds    map[string]bool
+	recoveredCwds  map[string]bool
 	records        int
 	estimatedBytes int64
 	sourceBytes    int64
@@ -153,8 +154,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	}
 
 	report(ProgressEvent{Kind: ProgressStart})
+	opts.blockedLegacy = make(map[string]error)
 	if !opts.DryRun {
-		if store, err = OpenStoreForUpload(opts.StateDir, opts.Account, opts.Profile); err != nil {
+		if store, err = openUploadStore(opts.StateDir, opts.Account, opts.Profile, opts.blockedLegacy); err != nil {
 			store = nil
 			return sum, err
 		}
@@ -164,6 +166,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		opts.store = store
 		if opts.Supervised {
 			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), opts.Now, opts.Transport.WireBytesSent)
+			progress.firstGeneration = opts.FirstGeneration
 			progress.observe(&sum, -1, true)
 			defer progress.startTicker()()
 			if t := opts.Transport; t != nil {
@@ -176,6 +179,22 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 				}
 				defer func() { t.OnPauseState = prevPause }()
 			}
+		}
+	}
+	if opts.DryRun {
+		for _, project := range opts.State.Projects {
+			path, err := StatePath(opts.StateDir, opts.Account, opts.Profile, project.EnrollmentID)
+			if err != nil {
+				return sum, err
+			}
+			if _, err := readLegacyState(path, opts.Account, opts.Profile, project.EnrollmentID); err != nil && !isNotExist(err) {
+				opts.blockedLegacy[project.EnrollmentID] = err
+			}
+		}
+	}
+	for _, project := range opts.State.Projects {
+		if problem := opts.blockedLegacy[project.EnrollmentID]; problem != nil {
+			sum.ProjectIssues = append(sum.ProjectIssues, ProjectIssue{EnrollmentID: project.EnrollmentID, ProjectID: project.ProjectID, ProjectLabel: labelFor(project), Reason: problem.Error()})
 		}
 	}
 	existingStates, resumableByRoute, resumableKeys, err := preloadStates(opts, store)
@@ -191,7 +210,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
 	resolver.worktrees = opts.worktrees
 	if !opts.PlanFirst && !opts.DryRun {
-		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, now, activeWindow, report, &sum)
+		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, now, activeWindow, &listed, report, &sum)
 		return sum, werr
 	}
 	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, now, activeWindow, &sum)

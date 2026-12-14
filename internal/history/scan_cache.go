@@ -44,6 +44,7 @@ type scanFingerprint struct {
 }
 
 type scanCacheRow struct {
+	seenNS       int64
 	sourceSystem string
 	sessionID    string
 	fp           scanFingerprint
@@ -71,23 +72,18 @@ func discoverWorkersFor(opts Options) int {
 	return min(4, max(2, runtime.NumCPU()/2))
 }
 
-func newScanCache(ctx context.Context, opts Options, now time.Time) *scanCache {
-	c := &scanCache{workers: discoverWorkersFor(opts), now: now}
-	if opts.store != nil {
-		c.store = opts.store
-		return c
-	}
-	if !opts.DryRun {
-		return c
-	}
+func newScanCache(opts Options, now time.Time) *scanCache {
+	return &scanCache{workers: discoverWorkersFor(opts), now: now, store: opts.store}
+}
+
+func (c *scanCache) loadPreview(ctx context.Context, opts Options, sources []discoveredSource, resumable map[string]bool) {
 	path, err := DBPath(opts.StateDir, opts.Account, opts.Profile)
 	if err != nil || !dbExists(path) {
-		return c
+		return
 	}
-	if snap, err := loadScanCacheSnapshot(ctx, path, opts.Account, opts.Profile); err == nil {
+	if snap, err := loadScanCacheSnapshot(ctx, path, opts.Account, opts.Profile, sources, resumable); err == nil {
 		c.snapshot = snap
 	}
-	return c
 }
 
 func (c *scanCache) workerCount() int {
@@ -221,9 +217,9 @@ func (cs cachedSegment) segment(sourceSystem, sessionID string) agents.HistorySe
 	}
 }
 
-func (c *scanCache) lookup(ctx context.Context, sourceSystem, sessionID string, fp scanFingerprint) ([]cachedSegment, bool) {
+func (c *scanCache) lookup(ctx context.Context, sourceSystem, sessionID string, fp scanFingerprint) ([]cachedSegment, bool, bool) {
 	if !c.enabled() {
-		return nil, false
+		return nil, false, false
 	}
 	var (
 		row scanCacheRow
@@ -246,7 +242,7 @@ func (c *scanCache) lookup(ctx context.Context, sourceSystem, sessionID string, 
 		c.misses++
 	}
 	c.mu.Unlock()
-	return row.segments, hit
+	return row.segments, hit, c.now.Sub(fromNS(row.seenNS)) >= 24*time.Hour
 }
 
 func (c *scanCache) stage(row scanCacheRow) {

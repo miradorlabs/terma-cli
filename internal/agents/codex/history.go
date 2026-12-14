@@ -26,7 +26,7 @@ import (
 const codexSourceSystem = "codex"
 
 const (
-	codexPeekLineMax = 1 << 20
+	codexPeekLineMax = codexLineMax
 	codexLineMax     = 64 << 20
 )
 
@@ -108,6 +108,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 			}
 			hf := agents.HistoryFile{
 				SourceSystem:    codexSourceSystem,
+				CacheToken:      "codex-session-meta-v2",
 				SessionID:       sid,
 				ParentSessionID: parentID,
 				Path:            path,
@@ -175,7 +176,7 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 	for range 8 {
 		line, over, err := pisession.ReadLineBounded(br, codexPeekLineMax)
 		if over {
-			return "", "", false
+			return "", "", true
 		}
 		if len(line) > 0 {
 			var rec struct {

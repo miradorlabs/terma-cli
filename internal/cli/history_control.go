@@ -63,15 +63,19 @@ func (app *App) acquireForegroundLock(ctx context.Context, account, profile stri
 
 func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadArgs, jsonStream bool) error {
 	if jsonStream || args.dryRun {
-		return errors.New("--background hands the upload off and returns; leave out --json-stream and --dry-run")
+		return historyUsageError(cmd, jsonStream, errors.New("--background hands the upload off and returns; leave out --json-stream and --dry-run"))
 	}
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"} {
 		if os.Getenv(name) != "" {
 			return fmt.Errorf("%s is set, so every folder would read as that repository; unset it and run `terma history upload --background` again", name)
 		}
 	}
-	if _, err := parseHistorySince(args.since, time.Now()); err != nil {
+	since, err := parseHistorySince(args.since, time.Now())
+	if err != nil {
 		return err
+	}
+	if !since.IsZero() {
+		args.since = since.UTC().Format(time.RFC3339Nano)
 	}
 	if _, err := parseHistoryActiveWindow(args.activeWindow); err != nil {
 		return err

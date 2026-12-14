@@ -22,9 +22,10 @@ import (
 )
 
 type RouteTarget struct {
-	Project  routing.Project
-	Location routing.Location
-	Checkout relay.CheckoutInfo
+	recovered bool
+	Project   routing.Project
+	Location  routing.Location
+	Checkout  relay.CheckoutInfo
 }
 
 type cachedCwd struct {
@@ -85,7 +86,9 @@ func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (R
 	if origin, known := r.worktrees[seg.Cwd]; known {
 		if origin.verified(ctx, seg) {
 			seg.FallbackRepoURL = origin.remote
-			return r.resolveUncached(ctx, seg)
+			target, ok, reason := r.resolveUncached(ctx, seg)
+			target.recovered = true
+			return target, ok, reason
 		}
 		return target, ok, reason
 	}
@@ -97,6 +100,12 @@ func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (R
 }
 
 func (sp *routeSessionPlan) stillMissing(ctx context.Context, worktrees map[string]worktreeOrigin) bool {
+	for cwd := range sp.recoveredCwds {
+		seg := agents.HistorySegment{SourceSystem: sp.file.SourceSystem, SessionID: sp.file.SessionID, Cwd: cwd}
+		if !worktrees[cwd].verified(ctx, seg) {
+			return false
+		}
+	}
 	for cwd := range sp.unknownCwds {
 		seg := agents.HistorySegment{SourceSystem: sp.file.SourceSystem, SessionID: sp.file.SessionID, Cwd: cwd}
 		if !missingUnclaimed(ctx, seg, worktrees) {

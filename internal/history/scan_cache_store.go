@@ -16,7 +16,7 @@ func scanCacheRowFrom(scan func(dest ...any) error) (scanCacheRow, bool, error) 
 		version int
 		segs    string
 	)
-	if err := scan(&row.sourceSystem, &row.sessionID, &row.fp.filePath, &row.fp.modTimeNS, &row.fp.sizeBytes, &row.fp.fileCount, &row.fp.extraDigest, &row.fp.tokenHash, &version, &segs); err != nil {
+	if err := scan(&row.sourceSystem, &row.sessionID, &row.fp.filePath, &row.fp.modTimeNS, &row.fp.sizeBytes, &row.fp.fileCount, &row.fp.extraDigest, &row.fp.tokenHash, &version, &segs, &row.seenNS); err != nil {
 		return scanCacheRow{}, false, err
 	}
 	if version != scanCacheParserVersion {
@@ -29,7 +29,7 @@ func scanCacheRowFrom(scan func(dest ...any) error) (scanCacheRow, bool, error) 
 }
 
 func loadScanCacheRow(ctx context.Context, q queryer, sourceSystem, sessionID string) (scanCacheRow, bool, error) {
-	r := q.QueryRowContext(ctx, `SELECT `+scanCacheCols+` FROM scan_cache WHERE source_system = ? AND session_id = ?`, sourceSystem, sessionID)
+	r := q.QueryRowContext(ctx, `SELECT `+scanCacheCols+`, seen_at_ns FROM scan_cache WHERE source_system = ? AND session_id = ?`, sourceSystem, sessionID)
 	row, ok, err := scanCacheRowFrom(r.Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return scanCacheRow{}, false, nil
@@ -37,28 +37,28 @@ func loadScanCacheRow(ctx context.Context, q queryer, sourceSystem, sessionID st
 	return row, ok, err
 }
 
-func loadScanCacheSnapshot(ctx context.Context, path, account, profile string) (map[string]scanCacheRow, error) {
+func loadScanCacheSnapshot(ctx context.Context, path, account, profile string, sources []discoveredSource, resumable map[string]bool) (map[string]scanCacheRow, error) {
 	out := map[string]scanCacheRow{}
 	err := readLedger(ctx, path, func(tx *sql.Tx) error {
 		if err := checkMeta(ctx, tx, account, profile); err != nil {
 			return err
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT `+scanCacheCols+` FROM scan_cache`)
-		if err != nil {
-			return err
-		}
 		clear(out)
-		for rows.Next() {
-			row, ok, err := scanCacheRowFrom(rows.Scan)
-			if err != nil {
-				_ = rows.Close()
-				return err
-			}
-			if ok {
-				out[scanCacheKey(row.sourceSystem, row.sessionID)] = row
+		for _, ds := range sources {
+			for _, f := range ds.files {
+				if f.Active || f.CompanionReadError != "" || f.RequiresCheckout || f.OutsideSince && !resumable[SessionKey(f.SourceSystem, f.SessionID)] {
+					continue
+				}
+				row, ok, err := loadScanCacheRow(ctx, tx, f.SourceSystem, f.SessionID)
+				if err != nil {
+					return err
+				}
+				if ok {
+					out[scanCacheKey(row.sourceSystem, row.sessionID)] = row
+				}
 			}
 		}
-		return closeRows(rows)
+		return nil
 	})
 	return out, err
 }

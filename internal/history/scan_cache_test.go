@@ -93,7 +93,7 @@ func (r *cacheRig) scan(src agents.HistorySource, resolver *cwdResolver, files [
 		r.t.Fatal(err)
 	}
 	defer func() { _ = store.Close() }()
-	cache := newScanCache(context.Background(), Options{store: store}, poisonNow)
+	cache := newScanCache(Options{store: store}, poisonNow)
 	scans := scanHistoryFiles(context.Background(), src, files, map[string]bool{}, resolver, func(bool) bool { return true }, cache)
 	defer scans.stop()
 	out := make([]fileScan, len(files))
@@ -263,7 +263,7 @@ func TestScanCacheInvalidatesOnSidecarMutation(t *testing.T) {
 						t.Fatal(err)
 					}
 					defer func() { _ = store.Close() }()
-					cache = newScanCache(context.Background(), Options{store: store}, e.now)
+					cache = newScanCache(Options{store: store}, e.now)
 				}
 				scans := scanHistoryFiles(context.Background(), src, files, map[string]bool{}, resolver, func(bool) bool { return true }, cache)
 				defer scans.stop()
