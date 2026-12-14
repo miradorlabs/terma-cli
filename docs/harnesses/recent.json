@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T11:48:36.025200421Z",
+  "generated_at": "2026-12-14T16:25:05.480875823Z",
   "versions": [
     {
       "harness": "dsh",
@@ -124,7 +124,7 @@
       "name": "DeepSeek Harness",
       "version": "0.3.0-rc.1",
       "released_at": "2026-12-12T11:59:11.336Z",
-      "captured_at": "2026-12-14T10:01:39.394064291Z",
+      "captured_at": "2026-12-14T16:25:05.480875823Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -153,8 +153,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-14T10:01:39.394064291Z",
-      "attempts": 2
+      "attempted_at": "2026-12-14T16:25:05.480875823Z",
+      "attempts": 3
     },
     {
       "harness": "codex-desktop",
