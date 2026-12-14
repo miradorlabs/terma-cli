@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
 func (app *App) newTeardownCommand() *cobra.Command {
@@ -88,6 +90,15 @@ key itself is revoked in the Terma web app.`,
 }
 
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
+	unlock, err := selfupdate.LockRefresh(ctx, app.stateDir, true)
+	if err != nil {
+		unlock = func() {}
+	}
+	release := sync.OnceFunc(unlock)
+	defer release()
+	if ctx.Err() != nil {
+		return fmt.Errorf("teardown stopped while waiting for a refresh of agent configs: %w", ctx.Err())
+	}
 	warned := map[string]bool{}
 	warn := func(label, what string) {
 		if !warned[what] {
@@ -159,6 +170,12 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		}
 		fmt.Fprintln(out, "Stopped the relay and removed its state.")
 	}
+	if app.stateDir != "" {
+		if err := os.Remove(filepath.Join(app.stateDir, config.StateFormatFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("mark terma's state torn down: %w", err)
+		}
+	}
+	release()
 	if err := app.removeRoutingState(); err != nil {
 		return fmt.Errorf("remove routing state: %w", err)
 	}

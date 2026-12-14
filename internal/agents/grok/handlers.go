@@ -128,22 +128,27 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
+	postToolTelemetry(ctx, env, in)
+	return deliverNotifications(ctx, env, in)
+}
+
+func postToolTelemetry(ctx context.Context, env hookrun.Env, in *grokHookInput) {
 	switch in.ToolName {
 	case toolSpawnSubagent, toolTaskOutput, toolKillTask:
 		subagentTool(ctx, env, in)
-		return nil
+		return
 	}
 	if !session.ValidID(in.SessionID) {
-		return nil
+		return
 	}
 	filePath := in.toolFilePath()
 	if filePath == "" || !editsApplied(in.ToolResponse) {
-		return nil
+		return
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {
-		return nil
+		return
 	}
 	attrs := map[string]any{}
 	if in.child() {
@@ -153,7 +158,6 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	}
 	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, in.ToolUseID)
 	env.Touch(r, session.Session{ID: in.SessionID, Tool: name}, in.ToolName, []string{filePath}, attrs)
-	return nil
 }
 
 func editsApplied(raw json.RawMessage) bool {

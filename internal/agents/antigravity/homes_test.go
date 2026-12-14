@@ -166,6 +166,24 @@ func installAt(t *testing.T, home, terma string) {
 	}
 }
 
+func TestStaticRefreshOnlyUpdatesInstalledHooksWithoutProbing(t *testing.T) {
+	h := newRefreshHome(t)
+	installAt(t, h.t3a, "/old/terma")
+	hookruntest.WriteFile(t, filepath.Join(h.gemini, "config"), "hooks.json", guardHook)
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte("#!/bin/sh\n: > \"$0.called\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	changed, ok, err := (Agent{ConfigDir: t.TempDir()}).RefreshMachineStatic()
+	if err != nil || !ok || changed != hooksAt(h.t3a) {
+		t.Fatalf("static refresh = %q, %v, %v", changed, ok, err)
+	}
+	if _, err := os.Stat(filepath.Join(bin, "agy.called")); !os.IsNotExist(err) {
+		t.Fatalf("static refresh ran agy: %v", err)
+	}
+}
+
 func TestAntigravityRefreshCoversEveryHome(t *testing.T) {
 	h := newRefreshHome(t)
 	exe, err := procinfo.AbsExecutable()
@@ -179,7 +197,7 @@ func TestAntigravityRefreshCoversEveryHome(t *testing.T) {
 	hookruntest.WriteFile(t, filepath.Join(h.t3c, "config"), "hooks.json", off)
 	guard := member(t, hooksAt(h.t3b), "fleet-secret-guard")
 
-	changed, ok, err := Agent{}.refreshHooksFile()
+	changed, ok, err := Agent{}.refreshHooks(true)
 	if err != nil || !ok {
 		t.Fatalf("refresh = %q, %v, %v", changed, ok, err)
 	}
@@ -198,7 +216,7 @@ func TestAntigravityRefreshCoversEveryHome(t *testing.T) {
 	if got := hookruntest.ReadFile(t, filepath.Join(h.t3c, "config"), "hooks.json"); got != off {
 		t.Errorf("a switched-off terma hook was written:\n%s", got)
 	}
-	if _, ok, err := (Agent{}).refreshHooksFile(); ok || err != nil {
+	if _, ok, err := (Agent{}).refreshHooks(true); ok || err != nil {
 		t.Errorf("a second refresh = %v, %v", ok, err)
 	}
 }
@@ -206,7 +224,7 @@ func TestAntigravityRefreshCoversEveryHome(t *testing.T) {
 func TestAntigravityRefreshWithoutTermasHookWritesNothing(t *testing.T) {
 	h := newRefreshHome(t)
 	hookruntest.WriteFile(t, filepath.Join(h.t3b, "config"), "hooks.json", guardHook)
-	if changed, ok, err := (Agent{}).refreshHooksFile(); ok || err != nil || changed != "" {
+	if changed, ok, err := (Agent{}).refreshHooks(true); ok || err != nil || changed != "" {
 		t.Fatalf("refresh = %q, %v, %v", changed, ok, err)
 	}
 	for _, home := range []string{h.gemini, h.t3a, h.t3c} {
@@ -237,7 +255,7 @@ func TestAntigravityRefreshCopiesNoSwitchedOffHook(t *testing.T) {
 	}
 	hookruntest.WriteFile(t, filepath.Join(h.gemini, "config"), "hooks.json", string(off))
 
-	changed, ok, err := Agent{}.refreshHooksFile()
+	changed, ok, err := Agent{}.refreshHooks(true)
 	if err != nil || !ok || changed != hooksAt(h.gemini) {
 		t.Fatalf("refresh = %q, %v, %v; want %q", changed, ok, err, hooksAt(h.gemini))
 	}
@@ -260,7 +278,7 @@ func TestAntigravityRefreshCopiesNoCommentedHook(t *testing.T) {
 	commented := "{\n  // \"terma\": {\"Stop\": [{\"type\": \"command\", \"command\": " +
 		strconv.Quote(hookmgr.UserHookCommand("/old/terma")("antigravity-stop")) + ", \"timeout\": 10}]}\n}\n"
 	hookruntest.WriteFile(t, filepath.Join(h.gemini, "config"), "hooks.json", commented)
-	if changed, ok, err := (Agent{}).refreshHooksFile(); ok || err != nil || changed != "" {
+	if changed, ok, err := (Agent{}).refreshHooks(true); ok || err != nil || changed != "" {
 		t.Fatalf("refresh = %q, %v, %v", changed, ok, err)
 	}
 	if got := hookruntest.ReadFile(t, filepath.Join(h.gemini, "config"), "hooks.json"); got != commented {
@@ -289,7 +307,7 @@ func jsonEqual(t *testing.T, a, b any) bool {
 func TestAntigravityRefreshMakesNoHome(t *testing.T) {
 	h := newRefreshHome(t)
 	installAt(t, h.t3a, "/old/terma")
-	if _, ok, err := (Agent{}).refreshHooksFile(); err != nil || !ok {
+	if _, ok, err := (Agent{}).refreshHooks(true); err != nil || !ok {
 		t.Fatalf("refresh = %v, %v", ok, err)
 	}
 	if _, err := os.Stat(h.gemini); !os.IsNotExist(err) {

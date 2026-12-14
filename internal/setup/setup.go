@@ -3,8 +3,10 @@ package setup
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
 type Steps struct {
@@ -49,20 +51,30 @@ func Run(ctx context.Context, cfg *config.Config, s Steps) (Result, error) {
 		s.SpoolKey(ctx, cfg)
 	}
 
-	if s.ConnectRelay != nil {
-		if err := s.ConnectRelay(ctx, names); err != nil {
-			return Result{}, err
-		}
-	}
-	if s.MachineHooks != nil {
-		if err := s.MachineHooks(ctx, names); err != nil {
-			return Result{}, err
-		}
+	if err := s.configureMachine(ctx, cfg.StateDir, names); err != nil {
+		return Result{}, err
 	}
 	if len(names) > 0 && s.CheckIn != nil {
 		s.CheckIn(ctx)
 	}
 	return Result{Agents: names, Policy: pol}, nil
+}
+
+func (s Steps) configureMachine(ctx context.Context, stateDir string, names []string) error {
+	unlock, err := selfupdate.LockRefresh(ctx, stateDir, true)
+	if err != nil {
+		return fmt.Errorf("wait for terma's refresh of agent configs: %w", err)
+	}
+	defer unlock()
+	if s.ConnectRelay != nil {
+		if err := s.ConnectRelay(ctx, names); err != nil {
+			return err
+		}
+	}
+	if s.MachineHooks != nil {
+		return s.MachineHooks(ctx, names)
+	}
+	return nil
 }
 
 func call[T any](f func(T), v T) {

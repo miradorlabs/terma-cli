@@ -140,6 +140,47 @@ func TestMachineRefreshUpdatesInstalledUserHooks(t *testing.T) {
 	}
 }
 
+type probingAgent struct {
+	agentstest.UserHooked
+}
+
+func (a probingAgent) PlanUserHooksStatic(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
+	return a.UserHooked.PlanUserHooks(dir, command, install)
+}
+
+func (a probingAgent) PlanUserHooks(string, func(string) string, bool) (hookmgr.Plan, error) {
+	return hookmgr.Plan{}, errors.New("version probe")
+}
+
+type probingMachine struct{ agentstest.Agent }
+
+func (probingMachine) RefreshMachine() (string, bool, error) {
+	return "", false, errors.New("version probe")
+}
+
+func (probingMachine) RefreshMachineStatic() (string, bool, error) {
+	return "machine", true, nil
+}
+
+func TestBackgroundRefreshUsesStaticPlansForInstalledHooksAndMachineRefreshers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hooks.json")
+	stale := `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"[ -x '/usr/local/bin/terma' ] && '/usr/local/bin/terma' hook --user old-event || true"}]}]}}`
+	if err := os.WriteFile(path, []byte(stale), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := probingAgent{agentstest.UserHooked{Agent: agentstest.Agent{ID: "installed"}, Path: path}}
+	b := probingMachine{agentstest.Agent{ID: "machine"}}
+	r := Refresher{Agents: agents.New(a, b).Support(a, b), Background: true}
+	changed, _, err := r.Machine()
+	if err != nil || !slices.Equal(changed, []string{"machine", path}) {
+		t.Fatalf("background refresh = %v, %v", changed, err)
+	}
+	r.Background = false
+	if _, _, err := r.Machine(); err == nil || strings.Count(err.Error(), "version probe") != 2 {
+		t.Fatalf("interactive refresh did not check both versions: %v", err)
+	}
+}
+
 type trustingUserHooked struct {
 	agentstest.UserHooked
 	syncCalls int

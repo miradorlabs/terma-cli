@@ -34,7 +34,7 @@ func (Agent) Events() map[string]agents.Handler {
 		"post-tool-use":      postToolUse,
 		"stop":               stop,
 		"stop-failure":       stopFailure,
-		"user-prompt-submit": hookrun.TurnStart,
+		"user-prompt-submit": userPromptSubmit,
 		"subagent-start":     subagentStart,
 		"subagent-stop":      subagentStop,
 	}

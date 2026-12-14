@@ -158,14 +158,20 @@ func Profiles(dir string) ([]string, error) {
 }
 
 func AccountAt(dir, profile string) (account string, generation uint64) {
+	account, generation, _ = AccountStatus(dir, profile)
+	return account, generation
+}
+
+func AccountStatus(dir, profile string) (account string, generation uint64, active bool) {
 	file, err := loadCredentialFile(dir)
 	if err != nil {
-		return sendas.AccountUnreadable, 0
+		return sendas.AccountUnreadable, 0, false
 	}
-	if c := file[profile]; c != nil {
-		generation = c.Generation
+	c := file[profile]
+	if c == nil {
+		return "", 0, false
 	}
-	return file[profile].lane(), generation
+	return c.lane(), c.Generation, c.present() && c.RetiredAt.IsZero()
 }
 
 func (c *Credential) lane() string {

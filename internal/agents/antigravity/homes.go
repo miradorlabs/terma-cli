@@ -109,7 +109,7 @@ type hooksFiles struct {
 	errs        []error
 }
 
-func readHooksFiles(paths []string) hooksFiles {
+func readHooksFiles(paths []string, includeBare bool) hooksFiles {
 	var f hooksFiles
 	for _, path := range paths {
 		data, err := hookmgr.ReadFile(path)
@@ -119,7 +119,7 @@ func readHooksFiles(paths []string) hooksFiles {
 		case bytes.Contains(data, []byte(" hook --user antigravity-")):
 			f.carry = append(f.carry, path)
 			f.on = f.on || termaHookOn(data)
-		case namesNoTermaHook(data) && isDir(filepath.Dir(filepath.Dir(path))):
+		case includeBare && namesNoTermaHook(data) && isDir(filepath.Dir(filepath.Dir(path))):
 			if _, old := tooOldFor(filepath.Dir(path)); !old {
 				f.bare = append(f.bare, path)
 			}

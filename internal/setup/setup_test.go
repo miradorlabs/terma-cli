@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/refresh"
 )
 
 func steps(log *[]string, pol config.Policy) Steps {
@@ -73,5 +75,26 @@ func TestSetupRefusesWhatItCannotDoSafely(t *testing.T) {
 	}
 	if slices.Contains(log, "projects") {
 		t.Fatalf("a cancelled setup carried on: %v", log)
+	}
+}
+
+func TestSetupExcludesRefreshUntilMachineHooksAreWritten(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	var log []string
+	s := steps(&log, policy())
+	r := refresh.Refresher{StateDir: dir, Version: "1.2.3", Agents: agents.New(), Background: true}
+	check := func(ctx context.Context, _ []string) error {
+		if up, err := r.AfterUpgrade(ctx); err != nil || up.Due {
+			t.Fatalf("relay refresh during setup = %+v, %v", up, err)
+		}
+		return nil
+	}
+	s.ConnectRelay, s.MachineHooks = check, check
+	if _, err := Run(t.Context(), &config.Config{Dir: dir, StateDir: dir}, s); err != nil {
+		t.Fatal(err)
+	}
+	if up, err := r.AfterUpgrade(t.Context()); err != nil || !up.Due {
+		t.Fatalf("refresh after setup = %+v, %v", up, err)
 	}
 }

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,11 +11,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/refresh"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/relay/service"
+	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
 func (app *App) refresher() refresh.Refresher {
-	return refresh.Refresher{ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting}
+	return refresh.Refresher{ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting, Ready: app.stateReady}
 }
 
 func (app *App) refreshRelayService(ctx context.Context) (path string, changed bool, err error) {
@@ -34,13 +36,16 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	}
 	out = style.Highlight(out)
 	res, err := app.refresher().Run(ctx)
+	if errors.Is(err, refresh.ErrTornDown) {
+		return errTornDown
+	}
 	switch {
 	case len(res.Changed) > 0:
 		fmt.Fprintf(out, "Refreshed for terma %s:\n", app.version)
 		for _, p := range res.Changed {
 			fmt.Fprintf(out, "  updated %s\n", p)
 		}
-	case len(res.ReadOnly) == 0:
+	case len(res.ReadOnly) == 0 && err == nil:
 		fmt.Fprintf(out, "Nothing to refresh: what terma installed already matches %s.\n", app.version)
 	}
 	printReadOnlyRefresh(out, res.ReadOnly)
@@ -68,5 +73,23 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	printReadOnlyRefresh(out, up.ReadOnly)
 	if err != nil {
 		fmt.Fprintf(out, "terma %s could not refresh what an earlier version installed (%v). Run `terma update` to retry.\n", app.version, err)
+	}
+}
+
+func (app *App) refreshOnRelayStart(ctx context.Context, log *daemon.Log) {
+	if selfupdate.OptedOut(os.Getenv) {
+		return
+	}
+	r := app.refresher()
+	r.Background, r.RelayService, r.Migrate = true, nil, nil
+	up, err := r.AfterUpgrade(ctx)
+	if len(up.Changed) > 0 {
+		log.Printf("terma %s refreshed %d file(s) an earlier version installed", app.version, len(up.Changed))
+	}
+	for _, ro := range up.ReadOnly {
+		log.Printf("terma %s could not refresh %s: it is read-only; the next terma command says how to fix it", app.version, ro.Path)
+	}
+	if err != nil {
+		log.Printf("terma %s could not refresh what an earlier version installed (%v); the next terma command retries", app.version, err)
 	}
 }

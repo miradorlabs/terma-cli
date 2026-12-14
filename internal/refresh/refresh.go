@@ -8,6 +8,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
@@ -20,6 +21,8 @@ type Refresher struct {
 	Version      string
 	RelayService func(ctx context.Context) (path string, changed bool, err error)
 	Migrate      func(ctx context.Context) (wrote []string, err error)
+	Ready        func() bool
+	Background   bool
 }
 
 func (r Refresher) machine(ctx context.Context) ([]string, []*config.ReadOnlyError, error) {
@@ -62,7 +65,11 @@ func (r Refresher) Machine() (changed []string, readOnly []*config.ReadOnlyError
 	refreshed := map[string]bool{}
 	for _, a := range r.Agents.With[agents.MachineRefresher]() {
 		refreshed[a.Name()] = true
-		path, ok, err := a.RefreshMachine()
+		refresh := a.RefreshMachine
+		if s, ok := a.(agents.StaticMachineRefresher); r.Background && ok {
+			refresh = s.RefreshMachineStatic
+		}
+		path, ok, err := refresh()
 		note(a.Name(), path, ok, err)
 	}
 	for _, a := range r.Agents.With[agents.UserHooks]() {
@@ -91,7 +98,12 @@ func (r Refresher) refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 	dir := filepath.Dir(path)
 	env := hookmgr.PreservedHookEnv(hookmgr.TermaHookEnv(data), hookmgr.HookEnv(r.ConfigDir, r.StateDir, r.Getenv))
 	cmd := agents.HookCommand(a, termas[0], env)
-	plan, err := a.PlanUserHooks(dir, cmd, true)
+	var plan hookmgr.Plan
+	if r.Background {
+		plan, err = agents.PlanUserHooksStatic(a, dir, cmd, true)
+	} else {
+		plan, err = a.PlanUserHooks(dir, cmd, true)
+	}
 	if err != nil {
 		return path, false, err
 	}
@@ -119,7 +131,17 @@ type Result struct {
 	ReadOnly []*config.ReadOnlyError
 }
 
+var ErrTornDown = errors.New("terma was torn down while the refresh waited")
+
 func (r Refresher) Run(ctx context.Context) (Result, error) {
+	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, true)
+	if err != nil {
+		return Result{}, err
+	}
+	defer unlock()
+	if !r.ready() {
+		return Result{}, ErrTornDown
+	}
 	changed, readOnly, err := r.machine(ctx)
 	res := Result{Changed: changed, ReadOnly: readOnly}
 	if err != nil {
@@ -138,10 +160,25 @@ func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {
 	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
 		return Upgrade{}, nil
 	}
+	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, false)
+	if flock.IsBusy(err) {
+		return Upgrade{}, nil
+	}
+	if err != nil {
+		return Upgrade{Due: true}, err
+	}
+	defer unlock()
+	if !r.ready() || !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
+		return Upgrade{}, nil
+	}
 	changed, readOnly, err := r.machine(ctx)
 	up := Upgrade{Due: true, Changed: changed, ReadOnly: readOnly}
-	if err != nil {
+	if err != nil || r.Background {
 		return up, err
 	}
 	return up, selfupdate.SaveRefreshed(r.StateDir, r.Version)
+}
+
+func (r Refresher) ready() bool {
+	return r.Ready == nil || r.Ready()
 }
