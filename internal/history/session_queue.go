@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"sync"
 	"time"
-
-	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 const (
@@ -61,8 +59,6 @@ func (l *routeLedger) persistInProgress(key string, durable bool) error {
 		return s.PutInProgress(enrollment, projectID, l.st.InProgress[key], durable)
 	})
 }
-
-func (l *routeLedger) flush() error { return nil }
 
 func (l *routeLedger) droppedRecords(n int) {
 	l.mu.Lock()
@@ -263,67 +259,32 @@ func (l *routeLedger) stopRoute(remaining int, stop *routeStop) {
 }
 
 type sessionQueue struct {
-	opts           Options
-	l              *routeLedger
-	queue          []*routeSessionPlan
-	pacer          *RoutePacer
-	endpoint       string
-	serverKey      string
-	activeWindow   time.Duration
-	maxReqBytes    int
-	extraRemaining int
-	userIDFor      func(routing.Project, string) string
-	nowFn          func() time.Time
-	held           HeldSet
+	opts         Options
+	l            *routeLedger
+	pacer        *RoutePacer
+	endpoint     string
+	serverKey    string
+	activeWindow time.Duration
+	queue        []*routeSessionPlan
+	held         HeldSet
 }
 
-func uploadSessionQueue(
-	ctx context.Context,
-	opts Options,
-	st *RouteState,
-	b *routeBucket,
-	queue []*routeSessionPlan,
-	pacer *RoutePacer,
-	endpoint, serverKey string,
-	activeWindow time.Duration,
-	maxReqBytes, extraRemaining int,
-	userIDFor func(routing.Project, string) string,
-	nowFn func() time.Time,
-	report func(ProgressEvent),
-	orgBlocked map[string]string,
-	sum *Summary,
-	held HeldSet,
-) (bool, error) {
-	q := &sessionQueue{
-		opts:           opts,
-		l:              newRouteLedger(opts, st, b, report, orgBlocked, sum),
-		queue:          queue,
-		pacer:          pacer,
-		endpoint:       endpoint,
-		serverKey:      serverKey,
-		activeWindow:   activeWindow,
-		maxReqBytes:    maxReqBytes,
-		extraRemaining: max(0, extraRemaining),
-		userIDFor:      userIDFor,
-		nowFn:          nowFn,
-		held:           held,
+func newSessionQueue(opts Options, w *routeWork, activeWindow time.Duration, report func(ProgressEvent), orgBlocked map[string]string, sum *Summary) sessionQueue {
+	q := sessionQueue{
+		opts:         opts,
+		l:            newRouteLedger(opts, &w.st, w.b, report, orgBlocked, sum),
+		pacer:        opts.Transport.NewRoutePacer(),
+		serverKey:    w.key,
+		activeWindow: activeWindow,
 	}
-	return q.run(ctx)
-}
-
-func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
-	return uploadOneSession(ctx, q.opts, q.l, q.queue[i], q.pacer, q.endpoint, q.serverKey, q.activeWindow, q.maxReqBytes, i+1, len(q.queue), q.userIDFor, q.nowFn, q.held)
-}
-
-func (q *sessionQueue) run(ctx context.Context) (bool, error) {
-	stopped, err := q.dispatch(ctx)
-	if ferr := q.l.flush(); ferr != nil && err == nil {
-		return true, ferr
+	if opts.EndpointFor != nil {
+		q.endpoint = opts.EndpointFor(w.b.project.ProjectID)
 	}
-	return stopped, err
+	return q
 }
 
-func (q *sessionQueue) dispatch(ctx context.Context) (bool, error) {
+func (q sessionQueue) dispatch(ctx context.Context, queue []*routeSessionPlan, held HeldSet, extraRemaining int) (bool, error) {
+	q.queue, q.held = queue, held
 	settled := make([]bool, len(q.queue))
 	var stop *routeStop
 	if q.opts.Workers <= 1 || len(q.queue) < concurrentQueueMin {
@@ -347,7 +308,7 @@ func (q *sessionQueue) dispatch(ctx context.Context) (bool, error) {
 	if stop == nil {
 		return false, nil
 	}
-	remaining := q.extraRemaining
+	remaining := extraRemaining
 	for _, ok := range settled {
 		if !ok {
 			remaining++

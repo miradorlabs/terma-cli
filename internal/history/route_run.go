@@ -4,8 +4,6 @@ import (
 	"context"
 	"slices"
 	"time"
-
-	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 func runRouteLegacy(
@@ -14,9 +12,6 @@ func runRouteLegacy(
 	existingStates map[string]RouteState,
 	b *routeBucket,
 	activeWindow time.Duration,
-	maxReqBytes int,
-	userIDFor func(routing.Project, string) string,
-	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
 	sum *Summary,
@@ -49,24 +44,21 @@ func runRouteLegacy(
 		return nil
 	}
 
-	pacer := opts.Transport.NewRoutePacer()
-	endpoint := ""
-	if opts.EndpointFor != nil {
-		endpoint = opts.EndpointFor(b.project.ProjectID)
-	}
-	serverKey, keyOK := resolveRouteServerKey(opts, b, len(w.resume)+len(candidateQueue), BlockPhaseUpload, report, sum)
+	q := newSessionQueue(opts, w, activeWindow, report, orgBlocked, sum)
+	var keyOK bool
+	q.serverKey, keyOK = resolveRouteServerKey(opts, b, len(w.resume)+len(candidateQueue), BlockPhaseUpload, report, sum)
 	if !keyOK {
 		return nil
 	}
 	independent, deferred := splitDeferredResume(b, w.resume, candidateQueue)
-	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, independent, pacer, endpoint, serverKey, activeWindow, maxReqBytes, len(candidateQueue)+len(deferred), userIDFor, nowFn, report, orgBlocked, sum, HeldSet{})
+	stopped, err := q.dispatch(ctx, independent, HeldSet{}, len(candidateQueue)+len(deferred))
 	if err != nil || stopped {
 		return err
 	}
 	if len(candidateQueue) == 0 {
 		return nil
 	}
-	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, nowFn())
+	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, opts.Now())
 	if fatalErr != nil {
 		return fatalErr
 	}
@@ -74,7 +66,7 @@ func runRouteLegacy(
 		stopRouteWithIssue(b, len(candidateQueue)+len(deferred), checkSkip, checkReason, BlockPhaseUpload, report, sum)
 		return nil
 	}
-	uploadQueue, _, heldSet, _, holdStopped, err := filterHeldCandidates(ctx, opts, freshState, b, &w.st, candidateQueue, deferred, true, nowFn, report, orgBlocked, sum)
+	uploadQueue, _, heldSet, _, holdStopped, err := filterHeldCandidates(ctx, opts, freshState, b, &w.st, candidateQueue, deferred, true, report, orgBlocked, sum)
 	if err != nil || holdStopped {
 		return err
 	}
@@ -82,7 +74,7 @@ func runRouteLegacy(
 	if len(deferred) > 0 {
 		queue = orderParentsFirst(slices.Concat(uploadQueue, deferred))
 	}
-	_, err = uploadSessionQueue(ctx, opts, &w.st, b, queue, pacer, endpoint, serverKey, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, sum, heldSet)
+	_, err = q.dispatch(ctx, queue, heldSet, 0)
 	return err
 }
 

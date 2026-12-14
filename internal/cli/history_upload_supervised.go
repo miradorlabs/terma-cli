@@ -177,7 +177,7 @@ func supervisedValidityError(code int) error {
 	}
 }
 
-func (s *supervisedRun) apply(opts *history.Options, _, _ string) {
+func (s *supervisedRun) apply(opts *history.Options) {
 	opts.Supervised = true
 	opts.JobGeneration = s.job.Generation
 	opts.InfiniteOffline = true

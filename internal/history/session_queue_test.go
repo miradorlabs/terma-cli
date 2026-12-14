@@ -298,6 +298,10 @@ func TestLedgerCommitsEveryDoneSessionImmediately(t *testing.T) {
 	if rec, ok := got.InProgress[next.key]; !ok || rec.ChunkTargetBytes != TargetChunkBytes || rec.StampVersion != "v1" {
 		t.Fatalf("in-progress row = %+v (present %v), want chunk settings persisted", rec, ok)
 	}
+	store.FenceAndClose()
+	if err := l.done(next, 4, 40, 1, 1, nil, at); !errors.Is(err, ErrYielded) || sum.SentSessions != 3 {
+		t.Fatalf("fenced commit = %v, sent %d, want ErrYielded and three committed sessions", err, sum.SentSessions)
+	}
 }
 
 type cancelOnReadSource struct {

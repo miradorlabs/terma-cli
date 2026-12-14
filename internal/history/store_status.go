@@ -9,15 +9,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 )
 
-const backfillStatusCols = `generation, state, started_at_ns, updated_at_ns, sessions_done, sessions_remaining, sessions_failed, bytes_sent, wire_bytes_sent, current_rate_bps, last_error, worker_pid, deferred_fingerprint, deferred_passes`
-
 func (s *Store) WriteBackfillStatus(ctx context.Context, st backfillmeta.Status) error {
 	if st.UpdatedAt.IsZero() {
 		st.UpdatedAt = time.Now()
 	}
 	return s.write(false, func(_ context.Context, tx *sql.Tx) error {
 		wctx := context.WithoutCancel(ctx)
-		_, err := tx.ExecContext(wctx, `INSERT INTO backfill_status (id, `+backfillStatusCols+`) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		_, err := tx.ExecContext(wctx, `INSERT INTO backfill_status (id, `+backfillmeta.StatusColumns+`) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
   generation = excluded.generation, state = excluded.state, started_at_ns = excluded.started_at_ns,
   updated_at_ns = excluded.updated_at_ns, sessions_done = excluded.sessions_done,
@@ -48,39 +46,16 @@ func (s *Store) ReadBackfillStatus(ctx context.Context) (backfillmeta.Status, bo
 }
 
 func readBackfillStatus(ctx context.Context, q queryer) (backfillmeta.Status, bool, error) {
-	var (
-		st                      backfillmeta.Status
-		gen, started, updated   int64
-		done, remaining, failed int
-		bytes, wire, rate       int64
-		lastErr, fingerprint    string
-		pid, passes             int
-		state                   string
-	)
-	err := q.QueryRowContext(ctx, `SELECT `+backfillStatusCols+` FROM backfill_status WHERE id = 1`).Scan(
-		&gen, &state, &started, &updated, &done, &remaining, &failed, &bytes, &wire, &rate, &lastErr, &pid, &fingerprint, &passes)
+	var st backfillmeta.Status
+	gen, started, updated, err := st.Scan(q.QueryRowContext(ctx, backfillmeta.StatusQuery))
 	if errors.Is(err, sql.ErrNoRows) {
 		return st, false, nil
 	}
 	if err != nil {
-		return st, false, err
+		return backfillmeta.Status{}, false, err
 	}
-	st = backfillmeta.Status{
-		Generation:          uint64(gen),
-		State:               state,
-		StartedAt:           fromNS(started),
-		UpdatedAt:           fromNS(updated),
-		SessionsDone:        done,
-		SessionsRemaining:   remaining,
-		SessionsFailed:      failed,
-		BytesSent:           bytes,
-		WireBytesSent:       wire,
-		CurrentRateBps:      rate,
-		LastError:           lastErr,
-		WorkerPID:           pid,
-		DeferredFingerprint: fingerprint,
-		DeferredPasses:      passes,
-	}
+	st.Generation = uint64(gen)
+	st.StartedAt, st.UpdatedAt = fromNS(started), fromNS(updated)
 	return st, true, nil
 }
 

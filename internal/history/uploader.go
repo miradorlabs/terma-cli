@@ -66,18 +66,13 @@ type routeCarry struct {
 
 func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	sum = newSummary(opts.DryRun)
-	nowFn := opts.Now
-	if nowFn == nil {
-		nowFn = time.Now
+	if opts.Now == nil {
+		opts.Now = time.Now
 	}
-	now := nowFn()
+	now := opts.Now()
 	activeWindow := DefaultActiveWindow
 	if opts.ActiveWindow != nil {
 		activeWindow = max(0, *opts.ActiveWindow)
-	}
-	maxReqBytes := opts.MaxReqBytes
-	if maxReqBytes <= 0 {
-		maxReqBytes = MaxRequestBytes
 	}
 	labelFor := func(t routing.Project) string {
 		if opts.ProjectLabel != nil {
@@ -141,21 +136,20 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	}
 
 	opts = opts.serialized()
-	var userMu sync.Mutex
-	userCache := map[string]string{}
-	cachedUserID := func(project routing.Project, endpoint string) string {
-		if opts.UserIDFor == nil {
-			return ""
-		}
-		userMu.Lock()
-		defer userMu.Unlock()
-		k := project.EnrollmentID + "\x00" + endpoint
-		if v, ok := userCache[k]; ok {
+	if userIDFor := opts.UserIDFor; userIDFor != nil {
+		var userMu sync.Mutex
+		userCache := map[string]string{}
+		opts.UserIDFor = func(project routing.Project, endpoint string) string {
+			userMu.Lock()
+			defer userMu.Unlock()
+			k := project.EnrollmentID + "\x00" + endpoint
+			if v, ok := userCache[k]; ok {
+				return v
+			}
+			v := userIDFor(project, endpoint)
+			userCache[k] = v
 			return v
 		}
-		v := opts.UserIDFor(project, endpoint)
-		userCache[k] = v
-		return v
 	}
 
 	report(ProgressEvent{Kind: ProgressStart})
@@ -169,7 +163,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		}
 		opts.store = store
 		if opts.Supervised {
-			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), nowFn, opts.Transport.WireBytesSent)
+			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), opts.Now, opts.Transport.WireBytesSent)
 			progress.observe(&sum, -1, true)
 			defer progress.startTicker()()
 			if t := opts.Transport; t != nil {
@@ -197,10 +191,10 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
 	resolver.worktrees = opts.worktrees
 	if !opts.PlanFirst && !opts.DryRun {
-		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, nowFn, activeWindow, maxReqBytes, report, &sum)
+		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, now, activeWindow, report, &sum)
 		return sum, werr
 	}
-	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, activeWindow, &sum)
+	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, now, activeWindow, &sum)
 	if err != nil {
 		if opts.PlanFirst && errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
@@ -222,7 +216,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 				sum.Interrupted = true
 				return sum, err
 			}
-			if err := runRouteLegacy(ctx, opts, existingStates, buckets[eid], activeWindow, maxReqBytes, cachedUserID, nowFn, report, orgBlocked, &sum); err != nil {
+			if err := runRouteLegacy(ctx, opts, existingStates, buckets[eid], activeWindow, report, orgBlocked, &sum); err != nil {
 				if errors.Is(err, context.Canceled) {
 					sum.Interrupted = true
 				}
@@ -248,7 +242,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			sortProjectIssues()
 			return sum, err
 		}
-		w, err := planRoute(ctx, opts, existingStates, buckets[eid], nowFn, report, orgBlocked, &sum)
+		w, err := planRoute(ctx, opts, existingStates, buckets[eid], report, orgBlocked, &sum)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
 				sum.Interrupted = true
@@ -279,7 +273,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			sortProjectIssues()
 			return sum, err
 		}
-		if err := uploadRoute(ctx, opts, w, activeWindow, maxReqBytes, cachedUserID, nowFn, report, orgBlocked, &sum); err != nil {
+		if err := uploadRoute(ctx, opts, w, activeWindow, report, orgBlocked, &sum); err != nil {
 			if errors.Is(err, context.Canceled) {
 				sum.Interrupted = true
 			}

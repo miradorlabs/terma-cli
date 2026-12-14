@@ -160,11 +160,8 @@ func runWaves(
 	resumableByRoute map[string]map[string]bool,
 	resumableKeys map[string]bool,
 	labelFor func(routing.Project) string,
-	userIDFor func(routing.Project, string) string,
 	now time.Time,
-	nowFn func() time.Time,
 	activeWindow time.Duration,
-	maxReqBytes int,
 	report func(ProgressEvent),
 	sum *Summary,
 ) error {
@@ -185,7 +182,7 @@ func runWaves(
 	for _, wave := range sliceWaves(buildFamilies(sources), defaultWaveFamilies, waveSourceByteSoftCap) {
 		p := &routePlanner{
 			opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys,
-			labelFor: labelFor, userIDFor: userIDFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
+			labelFor: labelFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
 		}
 		for _, ds := range waveSources(wave) {
 			if err := p.planFiles(ctx, ds.src, ds.files); err != nil {
@@ -202,7 +199,7 @@ func runWaves(
 			if rs := routes[eid]; rs != nil {
 				b.carry, b.rejected, b.struck = rs.carry, rs.rejected, rs.struck
 			}
-			err := runRouteLegacy(ctx, opts, existingStates, b, activeWindow, maxReqBytes, userIDFor, nowFn, report, orgBlocked, sum)
+			err := runRouteLegacy(ctx, opts, existingStates, b, activeWindow, report, orgBlocked, sum)
 			routes[eid] = &waveRouteState{carry: b.carry, rejected: b.rejected, struck: b.struck}
 			if err != nil {
 				if errors.Is(err, context.Canceled) {

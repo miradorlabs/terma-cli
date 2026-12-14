@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	historyDir  = "history"
+	Dir         = "history"
 	JobFile     = "backfill.json"
 	JobLockFile = "backfill.lock"
 	IntentFile  = "upload.intent"
@@ -21,13 +21,20 @@ func Root(stateDir, account, profile string) (string, error) {
 	if stateDir == "" {
 		return "", errors.New("history backfill requires a state directory")
 	}
-	if !validSegment(account) {
-		return "", fmt.Errorf("invalid history account %q", account)
+	return ProfileDir(stateDir, account, profile, "history")
+}
+
+func ProfileDir(stateDir, account, profile, label string) (string, error) {
+	if stateDir == "" {
+		return "", fmt.Errorf("%s requires a state directory", label)
 	}
-	if !validSegment(profile) {
-		return "", fmt.Errorf("invalid history profile %q", profile)
+	if !ValidSegment(account) {
+		return "", fmt.Errorf("invalid %s account %q", label, account)
 	}
-	return filepath.Join(stateDir, historyDir, "@"+account, profile), nil
+	if !ValidSegment(profile) {
+		return "", fmt.Errorf("invalid %s profile %q", label, profile)
+	}
+	return filepath.Join(stateDir, Dir, "@"+account, profile), nil
 }
 
 func DBPath(stateDir, account, profile string) (string, error) {
@@ -38,7 +45,7 @@ func DBPath(stateDir, account, profile string) (string, error) {
 	return filepath.Join(root, DBFile), nil
 }
 
-func validSegment(seg string) bool {
+func ValidSegment(seg string) bool {
 	return seg != "" &&
 		seg == filepath.Base(seg) &&
 		!strings.HasPrefix(seg, ".") &&

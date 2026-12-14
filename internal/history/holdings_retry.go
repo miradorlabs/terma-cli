@@ -201,9 +201,9 @@ type holdingsRecheckStop struct {
 
 func (e *holdingsRecheckStop) Error() string { return e.reason }
 
-func holdingsRouteRecheck(opts Options, freshState routing.State, enrollmentID string, nowFn func() time.Time) func(context.Context) error {
+func holdingsRouteRecheck(opts Options, freshState routing.State, enrollmentID string) func(context.Context) error {
 	return func(context.Context) error {
-		now := nowFn()
+		now := opts.Now()
 		checkState, _, skip, reason, ok, fatal := recheckRouteProject(opts, enrollmentID, now)
 		if fatal != nil {
 			return fatal

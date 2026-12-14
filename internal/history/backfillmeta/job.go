@@ -161,7 +161,7 @@ func MarkIdleIf(stateDir, account, profile string, generation uint64) (bool, err
 }
 
 func DiscoverJobs(stateDir string) ([]Job, error) {
-	accounts, err := os.ReadDir(filepath.Join(stateDir, historyDir))
+	accounts, err := os.ReadDir(filepath.Join(stateDir, Dir))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -172,16 +172,16 @@ func DiscoverJobs(stateDir string) ([]Job, error) {
 	var errs []error
 	for _, a := range accounts {
 		account, ok := strings.CutPrefix(a.Name(), "@")
-		if !ok || !a.IsDir() || !validSegment(account) {
+		if !ok || !a.IsDir() || !ValidSegment(account) {
 			continue
 		}
-		profiles, err := os.ReadDir(filepath.Join(stateDir, historyDir, a.Name()))
+		profiles, err := os.ReadDir(filepath.Join(stateDir, Dir, a.Name()))
 		if err != nil {
 			errs = append(errs, err)
 			continue
 		}
 		for _, p := range profiles {
-			if !p.IsDir() || !validSegment(p.Name()) {
+			if !p.IsDir() || !ValidSegment(p.Name()) {
 				continue
 			}
 			j, found, err := LoadJob(stateDir, account, p.Name())

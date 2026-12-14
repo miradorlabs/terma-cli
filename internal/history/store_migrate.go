@@ -10,10 +10,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 )
 
 const (
-	backfillJobFile   = "backfill.json"
 	migratedSuffix    = ".migrated"
 	ledgerTempSuffix  = ".tmp"
 	legacyStateSuffix = ".json"
@@ -35,11 +36,11 @@ func legacyStateFiles(dir, account, profile string) ([]legacyState, error) {
 	var out []legacyState
 	for _, ent := range entries {
 		name := ent.Name()
-		if strings.HasPrefix(name, ".") || name == backfillJobFile || !strings.HasSuffix(name, legacyStateSuffix) || !ent.Type().IsRegular() {
+		if strings.HasPrefix(name, ".") || name == backfillmeta.JobFile || !strings.HasSuffix(name, legacyStateSuffix) || !ent.Type().IsRegular() {
 			continue
 		}
 		enrollment := strings.TrimSuffix(name, legacyStateSuffix)
-		if !validPathSegment(enrollment) {
+		if !backfillmeta.ValidSegment(enrollment) {
 			continue
 		}
 		path := filepath.Join(dir, name)

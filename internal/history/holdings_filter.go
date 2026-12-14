@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
@@ -35,7 +34,6 @@ func filterHeldCandidates(
 	st *RouteState,
 	candidateQueue, resumeQueue []*routeSessionPlan,
 	resumeWaitsOnCandidates bool,
-	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
 	sum *Summary,
@@ -56,7 +54,7 @@ func filterHeldCandidates(
 		return nil, 0, HeldSet{}, false, true, nil
 	}
 	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
-	heldSet, err = checkCandidateHoldings(ctx, opts, freshState, b, ids, nowFn)
+	heldSet, err = checkCandidateHoldings(ctx, opts, freshState, b, ids)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
@@ -99,7 +97,7 @@ func filterHeldCandidates(
 		if isAPI && apiErr.OrgNotAccessible() {
 			orgBlocked[b.project.OrganizationID] = apiErr.Error()
 			if opts.OnOrgAccessLost != nil {
-				opts.OnOrgAccessLost(b.project.OrganizationID, b.project.AuthURL, orgEpochs, nowFn().UTC())
+				opts.OnOrgAccessLost(b.project.OrganizationID, b.project.AuthURL, orgEpochs, opts.Now().UTC())
 			}
 			stopRouteRetryable(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, false, report, sum)
 			return nil, 0, HeldSet{}, true, true, nil
@@ -128,8 +126,8 @@ type holdingsGuard struct {
 	recheck func(context.Context) error
 }
 
-func checkCandidateHoldings(ctx context.Context, opts Options, fresh routing.State, b *routeBucket, ids []string, now func() time.Time) (HeldSet, error) {
-	ctx = withHoldingsRecheck(ctx, holdingsRouteRecheck(opts, fresh, b.project.EnrollmentID, now))
+func checkCandidateHoldings(ctx context.Context, opts Options, fresh routing.State, b *routeBucket, ids []string) (HeldSet, error) {
+	ctx = withHoldingsRecheck(ctx, holdingsRouteRecheck(opts, fresh, b.project.EnrollmentID))
 	var byID map[string][]*routeSessionPlan
 	for _, sp := range b.sessions {
 		if len(sp.unknownCwds) == 0 {
@@ -144,7 +142,7 @@ func checkCandidateHoldings(ctx context.Context, opts Options, fresh routing.Sta
 		}
 	}
 	if len(byID) != 0 {
-		guard := &holdingsGuard{byID, opts, holdingsRouteRecheck(opts, opts.State, b.project.EnrollmentID, now)}
+		guard := &holdingsGuard{byID, opts, holdingsRouteRecheck(opts, opts.State, b.project.EnrollmentID)}
 		if err := guard.check(ctx, ids); err != nil {
 			return HeldSet{}, err
 		}

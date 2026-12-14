@@ -42,9 +42,14 @@ type Status struct {
 	DeferredPasses      int
 }
 
-const statusQuery = `SELECT generation, state, started_at_ns, updated_at_ns, sessions_done, sessions_remaining,
-sessions_failed, bytes_sent, wire_bytes_sent, current_rate_bps, last_error, worker_pid, deferred_fingerprint, deferred_passes
-FROM backfill_status WHERE id = 1`
+const StatusColumns = `generation, state, started_at_ns, updated_at_ns, sessions_done, sessions_remaining, sessions_failed, bytes_sent, wire_bytes_sent, current_rate_bps, last_error, worker_pid, deferred_fingerprint, deferred_passes`
+const StatusQuery = `SELECT ` + StatusColumns + ` FROM backfill_status WHERE id = 1`
+
+func (st *Status) Scan(row *sql.Row) (generation, started, updated int64, err error) {
+	err = row.Scan(&generation, &st.State, &started, &updated, &st.SessionsDone, &st.SessionsRemaining,
+		&st.SessionsFailed, &st.BytesSent, &st.WireBytesSent, &st.CurrentRateBps, &st.LastError, &st.WorkerPID, &st.DeferredFingerprint, &st.DeferredPasses)
+	return
+}
 
 const statusReadAttempts = 3
 
@@ -67,9 +72,7 @@ func readStatusOnce(ctx context.Context, dbPath string) (Status, bool, error) {
 	var st Status
 	found := false
 	err := sqliteread.Read(ctx, dbPath, func(tx *sql.Tx) error {
-		var gen, started, updated int64
-		err := tx.QueryRowContext(ctx, statusQuery).Scan(&gen, &st.State, &started, &updated, &st.SessionsDone, &st.SessionsRemaining,
-			&st.SessionsFailed, &st.BytesSent, &st.WireBytesSent, &st.CurrentRateBps, &st.LastError, &st.WorkerPID, &st.DeferredFingerprint, &st.DeferredPasses)
+		gen, started, updated, err := st.Scan(tx.QueryRowContext(ctx, StatusQuery))
 		if errors.Is(err, sql.ErrNoRows) || err != nil && strings.Contains(err.Error(), "no such table") {
 			return nil
 		}

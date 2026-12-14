@@ -7,20 +7,10 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 type attemptEnv struct {
-	opts          Options
-	l             *routeLedger
 	sp            *routeSessionPlan
-	pacer         *RoutePacer
-	endpoint      string
-	serverKey     string
-	maxReqBytes   int
-	userIDFor     func(routing.Project, string) string
-	nowFn         func() time.Time
-	held          HeldSet
 	resolver      *cwdResolver
 	policy        config.Policy
 	resumeMax     time.Time
@@ -44,11 +34,11 @@ func (a sessionAttempt) mismatched() bool {
 	return !a.markedInProgress && (errors.Is(a.callbackErr, errCheckpointMismatch) || errors.Is(a.err, errCheckpointMismatch))
 }
 
-func (e *attemptEnv) run(ctx context.Context, cp checkpointState) sessionAttempt {
+func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpointState) sessionAttempt {
 	var a sessionAttempt
-	b := e.l.b
+	b := q.l.b
 	ck := newChunkCheckpointer(cp)
-	chunker := newChunkWriterTarget(e.maxReqBytes, cp.target, func(ch Chunk) error {
+	chunker := newChunkWriterTarget(q.opts.MaxReqBytes, cp.target, func(ch Chunk) error {
 		skip, err := ck.observe(ch)
 		if err != nil {
 			a.callbackErr = err
@@ -64,28 +54,28 @@ func (e *attemptEnv) run(ctx context.Context, cp checkpointState) sessionAttempt
 				a.callbackErr = err
 				return err
 			}
-			if err := e.l.markInProgress(e.sp, e.nowFn(), e.preSnap.modTime, cp); err != nil {
+			if err := q.l.markInProgress(e.sp, q.opts.Now(), e.preSnap.modTime, cp); err != nil {
 				a.stateSaveErr = err
 				return err
 			}
 			a.markedInProgress = true
 		}
-		if err := e.pacer.Send(ctx, SendRequest{
-			Endpoint:         e.endpoint,
+		if err := q.pacer.Send(ctx, SendRequest{
+			Endpoint:         q.endpoint,
 			Path:             ch.Path,
 			ProjectID:        b.project.ProjectID,
-			Account:          e.opts.Account,
-			ServerKey:        e.serverKey,
+			Account:          q.opts.Account,
+			ServerKey:        q.serverKey,
 			Body:             ch.Body,
 			BeforeAttempt:    e.beforeAttempt,
-			FailOnSignInLost: e.opts.FailOnSignInLost,
-			CheckSignInLost:  e.opts.CheckSignInLost,
+			FailOnSignInLost: q.opts.FailOnSignInLost,
+			CheckSignInLost:  q.opts.CheckSignInLost,
 		}); err != nil {
 			a.callbackErr, a.fromSend = err, true
 			return err
 		}
 		n, hash := ck.acked()
-		if err := e.l.updateCheckpoint(e.sp, n, hash); err != nil {
+		if err := q.l.updateCheckpoint(e.sp, n, hash); err != nil {
 			a.stateSaveErr = err
 			return err
 		}
@@ -93,16 +83,16 @@ func (e *attemptEnv) run(ctx context.Context, cp checkpointState) sessionAttempt
 		a.emittedBytes += int64(len(ch.Body))
 		return nil
 	})
-	stampOpts := e.opts
+	stampOpts := q.opts
 	stampOpts.Version = cp.stamp
 	readOpts := agents.HistoryReadOptions{
 		IncludeSupplemental: true,
-		ParentPresent:       e.l.parentPresent(e.held, e.sp.file.SourceSystem),
+		ParentPresent:       q.l.parentPresent(q.held, e.sp.file.SourceSystem),
 		MaxRecordTime:       e.resumeMax,
 		AdmitPath:           e.resolver.admitPath(b.project.EnrollmentID),
 	}
 	streamErr := e.sp.source.ReadHistory(ctx, e.sp.file, readOpts, func(seg agents.HistorySegment) error {
-		if e.opts.PlanFirst {
+		if q.opts.PlanFirst {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
@@ -111,7 +101,7 @@ func (e *attemptEnv) run(ctx context.Context, cp checkpointState) sessionAttempt
 			return nil
 		}
 		target, ok := e.resolver.resolvePlanned(ctx, seg, e.sp.unknownCwds)
-		if e.opts.PlanFirst {
+		if q.opts.PlanFirst {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
@@ -120,7 +110,7 @@ func (e *attemptEnv) run(ctx context.Context, cp checkpointState) sessionAttempt
 			return nil
 		}
 		a.offsets = maxOffsets(a.offsets, seg.StreamOffsets)
-		prepared, n := prepareSegmentForUpload(seg, e.opts.Filter, e.policy, buildStampOptions(stampOpts, target, e.userIDFor), e.resumeMax)
+		prepared, n := prepareSegmentForUpload(seg, q.opts.Filter, e.policy, buildStampOptions(stampOpts, target), e.resumeMax)
 		if n == 0 || prepared.Empty() {
 			return nil
 		}

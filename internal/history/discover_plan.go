@@ -60,7 +60,6 @@ type routePlanner struct {
 	resumableByRoute map[string]map[string]bool
 	resumableKeys    map[string]bool
 	labelFor         func(routing.Project) string
-	userIDFor        func(routing.Project, string) string
 	sum              *Summary
 	buckets          map[string]*routeBucket
 	held             map[string]*heldRoute
@@ -91,7 +90,6 @@ func discoverAndPlan(
 	resumableByRoute map[string]map[string]bool,
 	resumableKeys map[string]bool,
 	labelFor func(routing.Project) string,
-	userIDFor func(routing.Project, string) string,
 	now time.Time,
 	activeWindow time.Duration,
 	sum *Summary,
@@ -105,7 +103,7 @@ func discoverAndPlan(
 	defer func() { cache.finish(completed) }()
 	p := &routePlanner{
 		opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys,
-		labelFor: labelFor, userIDFor: userIDFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
+		labelFor: labelFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
 	}
 	for _, ds := range sources {
 		if err := p.planFiles(ctx, ds.src, ds.files); err != nil {
@@ -216,7 +214,7 @@ func (p *routePlanner) measureDryRun(ctx context.Context, src agents.HistorySour
 		sum.addSkippedSession(statSkip, 1)
 		return nil
 	}
-	byRoute, merr := measureDryRunSession(ctx, p.opts, src, f, key, p.resolver, unknownCwds, p.existingStates, p.resumableByRoute, p.userIDFor, sum)
+	byRoute, merr := measureDryRunSession(ctx, p.opts, src, f, key, p.resolver, unknownCwds, p.existingStates, p.resumableByRoute, sum)
 	if merr != nil {
 		if errors.Is(merr, context.Canceled) {
 			sum.Interrupted = true

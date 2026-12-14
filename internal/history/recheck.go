@@ -220,14 +220,14 @@ func orgEpochSnapshot(projects []routing.Project, orgID, authURL string) map[str
 	return out
 }
 
-func buildStampOptions(opts Options, target RouteTarget, userIDFor func(routing.Project, string) string) relay.StampOptions {
+func buildStampOptions(opts Options, target RouteTarget) relay.StampOptions {
 	endpoint := ""
 	if opts.EndpointFor != nil {
 		endpoint = opts.EndpointFor(target.Project.ProjectID)
 	}
 	userID := ""
-	if userIDFor != nil {
-		userID = userIDFor(target.Project, endpoint)
+	if opts.UserIDFor != nil {
+		userID = opts.UserIDFor(target.Project, endpoint)
 	}
 	return relay.StampOptions{
 		ProjectID: target.Project.ProjectID,
@@ -291,7 +291,6 @@ func measureDryRunSession(
 	unknownCwds map[string]bool,
 	existingStates map[string]RouteState,
 	resumableByRoute map[string]map[string]bool,
-	userIDFor func(routing.Project, string) string,
 	sum *Summary,
 ) (map[string]dryRunRouteEst, error) {
 	byRoute := map[string]dryRunRouteEst{}
@@ -350,7 +349,7 @@ func measureDryRunSession(
 		if prev := st.resumeModTime(key); !prev.IsZero() && f.ModTime.After(prev) {
 			resumeMax = prev
 		}
-		prepared, n := prepareSegmentForUpload(seg, opts.Filter, target.Project.Policy, buildStampOptions(opts, target, userIDFor), resumeMax)
+		prepared, n := prepareSegmentForUpload(seg, opts.Filter, target.Project.Policy, buildStampOptions(opts, target), resumeMax)
 		if n == 0 || prepared.Empty() {
 			sum.addSkippedSegment(SkipEmptyAfterFilter, 1)
 			return nil

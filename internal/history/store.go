@@ -16,11 +16,12 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/sqliteread"
 )
 
 const (
-	historyDBName      = "history.db"
+	historyDBName      = backfillmeta.DBFile
 	storeSchemaVersion = "1"
 	storeWritePragmas  = "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=fullfsync(1)&_pragma=temp_store(MEMORY)&_pragma=wal_autocheckpoint(1000)&_pragma=foreign_keys(ON)&_txlock=immediate"
 	storeBuildPragmas  = "_pragma=busy_timeout(5000)&_pragma=journal_mode(DELETE)&_pragma=synchronous(FULL)&_pragma=fullfsync(1)&_pragma=temp_store(MEMORY)&_pragma=foreign_keys(ON)&_txlock=immediate"
@@ -106,15 +107,11 @@ type Store struct {
 }
 
 func DBPath(stateDir, account, profile string) (string, error) {
-	if stateDir == "" {
-		return "", errors.New("history state requires a state directory")
+	root, err := backfillmeta.ProfileDir(stateDir, account, profile, "history state")
+	if err != nil {
+		return "", err
 	}
-	for label, seg := range map[string]string{"account": account, "profile": profile} {
-		if !validPathSegment(seg) {
-			return "", fmt.Errorf("invalid history state %s %q", label, seg)
-		}
-	}
-	return filepath.Join(stateDir, Dir, "@"+account, profile, historyDBName), nil
+	return filepath.Join(root, historyDBName), nil
 }
 
 func storeDSN(path, pragmas string) string {

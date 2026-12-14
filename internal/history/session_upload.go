@@ -5,8 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"time"
-
-	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 const maxConsecutiveRejections = 5
@@ -19,19 +17,8 @@ type preAttemptStopError struct {
 
 func (e *preAttemptStopError) Error() string { return e.reason }
 
-func uploadOneSession(
-	ctx context.Context,
-	opts Options,
-	l *routeLedger,
-	sp *routeSessionPlan,
-	pacer *RoutePacer,
-	endpoint, serverKey string,
-	activeWindow time.Duration,
-	maxReqBytes, idx, total int,
-	userIDFor func(routing.Project, string) string,
-	nowFn func() time.Time,
-	held HeldSet,
-) (*routeStop, error) {
+func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
+	opts, l, sp := q.opts, q.l, q.queue[i]
 	b := l.b
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -45,8 +32,8 @@ func uploadOneSession(
 		l.skip(sp, statSkip)
 		return nil, nil
 	}
-	now := nowFn()
-	if snapshotActive(now, preSnap, activeWindow) {
+	now := opts.Now()
+	if snapshotActive(now, preSnap, q.activeWindow) {
 		l.skip(sp, SkipActive)
 		return nil, nil
 	}
@@ -69,13 +56,13 @@ func uploadOneSession(
 		return nil, nil
 	}
 
-	resumeMax, cp := l.start(sp, idx, total, preSnap.modTime)
+	resumeMax, cp := l.start(sp, i+1, len(q.queue), preSnap.modTime)
 	cp = cp.withDefaults(opts.Version)
 
 	lastCheckProject := freshProject
 	lastOrgEpochs := orgEpochSnapshot(freshState.Projects, freshProject.OrganizationID, freshProject.AuthURL)
 	beforeAttempt := func(attemptCtx context.Context) error {
-		curNow := nowFn()
+		curNow := opts.Now()
 		snap, statSkip, statErr := statSession(attemptCtx, sp.source, sp.file, sp.companions)
 		if statErr != nil {
 			return statErr
@@ -83,7 +70,7 @@ func uploadOneSession(
 		if statSkip != "" {
 			return &preAttemptStopError{skipReason: statSkip, reason: "session transcript changed or removed during upload", active: true}
 		}
-		if snap != preSnap || snapshotActive(curNow, snap, activeWindow) {
+		if snap != preSnap || snapshotActive(curNow, snap, q.activeWindow) {
 			return &preAttemptStopError{skipReason: SkipActive, reason: "session transcript modified during upload", active: true}
 		}
 		checkState, checkProject, checkSkip, checkReason, ok, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, curNow)
@@ -114,29 +101,20 @@ func uploadOneSession(
 	}
 
 	env := &attemptEnv{
-		opts:          opts,
-		l:             l,
 		sp:            sp,
-		pacer:         pacer,
-		endpoint:      endpoint,
-		serverKey:     serverKey,
-		maxReqBytes:   maxReqBytes,
-		userIDFor:     userIDFor,
-		nowFn:         nowFn,
-		held:          held,
 		resolver:      sessionResolver,
 		policy:        preparedPolicy,
 		resumeMax:     resumeMax,
 		preSnap:       preSnap,
 		beforeAttempt: beforeAttempt,
 	}
-	att := env.run(ctx, cp)
+	att := q.runAttempt(ctx, env, cp)
 	if att.mismatched() {
 		cp = checkpointState{target: TargetChunkBytes, stamp: opts.Version}
 		if err := l.resetCheckpoint(sp, cp); err != nil {
 			return nil, err
 		}
-		att = env.run(ctx, cp)
+		att = q.runAttempt(ctx, env, cp)
 	}
 	streamErr, stateSaveErr, callbackErr := att.err, att.stateSaveErr, att.callbackErr
 	markedInProgress, fromSend := att.markedInProgress, att.fromSend
@@ -168,24 +146,24 @@ func uploadOneSession(
 			return nil, lost
 		}
 		if lost, ok := errors.AsType[*OrgAccessLostError](err); ok {
-			l.orgAccessLost(opts, lost, lastCheckProject.OrganizationID, lastCheckProject.AuthURL, lastOrgEpochs, nowFn().UTC())
+			l.orgAccessLost(opts, lost, lastCheckProject.OrganizationID, lastCheckProject.AuthURL, lastOrgEpochs, opts.Now().UTC())
 			return &routeStop{skipReason: SkipOrgAccessLost, reason: lost.Error()}, nil
 		}
 		if routeErr, ok := errors.AsType[*RouteError](err); ok {
 			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error(), terminal: true}, nil
 		}
 		if perm, ok := errors.AsType[*PermanentError](err); ok {
-			return l.failed(ctx, sp, perm, nowFn())
+			return l.failed(ctx, sp, perm, opts.Now())
 		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
 		}
 		if fromSend {
 			if transErr, ok := errors.AsType[*TransientError](err); ok && transErr.strike && markedInProgress {
-				if skipped, statErr := skipIfTranscriptChanged(ctx, l, sp, preSnap, activeWindow, nowFn); statErr != nil || skipped {
+				if skipped, statErr := q.skipIfTranscriptChanged(ctx, sp, preSnap); statErr != nil || skipped {
 					return nil, statErr
 				}
-				return l.recordSendFailure(ctx, sp, transErr, nowFn())
+				return l.recordSendFailure(ctx, sp, transErr, opts.Now())
 			}
 			return &routeStop{skipReason: SkipSendFailed, reason: err.Error()}, nil
 		}
@@ -197,10 +175,10 @@ func uploadOneSession(
 			}
 			return nil, nil
 		}
-		if skipped, statErr := skipIfTranscriptChanged(ctx, l, sp, preSnap, activeWindow, nowFn); statErr != nil || skipped {
+		if skipped, statErr := q.skipIfTranscriptChanged(ctx, sp, preSnap); statErr != nil || skipped {
 			return nil, statErr
 		}
-		return l.failed(ctx, sp, &PermanentError{Reason: err.Error()}, nowFn())
+		return l.failed(ctx, sp, &PermanentError{Reason: err.Error()}, opts.Now())
 	}
 
 	l.droppedRecords(att.dropped)
@@ -215,23 +193,23 @@ func uploadOneSession(
 		return nil, l.emptied(sp)
 	}
 
-	if skipped, statErr := skipIfTranscriptChanged(ctx, l, sp, preSnap, activeWindow, nowFn); statErr != nil || skipped {
+	if skipped, statErr := q.skipIfTranscriptChanged(ctx, sp, preSnap); statErr != nil || skipped {
 		return nil, statErr
 	}
-	return nil, l.done(sp, idx, total, att.emittedRecs, att.emittedBytes, att.offsets, nowFn())
+	return nil, l.done(sp, i+1, len(q.queue), att.emittedRecs, att.emittedBytes, att.offsets, opts.Now())
 }
 
-func skipIfTranscriptChanged(ctx context.Context, l *routeLedger, sp *routeSessionPlan, preSnap fileSnapshot, activeWindow time.Duration, nowFn func() time.Time) (bool, error) {
+func (q *sessionQueue) skipIfTranscriptChanged(ctx context.Context, sp *routeSessionPlan, preSnap fileSnapshot) (bool, error) {
 	snap, statSkip, statErr := statSession(ctx, sp.source, sp.file, sp.companions)
 	if statErr != nil {
 		return false, statErr
 	}
 	if statSkip != "" {
-		l.skip(sp, statSkip)
+		q.l.skip(sp, statSkip)
 		return true, nil
 	}
-	if snap != preSnap || snapshotActive(nowFn(), snap, activeWindow) {
-		l.skip(sp, SkipActive)
+	if snap != preSnap || snapshotActive(q.opts.Now(), snap, q.activeWindow) {
+		q.l.skip(sp, SkipActive)
 		return true, nil
 	}
 	return false, nil

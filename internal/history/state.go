@@ -9,14 +9,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
+
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 )
 
-const Dir = "history"
+const Dir = backfillmeta.Dir
 
 var ErrUploadRunning = errors.New("another `terma history upload` is already running for this profile")
 
@@ -79,35 +80,25 @@ func NewRouteState(account, profile, enrollment, projectID string) RouteState {
 }
 
 func StatePath(stateDir, account, profile, enrollment string) (string, error) {
-	if stateDir == "" {
-		return "", errors.New("history state requires a state directory")
+	root, err := backfillmeta.ProfileDir(stateDir, account, profile, "history state")
+	if err != nil {
+		return "", err
 	}
-	for label, seg := range map[string]string{
-		"account":    account,
-		"profile":    profile,
-		"enrollment": enrollment,
-	} {
-		if !validPathSegment(seg) {
-			return "", fmt.Errorf("invalid history state %s %q", label, seg)
-		}
+	if !backfillmeta.ValidSegment(enrollment) {
+		return "", fmt.Errorf("invalid history state enrollment %q", enrollment)
 	}
-	return filepath.Join(stateDir, Dir, "@"+account, profile, enrollment+".json"), nil
+	return filepath.Join(root, enrollment+".json"), nil
 }
 
 func LockUpload(stateDir, account, profile string) (func(), error) {
-	if stateDir == "" {
-		return nil, errors.New("history lock requires a state directory")
-	}
-	for label, seg := range map[string]string{"account": account, "profile": profile} {
-		if !validPathSegment(seg) {
-			return nil, fmt.Errorf("invalid history lock %s %q", label, seg)
-		}
-	}
-	lockPath := filepath.Join(stateDir, Dir, "@"+account, profile, "upload.lock")
-	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
+	root, err := backfillmeta.ProfileDir(stateDir, account, profile, "history lock")
+	if err != nil {
 		return nil, err
 	}
-	unlock, err := flock.TryLock(lockPath)
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return nil, err
+	}
+	unlock, err := flock.TryLock(filepath.Join(root, backfillmeta.LockFile))
 	if err != nil {
 		if flock.IsBusy(err) {
 			return nil, ErrUploadRunning
@@ -115,13 +106,6 @@ func LockUpload(stateDir, account, profile string) (func(), error) {
 		return nil, err
 	}
 	return unlock, nil
-}
-
-func validPathSegment(seg string) bool {
-	return seg != "" &&
-		seg == filepath.Base(seg) &&
-		!strings.HasPrefix(seg, ".") &&
-		!strings.ContainsAny(seg, `/\`)
 }
 
 func LoadState(stateDir, account, profile, enrollment, projectID string) (RouteState, bool, error) {
