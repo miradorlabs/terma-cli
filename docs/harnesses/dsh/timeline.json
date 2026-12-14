@@ -3,6 +3,36 @@
   "harness": "dsh",
   "steps": [
     {
+      "version": "0.3.0-rc.2",
+      "previous": "0.3.0-rc.1",
+      "changes": [
+        {
+          "id": "config.options.dsh-agent-loop.agents.description",
+          "category": "config",
+          "op": "changed",
+          "title": "dsh-agent-loop.agents description changed (+163 −137 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-cua.enabled",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-cua.enabled",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "binary.size_bytes",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary size: 9,736,546 → 10,865,071 bytes (9.7 MB → 10.9 MB)",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.3.0-rc.1",
       "previous": "0.2.2-rc.5",
       "changes": [

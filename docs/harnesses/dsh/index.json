@@ -11,27 +11,54 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/deepseek-ai/deepseek-harness/releases",
-    "latest": "0.3.0-rc.1",
+    "latest": "0.3.0-rc.2",
     "support": "supported",
-    "versions_tracked": 6,
+    "versions_tracked": 7,
     "first_tracked": "2026-09-29",
     "last_change": {
-      "from": "0.2.2-rc.5",
-      "to": "0.3.0-rc.1",
-      "at": "2026-12-14T10:01:39.394064291Z",
-      "released_at": "2026-12-12T11:59:11.336Z",
-      "changes": 387,
+      "from": "0.3.0-rc.1",
+      "to": "0.3.0-rc.2",
+      "at": "2026-12-14T11:48:36.025200421Z",
+      "released_at": "2026-12-14T08:54:51.188Z",
+      "changes": 3,
       "categories": {
-        "binary": 4,
-        "config": 363,
-        "model": 13,
-        "prompt": 1,
-        "request": 1,
-        "tools": 5
+        "binary": 1,
+        "config": 2
       }
     }
   },
   "versions": [
+    {
+      "version": "0.3.0-rc.2",
+      "released_at": "2026-12-14T08:54:51.188Z",
+      "captured_at": "2026-12-14T11:48:36.025200421Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.3.0-rc.1",
+      "changes": 3,
+      "categories": {
+        "binary": 1,
+        "config": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 0
+      },
+      "undocumented": 3,
+      "highlights": [
+        "dsh-agent-loop.agents description changed (+163 −137 chars)",
+        "New setting: dsh-cua.enabled",
+        "Binary size: 9,736,546 → 10,865,071 bytes (9.7 MB → 10.9 MB)"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-14T11:48:36.025200421Z",
+      "attempts": 1
+    },
     {
       "version": "0.3.0-rc.1",
       "released_at": "2026-12-12T11:59:11.336Z",

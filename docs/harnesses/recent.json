@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T10:01:39.394064291Z",
+  "generated_at": "2026-12-14T11:48:36.025200421Z",
   "versions": [
+    {
+      "harness": "dsh",
+      "name": "DeepSeek Harness",
+      "version": "0.3.0-rc.2",
+      "released_at": "2026-12-14T08:54:51.188Z",
+      "captured_at": "2026-12-14T11:48:36.025200421Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.3.0-rc.1",
+      "changes": 3,
+      "categories": {
+        "binary": 1,
+        "config": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 0
+      },
+      "undocumented": 3,
+      "highlights": [
+        "dsh-agent-loop.agents description changed (+163 −137 chars)",
+        "New setting: dsh-cua.enabled",
+        "Binary size: 9,736,546 → 10,865,071 bytes (9.7 MB → 10.9 MB)"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-14T11:48:36.025200421Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6247,38 +6280,6 @@
         "System prompt changed (+283 −124 chars)",
         "System prompt changed (+21 −426 chars)",
         "collaboration/spawn_agent tool description changed (+145 −156 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.282",
-      "released_at": "2026-09-24T15:56:22.706Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.281",
-      "changes": 20,
-      "categories": {
-        "config": 16,
-        "network": 3,
-        "request": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 15,
-        "notable": 5
-      },
-      "undocumented": 14,
-      "highlights": [
-        "Beta dropped: fallback-credit-2026-06-01",
-        "New setting: allowClaudeInChromeWithManagedMcp",
-        "New vendor telemetry event: tengu_context_rendering_recorded"
       ],
       "signing": "valid"
     }

@@ -3,8 +3,8 @@
   "harness": "dsh",
   "window": {
     "oldest": "0.2.0-rc.2",
-    "newest": "0.3.0-rc.1",
-    "builds": 6
+    "newest": "0.3.0-rc.2",
+    "builds": 7
   },
   "items": {
     "cli.commands.dsh headless": {
@@ -2531,6 +2531,17 @@
       "ranges": [
         {
           "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua.enabled": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.2",
           "until": null,
           "removed": null
         }

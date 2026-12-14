@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "harness": "dsh",
+  "from": "0.3.0-rc.1",
+  "to": "0.3.0-rc.2",
+  "generated_at": "2026-12-14T11:48:36.025200421Z",
+  "source": {
+    "compare": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.1...dsh-v0.3.0-rc.2"
+  },
+  "changelog": {
+    "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2",
+    "text": "[中文](#cn-v0.3.0-rc.2) | [English](#en-v0.3.0-rc.2)\n\n<h3 id=\"cn-v0.3.0-rc.2\">新增功能</h3>\n\n- 自动电脑操作（Computer Use）功能可在插件页的「内置插件配置」中开启。 @CreatixChu, @Tuyixiang, @Dudu-0223, @he-yufeng\n\n### 问题修复\n\n- 针对经 NPM 发布的 Computer Use 辅助程序进行签名。 @yudshj\n- 兼容旧版 profile 中弃用的 `agents` 配置导启动失败的问题。 @Dudu-0223\n- 修复会话面板中展开行为可能非预期的问题。 @Tuyixiang\n\n### 其他变更\n\n- 提供 cua-mcp 官方模板，可通过 `dsh --profile cua-mcp` 方式直接启动。 @LegGasai\n\n<h3 id=\"en-v0.3.0-rc.2\">New Features</h3>\n\n- Enable Computer Use from Built-in plugin configuration in the Plugins page. by @CreatixChu, @Tuyixiang, @Dudu-0223, @he-yufeng\n\n### Bug Fixes\n\n- Sign the Computer Use helper distributed via npm. by @yudshj\n- Fix startup failures caused by deprecated `agents` configuration in legacy profiles. by @Dudu-0223\n- Fix unexpected section expansion behavior in the session panel. by @Tuyixiang\n\n### Chores\n\n- Add an official cua-mcp profile template that launches directly with `dsh --profile cua-mcp`. by @LegGasai\n\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.1...dsh-v0.3.0-rc.2"
+  },
+  "summary": {
+    "changes": 3,
+    "categories": {
+      "binary": 1,
+      "config": 2
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 3,
+      "notable": 0
+    },
+    "undocumented": 3
+  },
+  "changes": [
+    {
+      "id": "config.options.dsh-agent-loop.agents.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "dsh-agent-loop.agents",
+        "description"
+      ],
+      "title": "dsh-agent-loop.agents description changed (+163 −137 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Removed declarative Agent startup list; any configured value fails validation. @deprecated Create and resume Agents through `ctx.agents`.\n+Ignored at startup. Falsy values and empty arrays are silent. Other values produce one warning per load. @deprecated Create and resume Agents through `ctx.agents`.\n",
+      "stats": {
+        "added_chars": 163,
+        "removed_chars": 137
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-cua.enabled",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-cua.enabled"
+      ],
+      "title": "New setting: dsh-cua.enabled",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Load the native provider and window previews for this profile.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/boot/app-boot/src/migrate-cua.ts",
+            "line": 64,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/boot/app-boot/src/migrate-cua.ts#L64"
+          },
+          {
+            "path": "packages/boot/plugin-manager/src/index.ts",
+            "line": 1441,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/boot/plugin-manager/src/index.ts#L1441"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "binary.size_bytes",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "size_bytes"
+      ],
+      "title": "Binary size: 9,736,546 → 10,865,071 bytes (9.7 MB → 10.9 MB)",
+      "impact": "informational",
+      "before": 9736546,
+      "after": 10865071,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}
