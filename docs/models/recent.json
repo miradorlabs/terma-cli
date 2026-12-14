@@ -1,7 +1,241 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T03:57:10.989519578Z",
+  "generated_at": "2026-12-14T06:36:38.787107106Z",
   "events": [
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-robotics-er-1.6-preview",
+      "vendor": "google",
+      "name": "Gemini Robotics ER 1.6",
+      "event": "listed",
+      "changes": 14,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini Robotics ER 1.6 is a vision-language model (VLM) that brings Gemini's agentic capabilities to robotics. It's designed for advanced reasoning in the physical world, allowing robots to interpret complex visual data, perform spatial reasoning, and plan actions from natural language commands.",
+        "Input: now text, images, video, audio"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-4-neon",
+      "vendor": "google",
+      "name": "Gemini 4 Neon",
+      "event": "listed",
+      "changes": 12,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 4 Neon (gemini-4-neon) brings frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows, featuring a unified 1M-token context window and long decode up to 1M tokens.",
+        "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-4-hydrogen",
+      "vendor": "google",
+      "name": "Gemini 4 Hydrogen",
+      "event": "listed",
+      "changes": 12,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 4 Hydrogen (gemini-4-hydrogen) brings cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows, featuring a unified 1M-token context window and long decode up to 1M tokens.",
+        "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-4-carbon",
+      "vendor": "google",
+      "name": "Gemini 4 Carbon",
+      "event": "listed",
+      "changes": 13,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 4 Carbon (gemini-4-carbon) is our most capable reasoning model, built for complex software engineering, mathematical and scientific problem solving, high factual accuracy, autonomous multi-step agents, and long decode up to 1M tokens.",
+        "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-4-argon",
+      "vendor": "google",
+      "name": "Gemini 4 Argon",
+      "event": "listed",
+      "changes": 15,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Both models share the same API schema, rate limits, and Standard, Batch, Flex, and Priority rates. gemini-4-carbon can spend more thinking tokens. Review the Gemini 4 Carbon migration guide or the Gemini 4 Neon migration guide before December 15, 2026. Update your model string to gemini-4-carbon, or use Gemini 4 Neon (gemini-4-neon) for faster responses.",
+        "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-3.8-flash",
+      "vendor": "google",
+      "name": "Gemini 3.8 Flash",
+      "event": "listed",
+      "changes": 9,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 3.8 Flash is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows—all with the speed and cost efficiency of Flash.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-3.6-flash",
+      "vendor": "google",
+      "name": "Gemini 3.6 Flash",
+      "event": "listed",
+      "changes": 9,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 3.6 Flash provides sustained frontier-level intelligence optimized for real-world tasks at a higher speed and lower cost. Designed for the agentic era, it excels at code generation, agentic execution, and spatial reasoning. This model is particularly effective for rapid agentic loops involving complex coding cycles and iterations.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-3.5-flash-lite",
+      "vendor": "google",
+      "name": "Gemini 3.5 Flash-Lite",
+      "event": "listed",
+      "changes": 10,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 3.5 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-throughput, low-cost execution for subagent tasks and document parsing. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-3.1-pro-preview",
+      "vendor": "google",
+      "name": "Gemini 3.1 Pro preview",
+      "event": "listed",
+      "changes": 9,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Built to refine the performance and reliability of the Gemini 3 Pro series, Gemini 3.1 Pro Preview provides better thinking, improved token efficiency, and a more grounded, factually consistent experience. It's optimized for software engineering behavior and usability, as well as agentic workflows requiring precise tool usage and reliable multi-step execution across real-world domains.",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-3.1-flash-lite-preview",
+      "vendor": "google",
+      "name": "Gemini 3.1 Flash-Lite preview",
+      "event": "listed",
+      "changes": 15,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now ---",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-3.1-flash-lite",
+      "vendor": "google",
+      "name": "Gemini 3.1 Flash-Lite",
+      "event": "listed",
+      "changes": 11,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 3.1 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-frequency, lightweight tasks. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints.",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-3-pro-preview",
+      "vendor": "google",
+      "name": "Gemini 3 Pro preview",
+      "event": "listed",
+      "changes": 18,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now ---",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-3-flash-preview",
+      "vendor": "google",
+      "name": "Gemini 3 Flash preview",
+      "event": "listed",
+      "changes": 10,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now The best model in the world for multimodal understanding, and our most powerful agentic and vibe-coding model yet, delivering richer visuals and deeper interactivity, all built on a foundation of state-of-the-art reasoning.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-2.5-pro",
+      "vendor": "google",
+      "name": "Gemini 2.5 Pro",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Replacement: now gemini-3.8-flash (gemini-2.5-pro is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.8-flash.)",
+        "Retires: now 2026-12-01",
+        "Status: now retired"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-2.5-flash-lite",
+      "vendor": "google",
+      "name": "Gemini 2.5 Flash-Lite",
+      "event": "listed",
+      "changes": 8,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Our most cost-efficient multimodal model, offering the fastest performance for high-frequency, lightweight tasks. Gemini 2.5 Flash-Lite is best for high-volume classification, simple data extraction, and extremely low-latency applications where budget and speed are the primary constraints.",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-2.5-flash",
+      "vendor": "google",
+      "name": "Gemini 2.5 Flash",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Replacement: now gemini-3.5-flash-lite (gemini-2.5-flash is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.5-flash-lite.)",
+        "Retires: now 2026-12-01",
+        "Status: now retired"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-2.0-flash-lite",
+      "vendor": "google",
+      "name": "Gemini 2.0 Flash-Lite",
+      "event": "listed",
+      "changes": 19,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now ---",
+        "Feature: now context caching, function calling, structured outputs"
+      ]
+    },
+    {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "model": "gemini-2.0-flash",
+      "vendor": "google",
+      "name": "Gemini 2.0 Flash",
+      "event": "listed",
+      "changes": 19,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now ---",
+        "Feature: now code execution, context caching, function calling, grounding with google maps, grounding with google search, structured outputs"
+      ]
+    },
     {
       "at": "2026-12-14T03:57:10.989519578Z",
       "model": "gemini-4-carbon",
@@ -2072,168 +2306,6 @@
       "model": "claude-opus-5-5",
       "vendor": "anthropic",
       "name": "Claude Opus 5.5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-opus-5",
-      "vendor": "anthropic",
-      "name": "Claude Opus 5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-opus-4-8",
-      "vendor": "anthropic",
-      "name": "Claude Opus 4.8",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-opus-4-7",
-      "vendor": "anthropic",
-      "name": "Claude Opus 4.7",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-opus-4-6",
-      "vendor": "anthropic",
-      "name": "Claude Opus 4.6",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-opus-4-5-20251101",
-      "vendor": "anthropic",
-      "name": "Claude Opus 4.5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-opus-4-20250514",
-      "vendor": "anthropic",
-      "name": "claude-opus-4-20250514",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-opus-4-1-20250805",
-      "vendor": "anthropic",
-      "name": "Claude Opus 4.1",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-mythos-preview",
-      "vendor": "anthropic",
-      "name": "claude-mythos-preview",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-mythos-5-2",
-      "vendor": "anthropic",
-      "name": "Claude Mythos 5.2",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-mythos-5-1",
-      "vendor": "anthropic",
-      "name": "Claude Mythos 5.1",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-mythos-5",
-      "vendor": "anthropic",
-      "name": "Claude Mythos 5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-haiku-5-5",
-      "vendor": "anthropic",
-      "name": "Claude Haiku 5.5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-haiku-4-5-20251001",
-      "vendor": "anthropic",
-      "name": "Claude Haiku 4.5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-fable-5-2",
-      "vendor": "anthropic",
-      "name": "Claude Fable 5.2",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-fable-5-1",
-      "vendor": "anthropic",
-      "name": "Claude Fable 5.1",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-fable-5",
-      "vendor": "anthropic",
-      "name": "Claude Fable 5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-3-haiku-20240307",
-      "vendor": "anthropic",
-      "name": "claude-3-haiku-20240307",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-3-7-sonnet-20250219",
-      "vendor": "anthropic",
-      "name": "claude-3-7-sonnet-20250219",
       "event": "listed",
       "changes": 0,
       "highlights": []

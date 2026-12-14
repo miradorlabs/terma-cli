@@ -3,6 +3,181 @@
   "id": "gemini-3.1-pro-preview",
   "steps": [
     {
+      "at": "2026-12-14T06:36:38.787107106Z",
+      "event": "listed",
+      "changes": [
+        {
+          "id": "listed",
+          "category": "listed",
+          "op": "changed",
+          "path": [
+            "listed"
+          ],
+          "title": "Listed by its vendor again",
+          "impact": "notable",
+          "before": false,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/description",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "description"
+          ],
+          "title": "Description: now Built to refine the performance and reliability of the Gemini 3 Pro series, Gemini 3.1 Pro Preview provides better thinking, improved token efficiency, and a more grounded, factually consistent experience. It's optimized for software engineering behavior and usability, as well as agentic workflows requiring precise tool usage and reliable multi-step execution across real-world domains.",
+          "impact": "notable",
+          "before": null,
+          "after": "Built to refine the performance and reliability of the Gemini 3 Pro series, Gemini 3.1 Pro Preview provides better thinking, improved token efficiency, and a more grounded, factually consistent experience. It's optimized for software engineering behavior and usability, as well as agentic workflows requiring precise tool usage and reliable multi-step execution across real-world domains.",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/features",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "features"
+          ],
+          "title": "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "code execution",
+            "context caching",
+            "file search",
+            "function calling",
+            "grounding with google maps",
+            "grounding with google search",
+            "structured outputs",
+            "thinking",
+            "url context"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_input",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "max_input"
+          ],
+          "title": "Max input: now 1,048,576",
+          "impact": "notable",
+          "before": null,
+          "after": 1048576,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/name",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "name"
+          ],
+          "title": "Name: Gemini 3.1 Pro Preview → Gemini 3.1 Pro preview",
+          "impact": "notable",
+          "before": "Gemini 3.1 Pro Preview",
+          "after": "Gemini 3.1 Pro preview",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/snapshots",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "snapshots"
+          ],
+          "title": "Snapshot: now gemini-3.1-pro-preview, gemini-3.1-pro-preview-customtools",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "gemini-3.1-pro-preview",
+            "gemini-3.1-pro-preview-customtools"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: now preview",
+          "impact": "notable",
+          "before": null,
+          "after": "preview",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/unsupported_features",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "unsupported_features"
+          ],
+          "title": "Unsupported feature: now audio generation, image generation, live api",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "audio generation",
+            "image generation",
+            "live api"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "added",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page published",
+          "impact": "informational",
+          "before": null,
+          "after": "> ## AI Agent Context\n> - Full documentation index: https://aistudio.google.com/llms.txt\n> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n\n# Gemini 3.1 Pro preview\n\nBuilt to refine the performance and reliability of the Gemini 3 Pro series,\nGemini 3.1 Pro Preview provides better thinking, improved token\nefficiency, and a more grounded, factually consistent experience. It's optimized\nfor software engineering behavior and usability, as well as agentic workflows\nrequiring precise tool usage and reliable multi-step execution across real-world\ndomains.\n\n{% button href=\"https://aistudio.google.com/prompts/new_chat?model=gemini-3.1-pro-preview\" variant=\"ais\" %}\n  Try in Google AI Studio\n\n{% /button %}\n\n## Documentation  {% id=\"documentation\" %}\n\nVisit the [Gemini 3 Developer Guide](/docs/latest-model) page for full coverage\nof features and capabilities.\n\n## gemini-3.1-pro-preview  {% id=\"gemini-31-pro-preview\" %}\n\n{% table variant=\"model\" %}\n  * Property\n  * Description\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"id_card\" /%}Model code\n\n    {% /section %}\n\n  * `gemini-3.1-pro-preview`\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"save\" /%}Supported data types\n\n    {% /section %}\n\n  *     **Inputs** Text, Image, Video, Audio, and PDF\n\n    **Output** Text\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"token_auto\" /%}Token limits{% sup %}[[*]](/docs/tokens){% /sup %}\n\n    {% /section %}\n\n  *     **Input token limit** 1,048,576\n\n    **Output token limit** 65,536\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"handyman\" /%}Capabilities\n\n    {% /section %}\n\n  *     {% section class=\"three-column-grid\" %}\n  {% section %}\n  [**Audio generation**](/docs/speech-generation)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Code execution**](/docs/code-execution)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Context caching**](/docs/caching)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**File search**](/docs/file-search)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Function calling**](/docs/function-calling)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Grounding with Google Maps**](/docs/maps-grounding)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Grounding with Google Search**](/docs/google-search)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Image generation**](/docs/image-generation)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Live API**](/docs/live-api)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Structured outputs**](/docs/structured-output)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Thinking**](/docs/thinking)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**URL context**](/docs/url-context)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n    {% /section %}\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"speed\" /%}Consumption options\n\n    {% /section %}\n\n  *     {% section class=\"three-column-grid\" %}\n  {% section %}\n  [**Batch API**](/docs/batch-api)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Flex inference**](/docs/flex-inference)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Priority inference**](/docs/priority-inference)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n    {% /section %}\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"123\" /%}Versions\n\n    {% /section %}\n\n  *     Read the [model version patterns](/docs/models#model-versions) for more details.\n\n    *   Preview: `gemini-3.1-pro-preview`\n    *   Preview: [`gemini-3.1-pro-preview-customtools`](/docs/models/gemini-3.1-pro-preview#gemini-31-pro-preview-customtools)\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"calendar_month\" /%}Latest update\n\n    {% /section %}\n\n  * February 2026\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"id_card\" /%}Model card\n\n    {% /section %}\n\n  * [Model card](https://deepmind.google/models/model-cards/gemini-3-1-pro/)\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"paid\" /%}Pricing\n\n    {% /section %}\n\n  * See [Pricing](/docs/models/gemini-3.1-pro-preview#pricing) below.\n{% /table %}\n\n### gemini-3.1-pro-preview-customtools  {% id=\"gemini-31-pro-preview-customtools\" %}\n\nFor those building with a mix of bash and custom tools, Gemini 3.1 Pro\nPreview comes with a separate endpoint available via the API called\n`gemini-3.1-pro-preview-customtools`. This endpoint is better at prioritizing\nyour custom tools (for example `view_file` or `search_code`).\n\nNote that while `gemini-3.1-pro-preview-customtools` is optimized for agentic\nworkflows that use custom tools and bash, you may see quality fluctuations in\nsome use cases which don't benefit from such tools.\n\n## Pricing  {% id=\"pricing\" %}\n\n{% tabs %}\n  {% tab title=\"Standard\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Not available\n  * $2.00, prompts <= 200k tokens    \n  $4.00, prompts > 200k tokens\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Not available\n  * $12.00, prompts <= 200k tokens    \n  $18.00, prompts > 200k\n\n  ---\n\n  * Context caching price\n  * Not available\n  * $0.20, prompts <= 200k tokens    \n  $0.40, prompts > 200k    \n  $4.50 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search{% sup %}*{% /sup %}\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n  search queries.\n\n  ---\n\n  * Used to improve our products\n  * Not available\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\n    more queries to Google Search. You will be charged for each individual search\n    query performed.\n\n  {% sup %}**{% /sup %} Can be tested in Google AI Studio.\n    \n\n  {% /tab %}\n\n  {% tab title=\"Batch\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Not available\n  * $1.00, prompts <= 200k tokens    \n  $2.00, prompts > 200k tokens\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Not available\n  * $6.00, prompts <= 200k tokens    \n  $9.00, prompts > 200k\n\n  ---\n\n  * Context caching price\n  * Not available\n  * *Same as Standard*    \n  $0.20, prompts <= 200k tokens    \n  $0.40, prompts > 200k    \n  $4.50 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search{% sup %}*{% /sup %}\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n  search queries.\n\n  ---\n\n  * Used to improve our products\n  * Not available\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\n    more queries to Google Search. You will be charged for each individual search\n    query performed.\n\n  {% sup %}**{% /sup %} Can be tested in Google AI Studio.\n    \n\n  {% /tab %}\n\n  {% tab title=\"Flex\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Not available\n  * $1.00, prompts <= 200k tokens    \n  $2.00, prompts > 200k tokens\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Not available\n  * $6.00, prompts <= 200k tokens    \n  $9.00, prompts > 200k\n\n  ---\n\n  * Context caching price\n  * Not available\n  * *Same as Standard*    \n  $0.20, prompts <= 200k tokens    \n  $0.40, prompts > 200k    \n  $4.50 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search{% sup %}*{% /sup %}\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n  search queries.\n\n  ---\n\n  * Used to improve our products\n  * Not available\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\n    more queries to Google Search. You will be charged for each individual search\n    query performed.\n\n  {% sup %}**{% /sup %} Can be tested in Google AI Studio.\n    \n\n  {% /tab %}\n\n  {% tab title=\"Priority\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Not available\n  * $3.60, prompts <= 200k tokens    \n  $7.20, prompts > 200k tokens\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Not available\n  * $21.60, prompts <= 200k tokens    \n  $32.40, prompts > 200k\n\n  ---\n\n  * Context caching price\n  * Not available\n  * $0.36, prompts <= 200k tokens    \n  $0.72, prompts > 200k    \n  $8.10 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search{% sup %}*{% /sup %}\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n  search queries.\n\n  ---\n\n  * Used to improve our products\n  * Not available\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\n    more queries to Google Search. You will be charged for each individual search\n    query performed.\n\n  {% sup %}**{% /sup %} Can be tested in Google AI Studio.\n    \n\n  {% /tab %}\n\n{% /tabs %}\n",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-14T03:47:50.94590419Z",
       "event": "unlisted",
       "changes": [
