@@ -22,6 +22,7 @@ type claudeHookInput struct {
 	Source              string `json:"source"`
 	Model               string `json:"model"`
 	PromptID            string `json:"prompt_id"`
+	Prompt              string `json:"prompt"`
 	AgentID             string `json:"agent_id"`
 	AgentType           string `json:"agent_type"`
 	ToolName            string `json:"tool_name"`

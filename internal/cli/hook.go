@@ -137,11 +137,12 @@ func (app *App) routedSnapshot(loadCfg func() (*config.Config, error)) (*config.
 		cfg, rt = c, hookrun.NewRouting(c.ProfileName, nil)
 		rpath, rperr := routing.StatePath(app.stateDir, c.ProfileName)
 		before := statOrNil(rpath)
-		lane := app.profileLane(c)
+		lane, active := app.profileIdentity(c)
 		st, found, rerr := routing.Load(app.stateDir, c.ProfileName)
 		stable := rperr == nil && unchanged(before, statOrNil(rpath))
 		if stable && found && rerr == nil && lane != "" && lane != sendas.AccountUnreadable && st.Account == lane {
 			rt = hookrun.NewRouting(c.ProfileName, &st)
+			rt.WithholdNotifications = !active
 			return lane
 		}
 		if stable && lane == "" {
@@ -178,13 +179,19 @@ func (app *App) hookProfile() dispatch.Profile {
 }
 
 func (app *App) profileLane(cfg *config.Config) string {
+	lane, _ := app.profileIdentity(cfg)
+	return lane
+}
+
+func (app *App) profileIdentity(cfg *config.Config) (string, bool) {
 	if cfg.ServerKeySignIn {
-		return sendas.NoPersonLane
+		return sendas.NoPersonLane, false
 	}
 	if app.betweenProfileReads != nil {
 		app.betweenProfileReads()
 	}
-	return pairedLane(auth.Account(cfg.Dir, cfg.ProfileName, cfg.AuthURL), cfg.Account)
+	lane, _, active := auth.AccountStatus(cfg.Dir, cfg.ProfileName)
+	return pairedLane(lane, cfg.Account), active
 }
 
 func (app *App) hookPolicy() config.Policy {

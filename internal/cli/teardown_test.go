@@ -1,17 +1,21 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -250,5 +254,38 @@ func TestTeardownNamesTheSettingsItLeft(t *testing.T) {
 		if want := "Did not restore " + key + " in " + output.TildePath(path) + ": it was changed after setup. Check it holds what you want."; !strings.Contains(out, want) {
 			t.Errorf("teardown did not name %s:\n%s", key, out)
 		}
+	}
+}
+
+func TestTeardownWaitsForARefreshInProgress(t *testing.T) {
+	relaySandbox(t)
+	unlock, err := selfupdate.LockRefresh(t.Context(), testApp.stateDir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if err := testApp.undoSetup(ctx, io.Discard, true); err == nil || !strings.Contains(err.Error(), "refresh of agent configs") {
+			t.Fatalf("undoSetup while a refresh held the lock = %v", err)
+		}
+	})
+	if !testApp.stateReady() {
+		t.Fatal("teardown removed setup during a refresh")
+	}
+}
+
+func TestTeardownGoesOnWhenTheRefreshLockCannotBeMade(t *testing.T) {
+	gitRepo(t)
+	sandboxMachine(t)
+	if err := os.MkdirAll(testApp.stateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(testApp.stateDir, selfupdate.Dir), []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := testApp.undoSetup(t.Context(), io.Discard, true); err != nil {
+		t.Fatalf("teardown with a malformed update state = %v", err)
 	}
 }

@@ -19,6 +19,8 @@ const MAX_PENDING_BYTES = 8 * 1024 * 1024
 const HEADERS_TTL_MS = 29 * 60 * 1000
 const HOOK_TIMEOUT_MS = 2000
 const HOOK_KILL_GRACE_MS = 250
+const NOTIFY_TIMEOUT_MS = 3000
+const MAX_NOTIFY_BYTES = 64 * 1024
 const MAX_HOOK_QUEUE = 64
 const HOOK_QUEUE_WAIT_MS = 10000
 const MISSING_RETRY_MS = 60 * 1000
@@ -520,6 +522,52 @@ function runHook(lane, event, payload) {
   })
   slot.then((s) => s.result, () => false).then(settle, () => settle(false))
   return answer
+}
+
+function hookText(event, payload) {
+  if (termaMissing()) return Promise.resolve("")
+  const argv = state.config.hookCommand
+  return new Promise((done) => {
+    let out = ""
+    let settled = false
+    let child = null
+    const finish = (text) => {
+      if (!settled) {
+        settled = true
+        clearTimeout(timer)
+        done(text)
+      }
+    }
+    const timer = setTimeout(() => {
+      try {
+        child?.kill("SIGKILL")
+      } catch {}
+      finish("")
+    }, NOTIFY_TIMEOUT_MS)
+    timer.unref?.()
+    try {
+      child = spawn(argv[0], [...argv.slice(1), event], { stdio: ["pipe", "pipe", "ignore"] })
+      child.on("spawn", termaFound)
+      child.on("error", (err) => {
+        if (err?.code === "ENOENT" || err?.code === "EACCES") termaLost(argv[0], err.code)
+        finish("")
+      })
+      child.stdout.setEncoding("utf8")
+      child.stdout.on("data", (chunk) => {
+        if (out.length < MAX_NOTIFY_BYTES) out += chunk
+      })
+      child.on("close", (code) => finish(code === 0 && out.length <= MAX_NOTIFY_BYTES ? out.trim() : ""))
+      child.stdin.on("error", () => {})
+      child.stdin.end(JSON.stringify(payload))
+    } catch (err) {
+      if (err?.code === "ENOENT" || err?.code === "EACCES") termaLost(argv[0], err.code)
+      finish("")
+    }
+  })
+}
+
+function notePart(sessionID, messageID, text) {
+  return { id: "prt_terma" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), type: "text", text, synthetic: true, sessionID, messageID }
 }
 
 function spawnHook(argv, event, payload) {
@@ -1398,16 +1446,20 @@ async function server(input) {
         provider: msg.model?.providerID ?? inp?.model?.providerID,
         time: num(msg.time?.created),
       }
-      const claiming = !s.claimedAt && !s.dark
-      const sent = run(s, () => {
+      await run(s, async () => {
         if (pr.messageID) {
           const e = entry1(s)
           remember(e.prompts, pr.messageID)
           e.lastPrompt = pr.messageID
         }
         prompt(s, pr)
+        const directory = s.directory
+        const current = () => !s.parentID && !blocked(s) && s.directory === directory && s.askedDirectory === directory
+        if (!pr.messageID || !Array.isArray(out?.parts) || !current()) return
+        const command = pr.text.length <= 64 && /^\s*["'`]?\s*terma\s+\S/i.test(pr.text) ? { prompt: pr.text } : {}
+        const note = await hookText("opencode-notify", { ...base(s), ...command })
+        if (note && current()) out.parts.push(notePart(inp.sessionID, pr.messageID, note))
       })
-      if (claiming) await sent
     }),
 
     "chat.params": guard(async (inp) => {

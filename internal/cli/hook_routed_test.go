@@ -68,6 +68,22 @@ func seedRoutingState(t *testing.T, stateDir, account string) {
 	markReady(t, stateDir)
 }
 
+func TestHookProfileRetirementWithholdsNotificationsAndKeepsTheAccountLane(t *testing.T) {
+	app := &App{dir: t.TempDir(), stateDir: t.TempDir(), version: "0.5.0"}
+	account := auth.AccountKey("https://api.example.com", "user-a")
+	seedProfileWithProject(t, app.dir, app.stateDir, "user-a", false)
+	seedRoutingState(t, app.stateDir, account)
+	if p := app.hookProfile(); !p.Routing.Usable() || p.Routing.WithholdNotifications {
+		t.Fatal("active sign-in cannot receive notifications")
+	}
+	if err := auth.MarkRetired(app.dir, "default", "sess-user-a"); err != nil {
+		t.Fatal(err)
+	}
+	if p := app.hookProfile(); !p.Routing.Usable() || p.Account != account || !p.Routing.WithholdNotifications {
+		t.Fatalf("retired sign-in: account %q, routing %+v", p.Account, p.Routing)
+	}
+}
+
 func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing.T) {
 	acctA := auth.AccountKey("https://api.example.com", "user-a")
 	acctB := auth.AccountKey("https://api.example.com", "user-b")

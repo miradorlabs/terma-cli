@@ -14,10 +14,11 @@ import (
 )
 
 type Routing struct {
-	Profile            string
-	WithholdPlacements bool
-	state              *routing.State
-	router             *routing.Router
+	Profile               string
+	WithholdPlacements    bool
+	WithholdNotifications bool
+	state                 *routing.State
+	router                *routing.Router
 }
 
 func NewRouting(profile string, st *routing.State) *Routing {

@@ -86,7 +86,7 @@ func TestAntigravityTooOldRefresh(t *testing.T) {
 	fakeAgy(t, "1.1.9", 0)
 	installAt(t, h.t3a, "/old/terma")
 	hookruntest.WriteFile(t, filepath.Join(h.gemini, "config"), "hooks.json", guardHook)
-	changed, ok, err := Agent{}.refreshHooksFile()
+	changed, ok, err := Agent{}.refreshHooks(true)
 	if err != nil || !ok {
 		t.Fatalf("refresh = %q, %v, %v", changed, ok, err)
 	}

@@ -53,7 +53,7 @@ func (Agent) PlanUserHooksStatic(dir string, command func(string) string, instal
 	return planUserHooks(dir, command, install)
 }
 
-func (a Agent) refreshHooksFile() (string, bool, error) {
+func (a Agent) refreshHooks(includeBare bool) (string, bool, error) {
 	if runtime.GOOS == "windows" {
 		return "", false, nil
 	}
@@ -61,7 +61,7 @@ func (a Agent) refreshHooksFile() (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	files := readHooksFiles(paths)
+	files := readHooksFiles(paths, includeBare)
 	errs := files.errs
 	if len(files.carry) == 0 {
 		return "", false, errors.Join(errs...)
