@@ -389,8 +389,10 @@ export default async function (omp: any) {
       if (text.length > 64 || !/^\s*["'`]?\s*terma\s+\S/i.test(text)) return undefined
       const msg = await hookOutput("omp-command", { text }, PROMPT_TIMEOUT_MS)
       if (!msg) return undefined
-      ctx?.ui?.notify?.(msg, "info")
-      return { action: "handled" }
+      try {
+        ctx?.ui?.notify?.(msg, "info")
+      } catch {}
+      return { handled: true }
     } catch {
       return undefined
     }

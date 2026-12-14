@@ -60,15 +60,17 @@ const a = await h.input({ text: " terma off ", source: "interactive" }, ctx)
 const b = await h.input({ text: "hello", source: "interactive" }, ctx)
 const c = await h.input({ text: "\"Terma off.\"", source: "interactive" }, ctx)
 const d = await h.input({ text: "terminal off", source: "interactive" }, ctx)
+ctx.ui.notify = () => { throw Error("UI closed") }
+if (!(await h.input({ text: "terma on", source: "interactive" }, ctx))?.handled) throw Error("forwarded a handled command")
 console.log(JSON.stringify([a, b === undefined ? "undefined" : b, c, d === undefined ? "undefined" : d, notes]))`
 	out, err := exec.Command(node, "--input-type=module", "-e", drive, ext).CombinedOutput()
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}
-	if got, want := strings.TrimSpace(string(out)), `[{"action":"handled"},"undefined",{"action":"handled"},"undefined",["info:Terma notifications are off.","info:Terma notifications are off."]]`; got != want {
+	if got, want := strings.TrimSpace(string(out)), `[{"handled":true},"undefined",{"handled":true},"undefined",["info:Terma notifications are off.","info:Terma notifications are off."]]`; got != want {
 		t.Errorf("input returned %s, want %s", got, want)
 	}
-	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\"}\n" {
+	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\"}\nomp-command {\"text\":\"terma on\"}\n" {
 		t.Errorf("hook calls = %q, want one omp-command for the phrase only", got)
 	}
 }
