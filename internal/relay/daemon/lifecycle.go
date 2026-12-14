@@ -257,17 +257,15 @@ func awaitPreRoutingGone(dir string, wait time.Duration) bool {
 	}
 }
 
-func serviceWaiting(dir string) bool { return lockHeld(dir, ServiceWaitFile) }
-
-func Waiting(dir string) bool { return serviceWaiting(dir) || lockHeld(dir, FollowLockFile) }
-
-func lockHeld(dir, name string) bool {
-	unlock, err := flock.TryLock(filepath.Join(dir, name))
+func serviceWaiting(dir string) bool {
+	unlock, err := flock.TryLock(filepath.Join(dir, ServiceWaitFile))
 	if err == nil {
 		unlock()
 	}
 	return flock.IsBusy(err)
 }
+
+func ServiceWaiting(dir string) bool { return serviceWaiting(dir) }
 
 var follow = func(dir, exe string) {
 	unlock, err := flock.TryLock(filepath.Join(dir, FollowLockFile))

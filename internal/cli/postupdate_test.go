@@ -183,23 +183,21 @@ func TestPostUpdateTreatsARelayThatHasNotRecordedItsVersionAsAnotherVersion(t *t
 	}
 }
 
-func TestPostUpdateTreatsAWaitingRelayAsAnotherVersion(t *testing.T) {
+func TestPostUpdateTreatsAWaitingServiceAsAnotherVersion(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	asRelease(t, "1.4.1")
 	dir, err := daemon.Dir(testApp.stateDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, waiter := range []string{daemon.ServiceWaitFile, daemon.FollowLockFile} {
-		unlock, err := flock.TryLock(filepath.Join(dir, waiter))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !testApp.otherRelayRunning() {
-			t.Errorf("a relay waiting on %s was not counted", waiter)
-		}
-		unlock()
+	unlock, err := flock.TryLock(filepath.Join(dir, daemon.ServiceWaitFile))
+	if err != nil {
+		t.Fatal(err)
 	}
+	if !testApp.otherRelayRunning() {
+		t.Error("a service waiting for the relay lock was not counted")
+	}
+	unlock()
 	if testApp.otherRelayRunning() {
 		t.Fatal("a relay was counted with none running or waiting")
 	}
