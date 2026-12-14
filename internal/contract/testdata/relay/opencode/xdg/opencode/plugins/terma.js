@@ -1446,20 +1446,20 @@ async function server(input) {
         provider: msg.model?.providerID ?? inp?.model?.providerID,
         time: num(msg.time?.created),
       }
-      const claiming = !s.claimedAt && !s.dark
-      const sent = run(s, () => {
+      await run(s, async () => {
         if (pr.messageID) {
           const e = entry1(s)
           remember(e.prompts, pr.messageID)
           e.lastPrompt = pr.messageID
         }
         prompt(s, pr)
+        const directory = s.directory
+        const current = () => !s.parentID && !blocked(s) && s.directory === directory && s.askedDirectory === directory
+        if (!pr.messageID || !Array.isArray(out?.parts) || !current()) return
+        const command = pr.text.length <= 64 && /^\s*["'`]?\s*terma\s+\S/i.test(pr.text) ? { prompt: pr.text } : {}
+        const note = await hookText("opencode-notify", { ...base(s), ...command })
+        if (note && current()) out.parts.push(notePart(inp.sessionID, pr.messageID, note))
       })
-      if (claiming) await sent
-      if (s.parentID || blocked(s) || !Array.isArray(out?.parts) || !pr.messageID) return
-      const command = pr.text.length <= 64 && /^\s*["'`]?\s*terma\s+\S/i.test(pr.text) ? { prompt: pr.text } : {}
-      const note = await hookText("opencode-notify", { ...base(s), ...command })
-      if (note) out.parts.push(notePart(inp.sessionID, pr.messageID, note))
     }),
 
     "chat.params": guard(async (inp) => {

@@ -57,7 +57,7 @@ function fakeTerma(dir, { fail = [], slow = [], delayed = {}, note = "" } = {}) 
   const waiting = Object.entries(delayed)
     .map(([e, secs]) => `[ "$2" = "${e}" ] && sleep ${secs} && : > '${join(dir, e + ".done")}'`)
     .join("\n")
-  writeFileSync(path, `#!/bin/sh\ninput=$(cat)\nif [ "$2" = "opencode-notify" ]; then printf '%s\\n' "$input" >> '${join(dir, "notify.log")}'; cat '${noteFile}'; exit 0; fi\nprintf '%s\\t%s\\n' "$2" "$input" >> '${log}'\n${hanging}\n${waiting}\n${failing}\nexit 0\n`)
+  writeFileSync(path, `#!/bin/sh\ninput=$(cat)\nif [ "$2" = "opencode-notify" ]; then printf '%s\\n' "$input" >> '${join(dir, "notify.log")}';\n${waiting}\ncat '${noteFile}'; exit 0; fi\nprintf '%s\\t%s\\n' "$2" "$input" >> '${log}'\n${hanging}\n${waiting}\n${failing}\nexit 0\n`)
   chmodSync(path, 0o700)
   return {
     argv: [path, "hook"],
@@ -986,6 +986,7 @@ test("a failed move claim darkens the session so later prompts do not export und
   const s = globalThis[KEY].sessions.get("ses_mv_fail")
   expect(s.dark).toBe(true)
   expect(s.movedAt).toBe(0)
+  expect(existsSync(join(r.dir, "notify.log"))).toBe(false)
 }, 15_000)
 
 test("a null CONFIG makes the plugin inert", async () => {
@@ -1374,6 +1375,37 @@ test("a pending Terma note joins the person's message as a synthetic part, and i
   const recorded = r.logs().filter((l) => l.body?.stringValue?.includes?.("Terma items"))
   expect(recorded).toEqual([])
 })
+
+test("a prompt after two queued moves looks up notes only in the final verified directory", async () => {
+  const { r, hooks } = await start({}, { terma: { delayed: { "opencode-prompt": 0.2 }, note: "feedback" } })
+  const sessionID = "ses_note_move"
+  await hooks.event(sessionCreated(sessionID, { directory: "/repo/A" }))
+  await globalThis[KEY].sessions.get(sessionID).first
+  await hooks.event(moved(sessionID, "/repo/B"))
+  await hooks.event(moved(sessionID, "/repo/C"))
+  const out = { message: { id: "msg_move" }, parts: [] }
+  await hooks["chat.message"]({ sessionID }, out)
+  await hooks.dispose()
+  expect(JSON.parse(readFileSync(join(r.dir, "notify.log"), "utf8"))).toEqual({ session_id: sessionID, cwd: "/repo/C" })
+  expect(out.parts[0]).toMatchObject({ text: "feedback", synthetic: true })
+})
+
+for (const change of ["move", "parent"]) {
+  test("a pending note is discarded after " + (change === "move" ? "a directory change" : "the session gains a parent"), async () => {
+    const { r, hooks } = await start({}, { terma: { delayed: { "opencode-notify": 0.3 }, note: "feedback" } })
+    const sessionID = "ses_pending"
+    await hooks.event(sessionCreated(sessionID))
+    const out = { message: { id: "msg_pending" }, parts: [] }
+    const sent = hooks["chat.message"]({ sessionID }, out)
+    const log = join(r.dir, "notify.log")
+    for (let i = 0; i < 200 && !existsSync(log); i++) await Bun.sleep(5)
+    expect(existsSync(log)).toBe(true)
+    await hooks.event(change === "move" ? moved(sessionID, "/repo/other") : ev("session.updated", { info: { id: sessionID, parentID: "ses_parent", directory: "/repo" } }))
+    await sent
+    await hooks.dispose()
+    expect(out.parts).toEqual([])
+  })
+}
 
 test("only a Terma command's text is passed to the note hook", async () => {
   const { r, hooks } = await start({}, { terma: { note: "Terma notifications are off." } })
