@@ -55,26 +55,22 @@ func TestAutomaticUpdatePreference(t *testing.T) {
 func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 	t.Setenv("CI", "")
 	t.Setenv("TERMA_NO_UPDATE_CHECK", "")
-	for _, args := range [][]string{{"hook"}, {"spool"}, {"route"}, {"route", "explain"}, {"status"}, {"update"}, {"version"}, {"completion"}} {
-		root := testApp.NewRootCommand()
-		root.InitDefaultCompletionCmd()
+	root := testApp.NewRootCommand()
+	root.InitDefaultCompletionCmd()
+	for _, args := range [][]string{
+		{"hook"}, {"spool"}, {"route"}, {"route", "explain"}, {"status"}, {"update"}, {"version"}, {"completion"},
+	} {
 		cmd, _, err := root.Find(args)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if testApp.automaticUpdatesAllowed(cmd, true) {
-			t.Fatalf("updates allowed in %v", args)
+			t.Errorf("updates allowed in %v", args)
+		}
+		if cmd.Name() == "status" && !testApp.humanFacing(cmd, true) {
+			t.Error("status should still show sign-in notices")
 		}
 	}
-	statusRoot := testApp.NewRootCommand()
-	statusCmd, _, err := statusRoot.Find([]string{"status"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !testApp.humanFacing(statusCmd, true) {
-		t.Fatal("status should stay humanFacing for sign-in notices")
-	}
-	root := testApp.NewRootCommand()
 	cmd, _, err := root.Find([]string{"projects"})
 	if err != nil {
 		t.Fatal(err)
@@ -92,33 +88,21 @@ func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 		t.Fatal("opt-out ignored")
 	}
 	t.Setenv("TERMA_NO_UPDATE_CHECK", "")
-	if err := root.PersistentFlags().Set("output", "json"); err != nil {
-		t.Fatal(err)
-	}
-	if testApp.automaticUpdatesAllowed(cmd, true) {
-		t.Fatal("JSON enabled updates")
-	}
-	projectsRoot := testApp.NewRootCommand()
-	projectsCmd, _, err := projectsRoot.Find([]string{"projects"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := projectsCmd.Flags().Set("json", "true"); err != nil {
-		t.Fatal(err)
-	}
-	if testApp.automaticUpdatesAllowed(projectsCmd, true) {
-		t.Fatal("--json flag enabled updates")
-	}
-	historyRoot := testApp.NewRootCommand()
-	historyCmd, _, err := historyRoot.Find([]string{"history", "upload"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := historyCmd.Flags().Set("json-stream", "true"); err != nil {
-		t.Fatal(err)
-	}
-	if testApp.automaticUpdatesAllowed(historyCmd, true) {
-		t.Fatal("--json-stream flag enabled updates")
+	for _, args := range [][]string{
+		{"projects", "--output", "json"},
+		{"projects", "--json"},
+		{"history", "upload", "--json-stream"},
+	} {
+		cmd, rest, err := testApp.NewRootCommand().Find(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.ParseFlags(rest); err != nil {
+			t.Fatal(err)
+		}
+		if testApp.automaticUpdatesAllowed(cmd, true) || testApp.humanFacing(cmd, true) {
+			t.Errorf("unexpected update or sign-in notice eligibility for %v", args)
+		}
 	}
 }
 

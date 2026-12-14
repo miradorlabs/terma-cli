@@ -20,7 +20,7 @@ make install   # build and install terma from this checkout
 
 Run tests and manual commands with `TERMA_ENV=dev`. The `Makefile` sets it for you. Without it, `terma setup` signs in against production.
 
-`AGENTS.md` lists the commands, contracts and invariants in more detail. It is written for coding agents, but it is the best short guide for people too.
+Run `tests/formal/affected.sh --git origin/main` to find the [formal checks](tests/formal/README.md) for your changes.
 
 ## House rules
 

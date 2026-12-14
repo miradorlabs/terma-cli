@@ -625,25 +625,21 @@ func TestLogin_AFailedExchangeThatIsNotARefusalIsNotRetried(t *testing.T) {
 }
 
 func TestOpenBrowserIsDisabledInTests(t *testing.T) {
+	binDir := t.TempDir()
+	marker := filepath.Join(binDir, "launched")
+	t.Setenv("PATH", binDir)
+	t.Setenv("BROWSER_MARKER", marker)
 	if runtime.GOOS != "windows" {
-		binDir := t.TempDir()
-		marker := filepath.Join(binDir, "launched")
-		script := "#!/bin/sh\necho \"$*\" > " + marker + "\n"
 		for _, name := range []string{"open", "xdg-open"} {
-			if err := os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o755); err != nil {
+			if err := os.WriteFile(filepath.Join(binDir, name), []byte("#!/bin/sh\n: > \"$BROWSER_MARKER\"\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}
-		t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-		if err := openBrowser("https://example.invalid/cli/auth"); err == nil {
-			t.Fatal("openBrowser succeeded during go test; tests must never launch a browser")
-		}
-		if _, err := os.Stat(marker); err == nil {
-			t.Fatal("openBrowser executed launcher during go test")
-		}
-		return
 	}
-	if err := openBrowser("https://example.invalid/cli/auth"); err == nil {
-		t.Fatal("openBrowser succeeded during go test; tests must never launch a browser")
+	if err := openBrowser("https://example.invalid/cli/auth"); err == nil || err.Error() != "browser launch disabled in tests" {
+		t.Fatalf("openBrowser in go test: got %v, want launch disabled", err)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("unexpected browser launcher marker: %v", err)
 	}
 }

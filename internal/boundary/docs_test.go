@@ -12,14 +12,13 @@ import (
 	"testing"
 )
 
-var docPath = regexp.MustCompile(`(?:^|[^\w/.-])((?:internal|cmd|docs|scripts|test|npm)/[\w./-]*[\w/])`)
+var docPath = regexp.MustCompile(`(?:^|[^\w/.-])((?:internal|cmd|docs|scripts|tests?|npm)/[\w./-]*[\w/])`)
 
 var goSymbol = regexp.MustCompile(`^(.*)\.[A-Z]\w*$`)
 
-func TestDocsNamePathsThatExist(t *testing.T) {
-	t.Parallel()
-	root := repoRoot(t)
-	docs := []string{"README.md", "AGENTS.md"}
+func checkedDocs(t *testing.T, root string) []string {
+	t.Helper()
+	docs := []string{"README.md", "AGENTS.md", "CONTRIBUTING.md"}
 	err := filepath.WalkDir(filepath.Join(root, "docs"), func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -33,7 +32,13 @@ func TestDocsNamePathsThatExist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, doc := range docs {
+	return docs
+}
+
+func TestDocsNamePathsThatExist(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	for _, doc := range checkedDocs(t, root) {
 		data, err := os.ReadFile(filepath.Join(root, doc))
 		if err != nil {
 			t.Fatal(err)
@@ -96,21 +101,7 @@ func TestDocsNameSymbolsThatExist(t *testing.T) {
 			}
 		}
 	}
-	docs := []string{"README.md", "AGENTS.md"}
-	err := filepath.WalkDir(filepath.Join(root, "docs"), func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if strings.HasSuffix(path, ".md") {
-			rel, _ := filepath.Rel(root, path)
-			docs = append(docs, rel)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, doc := range docs {
+	for _, doc := range checkedDocs(t, root) {
 		data, err := os.ReadFile(filepath.Join(root, doc))
 		if err != nil {
 			t.Fatal(err)

@@ -197,12 +197,13 @@ func TestFrozenWireNamesNeverRenamedOrRemoved(t *testing.T) {
 	checkUnrecorded("semconv event", frozen.SemconvEvent, cur.SemconvEvent)
 }
 
-var semconvLiteralAllowFiles = map[string]string{
-	"internal/relay/allow.go":                   "third-party OTLP attribute allowlist",
-	"internal/relay/rules.go":                   "third-party OTLP content-field rules",
-	"internal/relay/shape/shape.go":             "third-party OTLP session key extraction",
-	"internal/harness/attributes.go":            "generic OTLP resource attribute constant",
-	"internal/hooks/hookruntest/hookruntest.go": "git config user.email test helper",
+func gitConfigKey(parent ast.Node, lit *ast.BasicLit) bool {
+	args, ok := parent.(*ast.CompositeLit)
+	if !ok || len(args.Elts) != 3 || args.Elts[1] != lit {
+		return false
+	}
+	cmd, ok := args.Elts[0].(*ast.BasicLit)
+	return ok && cmd.Value == `"config"`
 }
 
 func TestNoHardcodedSemconvOrTrailerLiterals(t *testing.T) {
@@ -232,17 +233,11 @@ func TestNoHardcodedSemconvOrTrailerLiterals(t *testing.T) {
 			path := filepath.Join(p.Dir, name)
 			rel, _ := filepath.Rel(root, path)
 			rel = filepath.ToSlash(rel)
-			if _, ok := semconvLiteralAllowFiles[rel]; ok {
-				continue
-			}
-			if strings.HasPrefix(rel, "internal/agents/") && filepath.Base(rel) == "telemetry.go" {
-				continue
-			}
 			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
 			if err != nil {
 				t.Fatal(err)
 			}
-			ast.Inspect(f, func(n ast.Node) bool {
+			ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
 				switch x := n.(type) {
 				case *ast.ImportSpec:
 					return false
@@ -252,6 +247,9 @@ func TestNoHardcodedSemconvOrTrailerLiterals(t *testing.T) {
 					}
 					s, err := strconv.Unquote(x.Value)
 					if err != nil {
+						return true
+					}
+					if s == "user.email" && rel == "internal/hooks/hookruntest/hookruntest.go" && gitConfigKey(stack[len(stack)-1], x) {
 						return true
 					}
 					if c, found := known[s]; found {
@@ -324,9 +322,26 @@ var shellRCAllowedImporters = map[string]bool{
 	module + "/internal/doctor":         true,
 }
 
-var shellRCAllowedFiles = map[string]bool{
-	"internal/agents/declarative.go":         true,
-	"internal/agents/copilot/declarative.go": true,
+func declarativeShellTarget(rel, value string, stack []ast.Node) bool {
+	for i := len(stack) - 1; i >= 0; i-- {
+		switch n := stack[i].(type) {
+		case *ast.CompositeLit:
+			continue
+		case *ast.ValueSpec:
+			if len(n.Names) != 1 {
+				return false
+			}
+			name := n.Names[0].Name
+			return rel == "internal/agents/declarative.go" && name == "bashLoginFiles" ||
+				rel == "internal/agents/copilot/declarative.go" && name == "launcherFiles"
+		case *ast.BinaryExpr:
+			id, ok := n.X.(*ast.Ident)
+			return rel == "internal/agents/declarative.go" && n.Op == token.EQL && ok && id.Name == "target" && value == ".bashrc"
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 var shellRCFiles = []string{".zshrc", ".bashrc", ".bash_profile", ".bash_login", "config.fish", "conf.d/terma.fish"}
@@ -349,14 +364,11 @@ func TestOnlyShellRCTouchesShellStartupFiles(t *testing.T) {
 			path := filepath.Join(p.Dir, name)
 			rel, _ := filepath.Rel(root, path)
 			rel = filepath.ToSlash(rel)
-			if shellRCAllowedFiles[rel] {
-				continue
-			}
 			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
 			if err != nil {
 				t.Fatal(err)
 			}
-			ast.Inspect(f, func(n ast.Node) bool {
+			ast.PreorderStack(f, nil, func(n ast.Node, stack []ast.Node) bool {
 				lit, ok := n.(*ast.BasicLit)
 				if !ok || lit.Kind != token.STRING {
 					return true
@@ -366,7 +378,7 @@ func TestOnlyShellRCTouchesShellStartupFiles(t *testing.T) {
 					return true
 				}
 				for _, rc := range shellRCFiles {
-					if strings.Contains(s, rc) {
+					if strings.Contains(s, rc) && !declarativeShellTarget(rel, s, stack) {
 						t.Errorf("%s:%d references shell startup file %q outside internal/shellrc", rel, fset.Position(lit.Pos()).Line, rc)
 					}
 				}

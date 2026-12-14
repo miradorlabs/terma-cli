@@ -50,14 +50,14 @@ func TestTermaBinaryNeverLaunchesBrowser(t *testing.T) {
 	bin := termaBinary(t)
 	fakeBin := t.TempDir()
 	marker := filepath.Join(fakeBin, "launched")
-	script := "#!/bin/sh\necho \"$*\" > " + marker + "\n"
+	script := "#!/bin/sh\n: > \"$BROWSER_MARKER\"\n"
 	for _, name := range []string{"open", "xdg-open"} {
 		if err := os.WriteFile(filepath.Join(fakeBin, name), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	home := t.TempDir()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin,
 		"setup", "-y", "--harness", "claude", "--insecure-storage",
@@ -68,6 +68,7 @@ func TestTermaBinaryNeverLaunchesBrowser(t *testing.T) {
 	cmd.Env = []string{
 		"HOME=" + home,
 		"PATH=" + fakeBin + ":/usr/bin:/bin",
+		"BROWSER_MARKER=" + marker,
 		"TERMA_ENV=dev",
 		"TERMA_CONFIG_DIR=" + filepath.Join(home, "config"),
 		"TERMA_STATE_DIR=" + filepath.Join(home, "state"),
@@ -79,21 +80,22 @@ func TestTermaBinaryNeverLaunchesBrowser(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	var lines []string
+	var refused, waiting bool
 	sc := bufio.NewScanner(stderrPipe)
 	for sc.Scan() {
-		line := sc.Text()
-		lines = append(lines, line)
-		if strings.Contains(line, "Waiting for authorization") {
+		if strings.Contains(sc.Text(), "browser launch disabled in tests") {
+			refused = true
+		}
+		if strings.Contains(sc.Text(), "Waiting for authorization") {
+			waiting = true
 			cancel()
 		}
 	}
 	_ = cmd.Wait()
-	joined := strings.Join(lines, "\n")
-	if !strings.Contains(joined, "browser launch disabled in tests") {
-		t.Fatalf("stderr did not report disabled browser launch:\n%s", joined)
+	if !refused || !waiting {
+		t.Fatalf("setup: launch disabled=%t, waiting for authorization=%t, scan error=%v", refused, waiting, sc.Err())
 	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Fatal("termaBinary invoked fake browser launcher")
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("unexpected browser launcher marker: %v", err)
 	}
 }

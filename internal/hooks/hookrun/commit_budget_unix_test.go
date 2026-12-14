@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build unix
 
 package hookrun
 
@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +42,12 @@ func TestPrepareCommitMsgSpawnsAtMostOneGitSubprocess(t *testing.T) {
 
 	shimDir := t.TempDir()
 	countFile := filepath.Join(shimDir, "git-calls")
-	wrapper := "#!/bin/sh\necho x >> '" + countFile + "'\nexec '" + realGit + "' \"$@\"\n"
+	t.Setenv("REAL_GIT", realGit)
+	t.Setenv("GIT_CALLS", countFile)
+	wrapper := `#!/bin/sh
+echo x >> "$GIT_CALLS"
+exec "$REAL_GIT" "$@"
+`
 	if err := os.WriteFile(filepath.Join(shimDir, "git"), []byte(wrapper), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -78,6 +82,6 @@ func TestPrepareCommitMsgSpawnsAtMostOneGitSubprocess(t *testing.T) {
 	}
 	calls := len(strings.Fields(string(raw)))
 	if calls > 1 {
-		t.Fatalf("PrepareCommitMsg spawned %s git subprocesses; budget is at most 1", strconv.Itoa(calls))
+		t.Fatalf("PrepareCommitMsg spawned %d git subprocesses; budget is at most 1", calls)
 	}
 }

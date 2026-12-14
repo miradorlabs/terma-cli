@@ -22,7 +22,7 @@ Code-level property and fuzz tests run directly against the real Go code via `go
 - History streaming fold safety, fork prefixes, parallel tool batches, and parser properties and fuzzers: `internal/agents/claude/history_property_test.go`, `internal/agents/copilot/history_property_test.go`, `internal/agents/antigravity/history_property_test.go`, plus `internal/agents/{antigravity,copilot,grok,muse,opencode,pi}/history_fuzz_test.go`
 - Live-vs-history equivalence: `internal/agents/antigravity/history_equivalence_test.go`, `internal/history/muse_equivalence_test.go`
 
-Agents reach these through the `formal-verification` skill in `.claude/skills/formal-verification/SKILL.md`, whose description names the Go files that should trigger a rerun.
+Run `tests/formal/affected.sh --git origin/main` or pass file paths directly. Use `tests/formal/run.sh <area>` for each `tla:` result and `TERMA_ENV=dev go test <package>` for each `property:` result.
 
 ## Run
 

@@ -2,6 +2,7 @@ package boundary
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -49,8 +50,7 @@ func TestFormalAreasRegistryMatchesTree(t *testing.T) {
 			diskAreas = append(diskAreas, e.Name())
 		}
 	}
-	slices.Sort(diskAreas)
-
+	sourcePath := regexp.MustCompile(`internal/[\w/-]+\.go\b`)
 	var specAreas []string
 	for _, a := range spec.TLAAreas {
 		specAreas = append(specAreas, a.Name)
@@ -59,10 +59,16 @@ func TestFormalAreasRegistryMatchesTree(t *testing.T) {
 			t.Errorf("tests/formal/areas.json lists unknown area %q", a.Name)
 			continue
 		}
-		for _, pat := range a.Files {
-			matches, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(pat)))
-			if err != nil || len(matches) == 0 {
-				t.Errorf("tests/formal/areas.json (%s): pattern %q matches no files", a.Name, pat)
+		files := formalSourceFiles(t, root, a.Name, a.Files)
+		doc, err := os.ReadFile(filepath.Join(areaDir, "README.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, codeMap, _ := strings.Cut(string(doc), "## Code map")
+		codeMap, _, _ = strings.Cut(codeMap, "\n## ")
+		for _, path := range sourcePath.FindAllString(codeMap, -1) {
+			if !strings.HasSuffix(path, "_test.go") && !files[path] {
+				t.Errorf("tests/formal/%s/README.md references %s missing from areas.json", a.Name, path)
 			}
 		}
 		for _, view := range a.Views {
@@ -81,23 +87,35 @@ func TestFormalAreasRegistryMatchesTree(t *testing.T) {
 	var specPropPkgs []string
 	for _, p := range spec.PropertyChecks {
 		specPropPkgs = append(specPropPkgs, p.Package)
-		pkgDir := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(p.Package, "./")))
-		propTests, err := filepath.Glob(filepath.Join(pkgDir, "*_property_test.go"))
-		if err != nil || len(propTests) == 0 {
-			t.Errorf("tests/formal/areas.json property check (%s): no *_property_test.go in %s", p.Package, pkgDir)
-		}
-		for _, pat := range p.Files {
-			matches, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(pat)))
-			if err != nil || len(matches) == 0 {
-				t.Errorf("tests/formal/areas.json property check (%s): pattern %q matches no files", p.Package, pat)
-			}
-		}
+		formalSourceFiles(t, root, p.Package, p.Files)
 	}
 	slices.Sort(specPropPkgs)
 	diskPropPkgs := discoverPropertyPackages(t, root)
 	if !slices.Equal(diskPropPkgs, specPropPkgs) {
-		t.Errorf("tests/formal/areas.json property packages = %v, disk *_property_test.go packages = %v", specPropPkgs, diskPropPkgs)
+		t.Errorf("tests/formal/areas.json property packages = %v, disk property/fuzz packages = %v", specPropPkgs, diskPropPkgs)
 	}
+}
+
+func formalSourceFiles(t *testing.T, root, area string, patterns []string) map[string]bool {
+	t.Helper()
+	files := map[string]bool{}
+	for _, pat := range patterns {
+		matches, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(pat)))
+		if err != nil || len(matches) == 0 {
+			t.Errorf("tests/formal/areas.json (%s): pattern %q matches no files", area, pat)
+		}
+		for _, match := range matches {
+			rel, err := filepath.Rel(root, match)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[filepath.ToSlash(rel)] = true
+		}
+	}
+	if len(files) == 0 {
+		t.Errorf("tests/formal/areas.json (%s): missing source files", area)
+	}
+	return files
 }
 
 func discoverPropertyPackages(t *testing.T, root string) []string {
@@ -109,7 +127,7 @@ func discoverPropertyPackages(t *testing.T, root string) []string {
 			if err != nil {
 				return err
 			}
-			if d.IsDir() || !strings.HasSuffix(d.Name(), "_property_test.go") {
+			if d.IsDir() || (!strings.HasSuffix(d.Name(), "_property_test.go") && !strings.HasSuffix(d.Name(), "_fuzz_test.go")) {
 				return nil
 			}
 			rel, err := filepath.Rel(root, filepath.Dir(path))
@@ -123,12 +141,7 @@ func discoverPropertyPackages(t *testing.T, root string) []string {
 			t.Fatal(err)
 		}
 	}
-	var pkgs []string
-	for pkg := range found {
-		pkgs = append(pkgs, pkg)
-	}
-	slices.Sort(pkgs)
-	return pkgs
+	return slices.Sorted(maps.Keys(found))
 }
 
 func TestFormalAffectedScript(t *testing.T) {
@@ -147,21 +160,24 @@ func TestFormalAffectedScript(t *testing.T) {
 		{[]string{"internal/relay/cutoff.go"}, []string{"tla:relay-fencing"}},
 		{[]string{"internal/history/pacer.go"}, []string{"tla:history-upload", "tla:history-queue"}},
 		{[]string{"internal/routing/route.go"}, []string{"property:./internal/routing/"}},
+		{[]string{"internal/account/auth/rotation.go"}, []string{"tla:oauth-refresh"}},
+		{[]string{"internal/relay/daemon/follow.go"}, []string{"tla:daemon-handoff"}},
+		{[]string{"internal/hooks/hookrun/state.go"}, []string{"tla:session-manifests"}},
+		{[]string{"internal/agents/builtin/builtin.go"}, []string{"property:./internal/history/"}},
+		{[]string{"internal/agents/claude/history_records.go", "internal/agents/claude/history_parse.go"}, []string{"property:./internal/history/", "property:./internal/agents/claude/"}},
+		{[]string{"internal/agents/muse/parser.go"}, []string{"property:./internal/history/", "property:./internal/agents/muse/"}},
+		{[]string{"internal/agents/antigravity/transcript.go"}, []string{"property:./internal/history/", "property:./internal/agents/antigravity/"}},
+		{[]string{"tests/formal/history-queue/configs/queue-poison-unblocks.cfg"}, []string{"tla:history-queue"}},
+		{[]string{"README.md"}, nil},
 	}
 	for _, tc := range cases {
 		out, err := exec.Command(script, tc.args...).CombinedOutput()
 		if err != nil {
 			t.Fatalf("affected.sh %v failed: %v\n%s", tc.args, err, out)
 		}
-		lines := strings.Fields(string(out))
-		for _, want := range tc.want {
-			if !slices.Contains(lines, want) {
-				t.Errorf("affected.sh %v = %v, missing %q", tc.args, lines, want)
-			}
+		if lines := strings.Fields(string(out)); !slices.Equal(lines, tc.want) {
+			t.Errorf("affected.sh %v = %v, want %v", tc.args, lines, tc.want)
 		}
-	}
-	if out, err := exec.Command(script, "--git", "nonexistent-revision-for-test").CombinedOutput(); err == nil {
-		t.Fatalf("affected.sh --git nonexistent-revision-for-test succeeded with output %q, want error", out)
 	}
 	t.Run("git rename and untracked", func(t *testing.T) {
 		tmp := t.TempDir()
@@ -217,6 +233,12 @@ func TestFormalAffectedScript(t *testing.T) {
 		}
 		gitRun("add", ".")
 		gitRun("commit", "-q", "-m", "init")
+		script := filepath.Join(formalDir, "affected.sh")
+		badRef := exec.Command(script, "--git", "internal")
+		badRef.Env = gitEnv
+		if out, err := badRef.CombinedOutput(); err == nil {
+			t.Fatalf("affected.sh accepted a path as a base ref: %q", out)
+		}
 		dst := filepath.Join(tmp, "internal", "spool", "flush.go")
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			t.Fatal(err)
@@ -229,7 +251,7 @@ func TestFormalAffectedScript(t *testing.T) {
 		if err := os.WriteFile(untracked, []byte("package session\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(filepath.Join(formalDir, "affected.sh"), "--git", "HEAD")
+		cmd := exec.Command(script, "--git", "HEAD")
 		cmd.Env = gitEnv
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -437,24 +459,44 @@ func checkFormalTSVConfigs(t *testing.T, areaDir, area string) {
 				continue
 			}
 			if tsv == "expect.tsv" {
-				expected[cfg+".cfg"] = true
-				if len(fields) >= 2 {
-					if fields[1] == "pass" {
-						passCount++
-					} else if inv, ok := strings.CutPrefix(fields[1], "fail:"); ok && inv != "Deadlock" && !syms.operators[inv] {
-						t.Errorf("tests/formal/%s/expect.tsv:%d names unknown TLA+ operator %q (not in %s.tla)", area, i+1, inv, mod)
-					}
+				if len(fields) < 2 || len(fields) > 3 || expected[cfg+".cfg"] {
+					t.Errorf("tests/formal/%s/expect.tsv:%d malformed or duplicate row for %s", area, i+1, cfg)
+					continue
 				}
-				if len(fields) >= 3 && fields[2] != "" && !syms.operators[fields[2]] {
+				expected[cfg+".cfg"] = true
+				if fields[1] == "pass" {
+					passCount++
+				} else if inv, ok := strings.CutPrefix(fields[1], "fail:"); !ok || (inv != "Deadlock" && !syms.operators[inv]) {
+					t.Errorf("tests/formal/%s/expect.tsv:%d invalid verdict %q for %s.tla", area, i+1, fields[1], mod)
+				}
+				if len(fields) == 3 && !syms.operators[fields[2]] {
 					t.Errorf("tests/formal/%s/expect.tsv:%d names unknown temporal property %q (not in %s.tla)", area, i+1, fields[2], mod)
 				}
 			} else {
+				if len(fields) < 4 || len(fields) > 5 {
+					t.Errorf("tests/formal/%s/breaks.tsv:%d malformed break for %s", area, i+1, cfg)
+					continue
+				}
 				breakCount++
-				if len(fields) >= 2 && !syms.strings[fields[1]] {
+				if !syms.strings[fields[1]] {
 					t.Errorf("tests/formal/%s/breaks.tsv:%d break %q does not appear as a string literal in %s.tla", area, i+1, fields[1], mod)
 				}
-				if len(fields) >= 3 && fields[2] != "NoDeadlock" && !syms.operators[fields[2]] {
-					t.Errorf("tests/formal/%s/breaks.tsv:%d check %q is not defined in %s.tla", area, i+1, fields[2], mod)
+				kind := "invariant"
+				if len(fields) == 5 {
+					kind = fields[4]
+				}
+				check, verdict := fields[2], fields[3]
+				switch kind {
+				case "invariant", "property":
+					if !syms.operators[check] || verdict != "fail:"+check {
+						t.Errorf("tests/formal/%s/breaks.tsv:%d invalid %s or verdict for %s.tla: %s", area, i+1, kind, mod, line)
+					}
+				case "deadlock":
+					if check != "NoDeadlock" || verdict != "fail:Deadlock" {
+						t.Errorf("tests/formal/%s/breaks.tsv:%d invalid deadlock check: %s", area, i+1, line)
+					}
+				default:
+					t.Errorf("tests/formal/%s/breaks.tsv:%d unknown check kind %q", area, i+1, kind)
 				}
 			}
 		}
@@ -507,19 +549,10 @@ func checkFormalCfgFile(t *testing.T, path, area, name, mod string, syms tlaSymb
 				checkCfgConstant(t, area, name, mod, i+1, strings.TrimSpace(strings.TrimPrefix(trimmed, head)), syms)
 			}
 			continue
-		case "INVARIANTS", "INVARIANT":
+		case "INVARIANTS", "INVARIANT", "PROPERTIES", "PROPERTY", "SPECIFICATION", "INIT", "NEXT", "SYMMETRY", "CONSTRAINT", "ACTION_CONSTRAINT", "VIEW", "ALIAS":
 			section = "CHECK"
-			if len(fields) > 1 {
-				checkCfgOp(t, area, name, mod, i+1, fields[1], syms)
-			}
-			continue
-		case "PROPERTIES", "PROPERTY":
-			section = "CHECK"
-			if len(fields) > 1 {
-				checkCfgOp(t, area, name, mod, i+1, fields[1], syms)
-			}
-			continue
-		case "SPECIFICATION", "INIT", "NEXT", "SYMMETRY", "CONSTRAINT", "ACTION_CONSTRAINT", "VIEW", "CHECK_DEADLOCK", "ALIAS":
+			fields = fields[1:]
+		case "CHECK_DEADLOCK":
 			section = ""
 			continue
 		}
@@ -527,7 +560,11 @@ func checkFormalCfgFile(t *testing.T, path, area, name, mod string, syms tlaSymb
 		case "CONSTANTS":
 			checkCfgConstant(t, area, name, mod, i+1, trimmed, syms)
 		case "CHECK":
-			checkCfgOp(t, area, name, mod, i+1, head, syms)
+			for _, op := range fields {
+				if !syms.operators[op] {
+					t.Errorf("tests/formal/%s/configs/%s:%d checks undefined TLA+ operator %q (not in %s.tla)", area, name, i+1, op, mod)
+				}
+			}
 		}
 	}
 }
@@ -536,12 +573,5 @@ func checkCfgConstant(t *testing.T, area, name, mod string, line int, text strin
 	t.Helper()
 	if m := tlaCfgAssign.FindStringSubmatch(text); m != nil && !syms.constants[m[1]] {
 		t.Errorf("tests/formal/%s/configs/%s:%d assigns unknown TLA+ constant %q (not in %s.tla)", area, name, line, m[1], mod)
-	}
-}
-
-func checkCfgOp(t *testing.T, area, name, mod string, line int, op string, syms tlaSymbols) {
-	t.Helper()
-	if !syms.operators[op] {
-		t.Errorf("tests/formal/%s/configs/%s:%d checks undefined TLA+ operator %q (not in %s.tla)", area, name, line, op, mod)
 	}
 }

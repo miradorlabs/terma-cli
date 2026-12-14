@@ -18,6 +18,7 @@
       "name": "history-queue",
       "files": [
         "internal/account/api/client.go",
+        "internal/account/api/errors.go",
         "internal/history/holdings.go",
         "internal/history/pacer.go",
         "internal/history/parents.go",
@@ -25,7 +26,9 @@
         "internal/history/retry_wait.go",
         "internal/history/session_queue.go",
         "internal/history/session_upload.go",
-        "internal/history/state.go"
+        "internal/history/state.go",
+        "internal/history/transport.go",
+        "internal/history/uploader.go"
       ],
       "views": ["queue-view.mjs", "holdings-view.mjs"]
     },
@@ -33,11 +36,13 @@
       "name": "oauth-refresh",
       "files": [
         "internal/account/api/client.go",
+        "internal/account/api/errors.go",
         "internal/account/api/refresh.go",
         "internal/account/api/token.go",
         "internal/account/api/token_post.go",
         "internal/account/auth/account.go",
         "internal/account/auth/keychain.go",
+        "internal/account/auth/rotation.go",
         "internal/account/auth/store.go",
         "internal/account/auth/tx.go",
         "internal/account/secret/secret.go"
@@ -96,6 +101,7 @@
         "internal/cli/relay_supervise.go",
         "internal/flock/flock*.go",
         "internal/relay/daemon/accept.go",
+        "internal/relay/daemon/follow.go",
         "internal/relay/daemon/layout.go",
         "internal/relay/daemon/lifecycle.go",
         "internal/relay/daemon/lock.go",
@@ -118,6 +124,7 @@
       "name": "session-manifests",
       "files": [
         "internal/flock/flock*.go",
+        "internal/hooks/hookrun/state.go",
         "internal/session/owner.go",
         "internal/session/session.go"
       ],
@@ -158,9 +165,53 @@
     {
       "package": "./internal/history/",
       "files": [
+        "internal/agents/*/history*.go",
+        "internal/agents/antigravity/transcript*.go",
+        "internal/agents/builtin/builtin.go",
+        "internal/agents/muse/parser.go",
+        "internal/agents/muse/tools.go",
+        "internal/history/*_equivalence_test.go",
         "internal/history/chunk.go",
-        "internal/history/chunk_traces.go"
+        "internal/history/chunk_traces.go",
+        "internal/history/conformance*_test.go",
+        "internal/history/files_touched.go",
+        "internal/history/route.go"
       ]
+    },
+    {
+      "package": "./internal/agents/antigravity/",
+      "files": [
+        "internal/agents/antigravity/history*.go",
+        "internal/agents/antigravity/transcript*.go"
+      ]
+    },
+    {
+      "package": "./internal/agents/claude/",
+      "files": ["internal/agents/claude/history*.go"]
+    },
+    {
+      "package": "./internal/agents/copilot/",
+      "files": ["internal/agents/copilot/history*.go"]
+    },
+    {
+      "package": "./internal/agents/grok/",
+      "files": ["internal/agents/grok/history*.go"]
+    },
+    {
+      "package": "./internal/agents/muse/",
+      "files": [
+        "internal/agents/muse/history*.go",
+        "internal/agents/muse/parser.go",
+        "internal/agents/muse/tools.go"
+      ]
+    },
+    {
+      "package": "./internal/agents/opencode/",
+      "files": ["internal/agents/opencode/history*.go"]
+    },
+    {
+      "package": "./internal/agents/pi/",
+      "files": ["internal/agents/pi/history*.go"]
     }
   ]
 }
