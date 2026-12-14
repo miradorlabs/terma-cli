@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -276,6 +277,31 @@ func TestAnUpdateACommandMadeIsToldOnce(t *testing.T) {
 	}
 	if line := TellUpdated(stateDir); line != "" {
 		t.Fatalf("the next command says %q again", line)
+	}
+}
+
+func TestACommandsUpdateRunsTheNewBinarysPostUpdate(t *testing.T) {
+	unixLayouts(t)
+	var github publishing
+	srv := github.serve(t, "v1.0.1", true)
+	exe, started := oldBinary(t)
+	stateDir := t.TempDir()
+	var ran []string
+	c := &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0", Binary: started,
+		PostUpdate: func(_ context.Context, terma string) {
+			unlock, err := Lock(stateDir)
+			if err != nil {
+				t.Errorf("post-update ran while the update still held its lock: %v", err)
+			} else {
+				unlock()
+			}
+			ran = append(ran, terma)
+		}}
+	for range 2 {
+		c.Maintain(context.Background(), t.TempDir(), stateDir, exe, io.Discard)
+	}
+	if len(ran) != 1 || ran[0] != exe {
+		t.Fatalf("post-update ran with %v, want once with %s", ran, exe)
 	}
 }
 

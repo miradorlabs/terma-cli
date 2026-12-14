@@ -74,7 +74,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 					}
 					onRelay(r)
 				},
-				Workers: []func(context.Context){projectWorker, notifyWorker, app.sweepHookState},
+				Workers: []func(context.Context){projectWorker, notifyWorker, app.sweepHookState, app.refreshHooksOnRelayStart(log)},
 				Updater: app.relayUpdater(install),
 				Listening: func(at net.Addr, hold time.Duration) {
 					if !quiet {
@@ -110,7 +110,7 @@ func (app *App) afterRelay(res daemon.Result, install selfupdate.Install, out io
 	if res.Updated && !res.SetupGone {
 		signal.Reset(os.Interrupt, syscall.SIGTERM)
 		ctx, cancel := context.WithTimeout(context.Background(), refreshTimeout)
-		if err := app.backgroundStep(ctx, out, install.Terma(), "update", "--refresh"); err != nil {
+		if err := app.backgroundStep(ctx, out, install.Terma(), "post-update"); err != nil {
 			fmt.Fprintf(out, "terma: the relay could not refresh what terma installed for the new release: %v\n", err)
 		}
 		cancel()

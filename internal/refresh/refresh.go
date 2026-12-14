@@ -8,6 +8,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
@@ -120,6 +121,11 @@ type Result struct {
 }
 
 func (r Refresher) Run(ctx context.Context) (Result, error) {
+	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, true)
+	if err != nil {
+		return Result{}, err
+	}
+	defer unlock()
 	changed, readOnly, err := r.machine(ctx)
 	res := Result{Changed: changed, ReadOnly: readOnly}
 	if err != nil {
@@ -135,13 +141,51 @@ type Upgrade struct {
 }
 
 func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {
+	return r.afterUpgrade(ctx, true)
+}
+
+func (r Refresher) PostUpdate(ctx context.Context) (Upgrade, error) {
+	return r.afterUpgrade(ctx, false)
+}
+
+func (r Refresher) afterUpgrade(ctx context.Context, settleReadOnly bool) (Upgrade, error) {
+	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
+		return Upgrade{}, nil
+	}
+	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, false)
+	if flock.IsBusy(err) {
+		return Upgrade{}, nil
+	}
+	if err != nil {
+		return Upgrade{Due: true}, err
+	}
+	defer unlock()
 	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
 		return Upgrade{}, nil
 	}
 	changed, readOnly, err := r.machine(ctx)
 	up := Upgrade{Due: true, Changed: changed, ReadOnly: readOnly}
-	if err != nil {
+	if err != nil || len(readOnly) > 0 && !settleReadOnly {
 		return up, err
 	}
 	return up, selfupdate.SaveRefreshed(r.StateDir, r.Version)
+}
+
+func (r Refresher) Hooks(ctx context.Context) (Result, error) {
+	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
+		return Result{}, nil
+	}
+	unlock, err := selfupdate.LockRefresh(ctx, r.StateDir, false)
+	if flock.IsBusy(err) {
+		return Result{}, nil
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	defer unlock()
+	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
+		return Result{}, nil
+	}
+	changed, readOnly, err := r.Machine()
+	return Result{Changed: changed, ReadOnly: readOnly}, err
 }

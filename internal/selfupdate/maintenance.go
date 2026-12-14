@@ -90,6 +90,7 @@ const (
 	cacheFile     = "check.json"
 	refreshedFile = "refreshed.json"
 	lockFile      = "run.lock"
+	refreshLock   = "refresh.lock"
 )
 
 func statePath(dir, name string) string { return filepath.Join(dir, Dir, name) }
@@ -134,6 +135,16 @@ func Lock(dir string) (func(), error) {
 		return nil, err
 	}
 	return flock.TryLock(statePath(dir, lockFile))
+}
+
+func LockRefresh(ctx context.Context, dir string, wait bool) (func(), error) {
+	if err := os.MkdirAll(filepath.Join(dir, Dir), 0o700); err != nil {
+		return nil, err
+	}
+	if wait {
+		return flock.Lock(ctx, statePath(dir, refreshLock))
+	}
+	return flock.TryLock(statePath(dir, refreshLock))
 }
 
 func (c *Client) web() string {
