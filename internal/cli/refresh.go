@@ -123,7 +123,7 @@ func (app *App) postUpdateRefresher() refresh.Refresher {
 func (app *App) otherRelayRunning() bool {
 	dir := claim.Dir(app.stateDir)
 	running, ok := daemon.RunningRelay(dir)
-	return daemon.Running(dir) && (!ok || running.Version != app.version)
+	return daemon.Running(dir) && (!ok || running.Version != app.version) || daemon.Waiting(dir)
 }
 
 func (app *App) logRefresh(log *daemon.Log, changed []string, readOnly []*config.ReadOnlyError, err error) {
