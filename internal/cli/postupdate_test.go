@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -149,4 +151,34 @@ func TestTeardownWaitsForARefreshInProgress(t *testing.T) {
 		t.Fatalf("undoSetup while a refresh held the lock = %v", err)
 	}
 	requireStale(t, statusLine)
+}
+
+func TestPostUpdateTreatsARelayThatHasNotRecordedItsVersionAsAnotherVersion(t *testing.T) {
+	gitRepo(t)
+	sandboxMachine(t)
+	asRelease(t, "1.4.0")
+	markReady(t, testApp.stateDir)
+	dir, err := daemon.Dir(testApp.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if testApp.otherRelayRunning() {
+		t.Fatal("a relay was running before any took the lock")
+	}
+	unlock, err := flock.TryLock(filepath.Join(dir, daemon.LockFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	if _, _, err := testApp.postUpdateRefresher().RelayService(t.Context()); !errors.Is(err, errOtherRelay) {
+		t.Fatalf("the full refresh's relay step with a relay starting = %v, want errOtherRelay", err)
+	}
+	statusLine := plantStaleStatusLine(t)
+	if _, err := runTerma(t, "post-update"); err != nil {
+		t.Fatal(err)
+	}
+	requireRefreshed(t, statusLine)
+	if !selfupdate.NeedsRefresh(testApp.stateDir, "1.4.0") {
+		t.Fatal("post-update recorded the release while a relay was still starting")
+	}
 }

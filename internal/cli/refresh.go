@@ -97,13 +97,33 @@ func (app *App) postUpdateRefresh(ctx context.Context) {
 	}
 	log := daemon.NewLog(claim.Dir(app.stateDir))
 	defer log.Close()
-	if running, ok := daemon.RunningRelay(claim.Dir(app.stateDir)); daemon.Running(claim.Dir(app.stateDir)) && (!ok || running.Version != app.version) {
+	if app.otherRelayRunning() {
 		res, err := app.refresher().Hooks(ctx)
 		app.logRefresh(log, res.Changed, res.ReadOnly, err)
 		return
 	}
-	up, err := app.refresher().PostUpdate(ctx)
+	up, err := app.postUpdateRefresher().PostUpdate(ctx)
 	app.logRefresh(log, up.Changed, up.ReadOnly, err)
+}
+
+var errOtherRelay = errors.New("a relay of another terma version took over; it refreshes once it has updated and quiesced")
+
+func (app *App) postUpdateRefresher() refresh.Refresher {
+	r := app.refresher()
+	relayService := r.RelayService
+	r.RelayService = func(ctx context.Context) (string, bool, error) {
+		if app.otherRelayRunning() {
+			return "", false, errOtherRelay
+		}
+		return relayService(ctx)
+	}
+	return r
+}
+
+func (app *App) otherRelayRunning() bool {
+	dir := claim.Dir(app.stateDir)
+	running, ok := daemon.RunningRelay(dir)
+	return daemon.Running(dir) && (!ok || running.Version != app.version)
 }
 
 func (app *App) logRefresh(log *daemon.Log, changed []string, readOnly []*config.ReadOnlyError, err error) {
