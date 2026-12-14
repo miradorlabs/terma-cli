@@ -80,53 +80,33 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 }
 
 func (app *App) newPostUpdateCommand() *cobra.Command {
-	return &cobra.Command{
+	var hooks bool
+	cmd := &cobra.Command{
 		Use:    "post-update",
 		Short:  "Refresh what an earlier version installed, once per release; an update runs it by itself",
 		Hidden: true,
 		Args:   cobra.NoArgs,
 		Run: func(cmd *cobra.Command, _ []string) {
-			app.postUpdateRefresh(cmd.Context())
+			app.postUpdateRefresh(cmd.Context(), hooks)
 		},
 	}
+	cmd.Flags().BoolVar(&hooks, "hooks", false, "refresh only the agents' configs, leaving the relay and the release record alone")
+	return cmd
 }
 
-func (app *App) postUpdateRefresh(ctx context.Context) {
-	if !app.stateReady() || selfupdate.OptedOut(os.Getenv) {
+func (app *App) postUpdateRefresh(ctx context.Context, hooks bool) {
+	if !app.stateReady() {
 		return
 	}
 	log := daemon.NewLog(claim.Dir(app.stateDir))
 	defer log.Close()
-	if app.otherRelayRunning() {
+	if hooks {
 		res, err := app.refresher().Hooks(ctx)
 		app.logRefresh(log, res.Changed, res.ReadOnly, err)
 		return
 	}
-	up, err := app.postUpdateRefresher().PostUpdate(ctx)
+	up, err := app.refresher().PostUpdate(ctx)
 	app.logRefresh(log, up.Changed, up.ReadOnly, err)
-}
-
-var errOtherRelay = errors.New("a relay of another terma version took over; it refreshes once it has updated and quiesced")
-
-func (app *App) postUpdateRefresher() refresh.Refresher {
-	r := app.refresher()
-	relayService := r.RelayService
-	r.RelayService = func(ctx context.Context) (string, bool, error) {
-		if app.otherRelayRunning() {
-			return "", false, errOtherRelay
-		}
-		return relayService(ctx)
-	}
-	return r
-}
-
-func (app *App) otherRelayRunning() bool {
-	dir := claim.Dir(app.stateDir)
-	if daemon.ServiceWaiting(dir) {
-		return true
-	}
-	running, ok := daemon.RunningRelay(dir)
-	return daemon.Running(dir) && (!ok || running.Version != app.version)
 }
 
 func (app *App) logRefresh(log *daemon.Log, changed []string, readOnly []*config.ReadOnlyError, err error) {
@@ -141,13 +121,13 @@ func (app *App) logRefresh(log *daemon.Log, changed []string, readOnly []*config
 	}
 }
 
-func (app *App) runPostUpdate(ctx context.Context, terma string) {
+func (app *App) runPostUpdate(ctx context.Context, terma string, args ...string) {
 	if terma == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, refreshTimeout)
 	defer cancel()
-	if err := app.backgroundStep(ctx, io.Discard, terma, "post-update"); err != nil {
+	if err := app.backgroundStep(ctx, io.Discard, append([]string{terma, "post-update"}, args...)...); err != nil {
 		log := daemon.NewLog(claim.Dir(app.stateDir))
 		defer log.Close()
 		log.Printf("terma could not run %s post-update: %v", terma, err)
@@ -162,4 +142,8 @@ func (app *App) refreshHooksOnRelayStart(log *daemon.Log) func(context.Context) 
 		res, err := app.refresher().Hooks(ctx)
 		app.logRefresh(log, res.Changed, res.ReadOnly, err)
 	}
+}
+
+func (app *App) refreshHooksAfterInstall(ctx context.Context, terma string) {
+	app.runPostUpdate(ctx, terma, "--hooks")
 }

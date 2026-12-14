@@ -2,17 +2,15 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/flock"
-	"github.com/miradorlabs/terma-cli/internal/relay"
-	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
@@ -59,19 +57,6 @@ func TestPostUpdateRefreshesOncePerRelease(t *testing.T) {
 	requireStale(t, statusLine)
 }
 
-func TestPostUpdateRespectsAnOptOut(t *testing.T) {
-	gitRepo(t)
-	sandboxMachine(t)
-	asRelease(t, "9.9.8")
-	t.Setenv("TERMA_NO_UPDATE_CHECK", "1")
-	statusLine := plantStaleStatusLine(t)
-	markReady(t, testApp.stateDir)
-	if _, err := runTerma(t, "post-update"); err != nil {
-		t.Fatal(err)
-	}
-	requireStale(t, statusLine)
-}
-
 func TestARelayStartRefreshesTheAgentConfigsAndThenWritesNothing(t *testing.T) {
 	gitRepo(t)
 	sandboxMachine(t)
@@ -94,48 +79,6 @@ func TestARelayStartRefreshesTheAgentConfigsAndThenWritesNothing(t *testing.T) {
 	}
 }
 
-func TestPostUpdateLeavesTheFullRefreshToARunningRelayOfAnEarlierRelease(t *testing.T) {
-	gitRepo(t)
-	sandboxMachine(t)
-	t.Chdir(t.TempDir())
-	dir, err := daemon.Dir(testApp.stateDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(claim.TokenPath(testApp.stateDir), []byte("tok\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan daemon.Result, 1)
-	go func() {
-		res, err := daemon.Run(ctx, daemon.Config{StateDir: testApp.stateDir, Addr: "127.0.0.1:0", Idle: time.Hour, Version: "1.2.0",
-			Engine: relay.Options{Dir: filepath.Join(dir, relay.OutboxDir)}})
-		if err != nil {
-			t.Error(err)
-		}
-		done <- res
-		close(done)
-	}()
-	t.Cleanup(func() { cancel(); <-done })
-	awaitRelayRecord(t, dir, 15*time.Second, done)
-
-	asRelease(t, "1.3.0")
-	markReady(t, testApp.stateDir)
-	statusLine := plantStaleStatusLine(t)
-	if _, err := runTerma(t, "post-update"); err != nil {
-		t.Fatal(err)
-	}
-	requireRefreshed(t, statusLine)
-	if !selfupdate.NeedsRefresh(testApp.stateDir, "1.3.0") {
-		t.Fatal("post-update recorded the release while the relay of 1.2.0 still had to quiesce and refresh")
-	}
-	select {
-	case res := <-done:
-		t.Fatalf("post-update stopped the relay of the earlier release: %+v", res)
-	case <-time.After(1500 * time.Millisecond):
-	}
-}
-
 func TestTeardownWaitsForARefreshInProgress(t *testing.T) {
 	gitRepo(t)
 	sandboxMachine(t)
@@ -153,52 +96,51 @@ func TestTeardownWaitsForARefreshInProgress(t *testing.T) {
 	requireStale(t, statusLine)
 }
 
-func TestPostUpdateTreatsARelayThatHasNotRecordedItsVersionAsAnotherVersion(t *testing.T) {
+func TestPostUpdateHooksRefreshesOnlyTheAgentsAndLeavesTheReleaseOpen(t *testing.T) {
 	gitRepo(t)
 	sandboxMachine(t)
-	asRelease(t, "1.4.0")
+	asRelease(t, "9.9.6")
 	markReady(t, testApp.stateDir)
-	dir, err := daemon.Dir(testApp.stateDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if testApp.otherRelayRunning() {
-		t.Fatal("a relay was running before any took the lock")
-	}
-	unlock, err := flock.TryLock(filepath.Join(dir, daemon.LockFile))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer unlock()
-	if _, _, err := testApp.postUpdateRefresher().RelayService(t.Context()); !errors.Is(err, errOtherRelay) {
-		t.Fatalf("the full refresh's relay step with a relay starting = %v, want errOtherRelay", err)
-	}
 	statusLine := plantStaleStatusLine(t)
-	if _, err := runTerma(t, "post-update"); err != nil {
+	if _, err := runTerma(t, "post-update", "--hooks"); err != nil {
 		t.Fatal(err)
 	}
 	requireRefreshed(t, statusLine)
-	if !selfupdate.NeedsRefresh(testApp.stateDir, "1.4.0") {
-		t.Fatal("post-update recorded the release while a relay was still starting")
+	if !selfupdate.NeedsRefresh(testApp.stateDir, "9.9.6") {
+		t.Fatal("post-update --hooks recorded the release before the relay's own refresh")
 	}
 }
 
-func TestPostUpdateTreatsAWaitingServiceAsAnotherVersion(t *testing.T) {
-	useConfigDir(t, t.TempDir())
-	asRelease(t, "1.4.1")
-	dir, err := daemon.Dir(testApp.stateDir)
-	if err != nil {
-		t.Fatal(err)
+func TestARelayStartRespectsAnOptOut(t *testing.T) {
+	gitRepo(t)
+	sandboxMachine(t)
+	asRelease(t, "9.9.8")
+	t.Setenv("TERMA_NO_UPDATE_CHECK", "1")
+	markReady(t, testApp.stateDir)
+	statusLine := plantStaleStatusLine(t)
+	log := daemon.NewLog(t.TempDir())
+	defer log.Close()
+	testApp.refreshHooksOnRelayStart(log)(context.Background())
+	requireStale(t, statusLine)
+}
+
+func TestTheRelaysUpdaterRefreshesTheAgentsWithTheNewBinary(t *testing.T) {
+	app := New(builtin.Agents, "1.3.0")
+	app.stateDir = t.TempDir()
+	var ran [][]string
+	app.backgroundStep = func(_ context.Context, _ io.Writer, argv ...string) error {
+		ran = append(ran, argv)
+		return nil
 	}
-	unlock, err := flock.TryLock(filepath.Join(dir, daemon.ServiceWaitFile))
-	if err != nil {
-		t.Fatal(err)
+	install := selfupdate.InstallOn("/home/d/.local/bin/terma", "1.3.0", "linux")
+	if pass := app.refreshedHooks(t.Context(), install, daemon.Pass{}); pass != (daemon.Pass{}) || len(ran) != 0 {
+		t.Fatalf("a pass that installed nothing ran %v", ran)
 	}
-	if !testApp.otherRelayRunning() {
-		t.Error("a service waiting for the relay lock was not counted")
+	installed := daemon.Pass{Installed: "1.3.1"}
+	if pass := app.refreshedHooks(t.Context(), install, installed); pass != installed {
+		t.Fatalf("pass = %+v", pass)
 	}
-	unlock()
-	if testApp.otherRelayRunning() {
-		t.Fatal("a relay was counted with none running or waiting")
+	if want := [][]string{{"/home/d/.local/bin/terma", "post-update", "--hooks"}}; len(ran) != 1 || !slices.Equal(ran[0], want[0]) {
+		t.Fatalf("ran %v, want %v", ran, want)
 	}
 }

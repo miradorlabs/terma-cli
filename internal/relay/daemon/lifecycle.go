@@ -265,8 +265,6 @@ func serviceWaiting(dir string) bool {
 	return flock.IsBusy(err)
 }
 
-func ServiceWaiting(dir string) bool { return serviceWaiting(dir) }
-
 var follow = func(dir, exe string) {
 	unlock, err := flock.TryLock(filepath.Join(dir, FollowLockFile))
 	if err != nil {

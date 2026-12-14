@@ -142,17 +142,24 @@ func (app *App) relayUpdater(install selfupdate.Install) *daemon.Updater {
 		replaced := client.Replaced(install.Exe)
 		unlock()
 		if replaced {
-			return put.replaced(app.replacedBy(ctx, install)), nil
+			return app.refreshedHooks(ctx, install, put.replaced(app.replacedBy(ctx, install))), nil
 		}
 		if app.updateAuto(install) != semconv.TermaUpdateAutoOn {
 			return daemon.Pass{}, nil
 		}
 		o := client.Auto(ctx, app.dir, app.stateDir, install.Exe, nil)
 		if o.Replaced {
-			return put.replaced(app.replacedBy(ctx, install)), nil
+			return app.refreshedHooks(ctx, install, put.replaced(app.replacedBy(ctx, install))), nil
 		}
-		return put.installed(o.Installed), o.Err
+		return app.refreshedHooks(ctx, install, put.installed(o.Installed)), o.Err
 	}}
+}
+
+func (app *App) refreshedHooks(ctx context.Context, install selfupdate.Install, pass daemon.Pass) daemon.Pass {
+	if pass.Installed != "" {
+		app.refreshHooksAfterInstall(ctx, install.Terma())
+	}
+	return pass
 }
 
 type relayInstalls struct{ last string }
