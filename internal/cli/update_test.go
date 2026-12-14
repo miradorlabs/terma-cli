@@ -493,7 +493,7 @@ func TestOnlyAnUpdatedHookStartedRelayStartsItsSuccessor(t *testing.T) {
 				spawned = exe == tc.from && stateDir == app.stateDir && version == "1.3.1"
 			}
 			app.backgroundStep = func(_ context.Context, _ io.Writer, argv ...string) error {
-				refreshed = slices.Equal(argv, []string{tc.from, "post-update"})
+				refreshed = slices.Equal(argv, []string{tc.from, "update", "--refresh"})
 				return nil
 			}
 			err := app.afterRelay(tc.res, tc.install, io.Discard)

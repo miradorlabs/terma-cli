@@ -31,32 +31,6 @@ func requireStale(t *testing.T, path string) {
 	}
 }
 
-func TestPostUpdateRefreshesOncePerRelease(t *testing.T) {
-	gitRepo(t)
-	sandboxMachine(t)
-	asRelease(t, "9.9.9")
-	statusLine := plantStaleStatusLine(t)
-	if out, err := runTerma(t, "post-update"); err != nil || out != "" {
-		t.Fatalf("post-update before setup = %v, %q", err, out)
-	}
-	requireStale(t, statusLine)
-
-	markReady(t, testApp.stateDir)
-	if out, err := runTerma(t, "post-update"); err != nil || out != "" {
-		t.Fatalf("post-update = %v, %q", err, out)
-	}
-	requireRefreshed(t, statusLine)
-	if selfupdate.NeedsRefresh(testApp.stateDir, "9.9.9") {
-		t.Fatal("post-update did not record the release")
-	}
-
-	statusLine = plantStaleStatusLine(t)
-	if _, err := runTerma(t, "post-update"); err != nil {
-		t.Fatal(err)
-	}
-	requireStale(t, statusLine)
-}
-
 func TestARelayStartRefreshesTheAgentConfigsAndThenWritesNothing(t *testing.T) {
 	gitRepo(t)
 	sandboxMachine(t)
@@ -96,21 +70,6 @@ func TestTeardownWaitsForARefreshInProgress(t *testing.T) {
 	requireStale(t, statusLine)
 }
 
-func TestPostUpdateHooksRefreshesOnlyTheAgentsAndLeavesTheReleaseOpen(t *testing.T) {
-	gitRepo(t)
-	sandboxMachine(t)
-	asRelease(t, "9.9.6")
-	markReady(t, testApp.stateDir)
-	statusLine := plantStaleStatusLine(t)
-	if _, err := runTerma(t, "post-update", "--hooks"); err != nil {
-		t.Fatal(err)
-	}
-	requireRefreshed(t, statusLine)
-	if !selfupdate.NeedsRefresh(testApp.stateDir, "9.9.6") {
-		t.Fatal("post-update --hooks recorded the release before the relay's own refresh")
-	}
-}
-
 func TestARelayStartRespectsAnOptOut(t *testing.T) {
 	gitRepo(t)
 	sandboxMachine(t)
@@ -140,7 +99,39 @@ func TestTheRelaysUpdaterRefreshesTheAgentsWithTheNewBinary(t *testing.T) {
 	if pass := app.refreshedHooks(t.Context(), install, installed); pass != installed {
 		t.Fatalf("pass = %+v", pass)
 	}
-	if want := [][]string{{"/home/d/.local/bin/terma", "post-update", "--hooks"}}; len(ran) != 1 || !slices.Equal(ran[0], want[0]) {
+	if want := []string{"/home/d/.local/bin/terma", "post-update"}; len(ran) != 1 || !slices.Equal(ran[0], want) {
 		t.Fatalf("ran %v, want %v", ran, want)
 	}
+	if app.refreshedHooks(t.Context(), install, daemon.Pass{Installed: "1.2.9", Replaced: true}); len(ran) != 1 {
+		t.Fatalf("a release older than this one, which may not know post-update, ran %v", ran[1:])
+	}
+}
+
+func TestPostUpdateRefreshesTheAgentsAndLeavesTheFullRefreshToItsRelease(t *testing.T) {
+	gitRepo(t)
+	sandboxMachine(t)
+	asRelease(t, "9.9.6")
+	statusLine := plantStaleStatusLine(t)
+	if out, err := runTerma(t, "post-update"); err != nil || out != "" {
+		t.Fatalf("post-update before setup = %v, %q", err, out)
+	}
+	requireStale(t, statusLine)
+
+	markReady(t, testApp.stateDir)
+	if out, err := runTerma(t, "post-update"); err != nil || out != "" {
+		t.Fatalf("post-update = %v, %q", err, out)
+	}
+	requireRefreshed(t, statusLine)
+	if !selfupdate.NeedsRefresh(testApp.stateDir, "9.9.6") {
+		t.Fatal("post-update recorded the release before the relay's own refresh")
+	}
+
+	if out, err := runTerma(t, "update", "--refresh"); err != nil {
+		t.Fatalf("refresh: %v\n%s", err, out)
+	}
+	statusLine = plantStaleStatusLine(t)
+	if _, err := runTerma(t, "post-update"); err != nil {
+		t.Fatal(err)
+	}
+	requireStale(t, statusLine)
 }

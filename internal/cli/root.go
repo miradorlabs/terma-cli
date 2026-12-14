@@ -281,7 +281,7 @@ func (app *App) skillsInstaller() *skillinstall.Installer {
 }
 
 func (app *App) updateClient() *selfupdate.Client {
-	return &selfupdate.Client{Version: app.version, Binary: app.binaryInfo(), PostUpdate: app.refreshHooksAfterInstall}
+	return &selfupdate.Client{Version: app.version, Binary: app.binaryInfo(), PostUpdate: app.runPostUpdate}
 }
 
 func (app *App) configure(dir, stateDir string) {

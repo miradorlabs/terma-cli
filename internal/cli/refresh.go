@@ -80,33 +80,25 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 }
 
 func (app *App) newPostUpdateCommand() *cobra.Command {
-	var hooks bool
-	cmd := &cobra.Command{
+	return &cobra.Command{
 		Use:    "post-update",
-		Short:  "Refresh what an earlier version installed, once per release; an update runs it by itself",
+		Short:  "Refresh the agents' configs an earlier version installed; an update runs it by itself",
 		Hidden: true,
 		Args:   cobra.NoArgs,
 		Run: func(cmd *cobra.Command, _ []string) {
-			app.postUpdateRefresh(cmd.Context(), hooks)
+			app.refreshHooks(cmd.Context())
 		},
 	}
-	cmd.Flags().BoolVar(&hooks, "hooks", false, "refresh only the agents' configs, leaving the relay and the release record alone")
-	return cmd
 }
 
-func (app *App) postUpdateRefresh(ctx context.Context, hooks bool) {
+func (app *App) refreshHooks(ctx context.Context) {
 	if !app.stateReady() {
 		return
 	}
 	log := daemon.NewLog(claim.Dir(app.stateDir))
 	defer log.Close()
-	if hooks {
-		res, err := app.refresher().Hooks(ctx)
-		app.logRefresh(log, res.Changed, res.ReadOnly, err)
-		return
-	}
-	up, err := app.refresher().PostUpdate(ctx)
-	app.logRefresh(log, up.Changed, up.ReadOnly, err)
+	res, err := app.refresher().Hooks(ctx)
+	app.logRefresh(log, res.Changed, res.ReadOnly, err)
 }
 
 func (app *App) logRefresh(log *daemon.Log, changed []string, readOnly []*config.ReadOnlyError, err error) {
@@ -121,13 +113,13 @@ func (app *App) logRefresh(log *daemon.Log, changed []string, readOnly []*config
 	}
 }
 
-func (app *App) runPostUpdate(ctx context.Context, terma string, args ...string) {
+func (app *App) runPostUpdate(ctx context.Context, terma string) {
 	if terma == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, refreshTimeout)
 	defer cancel()
-	if err := app.backgroundStep(ctx, io.Discard, append([]string{terma, "post-update"}, args...)...); err != nil {
+	if err := app.backgroundStep(ctx, io.Discard, terma, "post-update"); err != nil {
 		log := daemon.NewLog(claim.Dir(app.stateDir))
 		defer log.Close()
 		log.Printf("terma could not run %s post-update: %v", terma, err)
@@ -142,8 +134,4 @@ func (app *App) refreshHooksOnRelayStart(log *daemon.Log) func(context.Context) 
 		res, err := app.refresher().Hooks(ctx)
 		app.logRefresh(log, res.Changed, res.ReadOnly, err)
 	}
-}
-
-func (app *App) refreshHooksAfterInstall(ctx context.Context, terma string) {
-	app.runPostUpdate(ctx, terma, "--hooks")
 }

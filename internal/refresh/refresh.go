@@ -147,14 +147,6 @@ type Upgrade struct {
 }
 
 func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {
-	return r.afterUpgrade(ctx, true)
-}
-
-func (r Refresher) PostUpdate(ctx context.Context) (Upgrade, error) {
-	return r.afterUpgrade(ctx, false)
-}
-
-func (r Refresher) afterUpgrade(ctx context.Context, settleReadOnly bool) (Upgrade, error) {
 	unlock, due, err := r.due(ctx)
 	if !due {
 		return Upgrade{}, nil
@@ -165,7 +157,7 @@ func (r Refresher) afterUpgrade(ctx context.Context, settleReadOnly bool) (Upgra
 	defer unlock()
 	changed, readOnly, err := r.machine(ctx)
 	up := Upgrade{Due: true, Changed: changed, ReadOnly: readOnly}
-	if err != nil || len(readOnly) > 0 && !settleReadOnly {
+	if err != nil {
 		return up, err
 	}
 	return up, selfupdate.SaveRefreshed(r.StateDir, r.Version)

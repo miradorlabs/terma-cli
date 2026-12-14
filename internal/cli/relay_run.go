@@ -110,7 +110,7 @@ func (app *App) afterRelay(res daemon.Result, install selfupdate.Install, out io
 	if res.Updated && !res.SetupGone {
 		signal.Reset(os.Interrupt, syscall.SIGTERM)
 		ctx, cancel := context.WithTimeout(context.Background(), refreshTimeout)
-		if err := app.backgroundStep(ctx, out, install.Terma(), "post-update"); err != nil {
+		if err := app.backgroundStep(ctx, out, install.Terma(), "update", "--refresh"); err != nil {
 			fmt.Fprintf(out, "terma: the relay could not refresh what terma installed for the new release: %v\n", err)
 		}
 		cancel()
@@ -156,8 +156,8 @@ func (app *App) relayUpdater(install selfupdate.Install) *daemon.Updater {
 }
 
 func (app *App) refreshedHooks(ctx context.Context, install selfupdate.Install, pass daemon.Pass) daemon.Pass {
-	if pass.Installed != "" {
-		app.refreshHooksAfterInstall(ctx, install.Terma())
+	if selfupdate.Newer(app.version, pass.Installed) {
+		app.runPostUpdate(ctx, install.Terma())
 	}
 	return pass
 }
