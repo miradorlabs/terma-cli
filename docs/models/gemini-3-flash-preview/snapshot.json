@@ -45,12 +45,10 @@
       "high"
     ],
     "released_at": "2025-12-17",
-    "replacement": "gemini-3.6-flash",
     "sampling_parameters": true,
     "snapshots": [
       "Preview: gemini-3-flash-preview"
     ],
-    "status": "preview",
     "structured_outputs": true,
     "tool_calling": true,
     "unsupported_features": [
@@ -158,11 +156,7 @@
       ]
     },
     "released_at": {
-      "google-docs": "2025-12-17",
       "models.dev": "2025-12-17"
-    },
-    "replacement": {
-      "google-docs": "gemini-3.6-flash"
     },
     "sampling_parameters": {
       "models.dev": true
@@ -171,9 +165,6 @@
       "google-docs": [
         "Preview: gemini-3-flash-preview"
       ]
-    },
-    "status": {
-      "google-docs": "preview"
     },
     "structured_outputs": {
       "google-docs": true,

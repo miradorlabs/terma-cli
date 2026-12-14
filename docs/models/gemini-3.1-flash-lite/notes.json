@@ -30,6 +30,42 @@
   ],
   "changes": [
     {
+      "id": "facts/input_modalities/pdf",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "input_modalities",
+        "pdf"
+      ],
+      "title": "Input added: pdf",
+      "impact": "notable",
+      "before": null,
+      "after": "pdf",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/file",
+      "category": "facts",
+      "op": "removed",
+      "path": [
+        "facts",
+        "input_modalities",
+        "file"
+      ],
+      "title": "Input removed: file",
+      "impact": "notable",
+      "before": "file",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
       "id": "facts/reasoning_efforts/none",
       "category": "facts",
       "op": "removed",
@@ -49,6 +85,8 @@
     }
   ],
   "highlights": [
+    "Input added: pdf",
+    "Input removed: file",
     "Reasoning effort removed: none"
   ]
 }

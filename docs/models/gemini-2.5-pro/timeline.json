@@ -3,6 +3,63 @@
   "id": "gemini-2.5-pro",
   "steps": [
     {
+      "at": "2026-12-14T03:47:50.94590419Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: no longer stated (was gemini-3.8-flash (gemini-2.5-pro is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.8-flash.))",
+          "impact": "notable",
+          "before": "gemini-3.8-flash (gemini-2.5-pro is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.8-flash.)",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/retires_at",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "retires_at"
+          ],
+          "title": "Retires: no longer stated (was 2026-12-01)",
+          "impact": "notable",
+          "before": "2026-12-01",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: no longer stated (was retired)",
+          "impact": "notable",
+          "before": "retired",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-01T18:22:06.998354204Z",
       "event": "unlisted",
       "changes": [

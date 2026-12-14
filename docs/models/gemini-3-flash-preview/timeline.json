@@ -3,6 +3,46 @@
   "id": "gemini-3-flash-preview",
   "steps": [
     {
+      "at": "2026-12-14T03:47:50.94590419Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: no longer stated (was gemini-3.6-flash)",
+          "impact": "notable",
+          "before": "gemini-3.6-flash",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: no longer stated (was preview)",
+          "impact": "notable",
+          "before": "preview",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-07T17:52:33.899911704Z",
       "event": "changed",
       "changes": [

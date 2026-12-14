@@ -3,6 +3,63 @@
   "id": "gemini-3.1-flash-lite",
   "steps": [
     {
+      "at": "2026-12-14T03:47:50.94590419Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: no longer stated (was gemini-3.5-flash-lite)",
+          "impact": "notable",
+          "before": "gemini-3.5-flash-lite",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/retires_at",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "retires_at"
+          ],
+          "title": "Retires: no longer stated (was 2027-05-07)",
+          "impact": "notable",
+          "before": "2027-05-07",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: no longer stated (was active)",
+          "impact": "notable",
+          "before": "active",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-07T17:52:33.899911704Z",
       "event": "changed",
       "changes": [
