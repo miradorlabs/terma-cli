@@ -164,7 +164,7 @@ func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {
 	}
 	changed, readOnly, err := r.machine(ctx)
 	up := Upgrade{Due: true, Changed: changed, ReadOnly: readOnly}
-	if err != nil || r.Background && len(readOnly) > 0 {
+	if err != nil || r.Background {
 		return up, err
 	}
 	return up, selfupdate.SaveRefreshed(r.StateDir, r.Version)

@@ -30,8 +30,20 @@ func relayRefreshApp(t *testing.T, a agents.Agent) *App {
 	return app
 }
 
-func TestRelayStartRefreshesOncePerRelease(t *testing.T) {
-	app := relayRefreshApp(t, agentstest.Refreshing{Agent: agentstest.Agent{ID: "a"}, Path: "/settings"})
+type stalingAgent struct {
+	agentstest.Agent
+	stale *bool
+}
+
+func (a stalingAgent) RefreshMachine() (string, bool, error) {
+	changed := *a.stale
+	*a.stale = false
+	return "/settings", changed, nil
+}
+
+func TestRelayStartRefreshesWhatIsStaleAndLeavesTheReleaseToTheInteractiveRefresh(t *testing.T) {
+	stale := true
+	app := relayRefreshApp(t, stalingAgent{Agent: agentstest.Agent{ID: "a"}, stale: &stale})
 	dir, err := daemon.Dir(app.stateDir)
 	if err != nil {
 		t.Fatal(err)
@@ -39,20 +51,30 @@ func TestRelayStartRefreshesOncePerRelease(t *testing.T) {
 	if err := os.WriteFile(claim.TokenPath(app.stateDir), []byte("token"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for i, version := range []string{"1.2.3", "1.2.3", "1.2.4"} {
-		app.version = version
+	for i := range 2 {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		cmd := app.newRelayRunCommand()
 		cmd.SetArgs([]string{"--addr", "127.0.0.1:0", "--idle", "1ms", "--quiet"})
 		err := cmd.ExecuteContext(ctx)
 		cancel()
-		if err != nil || selfupdate.NeedsRefresh(app.stateDir, version) {
-			t.Fatalf("start %d did not settle %s: %v", i, version, err)
+		if err != nil || !selfupdate.NeedsRefresh(app.stateDir, app.version) {
+			t.Fatalf("start %d: %v; the relay recorded the release from its own environment", i, err)
 		}
 	}
 	data, err := os.ReadFile(filepath.Join(dir, daemon.LogFile))
-	if err != nil || strings.Count(string(data), "refreshed 1 file(s)") != 2 {
+	if err != nil || strings.Count(string(data), "refreshed 1 file(s)") != 1 {
 		t.Fatalf("relay log: %v\n%s", err, data)
+	}
+	var out bytes.Buffer
+	app.refreshAfterUpgrade(t.Context(), &out)
+	if selfupdate.NeedsRefresh(app.stateDir, app.version) {
+		t.Fatalf("the interactive refresh did not record the release: %s", &out)
+	}
+	app.refreshOnRelayStart(t.Context(), daemon.NewLog(t.TempDir()), nil)
+	stale = true
+	app.refreshOnRelayStart(t.Context(), daemon.NewLog(t.TempDir()), nil)
+	if !stale {
+		t.Fatal("a relay start refreshed a recorded release")
 	}
 }
 
@@ -145,8 +167,9 @@ func TestRelayStartExcludesConcurrentRelayAndInteractiveRefresh(t *testing.T) {
 		}
 		close(a.release)
 		synctest.Wait()
-		if selfupdate.NeedsRefresh(app.stateDir, app.version) {
-			t.Fatal("the relay did not record its refresh")
+		app.refreshAfterUpgrade(t.Context(), &out)
+		if a.runs != 2 || selfupdate.NeedsRefresh(app.stateDir, app.version) {
+			t.Fatalf("once the relay let go: %d runs, recorded %v", a.runs, !selfupdate.NeedsRefresh(app.stateDir, app.version))
 		}
 	})
 }
