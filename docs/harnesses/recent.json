@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T17:28:38.794190911Z",
+  "generated_at": "2026-12-14T18:02:42.9218279Z",
   "versions": [
     {
       "harness": "copilot",
@@ -103,7 +103,7 @@
       "name": "DeepSeek Harness",
       "version": "0.3.0-rc.2",
       "released_at": "2026-12-14T08:54:51.188Z",
-      "captured_at": "2026-12-14T11:48:36.025200421Z",
+      "captured_at": "2026-12-14T18:02:42.9218279Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -128,8 +128,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-14T11:48:36.025200421Z",
-      "attempts": 1
+      "attempted_at": "2026-12-14T18:02:42.9218279Z",
+      "attempts": 2
     },
     {
       "harness": "codex-desktop",
