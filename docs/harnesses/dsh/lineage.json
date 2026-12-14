@@ -3,8 +3,8 @@
   "harness": "dsh",
   "window": {
     "oldest": "0.2.0-rc.2",
-    "newest": "0.2.2-rc.5",
-    "builds": 5
+    "newest": "0.3.0-rc.1",
+    "builds": 6
   },
   "items": {
     "cli.commands.dsh headless": {
@@ -458,6 +458,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.VSCMD_ARG_TGT_ARCH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-acp": {
       "kind": "setting",
       "ranges": [
@@ -512,6 +523,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-action-cards": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-action-cards.enabled": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-agent-default-model": {
       "kind": "setting",
@@ -821,6 +854,116 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-app-cast": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.axTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.connectTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.frameRate": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.helperTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.idleTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.maxWindowsPerSession": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.minWindowSize": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.resizeSettleMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-app-cast.turnEndTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-attachment-local": {
       "kind": "setting",
       "ranges": [
@@ -942,6 +1085,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-attachment-local.requestImageByteHeadroom": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-attachment-local.requestImageMinShrinkFactor": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-bash-local": {
       "kind": "setting",
       "ranges": [
@@ -1019,6 +1184,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-cli-account": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cli-account.commandTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-client-connection": {
       "kind": "setting",
       "ranges": [
@@ -1035,8 +1222,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -1151,6 +1338,171 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-client-remote-connection": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.browserLogout": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.cookieMaxAgeDays": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.logoutCloseTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.logoutRealm": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pairing": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pairing.maxRequests": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pairing.maxRetries": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pairing.pollIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pairing.requestIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pairing.requestTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pairing.requestTtlMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pairing.retryMaxDelayMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.pollIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-remote-connection.ticketLifetimeMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-client-shortcuts": {
       "kind": "setting",
       "ranges": [
@@ -1189,6 +1541,193 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-context-menu": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-context-menu.resolutionTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.automaticReconnectWindowMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.automaticReconnects": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.channelConnectTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.creditRetryLimit": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.frameTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.maxDocumentBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.maxPagePreviewBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.operationTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.orphanRetentionMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.overscanViewports": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.presentationFrameRate": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.reanchorHysteresis": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.renderBackend": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-client-ui-office-frame-forwarding.zoomSettleMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -1403,6 +1942,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-client-ui-sidebar-documentpreview.newFilePreview": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-client-ui-sidebar-documentpreview.office": {
       "kind": "setting",
@@ -1734,6 +2284,259 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-cua": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-animations": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-animations.timeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-macos": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-macos.inputGap": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-macos.inputGap.activate": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-macos.inputGap.show": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-macos.inputGap.useSystemInput": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-macos.permissionPollIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-macos.recentActivityWindowMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-macos.sourceSigning": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-mcp.consent": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-mcp.workspace": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-windows": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-windows.inputGap": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-windows.maxDiffNotifications": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-windows.pollIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-windows.recentActivityWindowMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua-windows.windowsPowerShellPath": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua.blockAnimations": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua.blockPreview": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-cua.blockSystemInput": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-deepseek-account": {
       "kind": "setting",
       "ranges": [
@@ -2064,6 +2867,28 @@
       ],
       "since_bounded": true
     },
+    "config.options.dsh-deepseek-chat-import.exportPollIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-deepseek-chat-import.exportWaitTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-deepseek-chat-import.maxEntryBytes": {
       "kind": "setting",
       "ranges": [
@@ -2102,6 +2927,545 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-deepseek-chat-import.stagingDirectory": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-device-hub": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-device-hub.browserProfileRecognition": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-device-hub.maxDevices": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-device-hub.pollIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-dingtalk": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-dingtalk.binDir": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-dingtalk.releaseTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-dingtalk.releaseUrls": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-dingtalk.skillsDir": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-local": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-local.cwd": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-local.daemon": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-local.displayName": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-local.handle": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-local.killGraceMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-local.maxStderrBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-local.node": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh-config": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh-config.debounceMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh-config.file": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh-config.handlePrefix": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh-config.hosts": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh-config.ssh": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.bootstrap": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.bootstrap.downloadStallTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.bootstrap.node": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.bootstrap.ripgrep": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.configFile": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.daemonPath": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.displayName": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.handle": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.host": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.hostKeys": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.killGraceMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.knownHostsFile": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.maxOutputBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.node": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.scp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.ssh": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host-ssh.sshKeygen": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host.cancelGraceMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host.connectTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host.killGraceMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host.maxFrameBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host.maxMessageBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-exec-host.maxPending": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -2416,6 +3780,28 @@
       ],
       "since_bounded": true
     },
+    "config.options.dsh-experimental-client-ui-forge.lensTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-client-ui-forge.maxAnnotationsPerFile": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-experimental-client-ui-forge.maxBranches": {
       "kind": "setting",
       "ranges": [
@@ -2432,6 +3818,17 @@
       "ranges": [
         {
           "since": "0.2.2-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-client-ui-forge.maxCachedLensBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -2471,6 +3868,17 @@
       ],
       "since_bounded": true
     },
+    "config.options.dsh-experimental-client-ui-forge.maxLensReadBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-experimental-client-ui-forge.maxOutputBytes": {
       "kind": "setting",
       "ranges": [
@@ -2504,11 +3912,66 @@
       ],
       "since_bounded": true
     },
+    "config.options.dsh-experimental-client-ui-forge.reviewCountIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-client-ui-forge.reviewListIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-client-ui-forge.reviewMaxBackoffMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-client-ui-forge.reviewPageSize": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-experimental-client-ui-forge.reviewRefreshMs": {
       "kind": "setting",
       "ranges": [
         {
           "since": "0.2.2-rc.5",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-client-ui-forge.statusMaxAgeMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -2597,8 +4060,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -2608,8 +4071,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -2619,8 +4082,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -2641,6 +4104,17 @@
       "ranges": [
         {
           "since": "0.2.2-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-forge-github.briefBatchSize": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -2707,6 +4181,28 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-forge-github.maxViewerItems": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-experimental-forge-github.snapshotBatchSize": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -2817,8 +4313,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -2828,8 +4324,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -2839,8 +4335,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -2850,8 +4346,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -2861,8 +4357,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -2872,8 +4368,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -2883,8 +4379,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -2894,8 +4390,8 @@
       "ranges": [
         {
           "since": "0.2.1-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": false
@@ -3174,6 +4670,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-experimental-speech-to-text.autoOrder": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-experimental-speech-to-text.defaultProvider": {
       "kind": "setting",
@@ -3527,6 +5034,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-feishu": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-feishu.binDir": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-file-reference-local": {
       "kind": "setting",
       "ranges": [
@@ -3570,6 +5099,182 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-forge-gitlab": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.glabCommand": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.hosts": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.maxCachedVersionBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.maxCommits": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.maxConcurrentRequests": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.maxOutputBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.maxReviewThreads": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.statusBatchSize": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-forge-gitlab.timeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-frame-forwarding": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-frame-forwarding.maxBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-frame-forwarding.maxFrames": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-frame-forwarding.maxPendingRequests": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-frame-forwarding.maxQueuedEvents": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-frame-forwarding.requestTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-fs-local": {
       "kind": "setting",
@@ -3868,6 +5573,83 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-host-authentication-desktop": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-host-authentication-desktop.readSecret": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-host-authentication-token": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-host-authentication-token.browserLogout": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-host-authentication-token.cookieMaxAgeDays": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-host-authentication-token.logoutCloseTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-host-authentication-token.logoutRealm": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-host-directory-picker-browse": {
       "kind": "setting",
       "ranges": [
@@ -4132,6 +5914,369 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-im": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im-session-commands": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im-session-commands.admins": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im-session-commands.allow": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im-session-commands.locale": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im-session-commands.passthrough": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im-session-commands.resettable": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im-session-commands.retentionMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.compositionWarnMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.maxInputBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.maxRecords": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.media": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.media.download": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.media.maxBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.media.maxItems": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.media.source": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.media.source.file": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.media.source.internal": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.media.timeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.platformTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.retentionMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.retryIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.send": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.send.maxMediaBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.send.operationTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.sourceWaitMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.tools": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.tools.fileDir": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.tools.maxHistoryItems": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.tools.maxMemberPages": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.tools.maxMembers": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.tools.maxReadBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-im.tools.readOnly": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-jobs-local": {
       "kind": "setting",
       "ranges": [
@@ -4187,6 +6332,72 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-latest-reminder": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-latest-reminder.language": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-latest-reminder.timeZone": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-linear": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-linear.toolLoading": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-linear.url": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-llm-deepseek-account": {
       "kind": "setting",
       "ranges": [
@@ -4230,6 +6441,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-llm-mock": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-llm-mock.reply": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-llm-pi-ai": {
       "kind": "setting",
@@ -4363,6 +6596,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-mcp-client.catalogDescriptionMaxLength": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-mcp-client.closeTimeoutMs": {
       "kind": "setting",
       "ranges": [
@@ -4484,6 +6728,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-mcp-client.toolLoading": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-mcp-client.transport": {
       "kind": "setting",
       "ranges": [
@@ -4527,6 +6782,39 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-notion": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-notion.toolLoading": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-notion.url": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-office-kit": {
       "kind": "setting",
@@ -4770,6 +7058,72 @@
       ],
       "since_bounded": true
     },
+    "config.options.dsh-office-kit.poppler": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-office-kit.poppler.pdfinfo": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-office-kit.poppler.pdftoppm": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-office-kit.renderers": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-office-kit.renderers.office": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-office-kit.renderers.pdf": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-office-kit.timeoutMs": {
       "kind": "setting",
       "ranges": [
@@ -5000,6 +7354,50 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-otel": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-otel.probeMaxOutputBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-otel.probeRetryIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-otel.probeTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-permission-presets": {
       "kind": "setting",
@@ -5463,6 +7861,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-ptc-runtime-node.disableNodeApi": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-ptc-runtime-node.executionMode": {
       "kind": "setting",
       "ranges": [
@@ -5550,6 +7959,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-ptc-runtime-node.replScoped": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-ptc-runtime-node.scriptPersistence": {
       "kind": "setting",
@@ -5672,6 +8092,116 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-read-aloud": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-read-aloud.dispatchBelowSeconds": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-read-aloud.segmentSeconds": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-remote-config": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-remote-config.endpoint": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-remote-config.jitterRatio": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-remote-config.maxResponseBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-remote-config.refreshIntervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-remote-config.retryIntervalsMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-remote-config.timeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-repeat-tool-reminder": {
       "kind": "setting",
       "ranges": [
@@ -5715,6 +8245,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-repeat-tool-reminder.restartCountAfter": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-repeat-tool-reminder.thresholds": {
       "kind": "setting",
@@ -5936,6 +8477,94 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-sdk-jsonrpc-server.processEvents": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-sdk-jsonrpc-server.startupWaitMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-auto-resume": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-auto-resume.concurrency": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-auto-resume.policy": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-auto-resume.selectionLimit": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-auto-resume.settleMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-auto-resume.unsettledPolicy": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-session-log-deepseek": {
       "kind": "setting",
       "ranges": [
@@ -5957,6 +8586,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-session-log-deepseek.environmentQueryMaxOutputBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-log-deepseek.environmentQueryTimeoutMillis": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-session-log-deepseek.maxBytes": {
       "kind": "setting",
@@ -6222,6 +8873,39 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-session-telemetry-otel.batchDelayMillis": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-telemetry-otel.environmentQueryMaxOutputBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-telemetry-otel.environmentQueryTimeoutMillis": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-session-telemetry-otel.exporter": {
       "kind": "setting",
       "ranges": [
@@ -6232,6 +8916,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-session-telemetry-otel.maxBatchBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-session-telemetry-otel.maxBatchEvents": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-session-telemetry-otel.maxRequestBytes": {
       "kind": "setting",
@@ -6535,6 +9241,72 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-speech-to-text-deepseek": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-speech-to-text-deepseek.maxDurationSeconds": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-speech-to-text-deepseek.maxRequestBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-speech-to-text-deepseek.maxResponseBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-speech-to-text-deepseek.providerId": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-speech-to-text-deepseek.timeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
           "until": null,
           "removed": null
         }
@@ -7300,6 +10072,72 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-tencent-docs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tencent-docs.toolLoading": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tencent-docs.url": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tencent-meeting": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tencent-meeting.binDir": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tencent-meeting.skillsDir": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-terminal-bash": {
       "kind": "setting",
       "ranges": [
@@ -7641,6 +10479,72 @@
       ],
       "since_bounded": true
     },
+    "config.options.dsh-text-to-speech": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-text-to-speech-deepseek": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-text-to-speech-deepseek.idleTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-text-to-speech-deepseek.providerId": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-text-to-speech.defaultProvider": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-text-to-speech.voice": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-time-context": {
       "kind": "setting",
       "ranges": [
@@ -7673,6 +10577,149 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-timeline": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.allowTodo": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.autoOpenSidebar": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.intervalMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.language": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.levelPrompts": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.progressDecimals": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.reminderIterations": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.reportsEnabled": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.rollupFactors": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.segmentedProgress": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.summaryPrompt": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-timeline.taskPrompt": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-tmux-context": {
       "kind": "setting",
@@ -7817,13 +10864,145 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-tool-document": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-document.activationSkills": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-document.maxImageBytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-document.maxImageDimension": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-document.maxImagePixels": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-document.maxImages": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-exec-host": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-exec-host.allowHostSwitch": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-exec-host.localAlias": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-exec-host.parameter": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-exec-host.separator": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-exec-host.style": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-tool-executor-ptc": {
       "kind": "setting",
       "ranges": [
         {
           "since": "0.2.2-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -7833,8 +11012,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.1",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -7844,8 +11023,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -8207,8 +11386,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -8218,8 +11397,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -8229,8 +11408,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -8240,8 +11419,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -8251,8 +11430,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -8262,8 +11441,8 @@
       "ranges": [
         {
           "since": "0.2.2-rc.5",
-          "until": null,
-          "removed": null
+          "until": "0.2.2-rc.5",
+          "removed": "0.3.0-rc.1"
         }
       ],
       "since_bounded": true
@@ -8433,6 +11612,39 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-tool-registry-ptc": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-registry-ptc.maxParallelSubCalls": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-registry-ptc.maxSubCallsPerMinute": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-tool-session-query": {
       "kind": "setting",
       "ranges": [
@@ -8487,6 +11699,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-tool-skill.excludedSkills": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-tool-str-replace-editor": {
       "kind": "setting",
@@ -8685,6 +11908,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-tool-todo.reminder": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-tool-web": {
       "kind": "setting",
@@ -8894,6 +12128,39 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-upstream-skills": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-upstream-skills.skillsTimeoutMs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-upstream-skills.skillsUrls": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-user-approval": {
       "kind": "setting",
@@ -9412,6 +12679,39 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-wecom": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-wecom.binDir": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-wecom.skillsDir": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-workflow-ptc": {
       "kind": "setting",
       "ranges": [
@@ -9499,6 +12799,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-workspace": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-workspace-changes": {
       "kind": "setting",
