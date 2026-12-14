@@ -7,24 +7,55 @@
     "homepage": "https://github.com/github/copilot-cli",
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
-    "latest": "1.0.125",
+    "latest": "1.0.126",
     "support": "supported",
-    "versions_tracked": 21,
+    "versions_tracked": 22,
     "first_tracked": "2026-10-28",
     "last_change": {
-      "from": "1.0.124",
-      "to": "1.0.125",
-      "at": "2026-12-12T13:22:39.7148777Z",
-      "released_at": "2026-12-11T17:39:43.755Z",
-      "changes": 30,
+      "from": "1.0.125",
+      "to": "1.0.126",
+      "at": "2026-12-14T17:28:38.794190911Z",
+      "released_at": "2026-12-14T17:06:27.179Z",
+      "changes": 8,
       "categories": {
-        "cli": 20,
-        "config": 8,
-        "storage": 2
+        "config": 5,
+        "storage": 2,
+        "telemetry": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "1.0.126",
+      "released_at": "2026-12-14T17:06:27.179Z",
+      "captured_at": "2026-12-14T17:28:38.794190911Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.125",
+      "changes": 8,
+      "categories": {
+        "config": 5,
+        "storage": 2,
+        "telemetry": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 1,
+        "informational": 7,
+        "notable": 0
+      },
+      "undocumented": 5,
+      "highlights": [
+        "Telemetry surface no longer sent: metrics/gen_ai.client.operation.duration",
+        "New setting: reasoningSummary",
+        "sandbox.userPolicy.filesystem.deniedPaths description changed (+326 −259 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-14T17:28:38.794190911Z",
+      "attempts": 1
+    },
     {
       "version": "1.0.125",
       "released_at": "2026-12-11T17:39:43.755Z",

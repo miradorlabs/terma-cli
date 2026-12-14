@@ -3,6 +3,76 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.126",
+      "previous": "1.0.125",
+      "changes": [
+        {
+          "id": "telemetry.surfaces.metrics/gen_ai.client.operation.duration",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gen_ai.client.operation.duration",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "config.options.reasoningSummary",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: reasoningSummary",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.sandbox.userPolicy.filesystem.deniedPaths.description",
+          "category": "config",
+          "op": "changed",
+          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+326 −259 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_MANAGED_SETTINGS_CACHE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_MANAGED_SETTINGS_CACHE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_MULTIPLEXER",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_MULTIPLEXER",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_TELEMETRY_DISABLED",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_TELEMETRY_DISABLED",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.locks.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk locks path changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.0.125",
       "previous": "1.0.124",
       "changes": [

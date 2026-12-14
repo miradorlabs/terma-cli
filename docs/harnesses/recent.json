@@ -1,7 +1,77 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T17:02:17.938896913Z",
+  "generated_at": "2026-12-14T17:28:38.794190911Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.126",
+      "released_at": "2026-12-14T17:06:27.179Z",
+      "captured_at": "2026-12-14T17:28:38.794190911Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.125",
+      "changes": 8,
+      "categories": {
+        "config": 5,
+        "storage": 2,
+        "telemetry": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 1,
+        "informational": 7,
+        "notable": 0
+      },
+      "undocumented": 5,
+      "highlights": [
+        "Telemetry surface no longer sent: metrics/gen_ai.client.operation.duration",
+        "New setting: reasoningSummary",
+        "sandbox.userPolicy.filesystem.deniedPaths description changed (+326 −259 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-14T17:28:38.794190911Z",
+      "attempts": 1
+    },
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.347",
+      "released_at": "2026-12-14T17:01:17.947Z",
+      "captured_at": "2026-12-14T17:28:38.794190911Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.346",
+      "changes": 24,
+      "categories": {
+        "behavior": 1,
+        "binary": 1,
+        "config": 10,
+        "filesystem": 10,
+        "prompt": 1,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 21,
+        "notable": 3
+      },
+      "undocumented": null,
+      "highlights": [
+        "Interactive session's injected context changed (+193 −0 chars)",
+        "Read tool description changed (+214 −220 chars)",
+        "Behaviour: compaction_command prompt changed"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-14T17:28:38.794190911Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6212,66 +6282,6 @@
         "Setting features.guardianv2.thread_context deprecated",
         "New setting: mcp_servers.<name>.oauth.client_secret",
         "New command at turn: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (linux/amd64)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.157.1",
-      "released_at": "2026-09-26T01:06:57.149Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.157.0",
-      "changes": 1,
-      "categories": {
-        "filesystem": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 1,
-        "notable": 0
-      },
-      "undocumented": 1,
-      "highlights": [
-        "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+442 −444 chars) (linux/amd64)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.283",
-      "released_at": "2026-09-25T18:46:11.33Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.282",
-      "changes": 18,
-      "categories": {
-        "cli": 2,
-        "config": 15,
-        "prompt": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 16,
-        "notable": 2
-      },
-      "undocumented": 12,
-      "highlights": [
-        "Interactive session's injected context changed (+476 −0 chars)",
-        "New setting: deniedModels",
-        "New flag `claude --client-data-url`"
       ],
       "signing": "valid"
     }

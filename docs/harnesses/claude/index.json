@@ -7,25 +7,62 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.346",
+    "latest": "2.1.347",
     "support": "degraded",
-    "versions_tracked": 123,
+    "versions_tracked": 124,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.345",
-      "to": "2.1.346",
-      "at": "2026-12-11T19:10:28.641004216Z",
-      "released_at": "2026-12-11T18:45:41.515Z",
-      "changes": 15,
+      "from": "2.1.346",
+      "to": "2.1.347",
+      "at": "2026-12-14T17:28:38.794190911Z",
+      "released_at": "2026-12-14T17:01:17.947Z",
+      "changes": 24,
       "categories": {
-        "config": 2,
-        "filesystem": 1,
-        "telemetry": 11,
+        "behavior": 1,
+        "binary": 1,
+        "config": 10,
+        "filesystem": 10,
+        "prompt": 1,
         "tools": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.347",
+      "released_at": "2026-12-14T17:01:17.947Z",
+      "captured_at": "2026-12-14T17:28:38.794190911Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.346",
+      "changes": 24,
+      "categories": {
+        "behavior": 1,
+        "binary": 1,
+        "config": 10,
+        "filesystem": 10,
+        "prompt": 1,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 21,
+        "notable": 3
+      },
+      "undocumented": null,
+      "highlights": [
+        "Interactive session's injected context changed (+193 −0 chars)",
+        "Read tool description changed (+214 −220 chars)",
+        "Behaviour: compaction_command prompt changed"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-14T17:28:38.794190911Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.346",
       "released_at": "2026-12-11T18:45:41.515Z",

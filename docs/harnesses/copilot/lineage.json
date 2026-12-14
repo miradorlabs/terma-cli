@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.125",
-    "builds": 21
+    "newest": "1.0.126",
+    "builds": 22
   },
   "items": {
     "cli.commands.copilot app": {
@@ -2575,8 +2575,8 @@
       "ranges": [
         {
           "since": "1.0.118",
-          "until": null,
-          "removed": null
+          "until": "1.0.125",
+          "removed": "1.0.126"
         }
       ],
       "since_bounded": true
@@ -2663,8 +2663,8 @@
       "ranges": [
         {
           "since": "1.0.118",
-          "until": null,
-          "removed": null
+          "until": "1.0.125",
+          "removed": "1.0.126"
         }
       ],
       "since_bounded": true
@@ -2883,8 +2883,8 @@
       "ranges": [
         {
           "since": "1.0.106",
-          "until": null,
-          "removed": null
+          "until": "1.0.125",
+          "removed": "1.0.126"
         }
       ],
       "since_bounded": true
@@ -5709,6 +5709,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.reasoningSummary": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.126",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.remoteExport": {
       "kind": "setting",
