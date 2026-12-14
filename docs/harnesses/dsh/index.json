@@ -62,7 +62,7 @@
     {
       "version": "0.3.0-rc.1",
       "released_at": "2026-12-12T11:59:11.336Z",
-      "captured_at": "2026-12-14T16:25:05.480875823Z",
+      "captured_at": "2026-12-14T22:34:41.370324325Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -91,8 +91,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-14T16:25:05.480875823Z",
-      "attempts": 3
+      "attempted_at": "2026-12-14T22:34:41.370324325Z",
+      "attempts": 4
     },
     {
       "version": "0.2.2-rc.5",

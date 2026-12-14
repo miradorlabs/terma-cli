@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-14T18:02:41Z",
+  "generated_at": "2026-12-14T22:34:40Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -16788,7 +16788,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.content_allowed",
       "result": "pass",
-      "last_run": "2026-12-14T16:23:56.255739Z",
+      "last_run": "2026-12-14T22:33:37.066897Z",
       "first_passed": "2026-12-14T03:53:03.638306Z",
       "terma": "terma version dev",
       "test": "TestRelayDsh/v0.3.0-rc.1/content"
@@ -16799,7 +16799,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.content_withheld",
       "result": "pass",
-      "last_run": "2026-12-14T16:24:00.303551Z",
+      "last_run": "2026-12-14T22:33:40.086388Z",
       "first_passed": "2026-12-14T03:53:07.334137Z",
       "terma": "terma version dev",
       "test": "TestRelayDsh/v0.3.0-rc.1/withheld"
@@ -16810,7 +16810,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.equivalent",
       "result": "pass",
-      "last_run": "2026-12-14T16:23:52.179271Z",
+      "last_run": "2026-12-14T22:33:34.562283Z",
       "first_passed": "2026-12-14T03:53:00.116636Z",
       "terma": "terma version dev",
       "test": "TestRelayWorkloadsDsh/v0.3.0-rc.1"
@@ -16821,7 +16821,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.only_opted_in",
       "result": "pass",
-      "last_run": "2026-12-14T16:24:12.743332Z",
+      "last_run": "2026-12-14T22:33:50.993452Z",
       "first_passed": "2026-12-14T03:53:18.767428Z",
       "terma": "terma version dev",
       "test": "TestRelayDshOutsideARepository/v0.3.0-rc.1"
@@ -16832,7 +16832,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.telemetry",
       "result": "pass",
-      "last_run": "2026-12-14T16:24:00.303585Z",
+      "last_run": "2026-12-14T22:33:40.086411Z",
       "first_passed": "2026-12-14T03:53:07.334214Z",
       "terma": "terma version dev",
       "test": "TestRelayDsh/v0.3.0-rc.1"
