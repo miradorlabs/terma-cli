@@ -179,6 +179,23 @@ func (c *APIHoldingsChecker) getPage(ctx context.Context, client *api.Client, q 
 }
 
 func BuildSessionIDFilterChunks(ids []string, maxIDs, maxBytes int) ([]string, error) {
+	filters, err := holdingsFilters(ids, maxIDs, maxBytes)
+	if err != nil {
+		return nil, err
+	}
+	var chunks []string
+	for _, f := range filters {
+		chunks = append(chunks, f.filter)
+	}
+	return chunks, nil
+}
+
+type holdingsFilter struct {
+	filter string
+	ids    []string
+}
+
+func holdingsFilters(ids []string, maxIDs, maxBytes int) ([]holdingsFilter, error) {
 	if maxIDs <= 0 {
 		maxIDs = HoldingsChunkSize
 	}
@@ -196,12 +213,13 @@ func BuildSessionIDFilterChunks(ids []string, maxIDs, maxBytes int) ([]string, e
 	}
 	slices.Sort(unique)
 
-	var chunks []string
+	var chunks []holdingsFilter
 	var cur strings.Builder
-	curCount := 0
+	first, curCount := 0, 0
 	flush := func() {
 		if curCount > 0 {
-			chunks = append(chunks, cur.String())
+			chunks = append(chunks, holdingsFilter{filter: cur.String(), ids: unique[first : first+curCount]})
+			first += curCount
 			cur.Reset()
 			curCount = 0
 		}

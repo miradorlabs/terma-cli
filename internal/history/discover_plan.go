@@ -67,7 +67,7 @@ type routePlanner struct {
 	cache            *scanCache
 }
 
-func (p *routePlanner) addBucketPlan(eid string, project routing.Project, key string, f agents.HistoryFile, companions []agents.HistoryFile, src agents.HistorySource, recs int, bytes int64) {
+func (p *routePlanner) addBucketPlan(eid string, project routing.Project, key string, f agents.HistoryFile, companions []agents.HistoryFile, src agents.HistorySource, recs int, bytes int64) *routeSessionPlan {
 	b := p.buckets[eid]
 	if b == nil {
 		b = &routeBucket{project: project, label: p.labelFor(project), sessions: map[string]*routeSessionPlan{}}
@@ -80,6 +80,7 @@ func (p *routePlanner) addBucketPlan(eid string, project routing.Project, key st
 	}
 	sp.records += recs
 	sp.estimatedBytes += bytes
+	return sp
 }
 
 func discoverAndPlan(
@@ -151,6 +152,7 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			continue
 		}
 		anyRouted := false
+		var unknownCwds map[string]bool
 		for _, rs := range segSums {
 			if !rs.ok {
 				p.noteUnrouted(f, key, rs)
@@ -161,14 +163,21 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 				continue
 			}
 			anyRouted = true
+			if rs.target.Location.Kind == routing.Unknown {
+				if unknownCwds == nil {
+					unknownCwds = make(map[string]bool)
+				}
+				unknownCwds[rs.target.Checkout.Cwd] = true
+			}
 			if !opts.DryRun {
-				p.addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
+				sp := p.addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
+				sp.unknownCwds = unknownCwds
 			}
 		}
 		if !opts.DryRun || !anyRouted {
 			continue
 		}
-		if err := p.measureDryRun(ctx, src, f, key, companions); err != nil {
+		if err := p.measureDryRun(ctx, src, f, key, companions, unknownCwds); err != nil {
 			return err
 		}
 	}
@@ -198,7 +207,7 @@ func (p *routePlanner) noteUnrouted(f agents.HistoryFile, key string, rs segSumm
 	hr.sessions[key] = true
 }
 
-func (p *routePlanner) measureDryRun(ctx context.Context, src agents.HistorySource, f agents.HistoryFile, key string, companions []agents.HistoryFile) error {
+func (p *routePlanner) measureDryRun(ctx context.Context, src agents.HistorySource, f agents.HistoryFile, key string, companions []agents.HistoryFile, unknownCwds map[string]bool) error {
 	sum := p.sum
 	if _, statSkip, serr := statSession(ctx, src, f, companions); serr != nil {
 		sum.Interrupted = true
@@ -207,7 +216,7 @@ func (p *routePlanner) measureDryRun(ctx context.Context, src agents.HistorySour
 		sum.addSkippedSession(statSkip, 1)
 		return nil
 	}
-	byRoute, merr := measureDryRunSession(ctx, p.opts, src, f, key, p.resolver, p.existingStates, p.resumableByRoute, p.userIDFor, sum)
+	byRoute, merr := measureDryRunSession(ctx, p.opts, src, f, key, p.resolver, unknownCwds, p.existingStates, p.resumableByRoute, p.userIDFor, sum)
 	if merr != nil {
 		if errors.Is(merr, context.Canceled) {
 			sum.Interrupted = true

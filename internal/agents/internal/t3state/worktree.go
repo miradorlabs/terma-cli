@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/sqliteread"
 )
@@ -28,8 +29,9 @@ type worktree struct {
 }
 
 type worktreeIndex struct {
-	sessions map[nativeSession]worktree
-	owners   map[string]string
+	sessions      map[nativeSession]worktree
+	owners        map[string]string
+	nativeRemotes map[string]bool
 }
 
 var worktreeCache = sqliteread.NewSnapshotCache[worktreeIndex](t3MaxCachedDBPaths)
@@ -41,16 +43,9 @@ func IsWorktreePath(cwd string) bool {
 }
 
 func WorktreeWorkspace(ctx context.Context, source, sessionID, cwd string, witnesses []WorktreeWitness) string {
-	var provider string
-	switch source {
-	case "claude":
-		provider = "claudeAgent"
-	case "opencode":
-		provider = "opencode"
-	default:
+	if source != "claude" && source != "opencode" {
 		return ""
 	}
-	path := DefaultDBPath()
 	parent := filepath.Dir(cwd)
 	if sessionID == "" || !IsWorktreePath(cwd) {
 		return ""
@@ -61,24 +56,8 @@ func WorktreeWorkspace(ctx context.Context, source, sessionID, cwd string, witne
 	if _, err := os.Lstat(cwd); !errors.Is(err, os.ErrNotExist) {
 		return ""
 	}
-	index, exists, err := worktreeCache.GetOrLoad(ctx, path, true, func(ctx context.Context) (worktreeIndex, error) {
-		var out worktreeIndex
-		err := sqliteread.ReadRetry(ctx, path, readRetries, readRetryBackoff, func(tx *sql.Tx) error {
-			var err error
-			out, err = readWorktrees(ctx, tx)
-			return err
-		})
-		if err != nil && ctx.Err() == nil && !errors.Is(err, sqliteread.ErrChanged) {
-			return worktreeIndex{}, nil
-		}
-		return out, err
-	})
-	if err != nil || !exists {
-		return ""
-	}
-	w := index.sessions[nativeSession{provider, sessionID}]
-	if w.path != cwd || w.project == "" || index.owners[cwd] != w.project ||
-		!filepath.IsAbs(w.root) || filepath.Base(w.root) != filepath.Base(parent) {
+	w, index, ok := worktreeBinding(ctx, source, sessionID, cwd)
+	if !ok || w.root == "" {
 		return ""
 	}
 	for _, obs := range witnesses {
@@ -91,6 +70,54 @@ func WorktreeWorkspace(ctx context.Context, source, sessionID, cwd string, witne
 		}
 	}
 	return ""
+}
+
+func CheckWorktreePath(ctx context.Context, source, sessionID, cwd string) (string, bool) {
+	path := DefaultDBPath()
+	if path == "" {
+		return "", false
+	}
+	dir := filepath.Join(filepath.Dir(filepath.Dir(path)), "worktrees")
+	rel, err := filepath.Rel(dir, cwd)
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", true
+	}
+	parts := strings.SplitN(rel, string(filepath.Separator), 3)
+	if len(parts) < 2 {
+		return "", false
+	}
+	root := filepath.Join(dir, parts[0], parts[1])
+	_, index, ok := worktreeBinding(ctx, source, sessionID, root)
+	return root, ok && index.nativeRemotes != nil && !index.nativeRemotes[root]
+}
+
+func worktreeBinding(ctx context.Context, source, sessionID, cwd string) (worktree, worktreeIndex, bool) {
+	path := DefaultDBPath()
+	index, exists, err := worktreeCache.GetOrLoad(ctx, path, true, func(ctx context.Context) (worktreeIndex, error) {
+		var out worktreeIndex
+		err := sqliteread.ReadRetry(ctx, path, readRetries, readRetryBackoff, func(tx *sql.Tx) error {
+			var err error
+			out, err = readWorktrees(ctx, tx)
+			return err
+		})
+		if err != nil && ctx.Err() == nil && !errors.Is(err, sqliteread.ErrChanged) {
+			return worktreeIndex{}, nil
+		}
+		return out, err
+	})
+	if err != nil || !exists || index.sessions == nil || sessionID == "" {
+		return worktree{}, worktreeIndex{}, false
+	}
+	if source == "claude" {
+		source = "claudeAgent"
+	}
+	w, bound := index.sessions[nativeSession{source, sessionID}]
+	owner, claimed := index.owners[cwd]
+	if !bound && !claimed {
+		return worktree{}, index, true
+	}
+	return w, index, w.path == cwd && w.project != "" && owner == w.project &&
+		filepath.IsAbs(w.root) && filepath.Base(w.root) == filepath.Base(filepath.Dir(cwd))
 }
 
 func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
@@ -111,7 +138,7 @@ func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 	if err != nil {
 		return worktreeIndex{}, err
 	}
-	index := worktreeIndex{sessions: make(map[nativeSession]worktree), owners: make(map[string]string)}
+	index := worktreeIndex{sessions: make(map[nativeSession]worktree), owners: make(map[string]string), nativeRemotes: make(map[string]bool)}
 	for n := 0; rows.Next(); n++ {
 		if n >= t3SnapshotMaxRows {
 			_ = rows.Close()
@@ -133,11 +160,45 @@ func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 		} else {
 			index.owners[w.path] = w.project
 		}
+		if provider.String == "codex" || provider.String == "grok" {
+			index.nativeRemotes[w.path] = true
+		}
 		key := nativeSession{provider.String, id.String}
 		if prev, known := index.sessions[key]; known && prev != w {
 			w = worktree{}
 		}
 		index.sessions[key] = w
 	}
-	return index, sqliteread.CloseRows(rows)
+	if err := sqliteread.CloseRows(rows); err != nil {
+		return worktreeIndex{}, err
+	}
+	if !includeDeletedNativePaths(ctx, tx, index.nativeRemotes) {
+		index.nativeRemotes = nil
+	}
+	return index, nil
+}
+
+func includeDeletedNativePaths(ctx context.Context, tx *sql.Tx, paths map[string]bool) bool {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT CASE WHEN length(CAST(t.payload_json AS BLOB)) <= ?1
+		            THEN json_extract(t.payload_json, '$.worktreePath') END,
+		       length(CAST(t.payload_json AS BLOB)) > ?1
+		FROM orchestration_v2_projection_threads t
+		JOIN orchestration_v2_projection_provider_threads pt ON pt.thread_id = t.thread_id
+		WHERE t.deleted_at IS NOT NULL AND pt.provider IN ('codex', 'grok')
+		LIMIT ?2
+	`, t3PayloadMaxBytes, t3SnapshotMaxRows+1)
+	if err != nil {
+		return false
+	}
+	for n := 0; rows.Next(); n++ {
+		var path sql.NullString
+		var oversized bool
+		if n >= t3SnapshotMaxRows || rows.Scan(&path, &oversized) != nil || oversized {
+			_ = rows.Close()
+			return false
+		}
+		paths[path.String] = true
+	}
+	return sqliteread.CloseRows(rows) == nil
 }

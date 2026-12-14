@@ -221,12 +221,20 @@ func TestClient_RetriesOnceAfterUnexpected401(t *testing.T) {
 
 	client := newTestClient(t, srv.URL, liveCredential(), "project-123")
 
+	checks := 0
+	ctx := WithBeforeDataAttempt(t.Context(), func(context.Context) error {
+		checks++
+		return nil
+	})
 	var out map[string]any
-	if err := client.Get(context.Background(), "/v1/identity", nil, &out); err != nil {
+	if err := client.Get(ctx, "/v1/identity", nil, &out); err != nil {
 		t.Fatalf("Get: %v", err)
 	}
 	if out["ok"] != true {
 		t.Errorf("expected the retried request to succeed, got %v", out)
+	}
+	if checks != 2 {
+		t.Errorf("data request guard ran %d times, want both attempts", checks)
 	}
 	if got := reads.Load(); got != 2 {
 		t.Errorf("reads = %d, want exactly 2 (one retry, not a loop)", got)

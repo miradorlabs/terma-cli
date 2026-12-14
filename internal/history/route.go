@@ -3,6 +3,7 @@ package history
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 type RouteTarget struct {
@@ -70,21 +72,84 @@ func (r *cwdResolver) admitPath(enrollment string) func(cwd, target string, isDi
 	}
 }
 
+func (r *cwdResolver) resolvePlanned(ctx context.Context, seg agents.HistorySegment, unknownCwds map[string]bool) (RouteTarget, bool) {
+	target, ok, _ := r.resolve(ctx, seg)
+	return target, ok && (target.Location.Kind != routing.Unknown || unknownCwds[seg.Cwd])
+}
+
 func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (RouteTarget, bool, string) {
 	target, ok, reason := r.resolveCached(ctx, seg)
-	if reason == SkipMissingCwd && seg.FallbackRepoURL == "" && !seg.UnverifiedRepo && !seg.ExpectedOutsideGit {
-		if origin := r.worktrees[seg.Cwd]; origin.verified(ctx, seg) {
+	if reason != SkipMissingCwd || seg.FallbackRepoURL != "" || seg.UnverifiedRepo || seg.RequiresCheckout || seg.ExpectedOutsideGit {
+		return target, ok, reason
+	}
+	if origin, known := r.worktrees[seg.Cwd]; known {
+		if origin.verified(ctx, seg) {
 			seg.FallbackRepoURL = origin.remote
 			return r.resolveUncached(ctx, seg)
 		}
+		return target, ok, reason
 	}
-	return target, ok, reason
+	if r.serverKey || !routing.ValidAccount(r.state.Account) || r.state.Account == sendas.NoPersonLane ||
+		!routing.UnknownToPersonal(r.state, r.now) || !missingUnclaimed(ctx, seg, r.worktrees) {
+		return target, ok, reason
+	}
+	return r.routeCheckout(routing.Location{Kind: routing.Unknown}, relay.CheckoutInfo{Cwd: seg.Cwd})
+}
+
+func (sp *routeSessionPlan) stillMissing(ctx context.Context, worktrees map[string]worktreeOrigin) bool {
+	for cwd := range sp.unknownCwds {
+		seg := agents.HistorySegment{SourceSystem: sp.file.SourceSystem, SessionID: sp.file.SessionID, Cwd: cwd}
+		if !missingUnclaimed(ctx, seg, worktrees) {
+			return false
+		}
+	}
+	return true
+}
+
+func missingUnclaimed(ctx context.Context, seg agents.HistorySegment, worktrees map[string]worktreeOrigin) bool {
+	cwd := seg.Cwd
+	if ctx.Err() != nil || !filepath.IsAbs(cwd) || filepath.Clean(cwd) != cwd || strings.TrimSpace(cwd) != cwd {
+		return false
+	}
+	if !missingDirectory(cwd) {
+		return false
+	}
+	root, unclaimed := seg.CheckWorktreePath(ctx)
+	if root == "" {
+		return unclaimed
+	}
+	if worktrees == nil {
+		return false
+	}
+	origin, known := worktrees[root]
+	if !known {
+		return unclaimed
+	}
+	seg.Cwd = root
+	return root != cwd && origin.verified(ctx, seg)
+}
+
+func missingDirectory(cwd string) bool {
+	for dir := cwd; ; dir = filepath.Dir(dir) {
+		fi, err := os.Lstat(dir)
+		if err == nil {
+			resolved, err := filepath.EvalSymlinks(dir)
+			return dir != cwd && fi.IsDir() && err == nil && resolved == dir
+		}
+		if !errors.Is(err, os.ErrNotExist) || filepath.Dir(dir) == dir {
+			return false
+		}
+	}
 }
 
 func (r *cwdResolver) resolveCached(ctx context.Context, seg agents.HistorySegment) (RouteTarget, bool, string) {
 	cwd := strings.TrimSpace(seg.Cwd)
 	if cwd == "" {
 		return RouteTarget{}, false, SkipNoCwd
+	}
+	if seg.RequiresCheckout {
+		seg.Cwd = cwd
+		return r.resolveUncached(ctx, seg)
 	}
 	cacheKey := strings.Join([]string{cwd, seg.FallbackRepoURL, seg.FallbackBranch, strconv.FormatBool(seg.UnverifiedRepo), strconv.FormatBool(seg.ExpectedOutsideGit)}, "\x00")
 	r.mu.Lock()
@@ -106,8 +171,15 @@ func (r *cwdResolver) resolveUncached(ctx context.Context, seg agents.HistorySeg
 	if skipReason != "" {
 		return RouteTarget{}, false, skipReason
 	}
+	return r.routeCheckout(loc, checkout)
+}
+
+func (r *cwdResolver) routeCheckout(loc routing.Location, checkout relay.CheckoutInfo) (RouteTarget, bool, string) {
 	baseTarget := RouteTarget{Location: loc, Checkout: checkout}
 	d := r.router.Route(loc, r.now)
+	if loc.Kind == routing.Unknown && (d.Outcome != routing.Send || d.Reason != routing.ReasonUnknownToPersonal) {
+		return RouteTarget{}, false, SkipMissingCwd
+	}
 	switch d.Outcome {
 	case routing.Send:
 		project, ok := r.state.Project(d.EnrollmentID)
@@ -159,6 +231,9 @@ func locateSegmentCheckout(ctx context.Context, seg agents.HistorySegment) (rout
 	}
 	info, statErr := os.Stat(abs)
 	if statErr != nil || !info.IsDir() {
+		if seg.RequiresCheckout {
+			return routing.Location{}, relay.CheckoutInfo{}, SkipOriginMismatch
+		}
 		if recordedOrigin != "" {
 			return routing.Location{Kind: routing.Repository, Repository: recordedOrigin}, relay.CheckoutInfo{
 				Remote: gitx.NormalizeRemote(fallbackRepoURL),

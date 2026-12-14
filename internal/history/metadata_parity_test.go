@@ -17,6 +17,7 @@ type metaView struct {
 	FallbackRepoURL    string
 	FallbackBranch     string
 	UnverifiedRepo     bool
+	RequiresCheckout   bool
 	ExpectedOutsideGit bool
 	RecordCount        int
 	StreamOffsets      string
@@ -26,7 +27,7 @@ func metaViewOf(s agents.HistorySegment) metaView {
 	return metaView{
 		SourceSystem: s.SourceSystem, SessionID: s.SessionID, Cwd: s.Cwd,
 		FallbackRepoURL: s.FallbackRepoURL, FallbackBranch: s.FallbackBranch,
-		UnverifiedRepo: s.UnverifiedRepo, ExpectedOutsideGit: s.ExpectedOutsideGit,
+		UnverifiedRepo: s.UnverifiedRepo, RequiresCheckout: s.RequiresCheckout, ExpectedOutsideGit: s.ExpectedOutsideGit,
 		RecordCount: s.RecordCount, StreamOffsets: fmt.Sprint(maps.Collect(maps.All(s.StreamOffsets))),
 	}
 }

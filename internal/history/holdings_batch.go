@@ -136,6 +136,7 @@ func (c *APIHoldingsChecker) checkBatched(ctx context.Context, client *api.Clien
 
 func (c *APIHoldingsChecker) postBatch(ctx context.Context, client *api.Client, project routing.Project, batch []string, gate *pauseGate, add func(sourceSystem, sessionID string)) error {
 	var resp holdingsBatchResponse
+	ctx = guardHoldingsBatch(ctx, batch)
 	req := holdingsBatchRequest{SessionIDs: batch}
 	if err := c.doHoldingsCall(ctx, client, gate, func(ctx context.Context) error {
 		resp = holdingsBatchResponse{}
@@ -156,12 +157,13 @@ func (c *APIHoldingsChecker) postBatch(ctx context.Context, client *api.Client, 
 }
 
 func (c *APIHoldingsChecker) checkLegacyIDs(ctx context.Context, client *api.Client, project routing.Project, ids []string, gate *pauseGate, slots holdingsSlots, add func(sourceSystem, sessionID string)) error {
-	filters, err := BuildSessionIDFilterChunks(ids, c.ChunkSize, c.MaxFilterBytes)
+	filters, err := holdingsFilters(ids, c.ChunkSize, c.MaxFilterBytes)
 	if err != nil {
 		return err
 	}
-	return forEachJob(ctx, filters, func(ctx context.Context, filter string) error {
-		return slots.run(ctx, func() error { return c.checkFilter(ctx, client, project, filter, gate, add) })
+	return forEachJob(ctx, filters, func(ctx context.Context, f holdingsFilter) error {
+		ctx = guardHoldingsBatch(ctx, f.ids)
+		return slots.run(ctx, func() error { return c.checkFilter(ctx, client, project, f.filter, gate, add) })
 	})
 }
 

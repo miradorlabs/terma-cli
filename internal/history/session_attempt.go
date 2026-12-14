@@ -110,7 +110,7 @@ func (e *attemptEnv) run(ctx context.Context, cp checkpointState) sessionAttempt
 		if seg.RecordCount == 0 {
 			return nil
 		}
-		target, ok, _ := e.resolver.resolve(ctx, seg)
+		target, ok := e.resolver.resolvePlanned(ctx, seg, e.sp.unknownCwds)
 		if e.opts.PlanFirst {
 			if err := ctx.Err(); err != nil {
 				return err

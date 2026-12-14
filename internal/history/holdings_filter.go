@@ -56,7 +56,7 @@ func filterHeldCandidates(
 		return nil, 0, HeldSet{}, false, true, nil
 	}
 	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
-	heldSet, err = opts.Holdings.Check(withHoldingsRecheck(ctx, holdingsRouteRecheck(opts, freshState, b.project.EnrollmentID, nowFn)), b.project, ids)
+	heldSet, err = checkCandidateHoldings(ctx, opts, freshState, b, ids, nowFn)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
@@ -118,4 +118,70 @@ func filterHeldCandidates(
 		upload = append(upload, sp)
 	}
 	return upload, held, heldSet, false, false, nil
+}
+
+type holdingsGuardKey struct{}
+
+type holdingsGuard struct {
+	byID    map[string][]*routeSessionPlan
+	opts    Options
+	recheck func(context.Context) error
+}
+
+func checkCandidateHoldings(ctx context.Context, opts Options, fresh routing.State, b *routeBucket, ids []string, now func() time.Time) (HeldSet, error) {
+	ctx = withHoldingsRecheck(ctx, holdingsRouteRecheck(opts, fresh, b.project.EnrollmentID, now))
+	var byID map[string][]*routeSessionPlan
+	for _, sp := range b.sessions {
+		if len(sp.unknownCwds) == 0 {
+			continue
+		}
+		if byID == nil {
+			byID = make(map[string][]*routeSessionPlan)
+		}
+		byID[sp.file.SessionID] = append(byID[sp.file.SessionID], sp)
+		for _, id := range ancestorIDs(sp) {
+			byID[id] = append(byID[id], sp)
+		}
+	}
+	if len(byID) != 0 {
+		guard := &holdingsGuard{byID, opts, holdingsRouteRecheck(opts, opts.State, b.project.EnrollmentID, now)}
+		if err := guard.check(ctx, ids); err != nil {
+			return HeldSet{}, err
+		}
+		ctx = context.WithValue(ctx, holdingsGuardKey{}, guard)
+	}
+	return opts.Holdings.Check(ctx, b.project, ids)
+}
+
+func guardHoldingsBatch(ctx context.Context, ids []string) context.Context {
+	guard, ok := ctx.Value(holdingsGuardKey{}).(*holdingsGuard)
+	if !ok {
+		return ctx
+	}
+	return api.WithBeforeDataAttempt(ctx, func(ctx context.Context) error { return guard.check(ctx, ids) })
+}
+
+func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
+	consented := make(map[string]bool)
+	seen := make(map[*routeSessionPlan]bool)
+	for _, id := range ids {
+		for _, sp := range g.byID[id] {
+			if seen[sp] {
+				continue
+			}
+			seen[sp] = true
+			source := sp.file.SourceSystem
+			if !sp.stillMissing(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, true) {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				return &holdingsRecheckStop{skipReason: SkipPolicyChanged, reason: "working directory or agent selection changed before checking history"}
+			}
+			consented[source] = true
+		}
+	}
+	if len(consented) != 0 {
+		return g.recheck(ctx)
+	}
+	return nil
 }

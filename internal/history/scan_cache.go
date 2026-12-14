@@ -202,7 +202,7 @@ func cachedSegmentOf(seg agents.HistorySegment) cachedSegment {
 		Cwd:                seg.Cwd,
 		FallbackRepoURL:    sanitizeCachedRemote(seg.FallbackRepoURL),
 		FallbackBranch:     seg.FallbackBranch,
-		UnverifiedRepo:     seg.UnverifiedRepo,
+		UnverifiedRepo:     seg.UnverifiedRepo || seg.RequiresCheckout,
 		ExpectedOutsideGit: seg.ExpectedOutsideGit,
 		RecordCount:        seg.RecordCount,
 	}

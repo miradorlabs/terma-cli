@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 type segSummary struct {
@@ -138,7 +139,7 @@ func scanHistoryFile(
 	var priorOrigins map[string]string
 	if cacheable {
 		segs, hit := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp)
-		if hit {
+		if hit && !f.RequiresCheckout {
 			for i, cs := range segs {
 				if err := ctx.Err(); err != nil {
 					res.err = err
@@ -149,8 +150,11 @@ func scanHistoryFile(
 					segs[i].WorktreeRemote = remote
 				}
 			}
-			cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: segs})
-			return res
+			if !slices.ContainsFunc(res.segs, func(s segSummary) bool { return s.ok && s.target.Location.Kind == routing.Unknown }) {
+				cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: segs})
+				return res
+			}
+			res.segs = nil
 		}
 		for _, cs := range segs {
 			if cs.WorktreeRemote != "" {

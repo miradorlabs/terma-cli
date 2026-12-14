@@ -21,7 +21,13 @@ type worktreeOrigin struct {
 
 func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigin {
 	path, err := DBPath(opts.StateDir, opts.Account, opts.Profile)
-	if err != nil || !dbExists(path) {
+	if err != nil {
+		return nil
+	}
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return map[string]worktreeOrigin{}
+	}
+	if !dbExists(path) {
 		return nil
 	}
 	var out map[string]worktreeOrigin

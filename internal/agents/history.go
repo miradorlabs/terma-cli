@@ -27,6 +27,7 @@ type HistoryFile struct {
 	OutsideSince       bool
 	CompanionReadError string
 	CacheToken         string
+	RequiresCheckout   bool
 }
 
 type HistoryDiscoverOptions struct {
@@ -50,6 +51,7 @@ type HistorySegment struct {
 	FallbackRepoURL    string
 	FallbackBranch     string
 	UnverifiedRepo     bool
+	RequiresCheckout   bool
 	ExpectedOutsideGit bool
 	NativeLogs         *logspb.LogsData
 	NativeTraces       *tracepb.TracesData
@@ -62,6 +64,10 @@ type WorktreeWitness = t3state.WorktreeWitness
 
 func (seg HistorySegment) IsWorktreePath() bool {
 	return t3state.IsWorktreePath(seg.Cwd)
+}
+
+func (seg HistorySegment) CheckWorktreePath(ctx context.Context) (string, bool) {
+	return t3state.CheckWorktreePath(ctx, seg.SourceSystem, seg.SessionID, seg.Cwd)
 }
 
 func (seg HistorySegment) WorktreeWorkspace(ctx context.Context, witnesses []WorktreeWitness) string {

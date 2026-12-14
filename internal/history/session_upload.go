@@ -58,6 +58,9 @@ func uploadOneSession(
 	if !ok {
 		return &routeStop{skipReason: skipReason, reason: reasonDetail}, nil
 	}
+	if len(sp.unknownCwds) != 0 && !routingPoliciesMatch(opts.State, freshState, now) {
+		return &routeStop{skipReason: SkipPolicyChanged, reason: "routing or content policy changed after discovery; re-run to apply updated policy"}, nil
+	}
 	sessionResolver := newCwdResolver(freshState, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
 	sessionResolver.worktrees = opts.worktrees
 	preparedPolicy := freshProject.Policy
@@ -98,6 +101,12 @@ func uploadOneSession(
 		}
 		if !sourceConsented(sp.source, opts, checkProject.Policy.Global()) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "the agent was deselected at setup during upload; re-run to apply"}
+		}
+		if !sp.stillMissing(attemptCtx, opts.worktrees) {
+			if err := attemptCtx.Err(); err != nil {
+				return err
+			}
+			return &preAttemptStopError{skipReason: SkipActive, reason: "working directory changed during upload", active: true}
 		}
 		lastCheckProject = checkProject
 		lastOrgEpochs = orgEpochSnapshot(checkState.Projects, checkProject.OrganizationID, checkProject.AuthURL)

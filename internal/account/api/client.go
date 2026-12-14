@@ -305,10 +305,21 @@ func (c *Client) retireHeld() *auth.Credential {
 	return cred
 }
 
+type dataAttemptKey struct{}
+
+func WithBeforeDataAttempt(ctx context.Context, check func(context.Context) error) context.Context {
+	return context.WithValue(ctx, dataAttemptKey{}, check)
+}
+
 func (c *Client) attempt(ctx context.Context, h host, method, path string, query url.Values, headers http.Header, body any) (*http.Response, error) {
 	req, err := c.newRequest(ctx, h, method, path, query, headers, body)
 	if err != nil {
 		return nil, err
+	}
+	if check, ok := ctx.Value(dataAttemptKey{}).(func(context.Context) error); h == dataHost && ok {
+		if err := check(ctx); err != nil {
+			return nil, err
+		}
 	}
 	return c.send(req, method, path)
 }

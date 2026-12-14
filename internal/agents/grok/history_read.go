@@ -41,7 +41,9 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 	}
 	defer func() { _ = f.Close() }()
 	s := loc.summary
-	seg := agents.HistorySegment{SourceSystem: name, SessionID: file.SessionID, Cwd: s.Info.Cwd, FallbackRepoURL: grokRepoURL(s.GitRemotes)}
+	remote, verified := grokRepoURL(s.GitRemotes)
+	seg := agents.HistorySegment{SourceSystem: name, SessionID: file.SessionID, Cwd: s.Info.Cwd, FallbackRepoURL: remote}
+	seg.RequiresCheckout = !verified
 	if s.HeadBranch != "HEAD" {
 		seg.FallbackBranch = s.HeadBranch
 	}

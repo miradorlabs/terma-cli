@@ -263,6 +263,8 @@ func (s *grokDiscovery) files(opts agents.HistoryDiscoverOptions) []agents.Histo
 		if hf.ExtraPaths == nil {
 			hf.ExtraPaths = slices.Clone(f.extra)
 		}
+		_, verified := grokRepoURL(f.summary.GitRemotes)
+		hf.RequiresCheckout = !verified
 		hf.ModTime = f.modTime
 		for _, p := range hf.ExtraPaths {
 			if info, err := os.Lstat(p); err == nil {

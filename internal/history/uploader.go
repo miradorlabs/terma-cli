@@ -42,6 +42,7 @@ type routeSessionPlan struct {
 	file           agents.HistoryFile
 	companions     []agents.HistoryFile
 	source         agents.HistorySource
+	unknownCwds    map[string]bool
 	records        int
 	estimatedBytes int64
 	sourceBytes    int64

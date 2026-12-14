@@ -144,7 +144,7 @@ func policyContentMatches(a, b config.Policy) bool {
 }
 
 func routingPoliciesMatch(a, b routing.State, now time.Time) bool {
-	if a.StateID != b.StateID || a.Account != b.Account || a.ConsentGeneration != b.ConsentGeneration {
+	if a.StateID != b.StateID || a.Account != b.Account || a.Profile != b.Profile || a.ConsentGeneration != b.ConsentGeneration {
 		return false
 	}
 	if len(a.Projects) != len(b.Projects) {
@@ -288,6 +288,7 @@ func measureDryRunSession(
 	f agents.HistoryFile,
 	key string,
 	resolver *cwdResolver,
+	unknownCwds map[string]bool,
 	existingStates map[string]RouteState,
 	resumableByRoute map[string]map[string]bool,
 	userIDFor func(routing.Project, string) string,
@@ -328,7 +329,7 @@ func measureDryRunSession(
 		if seg.RecordCount == 0 {
 			return nil
 		}
-		target, ok, _ := resolver.resolve(ctx, seg)
+		target, ok := resolver.resolvePlanned(ctx, seg, unknownCwds)
 		if !ok || !consented(target.Project.Policy.Global()) {
 			return nil
 		}
