@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T16:25:05.480875823Z",
+  "generated_at": "2026-12-14T17:02:17.938896913Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1212.21740",
+      "released_at": "2026-12-14T16:45:38Z",
+      "captured_at": "2026-12-14T17:02:17.938896913Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1209.41427",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-14T17:02:17.938896913Z",
+      "attempts": 1
+    },
     {
       "harness": "dsh",
       "name": "DeepSeek Harness",
@@ -6246,40 +6272,6 @@
         "Interactive session's injected context changed (+476 −0 chars)",
         "New setting: deniedModels",
         "New flag `claude --client-data-url`"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.157.0",
-      "released_at": "2026-09-25T02:35:19.752Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.156.1",
-      "changes": 25,
-      "categories": {
-        "behavior": 2,
-        "config": 12,
-        "filesystem": 8,
-        "prompt": 2,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 17,
-        "notable": 8
-      },
-      "undocumented": 19,
-      "highlights": [
-        "System prompt changed (+283 −124 chars)",
-        "System prompt changed (+21 −426 chars)",
-        "collaboration/spawn_agent tool description changed (+145 −156 chars)"
       ],
       "signing": "valid"
     }
