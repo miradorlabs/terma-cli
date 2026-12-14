@@ -135,3 +135,17 @@ func TestPostUpdateRefreshesTheAgentsAndLeavesTheFullRefreshToItsRelease(t *test
 	}
 	requireStale(t, statusLine)
 }
+
+func TestTeardownGoesOnWhenTheRefreshLockCannotBeMade(t *testing.T) {
+	gitRepo(t)
+	sandboxMachine(t)
+	if err := os.MkdirAll(testApp.stateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(testApp.stateDir, selfupdate.Dir), []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := testApp.undoSetup(t.Context(), io.Discard, true); err != nil {
+		t.Fatalf("teardown with a malformed update state = %v", err)
+	}
+}
