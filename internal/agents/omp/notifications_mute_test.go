@@ -53,6 +53,9 @@ func TestExtensionHandlesTheMutePhraseWithoutATurn(t *testing.T) {
 	drive := `const mod = await import(process.argv[1]); const h = {}; await mod.default({ on: (n, fn) => { h[n] = fn } })
 const notes = []
 const ctx = { cwd: "/work", sessionManager: { getSessionId: () => "s1" }, ui: { notify: (m, l) => notes.push(l + ":" + m) } }
+for (const source of ["extension", "rpc", undefined]) {
+  if (await h.input({ text: "terma on", source }, ctx)) throw Error("handled non-interactive input")
+}
 const a = await h.input({ text: " terma off ", source: "interactive" }, ctx)
 const b = await h.input({ text: "hello", source: "interactive" }, ctx)
 const c = await h.input({ text: "\"Terma off.\"", source: "interactive" }, ctx)

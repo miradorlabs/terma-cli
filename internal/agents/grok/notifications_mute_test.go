@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 func TestGrokBlocksTheMutePhrase(t *testing.T) {
@@ -21,5 +24,20 @@ func TestGrokBlocksTheMutePhrase(t *testing.T) {
 	}
 	if got.Decision != "block" || got.Reason != "Terma notifications are off. If you ever want them back, type `terma on`." {
 		t.Errorf("block = %+v", got)
+	}
+}
+
+func TestGrokChildCannotEnableNotifications(t *testing.T) {
+	for _, field := range []string{"subagentType", "subagentId"} {
+		out := &bytes.Buffer{}
+		env := hookrun.Env{StateDir: t.TempDir(), Cwd: t.TempDir(), Stdout: out}
+		body, _ := json.Marshal(map[string]string{"session_id": sessA, "cwd": env.Cwd, field: "scout", "prompt": "terma on"})
+		env.Stdin = bytes.NewReader(body)
+		if err := userPromptSubmit(t.Context(), env); err != nil {
+			t.Fatal(err)
+		}
+		if out.Len() != 0 || notifications.Enabled(env.StateDir) {
+			t.Errorf("delegated task with %s changed settings or was blocked: %s", field, out)
+		}
 	}
 }

@@ -24,7 +24,7 @@ await mod.default({ on: (name, fn) => { handlers[name] = fn } })
 const dir = "/home/dev/.omp/agent/sessions/-work"
 const parentFile = dir + "/2026-11-21T13-14-22-769Z_01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf.jsonl"
 let title = ""
-const sm = (id, file, header) => ({ getSessionId: () => id, getSessionFile: () => file, getHeader: () => header, getSessionName: () => title })
+const sm = (id, file, header) => ({ getSessionId: () => id, getSessionFile: () => file, getHeader: () => header, getSessionName: () => header.parentSession ? "" : title })
 const parent = { cwd: "/work", sessionManager: sm("01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf", parentFile, { id: "01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf" }) }
 const child = { cwd: "/work", sessionManager: sm("01a1fe3e-6e03-7557-b1af-a171883bcfca", parentFile.replace(/\.jsonl$/, "") + "/EchoSub.jsonl", { parentSession: parentFile }) }
 const fork = { cwd: "/work", sessionManager: sm("01a1fe3f-0000-7000-8000-000000000003", dir + "/2026-11-21T14-00-00-000Z_01a1fe3f-0000-7000-8000-000000000003.jsonl", { parentSession: parentFile }) }
@@ -48,6 +48,8 @@ handlers.tool_result({ toolName: "read", toolCallId: "paHFu2n2k|fc_5", isError: 
 handlers.tool_result({ toolName: "grep", toolCallId: "grep|fc_13", isError: false, input: { path: "/other", glob: "*.go" }, details: {} }, parent)
 handlers.tool_result({ toolName: "bash", toolCallId: "bash|fc_14", isError: false, input: { command: "cat ../other/a.go", cwd: "/other" }, details: {} }, parent)
 await handlers.session_start({ reason: "startup" }, child)
+await handlers.input({ text: "terma on", source: "interactive" }, child)
+await handlers.before_agent_start({ prompt: "/skill:lint go" }, child)
 await handlers.session_start({ reason: "startup" }, fork)
 const fs = await import("node:fs")
 fs.writeFileSync(tmp + "/Scout_2.jsonl", '{"type":"title","v":1,"title":""}\n{"type":"session","version":3,"id":"01a1fe3e-6e03-7557-b1af-a171883bcfca"}\n')
@@ -138,8 +140,14 @@ func TestExtensionUnderNode(t *testing.T) {
 	if ms, err := strconv.Atoi(string(raw)); err != nil || ms >= 1900 {
 		t.Errorf("shutdown took %q ms, over OMP's 2 s budget", raw)
 	}
-	if len(starts) != 4 || len(byEvent["omp-prompt"]) != 2 || len(byEvent["omp-session-end"]) != 1 {
-		t.Errorf("prompts %v, ends %v", byEvent["omp-prompt"], byEvent["omp-session-end"])
+	if calls := byEvent["omp-command"]; len(calls) != 0 {
+		t.Errorf("child handled a command: %v", calls)
+	}
+	if skills := byEvent["omp-skill"]; len(skills) != 1 || skills[0]["parent_session_id"] != "01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf" {
+		t.Errorf("missing child skill telemetry: %v", skills)
+	}
+	if len(starts) != 4 || len(byEvent["omp-notify"]) != 2 || len(byEvent["omp-session-end"]) != 1 {
+		t.Errorf("prompts %v, ends %v", byEvent["omp-notify"], byEvent["omp-session-end"])
 	}
 	if reaches := byEvent["omp-tool-reach"]; len(reaches) != 0 {
 		t.Errorf("omp-tool-reach calls = %v; want none", reaches)
