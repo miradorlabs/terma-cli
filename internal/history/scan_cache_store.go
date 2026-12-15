@@ -5,7 +5,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
 const scanCacheCols = `source_system, session_id, file_path, mod_time_ns, size_bytes, file_count, extra_digest, token_hash, parser_version, segments_json`
@@ -37,6 +41,39 @@ func loadScanCacheRow(ctx context.Context, q queryer, sourceSystem, sessionID st
 	return row, ok, err
 }
 
+func loadScanCacheBatch(ctx context.Context, q queryer, files []agents.HistoryFile, resumable map[string]bool, out map[string]scanCacheRow) error {
+	if len(files) == 0 {
+		return nil
+	}
+	args := make([]any, 1, len(files)+1)
+	args[0] = files[0].SourceSystem
+	for _, f := range files {
+		if f.SourceSystem != files[0].SourceSystem || f.Active || f.CompanionReadError != "" || f.OutsideSince && !resumable[SessionKey(f.SourceSystem, f.SessionID)] {
+			continue
+		}
+		args = append(args, f.SessionID)
+	}
+	if len(args) == 1 {
+		return nil
+	}
+	query := `SELECT ` + scanCacheCols + `, seen_at_ns FROM scan_cache WHERE source_system = ? AND session_id IN (?` + strings.Repeat(",?", len(args)-2) + ")"
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		row, ok, err := scanCacheRowFrom(rows.Scan)
+		if err != nil {
+			return err
+		}
+		if ok {
+			out[scanCacheKey(row.sourceSystem, row.sessionID)] = row
+		}
+	}
+	return rows.Err()
+}
+
 func loadScanCacheSnapshot(ctx context.Context, path, account, profile string, sources []discoveredSource, resumable map[string]bool) (map[string]scanCacheRow, error) {
 	out := map[string]scanCacheRow{}
 	err := readLedger(ctx, path, func(tx *sql.Tx) error {
@@ -45,16 +82,9 @@ func loadScanCacheSnapshot(ctx context.Context, path, account, profile string, s
 		}
 		clear(out)
 		for _, ds := range sources {
-			for _, f := range ds.files {
-				if f.Active || f.CompanionReadError != "" || f.RequiresCheckout || f.OutsideSince && !resumable[SessionKey(f.SourceSystem, f.SessionID)] {
-					continue
-				}
-				row, ok, err := loadScanCacheRow(ctx, tx, f.SourceSystem, f.SessionID)
-				if err != nil {
+			for batch := range slices.Chunk(ds.files, defaultWaveFamilies) {
+				if err := loadScanCacheBatch(ctx, tx, batch, resumable, out); err != nil {
 					return err
-				}
-				if ok {
-					out[scanCacheKey(row.sourceSystem, row.sessionID)] = row
 				}
 			}
 		}

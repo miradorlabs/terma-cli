@@ -197,6 +197,7 @@ func runWaves(
 		}
 		for _, ds := range waveSources(wave) {
 			listed -= len(ds.files)
+			cache.loadWave(ctx, ds.files, resumableKeys)
 			if err := p.planFiles(ctx, ds.src, ds.files); err != nil {
 				return err
 			}

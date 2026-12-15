@@ -185,6 +185,37 @@ func TestScanCacheValidatesStatterSessionsByTokenOnly(t *testing.T) {
 	}
 }
 
+func TestWaveCachePrefetchHonorsVersionWindowAndSource(t *testing.T) {
+	t.Parallel()
+	r := newCacheRig(t)
+	files := r.src.files
+	r.scan(r.src, r.resolver, files)
+	s := openTestStore(t, r.stateDir)
+	if _, err := s.db.Exec("UPDATE scan_cache SET parser_version = ? WHERE session_id = ?", scanCacheParserVersion-1, files[1].SessionID); err != nil {
+		t.Fatal(err)
+	}
+	cache := newScanCache(Options{store: s}, poisonNow)
+	files[2].OutsideSince = true
+	cache.loadWave(t.Context(), files, nil)
+	if _, ok := cache.snapshot[scanCacheKey("claude", files[0].SessionID)]; !ok || len(cache.snapshot) != 1 {
+		t.Fatalf("expected only the current, eligible row, got %v", cache.snapshot)
+	}
+	cache.loadWave(t.Context(), files, map[string]bool{SessionKey("claude", files[2].SessionID): true})
+	if _, ok := cache.snapshot[scanCacheKey("claude", files[2].SessionID)]; !ok || len(cache.snapshot) != 2 {
+		t.Fatalf("missing resumable row: %v", cache.snapshot)
+	}
+	other := files[0]
+	other.SourceSystem = "codex"
+	cache.loadWave(t.Context(), []agents.HistoryFile{other}, nil)
+	if cache.snapshot == nil || len(cache.snapshot) != 0 {
+		t.Fatalf("wave inherited another source's metadata: %v", cache.snapshot)
+	}
+	cache.loadWave(t.Context(), make([]agents.HistoryFile, defaultWaveFamilies+1), nil)
+	if cache.snapshot != nil {
+		t.Fatal("large families must load individual rows")
+	}
+}
+
 func TestScanCacheStoresNoCredentials(t *testing.T) {
 	t.Parallel()
 	for raw, want := range map[string]string{

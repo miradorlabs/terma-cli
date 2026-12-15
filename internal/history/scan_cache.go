@@ -86,6 +86,19 @@ func (c *scanCache) loadPreview(ctx context.Context, opts Options, sources []dis
 	}
 }
 
+func (c *scanCache) loadWave(ctx context.Context, files []agents.HistoryFile, resumable map[string]bool) {
+	c.snapshot = nil
+	if c.store == nil || len(files) > defaultWaveFamilies {
+		return
+	}
+	snap := make(map[string]scanCacheRow, len(files))
+	if err := c.store.read(func(_ context.Context, q queryer) error {
+		return loadScanCacheBatch(ctx, q, files, resumable, snap)
+	}); err == nil {
+		c.snapshot = snap
+	}
+}
+
 func (c *scanCache) workerCount() int {
 	if c == nil || c.workers <= 0 {
 		return min(4, max(2, runtime.NumCPU()/2))

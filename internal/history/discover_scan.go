@@ -140,6 +140,7 @@ func scanHistoryFile(
 	if cacheable {
 		segs, hit, refresh := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp)
 		if hit && !f.RequiresCheckout {
+			copied := false
 			for i, cs := range segs {
 				if err := ctx.Err(); err != nil {
 					res.err = err
@@ -147,6 +148,10 @@ func scanHistoryFile(
 				}
 				remote := res.addSegment(ctx, cs.segment(f.SourceSystem, f.SessionID), resolver, consented)
 				if cache.store != nil && cs.WorktreeRemote == "" && remote != "" {
+					if !copied {
+						segs = slices.Clone(segs)
+						copied = true
+					}
 					refresh = true
 					segs[i].WorktreeRemote = remote
 				}
