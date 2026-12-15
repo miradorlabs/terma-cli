@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T07:01:02.327913716Z",
+  "generated_at": "2026-12-15T08:51:55.796001528Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1212.32238",
+      "released_at": "2026-12-15T08:30:00Z",
+      "captured_at": "2026-12-15T08:51:55.796001528Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1212.21740",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-15T08:51:55.796001528Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -6250,38 +6276,6 @@
         "Model alias \"opusplan\": claude-sonnet-5 → claude-sonnet-5-5",
         "Model alias \"sonnet\": claude-sonnet-5 → claude-sonnet-5-5",
         "Model alias \"sonnet[1m]\": claude-sonnet-5 → claude-sonnet-5-5"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.158.0",
-      "released_at": "2026-09-28T05:12:20.266Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.157.1",
-      "changes": 32,
-      "categories": {
-        "cli": 13,
-        "config": 14,
-        "filesystem": 5
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 29,
-        "notable": 3
-      },
-      "undocumented": 13,
-      "highlights": [
-        "Setting features.guardianv2.thread_context deprecated",
-        "New setting: mcp_servers.<name>.oauth.client_secret",
-        "New command at turn: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (linux/amd64)"
       ],
       "signing": "valid"
     }
