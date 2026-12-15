@@ -14,10 +14,11 @@ type Stats struct {
 	counters map[string]int
 	blocked  map[string]int
 	beat     map[string]int
+	backfill func() *HistoryBackfillStats
 }
 
-func newStats() *Stats {
-	return &Stats{started: time.Now(), counters: map[string]int{}, blocked: map[string]int{}}
+func newStats(backfill func() *HistoryBackfillStats) *Stats {
+	return &Stats{started: time.Now(), counters: map[string]int{}, blocked: map[string]int{}, backfill: backfill}
 }
 
 func (s *Stats) block(blocker string, n int) {
@@ -86,18 +87,25 @@ type Snapshot struct {
 	Since    time.Time      `json:"since"`
 	Counters map[string]int `json:"counters"`
 	Blocked  map[string]int `json:"blocked,omitempty"`
+
+	HistoryBackfill *HistoryBackfillStats `json:"history_backfill,omitempty"`
 }
 
 func (s *Stats) Snapshot() Snapshot {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	c := make(map[string]int, len(s.counters))
 	maps.Copy(c, s.counters)
 	var blocked map[string]int
 	if len(s.blocked) > 0 {
 		blocked = maps.Clone(s.blocked)
 	}
-	return Snapshot{Since: s.started, Counters: c, Blocked: blocked}
+	snap := Snapshot{Since: s.started, Counters: c, Blocked: blocked}
+	backfill := s.backfill
+	s.mu.Unlock()
+	if backfill != nil {
+		snap.HistoryBackfill = backfill()
+	}
+	return snap
 }
 
 func (s Snapshot) Keys() []string {

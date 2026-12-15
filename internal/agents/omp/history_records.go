@@ -346,6 +346,9 @@ func (p *ompHistoryParser) flushSegment() error {
 		Cwd:          p.cwd,
 		RecordCount:  len(spans) + len(supp),
 	}
+	if p.metaOnly {
+		return p.emit(seg)
+	}
 	if len(spans) > 0 {
 		resAttrs := []*commonpb.KeyValue{
 			oStrKV(semconv.ServiceNameKey, ompServiceName),

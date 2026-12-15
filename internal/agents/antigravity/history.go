@@ -97,6 +97,8 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 	return out, nil
 }
 
+func (Agent) ScanUncacheable() bool { return true }
+
 func discoverAntigravityAppData(ctx context.Context, appData string, opts agents.HistoryDiscoverOptions, now time.Time) ([]agents.HistoryFile, error) {
 	brain := filepath.Join(appData, "brain")
 	info, err := os.Lstat(brain)

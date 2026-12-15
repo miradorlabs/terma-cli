@@ -280,7 +280,7 @@ func TestHeartbeatSendsUnclassifiedNamesOnlyAsATotal(t *testing.T) {
 
 func TestAFailedBeatHandsBackOnlyItsOwnCounters(t *testing.T) {
 	t.Parallel()
-	s := newStats()
+	s := newStats(nil)
 	s.add("forwarded", 3)
 	a := s.takeSinceBeat()
 	s.add("forwarded", 5)

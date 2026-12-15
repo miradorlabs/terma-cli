@@ -1,7 +1,6 @@
 package history
 
 import (
-	"errors"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -275,7 +274,7 @@ func TestChunkWriterConservationByteCapAndHistoricalProperty(t *testing.T) {
 	}
 }
 
-func TestChunkWriterRejectsOversizedSingleRecordOrSpanProperty(t *testing.T) {
+func TestChunkWriterFitsOversizedSingleRecordOrSpanProperty(t *testing.T) {
 	t.Parallel()
 	rng := rand.New(rand.NewPCG(0x4f564552, 0x9999888877776666))
 	for iter := range 40 {
@@ -286,10 +285,16 @@ func TestChunkWriterRejectsOversizedSingleRecordOrSpanProperty(t *testing.T) {
 				Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: strings.Repeat("x", maxBytes+32)}},
 			}}}},
 		}}}
-		wLog := NewChunkWriter(maxBytes, func(Chunk) error { return nil })
-		err := wLog.Add(bigLog)
-		if _, ok := errors.AsType[*PermanentError](err); !ok {
-			t.Fatalf("iter %d: oversized log returned %v, want *PermanentError", iter, err)
+		var logChunks []Chunk
+		wLog := NewChunkWriter(maxBytes, func(ch Chunk) error { logChunks = append(logChunks, ch); return nil })
+		if err := wLog.Add(bigLog); err != nil {
+			t.Fatalf("iter %d: oversized log returned %v, want it cut to fit", iter, err)
+		}
+		if err := wLog.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		if len(logChunks) != 1 || logChunks[0].Records != 1 || len(logChunks[0].Body) > maxBytes {
+			t.Fatalf("iter %d: log chunks = %d, want one chunk of one record within %d bytes", iter, len(logChunks), maxBytes)
 		}
 
 		bigTrace := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
@@ -298,10 +303,16 @@ func TestChunkWriterRejectsOversizedSingleRecordOrSpanProperty(t *testing.T) {
 				Name: strings.Repeat("y", maxBytes+32),
 			}}}},
 		}}}
-		wTrace := NewChunkWriter(maxBytes, func(Chunk) error { return nil })
-		err = wTrace.AddTraces(bigTrace)
-		if _, ok := errors.AsType[*PermanentError](err); !ok {
-			t.Fatalf("iter %d: oversized span returned %v, want *PermanentError", iter, err)
+		var traceChunks []Chunk
+		wTrace := NewChunkWriter(maxBytes, func(ch Chunk) error { traceChunks = append(traceChunks, ch); return nil })
+		if err := wTrace.AddTraces(bigTrace); err != nil {
+			t.Fatalf("iter %d: oversized span returned %v, want it cut to fit", iter, err)
+		}
+		if err := wTrace.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		if len(traceChunks) != 1 || traceChunks[0].Records != 1 || len(traceChunks[0].Body) > maxBytes {
+			t.Fatalf("iter %d: trace chunks = %d, want one chunk of one span within %d bytes", iter, len(traceChunks), maxBytes)
 		}
 	}
 }

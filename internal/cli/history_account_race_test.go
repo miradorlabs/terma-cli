@@ -293,7 +293,7 @@ func TestHistoryUploadHoldingsFollowASamePersonRelogin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("exit = %v, want 0\n%s", err, out)
 	}
-	holdings := bearers.carrying("/v1/ai/sessions ")
+	holdings := bearers.carrying("/v1/ai/sessions/holdings ")
 	if len(holdings) == 0 {
 		t.Fatal("no holdings requests")
 	}

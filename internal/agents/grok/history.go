@@ -33,8 +33,9 @@ type grokFound struct {
 }
 
 type grokDiscovery struct {
-	byID       map[string]*grokFound
-	unreadable string
+	observeOrigin func(cwd, remote string)
+	byID          map[string]*grokFound
+	unreadable    string
 }
 
 func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
@@ -53,19 +54,19 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 		return nil, err
 	}
 	defer func() { _ = root.Close() }()
-	scan, err := scanGrokSessions(ctx, root, dir)
+	scan, err := scanGrokSessions(ctx, root, dir, opts.ObserveOrigin)
 	if err != nil {
 		return nil, err
 	}
 	return scan.files(opts), nil
 }
 
-func scanGrokSessions(ctx context.Context, root *os.Root, rootPath string) (*grokDiscovery, error) {
+func scanGrokSessions(ctx context.Context, root *os.Root, rootPath string, observeOrigin func(string, string)) (*grokDiscovery, error) {
 	groups, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return nil, err
 	}
-	scan := &grokDiscovery{byID: map[string]*grokFound{}}
+	scan := &grokDiscovery{observeOrigin: observeOrigin, byID: map[string]*grokFound{}}
 	for _, g := range groups {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -133,6 +134,18 @@ func (s *grokDiscovery) session(group *os.Root, groupName, groupPath, id string)
 	}
 	f.summary, f.modTime = summary, info.ModTime()
 	f.extra = append(f.extra, summaryPath)
+	if summary.Info.Cwd == "" {
+		if cwd, fromFile := readGrokCwd(group, groupName); fromFile {
+			f.summary.Info.Cwd = cwd
+			if info, err := group.Lstat(grokCwdName); err == nil {
+				f.extra = append(f.extra, filepath.Join(groupPath, grokCwdName))
+				f.modTime = later(f.modTime, info.ModTime())
+			}
+		} else {
+			f.summary.Info.Cwd = cwd
+		}
+	}
+	f.summary.observeOrigin(s.observeOrigin)
 	updates, err := dir.Lstat(grokUpdatesName)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -150,17 +163,6 @@ func (s *grokDiscovery) session(group *os.Root, groupName, groupPath, id string)
 	}
 	_ = uf.Close()
 	f.modTime = later(f.modTime, updates.ModTime())
-	if summary.Info.Cwd == "" {
-		if cwd, fromFile := readGrokCwd(group, groupName); fromFile {
-			f.summary.Info.Cwd = cwd
-			if info, err := group.Lstat(grokCwdName); err == nil {
-				f.extra = append(f.extra, filepath.Join(groupPath, grokCwdName))
-				f.modTime = later(f.modTime, info.ModTime())
-			}
-		} else {
-			f.summary.Info.Cwd = cwd
-		}
-	}
 	if info, err := dir.Lstat(grokUsageName); err == nil && info.Mode().IsRegular() {
 		f.extra = append(f.extra, filepath.Join(dirPath, grokUsageName))
 		f.modTime = later(f.modTime, info.ModTime())
@@ -263,6 +265,8 @@ func (s *grokDiscovery) files(opts agents.HistoryDiscoverOptions) []agents.Histo
 		if hf.ExtraPaths == nil {
 			hf.ExtraPaths = slices.Clone(f.extra)
 		}
+		_, verified := grokRepoURL(f.summary.GitRemotes)
+		hf.RequiresCheckout = !verified
 		hf.ModTime = f.modTime
 		for _, p := range hf.ExtraPaths {
 			if info, err := os.Lstat(p); err == nil {

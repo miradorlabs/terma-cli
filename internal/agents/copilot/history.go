@@ -250,9 +250,10 @@ func copilotHeadEach(dir *os.Root, file string, fn func(copilotHead) bool) error
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	br := bufio.NewReaderSize(f, 64<<10)
+	br := bufio.NewReader(f)
+	var scratch []byte
 	for range copilotHeadLines {
-		line, over, rerr := pisession.ReadLineBounded(br, copilotLineMax)
+		line, _, over, rerr := pisession.ReadLineScratch(br, &scratch, copilotLineMax)
 		if over {
 			return errCopilotLineTooLong
 		}

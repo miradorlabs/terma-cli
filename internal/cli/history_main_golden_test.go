@@ -104,7 +104,7 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 			if body != "" {
 				_, _ = io.WriteString(w, body)
 			}
-		case "/v1/ai/sessions":
+		case "/v1/ai/sessions", "/v1/ai/sessions/holdings":
 			proj := r.Header.Get(sendas.ProjectHeader)
 			env.mu.Lock()
 			status, body, hook := env.holdingsStatus[proj], env.holdingsBody[proj], env.onHoldings
@@ -123,6 +123,10 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodPost {
+				_ = json.NewEncoder(w).Encode(map[string]any{"project_id": proj, "holdings": []any{}})
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"project_id": proj,
 				"sessions":   []any{},

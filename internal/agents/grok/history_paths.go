@@ -11,21 +11,30 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 )
 
-func grokRepoURL(remotes []string) string {
+func grokRepoURL(raw json.RawMessage) (string, bool) {
+	if raw == nil {
+		return "", true
+	}
+	var remotes []string
+	verified := json.Unmarshal(raw, &remotes) == nil
+	if remotes == nil {
+		return "", false
+	}
 	first, firstID := "", ""
 	for _, r := range remotes {
 		id := gitx.RepositoryID(r)
 		if config.Owner(id) == "" {
+			verified = false
 			continue
 		}
 		switch {
 		case firstID == "":
 			first, firstID = r, id
 		case !strings.EqualFold(id, firstID):
-			return ""
+			return "", false
 		}
 	}
-	return first
+	return first, verified
 }
 
 func resolveGrokPath(home, base, raw string) (string, bool) {

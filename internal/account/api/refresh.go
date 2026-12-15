@@ -13,6 +13,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 )
 
+var rotationsActive atomic.Int64
+
+func RotationActive() bool { return rotationsActive.Load() > 0 }
+
 func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, redeem redeemFunc, tx *auth.Tx) error {
 	if !redeem(held, current) {
 		return nil
@@ -30,6 +34,8 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 	if err != nil {
 		return err
 	}
+	rotationsActive.Add(1)
+	defer rotationsActive.Add(-1)
 	defer done()
 	first := current.RefreshInDoubtSince
 	if !first.IsZero() && !withinBudget(first, 0) {

@@ -34,26 +34,25 @@ func parseCodexSessionSource(raw json.RawMessage) (spawn threadSpawn, isAux bool
 	}
 	var sub struct {
 		ThreadSpawn *struct {
-			ParentThreadID string `json:"parent_thread_id"`
-			Depth          int    `json:"depth"`
-			AgentNickname  string `json:"agent_nickname"`
-			AgentPath      string `json:"agent_path"`
+			ParentThreadID string          `json:"parent_thread_id"`
+			Depth          json.RawMessage `json:"depth"`
+			AgentNickname  json.RawMessage `json:"agent_nickname"`
+			AgentPath      json.RawMessage `json:"agent_path"`
 		} `json:"thread_spawn"`
-		Other string `json:"other"`
+		Other json.RawMessage `json:"other"`
 	}
 	if json.Unmarshal(subRaw, &sub) != nil {
 		return threadSpawn{}, false, ""
 	}
-	if sub.ThreadSpawn != nil && sub.ThreadSpawn.ParentThreadID != "" {
-		return threadSpawn{
-			ParentThreadID: sub.ThreadSpawn.ParentThreadID,
-			Depth:          sub.ThreadSpawn.Depth,
-			AgentNickname:  sub.ThreadSpawn.AgentNickname,
-			AgentPath:      sub.ThreadSpawn.AgentPath,
-		}, false, ""
+	if s := sub.ThreadSpawn; s != nil && s.ParentThreadID != "" {
+		spawn.ParentThreadID = s.ParentThreadID
+		_ = json.Unmarshal(s.Depth, &spawn.Depth)
+		_ = json.Unmarshal(s.AgentNickname, &spawn.AgentNickname)
+		_ = json.Unmarshal(s.AgentPath, &spawn.AgentPath)
+		return spawn, false, ""
 	}
-	if sub.Other != "" {
-		return threadSpawn{}, true, sub.Other
+	if json.Unmarshal(sub.Other, &auxKind) == nil && auxKind != "" {
+		return threadSpawn{}, true, auxKind
 	}
 	return threadSpawn{}, false, ""
 }

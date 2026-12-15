@@ -27,6 +27,17 @@
       "exitCode": 0
     },
     {
+      "name": "since_all_v1",
+      "args": ["history", "upload", "--json-stream", "--expect-user", "00000000-0000-4000-8000-000000000001"],
+      "lines": [
+        "{\"type\":\"start\",\"stream_version\":1,\"dry_run\":false,\"since\":\"0001-01-01T00:00:00Z\",\"since_all\":true,\"active_window_seconds\":3600,\"account\":{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"env\":\"dev\"},\"agents\":[{\"name\":\"claude\",\"display_name\":\"Claude Code\",\"history\":true,\"selected\":true},{\"name\":\"codex\",\"display_name\":\"Codex\",\"history\":true,\"selected\":true},{\"name\":\"copilot\",\"display_name\":\"GitHub Copilot\",\"history\":true,\"selected\":true},{\"name\":\"opencode\",\"display_name\":\"OpenCode\",\"history\":true,\"selected\":true},{\"name\":\"omp\",\"display_name\":\"OMP\",\"history\":true,\"selected\":true},{\"name\":\"pi\",\"display_name\":\"Pi\",\"history\":true,\"selected\":true},{\"name\":\"antigravity\",\"display_name\":\"Antigravity\",\"history\":true,\"selected\":true},{\"name\":\"grok\",\"display_name\":\"Grok Build\",\"history\":true,\"selected\":true},{\"name\":\"muse\",\"display_name\":\"Muse Code\",\"history\":true,\"selected\":true}]}",
+        "{\"type\":\"discover\",\"files\":0,\"skipped_sessions\":{}}",
+        "{\"type\":\"plan\",\"holdings_checked\":true,\"sessions\":0,\"resume_sessions\":0,\"records\":0,\"source_bytes\":0,\"skipped_sessions\":{},\"projects\":[]}",
+        "{\"type\":\"summary\",\"summary\":{\"discovered_files\":0,\"sent_sessions\":0,\"sent_records\":0,\"sent_bytes\":0}}"
+      ],
+      "exitCode": 0
+    },
+    {
       "name": "account_mismatch_error_exit_7",
       "args": ["history", "upload", "--json-stream", "--since", "2026-08-29T12:00:00Z", "--expect-user", "00000000-0000-4000-8000-000000000002"],
       "lines": [

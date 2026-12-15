@@ -126,10 +126,16 @@ func TestChunkWriterTracesTargetLargeAndHardLimit(t *testing.T) {
 		t.Errorf("large trace chunk size = %d", len(chunks[1].Body))
 	}
 
-	w = NewChunkWriter(0, func(Chunk) error { return nil })
-	err := w.AddTraces(makeTraceBatch("s-huge", t0, strings.Repeat("z", MaxRequestBytes+1)))
-	if _, ok := errors.AsType[*PermanentError](err); !ok {
-		t.Fatalf("oversized span error = %v, want *PermanentError", err)
+	chunks = nil
+	w = NewChunkWriter(0, func(ch Chunk) error { chunks = append(chunks, ch); return nil })
+	if err := w.AddTraces(makeTraceBatch("s-huge", t0, strings.Repeat("z", MaxRequestBytes+1))); err != nil {
+		t.Fatalf("oversized span error = %v, want it cut to fit", err)
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if len(chunks) != 1 || chunks[0].Records != 1 || len(chunks[0].Body) > MaxRequestBytes {
+		t.Fatalf("got %d chunks, want the cut span alone within the request limit", len(chunks))
 	}
 }
 

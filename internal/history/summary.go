@@ -141,6 +141,7 @@ type ProjectIssue struct {
 	ProjectLabel string `json:"project_label"`
 	Skipped      int    `json:"skipped"`
 	Reason       string `json:"reason"`
+	Retryable    bool   `json:"-"`
 }
 
 type Summary struct {
@@ -156,6 +157,16 @@ type Summary struct {
 	Failed          []FailedSession `json:"failed,omitempty"`
 	ProjectIssues   []ProjectIssue  `json:"project_issues,omitempty"`
 	Unreadable      []string        `json:"unreadable,omitempty"`
+
+	UnreadableRoots           int            `json:"-"`
+	RetryableDiscoveryBlocked int            `json:"-"`
+	DeferredItems             []DeferredItem `json:"-"`
+}
+
+type DeferredItem struct {
+	Kind         string
+	SourceSystem string
+	ID           string
 }
 
 func newSummary(dryRun bool) Summary {

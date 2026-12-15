@@ -52,6 +52,14 @@ attributes:
     note: >
       Operational metadata set to true on the resource or log record when uploading past
       sessions; non-content, so it leaves under every policy. Omitted for live sessions.
+  - key: terma.record.truncated
+    type: boolean
+    stability: development
+    brief: Whether terma cut the record's longest strings so one history upload request could carry it.
+    note: >
+      Operational metadata set to true on a log record or span uploaded from a session's history
+      when the record alone exceeded the request limit; non-content, so it leaves under every
+      policy. Omitted when nothing was cut.
   - key: terma.session.parent.id
     type: string
     stability: development

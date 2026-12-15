@@ -36,6 +36,8 @@ type Config struct {
 	Listening   func(addr net.Addr, hold time.Duration)
 	OnRelay     func(*relay.Relay)
 	Log         *Log
+	Backfill    *Backfill
+	Busy        func() bool
 }
 
 type Result struct {
@@ -147,6 +149,18 @@ func Run(ctx context.Context, c Config) (Result, error) {
 	for _, w := range c.Workers {
 		workers.Go(func() { w(engineCtx) })
 	}
+	stopCtx, stopCancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopCancel()
+	backfillDone := make(chan struct{})
+	idleBusy := c.Busy
+	if c.Backfill != nil {
+		go func() { c.Backfill.Run(stopCtx); close(backfillDone) }()
+		if idleBusy == nil {
+			idleBusy = c.Backfill.Busy
+		}
+	} else {
+		close(backfillDone)
+	}
 	updated := make(chan Pass, 1)
 	if c.Updater != nil {
 		u := *c.Updater
@@ -156,7 +170,8 @@ func Run(ctx context.Context, c Config) (Result, error) {
 		workers.Go(func() { u.Run(engineCtx, updated) })
 	}
 
-	why, installed, serveErr := watch(ctx, r, c.StateDir, c.Idle, served, updated)
+	why, installed, serveErr := watch(ctx, r, c.StateDir, c.Idle, idleBusy, served, updated)
+	stopCancel()
 	res.Replaced = why == stopReplaced
 	res.Updated = why == stopUpdated || why == stopUpdatedByAnother
 	if res.Updated {
@@ -177,6 +192,7 @@ func Run(ctx context.Context, c Config) (Result, error) {
 	cancel()
 	<-engine
 	workers.Wait()
+	<-backfillDone
 	snap := r.Stats().Snapshot()
 	if data, err := json.MarshalIndent(snap, "", "  "); err == nil {
 		statsPath := filepath.Join(dir, StatsFile)
@@ -286,7 +302,7 @@ func listen(dir, addr string) (net.Listener, error) {
 	return ln, nil
 }
 
-func watch(ctx context.Context, r *relay.Relay, stateDir string, idle time.Duration, served <-chan error, updated <-chan Pass) (stopReason, string, error) {
+func watch(ctx context.Context, r *relay.Relay, stateDir string, idle time.Duration, busy func() bool, served <-chan error, updated <-chan Pass) (stopReason, string, error) {
 	dir := claim.Dir(stateDir)
 	var replacing time.Time
 	var upgraded time.Time
@@ -336,7 +352,7 @@ func watch(ctx context.Context, r *relay.Relay, stateDir string, idle time.Durat
 			claim.Prune(stateDir, time.Now())
 			lastPrune = time.Now()
 		}
-		if d, quiet := r.Idle(); quiet && idle > 0 && d >= idle {
+		if d, quiet := r.Idle(); quiet && idle > 0 && d >= idle && (busy == nil || !busy()) {
 			return stopIdle, installed.Installed, nil
 		}
 	}

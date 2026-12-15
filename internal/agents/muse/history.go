@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/histmeta"
 	"github.com/miradorlabs/terma-cli/internal/session"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
@@ -131,6 +132,7 @@ func (c *counter) touch(string, time.Time, string, []string, map[string]any, boo
 }
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+	emit = histmeta.Emit(opts, emit)
 	if !validHistoryPath(file.Path, file.SessionID) {
 		return fmt.Errorf("muse history: %w", fs.ErrNotExist)
 	}

@@ -12,8 +12,8 @@ import (
 	"os"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
-	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/sqliteread"
 )
 
 type antigravityPendingPre struct {

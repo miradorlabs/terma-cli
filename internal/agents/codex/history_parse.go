@@ -22,9 +22,14 @@ type codexHistoryParser struct {
 	includeSupplemental bool
 	scanOnly            bool
 	emit                func(agents.HistorySegment) error
+	disableScanCache    func()
+	observeOrigin       func(string, string)
+	allowParent         func(string) bool
 
+	hasMeta       bool
 	metaTime      time.Time
 	metaCwd       string
+	checkout      codexCheckout
 	metaRepoURL   string
 	metaBranch    string
 	originator    string
@@ -46,6 +51,8 @@ type codexHistoryParser struct {
 	model           string
 	effort          string
 	turnID          string
+	turnMoved       bool
+	awaitingContext bool
 	traceID         string
 	traceBytes      []byte
 	seenUsageRecord bool
@@ -54,9 +61,8 @@ type codexHistoryParser struct {
 	lastPromptText  string
 	lastEventNanos  map[string]uint64
 
-	pendingCalls  map[string]codexPendingCall
-	priorCwdCalls map[string]bool
-	emittedCalls  map[string]bool
+	pendingCalls map[string]codexPendingCall
+	closedCalls  map[[32]byte]bool
 
 	segStarted     bool
 	segCwd         string
@@ -79,8 +85,7 @@ func newCodexHistoryParser(sessionID string, includeSupplemental, scanOnly bool,
 		modelProvider:       codexDefaultProv,
 		lastEventNanos:      map[string]uint64{},
 		pendingCalls:        map[string]codexPendingCall{},
-		priorCwdCalls:       map[string]bool{},
-		emittedCalls:        map[string]bool{},
+		closedCalls:         map[[32]byte]bool{},
 	}
 }
 
@@ -92,11 +97,18 @@ type codexRolloutLine struct {
 
 func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	line = bytes.TrimSpace(line)
-	if len(line) == 0 || line[0] != '{' {
+	if len(line) == 0 {
 		return nil
 	}
+	if line[0] != '{' {
+		return fmt.Errorf("invalid Codex rollout record at offset %d", offset)
+	}
 	var rec codexRolloutLine
-	if json.Unmarshal(line, &rec) != nil {
+	if err := json.Unmarshal(line, &rec); err != nil {
+		switch rec.Type {
+		case "", "session_meta", "turn_context", "event_msg":
+			return err
+		}
 		return nil
 	}
 	var ts time.Time
@@ -133,27 +145,23 @@ func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time
 
 func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) error {
 	var pl struct {
-		Type             string `json:"type"`
-		TurnID           string `json:"turn_id"`
-		TraceID          string `json:"trace_id"`
-		Message          string `json:"message"`
-		Trigger          string `json:"trigger"`
-		Reason           string `json:"reason"`
-		Auto             *bool  `json:"auto"`
-		PreTokens        int64  `json:"pre_tokens"`
-		TokensBefore     int64  `json:"tokens_before"`
-		PostTokens       int64  `json:"post_tokens"`
-		TokensAfter      int64  `json:"tokens_after"`
-		ContextWindow    int64  `json:"model_context_window"`
-		AutoCompactLimit int64  `json:"model_auto_compact_token_limit"`
-		StartedAtMs      int64  `json:"started_at_ms"`
-		CompletedAtMs    int64  `json:"completed_at_ms"`
-		ThreadSettings   struct {
-			Cwd             string `json:"cwd"`
-			Model           string `json:"model"`
-			ReasoningEffort string `json:"reasoning_effort"`
-		} `json:"thread_settings"`
-		Info *struct {
+		Type             string          `json:"type"`
+		TurnID           string          `json:"turn_id"`
+		TraceID          string          `json:"trace_id"`
+		Message          string          `json:"message"`
+		Trigger          string          `json:"trigger"`
+		Reason           string          `json:"reason"`
+		Auto             *bool           `json:"auto"`
+		PreTokens        int64           `json:"pre_tokens"`
+		TokensBefore     int64           `json:"tokens_before"`
+		PostTokens       int64           `json:"post_tokens"`
+		TokensAfter      int64           `json:"tokens_after"`
+		ContextWindow    int64           `json:"model_context_window"`
+		AutoCompactLimit int64           `json:"model_auto_compact_token_limit"`
+		StartedAtMs      int64           `json:"started_at_ms"`
+		CompletedAtMs    int64           `json:"completed_at_ms"`
+		ThreadSettings   json.RawMessage `json:"thread_settings"`
+		Info             *struct {
 			ModelContextWindow int64              `json:"model_context_window"`
 			AutoCompactLimit   int64              `json:"model_auto_compact_token_limit"`
 			TotalTokenUsage    *codexUsageNumbers `json:"total_token_usage"`
@@ -166,6 +174,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			Trigger          string   `json:"trigger"`
 			PreTokens        int64    `json:"pre_tokens"`
 			PostTokens       int64    `json:"post_tokens"`
+			Cwd              string   `json:"cwd"`
 			Command          []string `json:"command"`
 			ExitCode         *int64   `json:"exit_code"`
 			FormattedOutput  string   `json:"formatted_output"`
@@ -180,39 +189,29 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			} `json:"content"`
 		} `json:"item"`
 	}
-	if json.Unmarshal(raw, &pl) != nil {
+	if err := json.Unmarshal(raw, &pl); err != nil {
+		var event struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
+			return err
+		}
 		return nil
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
 	switch pl.Type {
 	case "thread_settings_applied":
-		if pl.ThreadSettings.Cwd != "" {
-			if err := p.setCwd(pl.ThreadSettings.Cwd); err != nil {
-				return err
-			}
-		}
-		if pl.ThreadSettings.Model != "" {
-			p.model = pl.ThreadSettings.Model
-			p.firstModel = cmp.Or(p.firstModel, p.model)
-		}
-		if pl.ThreadSettings.ReasoningEffort != "" {
-			p.effort = pl.ThreadSettings.ReasoningEffort
-			p.firstEffort = cmp.Or(p.firstEffort, p.effort)
-		}
+		return p.handleThreadSettings(pl.ThreadSettings)
 	case "task_started", "turn_started":
 		if pl.TurnID != p.turnID {
 			if err := p.flushPendingCompaction(); err != nil {
 				return err
 			}
 			p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
-			if len(p.emittedCalls) > 256 {
-				clear(p.emittedCalls)
-			}
-			if len(p.priorCwdCalls) > 256 {
-				clear(p.priorCwdCalls)
-			}
 			if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
 				p.turnID = pl.TurnID
+				p.turnMoved = false
+				p.awaitingContext = true
 			}
 		}
 		if spool.ValidTraceID(pl.TraceID) {
@@ -224,7 +223,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			return err
 		}
 		p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
-		clear(p.pendingCalls)
+		p.retireCalls()
 	case "user_message":
 		if strings.TrimSpace(pl.Message) != "" {
 			return p.emitUserPrompt(pl.Message, ts)
@@ -261,6 +260,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			p.recordCompaction(pl.Item.ID, trigger, cmp.Or(pl.Item.PreTokens, pl.PreTokens), cmp.Or(pl.Item.PostTokens, pl.PostTokens), durMs, 0, ts)
 			return nil
 		case "UserMessage":
+			if pl.TurnID != "" && pl.TurnID != p.turnID {
+				return nil
+			}
 			var b strings.Builder
 			for _, c := range pl.Item.Content {
 				if c.Text != "" {
@@ -274,10 +276,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return p.emitUserPrompt(text, ts)
 			}
 		case "CommandExecution":
-			if pl.Item.ID == "" || p.emittedCalls[pl.Item.ID] {
+			if !p.acceptCommand(pl.Item.ID, pl.TurnID, pl.Item.Cwd) || !p.closeCall(pl.Item.ID) {
 				return nil
 			}
-			p.emittedCalls[pl.Item.ID] = true
 			if p.scanOnly {
 				return p.emitScanRecord(ts)
 			}
@@ -380,6 +381,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			return p.emitAssistantReply(msgID, text, phase, ts)
 		}
 	case "custom_tool_call":
+		p.awaitingContext = false
 		if !p.scanOnly {
 			p.bytes.AddTools("", int64(len(pl.Input)))
 		}
@@ -391,6 +393,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "function_call":
+		p.awaitingContext = false
 		if !p.scanOnly {
 			p.bytes.AddTools("", int64(len(pl.Arguments)))
 		}
@@ -402,14 +405,8 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "custom_tool_call_output", "function_call_output":
-		if pl.CallID == "" || p.emittedCalls[pl.CallID] {
-			return nil
-		}
-		p.emittedCalls[pl.CallID] = true
 		call, hadCall := p.pendingCalls[pl.CallID]
-		delete(p.pendingCalls, pl.CallID)
-		if p.priorCwdCalls[pl.CallID] || !hadCall || call.Cwd != p.cwd {
-			delete(p.priorCwdCalls, pl.CallID)
+		if !p.closeCall(pl.CallID) || !hadCall || call.Cwd != p.cwd {
 			return nil
 		}
 		if p.scanOnly {

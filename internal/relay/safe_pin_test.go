@@ -103,7 +103,7 @@ var pinnedSafeKeys = []string{
 	"terma.context.breakdown.summary_bytes", "terma.context.breakdown.system_bytes", "terma.context.breakdown.tools_bytes",
 	"terma.context.window_size",
 	"terma.evidence.source", "terma.hook.event",
-	"terma.model_call.category", "terma.operation.duration_ms", "terma.relay.attribution",
+	"terma.model_call.category", "terma.operation.duration_ms", "terma.record.truncated", "terma.relay.attribution",
 	"terma.relay.session.id", "terma.session.historical", "terma.session.parent.id",
 	"terma.skill.source", "terma.skill.trigger", "terma.step.index", "terma.turn.id", "terma.version", "terminal.type", "thread.id", "thread.name",
 	"thread_id", "tmp_mem_enabled", "to_mode", "to_model", "token_type", "tool", "tool_input_size_bytes",

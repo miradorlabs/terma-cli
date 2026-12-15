@@ -26,7 +26,7 @@ func relatedSessions(n int, active bool) *stubHistorySource {
 func scanFor(ctx context.Context, src *stubHistorySource) *fileScans {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	resolver := newCwdResolver(singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), "", false, "", "", now)
-	return scanHistoryFiles(ctx, src, src.files, map[string]bool{}, resolver, func(bool) bool { return true })
+	return scanHistoryFiles(ctx, src, src.files, map[string]bool{}, resolver, func(bool) bool { return true }, nil)
 }
 
 func readyResults(s *fileScans) int {
@@ -45,12 +45,13 @@ func TestSkippedFamiliesKeepNoCompanionsAndDiscoveryWaitsForTheMerge(t *testing.
 	scans := scanFor(context.Background(), src)
 	defer scans.stop()
 	deadline := time.Now().Add(5 * time.Second)
-	for readyResults(scans) < 16 && time.Now().Before(deadline) {
+	window := 2 * (*scanCache)(nil).workerCount()
+	for readyResults(scans) < window && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
 	time.Sleep(100 * time.Millisecond)
-	if ready := readyResults(scans); ready != 16 {
-		t.Fatalf("%d results scanned ahead of the merge, want the window of 16", ready)
+	if ready := readyResults(scans); ready != window {
+		t.Fatalf("%d results scanned ahead of the merge, want the window of %d", ready, window)
 	}
 	runtime.GC()
 	runtime.ReadMemStats(&held)
@@ -125,7 +126,7 @@ func TestScanHistoryFilePassesScanOnlyOption(t *testing.T) {
 	}
 	src := &scanOptsRecordingSource{stubHistorySource: base}
 	resolver := newCwdResolver(singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), "", false, "", "", now)
-	scans := scanHistoryFiles(context.Background(), src, src.files, map[string]bool{}, resolver, func(bool) bool { return true })
+	scans := scanHistoryFiles(context.Background(), src, src.files, map[string]bool{}, resolver, func(bool) bool { return true }, nil)
 	defer scans.stop()
 	res := scans.get(0)
 	if res.err != nil || res.skip != "" || len(res.segs) != 1 || res.segs[0].records != 5 {

@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/url"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 )
@@ -140,6 +142,94 @@ func TestGrokHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 			}
 			if records < 5 {
 				t.Errorf("only %d records left", records)
+			}
+		})
+	}
+}
+
+func TestGrokPersonalMissingCwdRemoteEvidence(t *testing.T) {
+	repo, _ := grokHistorySegments(t)
+	summary := filepath.Join(os.Getenv("GROK_HOME"), "sessions", strings.ReplaceAll(url.QueryEscape(repo), "+", "%20"), grokTestSession, "summary.json")
+	_, sources := historySources(t)
+	var src agents.HistorySource
+	for _, s := range sources {
+		if s.SourceSystem() == "grok" {
+			src = s
+		}
+	}
+	deleted := goneFolder(t)
+	for _, tc := range []struct {
+		name    string
+		cwd     string
+		remotes any
+		want    bool
+	}{
+		{"empty", deleted, []string{}, true},
+		{"conflict", deleted, []string{"https://github.com/a/app", "https://github.com/b/app"}, false},
+		{"invalid", deleted, []string{"/local"}, false},
+		{"malformed", deleted, "not-an-array", false},
+		{"mixed", deleted, []string{"/local", "https://github.com/a/app"}, false},
+		{"existing mismatch", repo, []string{"/local", "https://github.com/a/app"}, false},
+		{"existing match", repo, []string{"/local", "https://github.com/org-a/repo-a"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, err := json.Marshal(map[string]any{"info": map[string]any{"id": grokTestSession, "cwd": tc.cwd}, "git_remotes": tc.remotes})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeAged(t, summary, string(b), time.Now().Add(-24*time.Hour))
+			srv, received := captureServer(t)
+			opts, _ := missingUploadOptions(t, srv)
+			opts.Sources = []agents.HistorySource{src}
+			opts.ConsentFor = func(global bool) hookrun.Consent { return hookrun.Consent{Global: global} }
+			if tc.name == "existing match" {
+				held := NewHeldSet()
+				held.Add("grok", grokTestSession)
+				opts.Holdings = stubHoldings{heldByProject: map[string]HeldSet{"project-p": held}}
+				sum, err := Upload(t.Context(), opts)
+				if err != nil || sum.SkippedSessions[SkipAlreadyHeld] != 1 {
+					t.Fatalf("warm scan: %+v, %v", sum, err)
+				}
+				path, err := DBPath(opts.StateDir, opts.Account, opts.Profile)
+				if err != nil {
+					t.Fatal(err)
+				}
+				db, err := sql.Open("sqlite", path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				result, err := db.Exec(`UPDATE scan_cache SET segments_json=json_remove(segments_json, '$[0].unverified_repo') WHERE source_system='grok' AND json_extract(segments_json, '$[0].unverified_repo')=1`)
+				if closeErr := db.Close(); err != nil || closeErr != nil {
+					t.Fatalf("simulate old cache: %v, %v", err, closeErr)
+				}
+				if n, err := result.RowsAffected(); err != nil || n != 1 {
+					t.Fatalf("expected one cached unverified segment, got %d, %v", n, err)
+				}
+				seg := agents.HistorySegment{Cwd: repo, FallbackRepoURL: "https://github.com/org-a/repo-a", RequiresCheckout: true}
+				r := newCwdResolver(opts.State, "", false, "", "", opts.Now())
+				if _, ok, _ := r.resolve(t.Context(), seg); !ok {
+					t.Fatal("matching checkout rejected")
+				}
+				if err := os.Rename(repo, repo+"-moved"); err != nil {
+					t.Fatal(err)
+				}
+				if _, ok, reason := r.resolve(t.Context(), seg); ok || reason != SkipOriginMismatch {
+					t.Fatal("lost checkout accepted")
+				}
+				sum, err = Upload(t.Context(), opts)
+				if err != nil || sum.SkippedSegments[SkipOriginMismatch] != 1 || sum.SkippedSessions[SkipAlreadyHeld] != 0 || len(received()) != 0 {
+					t.Fatalf("stale mixed remote reached holdings: %+v, %v", sum, err)
+				}
+				if err := os.Rename(repo+"-moved", repo); err != nil {
+					t.Fatal(err)
+				}
+				opts.Holdings = stubHoldings{}
+			}
+			for i := range 2 {
+				sum, err := Upload(t.Context(), opts)
+				if err != nil || (len(received()) > 0) != tc.want || !tc.want && (len(sum.Planned) != 0 || sum.SkippedSegments[SkipOriginMismatch] != 1) || tc.want && i == 1 && sum.SkippedSessions[SkipAlreadyDone] != 1 {
+					t.Fatalf("run %d: %+v, %v", i, sum, err)
+				}
 			}
 		})
 	}

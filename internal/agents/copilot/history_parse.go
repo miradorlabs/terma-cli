@@ -65,6 +65,7 @@ type cpInteraction struct {
 
 type cpReplay struct {
 	sessionID           string
+	scanOnly            bool
 	ws                  copilotWorkspace
 	seq                 int
 	now                 time.Time
@@ -379,7 +380,10 @@ func (r *cpReplay) userMessage(ev cpEnvelope, d cpUserMessage) {
 	if d.AgentAuthored || d.IsAutopilotContinuation || !isHumanSource(d.Source) {
 		return
 	}
-	p := &cpPrompt{messageID: d.MessageID, content: capUTF8(d.Content, maxMessageBytes), source: d.Source, turnID: d.TurnID}
+	p := &cpPrompt{messageID: d.MessageID, source: d.Source, turnID: d.TurnID}
+	if !r.scanOnly {
+		p.content = capUTF8(d.Content, maxMessageBytes)
+	}
 	in.prompts = append(in.prompts, p)
 	if d.MessageID != "" {
 		r.promptOwner[d.MessageID] = in

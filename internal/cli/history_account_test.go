@@ -255,7 +255,7 @@ func TestHistoryUploadExpectUserMismatchStopsBeforeAnyRequest(t *testing.T) {
 func TestHistoryUploadExpectUserMatchUploadsAndStartCarriesAccount(t *testing.T) {
 	fx := newHistoryFixture(t)
 	calls := countHTTP(fx)
-	out, _, err := termaRun{env: map[string]string{"TERMA_ENV": config.EnvDev}}.exec(t, "history", "upload", "--json-stream", "--expect-user", "u-1")
+	out, _, err := termaRun{env: map[string]string{"TERMA_ENV": config.EnvDev}}.exec(t, "history", "upload", "--json-stream", "--since", "30d", "--expect-user", "u-1")
 	if err != nil {
 		t.Fatalf("exit = %v\n%s", err, out)
 	}

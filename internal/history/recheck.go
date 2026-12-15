@@ -144,7 +144,7 @@ func policyContentMatches(a, b config.Policy) bool {
 }
 
 func routingPoliciesMatch(a, b routing.State, now time.Time) bool {
-	if a.StateID != b.StateID || a.Account != b.Account || a.ConsentGeneration != b.ConsentGeneration {
+	if a.StateID != b.StateID || a.Account != b.Account || a.Profile != b.Profile || a.ConsentGeneration != b.ConsentGeneration {
 		return false
 	}
 	if len(a.Projects) != len(b.Projects) {
@@ -171,6 +171,9 @@ func recheckRouteProject(opts Options, enrollmentID string, now time.Time) (rout
 		if err != nil {
 			if changed, ok := errors.AsType[*AccountChangedError](err); ok {
 				return routing.State{}, routing.Project{}, "", "", false, changed
+			}
+			if errors.Is(err, ErrYielded) || errors.Is(err, ErrSetupLost) {
+				return routing.State{}, routing.Project{}, "", "", false, err
 			}
 			if fatal := signInGoneError(err); opts.FailOnSignInLost && fatal != nil {
 				return routing.State{}, routing.Project{}, "", "", false, fatal
@@ -217,14 +220,14 @@ func orgEpochSnapshot(projects []routing.Project, orgID, authURL string) map[str
 	return out
 }
 
-func buildStampOptions(opts Options, target RouteTarget, userIDFor func(routing.Project, string) string) relay.StampOptions {
+func buildStampOptions(opts Options, target RouteTarget) relay.StampOptions {
 	endpoint := ""
 	if opts.EndpointFor != nil {
 		endpoint = opts.EndpointFor(target.Project.ProjectID)
 	}
 	userID := ""
-	if userIDFor != nil {
-		userID = userIDFor(target.Project, endpoint)
+	if opts.UserIDFor != nil {
+		userID = opts.UserIDFor(target.Project, endpoint)
 	}
 	return relay.StampOptions{
 		ProjectID: target.Project.ProjectID,
@@ -239,8 +242,35 @@ func sortedPlans(m map[string]*routeSessionPlan) []*routeSessionPlan {
 	for _, sp := range m {
 		out = append(out, sp)
 	}
+	root := map[string]string{}
+	var find func(k string) string
+	find = func(k string) string {
+		r, ok := root[k]
+		if !ok || r == k {
+			return k
+		}
+		r = find(r)
+		root[k] = r
+		return r
+	}
+	for _, sp := range out {
+		if pk := parentKey(sp); pk != "" && m[pk] != nil {
+			a, b := find(sp.key), find(pk)
+			if a != b {
+				root[max(a, b)] = min(a, b)
+			}
+		}
+	}
+	newest := map[string]time.Time{}
+	for _, sp := range out {
+		r := find(sp.key)
+		if sp.file.ModTime.After(newest[r]) {
+			newest[r] = sp.file.ModTime
+		}
+	}
 	slices.SortFunc(out, func(a, b *routeSessionPlan) int {
-		return cmp.Or(a.file.ModTime.Compare(b.file.ModTime), strings.Compare(a.key, b.key))
+		ra, rb := find(a.key), find(b.key)
+		return cmp.Or(newest[rb].Compare(newest[ra]), strings.Compare(ra, rb), b.file.ModTime.Compare(a.file.ModTime), strings.Compare(a.key, b.key))
 	})
 	return orderParentsFirst(out)
 }
@@ -258,9 +288,9 @@ func measureDryRunSession(
 	f agents.HistoryFile,
 	key string,
 	resolver *cwdResolver,
+	unknownCwds map[string]bool,
 	existingStates map[string]RouteState,
 	resumableByRoute map[string]map[string]bool,
-	userIDFor func(routing.Project, string) string,
 	sum *Summary,
 ) (map[string]dryRunRouteEst, error) {
 	byRoute := map[string]dryRunRouteEst{}
@@ -298,7 +328,7 @@ func measureDryRunSession(
 		if seg.RecordCount == 0 {
 			return nil
 		}
-		target, ok, _ := resolver.resolve(ctx, seg)
+		target, ok := resolver.resolvePlanned(ctx, seg, unknownCwds)
 		if !ok || !consented(target.Project.Policy.Global()) {
 			return nil
 		}
@@ -307,8 +337,7 @@ func measureDryRunSession(
 			return nil
 		}
 		st, hasState := existingStates[eid]
-		_, prevFailed := st.IsFailed(key)
-		if hasState && (st.IsDone(key) || prevFailed && !opts.RetryFailed) {
+		if hasState && opts.settled(&st, key) {
 			cur := byRoute[eid]
 			cur.project = target.Project
 			cur.records += seg.RecordCount
@@ -319,7 +348,7 @@ func measureDryRunSession(
 		if prev := st.resumeModTime(key); !prev.IsZero() && f.ModTime.After(prev) {
 			resumeMax = prev
 		}
-		prepared, n := prepareSegmentForUpload(seg, opts.Filter, target.Project.Policy, buildStampOptions(opts, target, userIDFor), resumeMax)
+		prepared, n := prepareSegmentForUpload(seg, opts.Filter, target.Project.Policy, buildStampOptions(opts, target), resumeMax)
 		if n == 0 || prepared.Empty() {
 			sum.addSkippedSegment(SkipEmptyAfterFilter, 1)
 			return nil
@@ -343,6 +372,17 @@ func measureDryRunSession(
 		if err := noteChunkErr(eid, w.Flush()); err != nil {
 			return byRoute, err
 		}
+	}
+	for eid, w := range writers {
+		if tooLarge[eid] || w.Dropped() == 0 {
+			continue
+		}
+		cur := byRoute[eid]
+		if cur.records -= w.Dropped(); cur.records <= 0 {
+			tooLarge[eid] = true
+			continue
+		}
+		byRoute[eid] = cur
 	}
 	for eid := range tooLarge {
 		delete(byRoute, eid)

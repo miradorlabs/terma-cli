@@ -105,7 +105,7 @@ func New(opts Options) *Relay {
 	r := &Relay{
 		opts:            opts,
 		rules:           compose(opts.Correlators, opts.Capturers),
-		stats:           newStats(),
+		stats:           newStats(opts.HistoryBackfill),
 		cache:           lookupCache{claims: map[string]cachedClaim{}, policies: map[string]cachedPolicy{}},
 		held:            map[string][]heldPart{},
 		index:           newLaneIndex(),
@@ -169,6 +169,21 @@ func (r *Relay) routes() *http.ServeMux {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(r.stats.Snapshot())
+	})
+	mux.HandleFunc("/history/nudge", func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if !r.authorized(req) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if r.opts.HistoryNudge != nil {
+			r.opts.HistoryNudge()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("{}"))
 	})
 	mux.HandleFunc("/heartbeat", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodPost {

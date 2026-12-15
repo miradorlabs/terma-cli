@@ -843,7 +843,7 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 			Account:          fx.account,
 			Body:             []byte("payload"),
 			FailOnSignInLost: true,
-			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, ""),
+			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "", false),
 		})
 		var lost *history.SignInLostError
 		var transient *history.TransientError
@@ -862,7 +862,7 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 			Account:          fx.account,
 			Body:             []byte("payload"),
 			FailOnSignInLost: true,
-			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, ""),
+			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "", false),
 		})
 		if !errors.As(err, &lost) {
 			t.Fatalf("after DeleteCredential, Transport.Send = %v, want *history.SignInLostError", err)
@@ -876,7 +876,7 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 		if err := saveSignIn(fx.cfgDir, replacement); err != nil {
 			t.Fatal(err)
 		}
-		check := confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "")
+		check := confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "", false)
 		if got := check(context.Background(), fx.account); got != nil {
 			t.Errorf("confirmSignInLost = %v, want nil for valid replacement session", got)
 		}
@@ -1698,7 +1698,7 @@ func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
 		fx := setupServerKey(t)
 		fx.answer(func(f *historyFixture) {
 			f.holdingsStatus = map[string]int{"": http.StatusOK}
-			f.holdingsBody = map[string]string{"": `{"project_id":"project-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":0,"total_pages":1}}`}
+			f.holdingsBody = map[string]string{"": `{"project_id":"project-a","holdings":[]}`}
 			f.logsStatus = map[string]int{"": http.StatusForbidden, "project-a": http.StatusForbidden}
 			f.logsBody = map[string]string{"": retiredBody, "project-a": retiredBody}
 		})

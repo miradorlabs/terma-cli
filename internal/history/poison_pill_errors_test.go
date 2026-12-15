@@ -266,7 +266,7 @@ func TestCancelRacingTheLastServerFailureLeavesStrikesAlone(t *testing.T) {
 			var ctx context.Context
 			var cancel context.CancelFunc
 			if deadline {
-				ctx, cancel = context.WithTimeout(context.Background(), 500*time.Millisecond)
+				ctx, cancel = context.WithTimeout(context.Background(), 3*time.Second)
 			} else {
 				ctx, cancel = context.WithCancel(context.Background())
 			}

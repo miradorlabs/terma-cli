@@ -15,7 +15,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
+	"github.com/miradorlabs/terma-cli/internal/sqliteread"
 )
 
 var allowedTables = []string{"session_v2", "session_message", "session_part", "session", "message", "part"}

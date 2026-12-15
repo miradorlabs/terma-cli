@@ -1,23 +1,21 @@
 package history
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"sync"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-)
-
-const (
-	discoverWorkers = 8
-	discoverWindow  = 2 * discoverWorkers
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 type segSummary struct {
-	target     RouteTarget
-	ok         bool
-	skipReason string
-	records    int
+	requiresCheckout bool
+	target           RouteTarget
+	ok               bool
+	skipReason       string
+	records          int
 }
 
 type fileScan struct {
@@ -26,6 +24,7 @@ type fileScan struct {
 	skip       string
 	unreadable string
 	segs       []segSummary
+	observed   []cachedSegment
 	err        error
 }
 
@@ -63,13 +62,14 @@ func scanHistoryFiles(
 	resumableKeys map[string]bool,
 	resolver *cwdResolver,
 	consented func(global bool) bool,
+	cache *scanCache,
 ) *fileScans {
-	bySession := indexBySession(files)
-	childrenByParent := buildChildrenMap(files)
+	fam := newFamilyIndex(files)
 	s := &fileScans{}
-	if len(files) < discoverWorkers {
+	workers := cache.workerCount()
+	if len(files) < workers {
 		s.scan = func(i int) fileScan {
-			return scanHistoryFile(ctx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented)
+			return scanHistoryFile(ctx, src, files[i], fam, resumableKeys, resolver, consented, cache)
 		}
 		return s
 	}
@@ -79,7 +79,7 @@ func scanHistoryFiles(
 	for i := range s.results {
 		s.results[i] = make(chan fileScan, 1)
 	}
-	s.slots = make(chan struct{}, discoverWindow)
+	s.slots = make(chan struct{}, 2*workers)
 	jobs := make(chan int)
 	s.wg.Go(func() {
 		defer close(jobs)
@@ -95,57 +95,146 @@ func scanHistoryFiles(
 			jobs <- i
 		}
 	})
-	for range discoverWorkers {
+	for range workers {
 		s.wg.Go(func() {
 			for i := range jobs {
 				if err := workCtx.Err(); err != nil {
 					s.results[i] <- fileScan{err: err}
 					continue
 				}
-				s.results[i] <- scanHistoryFile(workCtx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented)
+				s.results[i] <- scanHistoryFile(workCtx, src, files[i], fam, resumableKeys, resolver, consented, cache)
 			}
 		})
 	}
 	return s
 }
 
+func activeFile(f agents.HistoryFile) bool { return f.Active }
+
+func (fam *familyIndex) needsParentRoute(id string, companions []agents.HistoryFile, resumable map[string]bool) bool {
+	if !slices.ContainsFunc(fam.children[id], func(c agents.HistoryFile) bool { return c.RequireParentRoute }) {
+		return false
+	}
+	return slices.ContainsFunc(companions, func(c agents.HistoryFile) bool {
+		return !c.OutsideSince || resumable[SessionKey(c.SourceSystem, c.SessionID)]
+	})
+}
+
 func scanHistoryFile(
 	ctx context.Context,
 	src agents.HistorySource,
 	f agents.HistoryFile,
-	bySession map[string]agents.HistoryFile,
-	childrenByParent map[string][]agents.HistoryFile,
+	fam *familyIndex,
 	resumableKeys map[string]bool,
 	resolver *cwdResolver,
 	consented func(global bool) bool,
+	cache *scanCache,
 ) fileScan {
 	res := fileScan{key: SessionKey(f.SourceSystem, f.SessionID)}
-	companions := collectFamily(f, bySession, childrenByParent)
-	if f.Active || slices.ContainsFunc(companions, func(c agents.HistoryFile) bool { return c.Active }) {
+	companions := fam.companions(f)
+	if f.Active || slices.ContainsFunc(companions, activeFile) {
 		res.skip = SkipActive
 		return res
 	}
 	if f.OutsideSince && !resumableKeys[res.key] {
 		res.skip = SkipOutsideSince
-		return res
+		if !fam.needsParentRoute(f.SessionID, companions, resumableKeys) {
+			return res
+		}
 	}
 	if unreadable := familyReadError(f, companions); unreadable != "" {
 		res.skip, res.unreadable = SkipUnreadable, unreadable
 		return res
 	}
-	res.companions = companions
-	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{IncludeSupplemental: false, ScanOnly: true}, func(seg agents.HistorySegment) error {
+	if res.skip == "" {
+		res.companions = companions
+	}
+	fp, cacheable := scanFingerprint{}, false
+	if cache.enabled() {
+		fp, cacheable = fingerprintHistoryFile(src, f)
+	}
+	var priorOrigins map[string]string
+	if cacheable {
+		segs, hit, refresh := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp)
+		if hit && !f.RequiresCheckout {
+			copied := false
+			for i, cs := range segs {
+				if err := ctx.Err(); err != nil {
+					res.err = err
+					return res
+				}
+				remote := res.addSegment(ctx, cs.segment(f.SourceSystem, f.SessionID), resolver, consented)
+				if cache.store != nil && cs.WorktreeRemote == "" && remote != "" {
+					if !copied {
+						segs = slices.Clone(segs)
+						copied = true
+					}
+					refresh = true
+					segs[i].WorktreeRemote = remote
+				}
+			}
+			if !slices.ContainsFunc(res.segs, func(s segSummary) bool { return s.ok && s.target.Location.Kind == routing.Unknown }) {
+				if refresh {
+					cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: segs})
+				}
+				return res
+			}
+			res.segs = nil
+		}
+		for _, cs := range segs {
+			if cs.WorktreeRemote != "" {
+				if priorOrigins == nil {
+					priorOrigins = make(map[string]string)
+				}
+				priorOrigins[cs.Cwd] = cs.WorktreeRemote
+			}
+		}
+	}
+	var fresh []cachedSegment
+	var disableReuse bool
+	opts := agents.HistoryReadOptions{
+		ScanOnly:         true,
+		DisableScanCache: func() { disableReuse = true },
+		ObserveOrigin: func(cwd, remote string) {
+			if cachedWorktreeRoot(cwd) != "" {
+				res.observed = append(res.observed, cachedSegment{Cwd: cwd, FallbackRepoURL: sanitizeCachedRemote(remote), UnverifiedRepo: true})
+			}
+		},
+	}
+	res.err = src.ReadHistory(ctx, f, opts, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		target, ok, skipReason := resolver.resolve(ctx, seg)
-		if ok && !consented(target.Project.Policy.Global()) {
-			ok, skipReason = false, SkipNotSelected
-		}
-		if seg.RecordCount > 0 {
-			res.segs = append(res.segs, segSummary{target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
+		remote := res.addSegment(ctx, seg, resolver, consented)
+		worktree := cachedWorktreeRoot(seg.Cwd) != ""
+		if seg.RecordCount > 0 && (cacheable && !disableReuse || worktree) {
+			cs := cachedSegmentOf(seg)
+			cs.WorktreeRemote = cmp.Or(priorOrigins[cs.Cwd], remote)
+			if worktree && (cs.FallbackRepoURL != "" || cs.WorktreeRemote != "") {
+				res.observed = append(res.observed, cs)
+			}
+			if cacheable && !disableReuse {
+				fresh = append(fresh, cs)
+			}
 		}
 		return nil
 	})
+	if !disableReuse && res.err == nil && cacheable {
+		cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: fresh})
+	}
 	return res
+}
+
+func (res *fileScan) addSegment(ctx context.Context, seg agents.HistorySegment, resolver *cwdResolver, consented func(global bool) bool) string {
+	target, ok, skipReason := resolver.resolve(ctx, seg)
+	if ok && !consented(target.Project.Policy.Global()) {
+		ok, skipReason = false, SkipNotSelected
+	}
+	if seg.RecordCount > 0 {
+		res.segs = append(res.segs, segSummary{requiresCheckout: seg.RequiresCheckout, target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
+	}
+	if ok && target.Checkout.Worktree != "" && target.Checkout.Root == seg.Cwd && seg.IsWorktreePath() {
+		return sanitizeCachedRemote(target.Checkout.Remote)
+	}
+	return ""
 }

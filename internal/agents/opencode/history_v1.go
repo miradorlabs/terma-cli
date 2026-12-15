@@ -137,39 +137,58 @@ type msgRow struct {
 }
 
 type partRow struct {
-	id, msgID        string
+	id               string
 	created, updated int64
-	data             []byte
+	part             v1Part
 }
 
-func loadV1(ctx context.Context, tx *sql.Tx, id string) (sessionRow, []msgRow, map[string][]partRow, error) {
+func loadV1(ctx context.Context, tx *sql.Tx, id string) (sessionRow, []msgRow, error) {
 	var s sessionRow
 	err := tx.QueryRowContext(ctx, `SELECT id, COALESCE(parent_id,''), COALESCE(directory,''), COALESCE(title,''), COALESCE(version,''), time_created, time_updated FROM session WHERE id = ?`, id).
 		Scan(&s.id, &s.parentID, &s.directory, &s.title, &s.version, &s.created, &s.updated)
 	if errors.Is(err, sql.ErrNoRows) {
-		return s, nil, nil, fs.ErrNotExist
+		return s, nil, fs.ErrNotExist
 	}
 	if err != nil {
-		return s, nil, nil, err
+		return s, nil, err
 	}
 	msgs, err := queryMsgs(ctx, tx, `SELECT id, '', 0, time_created, time_updated, data FROM message WHERE session_id = ? ORDER BY time_created, id`, id)
-	if err != nil {
-		return s, nil, nil, err
+	return s, msgs, err
+}
+
+func loadV1Parts(ctx context.Context, tx *sql.Tx, id string, decoded []v1Decoded, scanOnly bool) (map[string][]partRow, error) {
+	roles := make(map[string]string, len(decoded))
+	for _, d := range decoded {
+		if !d.copied {
+			roles[d.row.id] = d.msg.Role
+		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT id, message_id, time_created, time_updated, data FROM part WHERE session_id = ? ORDER BY message_id, id`, id)
 	if err != nil {
-		return s, nil, nil, err
+		return nil, err
 	}
 	parts := map[string][]partRow{}
 	for rows.Next() {
 		var p partRow
-		if err := rows.Scan(&p.id, &p.msgID, &p.created, &p.updated, &p.data); err != nil {
+		var msgID string
+		var data sql.RawBytes
+		if err := rows.Scan(&p.id, &msgID, &p.created, &p.updated, &data); err != nil {
 			_ = rows.Close()
-			return s, nil, nil, err
+			return nil, err
 		}
-		parts[p.msgID] = append(parts[p.msgID], p)
+		role := roles[msgID]
+		if role != "user" && role != "assistant" {
+			continue
+		}
+		if json.Unmarshal(data, &p.part) != nil {
+			p.part = v1Part{}
+		}
+		if scanOnly && role == "assistant" {
+			p.part.Text = ""
+		}
+		parts[msgID] = append(parts[msgID], p)
 	}
-	return s, msgs, parts, closeRows(rows)
+	return parts, closeRows(rows)
 }
 
 func queryMsgs(ctx context.Context, tx *sql.Tx, q, id string) ([]msgRow, error) {
@@ -236,7 +255,7 @@ func legacyMsgsOf(decoded []v1Decoded) []legacyMsg {
 }
 
 func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[string]bool, scanOnly bool) (*ocSession, error) {
-	s, msgs, parts, err := loadV1(ctx, tx, id)
+	s, msgs, err := loadV1(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -244,6 +263,10 @@ func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[s
 	legacy := resolveLegacyCwds(s.directory, legacyMsgsOf(decoded))
 	if survivors != nil {
 		decoded = surviving(decoded, survivors)
+	}
+	parts, err := loadV1Parts(ctx, tx, id, decoded, scanOnly)
+	if err != nil {
+		return nil, err
 	}
 	out := &ocSession{id: s.id, parentID: s.parentID, version: s.version, title: s.title}
 	copied := 0
@@ -258,8 +281,7 @@ func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[s
 		if d.msg.Role == "user" {
 			prompts[d.row.id] = true
 			for _, p := range parts[d.row.id] {
-				var vp v1Part
-				if json.Unmarshal(p.data, &vp) == nil && vp.Type == "compaction" {
+				if vp := p.part; vp.Type == "compaction" {
 					compactions[d.row.id] = v1CompactionInfo{
 						reason:     map[bool]string{true: "auto", false: "manual"}[vp.Auto],
 						preTokens:  cmp.Or(positiveInt64(vp.PreTokens), positiveInt64(vp.PreTokensSnake), positiveInt64(vp.TokensBefore), positiveInt64(vp.TokensBeforeSnake)),
@@ -297,19 +319,15 @@ func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[s
 			var texts []string
 			var tools []*ocTool
 			for _, p := range parts[d.row.id] {
-				var vp v1Part
-				if json.Unmarshal(p.data, &vp) != nil {
-					continue
-				}
-				switch vp.Type {
+				switch vp := p.part; vp.Type {
 				case "step-start", "step-finish":
 					stepped = true
 				case "text":
-					if !scanOnly && vp.Text != "" {
+					if vp.Text != "" {
 						texts = append(texts, vp.Text)
 					}
 				case "tool":
-					if t := v1ToolDecoded(s, d, p, &vp, turn, cwd, scanOnly); t != nil {
+					if t := v1ToolDecoded(s, d, &p, turn, cwd, scanOnly); t != nil {
 						tools = append(tools, t)
 					}
 				}
@@ -332,10 +350,7 @@ func v1Prompt(s sessionRow, d *v1Decoded, parts []partRow) (*ocPrompt, bool) {
 	}
 	var texts []string
 	for _, p := range parts {
-		var vp v1Part
-		if json.Unmarshal(p.data, &vp) != nil {
-			continue
-		}
+		vp := p.part
 		if vp.Type == "compaction" {
 			return nil, false
 		}
@@ -394,7 +409,8 @@ type toolState struct {
 	Time     *msTime         `json:"time"`
 }
 
-func v1ToolDecoded(s sessionRow, d *v1Decoded, p partRow, vp *v1Part, turn, cwd string, scanOnly bool) *ocTool {
+func v1ToolDecoded(s sessionRow, d *v1Decoded, p *partRow, turn, cwd string, scanOnly bool) *ocTool {
+	vp := &p.part
 	if vp.Type != "tool" || vp.State.v == nil {
 		return nil
 	}

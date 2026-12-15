@@ -42,6 +42,7 @@ type historyStreamStart struct {
 	StreamVersion       int                  `json:"stream_version"`
 	DryRun              bool                 `json:"dry_run"`
 	Since               string               `json:"since"`
+	SinceAll            bool                 `json:"since_all,omitempty"`
 	ActiveWindowSeconds int64                `json:"active_window_seconds"`
 	Account             historyStreamAccount `json:"account"`
 	Agents              []historyStreamAgent `json:"agents"`
@@ -90,11 +91,6 @@ type historyStreamProjectBlocked struct {
 	ReasonCode string `json:"reason_code"`
 	Reason     string `json:"reason"`
 	Skipped    int    `json:"skipped"`
-}
-
-type historyStreamSummary struct {
-	Type    string          `json:"type"`
-	Summary history.Summary `json:"summary"`
 }
 
 type historyStreamFailure struct {
@@ -306,6 +302,7 @@ func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Du
 		StreamVersion:       historyStreamVersion,
 		DryRun:              dryRun,
 		Since:               since.UTC().Format(time.RFC3339Nano),
+		SinceAll:            since.IsZero(),
 		ActiveWindowSeconds: int64(activeWindow / time.Second),
 		Account:             account,
 		Agents:              []historyStreamAgent{},
@@ -365,10 +362,6 @@ func (s *historyStream) progress(ev history.ProgressEvent) {
 			s.write(newRetryWaitLine(*ev.RetryWait), false)
 		}
 	}
-}
-
-func (s *historyStream) summary(sum history.Summary) {
-	s.finalWritten = s.write(historyStreamSummary{Type: historyLineSummary, Summary: sum}, true)
 }
 
 func (s *historyStream) fail(err error) error {

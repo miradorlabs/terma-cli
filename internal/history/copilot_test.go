@@ -333,12 +333,12 @@ func TestTraceChunkerInteractionAtomicity(t *testing.T) {
 		chunks   int
 		split    bool
 	}{
-		{"one scope near the target", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 50, 10000)}, 1, false},
-		{"two scopes that fit together", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 30, 8000), copilotScope("b", 30, 8000)}, 1, false},
-		{"two scopes that do not fit together", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 40, 8000), copilotScope("b", 40, 8000)}, 2, false},
-		{"request limit below the target", 300 << 10, []*tracepb.ScopeSpans{copilotScope("a", 20, 8000), copilotScope("b", 20, 8000)}, 2, false},
-		{"one scope above the target that fits a request", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 5, 1000), copilotScope("big", 75, 8000), copilotScope("c", 5, 1000)}, 3, false},
-		{"one scope above the request limit", 1 << 20, []*tracepb.ScopeSpans{copilotScope("a", 5, 1000), copilotScope("big", 150, 8000)}, 4, true},
+		{"one scope near the target", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 50, 5000)}, 1, false},
+		{"two scopes that fit together", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 30, 4000), copilotScope("b", 30, 4000)}, 1, false},
+		{"two scopes that do not fit together", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 40, 4000), copilotScope("b", 40, 4000)}, 2, false},
+		{"request limit below the target", 150 << 10, []*tracepb.ScopeSpans{copilotScope("a", 20, 4000), copilotScope("b", 20, 4000)}, 2, false},
+		{"one scope above the target that fits a request", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 5, 500), copilotScope("big", 75, 4000), copilotScope("c", 5, 500)}, 3, false},
+		{"one scope above the request limit", 512 << 10, []*tracepb.ScopeSpans{copilotScope("a", 5, 500), copilotScope("big", 150, 4000)}, 4, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			target := min(TargetChunkBytes, tc.maxBytes)

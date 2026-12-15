@@ -140,6 +140,7 @@ func (w *ChunkWriter) AddTraces(batch *tracepb.TracesData) error {
 	}
 	if w.traces == nil {
 		w.traces = newTraceChunker(w.maxBytes, w.target, w.onChunk)
+		w.traces.drop = w.dropRecord
 	}
 	return w.traces.add(batch)
 }
@@ -165,6 +166,15 @@ type traceChunker struct {
 	cur      *tracepb.TracesData
 	curSpans int
 	estBytes int
+	drop     func()
+}
+
+func singleSpanSize(rs *tracepb.ResourceSpans, ss *tracepb.ScopeSpans, sp *tracepb.Span) int {
+	return proto.Size(&tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+		Resource:   rs.GetResource(),
+		SchemaUrl:  rs.GetSchemaUrl(),
+		ScopeSpans: []*tracepb.ScopeSpans{{Scope: ss.GetScope(), SchemaUrl: ss.GetSchemaUrl(), Spans: []*tracepb.Span{sp}}},
+	}}})
 }
 
 func newTraceChunker(maxBytes, target int, onChunk func(Chunk) error) *traceChunker {
@@ -212,6 +222,17 @@ func (c *traceChunker) add(batch *tracepb.TracesData) error {
 			}
 			for _, sp := range ss.GetSpans() {
 				spanSize := proto.Size(sp) + 16
+				if spanSize+scopeOverhead > c.maxBytes && singleSpanSize(rs, ss, sp) > c.maxBytes {
+					fitted, ok := fitTraceSpan(rs, ss, sp, c.maxBytes)
+					if !ok {
+						if c.drop != nil {
+							c.drop()
+						}
+						continue
+					}
+					sp = fitted
+					spanSize = proto.Size(sp) + 16
+				}
 				grow := spanSize
 				if activeSS == nil {
 					grow += scopeOverhead

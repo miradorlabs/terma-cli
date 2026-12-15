@@ -173,7 +173,7 @@ func TestHoldingsPageMismatchOrEmptyMiddlePageFailsClosed(t *testing.T) {
 		"empty_middle_page": `{"project_id":"project-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":300,"total_pages":2}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(body))
 			}))
@@ -191,7 +191,7 @@ func TestHoldingsPageMismatchOrEmptyMiddlePageFailsClosed(t *testing.T) {
 	}
 }
 
-func TestDryRunLeavesOutSessionWithRecordOverRequestLimit(t *testing.T) {
+func TestDryRunPlansSessionWithRecordOverRequestLimitCut(t *testing.T) {
 	t.Parallel()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
@@ -207,8 +207,8 @@ func TestDryRunLeavesOutSessionWithRecordOverRequestLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sum.Planned) != 0 || sum.SkippedSessions[SkipRecordTooLarge] != 1 {
-		t.Errorf("planned = %+v, skipped = %v; want nothing planned and record_too_large=1", sum.Planned, sum.SkippedSessions)
+	if len(sum.Planned) != 1 || sum.Planned[0].Sessions != 1 || sum.Planned[0].EstimatedBytes > 1024 || sum.SkippedSessions[SkipRecordTooLarge] != 0 {
+		t.Errorf("planned = %+v, skipped = %v; want the session planned with its record cut to fit", sum.Planned, sum.SkippedSessions)
 	}
 }
 

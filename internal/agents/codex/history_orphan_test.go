@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -74,5 +75,114 @@ func TestCodexOutputAfterBoundedFlushIsKept(t *testing.T) {
 	}
 	if !strings.Contains(wire, "KEPT_LONG_OUTPUT") {
 		t.Errorf("an output after the bounded flush was dropped")
+	}
+}
+
+func TestCodexRetiresCallsAcrossTurnBoundaries(t *testing.T) {
+	for _, end := range []string{"turn_aborted", "task_complete", "turn_complete"} {
+		for _, scan := range []bool{true, false} {
+			lines := []string{codexMetaLine("child", "")}
+			for i := range 258 {
+				lines = append(lines, fmt.Sprintf(`{"type":"response_item","payload":{"type":"function_call","call_id":"call-%d","name":"exec_command"}}`, i))
+			}
+			lines = append(lines,
+				fmt.Sprintf(`{"type":"event_msg","payload":{"type":%q}}`, end),
+				`{"type":"turn_context","payload":{"cwd":"/work/b"}}`,
+				`{"type":"event_msg","payload":{"type":"turn_started","turn_id":"next"}}`,
+				`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"call-0","command":["secret"],"formatted_output":"private"}}}`,
+				`{"type":"event_msg","payload":{"type":"user_message","message":"keep"}}`)
+			path := writeCodexRollout(t, t.TempDir(), "rollout-late.jsonl", strings.Join(lines, "\n"), 0600)
+			segs := readCodexShapes(t, agents.HistoryFile{SessionID: "child", Path: path}, true, scan)
+			if len(segs) != 1 || segs[0].RecordCount != 2 {
+				t.Errorf("%s scan=%t unexpected history: %+v", end, scan, segs)
+			}
+		}
+	}
+}
+
+func TestCodexDirectoryAliasCannotLoseOrigin(t *testing.T) {
+	dir := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(dir, alias); err != nil {
+		t.Skip(err)
+	}
+	for _, scan := range []bool{true, false} {
+		for _, cwd := range []string{dir + "/", dir + "/.", alias} {
+			p := newCodexHistoryParser("s", false, scan, func(agents.HistorySegment) error { return nil })
+			if err := p.handleLine([]byte(`{"type":"session_meta","payload":{"cwd":`+jsonText(dir)+`,"git":{"repository_url":"private"}}}`), 0); err != nil {
+				t.Fatal(err)
+			}
+			err := p.handleLine([]byte(`{"type":"turn_context","payload":{"cwd":`+jsonText(cwd)+`}}`), 0)
+			if cwd == alias {
+				if err == nil {
+					t.Error("accepted an ambiguous alias")
+				}
+			} else if remote, _ := p.gitFor(p.cwd); err != nil || remote != "private" {
+				t.Errorf("lost origin for %q: %q %v", cwd, remote, err)
+			}
+		}
+	}
+}
+
+func TestCodexStandaloneCommandMustBelongToCurrentTurn(t *testing.T) {
+	for _, tc := range []struct {
+		name, change, turn, cwd string
+		keep                    bool
+	}{
+		{"matching", `{"turn_id":"new","cwd":"/work/b"}`, "new", "file:///work/b", true},
+		{"started before context", `{"turn_id":"new","cwd":"/work/b"}`, "new", "", true},
+		{"standalone", `{"turn_id":"new","cwd":"/work/b"}`, "new", "", true},
+		{"late", `{"turn_id":"new","cwd":"/work/b"}`, "old", "file:///work/a", false},
+		{"wrong turn", `{"turn_id":"new","cwd":"/work/b"}`, "old", "", false},
+		{"wrong location", `{"turn_id":"new","cwd":"/work/b"}`, "new", "file:///work/a", false},
+		{"untagged", `{"turn_id":"new","cwd":"/work/b"}`, "", "file:///work/a", false},
+		{"no evidence", `{"turn_id":"new","cwd":"/work/b"}`, "", "", false},
+		{"same location", `{"turn_id":"new","cwd":"/work/a"}`, "old", "", false},
+		{"stale turn", `{"cwd":"/work/b"}`, "old", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := []string{
+				`{"type":"turn_context","payload":{"turn_id":"old","cwd":"/work/a"}}`,
+				`{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"call-1","name":"exec","input":"command"}}`,
+				`{"type":"turn_context","payload":` + tc.change + `}`,
+				fmt.Sprintf(`{"type":"event_msg","payload":{"type":"item_completed","turn_id":%q,"item":{"type":"CommandExecution","id":"exec-1","cwd":%q,"command":["command"],"formatted_output":"MARKER"}}}`, tc.turn, tc.cwd),
+			}
+			if tc.name == "started before context" {
+				lines = slices.Insert(lines, 2, `{"type":"event_msg","payload":{"type":"task_started","turn_id":"new"}}`)
+			}
+			path := writeCodexRollout(t, t.TempDir(), "rollout-exec.jsonl", strings.Join(lines, "\n"), 0600)
+			for _, scan := range []bool{true, false} {
+				segs := readCodexShapes(t, agents.HistoryFile{SessionID: "s", Path: path}, false, scan)
+				if tc.keep && (len(segs) != 1 || segs[0].RecordCount != 2) || !tc.keep && len(segs) != 0 {
+					t.Errorf("scan=%t segments=%+v", scan, segs)
+				}
+			}
+			if _, wire := readCodexLines(t, lines); strings.Contains(wire, "MARKER") != tc.keep {
+				t.Errorf("unexpected replay %q", wire)
+			}
+		})
+	}
+}
+
+func TestCodexDelayedExecutionFromResumedRollout(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "codex_rollout_resumed.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := strings.Split(strings.NewReplacer("{{ID}}", "child", "{{UNLISTED}}", "/work/a", "{{LISTED}}", "/work/b").Replace(string(raw)), "\n")
+	late := fixture[14]
+	for _, completion := range []string{late, strings.Replace(late, `"turn_id":"`+resumedTurn1+`",`, "", 1)} {
+		lines := []string{fixture[0], fixture[1], fixture[7], fixture[12], fixture[21], fixture[22], fixture[24], fixture[28], completion, fixture[33], fixture[35]}
+		path := writeCodexRollout(t, t.TempDir(), "rollout-resumed.jsonl", strings.Join(lines, "\n"), 0600)
+		for _, scan := range []bool{true, false} {
+			segs := readCodexShapes(t, agents.HistoryFile{SessionID: "child", Path: path}, false, scan)
+			if len(segs) != 1 || segs[0].Cwd != "/work/b" || segs[0].RecordCount != 2 {
+				t.Errorf("scan=%t segments=%+v", scan, segs)
+			}
+		}
+		_, wire := readCodexLines(t, lines)
+		if strings.Contains(wire, "UNLISTEDCODEX") || !strings.Contains(wire, "P8 LISTEDCODEX") {
+			t.Error("expected only the second command")
+		}
 	}
 }

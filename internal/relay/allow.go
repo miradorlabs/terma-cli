@@ -13,7 +13,7 @@ var genericSafeKeys = setOf(
 	semconv.MiradorProjectIDKey, semconv.TermaVersionKey, semconv.TermaRelayAttributionKey, semconv.TermaRelaySessionIDKey, semconv.TermaAccountSeatIDKey,
 	semconv.GenAIMainAgentNameKey, semconv.GenAIConversationCompactedKey,
 	semconv.TermaEvidenceSourceKey, semconv.TermaTurnIDKey, semconv.TermaHookEventKey, semconv.TermaStepIndexKey, semconv.TermaOperationDurationMsKey,
-	semconv.TermaSessionHistoricalKey,
+	semconv.TermaSessionHistoricalKey, semconv.TermaRecordTruncatedKey,
 	semconv.TermaSessionParentIDKey,
 	semconv.TermaAgentIDKey, semconv.TermaAgentParentIDKey, semconv.TermaAgentPathKey, semconv.TermaAgentTypeKey, semconv.TermaAgentIsSubagentKey,
 	semconv.TermaModelCallCategoryKey,

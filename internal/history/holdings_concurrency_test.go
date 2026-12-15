@@ -21,7 +21,7 @@ func TestHoldingsAskForTheBasicViewInParallelChunks(t *testing.T) {
 	var inFlight, peak, calls atomic.Int32
 	var mu sync.Mutex
 	views := map[string]bool{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		cur := inFlight.Add(1)
 		defer inFlight.Add(-1)
@@ -74,7 +74,7 @@ func TestHoldingsAskForTheBasicViewInParallelChunks(t *testing.T) {
 func TestHoldingsReturnTheFailingChunksErrorNotACancel(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		if strings.Contains(r.URL.Query().Get("filter"), "sess-000") {
 			w.WriteHeader(http.StatusForbidden)
@@ -110,7 +110,7 @@ func TestHoldingsChunksWaitOutTheLongestRetryAfter(t *testing.T) {
 	shortArrived := make(chan struct{})
 	retries := map[string]time.Time{}
 	seen := map[string]int{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(legacyHoldingsOnly(func(w http.ResponseWriter, r *http.Request) {
 		filter := r.URL.Query().Get("filter")
 		chunk := "other"
 		switch {
@@ -182,11 +182,11 @@ func TestParallelDiscoveryScanMatchesTheSerialScan(t *testing.T) {
 	state := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	consented := func(bool) bool { return true }
 	resolver := newCwdResolver(state, "", false, "", "", now)
-	parallel := scanHistoryFiles(context.Background(), src, src.files, map[string]bool{}, resolver, consented)
+	parallel := scanHistoryFiles(context.Background(), src, src.files, map[string]bool{}, resolver, consented, nil)
 	defer parallel.stop()
-	bySession, children := indexBySession(src.files), buildChildrenMap(src.files)
+	fam := newFamilyIndex(src.files)
 	for i, f := range src.files {
-		want := scanHistoryFile(context.Background(), src, f, bySession, children, map[string]bool{}, newCwdResolver(state, "", false, "", "", now), consented)
+		want := scanHistoryFile(context.Background(), src, f, fam, map[string]bool{}, newCwdResolver(state, "", false, "", "", now), consented, nil)
 		got := parallel.get(i)
 		if got.key != want.key || got.skip != want.skip || len(got.segs) != len(want.segs) || len(got.companions) != len(want.companions) || (got.err == nil) != (want.err == nil) {
 			t.Fatalf("file %d: parallel %+v, serial %+v", i, got, want)

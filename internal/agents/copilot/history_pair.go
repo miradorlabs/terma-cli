@@ -133,6 +133,9 @@ func (r *cpReplay) assistant(ev cpEnvelope) {
 	if d.Model == "" && d.APICallID == "" && d.OutputTokens == 0 && d.Content == "" {
 		return
 	}
+	if r.scanOnly {
+		d.Content = ""
+	}
 	snap := r.bytes.Snapshot(scope)
 	if lg := r.lastGroup[scope]; lg != nil && d.APICallID != "" && lg.apiCallID == d.APICallID && lg.inter == in {
 		lg.content = capUTF8(lg.content+d.Content, maxMessageBytes)

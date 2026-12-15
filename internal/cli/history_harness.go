@@ -13,7 +13,11 @@ import (
 const historyErrUnknownHarness = "unknown_harness"
 
 func (app *App) historyHarnesses(cmd *cobra.Command, raw []string) (map[string]bool, error) {
-	if !cmd.Flags().Changed("harness") {
+	return app.historyHarnessList(cmd.Flags().Changed("harness"), raw)
+}
+
+func (app *App) historyHarnessList(given bool, raw []string) (map[string]bool, error) {
+	if !given {
 		return nil, nil
 	}
 	want := joinNames(app.availableAgentNames())

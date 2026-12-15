@@ -140,6 +140,27 @@ func fxLink(t *testing.T, dir, prev, sessionID string, writePrev bool) {
 	}
 }
 
+func TestCopilotDiscoveryReadsHeadersAcrossBufferBoundaries(t *testing.T) {
+	home := fxHome(t)
+	padding := strings.Repeat("x", 12<<10)
+	checkpoint := `{"checkpoint":true,"type":"session.start","data":{"text":"` + padding + `"}}` + "\n"
+	link := (&fxJournal{}).ev("session.journal_link", map[string]any{"padding": padding, "previousFile": "events.1.jsonl", "sessionId": fxSession})
+	dir := fxWrite(t, home, fxSession, nil, nil)
+	fxFile(t, filepath.Join(dir, copilotEventsName), checkpoint+link.text())
+	previous := filepath.Join(dir, "events.1.jsonl")
+	fxFile(t, previous, fxBasic(t.TempDir()).text())
+	files, err := (Agent{}).DiscoverHistory(t.Context(), agents.HistoryDiscoverOptions{})
+	if err != nil || len(files) != 1 || files[0].CompanionReadError != "" || !slices.Contains(files[0].ExtraPaths, previous) {
+		t.Fatalf("lost journal link: %+v err=%v", files, err)
+	}
+	start := `{"type":"session.start","data":{"text":"` + padding + `","detachedFromSpawningParentSessionId":"` + fxOther + `"}}`
+	fxFile(t, previous, checkpoint+start)
+	files, err = (Agent{}).DiscoverHistory(t.Context(), agents.HistoryDiscoverOptions{})
+	if err != nil || len(files) != 1 || files[0].CompanionReadError == "" {
+		t.Fatalf("missed detached child: %+v err=%v", files, err)
+	}
+}
+
 func TestCopilotHistoryRotatedJournalSkipsCheckpointsAndRejectsHugeLines(t *testing.T) {
 	home := fxHome(t)
 	cwd := t.TempDir()

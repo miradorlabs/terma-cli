@@ -3,6 +3,7 @@ package codex
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"time"
 	"unicode/utf8"
 
@@ -32,14 +33,33 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 			RepositoryURL string `json:"repository_url"`
 		} `json:"git"`
 	}
-	if json.Unmarshal(raw, &pl) != nil {
-		return nil
+	if json.Unmarshal(raw, &pl) != nil || string(raw) == "null" {
+		return errors.New("invalid Codex session metadata")
 	}
 	if id := cmp.Or(pl.ID, pl.SessionID); session.ValidID(id) && p.sessionID == "" {
 		p.sessionID = id
 	}
+	var repoURL, branch string
+	if pl.Git != nil {
+		repoURL, branch = pl.Git.RepositoryURL, pl.Git.Branch
+	}
+	if repoURL != "" && p.observeOrigin != nil {
+		p.observeOrigin(pl.Cwd, repoURL)
+	}
+	prevURL, prevBranch := p.gitFor(pl.Cwd)
+	if p.parentSessionID != "" && repoURL != prevURL {
+		return errors.New("inconsistent Codex subagent repository")
+	}
+	if err := p.setLocation(pl.Cwd, repoURL != prevURL || branch != prevBranch); err != nil {
+		return err
+	}
+	if err := p.applySessionSource(pl.Source); err != nil {
+		return err
+	}
+	p.metaCwd, p.metaRepoURL, p.metaBranch = pl.Cwd, repoURL, branch
+	p.checkout = independentCheckout
+	p.hasMeta = true
 	if !p.scanOnly {
-		p.applySessionSource(pl.Source)
 		p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
 		if t := parseCodexTime(pl.Timestamp); !t.IsZero() {
 			p.metaTime = t
@@ -56,18 +76,37 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 			p.modelProvider = pl.ModelProvider
 		}
 	}
-	p.metaCwd = pl.Cwd
-	if pl.Git != nil {
-		p.metaRepoURL = pl.Git.RepositoryURL
-		p.metaBranch = pl.Git.Branch
+	return nil
+}
+
+func (p *codexHistoryParser) handleThreadSettings(raw json.RawMessage) error {
+	if err := p.applyContextCwd(raw); err != nil {
+		return err
 	}
-	return p.setCwd(pl.Cwd)
+	var settings struct {
+		Model           string `json:"model"`
+		ReasoningEffort string `json:"reasoning_effort"`
+	}
+	if json.Unmarshal(raw, &settings) != nil {
+		return nil
+	}
+	if settings.Model != "" {
+		p.model = settings.Model
+		p.firstModel = cmp.Or(p.firstModel, p.model)
+	}
+	if settings.ReasoningEffort != "" {
+		p.effort = settings.ReasoningEffort
+		p.firstEffort = cmp.Or(p.firstEffort, p.effort)
+	}
+	return nil
 }
 
 func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
+	if err := p.applyContextCwd(raw); err != nil {
+		return err
+	}
 	var pl struct {
 		TurnID            string `json:"turn_id"`
-		Cwd               string `json:"cwd"`
 		Model             string `json:"model"`
 		Effort            string `json:"effort"`
 		ContextWindow     int64  `json:"model_context_window"`
@@ -83,11 +122,6 @@ func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
 		return nil
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
-	if pl.Cwd != "" {
-		if err := p.setCwd(pl.Cwd); err != nil {
-			return err
-		}
-	}
 	if m := cmp.Or(pl.Model, pl.CollaborationMode.Settings.Model); m != "" {
 		p.model = m
 		p.firstModel = cmp.Or(p.firstModel, m)
@@ -96,6 +130,10 @@ func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
 		p.effort = e
 		p.firstEffort = cmp.Or(p.firstEffort, e)
 	}
+	if p.awaitingContext && pl.TurnID == p.turnID && pl.TurnID != "" {
+		p.turnMoved = false
+	}
+	p.awaitingContext = false
 	if pl.TurnID != "" && pl.TurnID != p.turnID {
 		if err := p.flushPendingCompaction(); err != nil {
 			return err
@@ -103,15 +141,26 @@ func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
 		p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
 		if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
 			p.turnID = pl.TurnID
+			p.turnMoved = false
 		}
 	}
 	return nil
 }
 
-func (p *codexHistoryParser) applySessionSource(raw json.RawMessage) {
+func (p *codexHistoryParser) applySessionSource(raw json.RawMessage) error {
 	spawn, isAux, auxKind := parseCodexSessionSource(raw)
-	if session.ValidID(spawn.ParentThreadID) {
+	if !session.ValidID(spawn.ParentThreadID) {
+		spawn.ParentThreadID = ""
+	}
+	if p.hasMeta && spawn.ParentThreadID != p.parentSessionID {
+		return errors.New("inconsistent Codex session parent")
+	}
+	if spawn.ParentThreadID != "" {
 		p.parentSessionID = spawn.ParentThreadID
+		if p.allowParent != nil && !p.allowParent(p.parentSessionID) {
+			p.identity = contexttelemetry.AgentIdentity{AgentID: p.sessionID, IsSubagent: true}
+			return nil
+		}
 		p.identity = contexttelemetry.AgentIdentity{
 			AgentID:       p.sessionID,
 			ParentAgentID: spawn.ParentThreadID,
@@ -119,11 +168,12 @@ func (p *codexHistoryParser) applySessionSource(raw json.RawMessage) {
 			AgentPath:     spawn.AgentPath,
 			IsSubagent:    true,
 		}
-		return
+		return nil
 	}
 	if isAux || contexttelemetry.IsAuxiliaryPurpose(auxKind) {
 		p.isAuxiliary = true
 	}
+	return nil
 }
 
 func (p *codexHistoryParser) updateContextWindow(windowSize, compactionThreshold int64) {

@@ -6,11 +6,13 @@ import (
 	"runtime"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/histmeta"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+	emit = histmeta.Emit(opts, emit)
 	if runtime.GOOS == "windows" {
 		return nil
 	}
@@ -33,13 +35,15 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 		return err
 	}
 	defer loc.close()
+	s := loc.summary
+	remote, verified := s.observeOrigin(opts.ObserveOrigin)
 	f, _, err := openGrokFile(loc.dir, grokUpdatesName)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	s := loc.summary
-	seg := agents.HistorySegment{SourceSystem: name, SessionID: file.SessionID, Cwd: s.Info.Cwd, FallbackRepoURL: grokRepoURL(s.GitRemotes)}
+	seg := agents.HistorySegment{SourceSystem: name, SessionID: file.SessionID, Cwd: s.Info.Cwd, FallbackRepoURL: remote}
+	seg.RequiresCheckout = !verified
 	if s.HeadBranch != "HEAD" {
 		seg.FallbackBranch = s.HeadBranch
 	}
@@ -72,6 +76,18 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 	}
 	seg.RecordCount = r.sink.count
 	return emit(seg)
+}
+
+func (s grokSummary) observeOrigin(observe func(string, string)) (string, bool) {
+	remote, verified := grokRepoURL(s.GitRemotes)
+	if observe != nil {
+		if verified {
+			observe(s.Info.Cwd, remote)
+		} else {
+			observe(s.Info.Cwd, "")
+		}
+	}
+	return remote, verified
 }
 
 func grokEntrypoint(s grokSummary) string {

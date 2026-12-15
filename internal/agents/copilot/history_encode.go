@@ -196,6 +196,7 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 			if prompt != nil {
 				initiator = "user"
 				attrs = addStr(attrs, "gen_ai.input.messages", messagesJSON("user", prompt.content))
+				prompt.content = ""
 			}
 			e.provider, e.model = cmp.Or(e.provider, provider), cmp.Or(e.model, c.model)
 		}
@@ -241,6 +242,7 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 	}
 	if c.group != nil {
 		attrs = addStr(attrs, "gen_ai.output.messages", messagesJSON("assistant", c.group.content))
+		c.group.content = ""
 	}
 	sp := &tracepb.Span{TraceId: e.traceID, SpanId: id, ParentSpanId: parent, Name: strings.TrimSpace("chat " + c.model), Kind: tracepb.Span_SPAN_KIND_CLIENT}
 	if c.errType != "" {

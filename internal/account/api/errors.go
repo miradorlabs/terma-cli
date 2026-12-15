@@ -11,12 +11,15 @@ import (
 )
 
 type Error struct {
-	StatusCode int
-	Code       string
-	Reason     string
-	Message    string
-	RequestID  string
-	RetryAfter time.Duration
+	StatusCode       int
+	Code             string
+	Reason           string
+	Message          string
+	RequestID        string
+	RetryAfter       time.Duration
+	RetryAfterHeader string
+
+	FromAuthHost bool
 }
 
 const (
@@ -89,7 +92,7 @@ func parseError(resp *http.Response) error {
 			Details []map[string]any `json:"details"`
 		} `json:"error"`
 	}
-	apiErr := &Error{StatusCode: resp.StatusCode, RetryAfter: retryAfter(resp.Header.Get("Retry-After"))}
+	apiErr := &Error{StatusCode: resp.StatusCode, RetryAfter: retryAfter(resp.Header.Get("Retry-After")), RetryAfterHeader: resp.Header.Get("Retry-After")}
 	if json.Unmarshal(body, &envelope) == nil && envelope.Error.Message != "" {
 		apiErr.Code = envelope.Error.Code
 		apiErr.Reason = envelope.Error.Reason

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -15,10 +16,18 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 const claudeSourceSystem = "claude"
+
+const (
+	claudePeekLineMax = 1 << 20
+	claudeLineMax     = 64 << 20
+)
+
+var errLineTooLong = errors.New("a transcript line is larger than terma reads")
 
 func (Agent) SourceSystem() string { return claudeSourceSystem }
 
@@ -163,7 +172,10 @@ func peekClaudeSessionID(path string) string {
 	defer func() { _ = f.Close() }()
 	br := bufio.NewReader(f)
 	for range 64 {
-		line, err := br.ReadBytes('\n')
+		line, over, err := pisession.ReadLineBounded(br, claudePeekLineMax)
+		if over {
+			return ""
+		}
 		if len(line) > 0 {
 			var rec struct {
 				SessionID string `json:"sessionId"`
@@ -232,7 +244,10 @@ func readJSONLLines(ctx context.Context, path string, handle func(line []byte) e
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, rerr := readLineSlice(br, &scratch)
+		line, _, over, rerr := pisession.ReadLineScratch(br, &scratch, claudeLineMax)
+		if over {
+			return fmt.Errorf("%s: %w", path, errLineTooLong)
+		}
 		if len(line) > 0 {
 			if err := handle(line); err != nil {
 				return err
@@ -245,22 +260,4 @@ func readJSONLLines(ctx context.Context, path string, handle func(line []byte) e
 			return rerr
 		}
 	}
-}
-
-func readLineSlice(br *bufio.Reader, scratch *[]byte) ([]byte, error) {
-	frag, err := br.ReadSlice('\n')
-	if !errors.Is(err, bufio.ErrBufferFull) {
-		return frag, err
-	}
-	buf := append((*scratch)[:0], frag...)
-	for errors.Is(err, bufio.ErrBufferFull) {
-		frag, err = br.ReadSlice('\n')
-		buf = append(buf, frag...)
-	}
-	if cap(buf) <= 1<<20 {
-		*scratch = buf
-	} else {
-		*scratch = nil
-	}
-	return buf, err
 }
