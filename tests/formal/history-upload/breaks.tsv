@@ -39,3 +39,7 @@ worktree-safety	keepFirstClaim	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invari
 worktree-safety	preferLinked	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
 worktree-safety	clearAmbiguity	ConflictPersists	fail:ConflictPersists	invariant
 worktree-safety	dropUncached	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
+worktree-safety	trustPartial	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
+worktree-safety	sendEarly	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
+requests-safety	trustHeldParent	ParentInRoute	fail:ParentInRoute	invariant
+requests-safety	staleParent	NoStaleRequest	fail:NoStaleRequest	invariant

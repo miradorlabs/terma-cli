@@ -5,11 +5,12 @@ CONSTANT Break
 ASSUME Break \in {"none", "skipSetup", "dropCheckout", "unguardedReplay",
                   "forgetReplan", "forgetPause", "unboundedFastRetry", "chargeOffline",
                   "carryOfflineBudget", "ignoreLookupTime", "ignoreSendTime",
-                  "lookupExcludedParent", "emitExcludedParent", "dropParent"}
+                  "lookupExcludedParent", "emitExcludedParent", "dropParent",
+                  "trustHeldParent", "staleParent"}
 
 \* One changed condition between attempts. A selection change keeps the
 \* enrollment eligible, whereas removal does not.
-Faults == {"none", "setup", "checkout", "changed", "removed"}
+Faults == {"none", "setup", "checkout", "parentCheckout", "changed", "removed"}
 Lookups == {"batch", "legacy", "replay"}
 Sends == {"post", "retry"}
 Requests == Lookups \cup Sends
@@ -19,9 +20,9 @@ MaxRetry == 2
 MaxFailures == 5
 
 VARIABLES phase, fault, budget, slept, elapsed, lateWait, server, serverErrors,
-          failures, admitted, last, eligible, included
+          failures, admitted, last, eligible, included, present
 timing == <<slept, elapsed, lateWait>>
-vars == <<phase, fault, budget, timing, server, serverErrors, failures, admitted, last, eligible, included>>
+vars == <<phase, fault, budget, timing, server, serverErrors, failures, admitted, last, eligible, included, present>>
 
 Init ==
     /\ phase = "batch" /\ fault = "none"
@@ -29,16 +30,17 @@ Init ==
     /\ elapsed = 0 /\ lateWait = FALSE
     /\ server = 0 /\ serverErrors = 0 /\ failures = 0
     /\ admitted = "none" /\ last = "none"
-    /\ eligible \in SUBSET Ancestors /\ included = {}
+    /\ eligible \in SUBSET Ancestors /\ included = {} /\ present \in BOOLEAN
 
 Change ==
     /\ phase \in Requests /\ fault = "none"
     /\ fault' \in Faults \ {"none"}
-    /\ UNCHANGED <<phase, budget, timing, server, serverErrors, failures, admitted, last, eligible, included>>
+    /\ UNCHANGED <<phase, budget, timing, server, serverErrors, failures, admitted, last, eligible, included, present>>
 
 Allowed ==
     \/ fault = "none"
     \/ (fault = "setup" /\ Break = "skipSetup")
+    \/ (fault = "parentCheckout" /\ "parent" \in eligible /\ Break = "staleParent")
     \/ (fault = "checkout" /\ Break = "dropCheckout")
     \/ (phase \in {"legacy", "replay", "retry"} /\ Break = "unguardedReplay")
 
@@ -47,7 +49,7 @@ Stop ==
     /\ phase' = CASE fault = "setup" /\ Break # "forgetPause" -> "paused"
                    [] fault = "changed" /\ Break # "forgetReplan" -> "replan"
                    [] OTHER -> "stopped"
-    /\ UNCHANGED <<fault, budget, timing, server, serverErrors, failures, admitted, last, eligible, included>>
+    /\ UNCHANGED <<fault, budget, timing, server, serverErrors, failures, admitted, last, eligible, included, present>>
 
 RetryPhase == IF phase \in Lookups THEN phase ELSE "retry"
 IgnoreTime == IF phase \in Lookups THEN Break = "ignoreLookupTime" ELSE Break = "ignoreSendTime"
@@ -90,19 +92,21 @@ Proceed ==
              ELSE /\ ResetWait /\ server' = 0 /\ serverErrors' = 0
 
 \* The child has a route. A lookup walks the eligible prefix of its family.
-\* A content request can carry only its immediate parent.
+\* Codex includes an eligible parent. OpenCode also requires prior presence.
+\* A stale holdings or ledger entry alone never proves the parent route.
 ParentIDs ==
     CASE Break = "dropParent" -> {}
       [] phase \in Lookups /\ Break = "lookupExcludedParent" -> Ancestors
       [] phase \in Sends /\ Break = "emitExcludedParent" -> {"parent"}
+      [] phase \in Sends /\ present /\ Break = "trustHeldParent" -> {"parent"}
       [] "parent" \notin eligible -> {}
       [] phase \in Lookups -> eligible
-      [] OTHER -> {"parent"}
+      [] OTHER -> IF present THEN {"parent"} ELSE {}
 
 Attempt ==
     /\ phase \in Requests /\ Allowed
     /\ admitted' = fault /\ included' = ParentIDs
-    /\ UNCHANGED <<fault, budget, eligible>>
+    /\ UNCHANGED <<fault, budget, eligible, present>>
     /\ (Proceed \/ Offline \/ Server)
 
 Next == Change \/ Stop \/ Attempt \/ (phase \in Terminal /\ UNCHANGED vars)
@@ -113,12 +117,12 @@ TypeOK ==
     /\ slept \in Nat /\ failures \in 0..MaxFailures /\ server \in Nat /\ serverErrors \in 0..MaxFailures
     /\ elapsed \in Nat /\ lateWait \in BOOLEAN
     /\ last \in {"none", "success", "offline", "server", "throttle"}
-    /\ eligible \subseteq Ancestors /\ included \subseteq Ancestors
+    /\ eligible \subseteq Ancestors /\ included \subseteq Ancestors /\ present \in BOOLEAN
 
 ParentInRoute ==
     /\ included \subseteq eligible
     /\ ("grandparent" \in included => "parent" \in included)
-    /\ (last # "none" /\ "parent" \in eligible => "parent" \in included)
+    /\ (last # "none" /\ present /\ "parent" \in eligible => "parent" \in included)
 NoStaleRequest == admitted = "none"
 SetupLossPauses == (fault = "setup" /\ phase \in Terminal) => phase = "paused"
 ReplanIfSelected == (fault = "changed" /\ phase \in Terminal) => phase = "replan"

@@ -38,7 +38,7 @@ With `boat` on `PATH`, `tests/formal/run.sh` runs each area in a throwaway `--ty
 
 Exit 0 means every config and vacuity break matched its expected verdict. A config expected to fail is a documented finding on `main` (paired with a sibling must-pass twin) or a historical regression check: never flip its expectation or weaken an invariant to make a run pass.
 
-The history upload checks cover `e58e35945200d2202244f99c8d435384e5fbd201`. The history queue checks cover `cf1e0898e12b411712569f1be15cb07e6ffe5f4f`. Run the matching configuration with `tests/formal/run.sh`.
+The history upload checks cover `b4950f820b13f24e0c61d98f0c3cf3111b95b11c`. The history queue checks cover `cf1e0898e12b411712569f1be15cb07e6ffe5f4f`. Run the matching configuration with `tests/formal/run.sh`.
 
 | Area and arguments | Coverage |
 |---|---|
