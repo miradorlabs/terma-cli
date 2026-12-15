@@ -79,7 +79,10 @@ func Run(f *Form) ([]Item, error) {
 	p := style.For(out)
 	var prev frame
 	draw := func() {
-		width, height, _ := term.GetSize(int(out.Fd()))
+		width, height, err := term.GetSize(int(out.Fd()))
+		if err != nil {
+			width, height = 0, 0
+		}
 		next := f.render(p, width, height)
 		next.draw(out, prev)
 		prev = next

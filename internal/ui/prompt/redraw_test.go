@@ -107,3 +107,35 @@ func TestRedrawWhenTitleHasScrolledOffscreen(t *testing.T) {
 		}
 	}
 }
+
+func TestRedrawShorterWrappedLine(t *testing.T) {
+	t.Parallel()
+	f := &Form{Items: []Item{{Label: "123456789012"}}}
+	prev := f.render(style.Plain(), 10, 24)
+	f.Items[0].Label = "123456"
+	next := f.render(style.Plain(), 10, 24)
+	var buf bytes.Buffer
+	next.draw(&buf, prev)
+	if prev.rows != 2 || next.rows != 2 || !strings.Contains(buf.String(), "\x1b[0J") {
+		t.Errorf("shortened second row must be cleared: %q", buf.String())
+	}
+}
+
+func TestRedrawUnknownTerminalSize(t *testing.T) {
+	t.Parallel()
+	for _, size := range [][2]int{{0, 0}, {0, 24}, {80, 0}} {
+		f := form()
+		f.init()
+		prev := f.render(style.Plain(), size[0], size[1])
+		var buf bytes.Buffer
+		prev.draw(&buf, prev)
+		if buf.Len() != 0 {
+			t.Errorf("unchanged prompt wrote %q", buf.String())
+		}
+		f.handle(keyDown)
+		f.render(style.Plain(), size[0], size[1]).draw(&buf, prev)
+		if !strings.Contains(buf.String(), "\x1b[0J") {
+			t.Errorf("size %v: expected full redraw, got %q", size, buf.String())
+		}
+	}
+}

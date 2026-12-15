@@ -40,11 +40,17 @@ func (f frame) canUpdate(prev frame) bool {
 	}
 	up := f.rows
 	for i, line := range f.lines {
-		if line.rows != prev.lines[i].rows {
+		old := prev.lines[i]
+		if line.rows != old.rows {
 			return false
 		}
-		if f.height > 0 && up >= f.height && line.text != prev.lines[i].text {
-			return false
+		if line.text != old.text {
+			if f.width <= 0 || up >= f.height {
+				return false
+			}
+			if line.rows > 1 && visibleWidth(line.text) < visibleWidth(old.text) {
+				return false
+			}
 		}
 		up -= line.rows
 	}
