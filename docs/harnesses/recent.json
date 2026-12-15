@@ -1,7 +1,39 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T21:22:29.005943531Z",
+  "generated_at": "2026-12-15T21:40:40.008853661Z",
   "versions": [
+    {
+      "harness": "gemini",
+      "name": "Gemini CLI",
+      "version": "0.74.0",
+      "released_at": "2026-12-15T21:22:01.837Z",
+      "captured_at": "2026-12-15T21:40:40.008853661Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.73.0",
+      "changes": 2,
+      "categories": {
+        "request": 1,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 0
+      },
+      "undocumented": 2,
+      "highlights": [
+        "Header x-goog-api-client: google-genai-sdk/1.30.0 gl-node/v24.22.3 → google-genai-sdk/1.30.0 gl-node/v24.23.0",
+        "On-disk transcript path changed"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-15T21:40:40.008853661Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6248,29 +6280,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid"
-    },
-    {
-      "harness": "gemini",
-      "name": "Gemini CLI",
-      "version": "0.62.0",
-      "released_at": "2026-09-29T21:25:44.188Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "0.61.0",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
     }
   ]
 }

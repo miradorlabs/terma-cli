@@ -18050,6 +18050,72 @@
     "test": "TestRelayGeminiToolsGetNoExporter/v0.73.0"
   },
   {
+    "harness": "gemini",
+    "version": "0.74.0",
+    "platform": "darwin/arm64",
+    "capability": "relay.content_allowed",
+    "result": "pass",
+    "last_run": "2026-12-15T21:38:44.073137Z",
+    "first_passed": "2026-12-15T21:38:44.073137Z",
+    "terma": "terma version dev",
+    "test": "TestRelayGemini/v0.74.0/content"
+  },
+  {
+    "harness": "gemini",
+    "version": "0.74.0",
+    "platform": "darwin/arm64",
+    "capability": "relay.content_withheld",
+    "result": "pass",
+    "last_run": "2026-12-15T21:38:55.116274Z",
+    "first_passed": "2026-12-15T21:38:55.116274Z",
+    "terma": "terma version dev",
+    "test": "TestRelayGemini/v0.74.0/withheld"
+  },
+  {
+    "harness": "gemini",
+    "version": "0.74.0",
+    "platform": "darwin/arm64",
+    "capability": "relay.equivalent",
+    "result": "pass",
+    "last_run": "2026-12-15T21:38:32.917923Z",
+    "first_passed": "2026-12-15T21:38:32.917923Z",
+    "terma": "terma version dev",
+    "test": "TestRelayWorkloadsGemini/v0.74.0"
+  },
+  {
+    "harness": "gemini",
+    "version": "0.74.0",
+    "platform": "darwin/arm64",
+    "capability": "relay.only_opted_in",
+    "result": "pass",
+    "last_run": "2026-12-15T21:39:11.868124Z",
+    "first_passed": "2026-12-15T21:39:11.868124Z",
+    "terma": "terma version dev",
+    "test": "TestRelayGeminiOutsideARepository/v0.74.0"
+  },
+  {
+    "harness": "gemini",
+    "version": "0.74.0",
+    "platform": "darwin/arm64",
+    "capability": "relay.telemetry",
+    "result": "pass",
+    "last_run": "2026-12-15T21:38:55.116726Z",
+    "first_passed": "2026-12-15T21:38:55.116726Z",
+    "terma": "terma version dev",
+    "test": "TestRelayGemini/v0.74.0"
+  },
+  {
+    "harness": "gemini",
+    "version": "0.74.0",
+    "platform": "darwin/arm64",
+    "capability": "relay.tools_no_token",
+    "result": "pass",
+    "last_run": "2026-12-15T21:39:22.533963Z",
+    "first_passed": "2026-12-15T21:39:22.533963Z",
+    "terma": "terma version dev",
+    "test": "TestRelayGeminiToolsGetNoExporter/v0.74.0"
+  },
+  {
     "harness": "opencode",
     "version": "1.18.34",
     "platform": "darwin/arm64",

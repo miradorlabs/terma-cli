@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T21:22:29.005943531Z",
+  "generated_at": "2026-12-15T21:40:40.008853661Z",
   "harnesses": [
     {
       "id": "claude",
@@ -155,19 +155,18 @@
         "language": "typescript"
       },
       "changelog": "https://github.com/google-gemini/gemini-cli/releases",
-      "latest": "0.73.0",
+      "latest": "0.74.0",
       "support": "supported",
-      "versions_tracked": 15,
+      "versions_tracked": 16,
       "first_tracked": "2026-09-24",
       "last_change": {
-        "from": "0.72.1",
-        "to": "0.73.0",
-        "at": "2026-12-09T17:48:08.394857302Z",
-        "released_at": "2026-12-08T22:52:23.956Z",
-        "changes": 3,
+        "from": "0.73.0",
+        "to": "0.74.0",
+        "at": "2026-12-15T21:40:40.008853661Z",
+        "released_at": "2026-12-15T21:22:01.837Z",
+        "changes": 2,
         "categories": {
-          "binary": 1,
-          "hooks": 1,
+          "request": 1,
           "storage": 1
         }
       }
