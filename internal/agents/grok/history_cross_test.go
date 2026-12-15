@@ -76,6 +76,25 @@ func TestGrokHistoryLeavesRoutingToTheUploader(t *testing.T) {
 	}
 }
 
+func TestGrokObservesWorktreeOriginBeforeReplay(t *testing.T) {
+	g := newGrokRig(t)
+	cwd := filepath.Join(g.home, "worktrees", "app", "gone")
+	for _, remotes := range [][]string{{g.remote(g.excluded)}, {g.remote(g.collected), g.remote(g.excluded)}, {"/local"}, {}} {
+		g.session(cwd, sessA, map[string]any{"git_remotes": remotes}, "")
+		want := ""
+		if len(remotes) == 1 && remotes[0] == g.remote(g.excluded) {
+			want = remotes[0]
+		}
+		observed := false
+		opts := agents.HistoryReadOptions{ScanOnly: true, ObserveOrigin: func(path, remote string) {
+			observed = path == cwd && remote == want
+		}}
+		if err := (Agent{}).ReadHistory(t.Context(), g.discover()[sessA], opts, func(agents.HistorySegment) error { return nil }); err != nil || !observed {
+			t.Fatalf("remotes %v: observed=%t, err=%v", remotes, observed, err)
+		}
+	}
+}
+
 func TestGrokHistorySubagents(t *testing.T) {
 	g := newGrokRig(t)
 	spawn := func(child string) map[string]any {

@@ -100,6 +100,12 @@ func TestDeletedWorktreeFailsClosed(t *testing.T) {
 		{"session bound to another thread", `
 			INSERT INTO orchestration_v2_projection_threads VALUES ('new', 'project', '{}', NULL);
 			INSERT INTO orchestration_v2_projection_provider_threads VALUES ('new','claudeAgent','{"nativeThreadRef":{"nativeId":"s-0"}}')`},
+		{"witness from a different thread", `
+			INSERT INTO orchestration_v2_projection_threads SELECT 'before',project_id,payload_json,NULL FROM orchestration_v2_projection_threads;
+			UPDATE orchestration_v2_projection_provider_threads SET thread_id='before' WHERE provider='codex'`},
+		{"unreadable deleted owner", `
+			INSERT INTO orchestration_v2_projection_threads VALUES ('gone','project','invalid','gone');
+			INSERT INTO orchestration_v2_projection_provider_threads VALUES ('gone','grok','{}')`},
 		{"deleted thread", "UPDATE orchestration_v2_projection_threads SET deleted_at='gone'"},
 		{"unbound evidence", "DELETE FROM orchestration_v2_projection_provider_threads WHERE provider='codex'"},
 		{"oversized conflicting project", `INSERT INTO orchestration_v2_projection_threads SELECT 'new', 'other', json_set(payload_json,'$.padding',hex(zeroblob(33000))), NULL FROM orchestration_v2_projection_threads`},

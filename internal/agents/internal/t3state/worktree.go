@@ -23,6 +23,7 @@ type nativeSession struct {
 }
 
 type worktree struct {
+	thread  string
 	path    string
 	project string
 	root    string
@@ -31,7 +32,7 @@ type worktree struct {
 type worktreeIndex struct {
 	sessions       map[nativeSession]worktree
 	owners         map[string]string
-	nativeRemotes  map[string]bool
+	deletedNative  map[string]bool
 	nativeSessions map[string]map[nativeSession]bool
 }
 
@@ -58,7 +59,7 @@ func WorktreeWorkspace(ctx context.Context, source, sessionID, cwd string, witne
 		return ""
 	}
 	w, index, ok := worktreeBinding(ctx, source, sessionID, cwd)
-	if !ok || w.root == "" {
+	if !ok || w.root == "" || index.deletedNative == nil || index.deletedNative[cwd] {
 		return ""
 	}
 	required := index.nativeSessions[cwd]
@@ -69,11 +70,13 @@ func WorktreeWorkspace(ctx context.Context, source, sessionID, cwd string, witne
 			linked = true
 		}
 		key := nativeSession{obs.Source, obs.ID}
-		if obs.ID != "" && obs.ID != sessionID && required[key] && index.sessions[key] == w {
+		other := index.sessions[key]
+		if obs.ID != "" && obs.ID != sessionID && required[key] && other.path == cwd && other.project == w.project && other.root == w.root {
+			linked = linked || other.thread == w.thread
 			matched[key] = true
 		}
 	}
-	if len(matched) == len(required) && (linked || len(matched) > 0) {
+	if linked && len(matched) == len(required) {
 		return w.root
 	}
 	return ""
@@ -95,7 +98,7 @@ func CheckWorktreePath(ctx context.Context, source, sessionID, cwd string) (stri
 	}
 	root := filepath.Join(dir, parts[0], parts[1])
 	_, index, ok := worktreeBinding(ctx, source, sessionID, root)
-	return root, ok && index.nativeRemotes != nil && !index.nativeRemotes[root]
+	return root, ok && index.deletedNative != nil && !index.deletedNative[root] && len(index.nativeSessions[root]) == 0
 }
 
 func worktreeBinding(ctx context.Context, source, sessionID, cwd string) (worktree, worktreeIndex, bool) {
@@ -111,7 +114,7 @@ func worktreeBinding(ctx context.Context, source, sessionID, cwd string) (worktr
 	if !bound && !claimed {
 		return worktree{}, index, true
 	}
-	return w, index, w.path == cwd && w.project != "" && owner == w.project &&
+	return w, index, w.thread != "" && w.path == cwd && w.project != "" && owner == w.project &&
 		filepath.IsAbs(w.root) && filepath.Base(w.root) == filepath.Base(filepath.Dir(cwd))
 }
 
@@ -152,7 +155,7 @@ func loadWorktrees(ctx context.Context) worktreeIndex {
 
 func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT pt.provider,
+		SELECT t.thread_id, pt.provider,
 		       CASE WHEN length(CAST(pt.payload_json AS BLOB)) <= ?1
 		            THEN json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') END,
 		       CASE WHEN length(CAST(t.payload_json AS BLOB)) <= ?1
@@ -168,15 +171,15 @@ func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 	if err != nil {
 		return worktreeIndex{}, err
 	}
-	index := worktreeIndex{sessions: make(map[nativeSession]worktree), owners: make(map[string]string), nativeRemotes: make(map[string]bool), nativeSessions: make(map[string]map[nativeSession]bool)}
+	index := worktreeIndex{sessions: make(map[nativeSession]worktree), owners: make(map[string]string), deletedNative: make(map[string]bool), nativeSessions: make(map[string]map[nativeSession]bool)}
 	for n := 0; rows.Next(); n++ {
 		if n >= t3SnapshotMaxRows {
 			_ = rows.Close()
 			return worktreeIndex{}, errors.New("too many T3 worktree bindings")
 		}
-		var provider, id, path, project, root sql.NullString
+		var thread, provider, id, path, project, root sql.NullString
 		var oversized sql.NullBool
-		if err := rows.Scan(&provider, &id, &path, &project, &root, &oversized); err != nil {
+		if err := rows.Scan(&thread, &provider, &id, &path, &project, &root, &oversized); err != nil {
 			_ = rows.Close()
 			return worktreeIndex{}, err
 		}
@@ -184,7 +187,7 @@ func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 			_ = rows.Close()
 			return worktreeIndex{}, errors.New("oversized T3 worktree projection")
 		}
-		w := worktree{path.String, project.String, root.String}
+		w := worktree{thread.String, path.String, project.String, root.String}
 		if prev, known := index.owners[w.path]; known && prev != w.project {
 			index.owners[w.path] = ""
 		} else {
@@ -192,7 +195,6 @@ func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 		}
 		key := nativeSession{provider.String, id.String}
 		if provider.String == "codex" || provider.String == "grok" {
-			index.nativeRemotes[w.path] = true
 			if index.nativeSessions[w.path] == nil {
 				index.nativeSessions[w.path] = make(map[nativeSession]bool)
 			}
@@ -206,8 +208,8 @@ func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 	if err := sqliteread.CloseRows(rows); err != nil {
 		return worktreeIndex{}, err
 	}
-	if !includeDeletedNativePaths(ctx, tx, index.nativeRemotes) {
-		index.nativeRemotes = nil
+	if !includeDeletedNativePaths(ctx, tx, index.deletedNative) {
+		index.deletedNative = nil
 	}
 	return index, nil
 }

@@ -49,6 +49,10 @@ func TestCodexHistoricalOriginFollowsCheckout(t *testing.T) {
 		newCodexConfRollout(e).add("session_meta", map[string]any{"id": id, "cwd": pair[0], "git": map[string]string{"repository_url": confRemoteC}}).
 			turn("turn", pair[1]).user(marker).write(e, id)
 	}
+	id := confUUID("codex", "deleted-nested", 1)
+	excluded = append(excluded, id)
+	newCodexConfRollout(e).add("session_meta", map[string]any{"id": id, "cwd": e.repoA, "git": map[string]string{"repository_url": confRemoteA}}).
+		turn("turn", removed).user("PRIVATE_NESTED").write(e, id)
 	srv, received := captureServer(t)
 	opts := uploadOpts(e.stateDir, twoOrgState(e.now, false), srv, e.now, e.src)
 	opts.ConsentFor, opts.Filter = selectedAgents("codex"), confFilter()

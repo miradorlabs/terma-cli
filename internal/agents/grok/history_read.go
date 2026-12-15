@@ -35,13 +35,20 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 		return err
 	}
 	defer loc.close()
+	s := loc.summary
+	remote, verified := grokRepoURL(s.GitRemotes)
+	if opts.ObserveOrigin != nil && len(s.GitRemotes) > 0 {
+		if verified {
+			opts.ObserveOrigin(s.Info.Cwd, remote)
+		} else {
+			opts.ObserveOrigin(s.Info.Cwd, "")
+		}
+	}
 	f, _, err := openGrokFile(loc.dir, grokUpdatesName)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	s := loc.summary
-	remote, verified := grokRepoURL(s.GitRemotes)
 	seg := agents.HistorySegment{SourceSystem: name, SessionID: file.SessionID, Cwd: s.Info.Cwd, FallbackRepoURL: remote}
 	seg.RequiresCheckout = !verified
 	if s.HeadBranch != "HEAD" {

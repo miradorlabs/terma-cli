@@ -320,11 +320,10 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		Cwd:          cwd,
 		RecordCount:  count,
 	}
-	seg.UnverifiedRepo = p.checkout == unknownCheckout
-	seg.RequiresCheckout = p.checkout == requireMatchingCheckout
 	seg.FallbackRepoURL, seg.FallbackBranch = p.gitFor(cwd)
-	if seg.FallbackRepoURL != "" {
-		seg.UnverifiedRepo = config.Owner(gitx.RepositoryID(seg.FallbackRepoURL)) == ""
+	seg.UnverifiedRepo = p.checkout == unknownCheckout
+	if seg.FallbackRepoURL != "" || p.checkout == missingDestination {
+		seg.UnverifiedRepo = config.Owner(gitx.RepositoryID(p.metaRepoURL)) == ""
 	}
 	if len(nativeRecs) > 0 {
 		resAttrs := []*commonpb.KeyValue{

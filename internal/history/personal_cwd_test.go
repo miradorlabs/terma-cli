@@ -142,7 +142,7 @@ func TestPersonalMissingCwdRespectsWorktreeEvidence(t *testing.T) {
 	`); err != nil {
 		t.Fatal(err)
 	}
-	check(cwd, routing.Repository)
+	check(cwd, "")
 	r.worktrees = map[string]worktreeOrigin{}
 	if _, err := db.Exec("DELETE FROM orchestration_v2_projection_provider_threads WHERE provider='codex'"); err != nil {
 		t.Fatal(err)

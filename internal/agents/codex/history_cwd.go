@@ -53,7 +53,7 @@ func sameCodexCwd(a, b string) bool {
 }
 
 func (p *codexHistoryParser) gitFor(cwd string) (string, string) {
-	if sameCodexCwd(cwd, p.metaCwd) || (p.checkout == sameCheckout || p.checkout == requireMatchingCheckout) && sameCodexCwd(cwd, p.cwd) {
+	if sameCodexCwd(cwd, p.metaCwd) || p.checkout == sameCheckout && sameCodexCwd(cwd, p.cwd) {
 		return p.metaRepoURL, p.metaBranch
 	}
 	return "", ""
@@ -120,7 +120,7 @@ type codexCheckout uint8
 const (
 	independentCheckout codexCheckout = iota
 	sameCheckout
-	requireMatchingCheckout
+	missingDestination
 	unknownCheckout
 )
 
@@ -140,18 +140,7 @@ func compareCodexCheckouts(a, b string) (codexCheckout, error) {
 		if dirA == nil || rootA == nil {
 			return unknownCheckout, nil
 		}
-		ancestor, ok := gitx.ResolveFolderFS(b)
-		if !ok {
-			return unknownCheckout, nil
-		}
-		_, rootB, err = codexCheckoutInfo(ancestor)
-		if err != nil {
-			return unknownCheckout, err
-		}
-		if rootB != nil && os.SameFile(rootA, rootB) {
-			return sameCheckout, nil
-		}
-		return unknownCheckout, nil
+		return missingDestination, nil
 	}
 	if dirA == nil {
 		ancestor, ok := gitx.ResolveFolderFS(a)
@@ -163,7 +152,7 @@ func compareCodexCheckouts(a, b string) (codexCheckout, error) {
 			return unknownCheckout, err
 		}
 		if rootB == nil {
-			return requireMatchingCheckout, nil
+			return unknownCheckout, nil
 		}
 		if rootA == nil {
 			return independentCheckout, nil
