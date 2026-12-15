@@ -13,3 +13,4 @@ transport-bug-no-gate-wait-loop	fail:NoBeforeAttemptEnteredWhileGated
 discovery-safety	pass
 discovery-cancel-drain	pass	EventuallyTerminates
 discovery-liveness	pass	EventuallyTerminates
+requests-safety	pass

@@ -11,8 +11,8 @@ The TLA+ specs, configs, runner scripts, and documentation live in `tests/formal
 
 | A diff touches | Area / checks |
 |---|---|
-| `internal/history/{transport,transport_post,paced_reader,sleep_detect,pacer,retry_wait,session_upload,recheck,discover_scan,scan_cache,uploader}.go` | `history-upload` |
-| `internal/history/{session_queue,session_upload,parents,state,store,checkpoint,holdings,holdings_batch,pacer}.go`, `internal/history/backfillmeta/`, `internal/relay/daemon/backfill.go`, `internal/cli/history_upload_supervised.go` | `history-queue` |
+| `internal/history/{transport,transport_config,transport_post,paced_reader,sleep_detect,pacer,retry_wait,session_upload,recheck,discover_plan,discover_scan,scan_cache,scan_cache_store,waves,uploader,route,route_stop,holdings_filter,holdings_retry,holdings_batch}.go`, `internal/account/api/client.go`, `internal/cli/{history_account,history_upload_supervised,history_supervised_outcome}.go` | `history-upload` |
+| `internal/history/{session_queue,session_upload,parents,state,state_preload,plan,upload_options,progress_writer,store,checkpoint,holdings,holdings_batch,holdings_retry,pacer}.go`, `internal/history/backfillmeta/`, `internal/relay/daemon/backfill.go`, `internal/cli/{history_control,history_upload_supervised,history_supervised_outcome}.go` | `history-queue` |
 | `internal/account/api/{refresh,token,token_post,client}.go`, `internal/account/auth/{store,tx,keychain}.go` | `oauth-refresh` |
 | `internal/relay/{relay,lane,hold,route,projects,projectsender,forward,send}.go`, `internal/relay/daemon/{projects,projectprofiles}.go`, `internal/cli/relay_signin.go` | `relay-fencing` |
 | `internal/spool/{spool,flush}.go`, `internal/delivery/{delivery,routed,routed_admit}.go`, `internal/routing/{state,store}.go`, `internal/cli/{setup_commit,setup_projects}.go`, `internal/relay/daemon/projectrefresh.go` | `spool-routing` |
@@ -37,6 +37,8 @@ tests/formal/run.sh all                 # every TLA+ area (parallel Boat runs)
 With `boat` on `PATH`, `tests/formal/run.sh` runs each area in a throwaway `--type large` Boat sandbox (`--no-env`, deleted when the run finishes); pass `--local` only inside an existing Boat sandbox or on a developer workstation with Java 11+.
 
 Exit 0 means every config and vacuity break matched its expected verdict. A config expected to fail is a documented finding on `main` (paired with a sibling must-pass twin) or a historical regression check: never flip its expectation or weaken an invariant to make a run pass.
+
+For the history changes verified against `e781d5a66370f1fc211931ab9a784f1cb52023be`, run `history-upload one requests-safety` for individual lookup and send attempts, or `history-queue one backfill-safety` for job identity and deadlines. `history-queue one preempt-safety` covers the supervisor drain during credential renewal. Run both complete areas to check the deliberate failures too. The area READMEs describe the bounds and separate the newer code maps from the original ones.
 
 ## Run Go conformance, property, and fuzz checks
 

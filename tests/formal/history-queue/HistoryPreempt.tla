@@ -15,7 +15,7 @@
 (*                                                                         *)
 (* Time is abstract: only an in-flight OAuth rotation consumes ticks, and  *)
 (* a foreground's bounded 10 s wait on upload.lock is FgWaitBudget ticks,  *)
-(* shorter than a rotation (RotationTicks, api.RefreshBudget = 50 s).      *)
+(* shorter than a rotation (exchange and two bounded credential writes).    *)
 (* Every other step (the 100 ms watcher poll, the 300 ms watchdog, a       *)
 (* momentary IntentBusy probe) completes before a tick can pass.           *)
 (***************************************************************************)
@@ -25,7 +25,7 @@ CONSTANTS
     Foregrounds,        \* foreground `terma history upload` processes
     Accounts,           \* signed-in accounts (the relay lane)
     AllowRotation,      \* TRUE: the worker may be mid OAuth token rotation
-    RotationTicks,      \* ticks a rotation takes (50 s RefreshBudget)
+    RotationTicks,      \* ticks for RefreshBudget + 2 * secret.WriteTimeout
     FgWaitBudget,       \* ticks a foreground waits on upload.lock (10 s)
     AllowAccountSwitch, \* TRUE: the user may switch account (twice)
     MaxUserOps,         \* pause / resume commands the user may issue
@@ -48,7 +48,8 @@ ASSUME Break \in {
     "noLockReleaseDuringRotation",
     "noGenerationGuardOnComplete",
     "noAccountCheck",
-    "postAfterRotation"
+    "postAfterRotation",
+    "shortDrain"
 }
 
 FgPCs == {"idle", "intentWait", "tryLock", "lockWait", "running", "done", "exit4"}
@@ -140,6 +141,7 @@ NoForegroundExit4FromBackground == ~badExit4
 
 \* Once the yield watcher fences the worker, it performs no further POST.
 NoPostAfterYieldFence == ~postAfterFence
+RotationSettlesBeforeExit == (bpc = "exited" => bRot = 0)
 
 \* A pause or resume is never overwritten by a worker run that started under
 \* an older generation.
@@ -392,6 +394,16 @@ BFenceRelease ==
     /\ bpc' = "fencedWait"
     /\ UNCHANGED <<intent, jobVars, fVars, bGen, bAccount, bCancelled, bRot, bRuns, rotUsed, pausedAuth, ghostVars>>
 
+\* The relay drains a superseded worker. The normal drain outlasts both
+\* the exchange and the writes, even if the worker has released its lock.
+BDrainExpired ==
+    /\ bpc = "fencedWait" /\ gen # bGen
+    /\ bRot >= (IF Break = "shortDrain" THEN 1 ELSE RotationTicks + 1)
+    /\ bRot < RotationTicks
+    /\ bpc' = "exited"
+    /\ UNCHANGED <<lockVars, jobVars, fVars, bGen, bAccount, bCancelled,
+                   bStore, bRot, bRuns, rotUsed, pausedAuth, ghostVars>>
+
 \* The rotation settles. A fenced worker exits 76 without a POST.
 BRotationDone ==
     /\ bpc \in {"rotating", "fencedWait"}
@@ -499,6 +511,7 @@ BackgroundStep ==
     \/ BObserveYield
     \/ BUnwind
     \/ BFenceRelease
+    \/ BDrainExpired
     \/ BRotationDone
 
 Next ==

@@ -42,3 +42,12 @@ preempt-safety	noLockReleaseDuringRotation	NoForegroundExit4FromBackground	fail:
 preempt-safety	noGenerationGuardOnComplete	NoLostPauseOrResume	fail:NoLostPauseOrResume	invariant
 preempt-safety	noAccountCheck	NoCrossAccountOrProjectLeak	fail:NoCrossAccountOrProjectLeak	invariant
 preempt-safety	postAfterRotation	NoPostAfterYieldFence	fail:NoPostAfterYieldFence	invariant
+preempt-safety	shortDrain	RotationSettlesBeforeExit	fail:RotationSettlesBeforeExit	invariant
+backfill-safety	useWorkerHome	SameHome	fail:SameHome	invariant
+backfill-safety	shortenOnRestart	DelaySurvives	fail:DelaySurvives	invariant
+backfill-safety	loseOnResume	DelaySurvives	fail:DelaySurvives	invariant
+backfill-safety	crashPenalty	NoExtraBackoff	fail:NoExtraBackoff	invariant
+backfill-safety	idleDuringWait	RetryRemainsScheduled	fail:RetryRemainsScheduled	invariant
+backfill-safety	ignoreSibling	YieldToSibling	fail:YieldToSibling	invariant
+backfill-safety	retryNewFailure	AtMostOneRejection	fail:AtMostOneRejection	invariant
+backfill-safety	inheritFailures	DoNotInheritFailures	fail:DoNotInheritFailures	invariant

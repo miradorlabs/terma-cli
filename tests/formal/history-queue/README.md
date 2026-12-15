@@ -1,15 +1,17 @@
 # Verify historical session queue and holdings checks (TLA+)
 
-Two TLA+ models covering the concurrency gaps left out of `tests/formal/history-upload/README.md` (`internal/history/`):
+Four TLA+ models cover session scheduling, holdings, preemption and background jobs. The [upload checks](../history-upload/README.md) cover request admission and retries.
 
 1. `HistorySessionQueue.tla` models `sessionQueue.pool`, `finished[p]` parent-before-child ordering (including chains deeper than the worker count and cyclic parent metadata), `settled[]` and `remaining` accounting on early route stops and `maxConsecutiveRejections`, `routeLedger` batched `Done` saves (`doneSaveBatch = 16`) with immediate `markInProgress` writes, `RouteState` disjointness across abrupt crashes and restarts, and per-session strike counting across consecutive runs (`SessionRecord.Attempts`, `routeBucket.struck`, `maxInProgressFailures`), so one session whose sends always return 5xx cannot block its project forever (QA #74 P1-1).
 2. `HistoryHoldings.tla` models `APIHoldingsChecker.Check`, `forEachFilter`, `checkFilter`, and `getPage` sharing one `pauseGate` (`wait`/`hold`/`passed` without epoch) across multi-page filter chunks, overlapping HTTP 429/503 `Retry-After` holds, throttle budget exhaustion, `context.WithCancelCause` first-error preservation, and `HeldSet` integrity.
-
 3. `HistoryPreempt.tla` [plan-3] models foreground-preempts-background coordination for full-history upload: the `upload.intent` and `upload.lock` flocks, `backfill.json` (generation, desired state, account), a foreground `terma history upload`, the supervised background worker with its `IntentBusy` probes, 100 ms yield watcher and 300 ms fast-yield watchdog, `Store.FenceAndClose` plus lock release while an OAuth rotation (`api.RotationActive`) settles, user `pause`/`resume`, account switches, and the relay supervisor that respawns the worker.
+4. `HistoryBackfill.tla` checks discovery in the original home, deadlines across pause and restart, sibling progress, and isolation of replacement jobs.
 
-Why TLA+ / TLC: these areas coordinate concurrent workers and processes through channels, mutexes, file locks, timers, and `context.WithCancelCause`. Their bugs only appear on specific interleavings of parent waits, early stops, abrupt crashes, overlapping 429 holds, and lock handoffs.
+TLC explores interleavings of parent waits, early stops, abrupt crashes, overlapping 429 holds and lock handoffs.
 
 Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2`. Actions, properties and specs marked **[plan-3]** model the full-history-upload design (`plan-3-cli.md` sections A, C, G and J: per-session SQLite commits, hash-chain chunk checkpoints, the supervised 6-hour strike cooldown, the batch holdings `POST` with strict data-host `404` fallback, offline holds in the holdings checker, and foreground/background preemption). They were written against the design while the Go code landed in the same PR, so their code map names files and functions rather than line numbers; advance this sync commit to that PR's merge commit once the line references are filled in.
+
+The backfill, preemption and retry changes below were checked against `e781d5a66370f1fc211931ab9a784f1cb52023be`. Earlier line references retain their original baseline.
 
 ### [plan-3] additions to the existing models
 
@@ -57,20 +59,40 @@ Safety is checked at `getPage` request admission (`holdings.go:207 -> 211`, righ
 
 ### `HistoryPreempt.tla` [plan-3]
 
-Time is abstract: only an in-flight OAuth rotation consumes ticks (`RotationTicks`, the 50 s `api.RefreshBudget`), and a foreground's bounded 10 s wait on `upload.lock` is `FgWaitBudget < RotationTicks` ticks. Every other step (the 100 ms watcher poll, the 300 ms watchdog, a momentary `IntentBusy` probe) completes before a tick can pass.
+Only an in-flight OAuth rotation consumes ticks. Its bound includes the 50 s exchange budget and two 60 s credential writes. The foreground lock wait is shorter than a rotation. The 100 ms watcher poll, 300 ms watchdog and intent probe complete before a tick can pass.
 
 | Property | Plain meaning | Harm if broken |
 |---|---|---|
 | `MutualExclusion` | One foreground uploader at a time; the worker writes `history.db` only while it holds `upload.lock`, and never alongside a running foreground. | Two uploaders write the same ledger and send the same sessions twice. |
 | `NoForegroundExit4FromBackground` | A foreground upload never exits 4 (`upload_running`) because of the background worker, even while the worker is mid OAuth rotation; only another foreground can make it give up. | terma Desktop's own background job makes its foreground uploads fail. |
 | `NoPostAfterYieldFence` | Once the yield watcher cancels the worker's `uploadCtx`, it sends nothing more, including after an OAuth rotation settles. | The worker keeps uploading after it handed the lock to a foreground. |
+| `RotationSettlesBeforeExit` | A superseded worker can finish a bounded credential renewal after releasing the lock. | A short supervisor drain kills the worker before it can persist the replacement credentials. |
 | `NoLostPauseOrResume` | A worker run that started under an older `backfill.json` generation never overwrites a newer `pause` or `resume` when it completes (conditioned write). | `terma history pause` is silently undone. |
 | `NoCrossAccountOrProjectLeak` | The worker never sends under an account or server-key project other than the one terma is signed in to now. | History is uploaded to the wrong account after a sign-in switch. |
 | `NoBackgroundStartUnderIntent` | The worker never starts uploading while a foreground holds `upload.intent`: it re-checks `IntentBusy` after taking `upload.lock`. | The worker starts a run it must abandon at once, delaying the foreground. |
 | `ForegroundEventuallyRuns` (liveness) | A foreground that asks for the lock gets it. | A foreground upload hangs behind the background worker. |
 | `BackgroundEventuallyResumesAfterForeground` (liveness) | Once every foreground is done, a still-wanted background job runs again. | Background backfill stops for good after one foreground upload. |
 
+### `HistoryBackfill.tla`
+
+| Property | What must hold |
+|---|---|
+| `SameHome` | The worker verifies the original home before discovery. |
+| `DelaySurvives`, `NoExtraBackoff` | A restart or resume honors a pending throttle. A scheduled deferral avoids the crash penalty. |
+| `RetryRemainsScheduled`, `YieldToSibling` | Pending retries keep the relay awake. A ready sibling gets a turn even on a short throttle. |
+| `AtMostOneRejection`, `DoNotInheritFailures` | One retry request covers failures predating enqueue. A replacement job starts with fresh counters. |
+
 ## Code map
+
+### `HistoryBackfill.tla`
+
+| Action | Code in `internal/` |
+|---|---|
+| `Init`, `Start` | `cli/history_control.go:122–148` captures the caller's home. `cli/history_upload_supervised.go:56–71,143–159` checks the deadline on entry and the home before reading history. |
+| `Reject` | `history/backfillmeta/job.go:101–127` records the enqueue time. `history/upload_options.go:71`, `history/state_preload.go:31–46`, `history/plan.go:51` and `history/recheck.go:340–341` apply the same failure cutoff. |
+| `Throttle`, `Tick`, `Restart` | `cli/history_upload_supervised.go:325–398` saves the wait, checks for siblings and returns a deferred exit when necessary. `relay/daemon/backfill.go:161–220,370–398` honors the stored deadline and clears crash backoff. |
+| `Pause`, `Resume`, `Replace` | `history/backfillmeta/job.go:101–127,137–181` preserves a wait across pause and resume. `history/backfillmeta/carry.go:14–29` and `history/progress_writer.go:30–51` scope counters to the original job. |
+| `IdleExit`, `Finish` | `relay/daemon/backfill.go:120–124,171–220` keeps a scheduled job awake. `cli/history_upload_supervised.go:357–402` records completion and uses `MarkIdleIf` for the current generation. |
 
 ### `HistorySessionQueue.tla`
 
@@ -132,7 +154,7 @@ Time is abstract: only an in-flight OAuth rotation consumes ticks (`RotationTick
 | `GetPage200` (batch) [plan-3] | `internal/history/holdings_batch.go`: `POST /v1/ai/sessions/holdings` `{"session_ids":[...]}` answers the whole chunk (`{"holdings":[...],"project_id":...}`) |
 | `PostResp404` [plan-3] | `internal/history/holdings_batch.go`: `!apiErr.FromAuthHost && apiErr.StatusCode == 404` stores `fallbackLegacyGET` for `client.BaseURL()` and re-runs the chunk through the legacy `GET` (75 IDs per request) sequentially in the same worker |
 | `GetPageChunkErr` [plan-3] | `400`, `401`, `403`, `405`, `500` and an auth-host `404` fail the chunk without falling back |
-| `GetPageNetErr` [plan-3] | `internal/history/holdings.go` `doHoldingsCall`: network errors, `302`/`511`/2xx `text/html` captive portals and `408`/`502`/`504` close idle connections and wait on the gate (`sleepWallAware`), then run `Recheck` |
+| `GetPageNetErr` [plan-3] | `internal/history/holdings_retry.go:64–152` holds the gate for offline errors. HTTP 408, 502 and 504 use separate short retries. `internal/history/holdings_filter.go:153–181` installs `api.WithBeforeDataAttempt` for every data-host request, including fallback and replay. |
 
 ### `HistoryPreempt.tla` [plan-3]
 
@@ -146,14 +168,15 @@ Time is abstract: only an in-flight OAuth rotation consumes ticks (`RotationTick
 | `BTryLock`, `BRecheck` | background `flock.TryLock(upload.lock)` (busy: exit 4, never preempts), then `IntentBusy` again after taking it |
 | `BObserveYield` | the yield watcher: 100 ms `IntentBusy` poll and supervised stdin EOF (closed by the relay when `backfill.json`'s generation advances); cancels `uploadCtx` |
 | `BUnwind` | graceful unwind, `Store.Close`, release `upload.lock`, exit 76 (`ExitYielded`) within 300 ms |
-| `BRotationStart`, `BFenceRelease`, `BRotationDone` | `internal/account/api/refresh.go` `RotationActive`; the 300 ms watchdog calls `Store.FenceAndClose` and releases `upload.lock`, then waits for the rotation (capped at `RefreshBudget + 5s`) and exits 76 |
+| `BRotationStart`, `BFenceRelease`, `BRotationDone` | `internal/cli/history_upload_supervised.go:29,287–315` fences the store and releases `upload.lock` while `api.RotationActive()` is true. It waits up to `RefreshBudget + 2 * secret.WriteTimeout` for renewal. |
+| `BDrainExpired` | `internal/relay/daemon/backfill.go:35,308–356` closes stdin and allows 175 s for the worker to drain before killing the process group. `TestBackfillDrainAllowsCredentialRotation` checks the bounds against the service stop window. |
 | `BPost`, `BAccountLost` | `CheckSignInLost` / `FailOnSignInLost` before each attempt: an account or server-key project change exits 7 (`paused_auth`) |
 | `BComplete` | `OnFinish`: `backfill.json` `DesiredState = "idle"` only if `Generation` still equals the run's `--job-gen` |
 | `UserPause`, `UserResume` | `internal/cli/history_control.go` `pause` / `resume` / `upload --background`: `Generation++` in `backfill.json` under `backfill.lock`, then `POST /history/nudge` |
 
 ## Verification findings
 
-No invariant or liveness violations were found on the sync commit within either model's scope. All 8 core configs pass and all 32 per-rule vacuity breaks fail on their target checks.
+The original queue and holdings checks passed at the original sync commit. Against the newer backfill baseline, all 15 configurations passed and all 52 deliberate breaks failed on their target checks.
 
 Two code notes verified during modeling:
 
@@ -180,6 +203,7 @@ Two code notes verified during modeling:
 | `holdings-batch-3w` [plan-3] | `pass` | 3 workers on a current data host (batch `POST` answers each chunk, no fallback), overlapping 429/503 holds, 2 offline holds, chunk errors and cancel. |
 | `preempt-safety` [plan-3] | `pass` | 2 foregrounds, the background worker (3 spawns) with an OAuth rotation longer than the foreground's lock wait, 2 pause/resume commands and 2 account switches. |
 | `preempt-liveness` [plan-3] | `pass` (`ForegroundEventuallyRuns`, `BackgroundEventuallyResumesAfterForeground`) | `LiveSpec`, 1 foreground and the background worker with an OAuth rotation. |
+| `backfill-safety` | `pass` | 57 distinct states. All eight `backfill-safety` breaks in `breaks.tsv` fail their target invariants. |
 
 Vacuity breaks in `breaks.tsv` prove each guarded rule fails when its mechanism is removed:
 
@@ -199,6 +223,10 @@ tests/formal/run.sh history-queue one queue-safety-chain
 ```
 
 ## Bounds and assumptions
+
+The backfill model follows one job, one preexisting failure, a throttled request, a possible ready sibling and at most one replacement. A one-tick wait represents a throttle of at most five seconds including jitter. A three-tick wait represents a longer throttle. A four-tick crash penalty is a deliberate fault. The model assumes a working job file and stable clock. It checks the choice to yield, without scheduling the sibling's own requests or timing process startup. Go tests cover counter display and the standalone idle timeout.
+
+The preemption model uses three rotation ticks and a two-tick foreground wait. The `shortDrain` break permits the supervisor to kill a fenced worker after one tick and violates `RotationSettlesBeforeExit`. The model assumes that the credential store meets its write bounds and that the operating system allows the configured drain.
 
 - **Strikes:** `MaxSessionFailures` is scaled from 3 to 2 in the single-run configs (with one resumed session starting one strike short) and kept at 3 in `queue-poison-unblocks`. `MaxRuns = 1` everywhere except `queue-poison-unblocks` (3 runs, 1 worker). TLA+ proves the per-run bound (`StrikesSinceDoneAtMostOne`) and cross-run unblocking (`HealthySessionsUnblock`); the cross-run spacing of quarantines during a long outage (at most one per 3 failed runs) and the transport's strike classification (which retry sequences set `TransientError.strike`) are proven by Go tests in `internal/history/poison_pill*_test.go`.
 - **Session queue:** 4 workers in `queue-safety-chain` (matching `UploadWorkers = 4`), 3 workers in `queue-safety-parallel`, 2 workers in `queue-liveness` and `queue-cycle-nodeadlock` (without symmetry for `LiveSpec`); 3 to 4 sessions per queue, `DoneSaveBatch` scaled from 16 to 2 or 3, `MaxConsecReject` scaled from 5 to 2. `SaveState` is modeled as atomic (`config.WriteFileAtomic` at `state.go:168`).

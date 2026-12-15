@@ -19,6 +19,7 @@ spec_of() {
     queue-*) echo HistorySessionQueue ;;
     holdings-*) echo HistoryHoldings ;;
     preempt-*) echo HistoryPreempt ;;
+    backfill-*) echo HistoryBackfill ;;
     *) echo "unknown model for $1" >&2; exit 2 ;;
   esac
 }
