@@ -126,6 +126,10 @@ func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
 		p.effort = e
 		p.firstEffort = cmp.Or(p.firstEffort, e)
 	}
+	if p.awaitingContext && pl.TurnID == p.turnID && pl.TurnID != "" {
+		p.turnMoved = false
+	}
+	p.awaitingContext = false
 	if pl.TurnID != "" && pl.TurnID != p.turnID {
 		if err := p.flushPendingCompaction(); err != nil {
 			return err
@@ -133,6 +137,7 @@ func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
 		p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
 		if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
 			p.turnID = pl.TurnID
+			p.turnMoved = false
 		}
 	}
 	return nil

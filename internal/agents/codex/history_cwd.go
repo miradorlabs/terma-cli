@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/gitx"
 )
 
 func codexNormalizeCwd(raw, fallback string) string {
@@ -51,7 +53,7 @@ func sameCodexCwd(a, b string) bool {
 }
 
 func (p *codexHistoryParser) gitFor(cwd string) (string, string) {
-	if sameCodexCwd(cwd, p.metaCwd) {
+	if sameCodexCwd(cwd, p.metaCwd) || p.sameCheckout && sameCodexCwd(cwd, p.cwd) {
 		return p.metaRepoURL, p.metaBranch
 	}
 	return "", ""
@@ -71,11 +73,15 @@ func (p *codexHistoryParser) setLocation(cwd string, gitChanged bool) error {
 	if !same && p.parentSessionID != "" {
 		return errors.New("inconsistent Codex subagent location")
 	}
+	var sameCheckout bool
 	if p.metaRepoURL != "" && cwd != "" && !sameCodexCwd(cwd, p.metaCwd) {
-		if prev, err := os.Stat(p.metaCwd); err == nil {
-			if next, err := os.Stat(cwd); err == nil && os.SameFile(prev, next) {
-				return errors.New("ambiguous Codex checkout alias")
-			}
+		if p.disableScanCache != nil {
+			p.disableScanCache()
+		}
+		var err error
+		sameCheckout, err = sameCodexCheckout(p.metaCwd, cwd)
+		if err != nil {
+			return err
 		}
 	}
 	if err := p.flushSegment(); err != nil {
@@ -83,9 +89,11 @@ func (p *codexHistoryParser) setLocation(cwd string, gitChanged bool) error {
 	}
 	if p.emittedAny || p.cwd != "" && cwd != "" {
 		p.multiCwd = true
+		p.turnMoved = p.turnID != ""
 	}
 	p.retireCalls()
 	p.lastPromptText = ""
+	p.sameCheckout = sameCheckout
 	p.cwd = cwd
 	return nil
 }
@@ -105,4 +113,46 @@ func (p *codexHistoryParser) applyContextCwd(raw json.RawMessage) error {
 		return errors.New("invalid Codex working directory")
 	}
 	return p.setLocation(cwd, false)
+}
+
+func sameCodexCheckout(a, b string) (bool, error) {
+	if !filepath.IsAbs(a) || !filepath.IsAbs(b) {
+		return false, nil
+	}
+	dirA, rootA, err := codexCheckoutInfo(a)
+	if err != nil || dirA == nil {
+		return false, err
+	}
+	dirB, rootB, err := codexCheckoutInfo(b)
+	if err != nil || dirB == nil {
+		return false, err
+	}
+	if os.SameFile(dirA, dirB) {
+		return false, errors.New("ambiguous Codex checkout alias")
+	}
+	return rootA != nil && rootB != nil && os.SameFile(rootA, rootB), nil
+}
+
+func codexCheckoutInfo(path string) (os.FileInfo, os.FileInfo, error) {
+	dir, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	root, _, place := gitx.PlaceFolderFS(dir)
+	switch place {
+	case gitx.NoCheckout:
+		return info, nil, nil
+	case gitx.InCheckout:
+		checkout, err := os.Stat(root)
+		return info, checkout, err
+	default:
+		return nil, nil, errors.New("ambiguous Codex checkout root")
+	}
 }

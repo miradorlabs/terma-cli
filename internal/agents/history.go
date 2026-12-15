@@ -39,6 +39,7 @@ type HistoryDiscoverOptions struct {
 type HistoryReadOptions struct {
 	IncludeSupplemental bool
 	ScanOnly            bool
+	DisableScanCache    func()
 	ParentPresent       func(parentSessionID string) bool
 	MaxRecordTime       time.Time
 	AdmitPath           func(cwd, target string, isDir bool) bool

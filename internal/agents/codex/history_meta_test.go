@@ -179,3 +179,23 @@ func TestCodexSubagentIdentityStaysInOneCheckout(t *testing.T) {
 		}
 	}
 }
+
+func TestCodexOptionalSpawnFieldsCannotHideParent(t *testing.T) {
+	for _, field := range []string{`"depth":"1"`, `"agent_path":true`, `"agent_nickname":{}`} {
+		line := `{"type":"session_meta","payload":{"id":"child","cwd":"/private","source":{"subagent":{"thread_spawn":{"parent_thread_id":"parent",` + field + `}}}}}`
+		path := writeCodexRollout(t, t.TempDir(), "rollout-child.jsonl", line, 0600)
+		_, parent, failed := peekCodexRolloutMeta(path)
+		if failed || parent != "parent" {
+			t.Fatalf("discovery lost parent with %s", field)
+		}
+		for _, scan := range []bool{true, false} {
+			p := newCodexHistoryParser("child", false, scan, func(agents.HistorySegment) error { return nil })
+			if err := p.handleLine([]byte(line), 0); err != nil || p.parentSessionID != parent {
+				t.Fatalf("scan=%t field=%s parent=%q err=%v", scan, field, p.parentSessionID, err)
+			}
+			if err := p.handleLine([]byte(codexMetaLine("child", "")), 0); err == nil {
+				t.Fatalf("scan=%t allowed parent change with %s", scan, field)
+			}
+		}
+	}
+}

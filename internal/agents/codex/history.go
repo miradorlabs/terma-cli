@@ -191,18 +191,9 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 				if id := cmp.Or(rec.Payload.ID, rec.Payload.SessionID); session.ValidID(id) {
 					sessionID = id
 				}
-				var source struct {
-					Subagent json.RawMessage `json:"subagent"`
-				}
-				if json.Unmarshal(rec.Payload.Source, &source) == nil && len(source.Subagent) > 0 {
-					var sub struct {
-						ThreadSpawn *struct {
-							ParentThreadID string `json:"parent_thread_id"`
-						} `json:"thread_spawn"`
-					}
-					if json.Unmarshal(source.Subagent, &sub) == nil && sub.ThreadSpawn != nil && session.ValidID(sub.ThreadSpawn.ParentThreadID) {
-						parentID = sub.ThreadSpawn.ParentThreadID
-					}
+				spawn, _, _ := parseCodexSessionSource(rec.Payload.Source)
+				if session.ValidID(spawn.ParentThreadID) {
+					parentID = spawn.ParentThreadID
 				}
 				return sessionID, parentID, false
 			}
@@ -220,6 +211,7 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, opts.ScanOnly, emit)
 	p.setTitleReader(ctx)
+	p.disableScanCache = opts.DisableScanCache
 	f, err := os.Open(file.Path)
 	if err != nil {
 		return err

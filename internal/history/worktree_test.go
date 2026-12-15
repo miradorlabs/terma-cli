@@ -236,7 +236,7 @@ func TestDeletedWorktreeEvidenceIsIsolatedAndFrozen(t *testing.T) {
 	}
 }
 
-func TestDeletedWorktreePreservesObservedLinkedOrigin(t *testing.T) {
+func TestDeletedWorktreeRejectsConflictEvenAfterLinkedOriginReturns(t *testing.T) {
 	_, cwd, repo := missingWorktree(t)
 	if err := os.Unsetenv("GIT_DIR"); err != nil {
 		t.Fatal(err)
@@ -282,10 +282,9 @@ func TestDeletedWorktreePreservesObservedLinkedOrigin(t *testing.T) {
 	git("remote", "set-url", "origin", "https://github.com/org-a/app.git")
 	seedWorktreeCache(t, opts)
 	sum, err = Upload(t.Context(), opts)
-	if err != nil || sum.SentSessions != 1 || len(received()) != 1 {
-		t.Fatalf("no historical worktree origin: %+v, %v", sum, err)
+	if err != nil || sum.SkippedSegments[SkipMissingCwd] != 1 || len(received()) != 0 {
+		t.Fatalf("returning owner erased a conflict: %+v, %v", sum, err)
 	}
-	checkSent(t, received()["project-a"], []string{"OBSERVED"}, nil)
 }
 
 func TestObsoleteWorktreeEvidenceCannotAuthorizeOrBecomeUnclaimed(t *testing.T) {
@@ -395,5 +394,67 @@ func TestNestedWorktreeClaimCannotAuthorizeRoot(t *testing.T) {
 	seedWorktreeCache(t, opts, cachedSegment{Cwd: filepath.Join(cwd, "sub"), FallbackRepoURL: "https://github.com/org-a/app", RecordCount: 1})
 	if origin, known := worktreeOrigins(t.Context(), opts)[worktreeKey(cwd)]; !known || origin.remote != "" {
 		t.Fatal("nested evidence must claim the root without authorizing it")
+	}
+}
+
+func TestWorktreeOwnerConflictSurvivesCacheExpiry(t *testing.T) {
+	for _, tc := range []struct {
+		name                        string
+		durable, linked, expireBoth bool
+	}{
+		{"linked owners", true, true, false},
+		{"both rows expire", true, true, true},
+		{"unlinked conflicting owner", false, false, false},
+		{"unlinked and linked rows expire", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, cwd, _ := missingWorktree(t)
+			dir := t.TempDir()
+			store := openTestStore(t, dir)
+			opts := Options{StateDir: dir, Account: "acc1", Profile: "default", store: store}
+			now := time.Now()
+			stale := now.Add(-91 * 24 * time.Hour)
+			a := scanCacheRow{sourceSystem: "codex", sessionID: "witness", segments: []cachedSegment{{Cwd: cwd, WorktreeRemote: "https://github.com/org-a/app", RecordCount: 1}}}
+			b := scanCacheRow{sourceSystem: "claude", sessionID: "s-0", segments: []cachedSegment{{Cwd: cwd, FallbackRepoURL: "https://github.com/org-b/app", RecordCount: 1}}}
+			if tc.linked {
+				b.segments[0].WorktreeRemote, b.segments[0].FallbackRepoURL = b.segments[0].FallbackRepoURL, ""
+			}
+			put := func(row scanCacheRow, at time.Time) {
+				t.Helper()
+				if err := store.putScanCacheRows([]scanCacheRow{row}, at); err != nil {
+					t.Fatal(err)
+				}
+			}
+			key := worktreeKey(cwd)
+			seg := agents.HistorySegment{SourceSystem: "claude", SessionID: "s-0", Cwd: cwd}
+			if tc.durable {
+				put(a, now)
+				if !worktreeOrigins(t.Context(), opts)[key].verified(t.Context(), seg) {
+					t.Fatal("missing initial owner")
+				}
+			}
+			put(b, stale)
+			if tc.expireBoth {
+				put(a, stale)
+			} else {
+				put(a, now)
+			}
+			for _, phase := range []string{"conflict", "pruned", "refreshed"} {
+				if origin, ok := worktreeOrigins(t.Context(), opts)[key]; !ok || origin.verified(t.Context(), seg) {
+					t.Fatalf("%s: recovered conflicting owner", phase)
+				}
+				var owner string
+				if err := store.db.QueryRow("SELECT value FROM meta WHERE key=?", key).Scan(&owner); err != nil || owner != "ambiguous" {
+					t.Fatalf("%s: claim=%q err=%v", phase, owner, err)
+				}
+				if phase == "conflict" {
+					if err := store.pruneScanCache(now.Add(-scanCachePruneAge)); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					put(a, now)
+				}
+			}
+		})
 	}
 }

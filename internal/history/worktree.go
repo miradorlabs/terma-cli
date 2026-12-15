@@ -82,10 +82,9 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 				key := worktreeKey(root)
 				remote := cmp.Or(seg.WorktreeRemote, seg.FallbackRepoURL)
 				claim := claims[key]
-				claim.observe(remote, seg.WorktreeRemote != "")
-				claim.obsolete = claim.obsolete || !current
+				claim.observe(remote)
 				if seg.FallbackRepoURL != "" && seg.FallbackRepoURL != remote {
-					claim.observe(seg.FallbackRepoURL, false)
+					claim.observe(seg.FallbackRepoURL)
 				}
 				claims[key] = claim
 				if !current || root != seg.Cwd {
@@ -113,7 +112,8 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 	if len(claims) != 0 && opts.store != nil {
 		if err := opts.store.write(true, func(ctx context.Context, tx *sql.Tx) error {
 			for key, claim := range claims {
-				if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO NOTHING`, key, claim.owner); err != nil {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key)
+					DO UPDATE SET value = 'ambiguous' WHERE meta.value <> excluded.value`, key, claim.owner); err != nil {
 					return err
 				}
 			}
@@ -142,32 +142,23 @@ func cachedWorktreeRoot(cwd string) string {
 
 type worktreeClaim struct {
 	owner    string
-	linked   bool
 	conflict bool
-	obsolete bool
 }
 
-func (c *worktreeClaim) observe(remote string, linked bool) {
+func (c *worktreeClaim) observe(remote string) {
 	owner := hashHex(remote)
 	if c.owner != "" && c.owner != owner {
 		c.conflict = true
-		if linked == c.linked {
-			c.owner = "ambiguous"
-		}
+		c.owner = "ambiguous"
+		return
 	}
-	if c.owner == "" || linked && !c.linked {
-		c.owner, c.linked = owner, linked
-	}
+	c.owner = owner
 }
 
 func loadWorktreeClaims(ctx context.Context, tx *sql.Tx, out map[string]worktreeOrigin, pending map[string]worktreeClaim) error {
 	for key, claim := range pending {
 		if _, ok := out[key]; !ok || claim.conflict {
 			out[key] = worktreeOrigin{}
-		}
-		if claim.conflict && claim.obsolete {
-			claim.owner = "ambiguous"
-			pending[key] = claim
 		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT key, value FROM meta WHERE key GLOB 'worktree:*'`)
@@ -180,7 +171,11 @@ func loadWorktreeClaims(ctx context.Context, tx *sql.Tx, out map[string]worktree
 		if err := rows.Scan(&key, &owner); err != nil {
 			return err
 		}
-		delete(pending, key)
+		if claim, ok := pending[key]; ok && claim.owner != owner && owner != "ambiguous" {
+			pending[key] = worktreeClaim{owner: "ambiguous", conflict: true}
+		} else {
+			delete(pending, key)
+		}
 		if origin, ok := out[key]; !ok || hashHex(origin.remote) != owner {
 			out[key] = worktreeOrigin{}
 		}

@@ -287,6 +287,11 @@ func TestCodexRepeatedMetadataCannotRerouteHistory(t *testing.T) {
 			"id": child, "cwd": e.repoA, "git": map[string]string{"repository_url": confRemoteC},
 			"source": map[string]any{"subagent": map[string]any{"thread_spawn": spawn}},
 		}).user("PRIVATE_CANARY").meta(child, e.repoA, nil).user("SECOND_PROMPT").write(e, child)
+		badChild := confUUID("codex", "meta", 11)
+		excluded = append(excluded, badChild)
+		spawn["depth"] = "1"
+		newCodexConfRollout(e).meta(badChild, e.repoC, map[string]any{"subagent": map[string]any{"thread_spawn": spawn}}).
+			meta(badChild, e.repoA, nil).user("SECOND_PROMPT").write(e, badChild)
 		alias := confUUID("codex", "meta", 10)
 		excluded = append(excluded, alias)
 		newCodexConfRollout(e).add("session_meta", map[string]any{"id": alias, "cwd": e.repoA + "/", "git": map[string]string{"repository_url": confRemoteC}}).
@@ -316,7 +321,7 @@ func TestCodexRepeatedMetadataCannotRerouteHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := s.db.Exec("UPDATE scan_cache SET parser_version = 3"); err != nil {
+		if _, err := s.db.Exec("UPDATE scan_cache SET parser_version = 4"); err != nil {
 			t.Fatal(err)
 		}
 		opts.Holdings = holdingsFunc(func(_ context.Context, _ routing.Project, ids []string) (HeldSet, error) {
@@ -328,7 +333,7 @@ func TestCodexRepeatedMetadataCannotRerouteHistory(t *testing.T) {
 		for _, dry := range []bool{true, false, false} {
 			opts.DryRun = dry
 			sum, err := Upload(t.Context(), opts)
-			if err != nil || sum.SkippedSessions[SkipUnreadable] != 2 || dry && (len(sum.Planned) != 1 || sum.Planned[0].Sessions != 1) {
+			if err != nil || sum.SkippedSessions[SkipUnreadable] != 3 || dry && (len(sum.Planned) != 1 || sum.Planned[0].Sessions != 1) {
 				t.Errorf("dry=%t sum=%+v err=%v", dry, sum, err)
 			}
 		}

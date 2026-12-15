@@ -177,7 +177,7 @@ func scanHistoryFile(
 		}
 	}
 	var fresh []cachedSegment
-	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{ScanOnly: true, IncludeSupplemental: false}, func(seg agents.HistorySegment) error {
+	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{ScanOnly: true, DisableScanCache: func() { cacheable = false }}, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
