@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "harness": "copilot",
+  "from": "1.0.126",
+  "to": "1.0.127",
+  "generated_at": "2026-12-15T13:25:55.331554535Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
+    "text": "- Fix inflated context usage estimates after GPT's hosted tool search loads MCP tools.\n- Restarting `copilot --host-environment` keeps projects added by connected clients available under the same IDs in the same workspace.\n- .NET builds with SourceLink work in sandboxed shell commands without requiring access to your global Git config.\n- Keep queued prompts from getting stuck when your organization's MCP policy refreshes successfully while a subagent is running.\n- In manual permission mode, ACP sessions ask before running read-only shell commands (marked with `_meta[\"github.com/copilot\"].readOnly: true`) unless a rule approves them or the client opts in with `approveReadOnlyShellCommands: true`, without prompting on built-in file reads.\n- Preserve indentation and whitespace outside the requested changes when Copilot edits part of a line, including in files with Windows line endings\n- Changing reasoning effort on newer GPT models keeps cached conversation context when supported and no longer interrupts the conversation if the update is rejected.\n- Pending `run_program` calls with a description resume correctly after restarting Copilot CLI.\n- Approving a tool for the session or a location dismisses other pending permission prompts covered by that approval.\n- Autopilot no longer stalls on plugin launch prompts when Assisted permissions are enabled.\n- Non-interactive runs no longer fail just because the model returns an empty final response after successfully using tools.\n- On Windows, Assisted Permissions avoids unnecessary approval prompts for eligible PowerShell commands that use temporary files and folders.\n- Show why Assisted Permissions automatic reviews fail in the session timeline and in non-interactive prompt mode (`-p`).\n- When you sign in with Microsoft 365 Copilot, the /model picker no longer lists models disabled for selection.\n- Use updated time zone rules for scheduled runs and displayed quota reset times in regions where local offsets changed."
+  },
+  "summary": {
+    "changes": 2,
+    "categories": {
+      "storage": 2
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 2,
+      "notable": 0
+    },
+    "undocumented": 2
+  },
+  "changes": [
+    {
+      "id": "storage.locks.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "locks",
+        "path"
+      ],
+      "title": "On-disk locks path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/.process-<n>-4017.log.lock",
+      "after": "<home>/.copilot/logs/.process-<n>-4757.log.lock",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "storage.logs.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "logs",
+        "path"
+      ],
+      "title": "On-disk logs path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/process-<n>-4017.log",
+      "after": "<home>/.copilot/logs/process-<n>-4757.log",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

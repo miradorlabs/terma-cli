@@ -1,7 +1,38 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T08:51:55.796001528Z",
+  "generated_at": "2026-12-15T13:25:55.331554535Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.127",
+      "released_at": "2026-12-15T12:57:54.53Z",
+      "captured_at": "2026-12-15T13:25:55.331554535Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.126",
+      "changes": 2,
+      "categories": {
+        "storage": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 0
+      },
+      "undocumented": 2,
+      "highlights": [
+        "On-disk locks path changed",
+        "On-disk logs path changed"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-15T13:25:55.331554535Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6240,42 +6271,6 @@
         "Injected context changed (+616 −563 chars)",
         "System prompt changed (+0 −522 chars)",
         "Behaviour: subagents system 1 text changed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.284",
-      "released_at": "2026-09-28T17:11:59.75Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.283",
-      "changes": 26,
-      "categories": {
-        "binary": 1,
-        "cli": 2,
-        "config": 14,
-        "model": 5,
-        "network": 1,
-        "prompt": 2,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 17,
-        "notable": 9
-      },
-      "undocumented": 12,
-      "highlights": [
-        "Model alias \"opusplan\": claude-sonnet-5 → claude-sonnet-5-5",
-        "Model alias \"sonnet\": claude-sonnet-5 → claude-sonnet-5-5",
-        "Model alias \"sonnet[1m]\": claude-sonnet-5 → claude-sonnet-5-5"
       ],
       "signing": "valid"
     }

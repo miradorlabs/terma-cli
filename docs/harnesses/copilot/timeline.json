@@ -3,6 +3,28 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.127",
+      "previous": "1.0.126",
+      "changes": [
+        {
+          "id": "storage.locks.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk locks path changed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "1.0.126",
       "previous": "1.0.125",
       "changes": [
