@@ -6,6 +6,39 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
+type parentRoutes map[string]map[string]bool
+
+func newParentRoutes(files []agents.HistoryFile) parentRoutes {
+	parents := parentRoutes{}
+	for _, f := range files {
+		if f.RequireParentRoute {
+			parents[f.ParentSessionID] = nil
+		}
+	}
+	return parents
+}
+
+func (parents parentRoutes) record(id string, scan fileScan) {
+	if _, referenced := parents[id]; !referenced {
+		return
+	}
+	routes := map[string]bool{}
+	if scan.err == nil {
+		for _, seg := range scan.segs {
+			if seg.ok {
+				routes[seg.target.Project.EnrollmentID] = true
+			}
+		}
+	}
+	parents[id] = routes
+}
+
+func (parents parentRoutes) forEnrollment(eid string) func(string) bool {
+	return func(id string) bool {
+		return parents[id][eid]
+	}
+}
+
 func referencedParentIDs(listed []string, queues ...[]*routeSessionPlan) []string {
 	seen := map[string]bool{}
 	for _, id := range listed {
@@ -34,6 +67,9 @@ func ancestorIDs(sp *routeSessionPlan) []string {
 	var out []string
 	for cur := sp.file; !cur.OneWayParent && cur.ParentSessionID != "" && !seen[cur.ParentSessionID]; {
 		id := cur.ParentSessionID
+		if sp.allowParent != nil && !sp.allowParent(id) {
+			break
+		}
 		seen[id] = true
 		out = append(out, id)
 		next, known := family[id]

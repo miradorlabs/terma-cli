@@ -23,6 +23,7 @@ type codexHistoryParser struct {
 	scanOnly            bool
 	emit                func(agents.HistorySegment) error
 	disableScanCache    func()
+	allowParent         func(string) bool
 
 	hasMeta       bool
 	metaTime      time.Time

@@ -84,8 +84,8 @@ func (p *codexHistoryParser) makeConversationStartRecord(eventTS time.Time) *log
 	if e := cmp.Or(p.effort, p.firstEffort); e != "" {
 		attrs = append(attrs, cStrKV("reasoning_effort", e))
 	}
-	if p.parentSessionID != "" {
-		attrs = append(attrs, cStrKV(semconv.TermaSessionParentIDKey, p.parentSessionID))
+	if parent := p.identity.ParentAgentID; parent != "" {
+		attrs = append(attrs, cStrKV(semconv.TermaSessionParentIDKey, parent))
 	}
 	attrs = p.identity.AppendOTLP(attrs)
 	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, p.contextWindow, p.compactionThreshold)

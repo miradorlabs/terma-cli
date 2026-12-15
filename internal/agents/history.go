@@ -18,6 +18,7 @@ type HistoryFile struct {
 	SessionID          string
 	ParentSessionID    string
 	OneWayParent       bool
+	RequireParentRoute bool
 	Path               string
 	ExtraPaths         []string
 	WatchDirs          []string
@@ -40,6 +41,7 @@ type HistoryReadOptions struct {
 	IncludeSupplemental bool
 	ScanOnly            bool
 	DisableScanCache    func()
+	AllowParent         func(parentSessionID string) bool
 	ParentPresent       func(parentSessionID string) bool
 	MaxRecordTime       time.Time
 	AdmitPath           func(cwd, target string, isDir bool) bool

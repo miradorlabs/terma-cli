@@ -24,6 +24,7 @@ type fileScan struct {
 	skip       string
 	unreadable string
 	segs       []segSummary
+	uncached   []cachedSegment
 	err        error
 }
 
@@ -110,6 +111,15 @@ func scanHistoryFiles(
 
 func activeFile(f agents.HistoryFile) bool { return f.Active }
 
+func (fam *familyIndex) needsParentRoute(id string, companions []agents.HistoryFile, resumable map[string]bool) bool {
+	if !slices.ContainsFunc(fam.children[id], func(c agents.HistoryFile) bool { return c.RequireParentRoute }) {
+		return false
+	}
+	return slices.ContainsFunc(companions, func(c agents.HistoryFile) bool {
+		return !c.OutsideSince || resumable[SessionKey(c.SourceSystem, c.SessionID)]
+	})
+}
+
 func scanHistoryFile(
 	ctx context.Context,
 	src agents.HistorySource,
@@ -128,13 +138,17 @@ func scanHistoryFile(
 	}
 	if f.OutsideSince && !resumableKeys[res.key] {
 		res.skip = SkipOutsideSince
-		return res
+		if !fam.needsParentRoute(f.SessionID, companions, resumableKeys) {
+			return res
+		}
 	}
 	if unreadable := familyReadError(f, companions); unreadable != "" {
 		res.skip, res.unreadable = SkipUnreadable, unreadable
 		return res
 	}
-	res.companions = companions
+	if res.skip == "" {
+		res.companions = companions
+	}
 	fp, cacheable := scanFingerprint{}, false
 	if cache.enabled() {
 		fp, cacheable = fingerprintHistoryFile(src, f)
@@ -177,19 +191,22 @@ func scanHistoryFile(
 		}
 	}
 	var fresh []cachedSegment
-	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{ScanOnly: true, DisableScanCache: func() { cacheable = false }}, func(seg agents.HistorySegment) error {
+	var disableReuse bool
+	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{ScanOnly: true, DisableScanCache: func() { disableReuse = true }}, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		remote := res.addSegment(ctx, seg, resolver, consented)
-		if seg.RecordCount > 0 && cacheable {
+		if seg.RecordCount > 0 && (cacheable && !disableReuse || cachedWorktreeRoot(seg.Cwd) != "") {
 			cs := cachedSegmentOf(seg)
 			cs.WorktreeRemote = cmp.Or(priorOrigins[cs.Cwd], remote)
 			fresh = append(fresh, cs)
 		}
 		return nil
 	})
-	if res.err == nil && cacheable {
+	if disableReuse {
+		res.uncached = fresh
+	} else if res.err == nil && cacheable {
 		cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: fresh})
 	}
 	return res

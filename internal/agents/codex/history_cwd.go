@@ -120,14 +120,23 @@ func sameCodexCheckout(a, b string) (bool, error) {
 		return false, nil
 	}
 	dirA, rootA, err := codexCheckoutInfo(a)
-	if err != nil || dirA == nil {
+	if err != nil {
 		return false, err
 	}
 	dirB, rootB, err := codexCheckoutInfo(b)
 	if err != nil || dirB == nil {
 		return false, err
 	}
-	if os.SameFile(dirA, dirB) {
+	if dirA == nil {
+		ancestor, ok := gitx.ResolveFolderFS(a)
+		if !ok {
+			return false, errors.New("ambiguous Codex starting directory")
+		}
+		_, rootA, err = codexCheckoutInfo(ancestor)
+		if err != nil || rootA == nil || rootB == nil {
+			return false, errors.New("unverified Codex checkout change")
+		}
+	} else if os.SameFile(dirA, dirB) {
 		return false, errors.New("ambiguous Codex checkout alias")
 	}
 	return rootA != nil && rootB != nil && os.SameFile(rootA, rootB), nil

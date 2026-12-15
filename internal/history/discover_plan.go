@@ -121,6 +121,8 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 	opts, sum := p.opts, p.sum
 	scanned := scanHistoryFiles(ctx, src, files, p.resumableKeys, p.resolver, sourceConsentMemo(src, opts), p.cache)
 	defer scanned.stop()
+	claims := make(map[string]worktreeClaim)
+	parents := newParentRoutes(files)
 	for i, f := range files {
 		if err := ctx.Err(); err != nil {
 			sum.Interrupted = true
@@ -128,6 +130,12 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 		}
 		sum.DiscoveredFiles++
 		scan := scanned.get(i)
+		parents.record(f.SessionID, scan)
+		for _, seg := range scan.uncached {
+			if root := cachedWorktreeRoot(seg.Cwd); root != "" && (seg.WorktreeRemote != "" || seg.FallbackRepoURL != "") {
+				observeWorktree(claims, worktreeKey(root), seg)
+			}
+		}
 		if scan.skip != "" {
 			if scan.unreadable != "" {
 				sum.addUnreadable(scan.unreadable)
@@ -176,6 +184,9 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			}
 			if !opts.DryRun {
 				sp := p.addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
+				if f.RequireParentRoute {
+					sp.allowParent = parents.forEnrollment(eid)
+				}
 				sp.unknownCwds = unknownCwds
 				if rs.requiresCheckout || f.RequiresCheckout {
 					if sp.requiredCheckouts == nil {
@@ -198,7 +209,15 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			return err
 		}
 	}
-	return nil
+	if opts.worktrees == nil {
+		return nil
+	}
+	for key, claim := range claims {
+		if hashHex(opts.worktrees[key].remote) != claim.owner {
+			opts.worktrees[key] = worktreeOrigin{}
+		}
+	}
+	return saveWorktreeClaims(p.cache.store, claims)
 }
 
 func (p *routePlanner) noteUnrouted(f agents.HistoryFile, key string, rs segSummary) {

@@ -81,12 +81,7 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 				}
 				key := worktreeKey(root)
 				remote := cmp.Or(seg.WorktreeRemote, seg.FallbackRepoURL)
-				claim := claims[key]
-				claim.observe(remote)
-				if seg.FallbackRepoURL != "" && seg.FallbackRepoURL != remote {
-					claim.observe(seg.FallbackRepoURL)
-				}
-				claims[key] = claim
+				observeWorktree(claims, key, seg)
 				if !current || root != seg.Cwd {
 					continue
 				}
@@ -109,20 +104,36 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 	if err != nil {
 		return nil
 	}
-	if len(claims) != 0 && opts.store != nil {
-		if err := opts.store.write(true, func(ctx context.Context, tx *sql.Tx) error {
-			for key, claim := range claims {
-				if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key)
-					DO UPDATE SET value = 'ambiguous' WHERE meta.value <> excluded.value`, key, claim.owner); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); err != nil {
-			return nil
-		}
+	if err := saveWorktreeClaims(opts.store, claims); err != nil {
+		return nil
 	}
 	return out
+}
+
+func observeWorktree(claims map[string]worktreeClaim, key string, seg cachedSegment) {
+	claim := claims[key]
+	if seg.WorktreeRemote != "" {
+		claim.observe(seg.WorktreeRemote)
+	}
+	if seg.FallbackRepoURL != "" {
+		claim.observe(seg.FallbackRepoURL)
+	}
+	claims[key] = claim
+}
+
+func saveWorktreeClaims(store *Store, claims map[string]worktreeClaim) error {
+	if len(claims) == 0 || store == nil {
+		return nil
+	}
+	return store.write(true, func(ctx context.Context, tx *sql.Tx) error {
+		for key, claim := range claims {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key)
+				DO UPDATE SET value = 'ambiguous' WHERE meta.value <> excluded.value AND meta.value <> 'ambiguous'`, key, claim.owner); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func cachedWorktreeRoot(cwd string) string {

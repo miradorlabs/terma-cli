@@ -153,6 +153,10 @@ func (p *codexHistoryParser) applySessionSource(raw json.RawMessage) error {
 	}
 	if spawn.ParentThreadID != "" {
 		p.parentSessionID = spawn.ParentThreadID
+		if p.allowParent != nil && !p.allowParent(p.parentSessionID) {
+			p.identity = contexttelemetry.AgentIdentity{AgentID: p.sessionID, IsSubagent: true}
+			return nil
+		}
 		p.identity = contexttelemetry.AgentIdentity{
 			AgentID:       p.sessionID,
 			ParentAgentID: spawn.ParentThreadID,
