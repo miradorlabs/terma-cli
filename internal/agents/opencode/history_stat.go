@@ -92,10 +92,10 @@ func resumedUnder2(ctx context.Context, tx *sql.Tx, schema dbSchema, id string, 
 	if err != nil || n > 0 {
 		return n > 0, err
 	}
-	if !schema.has("session_part") || !schema.col("session_part", "session_id") {
+	if !schema.has("session_part") {
 		return false, nil
 	}
-	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM session_part WHERE session_id = ? LIMIT 1)`, id).Scan(&n)
+	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM `+partsBySession(schema)+` WHERE session_id = ?)`, id).Scan(&n)
 	return n > 0, err
 }
 
@@ -103,11 +103,15 @@ func seqColumn(schema dbSchema) string {
 	if schema.col("session_message", "seq") {
 		return "seq"
 	}
-	return "0"
+	return "time_created"
 }
 
-func partsBySession(schema dbSchema) bool {
-	return schema.has("session_part") && schema.col("session_part", "session_id")
+func partsBySession(schema dbSchema) string {
+	if schema.col("session_part", "session_id") {
+		return "session_part"
+	}
+	return `(SELECT m.session_id, p.message_id, p.ordinal, p.time_updated
+		FROM session_part p JOIN session_message m ON m.id = p.message_id)`
 }
 
 const (
@@ -124,10 +128,7 @@ func moves2Agg(schema dbSchema) string {
 }
 
 func movesQuery(schema dbSchema, where string) string {
-	order := ` ORDER BY session_id, id`
-	if seq := seqColumn(schema); seq != "0" {
-		order = ` ORDER BY session_id, ` + seq + `, id`
-	}
+	order := ` ORDER BY session_id, ` + seqColumn(schema) + `, id`
 	return `SELECT session_id, COALESCE(` + seqColumn(schema) + `,0), COALESCE(id,''), CAST(COALESCE(data,'') AS BLOB) FROM session_message WHERE type = 'location-switched'` + where + order
 }
 
@@ -207,8 +208,8 @@ func statSessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string, 
 		if err := digestMoves(ctx, tx, movesQuery(schema, ` AND session_id = ?`), []any{id}, func(_, d string) { in.movesDigest = d }); err != nil {
 			return sessionStat{}, err
 		}
-		if in.hasParts2 = partsBySession(schema); in.hasParts2 {
-			if in.parts2, err = aggregate(ctx, tx, `SELECT `+parts2Agg+` FROM session_part WHERE session_id = ?`, id); err != nil {
+		if in.hasParts2 = schema.has("session_part"); in.hasParts2 {
+			if in.parts2, err = aggregate(ctx, tx, `SELECT `+parts2Agg+` FROM `+partsBySession(schema)+` WHERE session_id = ?`, id); err != nil {
 				return sessionStat{}, err
 			}
 		}

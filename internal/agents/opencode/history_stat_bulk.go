@@ -73,8 +73,8 @@ func statAllSessionsTx(ctx context.Context, tx *sql.Tx, schema dbSchema, ids []s
 		if err := digestMoves(ctx, tx, movesQuery(schema, ""), nil, func(sid, d string) { digests[sid] = d }); err != nil {
 			return nil, err
 		}
-		if partsBySession(schema) {
-			if parts2, err = aggregateAll(ctx, tx, parts2Agg, "session_part", ""); err != nil {
+		if schema.has("session_part") {
+			if parts2, err = aggregateAll(ctx, tx, parts2Agg, partsBySession(schema), ""); err != nil {
 				return nil, err
 			}
 		}
@@ -97,7 +97,7 @@ func statAllSessionsTx(ctx context.Context, tx *sql.Tx, schema dbSchema, ids []s
 		}
 		in.msgs1, in.parts1 = msgs1[id], parts1[id]
 		in.msgs2, in.moves2, in.parts2 = seqAgg(msgs2, id), seqAgg(moves2, id), parts2[id]
-		in.hasParts2 = schema.v2() && partsBySession(schema)
+		in.hasParts2 = schema.v2() && schema.has("session_part")
 		in.movesDigest = digests[id]
 		out[id] = buildStat(in, now)
 	}

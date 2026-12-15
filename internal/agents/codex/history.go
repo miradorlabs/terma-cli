@@ -245,6 +245,11 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		}
 		if len(line) > 0 {
 			if err := p.handleLine(line, offset); err != nil {
+				if _, syntax := errors.AsType[*json.SyntaxError](err); syntax && !json.Valid(line) && truncatedMessage(line) {
+					if _, peekErr := br.Peek(1); errors.Is(peekErr, io.EOF) {
+						break
+					}
+				}
 				return err
 			}
 		}
@@ -257,6 +262,44 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		}
 	}
 	return p.finish()
+}
+
+func truncatedMessage(line []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(line))
+	if tok, _ := dec.Token(); tok != json.Delim('{') {
+		return false
+	}
+	var kind string
+	for dec.More() {
+		key, _ := dec.Token()
+		switch key {
+		case "type":
+			if dec.Decode(&kind) != nil || kind != "event_msg" {
+				return false
+			}
+		case "timestamp":
+			var ts string
+			if dec.Decode(&ts) != nil {
+				return false
+			}
+		case "payload":
+			if tok, _ := dec.Token(); tok != json.Delim('{') || kind != "event_msg" {
+				return false
+			}
+			field, _ := dec.Token()
+			if field == "type" {
+				var event string
+				if dec.Decode(&event) != nil || event != "agent_message" && event != "user_message" {
+					return false
+				}
+				field, _ = dec.Token()
+			}
+			return field == "message"
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 var _ agents.HistorySource = Agent{}

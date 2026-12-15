@@ -97,7 +97,8 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	}
 	var rec codexRolloutLine
 	if err := json.Unmarshal(line, &rec); err != nil {
-		if rec.Type == "session_meta" || bytes.Contains(line, []byte(`"session_meta"`)) {
+		switch rec.Type {
+		case "", "session_meta", "turn_context", "event_msg":
 			return err
 		}
 		return nil
@@ -136,27 +137,23 @@ func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time
 
 func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) error {
 	var pl struct {
-		Type             string `json:"type"`
-		TurnID           string `json:"turn_id"`
-		TraceID          string `json:"trace_id"`
-		Message          string `json:"message"`
-		Trigger          string `json:"trigger"`
-		Reason           string `json:"reason"`
-		Auto             *bool  `json:"auto"`
-		PreTokens        int64  `json:"pre_tokens"`
-		TokensBefore     int64  `json:"tokens_before"`
-		PostTokens       int64  `json:"post_tokens"`
-		TokensAfter      int64  `json:"tokens_after"`
-		ContextWindow    int64  `json:"model_context_window"`
-		AutoCompactLimit int64  `json:"model_auto_compact_token_limit"`
-		StartedAtMs      int64  `json:"started_at_ms"`
-		CompletedAtMs    int64  `json:"completed_at_ms"`
-		ThreadSettings   struct {
-			Cwd             string `json:"cwd"`
-			Model           string `json:"model"`
-			ReasoningEffort string `json:"reasoning_effort"`
-		} `json:"thread_settings"`
-		Info *struct {
+		Type             string          `json:"type"`
+		TurnID           string          `json:"turn_id"`
+		TraceID          string          `json:"trace_id"`
+		Message          string          `json:"message"`
+		Trigger          string          `json:"trigger"`
+		Reason           string          `json:"reason"`
+		Auto             *bool           `json:"auto"`
+		PreTokens        int64           `json:"pre_tokens"`
+		TokensBefore     int64           `json:"tokens_before"`
+		PostTokens       int64           `json:"post_tokens"`
+		TokensAfter      int64           `json:"tokens_after"`
+		ContextWindow    int64           `json:"model_context_window"`
+		AutoCompactLimit int64           `json:"model_auto_compact_token_limit"`
+		StartedAtMs      int64           `json:"started_at_ms"`
+		CompletedAtMs    int64           `json:"completed_at_ms"`
+		ThreadSettings   json.RawMessage `json:"thread_settings"`
+		Info             *struct {
 			ModelContextWindow int64              `json:"model_context_window"`
 			AutoCompactLimit   int64              `json:"model_auto_compact_token_limit"`
 			TotalTokenUsage    *codexUsageNumbers `json:"total_token_usage"`
@@ -183,25 +180,19 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			} `json:"content"`
 		} `json:"item"`
 	}
-	if json.Unmarshal(raw, &pl) != nil {
+	if err := json.Unmarshal(raw, &pl); err != nil {
+		var event struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
+			return err
+		}
 		return nil
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
 	switch pl.Type {
 	case "thread_settings_applied":
-		if pl.ThreadSettings.Cwd != "" {
-			if err := p.setCwd(pl.ThreadSettings.Cwd); err != nil {
-				return err
-			}
-		}
-		if pl.ThreadSettings.Model != "" {
-			p.model = pl.ThreadSettings.Model
-			p.firstModel = cmp.Or(p.firstModel, p.model)
-		}
-		if pl.ThreadSettings.ReasoningEffort != "" {
-			p.effort = pl.ThreadSettings.ReasoningEffort
-			p.firstEffort = cmp.Or(p.firstEffort, p.effort)
-		}
+		return p.handleThreadSettings(pl.ThreadSettings)
 	case "task_started", "turn_started":
 		if pl.TurnID != p.turnID {
 			if err := p.flushPendingCompaction(); err != nil {

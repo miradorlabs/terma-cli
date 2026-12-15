@@ -57,18 +57,62 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 			p.modelProvider = pl.ModelProvider
 		}
 	}
-	p.metaCwd = pl.Cwd
+	if err := p.setCwd(pl.Cwd); err != nil {
+		return err
+	}
+	p.metaCwd, p.metaRepoURL, p.metaBranch = pl.Cwd, "", ""
 	if pl.Git != nil {
 		p.metaRepoURL = pl.Git.RepositoryURL
 		p.metaBranch = pl.Git.Branch
 	}
-	return p.setCwd(pl.Cwd)
+	return nil
+}
+
+func (p *codexHistoryParser) applyContextCwd(raw json.RawMessage) error {
+	var update *struct {
+		Cwd json.RawMessage `json:"cwd"`
+	}
+	if json.Unmarshal(raw, &update) != nil || update == nil {
+		return errors.New("invalid Codex context")
+	}
+	if update.Cwd == nil {
+		return nil
+	}
+	var cwd string
+	if json.Unmarshal(update.Cwd, &cwd) != nil || cwd == "" {
+		return errors.New("invalid Codex working directory")
+	}
+	return p.setCwd(cwd)
+}
+
+func (p *codexHistoryParser) handleThreadSettings(raw json.RawMessage) error {
+	if err := p.applyContextCwd(raw); err != nil {
+		return err
+	}
+	var settings struct {
+		Model           string `json:"model"`
+		ReasoningEffort string `json:"reasoning_effort"`
+	}
+	if json.Unmarshal(raw, &settings) != nil {
+		return nil
+	}
+	if settings.Model != "" {
+		p.model = settings.Model
+		p.firstModel = cmp.Or(p.firstModel, p.model)
+	}
+	if settings.ReasoningEffort != "" {
+		p.effort = settings.ReasoningEffort
+		p.firstEffort = cmp.Or(p.firstEffort, p.effort)
+	}
+	return nil
 }
 
 func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
+	if err := p.applyContextCwd(raw); err != nil {
+		return err
+	}
 	var pl struct {
 		TurnID            string `json:"turn_id"`
-		Cwd               string `json:"cwd"`
 		Model             string `json:"model"`
 		Effort            string `json:"effort"`
 		ContextWindow     int64  `json:"model_context_window"`
@@ -84,11 +128,6 @@ func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
 		return nil
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
-	if pl.Cwd != "" {
-		if err := p.setCwd(pl.Cwd); err != nil {
-			return err
-		}
-	}
 	if m := cmp.Or(pl.Model, pl.CollaborationMode.Settings.Model); m != "" {
 		p.model = m
 		p.firstModel = cmp.Or(p.firstModel, m)

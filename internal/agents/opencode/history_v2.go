@@ -163,6 +163,11 @@ func loadV2(ctx context.Context, tx *sql.Tx, schema dbSchema, id string) (sessio
 	if err != nil {
 		return s, nil, nil, err
 	}
+	if !schema.col("session_message", "seq") {
+		for i := range msgs {
+			msgs[i].seq = int64(i + 1)
+		}
+	}
 	items := map[string][]v2Item{}
 	if !schema.has("session_part") {
 		return s, msgs, items, nil

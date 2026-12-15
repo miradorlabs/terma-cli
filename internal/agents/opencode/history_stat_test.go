@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -192,5 +193,66 @@ func TestBulkSessionStatsWithoutAMessageSeqColumn(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestNoSeqSwitchAndForkUseMessageOrder(t *testing.T) {
+	for _, fork := range []string{"", "through", "before"} {
+		t.Run("fork_"+fork, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "opencode.db")
+			f := newFixture(t, path, ddlV2NoSeq)
+			var extra obj
+			if fork != "" {
+				extra = obj{"fork_boundary": js(obj{"type": fork, "messageID": map[string]string{"before": "c", "through": "z"}[fork]})}
+			}
+			f.v2Session("ses_a", "", "/repo/b", "title", t0, extra)
+			message := func(id, kind string, at int64, data obj) {
+				f.exec(`INSERT INTO session_message VALUES (?, 'ses_a', ?, ?, ?, ?)`, id, kind, at, at, js(data))
+			}
+			message("c", "user", t0+2, obj{"text": "after"})
+			message("b", "location-switched", t0+2, obj{"location": obj{"directory": "/repo/b"}, "previous": obj{"location": obj{"directory": "/repo/a"}}})
+			message("z", "user", t0+1, obj{"text": "before"})
+			f.close()
+			want := []ocSegShape{{"/repo/a", 1}, {"/repo/b", 1}}
+			if fork != "" {
+				want = want[1:]
+			}
+			for _, scan := range []bool{true, false} {
+				shapes := readOpenCodeShapes(t, path, "ses_a", agents.HistoryReadOptions{ScanOnly: scan})
+				if !slices.Equal(shapes, want) {
+					t.Errorf("scan=%t: got %v, want %v", scan, shapes, want)
+				}
+			}
+			prompts := mustRead(t, path, "ses_a", nil).events(promptEvent)
+			if len(prompts) != len(want) || prompts[len(prompts)-1].Body.GetStringValue() != "after" || fork == "" && prompts[0].Body.GetStringValue() != "before" {
+				t.Errorf("wrong prompts: %v", prompts)
+			}
+		})
+	}
+}
+
+func TestMessageOnlyPartsInvalidateSessionStats(t *testing.T) {
+	dir := isolate(t)
+	path := filepath.Join(dir, "opencode.db")
+	f := newFixture(t, path, ddlV2a, `CREATE TABLE session_part (message_id text NOT NULL, ordinal integer NOT NULL, type text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL, data text NOT NULL, PRIMARY KEY (message_id, ordinal))`)
+	f.v2Session("ses_a", "", "/repo/a", "", t0, nil)
+	f.v2Msg("ses_a", "msg_a", "assistant", 1, t0+1, obj{"finish": "stop"})
+	f.v2Session("ses_b", "", "/repo/b", "", t0, nil)
+	f.close()
+	before := bulkVsSingle(t, path)
+	if len(mustRead(t, path, "ses_a", nil).spans) != 0 {
+		t.Fatal("unexpected assistant before part was written")
+	}
+	w := newFixture(t, path)
+	at := t0 + 3600_000
+	w.exec(`INSERT INTO session_part VALUES ('msg_a',0,'text',?,?,?)`, at, at, js(obj{"text": "late reply"}))
+	w.close()
+	after := bulkVsSingle(t, path)
+	if after["ses_a"].token == before["ses_a"].token || after["ses_a"].modTime != at || after["ses_b"] != before["ses_b"] {
+		t.Errorf("incorrect part association: before=%+v after=%+v", before, after)
+	}
+	files := discover(t, time.UnixMilli(at+1), time.Minute)
+	if len(files) != 2 || files[0].Active || !files[1].Active || len(mustRead(t, path, "ses_a", nil).spans) != 1 {
+		t.Errorf("missing or misrouted late reply: %+v", files)
 	}
 }
