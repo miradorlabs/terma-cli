@@ -3,6 +3,33 @@
   "id": "gpt-oss-20b",
   "steps": [
     {
+      "at": "2026-12-15T16:53:37.149786628Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+30 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -89,6 +89,7 @@\n \n | Tier | RPM | TPM | Batch queue limit |\n | --- | ---: | ---: | ---: |\n+| Free | Not supported |  |  |\n | Build | 0 | 0 | 0 |\n | Launch | 0 | 0 | 0 |\n | Grow | 0 | 0 | 0 |\n",
+          "stats": {
+            "added_chars": 30,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-11T14:15:45.0307666Z",
       "event": "listed",
       "changes": []

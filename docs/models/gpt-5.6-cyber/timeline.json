@@ -3,6 +3,33 @@
   "id": "gpt-5.6-cyber",
   "steps": [
     {
+      "at": "2026-12-15T16:53:37.149786628Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+30 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -116,6 +116,7 @@\n \n | Tier | RPM | TPM | Batch queue limit |\n | --- | ---: | ---: | ---: |\n+| Free | Not supported |  |  |\n | Build | 5,000 | 1,000,000 | 3,000,000 |\n | Launch | 10,000 | 4,000,000 | 200,000,000 |\n | Grow | 15,000 | 40,000,000 | 15,000,000,000 |\n",
+          "stats": {
+            "added_chars": 30,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-04T19:37:46.13461441Z",
       "event": "changed",
       "changes": [
