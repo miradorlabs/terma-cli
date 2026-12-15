@@ -14,6 +14,10 @@ import (
 )
 
 const (
+	offlineFastRetries     = 4
+	offlineFastBase        = time.Second
+	offlineSustainedBase   = 15 * time.Second
+	offlineSustainedMax    = 5 * time.Minute
 	throttleWaitBudget     = 30 * time.Minute
 	defaultThrottleBackoff = 5 * time.Second
 	maxFallbackBackoff     = 2 * time.Minute
@@ -87,6 +91,51 @@ func positiveJitter(base time.Duration, pct int, randFloat func() float64) time.
 	}
 	r := min(max(randFloat(), 0), 1)
 	return base + time.Duration(r*float64(pct)/100*float64(base))
+}
+
+type offlineTracker struct {
+	fastRetries int
+	fastBackoff time.Duration
+	maxBackoff  time.Duration
+	limit       time.Duration
+	infinite    bool
+	elapsed     time.Duration
+	attempt     int
+	rand        func() float64
+}
+
+func newOfflineTracker(wait time.Duration, set, infinite bool, random func() float64) offlineTracker {
+	if wait == 0 && !set {
+		wait = -1
+	}
+	if random == nil {
+		random = rand.Float64
+	}
+	return offlineTracker{limit: wait, infinite: infinite, rand: random, fastRetries: offlineFastRetries, fastBackoff: offlineFastBase, maxBackoff: defaultMaxBackoff}
+}
+
+func (o *offlineTracker) next() (time.Duration, bool) {
+	bounded := !o.infinite && o.limit >= 0
+	if bounded && o.elapsed >= o.limit {
+		return 0, false
+	}
+	var base time.Duration
+	if o.attempt < o.fastRetries {
+		base = o.fastBackoff
+		o.fastBackoff = min(o.fastBackoff*2, o.maxBackoff)
+	} else {
+		if !o.infinite && o.limit < 0 {
+			return 0, false
+		}
+		base = min(offlineSustainedBase<<min(o.attempt-o.fastRetries, 5), offlineSustainedMax)
+	}
+	o.attempt++
+	wait := positiveJitter(base, throttleJitterPct, o.rand)
+	if bounded {
+		wait = min(wait, o.limit-o.elapsed)
+	}
+	o.elapsed += wait
+	return wait, true
 }
 
 type throttleTracker struct {

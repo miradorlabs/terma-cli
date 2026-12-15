@@ -157,6 +157,9 @@ func applyDiscoveryEnv(env map[string]string, allowed []string) {
 }
 
 func (s *supervisedRun) stillValid() error {
+	if !s.app.stateReady() {
+		return historySetupLost(errTornDown)
+	}
 	cfg, err := s.app.loadConfig()
 	if err != nil {
 		return err
@@ -176,7 +179,7 @@ func supervisedValidityError(code int) error {
 	case ExitYielded:
 		return history.ErrYielded
 	default:
-		return &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: errors.New("the background upload job is missing or unreadable")}
+		return historySetupLost(errors.New("the background upload job is missing or unreadable"))
 	}
 }
 

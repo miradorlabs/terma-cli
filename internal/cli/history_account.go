@@ -132,7 +132,14 @@ func accountChanged(expect string) error {
 	}
 }
 
+func historySetupLost(err error) error {
+	return &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: fmt.Errorf("%w: %w", history.ErrSetupLost, err)}
+}
+
 func (app *App) reloadHistoryState(profile, lane string, laneGen uint64, failOnSignInLost bool, expectUser string) (routing.State, error) {
+	if !app.stateReady() {
+		return routing.State{}, historySetupLost(errTornDown)
+	}
 	freshCfg, err := app.loadConfig()
 	if err != nil {
 		return routing.State{}, err

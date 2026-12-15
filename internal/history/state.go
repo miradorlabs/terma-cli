@@ -23,6 +23,8 @@ var ErrUploadRunning = errors.New("another `terma history upload` is already run
 
 var ErrYielded = errors.New("the background upload yielded to a foreground upload")
 
+var ErrSetupLost = errors.New("history upload stopped because setup is no longer valid")
+
 const stateSchemaVersion = 1
 
 type RouteState struct {

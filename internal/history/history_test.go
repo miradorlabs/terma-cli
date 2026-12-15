@@ -1086,7 +1086,7 @@ func TestPreAttemptStopsOnRebindAndOnPolicyTightenDuring429Retry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if posts != 0 || sum2.SkippedSessions[SkipDeselected] != 1 {
+	if posts != 0 || sum2.SkippedSessions[SkipPolicyChanged] != 1 || len(sum2.ProjectIssues) != 1 || !sum2.ProjectIssues[0].Retryable {
 		t.Fatalf("a project selection change should abort before POST: posts=%d sum=%+v", posts, sum2)
 	}
 }

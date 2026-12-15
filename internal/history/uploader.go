@@ -38,16 +38,17 @@ func sourceConsentMemo(src agents.HistorySource, opts Options) func(global bool)
 }
 
 type routeSessionPlan struct {
-	key            string
-	file           agents.HistoryFile
-	companions     []agents.HistoryFile
-	source         agents.HistorySource
-	unknownCwds    map[string]bool
-	recoveredCwds  map[string]bool
-	records        int
-	estimatedBytes int64
-	sourceBytes    int64
-	overall        int
+	key               string
+	file              agents.HistoryFile
+	companions        []agents.HistoryFile
+	source            agents.HistorySource
+	unknownCwds       map[string]bool
+	recoveredCwds     map[string]bool
+	requiredCheckouts map[string]routing.Location
+	records           int
+	estimatedBytes    int64
+	sourceBytes       int64
+	overall           int
 }
 
 type routeBucket struct {

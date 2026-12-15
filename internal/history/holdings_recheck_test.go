@@ -59,10 +59,11 @@ func TestHoldingsWaitersOnTheSharedGateRecheckBeforeCalling(t *testing.T) {
 	gate.hold(clock.Add(10 * time.Second))
 	stop := errors.New("project deselected")
 	var rechecks, called atomic.Int32
-	ctx := withHoldingsRecheck(context.Background(), func(context.Context) error {
+	ctx := context.Background()
+	c.Recheck = func(context.Context) error {
 		rechecks.Add(1)
 		return stop
-	})
+	}
 	err := c.doHoldingsCall(ctx, nil, gate, func(context.Context) error {
 		called.Add(1)
 		return nil

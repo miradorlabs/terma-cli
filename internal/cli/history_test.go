@@ -626,6 +626,7 @@ func TestHistoryUploadHasRetryFailedFlag(t *testing.T) {
 
 func TestReloadHistoryStateFailsWhenProfileChanges(t *testing.T) {
 	useDirs(t, t.TempDir(), t.TempDir())
+	markReady(t, testApp.stateDir)
 	t.Setenv("TERMA_PROFILE", "")
 	cfg, err := testApp.loadConfig()
 	if err != nil {
@@ -645,6 +646,7 @@ func TestReloadHistoryStateFailsWhenProfileChanges(t *testing.T) {
 func TestReloadHistoryStateFailsWhenTheSignInChangedAndCameBack(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
+	markReady(t, testApp.stateDir)
 	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 		t.Fatal(err)
 	}

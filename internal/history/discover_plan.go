@@ -177,6 +177,12 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			if !opts.DryRun {
 				sp := p.addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
 				sp.unknownCwds = unknownCwds
+				if rs.requiresCheckout || f.RequiresCheckout {
+					if sp.requiredCheckouts == nil {
+						sp.requiredCheckouts = make(map[string]routing.Location)
+					}
+					sp.requiredCheckouts[rs.target.Checkout.Cwd] = rs.target.Location
+				}
 				if rs.target.recovered {
 					if sp.recoveredCwds == nil {
 						sp.recoveredCwds = make(map[string]bool)

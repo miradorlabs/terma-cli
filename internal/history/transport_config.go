@@ -1,9 +1,9 @@
 package history
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"math/rand/v2"
 	"net/http"
 	"time"
 )
@@ -17,9 +17,6 @@ const (
 	DefaultBackgroundWorkers                  = 2
 	fastForegroundWireBytesPerSec       int64 = 2_000_000
 	slowWireBytesPerSec                 int64 = 125_000
-	offlineWaitFloor                          = 15 * time.Second
-	offlineWaitCeiling                        = 5 * time.Minute
-	offlineJitterPct                          = 25
 	maxSlotOverruns                           = 3
 )
 
@@ -165,9 +162,9 @@ func (t *Transport) paceDuration(n int) time.Duration {
 }
 
 type offlineState struct {
-	since   instant
-	backoff time.Duration
-	paused  bool
+	since instant
+	offlineTracker
+	paused bool
 }
 
 func (s *sendAttempt) recovered() {
@@ -182,26 +179,17 @@ func (s *sendAttempt) waitOffline(ctx context.Context, final error, status int, 
 	now := t.instant()
 	if s.offline.since.isZero() {
 		s.offline.since = now
+		s.offline.offlineTracker = newOfflineTracker(t.OfflineWait, t.OfflineWaitSet, t.InfiniteOffline, t.Rand)
+		s.offline.fastRetries = s.maxRetries
+		s.offline.fastBackoff = cmp.Or(max(t.InitialBackoff, 0), defaultInitialBackoff)
+		s.offline.maxBackoff = s.maxBackoff
 	}
-	var wait time.Duration
-	if s.netRetries < s.maxRetries {
-		s.netRetries++
-		wait = s.backoff
-		s.backoff = min(s.backoff*2, s.maxBackoff)
-	} else {
-		elapsed := -remainingUntil(s.offline.since, now)
-		if !t.InfiniteOffline && (t.OfflineWait <= 0 || elapsed >= t.OfflineWait) {
-			return final
-		}
-		s.offline.backoff = min(max(s.offline.backoff*2, offlineWaitFloor), offlineWaitCeiling)
-		randFloat := t.Rand
-		if randFloat == nil {
-			randFloat = rand.Float64
-		}
-		wait = positiveJitter(s.offline.backoff, offlineJitterPct, randFloat)
-		if !t.InfiniteOffline {
-			wait = min(wait, t.OfflineWait-elapsed)
-		}
+	s.offline.elapsed = max(s.offline.elapsed, -remainingUntil(s.offline.since, now))
+	wait, ok := s.offline.next()
+	if !ok {
+		return final
+	}
+	if s.offline.attempt > s.offline.fastRetries {
 		if t.DeferRetry != nil {
 			return t.DeferRetry(PauseStateOffline, wait)
 		}

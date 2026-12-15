@@ -172,7 +172,7 @@ func recheckRouteProject(opts Options, enrollmentID string, now time.Time) (rout
 			if changed, ok := errors.AsType[*AccountChangedError](err); ok {
 				return routing.State{}, routing.Project{}, "", "", false, changed
 			}
-			if errors.Is(err, ErrYielded) {
+			if errors.Is(err, ErrYielded) || errors.Is(err, ErrSetupLost) {
 				return routing.State{}, routing.Project{}, "", "", false, err
 			}
 			if fatal := signInGoneError(err); opts.FailOnSignInLost && fatal != nil {

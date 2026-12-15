@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -42,7 +43,7 @@ func TestHoldingsFallbackChecksEveryProject(t *testing.T) {
 			return fresh, nil
 		}
 		sum, err := Upload(t.Context(), opts)
-		if err != nil || change && (calls.Load() != 1 || sum.SentSessions != 0 || sum.SkippedSessions[SkipDeselected] != 1) || !change && (calls.Load() != 2 || sum.SentSessions != 1) {
+		if err != nil || change && (calls.Load() != 1 || sum.SentSessions != 0 || sum.SkippedSessions[SkipPolicyChanged] != 1 || len(sum.ProjectIssues) != 1 || !sum.ProjectIssues[0].Retryable) || !change && (calls.Load() != 2 || sum.SentSessions != 1) {
 			t.Errorf("changed=%v requests=%d sent=%d skips=%v err=%v", change, calls.Load(), sum.SentSessions, sum.SkippedSessions, err)
 		}
 	}
@@ -105,7 +106,7 @@ func TestRecoveredWorktreeRechecksBindingBeforeEachAttempt(t *testing.T) {
 
 func TestHoldingsWaitBudgets(t *testing.T) {
 	for _, budget := range []time.Duration{time.Second, 10 * time.Minute} {
-		o := offlineTracker{limit: budget, rand: func() float64 { return 1 }}
+		o := newOfflineTracker(budget, true, false, func() float64 { return 1 })
 		for {
 			if _, ok := o.next(); !ok {
 				break
@@ -138,5 +139,56 @@ func TestHoldingsWaitBudgets(t *testing.T) {
 	}
 	if d, _ := newThrottleTrackerFor(func() float64 { return 0 }, true).next(time.Hour); d != time.Hour {
 		t.Errorf("ingest wait=%v", d)
+	}
+}
+
+func TestRequiredCheckoutIsRecheckedBeforeLookupAndUploadRetries(t *testing.T) {
+	for _, phase := range []string{"fallback", "ingest", "origin-change", "unchanged"} {
+		t.Run(phase, func(t *testing.T) {
+			repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+			now := time.Now()
+			src := numberedSessions(repo, 1, now)
+			id := src.files[0].SessionID
+			src.segments[id][0].RequiresCheckout = true
+			src.segments[id][0].FallbackRepoURL = "https://github.com/org-a/repo-a"
+			var attempts atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if attempts.Add(1) > 1 {
+					return
+				}
+				switch phase {
+				case "unchanged":
+				case "origin-change":
+					if err := os.WriteFile(filepath.Join(repo, ".git", "config"), []byte("[remote \"origin\"]\nurl = https://github.com/org-a/other.git\n"), 0600); err != nil {
+						t.Error(err)
+					}
+				default:
+					if err := os.Rename(repo, repo+"-moved"); err != nil {
+						t.Error(err)
+					}
+				}
+				if phase == "fallback" {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				w.Header().Set("Retry-After", "1")
+				w.WriteHeader(http.StatusTooManyRequests)
+			}))
+			defer server.Close()
+			st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
+			opts := uploadOpts(t.TempDir(), st, server, now, src)
+			opts.Transport.Sleep = func(context.Context, time.Duration) error { return nil }
+			want := int32(1)
+			if phase == "fallback" {
+				opts.Holdings = batchChecker(server)
+			}
+			if phase == "unchanged" {
+				want = 2
+			}
+			sum, err := Upload(t.Context(), opts)
+			if err != nil || attempts.Load() != want || sum.SentSessions != int(want-1) {
+				t.Fatalf("requests=%d want %d, sent=%d err=%v", attempts.Load(), want, sum.SentSessions, err)
+			}
+		})
 	}
 }

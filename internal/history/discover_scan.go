@@ -11,10 +11,11 @@ import (
 )
 
 type segSummary struct {
-	target     RouteTarget
-	ok         bool
-	skipReason string
-	records    int
+	requiresCheckout bool
+	target           RouteTarget
+	ok               bool
+	skipReason       string
+	records          int
 }
 
 type fileScan struct {
@@ -198,7 +199,7 @@ func (res *fileScan) addSegment(ctx context.Context, seg agents.HistorySegment, 
 		ok, skipReason = false, SkipNotSelected
 	}
 	if seg.RecordCount > 0 {
-		res.segs = append(res.segs, segSummary{target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
+		res.segs = append(res.segs, segSummary{requiresCheckout: seg.RequiresCheckout, target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
 	}
 	if ok && target.Checkout.Worktree != "" && target.Checkout.Root == seg.Cwd && seg.IsWorktreePath() {
 		return sanitizeCachedRemote(target.Checkout.Remote)

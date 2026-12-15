@@ -3,22 +3,14 @@ package history
 import (
 	"context"
 	"errors"
-	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
-	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-const (
-	offlineFastRetries   = 4
-	offlineFastBase      = time.Second
-	offlineSustainedBase = 15 * time.Second
-	offlineSustainedMax  = 5 * time.Minute
-	shortRetryAttempts   = 3
-)
+const shortRetryAttempts = 3
 
 type holdingsFailure int
 
@@ -53,49 +45,11 @@ func classifyHoldingsError(err error) (holdingsFailure, int) {
 	return holdingsFailFast, 0
 }
 
-type offlineTracker struct {
-	limit    time.Duration
-	infinite bool
-	elapsed  time.Duration
-	attempt  int
-	rand     func() float64
-}
-
-func (o *offlineTracker) next() (time.Duration, bool) {
-	bounded := !o.infinite && o.limit >= 0
-	if bounded && o.elapsed >= o.limit {
-		return 0, false
-	}
-	var base time.Duration
-	if o.attempt < offlineFastRetries {
-		base = offlineFastBase << o.attempt
-	} else {
-		if !o.infinite && o.limit < 0 {
-			return 0, false
-		}
-		base = min(offlineSustainedBase<<min(o.attempt-offlineFastRetries, 5), offlineSustainedMax)
-	}
-	o.attempt++
-	wait := positiveJitter(base, throttleJitterPct, o.rand)
-	if bounded {
-		wait = min(wait, o.limit-o.elapsed)
-	}
-	o.elapsed += wait
-	return wait, true
-}
-
 func (c *APIHoldingsChecker) now() time.Time {
 	if c.Now != nil {
 		return c.Now()
 	}
 	return time.Now()
-}
-
-func (c *APIHoldingsChecker) randFn() func() float64 {
-	if c.Rand != nil {
-		return c.Rand
-	}
-	return rand.Float64
 }
 
 func (c *APIHoldingsChecker) sleepFn(client *api.Client) func(context.Context, time.Duration) error {
@@ -109,11 +63,7 @@ func (c *APIHoldingsChecker) sleepFn(client *api.Client) func(context.Context, t
 
 func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Client, gate *pauseGate, call func(context.Context) error) error {
 	throttle := newThrottleTrackerFor(c.Rand, c.InfiniteThrottle)
-	limit := c.OfflineWait
-	if limit == 0 && !c.OfflineWaitSet {
-		limit = -1
-	}
-	offline := &offlineTracker{limit: limit, infinite: c.InfiniteOffline, rand: c.randFn()}
+	offline := newOfflineTracker(c.OfflineWait, c.OfflineWaitSet, c.InfiniteOffline, c.Rand)
 	short := 0
 	sleep := c.sleepFn(client)
 	for {
@@ -141,24 +91,29 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 			return ctxErr
 		}
 		kind, status := classifyHoldingsError(err)
-		wait, hold, ok := c.holdingsBackoff(kind, err, throttle, offline, &short)
+		if kind != holdingsOffline {
+			offline = newOfflineTracker(c.OfflineWait, c.OfflineWaitSet, c.InfiniteOffline, c.Rand)
+		}
+		wait, hold, ok := c.holdingsBackoff(kind, err, throttle, &offline, &short)
 		if !ok {
 			return err
 		}
+		resumeAt := c.now().Add(wait)
+		if hold {
+			gate.hold(resumeAt)
+		}
 		if c.DeferRetry != nil {
 			if kind == holdingsThrottled {
-				return c.DeferRetry(PauseStateThrottled, wait)
+				if err := c.DeferRetry(PauseStateThrottled, wait); err != nil {
+					return err
+				}
 			}
-			if kind == holdingsOffline && offline.attempt > offlineFastRetries {
+			if kind == holdingsOffline && offline.attempt > offline.fastRetries {
 				return c.DeferRetry(PauseStateOffline, wait)
 			}
 		}
 		if kind == holdingsOffline {
 			client.CloseIdleConnections()
-		}
-		resumeAt := c.now().Add(wait)
-		if hold {
-			gate.hold(resumeAt)
 		}
 		if err := c.Keepalive.sleep(ctx, wait, RetryPhaseHoldings, status, sleep); err != nil {
 			return err
@@ -196,18 +151,7 @@ func (c *APIHoldingsChecker) holdingsBackoff(kind holdingsFailure, err error, th
 	return 0, false, false
 }
 
-type holdingsRecheckKey struct{}
-
-func withHoldingsRecheck(ctx context.Context, fn func(context.Context) error) context.Context {
-	return context.WithValue(ctx, holdingsRecheckKey{}, fn)
-}
-
 func (c *APIHoldingsChecker) recheck(ctx context.Context) error {
-	if fn, ok := ctx.Value(holdingsRecheckKey{}).(func(context.Context) error); ok && fn != nil {
-		if err := fn(ctx); err != nil {
-			return err
-		}
-	}
 	if c.Recheck != nil {
 		return c.Recheck(ctx)
 	}
@@ -221,7 +165,7 @@ type holdingsRecheckStop struct {
 
 func (e *holdingsRecheckStop) Error() string { return e.reason }
 
-func holdingsRouteRecheck(opts Options, freshState routing.State, enrollmentID string) func(context.Context) error {
+func holdingsRouteRecheck(opts Options, enrollmentID string) func(context.Context) error {
 	return func(context.Context) error {
 		now := opts.Now()
 		checkState, _, skip, reason, ok, fatal := recheckRouteProject(opts, enrollmentID, now)
@@ -231,10 +175,7 @@ func holdingsRouteRecheck(opts Options, freshState routing.State, enrollmentID s
 		if !ok {
 			return &holdingsRecheckStop{skipReason: skip, reason: reason}
 		}
-		if checkState.StateID != freshState.StateID || checkState.ConsentGeneration != freshState.ConsentGeneration {
-			return &holdingsRecheckStop{skipReason: SkipDeselected, reason: "project selections changed during the holdings check; re-run to apply"}
-		}
-		if !routingPoliciesMatch(freshState, checkState, now) {
+		if !routingPoliciesMatch(opts.State, checkState, now) {
 			return &holdingsRecheckStop{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during the holdings check; re-run to apply updated policy"}
 		}
 		return nil

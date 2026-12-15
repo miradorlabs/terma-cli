@@ -54,10 +54,13 @@ func filterHeldCandidates(
 		return nil, 0, HeldSet{}, false, true, nil
 	}
 	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
-	heldSet, err = checkCandidateHoldings(ctx, opts, freshState, b, ids)
+	heldSet, err = checkCandidateHoldings(ctx, opts, b, ids)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
+			return nil, 0, HeldSet{}, false, true, err
+		}
+		if errors.Is(err, ErrSetupLost) || errors.Is(err, ErrYielded) {
 			return nil, 0, HeldSet{}, false, true, err
 		}
 		if changed, ok := errors.AsType[*AccountChangedError](err); ok {
@@ -127,18 +130,17 @@ type holdingsGuard struct {
 	recheck func(context.Context) error
 }
 
-func checkCandidateHoldings(ctx context.Context, opts Options, fresh routing.State, b *routeBucket, ids []string) (HeldSet, error) {
-	ctx = withHoldingsRecheck(ctx, holdingsRouteRecheck(opts, fresh, b.project.EnrollmentID))
+func checkCandidateHoldings(ctx context.Context, opts Options, b *routeBucket, ids []string) (HeldSet, error) {
 	byID := make(map[string][]*routeSessionPlan)
 	protected := false
 	for _, sp := range b.sessions {
-		protected = protected || len(sp.unknownCwds)+len(sp.recoveredCwds) > 0
+		protected = protected || sp.hasRouteEvidence()
 		byID[sp.file.SessionID] = append(byID[sp.file.SessionID], sp)
 		for _, id := range ancestorIDs(sp) {
 			byID[id] = append(byID[id], sp)
 		}
 	}
-	guard := &holdingsGuard{b.project.Policy.Global(), byID, opts, holdingsRouteRecheck(opts, opts.State, b.project.EnrollmentID)}
+	guard := &holdingsGuard{b.project.Policy.Global(), byID, opts, holdingsRouteRecheck(opts, b.project.EnrollmentID)}
 	if protected {
 		if err := guard.check(ctx, ids); err != nil {
 			return HeldSet{}, err
@@ -166,7 +168,7 @@ func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
 			}
 			seen[sp] = true
 			source := sp.file.SourceSystem
-			if !sp.stillMissing(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
+			if !sp.routeEvidenceValid(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
 				if err := ctx.Err(); err != nil {
 					return err
 				}

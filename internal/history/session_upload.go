@@ -45,7 +45,7 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 	if !ok {
 		return &routeStop{skipReason: skipReason, reason: reasonDetail}, nil
 	}
-	if (len(sp.unknownCwds) != 0 || len(sp.recoveredCwds) != 0) && !routingPoliciesMatch(opts.State, freshState, now) {
+	if sp.hasRouteEvidence() && !routingPoliciesMatch(opts.State, freshState, now) {
 		return &routeStop{skipReason: SkipPolicyChanged, reason: "routing or content policy changed after discovery; re-run to apply updated policy"}, nil
 	}
 	sessionResolver := newCwdResolver(freshState, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
@@ -80,16 +80,13 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 		if !ok {
 			return &preAttemptStopError{skipReason: checkSkip, reason: checkReason}
 		}
-		if checkState.StateID != freshState.StateID || checkState.ConsentGeneration != freshState.ConsentGeneration {
-			return &preAttemptStopError{skipReason: SkipDeselected, reason: "project selections changed during upload; re-run to apply"}
-		}
 		if !routingPoliciesMatch(freshState, checkState, curNow) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during upload; re-run to apply updated policy"}
 		}
 		if !sourceConsented(sp.source, opts, checkProject.Policy.Global()) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "the agent was deselected at setup during upload; re-run to apply"}
 		}
-		if !sp.stillMissing(attemptCtx, opts.worktrees) {
+		if !sp.routeEvidenceValid(attemptCtx, opts.worktrees) {
 			if err := attemptCtx.Err(); err != nil {
 				return err
 			}
@@ -126,7 +123,7 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 		if callbackErr != nil {
 			err = callbackErr
 		}
-		if errors.Is(err, context.Canceled) {
+		if errors.Is(err, context.Canceled) || errors.Is(err, ErrSetupLost) || errors.Is(err, ErrYielded) {
 			return nil, err
 		}
 		if preStop, ok := errors.AsType[*preAttemptStopError](err); ok {

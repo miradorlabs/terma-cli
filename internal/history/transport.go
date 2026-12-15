@@ -125,6 +125,7 @@ type Transport struct {
 	MaxBackoff       time.Duration
 	MaxRetryAfter    time.Duration
 	OfflineWait      time.Duration
+	OfflineWaitSet   bool
 	InfiniteOffline  bool
 	InfiniteThrottle bool
 	DeferRetry       func(state string, wait time.Duration) error
@@ -155,7 +156,7 @@ type sendAttempt struct {
 	maxBackoff        time.Duration
 	maxRetryAfter     time.Duration
 	throttle          *throttleTracker
-	netRetries        int
+	serverRetries     int
 	consecutive401    bool
 	hadNonStrikeRetry bool
 	offline           offlineState
@@ -298,8 +299,8 @@ func (s *sendAttempt) post(ctx context.Context, reserved slot, bearer string, na
 	case actionRetryThrottle:
 		return false, s.waitThrottle(ctx, status, res.retryAfter)
 	case actionRetryNetwork:
-		final := &TransientError{Err: fmt.Errorf("ingest returned HTTP %d after %d attempts", status, s.netRetries+1), strike: !s.hadNonStrikeRetry}
-		return false, s.retryNetwork(ctx, final, parseRetryAfter(res.retryAfter, t.now(), s.maxRetryAfter), status)
+		final := &TransientError{Err: fmt.Errorf("ingest returned HTTP %d after %d attempts", status, s.serverRetries+1), strike: !s.hadNonStrikeRetry}
+		return false, s.retryServer(ctx, final, parseRetryAfter(res.retryAfter, t.now(), s.maxRetryAfter), status)
 	default:
 		return true, t.responseError(ctx, req, status, res.body, reason, bearer, nameProject)
 	}
@@ -314,11 +315,13 @@ func (s *sendAttempt) waitThrottle(ctx context.Context, status int, retryAfter s
 		s.p.gate.bump()
 		return &TransientError{Err: fmt.Errorf("ingest returned HTTP %d and asked to wait %s, past the %s wait budget", status, wait.Round(time.Second), throttleWaitBudget)}
 	}
-	if t.DeferRetry != nil {
-		return t.DeferRetry(PauseStateThrottled, wait)
-	}
 	resumeAt := t.instant().add(wait)
 	s.p.gate.holdAt(resumeAt)
+	if t.DeferRetry != nil {
+		if err := t.DeferRetry(PauseStateThrottled, wait); err != nil {
+			return err
+		}
+	}
 	t.pauseState(PauseStateThrottled, fmt.Sprintf("ingest returned HTTP %d", status))
 	err := t.Keepalive.sleep(ctx, wait, RetryPhaseUpload, status, t.sleep)
 	s.p.gate.passedAt(resumeAt)
@@ -328,11 +331,11 @@ func (s *sendAttempt) waitThrottle(ctx context.Context, status int, retryAfter s
 	return err
 }
 
-func (s *sendAttempt) retryNetwork(ctx context.Context, final error, wait time.Duration, status int) error {
-	if s.netRetries >= s.maxRetries {
+func (s *sendAttempt) retryServer(ctx context.Context, final error, wait time.Duration, status int) error {
+	if s.serverRetries >= s.maxRetries {
 		return final
 	}
-	s.netRetries++
+	s.serverRetries++
 	if err := s.t.Keepalive.sleep(ctx, max(s.backoff, wait), RetryPhaseUpload, status, s.t.sleep); err != nil {
 		return err
 	}

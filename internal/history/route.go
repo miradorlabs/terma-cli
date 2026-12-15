@@ -99,7 +99,17 @@ func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (R
 	return r.routeCheckout(routing.Location{Kind: routing.Unknown}, relay.CheckoutInfo{Cwd: seg.Cwd})
 }
 
-func (sp *routeSessionPlan) stillMissing(ctx context.Context, worktrees map[string]worktreeOrigin) bool {
+func (sp *routeSessionPlan) hasRouteEvidence() bool {
+	return len(sp.unknownCwds)+len(sp.recoveredCwds)+len(sp.requiredCheckouts) > 0
+}
+
+func (sp *routeSessionPlan) routeEvidenceValid(ctx context.Context, worktrees map[string]worktreeOrigin) bool {
+	for cwd, expected := range sp.requiredCheckouts {
+		loc, _, reason := locateSegmentCheckout(ctx, agents.HistorySegment{Cwd: cwd, RequiresCheckout: true})
+		if reason != "" || loc.Kind != expected.Kind || !strings.EqualFold(loc.Repository, expected.Repository) {
+			return false
+		}
+	}
 	for cwd := range sp.recoveredCwds {
 		seg := agents.HistorySegment{SourceSystem: sp.file.SourceSystem, SessionID: sp.file.SessionID, Cwd: cwd}
 		if !worktrees[cwd].verified(ctx, seg) {
