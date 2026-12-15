@@ -1,6 +1,6 @@
 ---
 name: formal-verification
-description: Run the formal checks in tests/formal (TLA+ models checked with TLC for history upload transport/discovery, history queue/holdings, OAuth refresh rotation/keychain dual-write, relay account fencing/outbox, spool flush/routing-state CAS, daemon handoff/self-update, and session manifest deltas/ownership) plus Go property/fuzz checks, in a Boat sandbox when boat is installed, or locally. Use when asked to run formal checks or TLC, or when a diff touches internal/history/, internal/account/api/refresh.go, internal/account/api/token*.go, internal/account/auth/{store,tx,keychain}.go, internal/relay/, internal/relay/daemon/, internal/selfupdate/auto.go, internal/spool/, internal/delivery/, internal/routing/, internal/cli/{relay_signin,setup_commit,setup_projects}.go, internal/session/, internal/harness/connect_journal.go, internal/trailer/trailer.go, internal/agents/*/history*.go, internal/agents/antigravity/transcript*.go, internal/agents/muse/{parser,tools}.go, or internal/agents/builtin/builtin.go.
+description: Run the formal checks in tests/formal (TLA+ models checked with TLC for history upload transport/discovery, history queue/holdings, OAuth refresh rotation/keychain dual-write, relay account fencing/outbox, spool flush/routing-state CAS, daemon handoff/self-update, and session manifest deltas/ownership) plus Go property/fuzz checks, in a Boat sandbox when boat is installed, or locally. Use when asked to run formal checks or TLC, or when a diff touches internal/history/, internal/account/api/refresh.go, internal/account/api/token*.go, internal/account/auth/{store,tx,keychain}.go, internal/relay/, internal/relay/daemon/, internal/selfupdate/auto.go, internal/spool/, internal/delivery/, internal/routing/, internal/cli/{relay_signin,setup_commit,setup_projects}.go, internal/session/, internal/harness/connect_journal.go, internal/trailer/trailer.go, internal/agents/*/history*.go, internal/agents/codex/spawn.go, internal/agents/antigravity/transcript*.go, internal/agents/muse/{parser,tools}.go, or internal/agents/builtin/builtin.go.
 ---
 
 # Formal verification
@@ -18,7 +18,7 @@ The TLA+ specs, configs, runner scripts, and documentation live in `tests/formal
 | `internal/spool/{spool,flush}.go`, `internal/delivery/{delivery,routed,routed_admit}.go`, `internal/routing/{state,store}.go`, `internal/cli/{setup_commit,setup_projects}.go`, `internal/relay/daemon/projectrefresh.go` | `spool-routing` |
 | `internal/relay/daemon/{lifecycle,run,lock,supervise,update}.go`, `internal/relay/run.go`, `internal/selfupdate/auto.go`, `internal/cli/relay_run.go` | `daemon-handoff` |
 | `internal/session/{session,owner}.go`, `internal/flock/flock*.go` | `session-manifests` |
-| `internal/relay/{content,filter,rules,messages}.go`, `internal/delivery/content.go`, `internal/config/entry.go`, `internal/routing/{route,recheck,state}.go`, `internal/harness/connect_journal.go`, `internal/trailer/trailer.go`, `internal/history/{chunk,chunk_traces,files_touched,route}.go`, `internal/agents/*/history*.go`, `internal/agents/antigravity/transcript*.go`, `internal/agents/muse/{parser,tools}.go`, `internal/agents/builtin/builtin.go` | Go property/fuzz tests (`*_property_test.go`), history conformance and live-vs-history equivalence tests |
+| `internal/relay/{content,filter,rules,messages}.go`, `internal/delivery/content.go`, `internal/config/entry.go`, `internal/routing/{route,recheck,state}.go`, `internal/harness/connect_journal.go`, `internal/trailer/trailer.go`, `internal/history/{chunk,chunk_traces,files_touched,route}.go`, `internal/agents/*/history*.go`, `internal/agents/codex/spawn.go`, `internal/agents/antigravity/transcript*.go`, `internal/agents/muse/{parser,tools}.go`, `internal/agents/builtin/builtin.go` | Go property/fuzz tests (`*_property_test.go`), history conformance and live-vs-history equivalence tests |
 
 Each area README's code map names the exact functions and lines. A change that does not alter modeled control flow, locking, fencing, pacing, gating, cancellation, or persistence needs no rerun; state why in the PR.
 
@@ -38,12 +38,12 @@ With `boat` on `PATH`, `tests/formal/run.sh` runs each area in a throwaway `--ty
 
 Exit 0 means every config and vacuity break matched its expected verdict. A config expected to fail is a documented finding on `main` (paired with a sibling must-pass twin) or a historical regression check: never flip its expectation or weaken an invariant to make a run pass.
 
-For the history changes verified against `cf1e0898e12b411712569f1be15cb07e6ffe5f4f`, run the matching configuration with `tests/formal/run.sh`.
+The history upload checks cover `df5b2b2d897b6093c43dc3c5c616abfce481afe9`. The history queue checks cover `cf1e0898e12b411712569f1be15cb07e6ffe5f4f`. Run the matching configuration with `tests/formal/run.sh`.
 
 | Area and arguments | Coverage |
 |---|---|
 | `history-upload one requests-safety` | Admission and time spent on failed lookup and send attempts |
-| `history-upload one worktree-safety` | Conflicting owners of a missing worktree across upgrades, write failures and pruning |
+| `history-upload one worktree-safety` | Durable ambiguity and session ownership after linked or unlinked conflicts, upgrades, write failures and pruning |
 | `history-queue one backfill-safety` | Job identity, deadlines and changing sibling readiness during throttles |
 | `history-queue one outage-safety` | Separate lookup and upload counters across worker restarts, capped at five deferrals |
 

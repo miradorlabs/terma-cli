@@ -3,53 +3,66 @@ EXTENDS Naturals
 
 CONSTANT Break
 ASSUME Break \in {"none", "trustOldParser", "skipClaim", "writeAfterFailure",
-                  "ignoreClaim", "skipVerification", "blockFresh", "forgetOwner"}
+                  "ignoreClaim", "skipVerification", "blockFresh", "forgetOwner",
+                  "keepFirstClaim", "preferLinked", "clearAmbiguity"}
 
-\* One path in one ledger. The path would otherwise qualify for Personal.
-\* "current" denotes an unambiguous observation, subject to live verification.
-Rows == {"empty", "old", "current", "other", "conflict"}
-VARIABLES phase, row, claim, everObserved, writable, verified, route
-vars == <<phase, row, claim, everObserved, writable, verified, route>>
+\* One missing path. The first owner is A. Mixed evidence pairs linked A with unlinked B.
+Rows == {"empty", "old", "current", "other", "conflict", "mixed"}
+ConflictRows == {"other", "conflict", "mixed"}
+VARIABLES phase, row, claim, everObserved, conflicted, writable, verified, route, sessionOwner
+vars == <<phase, row, claim, everObserved, conflicted, writable, verified, route, sessionOwner>>
 
 Init ==
-    /\ phase = "load" /\ row \in (Rows \ {"other"}) /\ claim = FALSE
-    /\ everObserved = (row # "empty")
-    /\ writable = FALSE /\ verified = FALSE /\ route = "skip"
+    /\ phase = "load" /\ row \in (Rows \ {"other"}) /\ claim = "none"
+    /\ everObserved = (row # "empty") /\ conflicted = (row \in ConflictRows)
+    /\ writable = FALSE /\ verified = FALSE /\ route = "skip" /\ sessionOwner = "A"
+
+SaveClaim ==
+    CASE row = "empty" \/ Break = "skipClaim" -> claim
+      [] claim = "ambiguous" /\ Break # "clearAmbiguity" -> "ambiguous"
+      [] claim = "A" /\ Break = "keepFirstClaim" -> "A"
+      [] row = "mixed" /\ Break = "preferLinked" -> "A"
+      [] row \in ConflictRows -> "ambiguous"
+      [] OTHER -> "A"
 
 Load ==
     /\ phase = "load" /\ phase' = "scan"
     /\ verified' \in BOOLEAN
+    /\ sessionOwner' \in IF conflicted THEN {"A", "B"} ELSE {"A"}
     /\ \E success \in BOOLEAN :
-        LET known == row # "empty" \/ (claim /\ Break # "ignoreClaim")
+        LET known == row # "empty" \/ (claim # "none" /\ Break # "ignoreClaim")
             current == row = "current" \/ (row = "old" /\ Break = "trustOldParser")
-            changed == row = "other" /\ (~claim \/ Break = "forgetOwner")
+            checked == (verified' \/ Break = "skipVerification") /\ Break # "blockFresh"
         IN  /\ writable' = (success \/ Break = "writeAfterFailure")
-            /\ claim' = (claim \/ (success /\ row # "empty" /\ Break # "skipClaim"))
+            /\ claim' = IF success THEN SaveClaim ELSE claim
             /\ route' = CASE ~success -> "skip"
                           [] ~known -> "personal"
-                          [] (current \/ changed) /\ (verified' \/ Break = "skipVerification")
-                             /\ Break # "blockFresh" -> "repository"
+                          [] current /\ checked /\ claim # "ambiguous" -> "A"
+                          [] row = "other" /\ checked /\ Break = "forgetOwner" -> "B"
                           [] OTHER -> "skip"
-    /\ UNCHANGED <<row, everObserved>>
+    /\ UNCHANGED <<row, everObserved, conflicted>>
 
-\* A rescan can replace evidence with an empty row or a new observation.
-\* Pruning has the same effect as replacement with an empty row.
+\* Pruning can leave just A or remove both rows. A later rescan can restore A.
 Refresh ==
     /\ phase = "scan" /\ phase' = "load"
     /\ row' \in IF ~writable THEN {row} ELSE IF everObserved THEN Rows ELSE {"empty", "current"}
     /\ everObserved' = (everObserved \/ row' # "empty")
-    /\ UNCHANGED <<claim, writable, verified, route>>
+    /\ conflicted' = (conflicted \/ row' \in ConflictRows)
+    /\ UNCHANGED <<claim, writable, verified, route, sessionOwner>>
 
 Next == Load \/ Refresh
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
     /\ phase \in {"load", "scan"} /\ row \in Rows
-    /\ claim \in BOOLEAN /\ everObserved \in BOOLEAN
+    /\ claim \in {"none", "A", "ambiguous"} /\ everObserved \in BOOLEAN
+    /\ conflicted \in BOOLEAN /\ sessionOwner \in {"A", "B"}
     /\ writable \in BOOLEAN /\ verified \in BOOLEAN
-    /\ route \in {"skip", "repository", "personal"}
+    /\ route \in {"skip", "A", "B", "personal"}
 NoPersonalFallback == everObserved /\ phase = "scan" => route # "personal"
-SameOwner == phase = "scan" /\ row = "other" /\ claim => route # "repository"
-OnlyVerifiedOrigin == phase = "scan" /\ route = "repository" => row = "current" /\ verified
-FreshRecovery == phase = "scan" /\ writable /\ row = "current" /\ verified => route = "repository"
+SameOwner == phase = "scan" /\ row = "other" => route \notin {"A", "B"}
+OnlyVerifiedOrigin == phase = "scan" /\ route \in {"A", "B"} => row = "current" /\ verified
+FreshRecovery == phase = "scan" /\ writable /\ row = "current" /\ verified /\ ~conflicted => route = "A"
+NoCrossOwnerUpload == phase = "scan" /\ route \in {"A", "B"} => route = sessionOwner
+ConflictPersists == phase = "scan" /\ writable /\ conflicted => claim = "ambiguous" /\ route = "skip"
 =============================================================================

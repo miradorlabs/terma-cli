@@ -32,3 +32,6 @@ worktree-safety	trustOldParser	OnlyVerifiedOrigin	fail:OnlyVerifiedOrigin	invari
 worktree-safety	skipVerification	OnlyVerifiedOrigin	fail:OnlyVerifiedOrigin	invariant
 worktree-safety	blockFresh	FreshRecovery	fail:FreshRecovery	invariant
 worktree-safety	forgetOwner	SameOwner	fail:SameOwner	invariant
+worktree-safety	keepFirstClaim	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
+worktree-safety	preferLinked	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
+worktree-safety	clearAmbiguity	ConflictPersists	fail:ConflictPersists	invariant
