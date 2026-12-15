@@ -46,6 +46,7 @@
       "high"
     ],
     "released_at": "2026-07-21",
+    "retires_at": "2027-01-28",
     "sampling_parameters": true,
     "snapshots": [
       "gemini-3.6-flash"
@@ -160,6 +161,9 @@
     "released_at": {
       "google-docs": "2026-07-21",
       "models.dev": "2026-07-21"
+    },
+    "retires_at": {
+      "openrouter": "2027-01-28"
     },
     "sampling_parameters": {
       "models.dev": true

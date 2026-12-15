@@ -57,7 +57,8 @@
       "openrouter": true
     },
     "retires_at": {
-      "anthropic-docs": "2026-08-05"
+      "anthropic-docs": "2026-08-05",
+      "openrouter": "2027-01-08"
     },
     "status": {
       "anthropic-docs": "retired"
@@ -66,7 +67,9 @@
       "openrouter": true
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "retires_at"
+  ],
   "sources": {
     "anthropic-docs": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
     "openrouter": "https://openrouter.ai/anthropic/claude-opus-4.1"

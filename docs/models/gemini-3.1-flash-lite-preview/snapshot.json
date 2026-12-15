@@ -136,7 +136,8 @@
       "google-docs": "gemini-3.1-flash-lite"
     },
     "retires_at": {
-      "google-docs": "2026-05-25"
+      "google-docs": "2026-05-25",
+      "openrouter": "2026-12-28"
     },
     "snapshots": {
       "google-docs": [
@@ -163,7 +164,8 @@
     }
   },
   "disagreements": [
-    "name"
+    "name",
+    "retires_at"
   ],
   "sources": {
     "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite-preview",

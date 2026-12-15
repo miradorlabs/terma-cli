@@ -3,6 +3,29 @@
   "id": "gemini-3.6-flash",
   "steps": [
     {
+      "at": "2026-12-15T01:22:23.225467099Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/retires_at",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "retires_at"
+          ],
+          "title": "Retires: now 2027-01-28",
+          "impact": "notable",
+          "before": null,
+          "after": "2027-01-28",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-14T06:36:38.787107106Z",
       "event": "listed",
       "changes": [
@@ -1238,11 +1261,14 @@
           "documented": null
         }
       ]
-    },
+    }
+  ],
+  "archives": [
     {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "event": "listed",
-      "changes": []
+      "file": "timeline-1.json",
+      "first": "2026-11-11T14:15:45.0307666Z",
+      "last": "2026-11-11T14:15:45.0307666Z",
+      "steps": 1
     }
   ]
 }
