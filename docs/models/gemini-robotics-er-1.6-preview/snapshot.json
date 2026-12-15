@@ -6,30 +6,10 @@
   "family": "gemini-robotics-er",
   "first_seen": "2026-11-11T14:15:45.0307666Z",
   "listed": false,
-  "facts": {
-    "released_at": "2026-04-14",
-    "replacement": "gemini-robotics-er-2-preview",
-    "retires_at": "2026-08-31",
-    "status": "retired"
-  },
-  "provenance": {
-    "released_at": {
-      "google-docs": "2026-04-14"
-    },
-    "replacement": {
-      "google-docs": "gemini-robotics-er-2-preview"
-    },
-    "retires_at": {
-      "google-docs": "2026-08-31"
-    },
-    "status": {
-      "google-docs": "retired"
-    }
-  },
+  "facts": {},
+  "provenance": {},
   "disagreements": [],
-  "sources": {
-    "google-docs": "https://ai.google.dev/gemini-api/docs/deprecations"
-  },
+  "sources": {},
   "docs": {},
   "api": null,
   "harnesses": []

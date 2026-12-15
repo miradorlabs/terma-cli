@@ -3,6 +3,198 @@
   "id": "gemini-3-flash-preview",
   "steps": [
     {
+      "at": "2026-12-15T06:53:47.863965591Z",
+      "event": "unlisted",
+      "changes": [
+        {
+          "id": "listed",
+          "category": "listed",
+          "op": "changed",
+          "path": [
+            "listed"
+          ],
+          "title": "No longer listed by its vendor",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/description",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "description"
+          ],
+          "title": "Description: no longer stated (was The best model in the world for multimodal understanding, and our most powerful agentic and vibe-coding model yet, delivering richer visuals and deeper interactivity, all built on a foundation of state-of-the-art reasoning.)",
+          "impact": "notable",
+          "before": "The best model in the world for multimodal understanding, and our most powerful agentic and vibe-coding model yet, delivering richer visuals and deeper interactivity, all built on a foundation of state-of-the-art reasoning.",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/features",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "features"
+          ],
+          "title": "Feature: no longer stated (was code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context)",
+          "impact": "notable",
+          "before": [
+            "code execution",
+            "computer use",
+            "context caching",
+            "file search",
+            "function calling",
+            "grounding with google maps",
+            "grounding with google search",
+            "structured outputs",
+            "thinking",
+            "url context"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_input",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "max_input"
+          ],
+          "title": "Max input: no longer stated (was 1,048,576)",
+          "impact": "notable",
+          "before": 1048576,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/name",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "name"
+          ],
+          "title": "Name: Gemini 3 Flash preview → Gemini 3 Flash Preview",
+          "impact": "notable",
+          "before": "Gemini 3 Flash preview",
+          "after": "Gemini 3 Flash Preview",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: no longer stated (was gemini-3.6-flash)",
+          "impact": "notable",
+          "before": "gemini-3.6-flash",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/snapshots",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "snapshots"
+          ],
+          "title": "Snapshot: no longer stated (was Preview: gemini-3-flash-preview)",
+          "impact": "notable",
+          "before": [
+            "Preview: gemini-3-flash-preview"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: no longer stated (was preview)",
+          "impact": "notable",
+          "before": "preview",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/unsupported_features",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "unsupported_features"
+          ],
+          "title": "Unsupported feature: no longer stated (was audio generation, image generation, live api)",
+          "impact": "notable",
+          "before": [
+            "audio generation",
+            "image generation",
+            "live api"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "removed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page taken down",
+          "impact": "informational",
+          "before": "> ## AI Agent Context\n> - Full documentation index: https://aistudio.google.com/llms.txt\n> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n\n# Gemini 3 Flash preview\n\nThe best model in the world for multimodal understanding, and our most powerful\nagentic and vibe-coding model yet, delivering richer visuals and deeper\ninteractivity, all built on a foundation of state-of-the-art reasoning.\n\n{% button href=\"https://aistudio.google.com/prompts/new_chat?model=gemini-3-flash-preview\" variant=\"ais\" %}Try in Google AI Studio{% /button %}\n\n## Documentation  {% id=\"documentation\" %}\n\nVisit the [Gemini 3 Developer Guide](/docs/latest-model) page for full coverage\nof features and capabilities.\n\n## gemini-3-flash-preview  {% id=\"gemini-3-flash-preview\" %}\n\n{% table variant=\"model\" %}\n  * Property\n  * Description\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"id_card\" /%}Model code\n\n    {% /section %}\n\n  * `gemini-3-flash-preview`\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"save\" /%}Supported data types\n\n    {% /section %}\n\n  *     **Inputs** Text, Image, Video, Audio, and PDF\n\n    **Output** Text\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"token_auto\" /%}Token limits{% sup %}[[*]](/docs/tokens){% /sup %}\n\n    {% /section %}\n\n  *     **Input token limit** 1,048,576\n\n    **Output token limit** 65,536\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"handyman\" /%}Capabilities\n\n    {% /section %}\n\n  *     {% section class=\"three-column-grid\" %}\n  {% section %}\n  [**Audio generation**](/docs/speech-generation)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Code execution**](/docs/code-execution)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Computer use**](/docs/computer-use)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Context caching**](/docs/caching)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**File search**](/docs/file-search)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Function calling**](/docs/function-calling)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Grounding with Google Maps**](/docs/maps-grounding)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Grounding with Google Search**](/docs/google-search)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Image generation**](/docs/image-generation)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Live API**](/docs/live-api)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Structured outputs**](/docs/structured-output)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Thinking**](/docs/thinking)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**URL context**](/docs/url-context)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n    {% /section %}\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"speed\" /%}Consumption options\n\n    {% /section %}\n\n  *     {% section class=\"three-column-grid\" %}\n  {% section %}\n  [**Batch API**](/docs/batch-api)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Flex inference**](/docs/flex-inference)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Priority inference**](/docs/priority-inference)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n    {% /section %}\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"123\" /%}Versions\n\n    {% /section %}\n\n  *     Read the [model version patterns](/docs/models#model-versions) for more details.\n\n    *   `Preview: gemini-3-flash-preview`\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"calendar_month\" /%}Latest update\n\n    {% /section %}\n\n  * December 2025\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"id_card\" /%}Model card\n\n    {% /section %}\n\n  * [Model card](https://deepmind.google/models/model-cards/gemini-3-flash/)\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"paid\" /%}Pricing\n\n    {% /section %}\n\n  * See [Pricing](/docs/models/gemini-3-flash-preview#pricing) below.\n{% /table %}\n\n## Pricing  {% id=\"pricing\" %}\n\n{% tabs %}\n  {% tab title=\"Standard\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Free of charge\n  * $0.50 (text / image / video)    \n  $1.00 (audio)\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Free of charge\n  * $3.00\n\n  ---\n\n  * Context caching price\n  * Free of charge\n  * $0.05 (text / image / video)    \n  $0.10 (audio)    \n  $1.00 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search{% sup %}*{% /sup %}\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n  search queries.\n\n  ---\n\n  * Used to improve our products\n  * [Yes](/docs/terms)\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% /tab %}\n\n  {% tab title=\"Batch\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Not available\n  * $0.25 (text / image / video)    \n  $0.50 (audio)\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Not available\n  * $1.50\n\n  ---\n\n  * Context caching price\n  * Not available\n  * *Same as Standard*    \n  $0.05 (text / image / video)    \n  $0.10 (audio)    \n  $1.00 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search{% sup %}*{% /sup %}\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n  search queries.\n\n  ---\n\n  * Used to improve our products\n  * [Yes](/docs/terms)\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% /tab %}\n\n  {% tab title=\"Flex\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Not available\n  * $0.25 (text / image / video)    \n  $0.50 (audio)\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Not available\n  * $1.50\n\n  ---\n\n  * Context caching price\n  * Not available\n  * *Same as Standard*    \n  $0.05 (text / image / video)    \n  $0.10 (audio)    \n  $1.00 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search{% sup %}*{% /sup %}\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n  search queries.\n\n  ---\n\n  * Used to improve our products\n  * [Yes](/docs/terms)\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% /tab %}\n\n  {% tab title=\"Priority\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Free of charge\n  * $0.90 (text / image / video)    \n  $1.80 (audio)\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Free of charge\n  * $5.40\n\n  ---\n\n  * Context caching price\n  * Free of charge\n  * $0.09 (text / image / video)    \n  $0.18 (audio)    \n  $1.80 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search{% sup %}*{% /sup %}\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 free search requests per month (shared across all Gemini 3 and newer models),\n  then $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available{% sup %}**{% /sup %}\n  * 5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\n  search queries.\n\n  ---\n\n  * Used to improve our products\n  * [Yes](/docs/terms)\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% /tab %}\n\n{% /tabs %}\n\n{% sup %}*{% /sup %} A customer-submitted request to Gemini may result in one or\nmore queries to Google Search. You will be charged for each individual search\nquery performed.\n\n{% sup %}**{% /sup %} Can be tested in Google AI Studio.\n",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-14T06:36:38.787107106Z",
       "event": "listed",
       "changes": [

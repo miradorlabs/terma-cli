@@ -30,18 +30,36 @@
   ],
   "changes": [
     {
-      "id": "facts/unsupported_features/computer use",
+      "id": "facts/input_modalities/file",
       "category": "facts",
       "op": "added",
       "path": [
         "facts",
-        "unsupported_features",
-        "computer use"
+        "input_modalities",
+        "file"
       ],
-      "title": "Unsupported feature added: computer use",
+      "title": "Input added: file",
       "impact": "notable",
       "before": null,
-      "after": "computer use",
+      "after": "file",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/pdf",
+      "category": "facts",
+      "op": "removed",
+      "path": [
+        "facts",
+        "input_modalities",
+        "pdf"
+      ],
+      "title": "Input removed: pdf",
+      "impact": "notable",
+      "before": "pdf",
+      "after": null,
       "text_diff": null,
       "terma": null,
       "source": null,
@@ -49,6 +67,7 @@
     }
   ],
   "highlights": [
-    "Unsupported feature added: computer use"
+    "Input added: file",
+    "Input removed: pdf"
   ]
 }

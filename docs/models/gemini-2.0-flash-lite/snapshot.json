@@ -6,30 +6,10 @@
   "family": "gemini-flash-lite",
   "first_seen": "2026-11-11T14:15:45.0307666Z",
   "listed": false,
-  "facts": {
-    "released_at": "2025-02-25",
-    "replacement": "gemini-3.1-flash-lite",
-    "retires_at": "2026-06-01",
-    "status": "retired"
-  },
-  "provenance": {
-    "released_at": {
-      "google-docs": "2025-02-25"
-    },
-    "replacement": {
-      "google-docs": "gemini-3.1-flash-lite"
-    },
-    "retires_at": {
-      "google-docs": "2026-06-01"
-    },
-    "status": {
-      "google-docs": "retired"
-    }
-  },
+  "facts": {},
+  "provenance": {},
   "disagreements": [],
-  "sources": {
-    "google-docs": "https://ai.google.dev/gemini-api/docs/deprecations"
-  },
+  "sources": {},
   "docs": {},
   "api": null,
   "harnesses": []

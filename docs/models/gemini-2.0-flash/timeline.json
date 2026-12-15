@@ -3,6 +3,358 @@
   "id": "gemini-2.0-flash",
   "steps": [
     {
+      "at": "2026-12-15T06:53:47.863965591Z",
+      "event": "unlisted",
+      "changes": [
+        {
+          "id": "listed",
+          "category": "listed",
+          "op": "changed",
+          "path": [
+            "listed"
+          ],
+          "title": "No longer listed by its vendor",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/description",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "description"
+          ],
+          "title": "Description: no longer stated (was ---)",
+          "impact": "notable",
+          "before": "---",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/features",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "features"
+          ],
+          "title": "Feature: no longer stated (was code execution, context caching, function calling, grounding with google maps, grounding with google search, structured outputs)",
+          "impact": "notable",
+          "before": [
+            "code execution",
+            "context caching",
+            "function calling",
+            "grounding with google maps",
+            "grounding with google search",
+            "structured outputs"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/input_modalities",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "input_modalities"
+          ],
+          "title": "Input: no longer stated (was audio, images, video, text)",
+          "impact": "notable",
+          "before": [
+            "audio",
+            "images",
+            "video",
+            "text"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/knowledge_cutoff",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "knowledge_cutoff"
+          ],
+          "title": "Knowledge cutoff: no longer stated (was 2024-08)",
+          "impact": "notable",
+          "before": "2024-08",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_input",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "max_input"
+          ],
+          "title": "Max input: no longer stated (was 1,048,576)",
+          "impact": "notable",
+          "before": 1048576,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: no longer stated (was 8,192)",
+          "impact": "notable",
+          "before": 8192,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/name",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "name"
+          ],
+          "title": "Name: no longer stated (was Gemini 2.0 Flash)",
+          "impact": "notable",
+          "before": "Gemini 2.0 Flash",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/output_modalities",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "output_modalities"
+          ],
+          "title": "Output: no longer stated (was text)",
+          "impact": "notable",
+          "before": [
+            "text"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/reasoning",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "reasoning"
+          ],
+          "title": "Reasoning: no longer stated (was no)",
+          "impact": "notable",
+          "before": false,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/released_at",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "released_at"
+          ],
+          "title": "Release date: no longer stated (was 2025-02-05)",
+          "impact": "notable",
+          "before": "2025-02-05",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: no longer stated (was gemini-3.6-flash)",
+          "impact": "notable",
+          "before": "gemini-3.6-flash",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/retires_at",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "retires_at"
+          ],
+          "title": "Retires: no longer stated (was 2026-06-01)",
+          "impact": "notable",
+          "before": "2026-06-01",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/snapshots",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "snapshots"
+          ],
+          "title": "Snapshot: no longer stated (was gemini-2.0-flash, gemini-2.0-flash-001, gemini-2.0-flash-exp)",
+          "impact": "notable",
+          "before": [
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-001",
+            "gemini-2.0-flash-exp"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: no longer stated (was retired)",
+          "impact": "notable",
+          "before": "retired",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/structured_outputs",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "structured_outputs"
+          ],
+          "title": "Structured outputs: no longer stated (was yes)",
+          "impact": "notable",
+          "before": true,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/tool_calling",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "tool_calling"
+          ],
+          "title": "Tool calling: no longer stated (was yes)",
+          "impact": "notable",
+          "before": true,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/unsupported_features",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "unsupported_features"
+          ],
+          "title": "Unsupported feature: no longer stated (was audio generation, file search, image generation, live api, url context)",
+          "impact": "notable",
+          "before": [
+            "audio generation",
+            "file search",
+            "image generation",
+            "live api",
+            "url context"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "removed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page taken down",
+          "impact": "informational",
+          "before": "> ## AI Agent Context\n> - Full documentation index: https://aistudio.google.com/llms.txt\n> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n\n# Gemini 2.0 Flash\n\n{% callout type=\"warning\" %}\n   Gemini 2.0 Flash is\n  [deprecated](/docs/deprecations) and has been shut down June 1, 2026. Migrate to\n  [Gemini 3.8 Flash](/docs/models/gemini-3.8-flash) to avoid service disruption.\n  \n\n{% /callout %}\n\n## gemini-2.0-flash  {% id=\"gemini-20-flash\" %}\n\n{% table variant=\"model\" %}\n  * Property\n  * Description\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"id_card\" /%}Model code\n\n    {% /section %}\n\n  * `gemini-2.0-flash`\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"save\" /%}Supported data types\n\n    {% /section %}\n\n  * **Inputs**\n    Audio, images, video, and text\n    **Output**\n    Text\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"token_auto\" /%}Token limits{% sup %}[[*]](/docs/tokens){% /sup %}\n\n    {% /section %}\n\n  *     **Input token limit** 1,048,576\n\n    **Output token limit** 8,192\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"handyman\" /%}Capabilities\n\n    {% /section %}\n\n  *     {% section class=\"three-column-grid\" %}\n  {% section %}\n  [**Audio generation**](/docs/speech-generation)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Code execution**](/docs/code-execution)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Context caching**](/docs/caching)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**File search**](/docs/file-search)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Function calling**](/docs/function-calling)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Grounding with Google Maps**](/docs/maps-grounding)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Grounding with Google Search**](/docs/google-search)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Image generation**](/docs/image-generation)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Live API**](/docs/live-api)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Structured outputs**](/docs/structured-output)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Thinking**](/docs/thinking) Experimental\n\n  {% /section %}\n\n  {% section %}\n  [**URL context**](/docs/url-context)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n    {% /section %}\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"speed\" /%}Consumption options\n\n    {% /section %}\n\n  *     {% section class=\"three-column-grid\" %}\n  {% section %}\n  [**Batch API**](/docs/batch-api)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Flex inference**](/docs/flex-inference)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Priority inference**](/docs/priority-inference)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n    {% /section %}\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"123\" /%}Versions\n\n    {% /section %}\n\n  *     Read the [model version patterns](/docs/models#model-versions) for more details.\n\n    *   *Shut down*: `gemini-2.0-flash`\n    *   *Shut down*: `gemini-2.0-flash-001`\n    *   *Shut down*: `gemini-2.0-flash-exp`\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"calendar_month\" /%}Latest update\n\n    {% /section %}\n\n  * February 2025\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"cognition_2\" /%}Knowledge cutoff\n\n    {% /section %}\n\n  * August 2024\n{% /table %}\n",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-14T06:36:38.787107106Z",
       "event": "listed",
       "changes": [
