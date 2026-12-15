@@ -3,7 +3,7 @@
   "harness": "dsh",
   "version": "0.3.0-rc.2",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-15T00:46:53.497360218Z",
+  "captured_at": "2026-12-15T07:01:02.327913716Z",
   "capture": {
     "command": [
       "dsh",
@@ -16,7 +16,7 @@
       "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
     ],
     "sections": {
-      "behavior": "2026-12-15T00:46:53.497360218Z",
+      "behavior": "2026-12-15T07:01:02.327913716Z",
       "binary": "2026-12-14T11:48:36.025200421Z",
       "caching": "2026-12-14T11:48:36.025200421Z",
       "cli": "2026-12-14T11:48:36.025200421Z",
@@ -30,8 +30,8 @@
       "telemetry": "2026-12-14T11:48:36.025200421Z",
       "tools": "2026-12-14T11:48:36.025200421Z"
     },
-    "attempted_at": "2026-12-15T00:46:53.497360218Z",
-    "attempts": 3,
+    "attempted_at": "2026-12-15T07:01:02.327913716Z",
+    "attempts": 4,
     "announced_at": "2026-12-14T11:48:36.025200421Z"
   },
   "model": {
@@ -1149,8 +1149,8 @@
           "attempts": 4,
           "backoff_ms": [
             0,
-            2059,
-            2018
+            2033,
+            2039
           ],
           "failed": 3,
           "failed_first": 3,
@@ -1163,8 +1163,8 @@
           "attempts": 4,
           "backoff_ms": [
             0,
-            2046,
-            2017
+            2029,
+            2035
           ],
           "failed": 3,
           "failed_first": 3,

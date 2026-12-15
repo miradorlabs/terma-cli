@@ -3,7 +3,7 @@
   "harness": "dsh",
   "from": "0.3.0-rc.1",
   "to": "0.3.0-rc.2",
-  "generated_at": "2026-12-15T00:46:53.497360218Z",
+  "generated_at": "2026-12-15T07:01:02.327913716Z",
   "source": {
     "compare": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.1...dsh-v0.3.0-rc.2"
   },
