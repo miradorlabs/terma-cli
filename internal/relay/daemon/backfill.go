@@ -177,7 +177,11 @@ func (b *Backfill) next() (backfillmeta.Job, bool) {
 	var scheduled time.Time
 	for _, j := range jobs {
 		at := j.NextAttemptAt
-		if h := b.holdFor(j); h.until.After(now) {
+		h := b.holdFor(j)
+		if j.WaitState == backfillmeta.StatePausedAuth && h.onNudge && h.until.IsZero() {
+			at = time.Time{}
+		}
+		if h.until.After(now) {
 			if h.state == backfillmeta.StatePausedAuth || h.waitLocks {
 				continue
 			}
@@ -196,12 +200,7 @@ func (b *Backfill) next() (backfillmeta.Job, bool) {
 				b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: now.Add(b.cfg.Poll)})
 				continue
 			}
-			b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, lastErr: err.Error(), until: now.Add(backfillAuthRecheck), onNudge: true})
-			if j.WaitState != backfillmeta.StatePausedAuth {
-				if err := backfillmeta.SetWait(b.cfg.StateDir, j, backfillmeta.StatePausedAuth, time.Time{}); err != nil {
-					b.logf("history backfill: %v", err)
-				}
-			}
+			b.pauseAuth(j, err.Error())
 			continue
 		}
 		if j.WaitState != "" {
@@ -372,7 +371,7 @@ func (b *Backfill) dispatch(j backfillmeta.Job, exit int, ran time.Duration) {
 	case BackfillExitUploadRunning:
 		b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: b.cfg.Now().Add(backfillYieldGap)})
 	case BackfillExitNotSetUp, BackfillExitSignedOut, BackfillExitAccount:
-		b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, until: b.cfg.Now().Add(backfillAuthRecheck), lastErr: "sign-in or setup changed; sign in again with `terma setup`"})
+		b.pauseAuth(j, "sign-in or setup changed; sign in again with `terma setup`")
 	case BackfillExitDeferred, BackfillExitYielded:
 		b.clearHold(j)
 		latest, found, err := backfillmeta.LoadJob(b.cfg.StateDir, j.Account, j.Profile)
@@ -380,7 +379,7 @@ func (b *Backfill) dispatch(j backfillmeta.Job, exit int, ran time.Duration) {
 			b.backoff(j, exit, err.Error())
 		} else if found && latest.Generation == j.Generation && latest.DesiredState == backfillmeta.DesiredRunning {
 			switch {
-			case !latest.NextAttemptAt.IsZero():
+			case latest.NextAttemptAt.After(b.cfg.Now()):
 				b.setScheduled(latest.NextAttemptAt)
 			case exit == BackfillExitYielded:
 				b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: b.cfg.Now().Add(backfillYieldGap)})
@@ -397,13 +396,24 @@ func (b *Backfill) dispatch(j backfillmeta.Job, exit int, ran time.Duration) {
 	b.logf("history backfill for profile %s exited %d after %s", j.Profile, exit, ran.Round(time.Second))
 }
 
+func (b *Backfill) pauseAuth(j backfillmeta.Job, reason string) {
+	b.saveHold(j, &backfillHold{state: backfillmeta.StatePausedAuth, lastErr: reason, until: b.cfg.Now().Add(backfillAuthRecheck), onNudge: true})
+}
+
+func (b *Backfill) saveHold(j backfillmeta.Job, h *backfillHold) {
+	if err := backfillmeta.SetWait(b.cfg.StateDir, j, h.state, h.until); err != nil {
+		b.logf("history backfill: %v", err)
+	}
+	b.hold(j, h)
+}
+
 func (b *Backfill) backoff(j backfillmeta.Job, exit int, reason string) {
 	n := b.holdFor(j).attempts
 	delay := backfillBackoff[min(n, len(backfillBackoff)-1)]
 	if reason == "" {
 		reason = "the background upload stopped with exit code " + strconv.Itoa(exit)
 	}
-	b.hold(j, &backfillHold{state: backfillmeta.StateRetryBackoff, until: b.cfg.Now().Add(delay), attempts: n + 1, lastErr: reason})
+	b.saveHold(j, &backfillHold{state: backfillmeta.StateRetryBackoff, until: b.cfg.Now().Add(delay), attempts: n + 1, lastErr: reason})
 }
 
 func parseWindow(spec string) time.Duration {

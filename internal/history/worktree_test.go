@@ -349,7 +349,51 @@ func TestObsoleteWorktreeEvidenceCannotAuthorizeOrBecomeUnclaimed(t *testing.T) 
 		t.Fatal(err)
 	}
 	seg := src.segments["s-0"][0]
+	if worktreeOrigins(t.Context(), opts)[worktreeKey(cwd)].verified(t.Context(), seg) {
+		t.Fatal("pruning forgot the previous worktree owner")
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".git", "config"), []byte("[remote \"origin\"]\nurl = https://github.com/org-a/app.git\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	row.segments[0].WorktreeRemote = "https://github.com/org-a/app"
+	if err := store.putScanCacheRows([]scanCacheRow{row}, opts.Now()); err != nil {
+		t.Fatal(err)
+	}
 	if !worktreeOrigins(t.Context(), opts)[worktreeKey(cwd)].verified(t.Context(), seg) {
 		t.Fatal("freshly observed worktree should be recoverable")
+	}
+}
+
+func TestWorktreeOldOwnerVetoesCurrentWitness(t *testing.T) {
+	_, cwd, _ := missingWorktree(t)
+	opts := Options{StateDir: t.TempDir(), Account: "acc1", Profile: "default"}
+	store := openTestStore(t, opts.StateDir)
+	opts.store = store
+	seg := agents.HistorySegment{SourceSystem: "claude", SessionID: "s-0", Cwd: cwd}
+	old := scanCacheRow{sourceSystem: "claude", sessionID: "s-0", segments: []cachedSegment{{Cwd: cwd, WorktreeRemote: "https://github.com/org-b/app", RecordCount: 1}}}
+	if err := store.putScanCacheRows([]scanCacheRow{old}, time.Now().Add(-100*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec("UPDATE scan_cache SET parser_version = ?", scanCacheParserVersion-1); err != nil {
+		t.Fatal(err)
+	}
+	seedWorktreeCache(t, opts, cachedSegment{Cwd: cwd, FallbackRepoURL: "https://github.com/org-a/app", RecordCount: 1})
+	for _, phase := range []string{"upgrade", "prune"} {
+		origins := worktreeOrigins(t.Context(), opts)
+		if origin, known := origins[worktreeKey(cwd)]; !known || origin.verified(t.Context(), seg) {
+			t.Fatalf("%s: historical owner did not veto the new witness", phase)
+		}
+		if err := store.pruneScanCache(time.Now().Add(-90 * 24 * time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestNestedWorktreeClaimCannotAuthorizeRoot(t *testing.T) {
+	_, cwd, _ := missingWorktree(t)
+	opts := Options{StateDir: t.TempDir(), Account: "acc1", Profile: "default"}
+	seedWorktreeCache(t, opts, cachedSegment{Cwd: filepath.Join(cwd, "sub"), FallbackRepoURL: "https://github.com/org-a/app", RecordCount: 1})
+	if origin, known := worktreeOrigins(t.Context(), opts)[worktreeKey(cwd)]; !known || origin.remote != "" {
+		t.Fatal("nested evidence must claim the root without authorizing it")
 	}
 }

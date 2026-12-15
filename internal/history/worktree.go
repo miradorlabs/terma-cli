@@ -1,6 +1,7 @@
 package history
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -37,7 +38,7 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 		return nil
 	}
 	var out map[string]worktreeOrigin
-	var claims map[string]bool
+	var claims map[string]worktreeClaim
 	err = readLedger(ctx, path, func(tx *sql.Tx) error {
 		if err := checkMeta(ctx, tx, opts.Account, opts.Profile); err != nil {
 			return err
@@ -53,7 +54,7 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 		}
 		defer func() { _ = rows.Close() }()
 		out = make(map[string]worktreeOrigin)
-		claims = make(map[string]bool)
+		claims = make(map[string]worktreeClaim)
 		count := 0
 		for rows.Next() {
 			var source, id string
@@ -70,23 +71,27 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 				if seg.FallbackRepoURL == "" && seg.WorktreeRemote == "" {
 					continue
 				}
-				if filepath.Base(filepath.Dir(filepath.Dir(seg.Cwd))) != "worktrees" {
+				root := cachedWorktreeRoot(seg.Cwd)
+				if root == "" {
 					continue
 				}
 				count++
 				if count > maxWorktreeObservations {
 					return errors.New("too many worktree observations")
 				}
-				key := worktreeKey(seg.Cwd)
-				claims[key] = true
-				if !current {
+				key := worktreeKey(root)
+				remote := cmp.Or(seg.WorktreeRemote, seg.FallbackRepoURL)
+				claim := claims[key]
+				claim.observe(remote, seg.WorktreeRemote != "")
+				claim.obsolete = claim.obsolete || !current
+				if seg.FallbackRepoURL != "" && seg.FallbackRepoURL != remote {
+					claim.observe(seg.FallbackRepoURL, false)
+				}
+				claims[key] = claim
+				if !current || root != seg.Cwd {
 					continue
 				}
 				origin, seen := out[key]
-				remote := seg.WorktreeRemote
-				if remote == "" {
-					remote = seg.FallbackRepoURL
-				}
 				if seg.UnverifiedRepo || seg.ExpectedOutsideGit || seg.RecordCount <= 0 || id == "" ||
 					seen && origin.remote != remote || seg.FallbackRepoURL != "" && seg.FallbackRepoURL != remote {
 					out[key] = worktreeOrigin{}
@@ -107,8 +112,8 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 	}
 	if len(claims) != 0 && opts.store != nil {
 		if err := opts.store.write(true, func(ctx context.Context, tx *sql.Tx) error {
-			for key := range claims {
-				if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key, value) VALUES(?, '1') ON CONFLICT(key) DO NOTHING`, key); err != nil {
+			for key, claim := range claims {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO NOTHING`, key, claim.owner); err != nil {
 					return err
 				}
 			}
@@ -120,24 +125,63 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 	return out
 }
 
-func loadWorktreeClaims(ctx context.Context, tx *sql.Tx, out map[string]worktreeOrigin, pending map[string]bool) error {
-	for key := range pending {
-		if _, ok := out[key]; !ok {
-			out[key] = worktreeOrigin{}
+func cachedWorktreeRoot(cwd string) string {
+	if !strings.Contains(cwd, "worktrees") {
+		return ""
+	}
+	for dir := filepath.Clean(cwd); ; dir = filepath.Dir(dir) {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		if filepath.Base(filepath.Dir(parent)) == "worktrees" {
+			return dir
 		}
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT key FROM meta WHERE key GLOB 'worktree:*'`)
+}
+
+type worktreeClaim struct {
+	owner    string
+	linked   bool
+	conflict bool
+	obsolete bool
+}
+
+func (c *worktreeClaim) observe(remote string, linked bool) {
+	owner := hashHex(remote)
+	if c.owner != "" && c.owner != owner {
+		c.conflict = true
+		if linked == c.linked {
+			c.owner = "ambiguous"
+		}
+	}
+	if c.owner == "" || linked && !c.linked {
+		c.owner, c.linked = owner, linked
+	}
+}
+
+func loadWorktreeClaims(ctx context.Context, tx *sql.Tx, out map[string]worktreeOrigin, pending map[string]worktreeClaim) error {
+	for key, claim := range pending {
+		if _, ok := out[key]; !ok || claim.conflict {
+			out[key] = worktreeOrigin{}
+		}
+		if claim.conflict && claim.obsolete {
+			claim.owner = "ambiguous"
+			pending[key] = claim
+		}
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT key, value FROM meta WHERE key GLOB 'worktree:*'`)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
+		var key, owner string
+		if err := rows.Scan(&key, &owner); err != nil {
 			return err
 		}
 		delete(pending, key)
-		if _, ok := out[key]; !ok {
+		if origin, ok := out[key]; !ok || hashHex(origin.remote) != owner {
 			out[key] = worktreeOrigin{}
 		}
 		if len(out) > maxWorktreeObservations {

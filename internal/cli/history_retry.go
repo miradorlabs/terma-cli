@@ -40,7 +40,7 @@ func (s *supervisedRun) siblingReady() bool {
 	jobs, _ := backfillmeta.DiscoverWantedJobs(s.app.stateDir)
 	now := time.Now()
 	for _, j := range jobs {
-		if j.Account == s.account && j.Profile == s.profile || j.WaitState == backfillmeta.StatePausedAuth || j.NextAttemptAt.After(now) {
+		if j.Account == s.account && j.Profile == s.profile || j.NextAttemptAt.After(now) {
 			continue
 		}
 		if j.CheckReady(s.app.stateDir, s.app.backfillJobReady) == nil {
@@ -55,14 +55,17 @@ func (r *supervisedRetry) DeferRetry(state string, wait time.Duration) error {
 	if !s.app.stateReady() {
 		return historySetupLost(errTornDown)
 	}
+	until := time.Now().Add(wait)
+	stay := state == history.PauseStateThrottled && wait <= shortThrottleWait && !s.siblingReady()
 	s.retryMu.Lock()
 	defer s.retryMu.Unlock()
-	until := time.Now().Add(wait)
-	if s.retryState == "" && state == history.PauseStateThrottled && wait <= shortThrottleWait && !s.siblingReady() {
+	if s.retryState == "" && stay {
 		return r.saveWait(state, until)
 	}
 	if until.After(s.retryAt) {
 		s.retryState, s.retryAt = state, until
+		s.retryErr = r.saveWait(state, until)
+	} else if state == history.PauseStateOffline && s.retryErr == nil {
 		s.retryErr = r.saveWait(state, until)
 	}
 	s.cancel()

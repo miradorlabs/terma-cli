@@ -280,6 +280,17 @@ func TestCodexRepeatedMetadataCannotRerouteHistory(t *testing.T) {
 			newCodexConfRollout(e).add("session_meta", map[string]any{"id": id, "cwd": e.repoA, "git": map[string]string{"repository_url": remote}}).
 				user("INVALID_CANARY").meta(id, e.repoA, nil).write(e, id)
 		}
+		child, parent := confUUID("codex", "meta", 8), confUUID("codex", "meta", 9)
+		excluded = append(excluded, child, parent, "PRIVATE_AGENT")
+		spawn := map[string]string{"parent_thread_id": parent, "agent_nickname": "PRIVATE_AGENT", "agent_path": "PRIVATE_AGENT"}
+		newCodexConfRollout(e).add("session_meta", map[string]any{
+			"id": child, "cwd": e.repoA, "git": map[string]string{"repository_url": confRemoteC},
+			"source": map[string]any{"subagent": map[string]any{"thread_spawn": spawn}},
+		}).user("PRIVATE_CANARY").meta(child, e.repoA, nil).user("SECOND_PROMPT").write(e, child)
+		alias := confUUID("codex", "meta", 10)
+		excluded = append(excluded, alias)
+		newCodexConfRollout(e).add("session_meta", map[string]any{"id": alias, "cwd": e.repoA + "/", "git": map[string]string{"repository_url": confRemoteC}}).
+			turn("alias", e.repoA).user("PRIVATE_CANARY").write(e, alias)
 		for _, id := range []string{onlyPrivate, mixed} {
 			r := newCodexConfRollout(e).add("session_meta", map[string]any{"id": id, "cwd": e.repoA, "git": map[string]string{"repository_url": confRemoteC}})
 			r.user("PRIVATE_CANARY").meta(id, e.repoA, nil)
@@ -305,7 +316,7 @@ func TestCodexRepeatedMetadataCannotRerouteHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := s.db.Exec("UPDATE scan_cache SET parser_version = 2"); err != nil {
+		if _, err := s.db.Exec("UPDATE scan_cache SET parser_version = 3"); err != nil {
 			t.Fatal(err)
 		}
 		opts.Holdings = holdingsFunc(func(_ context.Context, _ routing.Project, ids []string) (HeldSet, error) {
@@ -317,7 +328,7 @@ func TestCodexRepeatedMetadataCannotRerouteHistory(t *testing.T) {
 		for _, dry := range []bool{true, false, false} {
 			opts.DryRun = dry
 			sum, err := Upload(t.Context(), opts)
-			if err != nil || sum.SkippedSessions[SkipUnreadable] != 1 || dry && (len(sum.Planned) != 1 || sum.Planned[0].Sessions != 1) {
+			if err != nil || sum.SkippedSessions[SkipUnreadable] != 2 || dry && (len(sum.Planned) != 1 || sum.Planned[0].Sessions != 1) {
 				t.Errorf("dry=%t sum=%+v err=%v", dry, sum, err)
 			}
 		}

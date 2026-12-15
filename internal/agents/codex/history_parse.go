@@ -3,6 +3,7 @@ package codex
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -23,6 +24,7 @@ type codexHistoryParser struct {
 	scanOnly            bool
 	emit                func(agents.HistorySegment) error
 
+	hasMeta       bool
 	metaTime      time.Time
 	metaCwd       string
 	metaRepoURL   string
@@ -54,9 +56,8 @@ type codexHistoryParser struct {
 	lastPromptText  string
 	lastEventNanos  map[string]uint64
 
-	pendingCalls  map[string]codexPendingCall
-	priorCwdCalls map[string]bool
-	emittedCalls  map[string]bool
+	pendingCalls map[string]codexPendingCall
+	closedCalls  map[[32]byte]bool
 
 	segStarted     bool
 	segCwd         string
@@ -79,8 +80,7 @@ func newCodexHistoryParser(sessionID string, includeSupplemental, scanOnly bool,
 		modelProvider:       codexDefaultProv,
 		lastEventNanos:      map[string]uint64{},
 		pendingCalls:        map[string]codexPendingCall{},
-		priorCwdCalls:       map[string]bool{},
-		emittedCalls:        map[string]bool{},
+		closedCalls:         map[[32]byte]bool{},
 	}
 }
 
@@ -202,12 +202,6 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return err
 			}
 			p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
-			if len(p.emittedCalls) > 256 {
-				clear(p.emittedCalls)
-			}
-			if len(p.priorCwdCalls) > 256 {
-				clear(p.priorCwdCalls)
-			}
 			if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
 				p.turnID = pl.TurnID
 			}
@@ -221,7 +215,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			return err
 		}
 		p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
-		clear(p.pendingCalls)
+		p.retireCalls()
 	case "user_message":
 		if strings.TrimSpace(pl.Message) != "" {
 			return p.emitUserPrompt(pl.Message, ts)
@@ -271,10 +265,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return p.emitUserPrompt(text, ts)
 			}
 		case "CommandExecution":
-			if pl.Item.ID == "" || p.emittedCalls[pl.Item.ID] || p.priorCwdCalls[pl.Item.ID] {
+			if !p.closeCall(pl.Item.ID) {
 				return nil
 			}
-			p.emittedCalls[pl.Item.ID] = true
 			if p.scanOnly {
 				return p.emitScanRecord(ts)
 			}
@@ -399,14 +392,8 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "custom_tool_call_output", "function_call_output":
-		if pl.CallID == "" || p.emittedCalls[pl.CallID] {
-			return nil
-		}
-		p.emittedCalls[pl.CallID] = true
 		call, hadCall := p.pendingCalls[pl.CallID]
-		delete(p.pendingCalls, pl.CallID)
-		if p.priorCwdCalls[pl.CallID] || !hadCall || call.Cwd != p.cwd {
-			delete(p.priorCwdCalls, pl.CallID)
+		if !p.closeCall(pl.CallID) || !hadCall || call.Cwd != p.cwd {
 			return nil
 		}
 		if p.scanOnly {
@@ -436,4 +423,25 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		return p.emitToolResult(pl.CallID, call.Name, call.Arguments, out, success, durMs, trace, ts)
 	}
 	return nil
+}
+
+func (p *codexHistoryParser) retireCalls() {
+	for id := range p.pendingCalls {
+		p.closeCall(id)
+	}
+}
+
+func (p *codexHistoryParser) closeCall(id string) bool {
+	const maxClosedCalls = 65536
+	_, pending := p.pendingCalls[id]
+	delete(p.pendingCalls, id)
+	key := sha256.Sum256([]byte(id))
+	if id == "" || p.closedCalls[key] {
+		return false
+	}
+	if len(p.closedCalls) >= maxClosedCalls {
+		return pending
+	}
+	p.closedCalls[key] = true
+	return true
 }

@@ -334,8 +334,9 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	if status != nil {
 		prev, found, _ = status.ReadBackfillStatus(wctx)
 	}
-	out := decideSupervisedOutcome(sum, uploadErr, s.yielded.Load(), prev, found, s.job.Generation)
-	if s.retryState != "" && !s.yielded.Load() {
+	yielded := s.yielded.Load() || errors.Is(s.retryErr, history.ErrYielded)
+	out := decideSupervisedOutcome(sum, uploadErr, yielded, prev, found, s.job.Generation)
+	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
 		if s.retryErr != nil {
 			out.state, out.lastError, out.exit = supervisedErrorState(s.retryErr), s.retryErr.Error(), supervisedErrorExit(s.retryErr)

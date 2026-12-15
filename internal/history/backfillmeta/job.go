@@ -188,14 +188,14 @@ func SetWait(stateDir string, job Job, state string, until time.Time) error {
 
 func SetRetry(stateDir string, job Job, state string, until time.Time, phase string, deferrals int) (bool, error) {
 	return updateCurrent(stateDir, job.Account, job.Profile, job.Generation, func(j *Job) {
-		if Waiting(j.WaitState) && j.NextAttemptAt.After(until) && j.NextAttemptAt.After(time.Now()) {
-			return
-		}
 		if phase != "" && state == StateOffline {
 			if j.OfflineDeferrals == nil {
 				j.OfflineDeferrals = make(map[string]int)
 			}
-			j.OfflineDeferrals[phase] = deferrals
+			j.OfflineDeferrals[phase] = max(j.OfflineDeferrals[phase], deferrals)
+		}
+		if Waiting(j.WaitState) && j.NextAttemptAt.After(until) && j.NextAttemptAt.After(time.Now()) {
+			return
 		}
 		j.WaitState, j.NextAttemptAt = state, until.UTC()
 		if Waiting(state) {

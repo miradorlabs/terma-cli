@@ -170,3 +170,52 @@ func TestNetworkWaitUsesYieldCompatibleWithOlderRelays(t *testing.T) {
 		t.Error("missed retry deadline")
 	}
 }
+
+func TestBackfillSharesWorkerHoldsUntilRecheck(t *testing.T) {
+	for _, tc := range []struct {
+		exit  int
+		state string
+		delay time.Duration
+	}{
+		{BackfillExitNotSetUp, backfillmeta.StatePausedAuth, backfillAuthRecheck},
+		{BackfillExitIncomplete, backfillmeta.StateRetryBackoff, backfillBackoff[0]},
+	} {
+		t.Run(tc.state, func(t *testing.T) {
+			dir := t.TempDir()
+			job := queueJob(t, dir)
+			now := time.Now()
+			cfg := BackfillConfig{StateDir: dir, Now: func() time.Time { return now }}
+			NewBackfill(cfg).dispatch(job, tc.exit, time.Second)
+			got, ok, err := backfillmeta.LoadJob(dir, job.Account, job.Profile)
+			if err != nil || !ok || got.WaitState != tc.state || !got.NextAttemptAt.Equal(now.Add(tc.delay)) {
+				t.Fatalf("missing sibling deadline: %+v %v", got, err)
+			}
+			b := NewBackfill(cfg)
+			if _, ok := b.next(); ok {
+				t.Error("restarted relay bypassed hold")
+			}
+			now = now.Add(tc.delay)
+			if j, ok := b.next(); !ok || j.WaitState != "" || !j.NextAttemptAt.IsZero() {
+				t.Errorf("hold survived recheck: %+v", j)
+			}
+		})
+	}
+}
+
+func TestExpiredThrottleDoesNotBypassForegroundYield(t *testing.T) {
+	dir := t.TempDir()
+	job := queueJob(t, dir)
+	now := time.Now()
+	if err := backfillmeta.SetWait(dir, job, backfillmeta.StateThrottled, now.Add(-time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	b := NewBackfill(BackfillConfig{StateDir: dir, Now: func() time.Time { return now }})
+	b.dispatch(job, BackfillExitYielded, time.Second)
+	if _, ok := b.next(); ok {
+		t.Fatal("expired throttle bypassed foreground yield")
+	}
+	now = now.Add(backfillYieldGap)
+	if _, ok := b.next(); !ok {
+		t.Fatal("job still held after yield gap")
+	}
+}

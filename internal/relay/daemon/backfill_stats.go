@@ -77,12 +77,11 @@ func (b *Backfill) readStats() *relay.HistoryBackfillStats {
 	}
 	if j.NextAttemptAt.After(now) {
 		out.NextAttemptAt = j.NextAttemptAt
-		return out
 	}
 	if pid != 0 {
 		return out
 	}
-	if h := b.holdFor(j); h.until.After(now) {
+	if h := b.holdFor(j); h.until.After(now) && !h.until.Before(out.NextAttemptAt) {
 		out.State, out.NextAttemptAt = h.state, h.until
 		if h.lastErr != "" {
 			out.LastError = h.lastErr

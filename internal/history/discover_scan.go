@@ -108,6 +108,8 @@ func scanHistoryFiles(
 	return s
 }
 
+func activeFile(f agents.HistoryFile) bool { return f.Active }
+
 func scanHistoryFile(
 	ctx context.Context,
 	src agents.HistorySource,
@@ -120,7 +122,7 @@ func scanHistoryFile(
 ) fileScan {
 	res := fileScan{key: SessionKey(f.SourceSystem, f.SessionID)}
 	companions := fam.companions(f)
-	if f.Active || slices.ContainsFunc(companions, func(c agents.HistoryFile) bool { return c.Active }) {
+	if f.Active || slices.ContainsFunc(companions, activeFile) {
 		res.skip = SkipActive
 		return res
 	}

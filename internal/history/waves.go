@@ -168,6 +168,9 @@ func (opts *Options) pendingByWave(waves [][]historyFamily, states map[string]Ro
 		if resumable[key] {
 			return true
 		}
+		if f.OutsideSince {
+			return false
+		}
 		for _, st := range states {
 			if opts.settled(&st, key) {
 				return false
@@ -179,8 +182,12 @@ func (opts *Options) pendingByWave(waves [][]historyFamily, states map[string]Ro
 	for i, wave := range slices.Backward(waves) {
 		counts[i] = counts[i+1]
 		for _, family := range wave {
+			var index *familyIndex
+			if len(family.files) > 1 && slices.ContainsFunc(family.files, activeFile) {
+				index = newFamilyIndex(family.files)
+			}
 			for _, f := range family.files {
-				if pending(f) {
+				if !f.Active && pending(f) && (index == nil || !slices.ContainsFunc(index.companions(f), activeFile)) {
 					counts[i]++
 				}
 			}

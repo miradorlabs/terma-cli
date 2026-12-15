@@ -43,6 +43,9 @@ func TestHistoryRetryDeadlineSurvivesCanceledWorker(t *testing.T) {
 	if err != nil || !found || loaded.DesiredState != backfillmeta.DesiredRunning || loaded.NextAttemptAt.Before(before.Add(time.Hour)) || loaded.WaitState != backfillmeta.StateThrottled {
 		t.Fatal("lost longer wait or marked job idle")
 	}
+	if loaded.OfflineDeferrals[history.RetryPhaseUpload] != 1 {
+		t.Fatal("a longer wait discarded the offline counter")
+	}
 }
 
 func TestDroppedRecordsSurviveRetryAndResumeOnlyWithinJob(t *testing.T) {
@@ -162,13 +165,13 @@ func TestShortThrottleIsDurableAndYieldsToReadySibling(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("missing sibling: %v", err)
 	}
-	if err := backfillmeta.SetWait(dir, sibling, backfillmeta.StatePausedAuth, time.Time{}); err != nil {
+	if err := backfillmeta.SetWait(dir, sibling, backfillmeta.StatePausedAuth, time.Now().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if s.siblingReady() {
 		t.Error("authentication hold counted as a runnable sibling")
 	}
-	if err := backfillmeta.SetWait(dir, sibling, "", time.Time{}); err != nil {
+	if err := backfillmeta.SetWait(dir, sibling, backfillmeta.StatePausedAuth, time.Now().Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.retry(history.RetryPhaseUpload).DeferRetry(history.PauseStateThrottled, time.Second); !errors.Is(err, context.Canceled) || ctx.Err() == nil {
@@ -269,5 +272,35 @@ func TestOfflineDeferralsPersistPerPhaseAndJob(t *testing.T) {
 	stale.Recovered()
 	if restart().retry(history.RetryPhaseHoldings).OfflineDeferrals() != 1 {
 		t.Fatal("a previous worker cleared the replacement job's outage")
+	}
+}
+
+func TestSupersededHistoryRetryYields(t *testing.T) {
+	dir := t.TempDir()
+	markReady(t, dir)
+	job, err := backfillmeta.UpdateJob(dir, "account", "default", func(j *backfillmeta.Job, _ bool) error {
+		j.DesiredState = backfillmeta.DesiredRunning
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := history.OpenStoreForUpload(dir, job.Account, job.Profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := &supervisedRun{app: &App{stateDir: dir}, job: job, account: job.Account, profile: job.Profile, cancel: cancel}
+	if _, _, err := backfillmeta.SetDesired(dir, job.Account, job.Profile, backfillmeta.DesiredPaused); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.retry(history.RetryPhaseUpload).DeferRetry(history.PauseStateThrottled, time.Minute)
+	if err := s.finish(ctx, store, history.Summary{}, ctx.Err()); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := exitCodeOf(s.result(ctx.Err())); code != ExitYielded {
+		t.Fatalf("superseded job exit=%d", code)
 	}
 }

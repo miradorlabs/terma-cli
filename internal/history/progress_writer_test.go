@@ -178,3 +178,18 @@ func TestWaveProgressExcludesSettledSessionsInLaterWaves(t *testing.T) {
 		t.Fatalf("repeat across waves: %+v err=%v", sum, err)
 	}
 }
+
+func TestPendingByWaveExcludesKnownSkips(t *testing.T) {
+	files := []agents.HistoryFile{
+		{SourceSystem: "claude", SessionID: "active", Active: true},
+		{SourceSystem: "claude", SessionID: "child", ParentSessionID: "active"},
+		{SourceSystem: "claude", SessionID: "old", OutsideSince: true},
+		{SourceSystem: "claude", SessionID: "resume", OutsideSince: true},
+		{SourceSystem: "claude", SessionID: "new"},
+	}
+	waves := [][]historyFamily{{{files: files[:2]}}, {{files: files[2:]}}}
+	resume := map[string]bool{SessionKey("claude", "resume"): true}
+	if got := (&Options{}).pendingByWave(waves, nil, resume); got[0] != 2 || got[1] != 2 || got[2] != 0 {
+		t.Errorf("remaining = %v, want [2 2 0]", got)
+	}
+}

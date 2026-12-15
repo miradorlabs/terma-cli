@@ -158,3 +158,24 @@ func TestCodexSameDirectoryOriginChangeEndsSegment(t *testing.T) {
 		}
 	}
 }
+
+func TestCodexSubagentIdentityStaysInOneCheckout(t *testing.T) {
+	for _, scan := range []bool{true, false} {
+		for _, update := range []string{
+			codexMetaLine("child", ""),
+			codexMetaLine("child", "another"),
+			`{"type":"turn_context","payload":{"cwd":"/work/b"}}`,
+			strings.Replace(codexMetaLine("child", "parent"), `"source"`, `"git":{"repository_url":"https://github.com/org/repo"},"source"`, 1),
+		} {
+			p := newCodexHistoryParser("child", false, scan, func(agents.HistorySegment) error { return nil })
+			for range 2 {
+				if err := p.handleLine([]byte(codexMetaLine("child", "parent")), 0); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := p.handleLine([]byte(update), 0); err == nil {
+				t.Errorf("scan=%t allowed mixed subagent context %s", scan, update)
+			}
+		}
+	}
+}
