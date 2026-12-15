@@ -145,7 +145,9 @@ func TestRenderCountsEveryLineItWrites(t *testing.T) {
 	f.Items[4].Disabled, f.Items[4].Reason = true, "Codex has no repository settings"
 	f.init()
 	var buf bytes.Buffer
-	lines := f.render(&buf, style.Plain())
+	rendered := f.render(style.Plain(), 0, 0)
+	rendered.draw(&buf, frame{})
+	lines := rendered.rows
 	got := strings.Count(buf.String(), "\r\n")
 	if got != lines {
 		t.Fatalf("render reported %d lines, wrote %d", lines, got)
@@ -179,16 +181,18 @@ func TestRenderCountsWrappedPhysicalRows(t *testing.T) {
 	}
 	f.init()
 
-	f.termWidth = 20
 	var buf bytes.Buffer
-	lines := f.render(&buf, style.Plain())
+	rendered := f.render(style.Plain(), 20, 0)
+	rendered.draw(&buf, frame{})
+	lines := rendered.rows
 	if logical := strings.Count(buf.String(), "\r\n"); lines <= logical {
 		t.Fatalf("wrapped render must count physical rows: reported %d, logical lines %d", lines, logical)
 	}
 
-	f.termWidth = 0
 	buf.Reset()
-	if got, logical := f.render(&buf, style.Plain()), strings.Count(buf.String(), "\r\n"); got != logical {
+	rendered = f.render(style.Plain(), 0, 0)
+	rendered.draw(&buf, frame{})
+	if got, logical := rendered.rows, strings.Count(buf.String(), "\r\n"); got != logical {
 		t.Fatalf("unknown width must count one row per line: reported %d, logical %d", got, logical)
 	}
 }
@@ -266,7 +270,7 @@ func TestChoiceRendersAList(t *testing.T) {
 	f := choice()
 	f.init()
 	var buf bytes.Buffer
-	f.render(&buf, style.Plain())
+	f.render(style.Plain(), 0, 0).draw(&buf, frame{})
 	out := buf.String()
 	if strings.Contains(out, "( )") || strings.Contains(out, "[ ]") || !strings.Contains(out, "enter select") {
 		t.Fatalf("a choice is a list, not a form of boxes:\n%s", out)
@@ -276,17 +280,16 @@ func TestChoiceRendersAList(t *testing.T) {
 	}
 }
 
-func renderPlain(f *Form) []string {
+func renderPlain(f *Form, width int) []string {
 	f.init()
 	var buf bytes.Buffer
-	f.render(&buf, style.Plain())
+	f.render(style.Plain(), width, 0).draw(&buf, frame{})
 	return strings.Split(strings.TrimSuffix(strings.ReplaceAll(buf.String(), clearLine, ""), "\r\n"), "\r\n")
 }
 
-func projectPicker(width int) *Form {
+func projectPicker() *Form {
 	return &Form{
-		Title:     "Where do you want to send your session data?",
-		termWidth: width,
+		Title: "Where do you want to send your session data?",
 		Items: []Item{
 			{Label: "Personal", Selected: true},
 			{Label: "Sim", Heading: "Terma Demo", Detail: "Live synthetic AI-coding telemetry: autonomous agents writing code, tokens and cost, and git commits, PRs and merges from the Terma demo simulator"},
@@ -299,7 +302,7 @@ func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 	t.Parallel()
 	for _, width := range []int{100, 60} {
 		var sim string
-		for _, l := range renderPlain(projectPicker(width))[2:] {
+		for _, l := range renderPlain(projectPicker(), width)[2:] {
 			if strings.Contains(l, "Sim") {
 				sim = l
 			}
@@ -311,7 +314,7 @@ func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 			t.Errorf("width %d: long description not cut with an ellipsis: %q", width, sim)
 		}
 	}
-	for _, l := range renderPlain(projectPicker(0))[2:] {
+	for _, l := range renderPlain(projectPicker(), 0)[2:] {
 		if utf8.RuneCountInString(l) >= fallbackWidth {
 			t.Errorf("unknown width: line of %d columns: %q", utf8.RuneCountInString(l), l)
 		}
@@ -320,7 +323,7 @@ func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 
 func TestRenderAlignsDetailsToTheLongestLabel(t *testing.T) {
 	t.Parallel()
-	lines := renderPlain(projectPicker(200))
+	lines := renderPlain(projectPicker(), 200)
 	want := []string{
 		"❯ [x] Personal",
 		"  Terma Demo",
@@ -339,7 +342,7 @@ func TestRenderAlignsDetailsToTheLongestLabel(t *testing.T) {
 
 func TestRenderReservesNoDetailColumnWithoutDetails(t *testing.T) {
 	t.Parallel()
-	lines := renderPlain(&Form{Items: []Item{{Label: "A"}, {Label: "A much longer label"}}})
+	lines := renderPlain(&Form{Items: []Item{{Label: "A"}, {Label: "A much longer label"}}}, 0)
 	if lines[0] != "❯ [ ] A" || lines[1] != "  [ ] A much longer label" {
 		t.Fatalf("labels padded with no details:\n%s", strings.Join(lines, "\n"))
 	}
@@ -347,7 +350,7 @@ func TestRenderReservesNoDetailColumnWithoutDetails(t *testing.T) {
 
 func TestRenderDrawsDetailsAsPlainText(t *testing.T) {
 	t.Parallel()
-	lines := renderPlain(&Form{Items: []Item{{Label: "Sim", Detail: "Live \x1b[4mautonomous\x1b[24m\nagents\tand `cost`"}}})
+	lines := renderPlain(&Form{Items: []Item{{Label: "Sim", Detail: "Live \x1b[4mautonomous\x1b[24m\nagents\tand `cost`"}}}, 0)
 	if len(lines) != 1 || lines[0] != "❯ [ ] Sim  Live autonomous agents and `cost`" {
 		t.Fatalf("detail not drawn as one line of plain text: %q", lines)
 	}

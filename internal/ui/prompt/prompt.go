@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -39,8 +38,7 @@ type Form struct {
 	Items  []Item
 	Choice bool
 
-	cursor    int
-	termWidth int
+	cursor int
 }
 
 var ErrCancelled = errors.New("cancelled")
@@ -78,8 +76,15 @@ func Run(f *Form) ([]Item, error) {
 	defer func() { _ = term.Restore(fd, state) }()
 
 	out := os.Stderr
-	f.termWidth = terminalWidth()
-	lines := f.render(out, style.For(out))
+	p := style.For(out)
+	var prev frame
+	draw := func() {
+		width, height, _ := term.GetSize(int(out.Fd()))
+		next := f.render(p, width, height)
+		next.draw(out, prev)
+		prev = next
+	}
+	draw()
 
 	buf := make([]byte, 64)
 	for {
@@ -97,9 +102,7 @@ func Run(f *Form) ([]Item, error) {
 			fmt.Fprint(out, "\r\n")
 			return nil, ErrCancelled
 		}
-		fmt.Fprintf(out, "\x1b[%dA\r\x1b[0J", lines)
-		f.termWidth = terminalWidth()
-		lines = f.render(out, style.For(out))
+		draw()
 		if done {
 			fmt.Fprint(out, "\r\n")
 			return f.Items, nil
@@ -258,12 +261,13 @@ func decode(b []byte) key {
 
 const clearLine = "\x1b[2K"
 
-func (f *Form) render(w io.Writer, p style.Palette) int {
+func (f *Form) render(p style.Palette, termWidth, termHeight int) frame {
 	dim, bold, brand := p.Dim, p.Bold, p.Brand
-	lines := 0
+	next := frame{width: termWidth, height: termHeight}
 	line := func(s string) {
-		fmt.Fprint(w, clearLine+s+"\r\n")
-		lines += f.rows(s)
+		rows := lineRows(s, termWidth)
+		next.lines = append(next.lines, frameLine{text: s, rows: rows})
+		next.rows += rows
 	}
 
 	if f.Title != "" {
@@ -292,7 +296,7 @@ func (f *Form) render(w io.Writer, p style.Palette) int {
 	if !f.Choice {
 		lead += 4
 	}
-	room := cmp.Or(f.termWidth, fallbackWidth) - 1 - lead
+	room := cmp.Or(termWidth, fallbackWidth) - 1 - lead
 
 	indent := ""
 	for i, it := range f.Items {
@@ -328,7 +332,7 @@ func (f *Form) render(w io.Writer, p style.Palette) int {
 		}
 		line(text)
 	}
-	return lines
+	return next
 }
 
 const sectionIndent = "  "
@@ -385,19 +389,12 @@ func visibleWidth(s string) int {
 	return utf8.RuneCountInString(csiEscape.ReplaceAllString(s, ""))
 }
 
-func (f *Form) rows(s string) int {
-	if f.termWidth <= 0 {
+func lineRows(s string, termWidth int) int {
+	if termWidth <= 0 {
 		return 1
 	}
-	if vis := visibleWidth(s); vis > f.termWidth {
-		return (vis + f.termWidth - 1) / f.termWidth
+	if vis := visibleWidth(s); vis > termWidth {
+		return (vis + termWidth - 1) / termWidth
 	}
 	return 1
-}
-
-func terminalWidth() int {
-	if w, _, err := term.GetSize(int(os.Stderr.Fd())); err == nil && w > 0 {
-		return w
-	}
-	return 0
 }
