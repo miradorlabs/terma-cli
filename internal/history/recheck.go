@@ -337,8 +337,8 @@ func measureDryRunSession(
 			return nil
 		}
 		st, hasState := existingStates[eid]
-		_, prevFailed := st.IsFailed(key)
-		if hasState && (st.IsDone(key) || prevFailed && !opts.RetryFailed) {
+		failed, prevFailed := st.IsFailed(key)
+		if hasState && (st.IsDone(key) || prevFailed && !opts.retryFailure(failed)) {
 			cur := byRoute[eid]
 			cur.project = target.Project
 			cur.records += seg.RecordCount

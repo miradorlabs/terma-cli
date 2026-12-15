@@ -50,6 +50,7 @@ type Options struct {
 	OfflineWait      time.Duration
 	InfiniteOffline  bool
 	InfiniteThrottle bool
+	JobQueuedAt      time.Time
 	JobGeneration    uint64
 	FirstGeneration  uint64
 	AcquireLock      func() (func(), error)
@@ -65,6 +66,10 @@ type Options struct {
 type StatusStore interface {
 	WriteBackfillStatus(ctx context.Context, st backfillmeta.Status) error
 	ReadBackfillStatus(ctx context.Context) (backfillmeta.Status, bool, error)
+}
+
+func (opts Options) retryFailure(f FailedRecord) bool {
+	return opts.RetryFailed && (opts.JobQueuedAt.IsZero() || f.FailedAt.Before(opts.JobQueuedAt))
 }
 
 func (opts Options) serialized() Options {

@@ -170,6 +170,13 @@ func TestWaveProgressCountsOnlyRoutedSessions(t *testing.T) {
 	opts.Now = func() time.Time { return now }
 	opts.JobGeneration = 1
 	opts.Workers = 1
+	opts.Holdings = holdingsFunc(func(ctx context.Context, _ routing.Project, ids []string) (HeldSet, error) {
+		st, found, err := ReadBackfillStatus(ctx, opts.StateDir, opts.Account, opts.Profile)
+		if err != nil || !found || st.SessionsRemaining != 2 || len(ids) != 2 {
+			t.Errorf("status at first lookup: %+v, IDs=%v, err=%v", st, ids, err)
+		}
+		return NewHeldSet(), nil
+	})
 	var remaining int
 	opts.Progress = func(ev ProgressEvent) {
 		if ev.Kind == ProgressSessionDone {

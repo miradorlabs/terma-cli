@@ -94,3 +94,51 @@ func TestBackgroundSinceDoesNotDrift(t *testing.T) {
 		t.Fatalf("cutoff drift=%s", later.Sub(start))
 	}
 }
+
+func TestQueuedJobStatusCarriesCountersOnlyAcrossResume(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	run := func(args ...string) backfillmeta.Job {
+		t.Helper()
+		if _, _, err := (termaRun{}).exec(t, append([]string{"history"}, args...)...); err != nil {
+			t.Fatal(err)
+		}
+		job, ok, err := backfillmeta.LoadJob(fx.stateDir, fx.account, config.DefaultProfile)
+		if err != nil || !ok {
+			t.Fatalf("missing job, err=%v", err)
+		}
+		return job
+	}
+	status := func(want int) {
+		t.Helper()
+		st, err := testApp.historyBackfillStatus(t.Context())
+		if err != nil || st.State != backfillmeta.StateQueued || st.WorkerAlive || st.WorkerPID != 0 || st.SessionsDone != want || st.CurrentRateBps != 0 {
+			t.Fatalf("queued status=%+v err=%v, want %d sent without a worker", st, err, want)
+		}
+	}
+	job := run("upload", "--background", "--harness", "claude", "--retry-failed")
+	status(0)
+	store, err := history.OpenStoreForUpload(fx.stateDir, fx.account, config.DefaultProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.WriteBackfillStatus(t.Context(), backfillmeta.Status{Generation: job.Generation, SessionsDone: 1, State: backfillmeta.StateRunning, WorkerPID: os.Getpid(), CurrentRateBps: 500})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	status(1)
+	run("pause")
+	resumed := run("resume")
+	if job.QueuedAt.IsZero() || !resumed.QueuedAt.Equal(job.QueuedAt) || resumed.FirstGeneration != job.Generation {
+		t.Fatal("resuming moved the retry cutoff or lost the original generation")
+	}
+	status(1)
+	replaced := run("upload", "--background", "--harness", "codex")
+	if replaced.FirstGeneration != replaced.Generation || !replaced.QueuedAt.After(job.QueuedAt) {
+		t.Fatal("replacement inherited the original request")
+	}
+	status(0)
+}

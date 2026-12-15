@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
+	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
@@ -25,8 +26,12 @@ const (
 	yieldPoll          = 100 * time.Millisecond
 	yieldGrace         = 300 * time.Millisecond
 	rotationSettlePoll = 50 * time.Millisecond
+	rotationSettleWait = api.RefreshBudget + 2*secret.WriteTimeout
+	shortThrottleWait  = 5 * time.Second
 	statusWriteTimeout = 5 * time.Second
 )
+
+var errDiscoveryHome = errors.New("the background service cannot verify the original home folder. Run `terma history upload` in the foreground or queue it again from the service's home folder")
 
 type supervisedRun struct {
 	app      *App
@@ -60,6 +65,9 @@ func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploa
 	job, code := app.validateSupervisedJob(args, cfg.Environment, cfg.Project, cfg.ServerKeyAuthURL, cfg.ServerKeySignIn, lane, cfg.ProfileName)
 	if code != 0 {
 		return exitWith(code)
+	}
+	if job.NextAttemptAt.After(time.Now()) {
+		return exitWith(ExitYielded)
 	}
 	lowPriority := procinfo.SetLowPriority
 	if app.lowPriority != nil {
@@ -111,7 +119,7 @@ func (app *App) validateSupervisedJob(args historyUploadArgs, env, project, serv
 	if err != nil || !found {
 		return backfillmeta.Job{}, ExitNotSetUp
 	}
-	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning || job.NextAttemptAt.After(time.Now()) {
+	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning {
 		return job, ExitYielded
 	}
 	serverKey := serverKeySignIn || lane == sendas.NoPersonLane
@@ -133,6 +141,10 @@ func captureDiscoveryEnv(keys []string) map[string]string {
 }
 
 func applyDiscoveryJob(job backfillmeta.Job, allowed []string, sources []agents.HistorySource) error {
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(job.DiscoveryHome) || job.DiscoveryHome != home {
+		return &historyError{code: historyErrFailed, exit: ExitIncomplete, err: errDiscoveryHome}
+	}
 	applyDiscoveryEnv(job.DiscoveryEnv, allowed)
 	if filepath.IsAbs(job.DiscoveryCwd) && os.Chdir(job.DiscoveryCwd) == nil {
 		return nil
@@ -187,6 +199,7 @@ func (s *supervisedRun) apply(opts *history.Options) {
 	opts.Supervised = true
 	opts.JobGeneration = s.job.Generation
 	opts.FirstGeneration = s.job.FirstGeneration
+	opts.JobQueuedAt = s.job.QueuedAt
 	opts.InfiniteOffline = true
 	opts.InfiniteThrottle = true
 	opts.DiscoverWorkers = 1
@@ -290,7 +303,7 @@ func (s *supervisedRun) watchdog() {
 		fence()
 	}
 	s.releaseLock()
-	deadline := time.Now().Add(api.RefreshBudget + 5*time.Second)
+	deadline := time.Now().Add(rotationSettleWait)
 	for api.RotationActive() && time.Now().Before(deadline) {
 		select {
 		case <-s.finished:
@@ -309,10 +322,30 @@ func (s *supervisedRun) hardExit(code int) {
 	os.Exit(code)
 }
 
+func (s *supervisedRun) siblingReady() bool {
+	jobs, err := backfillmeta.DiscoverWantedJobs(s.app.stateDir)
+	if err != nil {
+		return true
+	}
+	now := time.Now()
+	for _, j := range jobs {
+		if (j.Account != s.account || j.Profile != s.profile) && !j.NextAttemptAt.After(now) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *supervisedRun) deferRetry(state string, wait time.Duration) error {
+	if !s.app.stateReady() {
+		return historySetupLost(errTornDown)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	until := time.Now().Add(wait)
+	if s.retryState == "" && state == history.PauseStateThrottled && wait <= shortThrottleWait && !s.siblingReady() {
+		return backfillmeta.SetWait(s.app.stateDir, s.job, state, until)
+	}
 	if until.After(s.retryAt) {
 		s.retryState, s.retryAt = state, until
 		s.retryErr = backfillmeta.SetWait(s.app.stateDir, s.job, state, until)
@@ -331,24 +364,23 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	}
 	out := decideSupervisedOutcome(sum, uploadErr, s.yielded.Load(), prev, found, s.job.Generation)
 	if s.retryState != "" && !s.yielded.Load() {
-		out = supervisedOutcome{state: s.retryState, exit: ExitIncomplete}
+		out = supervisedOutcome{state: s.retryState, exit: ExitRetryDeferred}
 		if s.retryErr != nil {
-			out.state, out.lastError = backfillmeta.StateRetryBackoff, s.retryErr.Error()
+			out.state, out.lastError, out.exit = backfillmeta.StateRetryBackoff, s.retryErr.Error(), ExitIncomplete
 		}
 		out = withDroppedWarning(out, sum, prev, found, s.job.Generation)
 	}
 	if status == nil {
 		return uploadErr
 	}
-	next := prev
-	if !found || !backfillmeta.CarriesCounters(prev, s.job.Generation) {
-		next = backfillmeta.Status{StartedAt: time.Now().UTC()}
+	next, _ := s.job.Status(prev)
+	if next.StartedAt.IsZero() {
+		next.StartedAt = time.Now().UTC()
 	}
-	next.Generation = s.job.Generation
 	next.State, next.LastError = out.state, out.lastError
 	next.DeferredFingerprint, next.DeferredPasses = out.fingerprint, out.passes
 	next.UpdatedAt = time.Now().UTC()
-	next.WorkerPID = os.Getpid()
+	next.WorkerPID, next.CurrentRateBps = 0, 0
 	next.SessionsFailed = max(next.SessionsFailed, countFailed(sum))
 	err := status.WriteBackfillStatus(wctx, next)
 	if err == nil {
@@ -384,7 +416,10 @@ func (s *supervisedRun) result(err error) error {
 		return exitWith(ExitYielded)
 	}
 	if s.retryState != "" && errors.Is(err, context.Canceled) {
-		return exitWith(ExitIncomplete)
+		if !s.exitSet {
+			return exitWith(ExitIncomplete)
+		}
+		return exitWith(s.exit)
 	}
 	if he, ok := errors.AsType[*historyError](err); ok {
 		return exitWith(he.exit)

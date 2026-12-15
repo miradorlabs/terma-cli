@@ -6,12 +6,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 )
 
 func TestHistoryRetryDeadlineSurvivesCanceledWorker(t *testing.T) {
 	dir := t.TempDir()
+	if err := config.MarkStateReady(dir); err != nil {
+		t.Fatal(err)
+	}
 	job, err := backfillmeta.UpdateJob(dir, "account", "default", func(j *backfillmeta.Job, _ bool) error { j.DesiredState = backfillmeta.DesiredRunning; return nil })
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +36,7 @@ func TestHistoryRetryDeadlineSurvivesCanceledWorker(t *testing.T) {
 	if err := s.finish(ctx, store, history.Summary{}, ctx.Err()); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := exitCodeOf(s.result(ctx.Err())); code != ExitIncomplete {
+	if code, _ := exitCodeOf(s.result(ctx.Err())); code != ExitRetryDeferred {
 		t.Errorf("exit=%v", code)
 	}
 	loaded, found, err := backfillmeta.LoadJob(dir, job.Account, job.Profile)
@@ -43,6 +47,9 @@ func TestHistoryRetryDeadlineSurvivesCanceledWorker(t *testing.T) {
 
 func TestDroppedRecordsSurviveRetryAndResumeOnlyWithinJob(t *testing.T) {
 	dir := t.TempDir()
+	if err := config.MarkStateReady(dir); err != nil {
+		t.Fatal(err)
+	}
 	queue := func() backfillmeta.Job {
 		job, err := backfillmeta.UpdateJob(dir, "acc", "default", func(j *backfillmeta.Job, _ bool) error {
 			*j = backfillmeta.Job{DesiredState: backfillmeta.DesiredRunning}
@@ -93,4 +100,89 @@ func TestDroppedRecordsSurviveRetryAndResumeOnlyWithinJob(t *testing.T) {
 	}
 	finish(job, backfillmeta.StateCompleteWithIssues)
 	finish(queue(), backfillmeta.StateComplete)
+}
+
+func TestSupervisedShortThrottleKeepsWorkerAndRechecks(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	fx.answer(func(f *historyFixture) {
+		f.throttleHeld = 1
+		f.throttleOTLP = 1
+	})
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--harness", "codex"); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1"); err != nil {
+		t.Fatalf("worker restarted on short throttle: %v", err)
+	}
+	if fx.holdingsCalls() != 2 || fx.receivedBy("project-b") != 1 || time.Since(start) < 2*time.Second {
+		t.Fatalf("lookups=%d uploads=%d duration=%v", fx.holdingsCalls(), fx.receivedBy("project-b"), time.Since(start))
+	}
+	st, err := testApp.historyBackfillStatus(t.Context())
+	if err != nil || st.State != backfillmeta.StateComplete || st.Queued || !st.NextAttemptAt.IsZero() || st.WorkerPID != 0 {
+		t.Fatalf("status after retries=%+v err=%v", st, err)
+	}
+}
+
+func TestShortThrottleIsDurableAndYieldsToReadySibling(t *testing.T) {
+	dir := t.TempDir()
+	markReady(t, dir)
+	queue := func(profile string) backfillmeta.Job {
+		j, err := backfillmeta.UpdateJob(dir, "account", profile, func(j *backfillmeta.Job, _ bool) error {
+			j.DesiredState = backfillmeta.DesiredRunning
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j
+	}
+	j := queue("default")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := &supervisedRun{app: &App{stateDir: dir}, job: j, account: j.Account, profile: j.Profile, cancel: cancel}
+	start := time.Now()
+	if err := s.deferRetry(history.PauseStateThrottled, 2*time.Second); err != nil || ctx.Err() != nil {
+		t.Fatalf("single profile should wait in process: %v", err)
+	}
+	got, ok, err := backfillmeta.LoadJob(dir, j.Account, j.Profile)
+	if err != nil || !ok || got.WaitState != backfillmeta.StateThrottled || got.NextAttemptAt.Before(start.Add(2*time.Second)) {
+		t.Fatalf("short wait not saved: %+v %v", got, err)
+	}
+	queue("other")
+	if err := s.deferRetry(history.PauseStateThrottled, time.Second); !errors.Is(err, context.Canceled) || ctx.Err() == nil {
+		t.Fatalf("did not yield to ready sibling: %v", err)
+	}
+}
+
+func TestPersistedWaitBlocksNewWorkersWithoutPreemptingTheOwner(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background", "--harness", "codex"); err != nil {
+		t.Fatal(err)
+	}
+	j, found, err := backfillmeta.LoadJob(fx.stateDir, fx.account, config.DefaultProfile)
+	if err != nil || !found {
+		t.Fatalf("missing job: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := &supervisedRun{app: testApp, account: fx.account, profile: j.Profile, job: j, cancel: cancel}
+	if err := s.deferRetry(history.PauseStateThrottled, shortThrottleWait); err != nil || ctx.Err() != nil {
+		t.Fatalf("unexpected deferral: %v", err)
+	}
+	if err := s.stillValid(); err != nil {
+		t.Fatalf("the running worker rejected its own throttle: %v", err)
+	}
+	_, _, err = termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1")
+	if code, _ := exitCodeOf(err); code != ExitYielded || fx.holdingsCalls() != 0 {
+		t.Fatalf("a new worker ignored the wait: %v lookups=%d", err, fx.holdingsCalls())
+	}
+	if _, _, err := backfillmeta.SetDesired(fx.stateDir, fx.account, j.Profile, backfillmeta.DesiredPaused); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.stillValid(); !errors.Is(err, history.ErrYielded) {
+		t.Fatalf("owner ignored pause during throttle: %v", err)
+	}
 }

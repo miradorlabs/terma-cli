@@ -13,6 +13,7 @@ import (
 
 const (
 	StateIdle               = "idle"
+	StateQueued             = "queued"
 	StateRunning            = "running"
 	StateYielded            = "yielded"
 	StatePaused             = "paused"

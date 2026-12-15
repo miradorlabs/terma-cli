@@ -48,6 +48,8 @@ func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded boo
 	case yielded || errors.Is(uploadErr, history.ErrYielded):
 		keep.state, keep.exit = backfillmeta.StateYielded, ExitYielded
 		return keep
+	case errors.Is(uploadErr, errDiscoveryHome):
+		return supervisedOutcome{state: backfillmeta.StateCompleteWithIssues, idle: true, exit: ExitIncomplete, lastError: uploadErr.Error()}
 	case uploadErr != nil:
 		keep.state, keep.exit, keep.lastError = supervisedErrorState(uploadErr), supervisedErrorExit(uploadErr), uploadErr.Error()
 		return keep

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -119,6 +120,10 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 		names = append(names, n)
 	}
 	slices.Sort(names)
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return errors.New("cannot determine the home folder for background history discovery")
+	}
 	discoveryEnv := captureDiscoveryEnv(agents.HistoryEnvKeys(app.agents.All()))
 	discoveryCwd, _ := os.Getwd()
 	job, err := backfillmeta.UpdateJob(app.stateDir, lane, cfg.ProfileName, func(j *backfillmeta.Job, _ bool) error {
@@ -129,6 +134,7 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 			ServerKeyProject: serverKeyField(serverKey, cfg.Project),
 			ServerKeyAuthURL: serverKeyField(serverKey, cfg.ServerKeyAuthURL),
 			DiscoveryEnv:     discoveryEnv,
+			DiscoveryHome:    home,
 			DiscoveryCwd:     discoveryCwd,
 			DesiredState:     backfillmeta.DesiredRunning,
 			DesiredSince:     args.since,

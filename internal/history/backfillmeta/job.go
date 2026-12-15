@@ -36,6 +36,7 @@ type Job struct {
 	ServerKeyProject string            `json:"server_key_project,omitempty"`
 	ServerKeyAuthURL string            `json:"server_key_auth_url,omitempty"`
 	DiscoveryEnv     map[string]string `json:"discovery_env,omitempty"`
+	DiscoveryHome    string            `json:"discovery_home,omitempty"`
 	DiscoveryCwd     string            `json:"discovery_cwd,omitempty"`
 	DesiredState     string            `json:"desired_state"`
 	DesiredSince     string            `json:"desired_since,omitempty"`
@@ -46,6 +47,7 @@ type Job struct {
 	MaxRate          string            `json:"max_rate,omitempty"`
 	NextAttemptAt    time.Time         `json:"next_attempt_at,omitzero"`
 	WaitState        string            `json:"wait_state,omitempty"`
+	QueuedAt         time.Time         `json:"queued_at,omitzero"`
 	UpdatedAtNS      int64             `json:"updated_at_ns"`
 }
 
@@ -114,6 +116,10 @@ func UpdateJob(stateDir, account, profile string, fn func(j *Job, found bool) er
 		j.Account, j.Profile = account, profile
 		j.Generation = gen + 1
 		j.UpdatedAtNS = time.Now().UnixNano()
+		if j.FirstGeneration == 0 {
+			j.FirstGeneration = j.Generation
+			j.QueuedAt = time.Unix(0, j.UpdatedAtNS).UTC()
+		}
 		out = j
 		return writeJob(root, j)
 	})

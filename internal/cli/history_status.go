@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-
 	"time"
 
 	"github.com/spf13/cobra"
@@ -32,6 +31,7 @@ type historyBackfillStatus struct {
 	WireBytesSent     int64     `json:"wire_bytes_sent"`
 	CurrentRateBps    int64     `json:"current_rate_bps"`
 	LastError         string    `json:"last_error,omitempty"`
+	NextAttemptAt     time.Time `json:"next_attempt_at,omitzero"`
 	UpdatedAt         time.Time `json:"updated_at,omitzero"`
 }
 
@@ -85,43 +85,31 @@ func (app *App) historyBackfillStatus(ctx context.Context) (historyBackfillStatu
 	if err != nil {
 		return out, err
 	}
-	if found {
-		out.Queued, out.DesiredState, out.Generation = true, job.DesiredState, job.Generation
+	if !found {
+		return out, nil
 	}
-	current := true
+	out.Queued, out.DesiredState, out.Generation = job.DesiredState != backfillmeta.DesiredIdle, job.DesiredState, job.Generation
+	var prev backfillmeta.Status
 	if path, err := backfillmeta.DBPath(app.stateDir, account, profile); err == nil {
 		rctx, cancel := context.WithTimeout(ctx, historyStatusRead)
-		st, ok, err := backfillmeta.ReadStatus(rctx, path)
-		cancel()
+		defer cancel()
+		prev, _, err = backfillmeta.ReadStatus(rctx, path)
 		if err != nil {
 			return out, err
 		}
-		if ok {
-			if found {
-				st, current = job.Status(st)
-			}
-			out.State, out.WorkerPID = st.State, st.WorkerPID
-			if !current {
-				out.State = job.DesiredState
-			}
-			out.SessionsDone, out.SessionsRemaining, out.SessionsFailed = st.SessionsDone, st.SessionsRemaining, st.SessionsFailed
-			out.BytesSent, out.WireBytesSent, out.CurrentRateBps = st.BytesSent, st.WireBytesSent, st.CurrentRateBps
-			out.LastError, out.UpdatedAt = st.LastError, st.UpdatedAt
-		}
 	}
-	out.WorkerAlive = out.WorkerPID > 0 && procinfo.Alive(out.WorkerPID) && backfillmeta.LockBusy(app.stateDir, account, profile)
-	switch {
-	case found && job.DesiredState == backfillmeta.DesiredPaused:
-		out.State = backfillmeta.StatePaused
-	case found && job.DesiredState == backfillmeta.DesiredRunning && job.WaitState == backfillmeta.StatePausedAuth:
-		out.State, out.LastError = job.WaitState, "check this profile's sign-in with `terma setup`"
-	case found && job.DesiredState == backfillmeta.DesiredRunning && job.NextAttemptAt.After(time.Now()):
-		out.State = job.WaitState
-	case current && (out.State == backfillmeta.StateRunning || backfillmeta.Waiting(out.State)) && !out.WorkerAlive:
-		out.State = backfillmeta.StateIdle
-		if found && job.DesiredState == backfillmeta.DesiredRunning {
-			out.State = backfillmeta.StateRetryBackoff
-		}
+	pid := 0
+	if prev.Generation == job.Generation && prev.WorkerPID > 0 && procinfo.Alive(prev.WorkerPID) && backfillmeta.LockBusy(app.stateDir, account, profile) {
+		pid = prev.WorkerPID
+	}
+	now := time.Now()
+	st := job.DisplayStatus(prev, pid, now)
+	out.State, out.WorkerPID, out.WorkerAlive = st.State, st.WorkerPID, st.WorkerPID > 0
+	out.SessionsDone, out.SessionsRemaining, out.SessionsFailed = st.SessionsDone, st.SessionsRemaining, st.SessionsFailed
+	out.BytesSent, out.WireBytesSent, out.CurrentRateBps = st.BytesSent, st.WireBytesSent, st.CurrentRateBps
+	out.LastError, out.UpdatedAt = st.LastError, st.UpdatedAt
+	if job.DesiredState == backfillmeta.DesiredRunning && job.NextAttemptAt.After(now) {
+		out.NextAttemptAt = job.NextAttemptAt
 	}
 	return out, nil
 }
@@ -141,6 +129,9 @@ func renderHistoryStatus(w io.Writer, st historyBackfillStatus) {
 	}
 	if st.CurrentRateBps > 0 && st.WorkerAlive {
 		fmt.Fprintf(w, "  Rate: %s/s\n", formatBytes(st.CurrentRateBps))
+	}
+	if !st.NextAttemptAt.IsZero() {
+		fmt.Fprintf(w, "  Next attempt: %s\n", st.NextAttemptAt.Local().Format(time.RFC1123))
 	}
 	if st.LastError != "" {
 		fmt.Fprintf(w, "  Last error: %s\n", st.LastError)

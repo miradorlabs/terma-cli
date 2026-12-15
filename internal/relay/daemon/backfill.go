@@ -15,6 +15,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay"
+	"github.com/miradorlabs/terma-cli/internal/relay/service"
 )
 
 const (
@@ -31,7 +32,7 @@ const (
 const (
 	backfillPoll        = 5 * time.Second
 	backfillWatchEvery  = time.Second
-	backfillDrain       = 5 * time.Second
+	backfillDrain       = service.StopWindow - 5*time.Second
 	backfillHealthyRun  = time.Minute
 	backfillDeferredMin = time.Hour
 	backfillYieldGap    = time.Second
@@ -71,10 +72,11 @@ type Backfill struct {
 	cfg   BackfillConfig
 	nudge chan struct{}
 
-	mu      sync.Mutex
-	running *backfillmeta.Job
-	pid     int
-	holds   map[string]*backfillHold
+	mu        sync.Mutex
+	running   *backfillmeta.Job
+	scheduled time.Time
+	pid       int
+	holds     map[string]*backfillHold
 
 	statsMu   sync.Mutex
 	statsAt   time.Time
@@ -118,7 +120,7 @@ func (b *Backfill) Nudge() {
 func (b *Backfill) Busy() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.running != nil
+	return b.running != nil || !b.scheduled.IsZero()
 }
 
 func (b *Backfill) logf(format string, args ...any) {
@@ -128,6 +130,7 @@ func (b *Backfill) logf(format string, args ...any) {
 }
 
 func (b *Backfill) Run(stopCtx context.Context) {
+	defer b.setScheduled(time.Time{})
 	for {
 		if stopCtx.Err() != nil {
 			return
@@ -136,7 +139,7 @@ func (b *Backfill) Run(stopCtx context.Context) {
 			b.runChild(stopCtx, job)
 			continue
 		}
-		t := time.NewTimer(b.cfg.Poll)
+		t := time.NewTimer(b.pollDelay())
 		select {
 		case <-stopCtx.Done():
 			t.Stop()
@@ -149,14 +152,43 @@ func (b *Backfill) Run(stopCtx context.Context) {
 	}
 }
 
+func (b *Backfill) setScheduled(at time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.scheduled = at
+}
+
+func (b *Backfill) pollDelay() time.Duration {
+	b.mu.Lock()
+	at := b.scheduled
+	b.mu.Unlock()
+	if at.IsZero() {
+		return b.cfg.Poll
+	}
+	return min(b.cfg.Poll, max(0, at.Sub(b.cfg.Now())))
+}
+
 func (b *Backfill) next() (backfillmeta.Job, bool) {
 	jobs, err := backfillmeta.DiscoverWantedJobs(b.cfg.StateDir)
 	if err != nil {
 		b.logf("history backfill: %v", err)
 	}
 	now := b.cfg.Now()
+	var scheduled time.Time
 	for _, j := range jobs {
-		if j.NextAttemptAt.After(now) || !b.ready(j, now) {
+		at := j.NextAttemptAt
+		if h := b.holdFor(j); h.until.After(now) {
+			if h.state == backfillmeta.StatePausedAuth || h.waitLocks {
+				continue
+			}
+			if h.until.After(at) {
+				at = h.until
+			}
+		}
+		if at.After(now) {
+			if scheduled.IsZero() || at.Before(scheduled) {
+				scheduled = at
+			}
 			continue
 		}
 		if backfillmeta.IntentBusy(b.cfg.StateDir, j.Account, j.Profile) || backfillmeta.LockBusy(b.cfg.StateDir, j.Account, j.Profile) {
@@ -179,24 +211,21 @@ func (b *Backfill) next() (backfillmeta.Job, bool) {
 				b.backoff(j, 0, err.Error())
 				continue
 			}
+			j.WaitState, j.NextAttemptAt = "", time.Time{}
 		}
 		return j, true
 	}
+	b.setScheduled(scheduled)
 	return backfillmeta.Job{}, false
 }
 
-func (b *Backfill) ready(j backfillmeta.Job, now time.Time) bool {
+func (b *Backfill) holdFor(j backfillmeta.Job) backfillHold {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	h := b.holds[jobKey(j)]
-	if h == nil {
-		return true
+	if h := b.holds[jobKey(j)]; h != nil && h.generation == j.Generation {
+		return *h
 	}
-	if h.generation != j.Generation {
-		delete(b.holds, jobKey(j))
-		return true
-	}
-	return h.until.IsZero() || !now.Before(h.until)
+	return backfillHold{}
 }
 
 func (b *Backfill) hold(j backfillmeta.Job, h *backfillHold) {
@@ -223,15 +252,6 @@ func (b *Backfill) clearHold(j backfillmeta.Job) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	delete(b.holds, jobKey(j))
-}
-
-func (b *Backfill) attempts(j backfillmeta.Job) int {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if h := b.holds[jobKey(j)]; h != nil && h.generation == j.Generation {
-		return h.attempts
-	}
-	return 0
 }
 
 func (b *Backfill) childArgs(j backfillmeta.Job) []string {
@@ -356,7 +376,17 @@ func (b *Backfill) dispatch(j backfillmeta.Job, exit int, ran time.Duration) {
 	case BackfillExitNotSetUp, BackfillExitSignedOut, BackfillExitAccount:
 		b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, until: b.cfg.Now().Add(backfillAuthRecheck), lastErr: "sign-in or setup changed; sign in again with `terma setup`"})
 	case BackfillExitDeferred:
-		b.hold(j, &backfillHold{state: backfillmeta.StateDeferredRetry, until: b.cfg.Now().Add(max(parseWindow(j.ActiveWindow), backfillDeferredMin))})
+		b.clearHold(j)
+		latest, found, err := backfillmeta.LoadJob(b.cfg.StateDir, j.Account, j.Profile)
+		if err != nil {
+			b.backoff(j, exit, err.Error())
+		} else if found && latest.Generation == j.Generation && latest.DesiredState == backfillmeta.DesiredRunning {
+			if latest.NextAttemptAt.IsZero() {
+				b.hold(j, &backfillHold{state: backfillmeta.StateDeferredRetry, until: b.cfg.Now().Add(max(parseWindow(j.ActiveWindow), backfillDeferredMin))})
+			} else {
+				b.setScheduled(latest.NextAttemptAt)
+			}
+		}
 	default:
 		if ran > backfillHealthyRun {
 			b.clearHold(j)
@@ -367,7 +397,7 @@ func (b *Backfill) dispatch(j backfillmeta.Job, exit int, ran time.Duration) {
 }
 
 func (b *Backfill) backoff(j backfillmeta.Job, exit int, reason string) {
-	n := b.attempts(j)
+	n := b.holdFor(j).attempts
 	delay := backfillBackoff[min(n, len(backfillBackoff)-1)]
 	if reason == "" {
 		reason = "the background upload stopped with exit code " + strconv.Itoa(exit)

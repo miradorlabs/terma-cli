@@ -172,7 +172,7 @@ func runWaves(
 	labelFor func(routing.Project) string,
 	now time.Time,
 	activeWindow time.Duration,
-	listedTotal *int,
+	wavePlanned func(remaining int),
 	report func(ProgressEvent),
 	sum *Summary,
 ) error {
@@ -202,10 +202,11 @@ func runWaves(
 				return err
 			}
 		}
-		*listedTotal = listed + handledSessions(sum)
+		remaining := listed
 		for _, b := range p.buckets {
-			*listedTotal += len(b.sessions)
+			remaining += len(b.sessions)
 		}
+		wavePlanned(remaining)
 		eids := slices.Sorted(maps.Keys(p.buckets))
 		for _, eid := range eids {
 			if err := ctx.Err(); err != nil {

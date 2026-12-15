@@ -2,7 +2,6 @@ package history
 
 import (
 	"context"
-
 	"sync"
 	"time"
 
@@ -15,24 +14,28 @@ const (
 )
 
 type progressWriter struct {
-	mu              sync.Mutex
-	firstGeneration uint64
-	store           *Store
-	base            backfillmeta.Status
-	last            time.Time
-	interval        time.Duration
-	now             func() time.Time
-	wire            func() int64
-	cur             backfillmeta.Status
-	lastWire        int64
-	lastWireAt      time.Time
-	pause           string
+	mu         sync.Mutex
+	store      *Store
+	base       backfillmeta.Status
+	last       time.Time
+	interval   time.Duration
+	now        func() time.Time
+	wire       func() int64
+	cur        backfillmeta.Status
+	lastWire   int64
+	lastWireAt time.Time
+	pause      string
 }
 
-func newProgressWriter(store *Store, gen uint64, pid int, now func() time.Time, wire func() int64) *progressWriter {
+func newProgressWriter(store *Store, job backfillmeta.Job, pid int, now func() time.Time, wire func() int64) *progressWriter {
 	started := now()
-	base := backfillmeta.Status{Generation: gen, State: backfillmeta.StateRunning, StartedAt: started, WorkerPID: pid}
-	if prev, ok, err := store.ReadBackfillStatus(context.Background()); err == nil && ok && backfillmeta.CarriesCounters(prev, gen) {
+	base := backfillmeta.Status{Generation: job.Generation, State: backfillmeta.StateRunning, StartedAt: started, WorkerPID: pid}
+	if prev, ok, err := store.ReadBackfillStatus(context.Background()); err == nil && ok {
+		prev, _ = job.Status(prev)
+		base.DeferredFingerprint, base.DeferredPasses = prev.DeferredFingerprint, prev.DeferredPasses
+		if prev.HasDropsSince(job.Generation) {
+			base.LastError = backfillmeta.DroppedWarning
+		}
 		base.SessionsDone, base.SessionsFailed, base.BytesSent, base.WireBytesSent = prev.SessionsDone, prev.SessionsFailed, prev.BytesSent, prev.WireBytesSent
 		base.SessionsRemaining = prev.SessionsRemaining
 		if !prev.StartedAt.IsZero() {
@@ -150,16 +153,6 @@ func (p *progressWriter) flushLocked(force bool) {
 		st.State = backfillmeta.StateOffline
 	case PauseStateThrottled:
 		st.State = backfillmeta.StateThrottled
-	}
-	if prev, ok, err := p.store.ReadBackfillStatus(context.Background()); err == nil && ok {
-		if prev.Generation == st.Generation {
-			st.DeferredFingerprint, st.DeferredPasses = prev.DeferredFingerprint, prev.DeferredPasses
-			if st.LastError == "" {
-				st.LastError = prev.LastError
-			}
-		} else if prev.HasDropsSince(p.firstGeneration) {
-			st.LastError = backfillmeta.DroppedWarning
-		}
 	}
 	st.UpdatedAt = now
 	_ = p.store.WriteBackfillStatus(context.Background(), st)

@@ -4,8 +4,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/api"
+	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/relay/service"
 )
+
+func TestBackfillDrainAllowsCredentialRotation(t *testing.T) {
+	if backfillDrain < api.RefreshBudget+2*secret.WriteTimeout || backfillDrain >= service.StopWindow {
+		t.Fatalf("worker drain %v must cover a renewal and its keychain writes within the relay stop window", backfillDrain)
+	}
+}
 
 func TestDurableBackfillDeadline(t *testing.T) {
 	for _, state := range []string{backfillmeta.StateThrottled, backfillmeta.StateOffline, backfillmeta.StateDeferredRetry} {
@@ -50,5 +59,70 @@ func TestDurableBackfillDeadline(t *testing.T) {
 				t.Fatal("job did not resume at deadline")
 			}
 		})
+	}
+}
+
+func TestScheduledRetryKeepsRelayAliveAndReplacesCrashBackoff(t *testing.T) {
+	dir := t.TempDir()
+	j := queueJob(t, dir)
+	now := time.Now()
+	cfg := BackfillConfig{StateDir: dir, Now: func() time.Time { return now }}
+	b := NewBackfill(cfg)
+	b.dispatch(j, BackfillExitIncomplete, time.Second)
+	now = now.Add(10 * time.Second)
+	for _, state := range []string{backfillmeta.StateThrottled, backfillmeta.StateOffline, backfillmeta.StateDeferredRetry} {
+		until := now.Add(2 * time.Second)
+		if err := backfillmeta.SetWait(dir, j, state, until); err != nil {
+			t.Fatal(err)
+		}
+		b.dispatch(j, BackfillExitDeferred, time.Second)
+		if h := holdOf(b); h != nil {
+			t.Fatalf("scheduled retry created an extra hold: %+v", h)
+		}
+		for _, scheduler := range []*Backfill{b, NewBackfill(cfg)} {
+			if _, ok := scheduler.next(); ok || !scheduler.Busy() || scheduler.pollDelay() != 2*time.Second {
+				t.Fatalf("scheduled worker: ready=%t busy=%t delay=%v", ok, scheduler.Busy(), scheduler.pollDelay())
+			}
+			st := scheduler.Stats()
+			if st == nil || st.State != state || !st.NextAttemptAt.Equal(until) || st.LastError != "" || st.WorkerPID != 0 {
+				t.Fatalf("scheduled status=%+v", st)
+			}
+		}
+		now = until
+		if got, ok := b.next(); !ok || got.Generation != j.Generation || got.WaitState != "" || !got.NextAttemptAt.IsZero() {
+			t.Fatalf("missed scheduled retry at %v: %+v", now, got)
+		}
+	}
+	if _, err := backfillmeta.MarkIdleIf(dir, j.Account, j.Profile, j.Generation); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := b.next(); ok || b.Busy() {
+		t.Error("idle job kept the relay alive")
+	}
+}
+
+func TestRelayReportsQueuedWithoutAWorker(t *testing.T) {
+	dir := t.TempDir()
+	queueJob(t, dir)
+	b := NewBackfill(BackfillConfig{StateDir: dir})
+	if st := b.Stats(); st == nil || st.Running || st.State != backfillmeta.StateQueued {
+		t.Fatalf("queued job=%+v", st)
+	}
+}
+
+func TestRelayStaysAwakeForAnIncompleteJobOnlyUntilItIsPaused(t *testing.T) {
+	dir := t.TempDir()
+	j := queueJob(t, dir)
+	now := time.Now()
+	b := NewBackfill(BackfillConfig{StateDir: dir, Poll: time.Minute, Now: func() time.Time { return now }})
+	b.dispatch(j, BackfillExitIncomplete, time.Second)
+	if _, ok := b.next(); ok || !b.Busy() || b.pollDelay() != backfillBackoff[0] {
+		t.Fatalf("incomplete job lost its retry: ready=%t busy=%t delay=%v", ok, b.Busy(), b.pollDelay())
+	}
+	if _, _, err := backfillmeta.SetDesired(dir, j.Account, j.Profile, backfillmeta.DesiredPaused); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := b.next(); ok || b.Busy() {
+		t.Error("paused job kept the relay awake")
 	}
 }

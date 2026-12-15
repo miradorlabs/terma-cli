@@ -29,7 +29,7 @@ func TestProgressWriterIsCumulativeWithinAJobAndReportsWireRate(t *testing.T) {
 		return st
 	}
 
-	p := newProgressWriter(s, 5, 1, now, func() int64 { return wire })
+	p := newProgressWriter(s, backfillmeta.Job{Generation: 5, FirstGeneration: 5}, 1, now, func() int64 { return wire })
 	p.observe(&Summary{SentSessions: 2, SentBytes: 10}, 7, true)
 	wire = 4000
 	clock = clock.Add(2 * time.Second)
@@ -47,13 +47,13 @@ func TestProgressWriterIsCumulativeWithinAJobAndReportsWireRate(t *testing.T) {
 	}
 
 	wire = 0
-	again := newProgressWriter(s, 5, 2, now, func() int64 { return wire })
+	again := newProgressWriter(s, backfillmeta.Job{Generation: 5, FirstGeneration: 5}, 2, now, func() int64 { return wire })
 	again.observe(&Summary{SentSessions: 1, SentBytes: 5, Failed: []FailedSession{{Previously: true}, {}}}, 3, true)
 	if st := read(); st.SessionsDone != 3 || st.BytesSent != 15 || st.SessionsFailed != 1 || st.WireBytesSent != 4000 {
 		t.Fatalf("same job after a restart = %+v, want counts carried over", st)
 	}
 
-	resumed := newProgressWriter(s, 6, 3, now, nil)
+	resumed := newProgressWriter(s, backfillmeta.Job{Generation: 6, FirstGeneration: 5}, 3, now, nil)
 	resumed.observe(&Summary{SentSessions: 1}, -1, true)
 	if st := read(); st.SessionsDone != 4 || st.WireBytesSent != 4000 || st.SessionsRemaining != 3 {
 		t.Fatalf("after pause and resume = %+v, want counts and remaining carried over", st)
@@ -64,7 +64,7 @@ func TestProgressWriterIsCumulativeWithinAJobAndReportsWireRate(t *testing.T) {
 	if err := s.WriteBackfillStatus(context.Background(), done); err != nil {
 		t.Fatal(err)
 	}
-	fresh := newProgressWriter(s, 7, 4, now, nil)
+	fresh := newProgressWriter(s, backfillmeta.Job{Generation: 7, FirstGeneration: 7}, 4, now, nil)
 	fresh.observe(&Summary{SentSessions: 1}, 0, true)
 	if st := read(); st.SessionsDone != 1 || st.WireBytesSent != 0 {
 		t.Fatalf("new job after a completed one = %+v, want counts restarted", st)

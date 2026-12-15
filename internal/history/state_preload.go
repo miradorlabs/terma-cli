@@ -37,8 +37,10 @@ func preloadStates(opts Options, store *Store) (map[string]RouteState, map[strin
 			for k := range st.InProgress {
 				m[k], resumable[k] = true, true
 			}
-			for k := range retry {
-				m[k], resumable[k] = true, true
+			for k, f := range retry {
+				if opts.retryFailure(f) {
+					m[k], resumable[k] = true, true
+				}
 			}
 			byRoute[t.EnrollmentID] = m
 		}

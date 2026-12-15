@@ -48,7 +48,7 @@ func prepareRouteWork(
 			skipped(SkipAlreadyDone)
 			continue
 		}
-		if frec, failed := st.IsFailed(sp.key); failed && opts.RetryFailed {
+		if frec, failed := st.IsFailed(sp.key); failed && opts.retryFailure(frec) {
 			w.resume = append(w.resume, sp)
 			continue
 		} else if failed {

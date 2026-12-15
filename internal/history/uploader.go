@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
@@ -166,8 +167,8 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		}
 		opts.store = store
 		if opts.Supervised {
-			progress = newProgressWriter(store, opts.JobGeneration, os.Getpid(), opts.Now, opts.Transport.WireBytesSent)
-			progress.firstGeneration = opts.FirstGeneration
+			job := backfillmeta.Job{Generation: opts.JobGeneration, FirstGeneration: opts.FirstGeneration}
+			progress = newProgressWriter(store, job, os.Getpid(), opts.Now, opts.Transport.WireBytesSent)
 			progress.observe(&sum, -1, true)
 			defer progress.startTicker()()
 			if t := opts.Transport; t != nil {
@@ -211,7 +212,11 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
 	resolver.worktrees = opts.worktrees
 	if !opts.PlanFirst && !opts.DryRun {
-		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, now, activeWindow, &listed, report, &sum)
+		wavePlanned := func(remaining int) {
+			listed = remaining + handledSessions(&sum)
+			progress.observe(&sum, remaining, true)
+		}
+		werr := runWaves(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, now, activeWindow, wavePlanned, report, &sum)
 		return sum, werr
 	}
 	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, now, activeWindow, &sum)

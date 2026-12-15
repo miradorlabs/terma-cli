@@ -141,3 +141,37 @@ func TestRetryFailedSendsPreviouslyFailedSession(t *testing.T) {
 		t.Errorf("state after retry: failed=%v done=%v, want done only", failed, rs.IsDone(SessionKey("claude", "s-01")))
 	}
 }
+
+func TestQueuedRetryIncludesOnlyFailuresBeforeEnqueue(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
+	src := numberedSessions(repo, 2, now)
+	opts := uploadOpts(t.TempDir(), st, rejectingServer(t, ""), now, src)
+	rs := NewRouteState(opts.Account, opts.Profile, "enr-project-a", "project-a")
+	rs.MarkFailed("claude", "s-01", now.Add(-time.Hour), "old", 0)
+	rs.MarkFailed("claude", "s-02", now, "same instant", 0)
+	if err := SaveState(opts.StateDir, rs); err != nil {
+		t.Fatal(err)
+	}
+	opts.RetryFailed, opts.JobQueuedAt = true, now
+	opts.Supervised, opts.JobGeneration = true, 1
+	for pass := range 2 {
+		sum, err := Upload(t.Context(), opts)
+		if err != nil || len(newlyFailed(sum)) != 1-pass || sum.SkippedSessions[SkipFailedPreviously] != 1+pass {
+			t.Fatalf("pass %d failures=%+v skips=%v err=%v", pass, sum.Failed, sum.SkippedSessions, err)
+		}
+	}
+	for i := range src.files {
+		src.files[i].OutsideSince = true
+	}
+	opts.DryRun = true
+	if sum, err := Upload(t.Context(), opts); err != nil || len(sum.Planned) != 0 {
+		t.Fatalf("new failures reopened outside the cutoff: plan=%v err=%v", sum.Planned, err)
+	}
+	opts.JobQueuedAt = now.Add(time.Minute)
+	if sum, err := Upload(t.Context(), opts); err != nil || len(sum.Planned) != 1 || sum.Planned[0].Sessions != 2 {
+		t.Fatalf("a new retry request did not include both failures: plan=%v err=%v", sum.Planned, err)
+	}
+}

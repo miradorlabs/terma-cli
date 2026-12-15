@@ -479,7 +479,8 @@ func TestDiscoveryJobResolvesRelativeRootsLikeTheForeground(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	job := backfillmeta.Job{DiscoveryEnv: captureDiscoveryEnv(keys), DiscoveryCwd: wd}
+	home, _ := os.UserHomeDir()
+	job := backfillmeta.Job{DiscoveryHome: home, DiscoveryEnv: captureDiscoveryEnv(keys), DiscoveryCwd: wd}
 	t.Chdir(other)
 	t.Setenv("OPENCODE_DB", "/relay/own.db")
 	t.Setenv("PI_CONFIG_DIR", "/relay/pi")
@@ -532,7 +533,8 @@ func TestMissingDiscoveryFolderUsesEachHarnessPathRules(t *testing.T) {
 		selected := historySources(testApp.agents, map[string]bool{tc.name: true})
 		t.Setenv(tc.key, "")
 		for _, value := range []string{"   ", " " + absolute + " ", " relative "} {
-			job := backfillmeta.Job{DiscoveryEnv: map[string]string{tc.key: value}}
+			home, _ := os.UserHomeDir()
+			job := backfillmeta.Job{DiscoveryHome: home, DiscoveryEnv: map[string]string{tc.key: value}}
 			err := applyDiscoveryJob(job, []string{tc.key}, selected)
 			if wantErr := !tc.trims || value == " relative "; (err != nil) != wantErr {
 				t.Errorf("%s=%q: error = %v, want error %v", tc.key, value, err, wantErr)
@@ -541,8 +543,9 @@ func TestMissingDiscoveryFolderUsesEachHarnessPathRules(t *testing.T) {
 	}
 	t.Setenv("PI_CODING_AGENT_DIR", absolute)
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "relative")
+	home, _ := os.UserHomeDir()
 	omp := historySources(testApp.agents, map[string]bool{"omp": true})
-	if err := applyDiscoveryJob(backfillmeta.Job{}, nil, omp); (err != nil) != (runtime.GOOS != "windows") {
+	if err := applyDiscoveryJob(backfillmeta.Job{DiscoveryHome: home}, nil, omp); (err != nil) != (runtime.GOOS != "windows") {
 		t.Errorf("OMP checking a relative Pi session folder on %s: %v", runtime.GOOS, err)
 	}
 }
