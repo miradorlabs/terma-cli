@@ -5,9 +5,9 @@ CONSTANT Break
 ASSUME Break \in {"none", "useWorkerHome", "shortenOnRestart", "loseOnResume",
                   "crashPenalty", "idleDuringWait", "ignoreSibling",
                   "retryNewFailure", "inheritFailures", "countAuthHold",
-                  "countLocked", "countSignedOut", "countDelayed"}
+                  "countLocked", "countSignedOut", "countDelayed", "ignoreRecovery", "countBackoff"}
 
-Siblings == {"none", "ready", "pausedAuth", "signedOut", "locked", "delayed"}
+Siblings == {"none", "ready", "pausedAuth", "signedOut", "locked", "delayed", "backoff", "restored"}
 
 \* One queued retry of a previously failed session alongside work which
 \* receives a throttle. A replacement selects a different source.
@@ -20,7 +20,10 @@ ledger == <<tried, rejected, failures>>
 waits == <<due, remaining, penalty>>
 bad == <<readForeign, early, starved, churn>>
 
+Runnable == sibling \in {"ready", "restored"}
 SiblingReady ==
+    \/ (sibling = "restored" /\ Break # "ignoreRecovery")
+    \/ (sibling = "backoff" /\ Break = "countBackoff")
     \/ (sibling = "ready" /\ Break # "ignoreSibling")
     \/ (sibling = "pausedAuth" /\ Break = "countAuthHold")
     \/ (sibling = "signedOut" /\ Break = "countSignedOut")
@@ -29,7 +32,7 @@ SiblingReady ==
 
 Init ==
     /\ phase = "queued"
-    /\ homeMatches \in BOOLEAN /\ sibling \in Siblings
+    /\ homeMatches \in BOOLEAN /\ sibling \in (Siblings \ {"restored"})
     /\ due = 0 /\ remaining = 0 /\ penalty = 0
     /\ tried = FALSE /\ rejected = FALSE /\ failures = 0
     /\ replacement = FALSE
@@ -54,10 +57,18 @@ Throttle ==
     /\ due' \in {1, 3} /\ remaining' = due'
     /\ phase' = IF due' = 1 /\ ~SiblingReady
                 THEN "sleeping" ELSE "queued"
-    /\ starved' = (sibling = "ready" /\ phase' = "sleeping")
-    /\ churn' = (due' = 1 /\ sibling # "ready" /\ phase' = "queued")
+    /\ starved' = (Runnable /\ phase' = "sleeping")
+    /\ churn' = (due' = 1 /\ ~Runnable /\ phase' = "queued")
     /\ penalty' = IF Break = "crashPenalty" /\ phase' = "queued" THEN 4 ELSE 0
     /\ UNCHANGED <<job, ledger, readForeign, early>>
+
+SiblingChange ==
+    /\ phase \in {"running", "sleeping"}
+    /\ \/ /\ sibling = "ready"
+          /\ sibling' \in {"pausedAuth", "backoff"}
+       \/ /\ sibling \in {"pausedAuth", "backoff"}
+          /\ sibling' = "restored"
+    /\ UNCHANGED <<phase, homeMatches, replacement, waits, ledger, bad>>
 
 Tick ==
     /\ phase \in {"queued", "paused", "sleeping"}
@@ -102,7 +113,7 @@ IdleExit ==
     /\ phase' = "stranded"
     /\ UNCHANGED <<job, ledger, waits, bad>>
 
-Next == Start \/ Reject \/ Throttle \/ Tick \/ Restart \/ Pause \/ Resume
+Next == SiblingChange \/ Start \/ Reject \/ Throttle \/ Tick \/ Restart \/ Pause \/ Resume
         \/ Replace \/ Finish \/ IdleExit
         \/ (phase \in {"done", "stranded"} /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars

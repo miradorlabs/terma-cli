@@ -38,13 +38,13 @@ With `boat` on `PATH`, `tests/formal/run.sh` runs each area in a throwaway `--ty
 
 Exit 0 means every config and vacuity break matched its expected verdict. A config expected to fail is a documented finding on `main` (paired with a sibling must-pass twin) or a historical regression check: never flip its expectation or weaken an invariant to make a run pass.
 
-For the history changes verified against `5753f846fdd83d8584f885f4c464a0e25fc2b377`, run the matching configuration with `tests/formal/run.sh`.
+For the history changes verified against `cf1e0898e12b411712569f1be15cb07e6ffe5f4f`, run the matching configuration with `tests/formal/run.sh`.
 
 | Area and arguments | Coverage |
 |---|---|
 | `history-upload one requests-safety` | Admission and time spent on failed lookup and send attempts |
-| `history-upload one worktree-safety` | One missing worktree across cache upgrades, write failures and pruning |
-| `history-queue one backfill-safety` | Job identity, deadlines and sibling readiness |
+| `history-upload one worktree-safety` | Conflicting owners of a missing worktree across upgrades, write failures and pruning |
+| `history-queue one backfill-safety` | Job identity, deadlines and changing sibling readiness during throttles |
 | `history-queue one outage-safety` | Separate lookup and upload counters across worker restarts, capped at five deferrals |
 
 `history-queue one preempt-safety` covers the supervisor drain during credential renewal. Run both complete areas to check the deliberate failures too. The area READMEs describe the bounds and separate the newer code maps from the original ones.

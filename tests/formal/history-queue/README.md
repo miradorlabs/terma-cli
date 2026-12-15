@@ -10,7 +10,7 @@ Five TLA+ models cover session scheduling, holdings, preemption and background j
 
 TLC explores interleavings of parent waits, early stops, abrupt crashes, overlapping 429 holds and lock handoffs.
 
-Sync commit for the backfill, preemption and outage checks is `5753f846fdd83d8584f885f4c464a0e25fc2b377`.
+Sync commit for the backfill, preemption and outage checks is `cf1e0898e12b411712569f1be15cb07e6ffe5f4f`.
 
 The original queue and holdings maps retain the earlier baseline `bebf2e5e2c040678989da465e508d54acf7c62d2`. Entries marked **[plan-3]** cover sections A, C, G and J of `plan-3-cli.md`. They check per-session commits, chunk checkpoints, the six-hour strike cooldown, batch holdings and fallback, offline waits and foreground preemption.
 
@@ -81,7 +81,7 @@ Only an in-flight OAuth rotation consumes ticks. Its bound includes the 50 s exc
 | `SameHome` | The worker verifies the original home before discovery. |
 | `DelaySurvives`, `NoExtraBackoff` | A restart or resume honors a pending throttle. A scheduled deferral avoids the crash penalty. |
 | `RetryRemainsScheduled`, `YieldToSibling` | Pending retries keep the relay awake. A ready sibling gets a turn even on a short throttle. |
-| `StayForShortWait` | A short throttle keeps the worker if a sibling is delayed, locked, paused for authentication or signed out. |
+| `StayForShortWait` | A short throttle keeps the worker if a sibling is delayed, locked, in crash backoff, paused for authentication or signed out. |
 | `AtMostOneRejection`, `DoNotInheritFailures` | One retry request covers failures predating enqueue. A replacement job starts with fresh counters. |
 
 ### `HistoryOutage.tla`
@@ -100,8 +100,9 @@ Only an in-flight OAuth rotation consumes ticks. Its bound includes the 50 s exc
 |---|---|
 | `Init`, `Start` | `cli/history_control.go:122–148` captures the caller's home. `cli/history_upload_supervised.go:59–74,146–163` checks the deadline on entry and the home before reading history. |
 | `Reject` | `history/backfillmeta/job.go:111–137` records the enqueue time. `history/upload_options.go:71`, `history/state_preload.go:31–46`, `history/plan.go:51` and `history/recheck.go:340` apply the same failure cutoff. |
-| `SiblingReady` | `cli/history_retry.go:39–51` skips auth holds and future deadlines. `history/backfillmeta/locks.go:95` and `cli/relay_backfill.go:26` check foreground locks, profile and sign-in for the worker and relay. |
-| `Throttle`, `Tick`, `Restart` | `cli/history_retry.go:53–84` saves the wait. `cli/history_upload_supervised.go:329–374` yields when a new worker is needed. `relay/daemon/backfill.go:161–220,368–398` honors the deadline and clears crash backoff. |
+| `SiblingChange` | `relay/daemon/backfill.go:171–217,367–417` publishes sign-in and retry deadlines through `history/backfillmeta/job.go:184–205`. A nudge can trigger a fresh sign-in check. |
+| `SiblingReady` | `cli/history_retry.go:39–51` skips future deadlines and rechecks a profile after expiry. `history/backfillmeta/locks.go:95` and `cli/relay_backfill.go:26` check foreground locks, profile and sign-in for the worker and relay. |
+| `Throttle`, `Tick`, `Restart` | `cli/history_retry.go:53–87` saves the wait. `cli/history_upload_supervised.go:329–374` yields when a new worker is needed. `relay/daemon/backfill.go:161–219,367–397` honors the deadline and clears crash backoff. |
 | `Pause`, `Resume`, `Replace` | `history/backfillmeta/job.go:111–137,151–183` preserves a wait across pause and resume. `history/backfillmeta/carry.go:14–29` and `history/progress_writer.go:30–51` scope counters to the original job. |
 | `IdleExit`, `Finish` | `relay/daemon/backfill.go:120–124,171–220` keeps a scheduled job awake. `cli/history_upload_supervised.go:329–374` records completion and uses `MarkIdleIf` for the current generation. |
 
@@ -194,7 +195,7 @@ The following details have Go regression tests outside the scheduling model.
 | `BObserveYield` | the yield watcher: 100 ms `IntentBusy` poll and supervised stdin EOF (closed by the relay when `backfill.json`'s generation advances); cancels `uploadCtx` |
 | `BUnwind` | graceful unwind, `Store.Close`, release `upload.lock`, exit 76 (`ExitYielded`) within 300 ms |
 | `BRotationStart`, `BFenceRelease`, `BRotationDone` | `internal/cli/history_upload_supervised.go:29,287–315` fences the store and releases `upload.lock` while `api.RotationActive()` is true. It waits up to `RefreshBudget + 2 * secret.WriteTimeout` for renewal. |
-| `BDrainExpired` | `internal/relay/daemon/backfill.go:35,308–356` closes stdin and allows 175 s for the worker to drain before killing the process group. `TestBackfillDrainAllowsCredentialRotation` checks the bounds against the service stop window. |
+| `BDrainExpired` | `internal/relay/daemon/backfill.go:35,305–354` closes stdin and allows 175 s for the worker to drain before killing the process group. `TestBackfillDrainAllowsCredentialRotation` checks the bounds against the service stop window. |
 | `BPost`, `BAccountLost` | `CheckSignInLost` / `FailOnSignInLost` before each attempt: an account or server-key project change exits 7 (`paused_auth`) |
 | `BComplete` | `OnFinish`: `backfill.json` `DesiredState = "idle"` only if `Generation` still equals the run's `--job-gen` |
 | `UserPause`, `UserResume` | `internal/cli/history_control.go` `pause` / `resume` / `upload --background`: `Generation++` in `backfill.json` under `backfill.lock`, then `POST /history/nudge` |
@@ -227,7 +228,7 @@ An admitted call can refresh credentials or replay after a 401. `guardHoldingsBa
 | `holdings-batch-3w` [plan-3] | `pass` | 3 workers on a current data host (batch `POST` answers each chunk, no fallback), overlapping 429/503 holds, 2 offline holds, chunk errors and cancel. |
 | `preempt-safety` [plan-3] | `pass` | 2 foregrounds, the background worker (3 spawns) with an OAuth rotation longer than the foreground's lock wait, 2 pause/resume commands and 2 account switches. |
 | `preempt-liveness` [plan-3] | `pass` (`ForegroundEventuallyRuns`, `BackgroundEventuallyResumesAfterForeground`) | `LiveSpec`, 1 foreground and the background worker with an OAuth rotation. |
-| `backfill-safety` | `pass` | The sibling cases distinguish sign-in, auth hold, lock and deadline checks. Each has a break targeting `StayForShortWait`. |
+| `backfill-safety` | `pass` | The sibling cases distinguish sign-in, auth hold, crash backoff, locks and deadlines. Counting a held job breaks `StayForShortWait`. Ignoring a recovered job breaks `YieldToSibling`. |
 | `outage-safety` | `pass` | The breaks exercise lost counters, cross-endpoint resets, missed recovery, inheritance, capped jitter and a flat delay. |
 
 Vacuity breaks in `breaks.tsv` prove each guarded rule fails when its mechanism is removed:
@@ -249,7 +250,7 @@ tests/formal/run.sh history-queue one queue-safety-chain
 
 ## Bounds and assumptions
 
-The backfill model follows one job, one preexisting failure, a throttled request, one sibling state and at most one replacement. The sibling is absent, ready, waiting for authentication, signed out, locked or delayed. A one-tick wait represents a throttle of at most five seconds including jitter. A three-tick wait represents a longer throttle. A four-tick crash penalty is a deliberate fault. The model assumes a working job file and stable clock. It checks the choice to yield, without scheduling the sibling's own requests or timing process startup. Go tests cover counter display and the standalone idle timeout.
+The backfill model follows one job, one preexisting failure, a throttled request, one sibling state and at most one replacement. The sibling can be absent, ready, waiting for authentication, signed out, locked, in crash backoff or delayed. During a run or short sleep, it can enter a hold or become ready again. Recovery represents expiry followed by a successful readiness check. A one-tick wait represents a throttle of at most five seconds including jitter. A three-tick wait represents a longer throttle. A four-tick crash penalty is a deliberate fault. The model assumes a working job file and stable clock. It checks the choice to yield, without scheduling the sibling's own requests or timing process startup. Go tests cover counter display and the standalone idle timeout.
 
 The outage model follows two endpoints and up to five saved deferrals per endpoint. It starts at the first sustained deferral after fast retries. Delay bases in seconds are 15, 30, 60, 120, 240 and 300, with zero or 25% jitter rounded down to whole seconds and a final cap of 300. It assumes successful job storage and serialized updates. The backfill model checks the deadline before restart. Go tests exercise generation changes, concurrent cancellation, relay status and the legacy job format.
 

@@ -61,3 +61,5 @@ outage-safety	keepOnResponse	EndpointIsolation	fail:EndpointIsolation	invariant
 outage-safety	inheritOutage	EndpointIsolation	fail:EndpointIsolation	invariant
 outage-safety	uncappedJitter	DelayCapped	fail:DelayCapped	invariant
 outage-safety	flatDelay	BackoffSurvives	fail:BackoffSurvives	invariant
+backfill-safety	ignoreRecovery	YieldToSibling	fail:YieldToSibling	invariant
+backfill-safety	countBackoff	StayForShortWait	fail:StayForShortWait	invariant

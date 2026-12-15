@@ -31,3 +31,4 @@ worktree-safety	ignoreClaim	NoPersonalFallback	fail:NoPersonalFallback	invariant
 worktree-safety	trustOldParser	OnlyVerifiedOrigin	fail:OnlyVerifiedOrigin	invariant
 worktree-safety	skipVerification	OnlyVerifiedOrigin	fail:OnlyVerifiedOrigin	invariant
 worktree-safety	blockFresh	FreshRecovery	fail:FreshRecovery	invariant
+worktree-safety	forgetOwner	SameOwner	fail:SameOwner	invariant
