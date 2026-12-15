@@ -24,6 +24,7 @@ func discoverSources(ctx context.Context, opts Options, now time.Time, activeWin
 			return nil, err
 		}
 	}
+	claims := make(map[string]worktreeClaim)
 	out := make([]discoveredSource, 0, len(opts.Sources))
 	for _, src := range opts.Sources {
 		if err := ctx.Err(); err != nil {
@@ -34,6 +35,11 @@ func discoverSources(ctx context.Context, opts Options, now time.Time, activeWin
 			Since:        opts.Since,
 			Now:          now,
 			ActiveWindow: activeWindow,
+			ObserveOrigin: func(cwd, remote string) {
+				if root := cachedWorktreeRoot(cwd); root != "" {
+					observeWorktree(claims, worktreeKey(root), cachedSegment{FallbackRepoURL: sanitizeCachedRemote(remote)})
+				}
+			},
 		})
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
@@ -51,7 +57,7 @@ func discoverSources(ctx context.Context, opts Options, now time.Time, activeWin
 		}
 		out = append(out, discoveredSource{src: src, files: files})
 	}
-	return out, nil
+	return out, opts.applyWorktreeClaims(claims, nil)
 }
 
 func deferWorktreeRecovery[T any](ctx context.Context, opts Options, items []T, files func(T) []agents.HistoryFile) ([]T, []T) {
@@ -224,6 +230,10 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			return err
 		}
 	}
+	return opts.applyWorktreeClaims(claims, witnesses)
+}
+
+func (opts Options) applyWorktreeClaims(claims map[string]worktreeClaim, witnesses map[string][]agents.WorktreeWitness) error {
 	if opts.worktrees == nil {
 		return nil
 	}
@@ -236,7 +246,7 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			opts.worktrees[key] = origin
 		}
 	}
-	return saveWorktreeClaims(p.cache.store, claims)
+	return saveWorktreeClaims(opts.store, claims)
 }
 
 func (p *routePlanner) noteUnrouted(f agents.HistoryFile, key string, rs segSummary) {

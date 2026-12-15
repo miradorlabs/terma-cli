@@ -32,9 +32,10 @@ type HistoryFile struct {
 }
 
 type HistoryDiscoverOptions struct {
-	Since        time.Time
-	Now          time.Time
-	ActiveWindow time.Duration
+	ObserveOrigin func(cwd, remote string)
+	Since         time.Time
+	Now           time.Time
+	ActiveWindow  time.Duration
 }
 
 type HistoryReadOptions struct {

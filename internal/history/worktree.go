@@ -111,6 +111,10 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 }
 
 func observeWorktree(claims map[string]worktreeClaim, key string, seg cachedSegment) {
+	if seg.WorktreeRemote == "" && seg.FallbackRepoURL == "" {
+		claims[key] = worktreeClaim{owner: "ambiguous", conflict: true}
+		return
+	}
 	claim := claims[key]
 	if seg.WorktreeRemote != "" {
 		claim.observe(seg.WorktreeRemote)
@@ -224,10 +228,6 @@ func (scan fileScan) collectWorktrees(f agents.HistoryFile, claims map[string]wo
 	for _, seg := range scan.observed {
 		root := cachedWorktreeRoot(seg.Cwd)
 		key := worktreeKey(root)
-		if seg.WorktreeRemote == "" && seg.FallbackRepoURL == "" {
-			claims[key] = worktreeClaim{owner: "ambiguous", conflict: true}
-			continue
-		}
 		observeWorktree(claims, key, seg)
 		if scan.err == nil && root == seg.Cwd && seg.RecordCount > 0 && !seg.UnverifiedRepo && !seg.ExpectedOutsideGit {
 			witnesses[key] = append(witnesses[key], agents.WorktreeWitness{Source: f.SourceSystem, ID: f.SessionID})

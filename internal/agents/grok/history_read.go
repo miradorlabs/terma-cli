@@ -36,14 +36,7 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 	}
 	defer loc.close()
 	s := loc.summary
-	remote, verified := grokRepoURL(s.GitRemotes)
-	if opts.ObserveOrigin != nil && len(s.GitRemotes) > 0 {
-		if verified {
-			opts.ObserveOrigin(s.Info.Cwd, remote)
-		} else {
-			opts.ObserveOrigin(s.Info.Cwd, "")
-		}
-	}
+	remote, verified := s.observeOrigin(opts.ObserveOrigin)
 	f, _, err := openGrokFile(loc.dir, grokUpdatesName)
 	if err != nil {
 		return err
@@ -83,6 +76,18 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 	}
 	seg.RecordCount = r.sink.count
 	return emit(seg)
+}
+
+func (s grokSummary) observeOrigin(observe func(string, string)) (string, bool) {
+	remote, verified := grokRepoURL(s.GitRemotes)
+	if observe != nil {
+		if verified {
+			observe(s.Info.Cwd, remote)
+		} else {
+			observe(s.Info.Cwd, "")
+		}
+	}
+	return remote, verified
 }
 
 func grokEntrypoint(s grokSummary) string {
