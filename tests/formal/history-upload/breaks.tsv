@@ -43,3 +43,6 @@ worktree-safety	trustPartial	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invarian
 worktree-safety	sendEarly	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
 requests-safety	trustHeldParent	ParentInRoute	fail:ParentInRoute	invariant
 requests-safety	staleParent	NoStaleRequest	fail:NoStaleRequest	invariant
+worktree-safety	trustSibling	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
+worktree-safety	ignoreDeleted	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
+worktree-safety	ignoreGrok	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
