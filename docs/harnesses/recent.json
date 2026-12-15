@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T15:49:44.895150459Z",
+  "generated_at": "2026-12-15T17:29:25.158870666Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.348",
+      "released_at": "2026-12-15T17:10:04.356Z",
+      "captured_at": "2026-12-15T17:29:25.158870666Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.347",
+      "changes": 4,
+      "categories": {
+        "cli": 2,
+        "prompt": 1,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 2
+      },
+      "undocumented": null,
+      "highlights": [
+        "Interactive session's injected context changed (+167 −0 chars)",
+        "Workflow tool description changed (+95 −0 chars)",
+        "`claude --allow-account-switch`: description changed (+136 −138 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-15T17:29:25.158870666Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -143,22 +177,22 @@
       ],
       "support": "degraded",
       "previous": "2.1.346",
-      "changes": 24,
+      "changes": 23,
       "categories": {
         "behavior": 1,
         "binary": 1,
         "config": 10,
-        "filesystem": 10,
+        "filesystem": 9,
         "prompt": 1,
         "tools": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 21,
+        "informational": 20,
         "notable": 3
       },
-      "undocumented": null,
+      "undocumented": 22,
       "highlights": [
         "Interactive session's injected context changed (+193 −0 chars)",
         "Read tool description changed (+214 −220 chars)",
@@ -6236,46 +6270,6 @@
         "Default model: gpt-6-astra → gpt-6.1-sol",
         "System prompt changed (+451 −105 chars)",
         "collaboration/spawn_agent tool description changed (+446 −454 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.285",
-      "released_at": "2026-09-29T17:32:09.173Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.284",
-      "changes": 75,
-      "categories": {
-        "behavior": 4,
-        "binary": 2,
-        "cli": 4,
-        "config": 28,
-        "filesystem": 19,
-        "hooks": 1,
-        "model": 1,
-        "network": 2,
-        "prompt": 6,
-        "request": 5,
-        "tools": 3
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 49,
-        "notable": 26
-      },
-      "undocumented": 52,
-      "highlights": [
-        "Model parameter safeguards added",
-        "Injected context changed (+173 −147 chars)",
-        "Injected context changed (+55 −68 chars)"
       ],
       "signing": "valid"
     }

@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "harness": "claude",
+  "from": "2.1.347",
+  "to": "2.1.348",
+  "generated_at": "2026-12-15T17:29:25.158870666Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 4,
+    "categories": {
+      "cli": 2,
+      "prompt": 1,
+      "tools": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 2,
+      "notable": 2
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "prompt.interactive.context.2.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "interactive",
+        "context",
+        "2",
+        "text"
+      ],
+      "title": "Interactive session's injected context changed (+167 −0 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -69,6 +69,7 @@\n Pass --comment to post findings as inline PR comments, or --fix to apply them to the working tree after the review.\n Pass --max-findings <n> to report up to n findings, or --max-findings all for every finding.\n The choice stays until you pass --max-findings default.\n+On Fable and on Opus 5.5 or later, at every level but max, nits and bugs that predate the change are left out unless you pass --include-nits or --include-pre-existing.\n - Use the max level only when the user, or instructions such as CLAUDE.md or a skill, explicitly ask for it, never on your own judgment: it is the costliest level and starts many reviewer subagents.\n - simplify: Review the changed code for reuse, simplification, efficiency, and altitude cleanups, then apply the fixes. Quality only — it does not hunt for bugs; use /code-review for that.\n - fewer-permission-prompts: Scan your transcripts for common read-only Bash and MCP tool calls, then add a prioritized allowlist to project .claude/settings.json to reduce permission prompts.\n",
+      "stats": {
+        "added_chars": 167,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.Workflow.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "Workflow",
+        "description"
+      ],
+      "title": "Workflow tool description changed (+95 −0 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -30,6 +30,7 @@\n         .then(v => ({verdicts: v, findings}), e => ({error: e.message, findings}))\n   )\n   return results.filter(Boolean)\n+  // parallel() takes functions, not promises: await parallel(items.map(x => () => agent(...)))\n \n Before writing a script, load the `workflow-authoring` skill — the workflow authoring reference: script API and gotchas, resume, the **Ultracode** section, quality patterns, worked examples.\n \n",
+      "stats": {
+        "added_chars": 95,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.commands.claude.options.--allow-account-switch.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "claude",
+        "options",
+        "--allow-account-switch",
+        "description"
+      ],
+      "title": "`claude --allow-account-switch`: description changed (+136 −138 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-When resuming, let your claude.ai account continue a session that was started with another account or an API key (only works with --print)\n+When resuming, let your current sign-in continue a session that was started with another account or an API key (only works with --print)\n",
+      "stats": {
+        "added_chars": 136,
+        "removed_chars": 138
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.--help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "--help"
+      ],
+      "title": "Full help text of `--help` changed (+293 −295 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -15,10 +15,10 @@\n                                         holds one (e.g. '{\"reviewer\":\n                                         {\"description\": \"Reviews code\",\n                                         \"prompt\": \"You are a code reviewer\"}}')\n-  --allow-account-switch                When resuming, let your claude.ai\n-                                        account continue a session that was\n-                                        started with another account or an API\n-                                        key (only works with --print)\n+  --allow-account-switch                When resuming, let your current sign-in\n+                                        continue a session that was started with\n+                                        another account or an API key (only\n+                                        works with --print)\n   --allow-dangerously-skip-permissions  Enable bypassing all permission checks\n                                         as an option, without it being enabled\n                                         by default. Recommended only for\n",
+      "stats": {
+        "added_chars": 293,
+        "removed_chars": 295
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}

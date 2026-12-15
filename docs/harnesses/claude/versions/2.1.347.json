@@ -14015,7 +14015,12 @@
           }
         }
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "connections": [
+          "tcp <provider>"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {
