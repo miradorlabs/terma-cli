@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -112,9 +111,12 @@ func parseError(resp *http.Response) error {
 }
 
 func retryAfter(v string) time.Duration {
-	n, err := strconv.Atoi(strings.TrimSpace(v))
-	if err != nil || n <= 0 {
-		return 0
+	seconds := 0
+	for _, digit := range strings.TrimSpace(v) {
+		if digit < '0' || digit > '9' {
+			return 0
+		}
+		seconds = min(60, seconds*10+int(digit-'0'))
 	}
-	return min(time.Duration(n)*time.Second, time.Minute)
+	return time.Duration(seconds) * time.Second
 }

@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/machine"
@@ -263,7 +264,12 @@ func DefaultLabel() string {
 	return runtime.GOOS
 }
 
+var browserDisabled string
+
 func openBrowser(target string) error {
+	if testing.Testing() || browserDisabled != "" {
+		return errors.New("browser launch disabled in tests")
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":

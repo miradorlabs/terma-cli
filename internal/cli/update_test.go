@@ -55,19 +55,26 @@ func TestAutomaticUpdatePreference(t *testing.T) {
 func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 	t.Setenv("CI", "")
 	t.Setenv("TERMA_NO_UPDATE_CHECK", "")
-	for _, name := range []string{"hook", "spool", "update", "version", "completion"} {
-		root := testApp.NewRootCommand()
-		root.InitDefaultCompletionCmd()
-		cmd, _, err := root.Find([]string{name})
+	root := testApp.NewRootCommand()
+	root.InitDefaultCompletionCmd()
+	for _, args := range [][]string{
+		{"hook"}, {"spool"}, {"route"}, {"route", "explain"}, {"status"}, {"update"}, {"version"}, {"completion"},
+	} {
+		cmd, _, err := root.Find(args)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if testApp.automaticUpdatesAllowed(cmd, true) {
-			t.Fatalf("updates allowed in %s", name)
+			t.Errorf("updates allowed in %v", args)
+		}
+		if cmd.Name() == "status" && !testApp.humanFacing(cmd, true) {
+			t.Error("status should still show sign-in notices")
 		}
 	}
-	root := testApp.NewRootCommand()
-	cmd, _, _ := root.Find([]string{"status"})
+	cmd, _, err := root.Find([]string{"projects"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !testApp.automaticUpdatesAllowed(cmd, true) || testApp.automaticUpdatesAllowed(cmd, false) {
 		t.Fatal("interactive eligibility wrong")
 	}
@@ -81,11 +88,21 @@ func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 		t.Fatal("opt-out ignored")
 	}
 	t.Setenv("TERMA_NO_UPDATE_CHECK", "")
-	if err := root.PersistentFlags().Set("output", "json"); err != nil {
-		t.Fatal(err)
-	}
-	if testApp.automaticUpdatesAllowed(cmd, true) {
-		t.Fatal("JSON enabled updates")
+	for _, args := range [][]string{
+		{"projects", "--output", "json"},
+		{"projects", "--json"},
+		{"history", "upload", "--json-stream"},
+	} {
+		cmd, rest, err := testApp.NewRootCommand().Find(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.ParseFlags(rest); err != nil {
+			t.Fatal(err)
+		}
+		if testApp.automaticUpdatesAllowed(cmd, true) || testApp.humanFacing(cmd, true) {
+			t.Errorf("unexpected update or sign-in notice eligibility for %v", args)
+		}
 	}
 }
 

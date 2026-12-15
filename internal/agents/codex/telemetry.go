@@ -1,6 +1,9 @@
 package codex
 
-import "github.com/miradorlabs/terma-cli/internal/relay/shape"
+import (
+	"github.com/miradorlabs/terma-cli/internal/relay/shape"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+)
 
 func (Agent) Correlation() shape.Correlation {
 	return shape.Correlation{
@@ -39,7 +42,7 @@ func (Agent) CaptureRules() shape.CaptureRules {
 			"codex.exec_command.duration_total_ms":   {"shell_snapshot_mode"},
 			"codex.responses.reasoning_replay":       {"report"},
 		},
-		Principal: shape.Principal{Scope: "user.account_id", Email: "user.email"},
+		Principal: shape.Principal{Scope: "user.account_id", Email: semconv.UserEmailKey},
 	}
 }
 

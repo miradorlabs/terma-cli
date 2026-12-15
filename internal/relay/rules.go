@@ -52,7 +52,7 @@ var generic = shape.CaptureRules{
 		"error", "reason", "reasoning", "metadata", "value", "key", "from", "db"},
 	MessageFields:        []string{"gen_ai.input.messages", "gen_ai.output.messages"},
 	ResourcePromptFields: []string{"process.command_args", "process.command_line"},
-	ToolContentFields:    []string{"gen_ai.tool.call.arguments", "gen_ai.tool.call.result", semconv.TermaSkillNameKey, "file_path", "result", "cwd"},
+	ToolContentFields:    []string{semconv.GenAIToolCallArgumentsKey, semconv.GenAIToolCallResultKey, semconv.TermaSkillNameKey, "file_path", "result", "cwd"},
 }
 
 func compose(correlators []shape.Correlator, capturers []shape.Capturer) *rules {

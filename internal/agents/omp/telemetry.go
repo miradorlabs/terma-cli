@@ -1,6 +1,9 @@
 package omp
 
-import "github.com/miradorlabs/terma-cli/internal/relay/shape"
+import (
+	"github.com/miradorlabs/terma-cli/internal/relay/shape"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+)
 
 const traceScope = "@oh-my-pi/pi-agent-core"
 
@@ -16,7 +19,7 @@ func (Agent) CaptureRules() shape.CaptureRules {
 		ToolContentFields: []string{"omp.gen_ai.request.messages", "omp.gen_ai.response.tool_calls"},
 		PromptBodyEvents:  []string{"omp.user_prompt"},
 		SafeKeys: []string{
-			"omp.gen_ai.tool.status", "omp.tool.status", "gen_ai.tool.type", "error.type", "gen_ai.response.finish_reason", "omp.gen_ai.request.reasoning.effort",
+			"omp.gen_ai.tool.status", "omp.tool.status", semconv.GenAIToolTypeKey, semconv.ErrorTypeKey, "gen_ai.response.finish_reason", "omp.gen_ai.request.reasoning.effort",
 			"omp.gen_ai.oneshot.kind", "omp.gen_ai.judgment.purpose",
 			"omp.gen_ai.gateway.name", "omp.gen_ai.gateway.endpoint", "omp.gen_ai.gateway.call_id",
 			"gen_ai.agent.id", "omp.gen_ai.agent.id", "omp.gen_ai.agent.name",

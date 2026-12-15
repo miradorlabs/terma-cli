@@ -12,14 +12,13 @@ import (
 	"testing"
 )
 
-var docPath = regexp.MustCompile(`(?:^|[^\w/.-])((?:internal|cmd|docs|scripts|test|npm)/[\w./-]*[\w/])`)
+var docPath = regexp.MustCompile(`(?:^|[^\w/.-])((?:internal|cmd|docs|scripts|tests?|npm)/[\w./-]*[\w/])`)
 
 var goSymbol = regexp.MustCompile(`^(.*)\.[A-Z]\w*$`)
 
-func TestDocsNamePathsThatExist(t *testing.T) {
-	t.Parallel()
-	root := repoRoot(t)
-	docs := []string{"README.md", "AGENTS.md"}
+func checkedDocs(t *testing.T, root string) []string {
+	t.Helper()
+	docs := []string{"README.md", "AGENTS.md", "CONTRIBUTING.md"}
 	err := filepath.WalkDir(filepath.Join(root, "docs"), func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -33,7 +32,13 @@ func TestDocsNamePathsThatExist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, doc := range docs {
+	return docs
+}
+
+func TestDocsNamePathsThatExist(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	for _, doc := range checkedDocs(t, root) {
 		data, err := os.ReadFile(filepath.Join(root, doc))
 		if err != nil {
 			t.Fatal(err)
@@ -96,13 +101,7 @@ func TestDocsNameSymbolsThatExist(t *testing.T) {
 			}
 		}
 	}
-	docs := []string{"README.md", "AGENTS.md"}
-	matches, _ := filepath.Glob(filepath.Join(root, "docs", "*.md"))
-	for _, m := range matches {
-		rel, _ := filepath.Rel(root, m)
-		docs = append(docs, rel)
-	}
-	for _, doc := range docs {
+	for _, doc := range checkedDocs(t, root) {
 		data, err := os.ReadFile(filepath.Join(root, doc))
 		if err != nil {
 			t.Fatal(err)
@@ -119,7 +118,7 @@ func TestDocsNameSymbolsThatExist(t *testing.T) {
 	}
 }
 
-const maxAgentsDocBytes = 3072
+const maxAgentsDocBytes = 512
 
 func TestAgentsDocStaysSmallAndRootOnly(t *testing.T) {
 	t.Parallel()
@@ -135,15 +134,19 @@ func TestAgentsDocStaysSmallAndRootOnly(t *testing.T) {
 			}
 			return nil
 		}
-		upper := strings.ToUpper(d.Name())
-		if upper != "AGENTS.MD" && upper != "CLAUDE.MD" {
-			return nil
-		}
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		if isBannedAgentProse(rel, d.Name()) {
+			t.Errorf("%s: unverified agent prose is not allowed; enforce rules in tests, types, or lints", rel)
+			return nil
+		}
+		upper := strings.ToUpper(d.Name())
+		if upper != "AGENTS.MD" && upper != "CLAUDE.MD" {
+			return nil
+		}
 		if rel != "AGENTS.md" {
 			t.Errorf("%s: only root AGENTS.md is allowed; keep rules in root AGENTS.md or enforce them in tests", rel)
 			return nil
@@ -160,4 +163,8 @@ func TestAgentsDocStaysSmallAndRootOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func isBannedAgentProse(rel, name string) bool {
+	return name == ".cursorrules" || strings.HasPrefix(rel, ".cursor/rules/") || rel == ".github/copilot-instructions.md"
 }

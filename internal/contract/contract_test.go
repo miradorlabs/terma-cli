@@ -2,6 +2,7 @@ package contract
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"io/fs"
 	"os"
@@ -10,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pelletier/go-toml/v2"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
@@ -34,6 +37,7 @@ func TestUserHookFiles(t *testing.T) {
 			}
 			files := map[string][]byte{}
 			for _, c := range plan.Changes {
+				checkHookCommands(t, c.Path, c.After)
 				files[c.Path] = c.After
 			}
 			check(t, filepath.Join("user", a.Name()), files, dir)
@@ -50,6 +54,7 @@ func TestManagedConfiguration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		checkHookCommands(t, a.Name()+"/"+name, data)
 		files[a.Name()+"/"+name] = data
 	}
 	check(t, "managed", files, "")
@@ -166,4 +171,49 @@ func check(t *testing.T, dir string, files map[string][]byte, root string) {
 		}
 		return nil
 	})
+}
+
+func checkHookCommands(t *testing.T, path string, data []byte) {
+	t.Helper()
+	var parsed any
+	switch filepath.Ext(path) {
+	case ".json":
+		if err := json.Unmarshal(data, &parsed); err != nil {
+			t.Fatalf("%s: parse json: %v", path, err)
+		}
+	case ".toml":
+		if err := toml.Unmarshal(data, &parsed); err != nil {
+			t.Fatalf("%s: parse toml: %v", path, err)
+		}
+	default:
+		t.Fatalf("%s: unexpected hook file format", path)
+	}
+	var commands []string
+	collectHookCommands(parsed, &commands)
+	if len(commands) == 0 {
+		t.Fatalf("%s: found no hook commands", path)
+	}
+	for _, cmd := range commands {
+		if strings.ContainsAny(cmd, "\r\n") || !hookmgr.IsOwnedHookCommand(cmd) {
+			t.Fatalf("%s: expected a guarded one-line terma hook, got %q", path, cmd)
+		}
+	}
+}
+
+func collectHookCommands(v any, out *[]string) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			if k == "command" {
+				command, _ := val.(string)
+				*out = append(*out, command)
+				continue
+			}
+			collectHookCommands(val, out)
+		}
+	case []any:
+		for _, item := range x {
+			collectHookCommands(item, out)
+		}
+	}
 }

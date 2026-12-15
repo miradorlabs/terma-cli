@@ -229,7 +229,7 @@ func (e *encoder) add(ev ocEvent) {
 			}
 		}
 		a.str(semconv.GenAIRequestModelKey, p.model)
-		a.str("gen_ai.provider.name", p.provider)
+		a.str(semconv.GenAIProviderNameKey, p.provider)
 		e.log(promptEvent, truncateUTF16(p.text, maxText), a, nanos(p.ms))
 		for _, skillName := range contexttelemetry.ExtractPromptSkills(p.text) {
 			e.emitSkillLoaded(skillName, semconv.TermaSkillSourcePrompt, p.msgID, "", "", p.agent, p.ms)
@@ -302,7 +302,7 @@ func (e *encoder) call(c *ocCall) {
 		a.str("opencode.parent_message.id", c.turn)
 	}
 	a.str(semconv.GenAIRequestModelKey, c.model)
-	a.str("gen_ai.provider.name", c.provider)
+	a.str(semconv.GenAIProviderNameKey, c.provider)
 	a.str("opencode.agent", c.agent)
 	if e.isSubagent {
 		a.str(semconv.TermaAgentTypeKey, cmp.Or(c.agent, "subagent"))

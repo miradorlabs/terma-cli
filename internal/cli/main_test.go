@@ -71,6 +71,9 @@ func runIsolated(m *testing.M) int {
 	} {
 		_ = os.Setenv(k, v)
 	}
+	if os.Getenv("TERMA_ENV") == "" {
+		_ = os.Setenv("TERMA_ENV", config.EnvDev)
+	}
 	testApp.configure(home+"/.config/terma", home+"/.local/state/terma")
 	return m.Run()
 }
