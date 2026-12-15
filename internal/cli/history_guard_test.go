@@ -48,7 +48,7 @@ func TestBackgroundHistoryChecksTheOriginalHomeBeforeDiscovery(t *testing.T) {
 }
 
 func TestHistoryLosingSetupStopsBeforeTheNextRequest(t *testing.T) {
-	for _, mode := range []string{"foreground", "supervised", "unreadable-job", "lookup-retry"} {
+	for _, mode := range []string{"foreground", "supervised", "unreadable-job", "lookup-retry", "unreadable-job-retry"} {
 		t.Run(mode, func(t *testing.T) {
 			fx := newHistoryFixture(t)
 			noBackfillRelay(t)
@@ -60,7 +60,7 @@ func TestHistoryLosingSetupStopsBeforeTheNextRequest(t *testing.T) {
 				}
 				args = []string{"history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1"}
 			}
-			if mode == "unreadable-job" {
+			if mode == "unreadable-job" || mode == "unreadable-job-retry" {
 				root, err := backfillmeta.Root(fx.stateDir, fx.account, config.DefaultProfile)
 				if err != nil {
 					t.Fatal(err)
@@ -68,7 +68,7 @@ func TestHistoryLosingSetupStopsBeforeTheNextRequest(t *testing.T) {
 				path = filepath.Join(root, backfillmeta.JobFile)
 			}
 			fx.answer(func(f *historyFixture) {
-				if mode == "lookup-retry" {
+				if mode == "lookup-retry" || mode == "unreadable-job-retry" {
 					f.throttleHeld = 1
 				}
 				f.onHoldings = func(string) {
@@ -88,12 +88,28 @@ func TestHistoryLosingSetupStopsBeforeTheNextRequest(t *testing.T) {
 			if fx.holdingsCalls() != 1 || fx.receivedBy("project-b") != 0 {
 				t.Fatalf("after setup loss: lookups=%d uploads=%d", fx.holdingsCalls(), fx.receivedBy("project-b"))
 			}
-			if mode == "unreadable-job" {
+			if mode == "unreadable-job" || mode == "unreadable-job-retry" {
 				st, ok, err := history.ReadBackfillStatus(t.Context(), fx.stateDir, fx.account, config.DefaultProfile)
 				if err != nil || !ok || st.State != backfillmeta.StatePausedAuth {
 					t.Fatalf("unreadable job: status=%+v err=%v", st, err)
 				}
 			}
 		})
+	}
+}
+
+func TestDiscoveryHomeAllowsOnlyEquivalentSeparators(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, saved := range []string{home, home + "/", home + "//"} {
+		if err := applyDiscoveryJob(backfillmeta.Job{DiscoveryHome: saved}, nil, nil); err != nil {
+			t.Errorf("refused same folder %q: %v", saved, err)
+		}
+	}
+	for _, saved := range []string{"", home + "-other", home + "/link/.."} {
+		if err := applyDiscoveryJob(backfillmeta.Job{DiscoveryHome: saved}, nil, nil); !errors.Is(err, errDiscoveryHome) {
+			t.Errorf("accepted different or unverifiable home %q", saved)
+		}
 	}
 }

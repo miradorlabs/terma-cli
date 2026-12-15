@@ -34,7 +34,12 @@ func (b *Backfill) pickJob() (backfillmeta.Job, bool, int) {
 	running, pid := b.running, b.pid
 	b.mu.Unlock()
 	if running != nil {
-		return *running, true, pid
+		if current, found, err := backfillmeta.LoadJob(b.cfg.StateDir, running.Account, running.Profile); err == nil && found {
+			if current.Generation != running.Generation {
+				pid = 0
+			}
+			return current, true, pid
+		}
 	}
 	jobs, _ := backfillmeta.DiscoverJobs(b.cfg.StateDir)
 	if len(jobs) == 0 {
@@ -67,11 +72,14 @@ func (b *Backfill) readStats() *relay.HistoryBackfillStats {
 		BytesSent: st.BytesSent, WireBytesSent: st.WireBytesSent, CurrentRateBps: st.CurrentRateBps,
 		LastError: st.LastError, StartedAt: st.StartedAt, UpdatedAt: st.UpdatedAt,
 	}
-	if pid != 0 || j.DesiredState != backfillmeta.DesiredRunning {
+	if j.DesiredState != backfillmeta.DesiredRunning {
 		return out
 	}
 	if j.NextAttemptAt.After(now) {
 		out.NextAttemptAt = j.NextAttemptAt
+		return out
+	}
+	if pid != 0 {
 		return out
 	}
 	if h := b.holdFor(j); h.until.After(now) {

@@ -3,6 +3,7 @@ package backfillmeta
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"os"
@@ -281,5 +282,45 @@ worker_pid INTEGER NOT NULL DEFAULT 0, deferred_fingerprint TEXT NOT NULL DEFAUL
 		if _, err := os.Stat(path + suffix); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("reading status left %s: %v", suffix, err)
 		}
+	}
+}
+
+func TestLegacyRelayCanObserveDeadlineWithoutRewritingNewJobFields(t *testing.T) {
+	dir := t.TempDir()
+	j, err := UpdateJob(dir, acct, prof, func(j *Job, _ bool) error {
+		j.DesiredState, j.DiscoveryHome = DesiredRunning, dir
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().Add(6 * time.Second).UTC()
+	if err := SetWait(dir, j, StateThrottled, until); err != nil {
+		t.Fatal(err)
+	}
+	root, _ := Root(dir, acct, prof)
+	path := filepath.Join(root, JobFile)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var legacy struct {
+		WaitState     string    `json:"wait_state"`
+		NextAttemptAt time.Time `json:"next_attempt_at"`
+	}
+	if err := json.Unmarshal(b, &legacy); err != nil || !legacy.NextAttemptAt.Equal(until) || legacy.WaitState != "" {
+		t.Fatalf("legacy relay would miss the deadline or erase the home when clearing it: %+v err=%v", legacy, err)
+	}
+	j.WaitState, j.NextAttemptAt = StateOffline, until
+	b, err = json.Marshal(j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := LoadJob(dir, acct, prof)
+	if err != nil || !found || got.WaitState != StateOffline || !got.NextAttemptAt.Equal(until) {
+		t.Errorf("lost old wait: %+v err=%v", got, err)
 	}
 }

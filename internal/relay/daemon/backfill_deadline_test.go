@@ -126,3 +126,47 @@ func TestRelayStaysAwakeForAnIncompleteJobOnlyUntilItIsPaused(t *testing.T) {
 		t.Error("paused job kept the relay awake")
 	}
 }
+
+func TestRunningWorkerReportsCurrentThrottleAndRespectsReplacements(t *testing.T) {
+	dir := t.TempDir()
+	job := queueJob(t, dir)
+	now := time.Now()
+	b := NewBackfill(BackfillConfig{StateDir: dir, Now: func() time.Time { return now }})
+	b.running, b.pid = &job, 42
+	until := now.Add(3 * time.Second)
+	if err := backfillmeta.SetWait(dir, job, backfillmeta.StateThrottled, until); err != nil {
+		t.Fatal(err)
+	}
+	st := b.Stats()
+	if st == nil || st.State != backfillmeta.StateThrottled || !st.NextAttemptAt.Equal(until) || st.WorkerPID != 42 || !st.Running {
+		t.Fatalf("worker wait missing: %+v", st)
+	}
+	now = until
+	if st := b.Stats(); st.State != backfillmeta.StateRunning || !st.NextAttemptAt.IsZero() {
+		t.Errorf("stale wait: %+v", st)
+	}
+	next := queueJob(t, dir)
+	now = now.Add(2 * time.Second)
+	if st := b.Stats(); st == nil || st.WorkerPID != 0 || st.Running || st.Generation != next.Generation || st.State != backfillmeta.StateQueued {
+		t.Errorf("old worker attached to replacement: %+v", st)
+	}
+}
+
+func TestNetworkWaitUsesYieldCompatibleWithOlderRelays(t *testing.T) {
+	dir := t.TempDir()
+	j := queueJob(t, dir)
+	now := time.Now()
+	until := now.Add(6 * time.Second)
+	if err := backfillmeta.SetWait(dir, j, backfillmeta.StateThrottled, until); err != nil {
+		t.Fatal(err)
+	}
+	b := NewBackfill(BackfillConfig{StateDir: dir, Now: func() time.Time { return now }, Poll: time.Minute})
+	b.dispatch(j, BackfillExitYielded, time.Second)
+	if _, ok := b.next(); ok || !b.Busy() || b.pollDelay() != 6*time.Second {
+		t.Fatalf("yield lost the deadline: busy=%t delay=%v", b.Busy(), b.pollDelay())
+	}
+	now = until
+	if _, ok := b.next(); !ok {
+		t.Error("missed retry deadline")
+	}
+}

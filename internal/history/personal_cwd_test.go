@@ -124,7 +124,7 @@ func TestPersonalMissingCwdRespectsWorktreeEvidence(t *testing.T) {
 	r.worktrees = withWitness(cwd)
 	check(cwd, routing.Repository)
 	check(nested, routing.Unknown)
-	r.worktrees[cwd] = worktreeOrigin{}
+	r.worktrees[worktreeKey(cwd)] = worktreeOrigin{}
 	check(cwd, "")
 	check(nested, "")
 	r.worktrees = map[string]worktreeOrigin{}

@@ -83,15 +83,24 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 			}
 		}
 		var err error
+		started := instantOf(c.now())
 		c.Keepalive.runInFlight(ctx, RetryPhaseHoldings, func() { err = call(ctx) })
 		if err == nil {
+			if c.Retry != nil {
+				c.Retry.Recovered()
+			}
 			return nil
 		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
 		kind, status := classifyHoldingsError(err)
-		if kind != holdingsOffline {
+		if kind == holdingsOffline {
+			offline.accountAttempt(started, instantOf(c.now()), c.Retry)
+		} else {
+			if c.Retry != nil && status != 0 {
+				c.Retry.Recovered()
+			}
 			offline = newOfflineTracker(c.OfflineWait, c.OfflineWaitSet, c.InfiniteOffline, c.Rand)
 		}
 		wait, hold, ok := c.holdingsBackoff(kind, err, throttle, &offline, &short)
@@ -102,14 +111,14 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 		if hold {
 			gate.hold(resumeAt)
 		}
-		if c.DeferRetry != nil {
+		if c.Retry != nil {
 			if kind == holdingsThrottled {
-				if err := c.DeferRetry(PauseStateThrottled, wait); err != nil {
+				if err := c.Retry.DeferRetry(PauseStateThrottled, wait); err != nil {
 					return err
 				}
 			}
 			if kind == holdingsOffline && offline.attempt > offline.fastRetries {
-				return c.DeferRetry(PauseStateOffline, wait)
+				return c.Retry.DeferRetry(PauseStateOffline, wait)
 			}
 		}
 		if kind == holdingsOffline {

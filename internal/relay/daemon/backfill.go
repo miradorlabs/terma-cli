@@ -191,20 +191,18 @@ func (b *Backfill) next() (backfillmeta.Job, bool) {
 			}
 			continue
 		}
-		if backfillmeta.IntentBusy(b.cfg.StateDir, j.Account, j.Profile) || backfillmeta.LockBusy(b.cfg.StateDir, j.Account, j.Profile) {
-			b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: now.Add(b.cfg.Poll)})
-			continue
-		}
-		if b.cfg.Check != nil {
-			if err := b.cfg.Check(j); err != nil {
-				b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, lastErr: err.Error(), until: now.Add(backfillAuthRecheck), onNudge: true})
-				if j.WaitState != backfillmeta.StatePausedAuth {
-					if err := backfillmeta.SetWait(b.cfg.StateDir, j, backfillmeta.StatePausedAuth, time.Time{}); err != nil {
-						b.logf("history backfill: %v", err)
-					}
-				}
+		if err := j.CheckReady(b.cfg.StateDir, b.cfg.Check); err != nil {
+			if errors.Is(err, backfillmeta.ErrBusy) {
+				b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: now.Add(b.cfg.Poll)})
 				continue
 			}
+			b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, lastErr: err.Error(), until: now.Add(backfillAuthRecheck), onNudge: true})
+			if j.WaitState != backfillmeta.StatePausedAuth {
+				if err := backfillmeta.SetWait(b.cfg.StateDir, j, backfillmeta.StatePausedAuth, time.Time{}); err != nil {
+					b.logf("history backfill: %v", err)
+				}
+			}
+			continue
 		}
 		if j.WaitState != "" {
 			if err := backfillmeta.SetWait(b.cfg.StateDir, j, "", time.Time{}); err != nil {
@@ -371,20 +369,23 @@ func (b *Backfill) dispatch(j backfillmeta.Job, exit int, ran time.Duration) {
 	switch exit {
 	case BackfillExitComplete:
 		b.clearHold(j)
-	case BackfillExitYielded, BackfillExitUploadRunning:
+	case BackfillExitUploadRunning:
 		b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: b.cfg.Now().Add(backfillYieldGap)})
 	case BackfillExitNotSetUp, BackfillExitSignedOut, BackfillExitAccount:
 		b.hold(j, &backfillHold{state: backfillmeta.StatePausedAuth, until: b.cfg.Now().Add(backfillAuthRecheck), lastErr: "sign-in or setup changed; sign in again with `terma setup`"})
-	case BackfillExitDeferred:
+	case BackfillExitDeferred, BackfillExitYielded:
 		b.clearHold(j)
 		latest, found, err := backfillmeta.LoadJob(b.cfg.StateDir, j.Account, j.Profile)
 		if err != nil {
 			b.backoff(j, exit, err.Error())
 		} else if found && latest.Generation == j.Generation && latest.DesiredState == backfillmeta.DesiredRunning {
-			if latest.NextAttemptAt.IsZero() {
-				b.hold(j, &backfillHold{state: backfillmeta.StateDeferredRetry, until: b.cfg.Now().Add(max(parseWindow(j.ActiveWindow), backfillDeferredMin))})
-			} else {
+			switch {
+			case !latest.NextAttemptAt.IsZero():
 				b.setScheduled(latest.NextAttemptAt)
+			case exit == BackfillExitYielded:
+				b.hold(j, &backfillHold{state: backfillmeta.StateYielded, waitLocks: true, until: b.cfg.Now().Add(backfillYieldGap)})
+			default:
+				b.hold(j, &backfillHold{state: backfillmeta.StateDeferredRetry, until: b.cfg.Now().Add(max(parseWindow(j.ActiveWindow), backfillDeferredMin))})
 			}
 		}
 	default:

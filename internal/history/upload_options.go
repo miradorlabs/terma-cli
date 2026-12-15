@@ -72,6 +72,11 @@ func (opts Options) retryFailure(f FailedRecord) bool {
 	return opts.RetryFailed && (opts.JobQueuedAt.IsZero() || f.FailedAt.Before(opts.JobQueuedAt))
 }
 
+func (opts *Options) settled(st *RouteState, key string) bool {
+	failed, ok := st.IsFailed(key)
+	return st.IsDone(key) || ok && !opts.retryFailure(failed)
+}
+
 func (opts Options) serialized() Options {
 	var mu sync.Mutex
 	if reload := opts.ReloadState; reload != nil {

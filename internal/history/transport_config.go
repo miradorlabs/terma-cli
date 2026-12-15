@@ -162,42 +162,43 @@ func (t *Transport) paceDuration(n int) time.Duration {
 }
 
 type offlineState struct {
-	since instant
 	offlineTracker
 	paused bool
 }
 
 func (s *sendAttempt) recovered() {
+	if s.t.Retry != nil {
+		s.t.Retry.Recovered()
+	}
 	if s.offline.paused {
 		s.t.pauseState(PauseStateRunning, "")
 	}
 	s.offline = offlineState{}
 }
 
-func (s *sendAttempt) waitOffline(ctx context.Context, final error, status int, phase string) error {
+func (s *sendAttempt) waitOffline(ctx context.Context, started instant, final error, status int, phase string) error {
 	t := s.t
 	now := t.instant()
 	if s.offline.since.isZero() {
-		s.offline.since = now
 		s.offline.offlineTracker = newOfflineTracker(t.OfflineWait, t.OfflineWaitSet, t.InfiniteOffline, t.Rand)
 		s.offline.fastRetries = s.maxRetries
 		s.offline.fastBackoff = cmp.Or(max(t.InitialBackoff, 0), defaultInitialBackoff)
 		s.offline.maxBackoff = s.maxBackoff
 	}
-	s.offline.elapsed = max(s.offline.elapsed, -remainingUntil(s.offline.since, now))
+	s.offline.accountAttempt(started, now, t.Retry)
 	wait, ok := s.offline.next()
 	if !ok {
 		return final
 	}
+	resumeAt := now.add(wait)
+	s.p.gate.holdAt(resumeAt)
 	if s.offline.attempt > s.offline.fastRetries {
-		if t.DeferRetry != nil {
-			return t.DeferRetry(PauseStateOffline, wait)
+		if t.Retry != nil {
+			return t.Retry.DeferRetry(PauseStateOffline, wait)
 		}
 		s.offline.paused = true
 		t.pauseState(PauseStateOffline, final.Error())
 	}
-	resumeAt := now.add(wait)
-	s.p.gate.holdAt(resumeAt)
 	err := t.Keepalive.sleep(ctx, wait, phase, status, t.sleep)
 	s.p.gate.passedAt(resumeAt)
 	return err

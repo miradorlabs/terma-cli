@@ -1,6 +1,7 @@
 package history
 
 import (
+	"context"
 	"database/sql"
 	"os"
 	"os/exec"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 func missingWorktree(t *testing.T) (*sql.DB, string, string) {
@@ -53,7 +55,7 @@ func missingWorktree(t *testing.T) (*sql.DB, string, string) {
 
 func withWitness(cwd string) map[string]worktreeOrigin {
 	return map[string]worktreeOrigin{
-		cwd: {remote: "https://github.com/org-a/app", witnesses: []agents.WorktreeWitness{{Source: "codex", ID: "witness"}}},
+		worktreeKey(cwd): {remote: "https://github.com/org-a/app", witnesses: []agents.WorktreeWitness{{Source: "codex", ID: "witness"}}},
 	}
 }
 
@@ -209,13 +211,13 @@ func TestDeletedWorktreeEvidenceIsIsolatedAndFrozen(t *testing.T) {
 	prior := cachedSegment{Cwd: cwd, FallbackRepoURL: "https://github.com/org-a/app", RecordCount: 1}
 	seedWorktreeCache(t, opts, prior)
 	frozen := worktreeOrigins(t.Context(), opts)
-	if !frozen[cwd].verified(t.Context(), seg) {
+	if !frozen[worktreeKey(cwd)].verified(t.Context(), seg) {
 		t.Fatal("expected exact witness")
 	}
 	for _, key := range [][2]string{{"acc2", "default"}, {"acc1", "other"}} {
 		other := opts
 		other.Account, other.Profile = key[0], key[1]
-		if worktreeOrigins(t.Context(), other)[cwd].verified(t.Context(), seg) {
+		if worktreeOrigins(t.Context(), other)[worktreeKey(cwd)].verified(t.Context(), seg) {
 			t.Fatal("used evidence from another account or profile")
 		}
 	}
@@ -225,11 +227,11 @@ func TestDeletedWorktreeEvidenceIsIsolatedAndFrozen(t *testing.T) {
 		{Cwd: cwd, FallbackRepoURL: prior.FallbackRepoURL, ExpectedOutsideGit: true, RecordCount: 1},
 	} {
 		seedWorktreeCache(t, opts, prior, conflict)
-		if worktreeOrigins(t.Context(), opts)[cwd].verified(t.Context(), seg) {
+		if worktreeOrigins(t.Context(), opts)[worktreeKey(cwd)].verified(t.Context(), seg) {
 			t.Fatal("accepted ambiguous cached evidence")
 		}
 	}
-	if !frozen[cwd].verified(t.Context(), seg) {
+	if !frozen[worktreeKey(cwd)].verified(t.Context(), seg) {
 		t.Fatal("scan changed the evidence for an ongoing upload")
 	}
 }
@@ -284,4 +286,70 @@ func TestDeletedWorktreePreservesObservedLinkedOrigin(t *testing.T) {
 		t.Fatalf("no historical worktree origin: %+v, %v", sum, err)
 	}
 	checkSent(t, received()["project-a"], []string{"OBSERVED"}, nil)
+}
+
+func TestObsoleteWorktreeEvidenceCannotAuthorizeOrBecomeUnclaimed(t *testing.T) {
+	db, cwd, repo := missingWorktree(t)
+	if _, err := db.Exec("DELETE FROM orchestration_v2_projection_provider_threads WHERE provider != 'claudeAgent'"); err != nil {
+		t.Fatal(err)
+	}
+	srv, received := captureServer(t)
+	opts, src := missingUploadOptions(t, srv)
+	src.files[0].SessionID = "s-0"
+	src.segments["s-0"] = []agents.HistorySegment{makeNativeSegment("claude", "s-0", cwd, "PRIVATE_WORKTREE", opts.Now().Add(-3*time.Hour))}
+	store, err := OpenStoreForUpload(opts.StateDir, opts.Account, opts.Profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	row := scanCacheRow{sourceSystem: "claude", sessionID: "s-0", segments: []cachedSegment{{Cwd: cwd, WorktreeRemote: "https://github.com/org-a/app", RecordCount: 1}}}
+	if err := store.putScanCacheRows([]scanCacheRow{row}, opts.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec("UPDATE scan_cache SET parser_version = ?", scanCacheParserVersion-1); err != nil {
+		t.Fatal(err)
+	}
+	check := func(dry bool) {
+		t.Helper()
+		opts.DryRun = dry
+		sum, err := Upload(t.Context(), opts)
+		if err != nil || sum.SkippedSegments[SkipMissingCwd] != 1 || len(sum.Planned) != 0 || len(received()) != 0 {
+			t.Fatalf("obsolete worktree routed: dry=%t %+v err=%v", dry, sum, err)
+		}
+	}
+	opts.Holdings = holdingsFunc(func(_ context.Context, _ routing.Project, ids []string) (HeldSet, error) {
+		t.Errorf("worktree IDs exposed: %v", ids)
+		return NewHeldSet(), nil
+	})
+	check(true)
+	if _, err := store.db.Exec(`CREATE TRIGGER block_claim BEFORE INSERT ON meta WHEN NEW.key GLOB 'worktree:*'
+		BEGIN SELECT RAISE(ABORT, 'cannot save worktree claim'); END`); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	var version int
+	if err := store.db.QueryRow("SELECT parser_version FROM scan_cache WHERE session_id = 's-0'").Scan(&version); err != nil || version != scanCacheParserVersion-1 {
+		t.Fatalf("lost evidence after a failed write: version=%d err=%v", version, err)
+	}
+	if _, err := store.db.Exec("DROP TRIGGER block_claim"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".git", "config"), []byte("[remote \"origin\"]\nurl = https://github.com/org-b/app.git\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	check(false)
+	if err := store.pruneScanCache(opts.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	check(false)
+	row.segments[0].WorktreeRemote = "https://github.com/org-b/app"
+	if err := store.putScanCacheRows([]scanCacheRow{row}, opts.Now()); err != nil {
+		t.Fatal(err)
+	}
+	seg := src.segments["s-0"][0]
+	if !worktreeOrigins(t.Context(), opts)[worktreeKey(cwd)].verified(t.Context(), seg) {
+		t.Fatal("freshly observed worktree should be recoverable")
+	}
 }

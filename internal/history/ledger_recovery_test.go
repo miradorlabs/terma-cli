@@ -259,3 +259,73 @@ func TestCodexCacheOwnerSurvivesFilteredPreview(t *testing.T) {
 		t.Fatalf("lost previous Codex owner in Claude-only preview: %+v err=%v", sum, err)
 	}
 }
+
+func TestCodexRepeatedMetadataCannotRerouteHistory(t *testing.T) {
+	_, sources := historySources(t)
+	for _, src := range sources {
+		if src.SourceSystem() != "codex" {
+			continue
+		}
+		e := newConfEnv(t, src, codexConformanceDriver())
+		onlyPrivate, mixed, damaged := confUUID("codex", "meta", 1), confUUID("codex", "meta", 2), confUUID("codex", "meta", 3)
+		excluded := []string{"PRIVATE_CANARY", "DAMAGED_CANARY", "INVALID_CANARY", onlyPrivate, damaged}
+		for i, remote := range []string{
+			"invalid-origin",
+			"https://github.com/org/../private.git",
+			"https://github.com/org//private.git",
+			"https://github.com/org/*.git",
+		} {
+			id := confUUID("codex", "meta", i+4)
+			excluded = append(excluded, id)
+			newCodexConfRollout(e).add("session_meta", map[string]any{"id": id, "cwd": e.repoA, "git": map[string]string{"repository_url": remote}}).
+				user("INVALID_CANARY").meta(id, e.repoA, nil).write(e, id)
+		}
+		for _, id := range []string{onlyPrivate, mixed} {
+			r := newCodexConfRollout(e).add("session_meta", map[string]any{"id": id, "cwd": e.repoA, "git": map[string]string{"repository_url": confRemoteC}})
+			r.user("PRIVATE_CANARY").meta(id, e.repoA, nil)
+			if id == mixed {
+				r.user("ALLOWED_CANARY")
+			}
+			r.write(e, id)
+		}
+		r := newCodexConfRollout(e).meta(damaged, e.repoA, nil).turn("turn-1", e.repoC)
+		r.lines[len(r.lines)-1] = "\x00" + r.lines[len(r.lines)-1]
+		r.user("DAMAGED_CANARY").write(e, damaged)
+		srv, received := captureServer(t)
+		opts := uploadOpts(e.stateDir, twoOrgState(e.now, false), srv, e.now, src)
+		opts.ConsentFor, opts.Filter = selectedAgents("codex"), confFilter()
+		s := openTestStore(t, e.stateDir)
+		for _, file := range e.discover() {
+			fp, ok := fingerprintHistoryFile(src, file)
+			if !ok {
+				t.Fatal("expected cacheable transcript")
+			}
+			row := scanCacheRow{sourceSystem: "codex", sessionID: file.SessionID, fp: fp, segments: []cachedSegment{{Cwd: e.repoA, RecordCount: 2}}}
+			if err := s.putScanCacheRows([]scanCacheRow{row}, e.now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := s.db.Exec("UPDATE scan_cache SET parser_version = 2"); err != nil {
+			t.Fatal(err)
+		}
+		opts.Holdings = holdingsFunc(func(_ context.Context, _ routing.Project, ids []string) (HeldSet, error) {
+			if len(ids) != 1 || ids[0] != mixed {
+				t.Errorf("exposed private IDs: %v", ids)
+			}
+			return NewHeldSet(), nil
+		})
+		for _, dry := range []bool{true, false, false} {
+			opts.DryRun = dry
+			sum, err := Upload(t.Context(), opts)
+			if err != nil || sum.SkippedSessions[SkipUnreadable] != 1 || dry && (len(sum.Planned) != 1 || sum.Planned[0].Sessions != 1) {
+				t.Errorf("dry=%t sum=%+v err=%v", dry, sum, err)
+			}
+		}
+		if len(received()) != 1 {
+			t.Fatalf("unexpected recipients: %d", len(received()))
+		}
+		checkSent(t, received()["project-a"], []string{"ALLOWED_CANARY"}, excluded)
+		return
+	}
+	t.Fatal("missing Codex source")
+}

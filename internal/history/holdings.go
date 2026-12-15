@@ -76,7 +76,7 @@ type APIHoldingsChecker struct {
 	OfflineWaitSet   bool
 	InfiniteOffline  bool
 	InfiniteThrottle bool
-	DeferRetry       func(state string, wait time.Duration) error
+	Retry            RetryScheduler
 	Now              func() time.Time
 	Recheck          func(context.Context) error
 

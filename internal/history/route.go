@@ -83,7 +83,7 @@ func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (R
 	if reason != SkipMissingCwd || seg.FallbackRepoURL != "" || seg.UnverifiedRepo || seg.RequiresCheckout || seg.ExpectedOutsideGit {
 		return target, ok, reason
 	}
-	if origin, known := r.worktrees[seg.Cwd]; known {
+	if origin, known := r.worktrees[worktreeKey(seg.Cwd)]; known {
 		if origin.verified(ctx, seg) {
 			seg.FallbackRepoURL = origin.remote
 			target, ok, reason := r.resolveUncached(ctx, seg)
@@ -112,7 +112,7 @@ func (sp *routeSessionPlan) routeEvidenceValid(ctx context.Context, worktrees ma
 	}
 	for cwd := range sp.recoveredCwds {
 		seg := agents.HistorySegment{SourceSystem: sp.file.SourceSystem, SessionID: sp.file.SessionID, Cwd: cwd}
-		if !worktrees[cwd].verified(ctx, seg) {
+		if !worktrees[worktreeKey(cwd)].verified(ctx, seg) {
 			return false
 		}
 	}
@@ -140,7 +140,7 @@ func missingUnclaimed(ctx context.Context, seg agents.HistorySegment, worktrees 
 	if worktrees == nil {
 		return false
 	}
-	origin, known := worktrees[root]
+	origin, known := worktrees[worktreeKey(root)]
 	if !known {
 		return unclaimed
 	}

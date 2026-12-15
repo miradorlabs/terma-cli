@@ -92,6 +92,16 @@ func LockBusy(stateDir, account, profile string) bool {
 	return busyAt(filepath.Join(root, LockFile))
 }
 
+func (j Job) CheckReady(stateDir string, check func(Job) error) error {
+	if IntentBusy(stateDir, j.Account, j.Profile) || LockBusy(stateDir, j.Account, j.Profile) {
+		return ErrBusy
+	}
+	if check != nil {
+		return check(j)
+	}
+	return nil
+}
+
 func busyAt(path string) bool {
 	release, err := flock.TryLock(path)
 	if err != nil {

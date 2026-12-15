@@ -128,7 +128,7 @@ type Transport struct {
 	OfflineWaitSet   bool
 	InfiniteOffline  bool
 	InfiniteThrottle bool
-	DeferRetry       func(state string, wait time.Duration) error
+	Retry            RetryScheduler
 	OnPauseState     func(state, lastErr string)
 	Now              func() time.Time
 	Sleep            func(context.Context, time.Duration) error
@@ -215,10 +215,11 @@ func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
 	var bearer string
 	var nameProject bool
 	var err error
+	started := t.instant()
 	t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { bearer, nameProject, err = t.credential(ctx, req) })
 	if err != nil {
 		if retry, ok := errors.AsType[*credentialRetryError](err); ok {
-			return false, s.waitOffline(ctx, &TransientError{Err: retry.Err}, 0, RetryPhaseSignIn)
+			return false, s.waitOffline(ctx, started, &TransientError{Err: retry.Err}, 0, RetryPhaseSignIn)
 		}
 		return true, err
 	}
@@ -261,6 +262,7 @@ func (s *sendAttempt) post(ctx context.Context, reserved slot, bearer string, na
 	path := t.pathFor(req)
 	var res postResult
 	var doErr error
+	started := t.instant()
 	t.Keepalive.runInFlight(ctx, RetryPhaseUpload, func() {
 		res, doErr = t.postOnce(ctx, s.client, req, s.body, s.gzipped, path, bearer, nameProject)
 	})
@@ -270,13 +272,13 @@ func (s *sendAttempt) post(ctx context.Context, reserved slot, bearer string, na
 		}
 		s.client.CloseIdleConnections()
 		s.hadNonStrikeRetry = true
-		return false, s.waitOffline(ctx, &TransientError{Err: fmt.Errorf("post %s: %w", path, doErr)}, 0, RetryPhaseUpload)
+		return false, s.waitOffline(ctx, started, &TransientError{Err: fmt.Errorf("post %s: %w", path, doErr)}, 0, RetryPhaseUpload)
 	}
 	status := res.status
 	if res.captivePortal() {
 		s.client.CloseIdleConnections()
 		s.hadNonStrikeRetry = true
-		return false, s.waitOffline(ctx, &TransientError{Err: fmt.Errorf("post %s: HTTP %d from a captive portal or network sign-in page", path, status)}, status, RetryPhaseUpload)
+		return false, s.waitOffline(ctx, started, &TransientError{Err: fmt.Errorf("post %s: HTTP %d from a captive portal or network sign-in page", path, status)}, status, RetryPhaseUpload)
 	}
 	s.recovered()
 	if status != http.StatusUnauthorized {
@@ -317,8 +319,8 @@ func (s *sendAttempt) waitThrottle(ctx context.Context, status int, retryAfter s
 	}
 	resumeAt := t.instant().add(wait)
 	s.p.gate.holdAt(resumeAt)
-	if t.DeferRetry != nil {
-		if err := t.DeferRetry(PauseStateThrottled, wait); err != nil {
+	if t.Retry != nil {
+		if err := t.Retry.DeferRetry(PauseStateThrottled, wait); err != nil {
 			return err
 		}
 	}

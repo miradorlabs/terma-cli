@@ -63,8 +63,10 @@ func newFailures(sum *Summary) int {
 
 func handledSessions(sum *Summary) int {
 	n := sum.SentSessions + newFailures(sum)
-	for _, v := range sum.SkippedSessions {
-		n += v
+	for reason, v := range sum.SkippedSessions {
+		if reason != SkipAlreadyDone && reason != SkipFailedPreviously {
+			n += v
+		}
 	}
 	return n
 }

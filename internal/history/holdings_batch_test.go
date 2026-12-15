@@ -361,15 +361,12 @@ func TestHoldingsOfflineGivesUpAfterTheWaitBudget(t *testing.T) {
 		Rand:        func() float64 { return 0 },
 		OfflineWait: 40 * time.Second,
 	}
-	var total time.Duration
-	c.Sleep = func(_ context.Context, d time.Duration) error {
-		total += d
-		return nil
-	}
+	clock := newFakeWireClock()
+	c.Now, c.Sleep = clock.Now, clock.Sleep
 	if _, err := c.Check(context.Background(), routing.Project{ProjectID: "p1"}, []string{"s1"}); err == nil {
 		t.Fatal("want the network error after the offline budget")
 	}
-	if total < 40*time.Second || total > 2*time.Minute {
+	if total := sumDurations(clock.take()); total != c.OfflineWait {
 		t.Fatalf("waited %v, want fast retries then sustained waits up to the 40s budget", total)
 	}
 }

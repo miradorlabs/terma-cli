@@ -97,7 +97,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		if opts.Progress != nil {
 			opts.Progress(ev)
 		}
-		if progress != nil && progressKinds[ev.Kind] {
+		if progress != nil && progressKinds[ev.Kind] && (ev.Kind != ProgressDiscover || opts.PlanFirst) {
 			remaining := max(0, listed-handledSessions(&sum))
 			if planTotal > 0 {
 				remaining = ev.OverallTotal - ev.Overall

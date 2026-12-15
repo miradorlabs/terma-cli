@@ -39,6 +39,15 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 	if id := cmp.Or(pl.ID, pl.SessionID); session.ValidID(id) && p.sessionID == "" {
 		p.sessionID = id
 	}
+	var repoURL, branch string
+	if pl.Git != nil {
+		repoURL, branch = pl.Git.RepositoryURL, pl.Git.Branch
+	}
+	prevURL, prevBranch := p.gitFor(pl.Cwd)
+	if err := p.setLocation(pl.Cwd, repoURL != prevURL || branch != prevBranch); err != nil {
+		return err
+	}
+	p.metaCwd, p.metaRepoURL, p.metaBranch = pl.Cwd, repoURL, branch
 	if !p.scanOnly {
 		p.applySessionSource(pl.Source)
 		p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
@@ -57,14 +66,32 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 			p.modelProvider = pl.ModelProvider
 		}
 	}
-	if err := p.setCwd(pl.Cwd); err != nil {
+	return nil
+}
+
+func (p *codexHistoryParser) gitFor(cwd string) (string, string) {
+	if cwd != "" && cwd == p.metaCwd {
+		return p.metaRepoURL, p.metaBranch
+	}
+	return "", ""
+}
+
+func (p *codexHistoryParser) setLocation(cwd string, gitChanged bool) error {
+	if cwd == p.cwd && !gitChanged {
+		return nil
+	}
+	if err := p.flushSegment(); err != nil {
 		return err
 	}
-	p.metaCwd, p.metaRepoURL, p.metaBranch = pl.Cwd, "", ""
-	if pl.Git != nil {
-		p.metaRepoURL = pl.Git.RepositoryURL
-		p.metaBranch = pl.Git.Branch
+	if p.emittedAny || p.cwd != "" && cwd != "" {
+		p.multiCwd = true
 	}
+	for callID := range p.pendingCalls {
+		p.priorCwdCalls[callID] = true
+	}
+	clear(p.pendingCalls)
+	p.lastPromptText = ""
+	p.cwd = cwd
 	return nil
 }
 
@@ -82,7 +109,7 @@ func (p *codexHistoryParser) applyContextCwd(raw json.RawMessage) error {
 	if json.Unmarshal(update.Cwd, &cwd) != nil || cwd == "" {
 		return errors.New("invalid Codex working directory")
 	}
-	return p.setCwd(cwd)
+	return p.setLocation(cwd, false)
 }
 
 func (p *codexHistoryParser) handleThreadSettings(raw json.RawMessage) error {

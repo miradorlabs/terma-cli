@@ -162,6 +162,33 @@ func waveSources(wave []historyFamily) []discoveredSource {
 	return out
 }
 
+func (opts *Options) pendingByWave(waves [][]historyFamily, states map[string]RouteState, resumable map[string]bool) []int {
+	pending := func(f agents.HistoryFile) bool {
+		key := SessionKey(f.SourceSystem, f.SessionID)
+		if resumable[key] {
+			return true
+		}
+		for _, st := range states {
+			if opts.settled(&st, key) {
+				return false
+			}
+		}
+		return true
+	}
+	counts := make([]int, len(waves)+1)
+	for i, wave := range slices.Backward(waves) {
+		counts[i] = counts[i+1]
+		for _, family := range wave {
+			for _, f := range family.files {
+				if pending(f) {
+					counts[i]++
+				}
+			}
+		}
+	}
+	return counts
+}
+
 func runWaves(
 	ctx context.Context,
 	opts Options,
@@ -190,23 +217,35 @@ func runWaves(
 	defer func() { cache.finish(completed) }()
 	routes := map[string]*waveRouteState{}
 	orgBlocked := map[string]string{}
-	for _, wave := range sliceWaves(buildFamilies(sources, resumableKeys), defaultWaveFamilies, waveSourceByteSoftCap) {
+	waves := sliceWaves(buildFamilies(sources, resumableKeys), defaultWaveFamilies, waveSourceByteSoftCap)
+	var pending []int
+	if opts.Supervised {
+		pending = opts.pendingByWave(waves, existingStates, resumableKeys)
+		wavePlanned(pending[0])
+	}
+	for i, wave := range waves {
 		p := &routePlanner{
 			opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys,
 			labelFor: labelFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
 		}
 		for _, ds := range waveSources(wave) {
-			listed -= len(ds.files)
 			cache.loadWave(ctx, ds.files, resumableKeys)
 			if err := p.planFiles(ctx, ds.src, ds.files); err != nil {
 				return err
 			}
 		}
-		remaining := listed
-		for _, b := range p.buckets {
-			remaining += len(b.sessions)
+		if opts.Supervised {
+			remaining := pending[i+1]
+			for eid, b := range p.buckets {
+				st := existingStates[eid]
+				for key := range b.sessions {
+					if !opts.settled(&st, key) {
+						remaining++
+					}
+				}
+			}
+			wavePlanned(remaining)
 		}
-		wavePlanned(remaining)
 		eids := slices.Sorted(maps.Keys(p.buckets))
 		for _, eid := range eids {
 			if err := ctx.Err(); err != nil {

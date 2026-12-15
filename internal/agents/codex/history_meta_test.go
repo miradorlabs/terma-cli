@@ -39,7 +39,12 @@ func TestCodexCwdIsIndependentOfOptionalModelData(t *testing.T) {
 }
 
 func TestCodexRejectsUnreadableRoutingUpdates(t *testing.T) {
+	const change = `{"type":"turn_context","payload":{"cwd":"/private"}}`
 	for _, line := range []string{
+		"\x00" + change,
+		"\ufeff" + change,
+		change[1:],
+		"null",
 		`{"type":"turn_context","payload":{"cwd":3}}`,
 		`{"type":"turn_context","payload":{"cwd":null}}`,
 		`{"type":"turn_context","payload":{"cwd":"/private"`,
@@ -73,6 +78,14 @@ func TestCodexOnlySkipsBrokenMessagesAtEnd(t *testing.T) {
 		ok   bool
 	}{
 		{`{"type":"event_msg","payload":{"message":"a"`, true},
+		{`{"timestamp":"now","ordinal":42,"type":"event_msg","payload":{"type":"user_message","message":"broken`, true},
+		{`{"ordinal":3,"type":"response_item","payload":{"type":"message","id":"m","role":"assistant","content":[{"text":"torn`, true},
+		{`{"ordinal":3,"type":"response_item","payload":{"type":"function_call","name":"torn`, false},
+		{`{"type":"response_item","payload":{"type":"message","content":[` + "\n" + prefix, false},
+		{`{"ordinal":null,"type":"event_msg","payload":{"message":"broken`, false},
+		{`{"ordinal":"invalid","type":"event_msg","payload":{"message":"broken`, false},
+		{`{"ordinal":1,"type":"turn_context","payload":{"cwd":"/private"`, false},
+		{"  \t\r\n", true},
 		{`{"type":"event_msg","payload":{"message":"session_meta"` + "\n", true},
 		{`{"timestamp":"now","type":"event_msg","payload":{"type":"agent_message","message":"session_meta`, true},
 		{`{"type":"event_msg","payload":{"message":"a"` + "\n" + prefix, false},
@@ -107,6 +120,41 @@ func TestCodexNewSessionMetaDoesNotReuseOrigin(t *testing.T) {
 		segs := readCodexShapes(t, agents.HistoryFile{SessionID: "meta", Path: path}, true, scan)
 		if len(segs) != 2 || segs[0].FallbackRepoURL != "https://github.com/org/repo" || segs[1].FallbackRepoURL != "" || segs[1].FallbackBranch != "" {
 			t.Fatalf("scan=%t segs=%+v", scan, segs)
+		}
+	}
+}
+
+func TestCodexSameDirectoryOriginChangeEndsSegment(t *testing.T) {
+	for _, scan := range []bool{true, false} {
+		var segs []agents.HistorySegment
+		p := newCodexHistoryParser("meta", true, scan, func(seg agents.HistorySegment) error {
+			segs = append(segs, seg)
+			return nil
+		})
+		p.readTitle = func() (threadTitle, bool) {
+			t.Error("read shared title across origins")
+			return threadTitle{}, false
+		}
+		for _, line := range []string{
+			`{"type":"session_meta","payload":{"cwd":"/work","git":{"repository_url":"https://github.com/org/private","branch":"old"}}}`,
+			`{"type":"event_msg","payload":{"type":"user_message","message":"private"}}`,
+			`{"type":"response_item","payload":{"type":"function_call","call_id":"c","name":"exec","arguments":"hidden"}}`,
+			`{"type":"compacted","payload":{}}`,
+			`{"type":"session_meta","payload":{"cwd":"/work"}}`,
+			`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"c","command":["hidden"]}}}`,
+			`{"type":"response_item","payload":{"type":"function_call_output","call_id":"c","output":"private-result"}}`,
+			`{"type":"event_msg","payload":{"type":"user_message","message":"allowed"}}`,
+		} {
+			if err := p.handleLine([]byte(line), 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := p.finish(); err != nil {
+			t.Fatal(err)
+		}
+		if len(segs) != 2 || segs[0].FallbackRepoURL != "https://github.com/org/private" || segs[0].FallbackBranch != "old" ||
+			segs[0].RecordCount != 3 || segs[1].FallbackRepoURL != "" || segs[1].FallbackBranch != "" || segs[1].RecordCount != 2 {
+			t.Fatalf("scan=%v segments=%+v", scan, segs)
 		}
 	}
 }

@@ -92,8 +92,11 @@ type codexRolloutLine struct {
 
 func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	line = bytes.TrimSpace(line)
-	if len(line) == 0 || line[0] != '{' {
+	if len(line) == 0 {
 		return nil
+	}
+	if line[0] != '{' {
+		return fmt.Errorf("invalid Codex rollout record at offset %d", offset)
 	}
 	var rec codexRolloutLine
 	if err := json.Unmarshal(line, &rec); err != nil {
@@ -268,7 +271,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return p.emitUserPrompt(text, ts)
 			}
 		case "CommandExecution":
-			if pl.Item.ID == "" || p.emittedCalls[pl.Item.ID] {
+			if pl.Item.ID == "" || p.emittedCalls[pl.Item.ID] || p.priorCwdCalls[pl.Item.ID] {
 				return nil
 			}
 			p.emittedCalls[pl.Item.ID] = true

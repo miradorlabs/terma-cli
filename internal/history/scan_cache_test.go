@@ -93,7 +93,7 @@ func (r *cacheRig) scan(src agents.HistorySource, resolver *cwdResolver, files [
 		r.t.Fatal(err)
 	}
 	defer func() { _ = store.Close() }()
-	cache := newScanCache(Options{store: store}, poisonNow)
+	cache := newScanCache(Options{worktrees: map[string]worktreeOrigin{}, store: store}, poisonNow)
 	scans := scanHistoryFiles(context.Background(), src, files, map[string]bool{}, resolver, func(bool) bool { return true }, cache)
 	defer scans.stop()
 	out := make([]fileScan, len(files))
@@ -194,7 +194,7 @@ func TestWaveCachePrefetchHonorsVersionWindowAndSource(t *testing.T) {
 	if _, err := s.db.Exec("UPDATE scan_cache SET parser_version = ? WHERE session_id = ?", scanCacheParserVersion-1, files[1].SessionID); err != nil {
 		t.Fatal(err)
 	}
-	cache := newScanCache(Options{store: s}, poisonNow)
+	cache := newScanCache(Options{worktrees: map[string]worktreeOrigin{}, store: s}, poisonNow)
 	files[2].OutsideSince = true
 	cache.loadWave(t.Context(), files, nil)
 	if _, ok := cache.snapshot[scanCacheKey("claude", files[0].SessionID)]; !ok || len(cache.snapshot) != 1 {
@@ -294,7 +294,7 @@ func TestScanCacheInvalidatesOnSidecarMutation(t *testing.T) {
 						t.Fatal(err)
 					}
 					defer func() { _ = store.Close() }()
-					cache = newScanCache(Options{store: store}, e.now)
+					cache = newScanCache(Options{worktrees: map[string]worktreeOrigin{}, store: store}, e.now)
 				}
 				scans := scanHistoryFiles(context.Background(), src, files, map[string]bool{}, resolver, func(bool) bool { return true }, cache)
 				defer scans.stop()

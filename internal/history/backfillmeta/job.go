@@ -47,8 +47,14 @@ type Job struct {
 	MaxRate          string            `json:"max_rate,omitempty"`
 	NextAttemptAt    time.Time         `json:"next_attempt_at,omitzero"`
 	WaitState        string            `json:"wait_state,omitempty"`
+	OfflineDeferrals map[string]int    `json:"offline_deferrals,omitempty"`
 	QueuedAt         time.Time         `json:"queued_at,omitzero"`
 	UpdatedAtNS      int64             `json:"updated_at_ns"`
+}
+
+type savedJob struct {
+	Job
+	NetworkWait string `json:"network_wait,omitempty"`
 }
 
 func LoadJob(stateDir, account, profile string) (Job, bool, error) {
@@ -68,9 +74,13 @@ func loadJobAt(root, account, profile string) (Job, bool, error) {
 	if err != nil {
 		return Job{}, false, err
 	}
-	var j Job
-	if err := json.Unmarshal(b, &j); err != nil {
+	var saved savedJob
+	if err := json.Unmarshal(b, &saved); err != nil {
 		return Job{}, false, fmt.Errorf("parse %s: %w", path, err)
+	}
+	j := saved.Job
+	if Waiting(saved.NetworkWait) {
+		j.WaitState = saved.NetworkWait
 	}
 	if j.Account != account || j.Profile != profile {
 		return Job{}, false, fmt.Errorf("%s identity mismatch", path)
@@ -127,7 +137,11 @@ func UpdateJob(stateDir, account, profile string, fn func(j *Job, found bool) er
 }
 
 func writeJob(root string, j Job) error {
-	b, err := json.MarshalIndent(j, "", "  ")
+	saved := savedJob{Job: j}
+	if Waiting(j.WaitState) {
+		saved.NetworkWait, saved.WaitState = j.WaitState, ""
+	}
+	b, err := json.MarshalIndent(saved, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -161,20 +175,38 @@ func SetDesired(stateDir, account, profile, state string) (Job, bool, error) {
 func MarkIdleIf(stateDir, account, profile string, generation uint64) (bool, error) {
 	return updateCurrent(stateDir, account, profile, generation, func(j *Job) {
 		j.DesiredState = DesiredIdle
+		j.OfflineDeferrals = nil
 		j.WaitState = ""
 		j.NextAttemptAt = time.Time{}
 	})
 }
 
 func SetWait(stateDir string, job Job, state string, until time.Time) error {
-	_, err := updateCurrent(stateDir, job.Account, job.Profile, job.Generation, func(j *Job) {
+	_, err := SetRetry(stateDir, job, state, until, "", 0)
+	return err
+}
+
+func SetRetry(stateDir string, job Job, state string, until time.Time, phase string, deferrals int) (bool, error) {
+	return updateCurrent(stateDir, job.Account, job.Profile, job.Generation, func(j *Job) {
 		if Waiting(j.WaitState) && j.NextAttemptAt.After(until) && j.NextAttemptAt.After(time.Now()) {
 			return
+		}
+		if phase != "" && state == StateOffline {
+			if j.OfflineDeferrals == nil {
+				j.OfflineDeferrals = make(map[string]int)
+			}
+			j.OfflineDeferrals[phase] = deferrals
 		}
 		j.WaitState, j.NextAttemptAt = state, until.UTC()
 		if Waiting(state) {
 			j.UpdatedAtNS = time.Now().UnixNano()
 		}
+	})
+}
+
+func ClearOffline(stateDir string, job Job, phase string) error {
+	_, err := updateCurrent(stateDir, job.Account, job.Profile, job.Generation, func(j *Job) {
+		delete(j.OfflineDeferrals, phase)
 	})
 	return err
 }

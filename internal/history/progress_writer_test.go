@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 func TestProgressWriterIsCumulativeWithinAJobAndReportsWireRate(t *testing.T) {
@@ -112,5 +114,67 @@ func TestSupervisedWavesReportRemainingSessions(t *testing.T) {
 	st, ok, err := ReadBackfillStatus(context.Background(), stateDir, "acc1", "default")
 	if err != nil || !ok || st.SessionsDone != 3 || st.WireBytesSent == 0 {
 		t.Fatalf("final status = %+v ok=%v err=%v, want 3 done and wire bytes counted", st, ok, err)
+	}
+}
+
+func TestWaveProgressExcludesPreviouslySettledSessionsAtLookup(t *testing.T) {
+	now := time.Now()
+	repo := initTestGitRepo(t, confRemoteA)
+	src := numberedSessions(repo, 20, now)
+	srv, _ := captureServer(t)
+	opts := uploadOpts(t.TempDir(), twoOrgState(now, false), srv, now, src)
+	sum, err := Upload(t.Context(), opts)
+	if err != nil || sum.SentSessions != 20 {
+		t.Fatalf("first upload: %+v err=%v", sum, err)
+	}
+	opts.Supervised = true
+	opts.JobGeneration = 1
+	previous := NewRouteState(opts.Account, opts.Profile, "enr-b", "project-b")
+	previous.MarkFailed("claude", "s-22", now, "declined", 1)
+	if err := SaveState(opts.StateDir, previous); err != nil {
+		t.Fatal(err)
+	}
+	src = numberedSessions(repo, 22, now)
+	src.segments["s-22"][0].Cwd = initTestGitRepo(t, confRemoteB)
+	opts.Sources = []agents.HistorySource{src}
+	opts.Holdings = holdingsFunc(func(ctx context.Context, _ routing.Project, ids []string) (HeldSet, error) {
+		st, found, err := ReadBackfillStatus(ctx, opts.StateDir, opts.Account, opts.Profile)
+		if err != nil || !found || st.SessionsRemaining != 1 || len(ids) != 1 || ids[0] != "s-21" {
+			t.Errorf("status during lookup: %+v, IDs=%v, err=%v", st, ids, err)
+		}
+		return NewHeldSet(), nil
+	})
+	sum, err = Upload(t.Context(), opts)
+	if err != nil || sum.SentSessions != 1 || sum.SkippedSessions[SkipAlreadyDone] != 20 || sum.SkippedSessions[SkipFailedPreviously] != 1 {
+		t.Fatalf("repeat upload: %+v err=%v", sum, err)
+	}
+}
+
+func TestWaveProgressExcludesSettledSessionsInLaterWaves(t *testing.T) {
+	now := time.Now()
+	src := numberedSessions(initTestGitRepo(t, confRemoteA), defaultWaveFamilies+3, now)
+	srv, _ := captureServer(t)
+	opts := uploadOpts(t.TempDir(), twoOrgState(now, false), srv, now, src)
+	opts.Supervised, opts.JobGeneration = true, 1
+	previous := NewRouteState(opts.Account, opts.Profile, "enr-a", "project-a")
+	for _, f := range src.files[1 : len(src.files)-2] {
+		previous.MarkDone(f.SourceSystem, f.SessionID, now, 1, 1)
+	}
+	previous.MarkFailed("claude", src.files[len(src.files)-2].SessionID, now, "declined", 1)
+	if err := SaveState(opts.StateDir, previous); err != nil {
+		t.Fatal(err)
+	}
+	want := 2
+	opts.Holdings = holdingsFunc(func(ctx context.Context, _ routing.Project, ids []string) (HeldSet, error) {
+		st, found, err := ReadBackfillStatus(ctx, opts.StateDir, opts.Account, opts.Profile)
+		if err != nil || !found || st.SessionsRemaining != want || len(ids) != 1 {
+			t.Errorf("expected %d left: status=%+v IDs=%v err=%v", want, st, ids, err)
+		}
+		want--
+		return NewHeldSet(), nil
+	})
+	sum, err := Upload(t.Context(), opts)
+	if err != nil || want != 0 || sum.SentSessions != 2 || sum.SkippedSessions[SkipAlreadyDone] != defaultWaveFamilies || sum.SkippedSessions[SkipFailedPreviously] != 1 {
+		t.Fatalf("repeat across waves: %+v err=%v", sum, err)
 	}
 }

@@ -14,6 +14,8 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -27,25 +29,6 @@ const (
 	codexMaxToolOutput  = 16 << 10
 	codexMaxSegRecords  = 256
 )
-
-func (p *codexHistoryParser) setCwd(cwd string) error {
-	if cwd != p.cwd {
-		if (p.cwd != "" && cwd != "") || (p.emittedAny && cwd != p.segCwd) {
-			p.multiCwd = true
-		}
-		for callID := range p.pendingCalls {
-			p.priorCwdCalls[callID] = true
-		}
-		clear(p.pendingCalls)
-	}
-	if p.segStarted && cwd != p.segCwd {
-		if err := p.flushSegment(); err != nil {
-			return err
-		}
-	}
-	p.cwd = cwd
-	return nil
-}
 
 func (p *codexHistoryParser) ensureSegment(ts time.Time) {
 	p.emittedAny = true
@@ -337,9 +320,9 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		Cwd:          cwd,
 		RecordCount:  count,
 	}
-	if cwd != "" && cwd == p.metaCwd {
-		seg.FallbackRepoURL = p.metaRepoURL
-		seg.FallbackBranch = p.metaBranch
+	seg.FallbackRepoURL, seg.FallbackBranch = p.gitFor(cwd)
+	if seg.FallbackRepoURL != "" {
+		seg.UnverifiedRepo = config.Owner(gitx.RepositoryID(seg.FallbackRepoURL)) == ""
 	}
 	if len(nativeRecs) > 0 {
 		resAttrs := []*commonpb.KeyValue{

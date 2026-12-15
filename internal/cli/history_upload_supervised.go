@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -48,9 +49,11 @@ type supervisedRun struct {
 	fence       func()
 	exit        int
 	exitSet     bool
-	retryState  string
-	retryAt     time.Time
-	retryErr    error
+
+	retryMu    sync.Mutex
+	retryState string
+	retryAt    time.Time
+	retryErr   error
 }
 
 func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploadArgs) error {
@@ -142,7 +145,8 @@ func captureDiscoveryEnv(keys []string) map[string]string {
 
 func applyDiscoveryJob(job backfillmeta.Job, allowed []string, sources []agents.HistorySource) error {
 	home, err := os.UserHomeDir()
-	if err != nil || !filepath.IsAbs(job.DiscoveryHome) || job.DiscoveryHome != home {
+	trim := func(path string) string { return strings.TrimRight(filepath.ToSlash(path), "/") }
+	if err != nil || !filepath.IsAbs(job.DiscoveryHome) || !filepath.IsAbs(home) || trim(job.DiscoveryHome) != trim(home) {
 		return &historyError{code: historyErrFailed, exit: ExitIncomplete, err: errDiscoveryHome}
 	}
 	applyDiscoveryEnv(job.DiscoveryEnv, allowed)
@@ -322,38 +326,6 @@ func (s *supervisedRun) hardExit(code int) {
 	os.Exit(code)
 }
 
-func (s *supervisedRun) siblingReady() bool {
-	jobs, err := backfillmeta.DiscoverWantedJobs(s.app.stateDir)
-	if err != nil {
-		return true
-	}
-	now := time.Now()
-	for _, j := range jobs {
-		if (j.Account != s.account || j.Profile != s.profile) && !j.NextAttemptAt.After(now) {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *supervisedRun) deferRetry(state string, wait time.Duration) error {
-	if !s.app.stateReady() {
-		return historySetupLost(errTornDown)
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	until := time.Now().Add(wait)
-	if s.retryState == "" && state == history.PauseStateThrottled && wait <= shortThrottleWait && !s.siblingReady() {
-		return backfillmeta.SetWait(s.app.stateDir, s.job, state, until)
-	}
-	if until.After(s.retryAt) {
-		s.retryState, s.retryAt = state, until
-		s.retryErr = backfillmeta.SetWait(s.app.stateDir, s.job, state, until)
-	}
-	s.cancel()
-	return context.Canceled
-}
-
 func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, sum history.Summary, uploadErr error) error {
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), statusWriteTimeout)
 	defer cancel()
@@ -364,9 +336,9 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	}
 	out := decideSupervisedOutcome(sum, uploadErr, s.yielded.Load(), prev, found, s.job.Generation)
 	if s.retryState != "" && !s.yielded.Load() {
-		out = supervisedOutcome{state: s.retryState, exit: ExitRetryDeferred}
+		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
 		if s.retryErr != nil {
-			out.state, out.lastError, out.exit = backfillmeta.StateRetryBackoff, s.retryErr.Error(), ExitIncomplete
+			out.state, out.lastError, out.exit = supervisedErrorState(s.retryErr), s.retryErr.Error(), supervisedErrorExit(s.retryErr)
 		}
 		out = withDroppedWarning(out, sum, prev, found, s.job.Generation)
 	}

@@ -274,7 +274,7 @@ func truncatedMessage(line []byte) bool {
 		key, _ := dec.Token()
 		switch key {
 		case "type":
-			if dec.Decode(&kind) != nil || kind != "event_msg" {
+			if dec.Decode(&kind) != nil || kind != "event_msg" && kind != "response_item" {
 				return false
 			}
 		case "timestamp":
@@ -282,11 +282,20 @@ func truncatedMessage(line []byte) bool {
 			if dec.Decode(&ts) != nil {
 				return false
 			}
+		case "ordinal":
+			var ordinal *uint64
+			if dec.Decode(&ordinal) != nil || ordinal == nil {
+				return false
+			}
 		case "payload":
-			if tok, _ := dec.Token(); tok != json.Delim('{') || kind != "event_msg" {
+			if tok, _ := dec.Token(); tok != json.Delim('{') || kind == "" {
 				return false
 			}
 			field, _ := dec.Token()
+			if kind == "response_item" {
+				var item string
+				return field == "type" && dec.Decode(&item) == nil && item == "message"
+			}
 			if field == "type" {
 				var event string
 				if dec.Decode(&event) != nil || event != "agent_message" && event != "user_message" {

@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	scanCacheParserVersion = 2
+	scanCacheParserVersion = 3
 	scanCacheWriteBatch    = 100
 	scanCachePruneAge      = 90 * 24 * time.Hour
 )
@@ -73,7 +73,11 @@ func discoverWorkersFor(opts Options) int {
 }
 
 func newScanCache(opts Options, now time.Time) *scanCache {
-	return &scanCache{workers: discoverWorkersFor(opts), now: now, store: opts.store}
+	c := &scanCache{workers: discoverWorkersFor(opts), now: now}
+	if opts.worktrees != nil {
+		c.store = opts.store
+	}
+	return c
 }
 
 func (c *scanCache) loadPreview(ctx context.Context, opts Options, sources []discoveredSource, resumable map[string]bool) {
