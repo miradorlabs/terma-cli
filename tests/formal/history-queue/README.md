@@ -1,6 +1,6 @@
 # Verify historical session queue and holdings checks (TLA+)
 
-Five TLA+ models cover session scheduling, holdings, preemption and background jobs. The [upload checks](../history-upload/README.md) cover request admission and retries.
+Five TLA+ models cover session scheduling, holdings, preemption and background jobs. The [upload checks](../history-upload/README.md) cover request admission, Codex ancestor eligibility and retries. The queue and holdings models start with the admitted sessions and IDs.
 
 1. `HistorySessionQueue.tla` models `sessionQueue.pool`, `finished[p]` parent-before-child ordering (including chains deeper than the worker count and cyclic parent metadata), `settled[]` and `remaining` accounting on early route stops and `maxConsecutiveRejections`, `routeLedger` batched `Done` saves (`doneSaveBatch = 16`) with immediate `markInProgress` writes, `RouteState` disjointness across abrupt crashes and restarts, and per-session strike counting across consecutive runs (`SessionRecord.Attempts`, `routeBucket.struck`, `maxInProgressFailures`), so one session whose sends always return 5xx cannot block its project forever (QA #74 P1-1).
 2. `HistoryHoldings.tla` models `APIHoldingsChecker.Check`, `forEachFilter`, `checkFilter`, and `getPage` sharing one `pauseGate` (`wait`/`hold`/`passed` without epoch) across multi-page filter chunks, overlapping HTTP 429/503 `Retry-After` holds, throttle budget exhaustion, `context.WithCancelCause` first-error preservation, and `HeldSet` integrity.

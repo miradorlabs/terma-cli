@@ -15,6 +15,9 @@ transport-safety-3w-offline	skipRecheckAfterOfflineWake	NoPostAfterPolicyChangeD
 transport-safety-4w	skipRecheckAfterCredentialOrPace	NoPostAfterPolicyChangeAfterCredentialOrPace	fail:NoPostAfterPolicyChangeAfterCredentialOrPace	invariant
 discovery-safety	cacheHitBeforeSkipCheck	SkippedNeverScanned	fail:SkippedNeverScanned	invariant
 transport-safety-4w	noReReserveAfterSlowRecheck	NoPacingBurst	fail:NoPacingBurst	invariant
+requests-safety	lookupExcludedParent	ParentInRoute	fail:ParentInRoute	invariant
+requests-safety	emitExcludedParent	ParentInRoute	fail:ParentInRoute	invariant
+requests-safety	dropParent	ParentInRoute	fail:ParentInRoute	invariant
 requests-safety	skipSetup	NoStaleRequest	fail:NoStaleRequest	invariant
 requests-safety	dropCheckout	NoStaleRequest	fail:NoStaleRequest	invariant
 requests-safety	unguardedReplay	NoStaleRequest	fail:NoStaleRequest	invariant
@@ -35,3 +38,4 @@ worktree-safety	forgetOwner	SameOwner	fail:SameOwner	invariant
 worktree-safety	keepFirstClaim	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
 worktree-safety	preferLinked	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant
 worktree-safety	clearAmbiguity	ConflictPersists	fail:ConflictPersists	invariant
+worktree-safety	dropUncached	NoCrossOwnerUpload	fail:NoCrossOwnerUpload	invariant

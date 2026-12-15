@@ -4,7 +4,8 @@ EXTENDS Naturals
 CONSTANT Break
 ASSUME Break \in {"none", "skipSetup", "dropCheckout", "unguardedReplay",
                   "forgetReplan", "forgetPause", "unboundedFastRetry", "chargeOffline",
-                  "carryOfflineBudget", "ignoreLookupTime", "ignoreSendTime"}
+                  "carryOfflineBudget", "ignoreLookupTime", "ignoreSendTime",
+                  "lookupExcludedParent", "emitExcludedParent", "dropParent"}
 
 \* One changed condition between attempts. A selection change keeps the
 \* enrollment eligible, whereas removal does not.
@@ -13,13 +14,14 @@ Lookups == {"batch", "legacy", "replay"}
 Sends == {"post", "retry"}
 Requests == Lookups \cup Sends
 Terminal == {"complete", "stopped", "replan", "paused"}
+Ancestors == {"parent", "grandparent"}
 MaxRetry == 2
 MaxFailures == 5
 
 VARIABLES phase, fault, budget, slept, elapsed, lateWait, server, serverErrors,
-          failures, admitted, last
+          failures, admitted, last, eligible, included
 timing == <<slept, elapsed, lateWait>>
-vars == <<phase, fault, budget, timing, server, serverErrors, failures, admitted, last>>
+vars == <<phase, fault, budget, timing, server, serverErrors, failures, admitted, last, eligible, included>>
 
 Init ==
     /\ phase = "batch" /\ fault = "none"
@@ -27,11 +29,12 @@ Init ==
     /\ elapsed = 0 /\ lateWait = FALSE
     /\ server = 0 /\ serverErrors = 0 /\ failures = 0
     /\ admitted = "none" /\ last = "none"
+    /\ eligible \in SUBSET Ancestors /\ included = {}
 
 Change ==
     /\ phase \in Requests /\ fault = "none"
     /\ fault' \in Faults \ {"none"}
-    /\ UNCHANGED <<phase, budget, timing, server, serverErrors, failures, admitted, last>>
+    /\ UNCHANGED <<phase, budget, timing, server, serverErrors, failures, admitted, last, eligible, included>>
 
 Allowed ==
     \/ fault = "none"
@@ -44,7 +47,7 @@ Stop ==
     /\ phase' = CASE fault = "setup" /\ Break # "forgetPause" -> "paused"
                    [] fault = "changed" /\ Break # "forgetReplan" -> "replan"
                    [] OTHER -> "stopped"
-    /\ UNCHANGED <<fault, budget, timing, server, serverErrors, failures, admitted, last>>
+    /\ UNCHANGED <<fault, budget, timing, server, serverErrors, failures, admitted, last, eligible, included>>
 
 RetryPhase == IF phase \in Lookups THEN phase ELSE "retry"
 IgnoreTime == IF phase \in Lookups THEN Break = "ignoreLookupTime" ELSE Break = "ignoreSendTime"
@@ -86,10 +89,20 @@ Proceed ==
           /\ IF phase' = "replay" THEN UNCHANGED <<timing, server, serverErrors>>
              ELSE /\ ResetWait /\ server' = 0 /\ serverErrors' = 0
 
+\* The child has a route. A lookup walks the eligible prefix of its family.
+\* A content request can carry only its immediate parent.
+ParentIDs ==
+    CASE Break = "dropParent" -> {}
+      [] phase \in Lookups /\ Break = "lookupExcludedParent" -> Ancestors
+      [] phase \in Sends /\ Break = "emitExcludedParent" -> {"parent"}
+      [] "parent" \notin eligible -> {}
+      [] phase \in Lookups -> eligible
+      [] OTHER -> {"parent"}
+
 Attempt ==
     /\ phase \in Requests /\ Allowed
-    /\ admitted' = fault
-    /\ UNCHANGED <<fault, budget>>
+    /\ admitted' = fault /\ included' = ParentIDs
+    /\ UNCHANGED <<fault, budget, eligible>>
     /\ (Proceed \/ Offline \/ Server)
 
 Next == Change \/ Stop \/ Attempt \/ (phase \in Terminal /\ UNCHANGED vars)
@@ -100,7 +113,12 @@ TypeOK ==
     /\ slept \in Nat /\ failures \in 0..MaxFailures /\ server \in Nat /\ serverErrors \in 0..MaxFailures
     /\ elapsed \in Nat /\ lateWait \in BOOLEAN
     /\ last \in {"none", "success", "offline", "server", "throttle"}
+    /\ eligible \subseteq Ancestors /\ included \subseteq Ancestors
 
+ParentInRoute ==
+    /\ included \subseteq eligible
+    /\ ("grandparent" \in included => "parent" \in included)
+    /\ (last # "none" /\ "parent" \in eligible => "parent" \in included)
 NoStaleRequest == admitted = "none"
 SetupLossPauses == (fault = "setup" /\ phase \in Terminal) => phase = "paused"
 ReplanIfSelected == (fault = "changed" /\ phase \in Terminal) => phase = "replan"

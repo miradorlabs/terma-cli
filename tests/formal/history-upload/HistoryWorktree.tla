@@ -4,7 +4,7 @@ EXTENDS Naturals
 CONSTANT Break
 ASSUME Break \in {"none", "trustOldParser", "skipClaim", "writeAfterFailure",
                   "ignoreClaim", "skipVerification", "blockFresh", "forgetOwner",
-                  "keepFirstClaim", "preferLinked", "clearAmbiguity"}
+                  "keepFirstClaim", "preferLinked", "clearAmbiguity", "dropUncached"}
 
 \* One missing path. The first owner is A. Mixed evidence pairs linked A with unlinked B.
 Rows == {"empty", "old", "current", "other", "conflict", "mixed"}
@@ -50,7 +50,14 @@ Refresh ==
     /\ conflicted' = (conflicted \/ row' \in ConflictRows)
     /\ UNCHANGED <<claim, writable, verified, route, sessionOwner>>
 
-Next == Load \/ Refresh
+\* A new scan observes B, but its filesystem-dependent parse cannot be reused.
+UncachedConflict ==
+    /\ phase = "scan" /\ writable /\ claim = "A"
+    /\ phase' = "load" /\ conflicted' = TRUE
+    /\ claim' = IF Break = "dropUncached" THEN claim ELSE "ambiguous"
+    /\ UNCHANGED <<row, everObserved, writable, verified, route, sessionOwner>>
+
+Next == Load \/ Refresh \/ UncachedConflict
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==

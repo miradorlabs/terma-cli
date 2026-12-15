@@ -38,12 +38,12 @@ With `boat` on `PATH`, `tests/formal/run.sh` runs each area in a throwaway `--ty
 
 Exit 0 means every config and vacuity break matched its expected verdict. A config expected to fail is a documented finding on `main` (paired with a sibling must-pass twin) or a historical regression check: never flip its expectation or weaken an invariant to make a run pass.
 
-The history upload checks cover `df5b2b2d897b6093c43dc3c5c616abfce481afe9`. The history queue checks cover `cf1e0898e12b411712569f1be15cb07e6ffe5f4f`. Run the matching configuration with `tests/formal/run.sh`.
+The history upload checks cover `e58e35945200d2202244f99c8d435384e5fbd201`. The history queue checks cover `cf1e0898e12b411712569f1be15cb07e6ffe5f4f`. Run the matching configuration with `tests/formal/run.sh`.
 
 | Area and arguments | Coverage |
 |---|---|
-| `history-upload one requests-safety` | Admission and time spent on failed lookup and send attempts |
-| `history-upload one worktree-safety` | Durable ambiguity and session ownership after linked or unlinked conflicts, upgrades, write failures and pruning |
+| `history-upload one requests-safety` | Codex parent eligibility, request admission and time spent on failed lookup and send attempts |
+| `history-upload one worktree-safety` | Durable ambiguity and session ownership after linked, unlinked or uncached conflicts, upgrades, write failures and pruning |
 | `history-queue one backfill-safety` | Job identity, deadlines and changing sibling readiness during throttles |
 | `history-queue one outage-safety` | Separate lookup and upload counters across worker restarts, capped at five deferrals |
 
