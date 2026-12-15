@@ -1,7 +1,46 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T01:22:23.225467099Z",
+  "generated_at": "2026-12-15T06:27:07.160328199Z",
   "events": [
+    {
+      "at": "2026-12-15T06:27:07.160328199Z",
+      "model": "gemini-robotics-er-1.6-preview",
+      "vendor": "google",
+      "name": "gemini-robotics-er-1.6-preview",
+      "event": "unlisted",
+      "changes": 10,
+      "highlights": [
+        "No longer listed by its vendor",
+        "Description: no longer stated (was Gemini Robotics ER 1.6 is a vision-language model (VLM) that brings Gemini's agentic capabilities to robotics. It's designed for advanced reasoning in the physical world, allowing robots to interpret complex visual data, perform spatial reasoning, and plan actions from natural language commands.)",
+        "Input: no longer stated (was text, images, video, audio)"
+      ]
+    },
+    {
+      "at": "2026-12-15T06:27:07.160328199Z",
+      "model": "gemini-3-pro-preview",
+      "vendor": "google",
+      "name": "gemini-3-pro-preview",
+      "event": "unlisted",
+      "changes": 14,
+      "highlights": [
+        "No longer listed by its vendor",
+        "Description: no longer stated (was ---)",
+        "Feature: no longer stated (was code execution, context caching, file search, function calling, grounding with google search, structured outputs, thinking, url context)"
+      ]
+    },
+    {
+      "at": "2026-12-15T06:27:07.160328199Z",
+      "model": "gemini-2.0-flash-lite",
+      "vendor": "google",
+      "name": "gemini-2.0-flash-lite",
+      "event": "unlisted",
+      "changes": 15,
+      "highlights": [
+        "No longer listed by its vendor",
+        "Description: no longer stated (was ---)",
+        "Feature: no longer stated (was context caching, function calling, structured outputs)"
+      ]
+    },
     {
       "at": "2026-12-15T01:22:23.225467099Z",
       "model": "gemini-3.6-flash",
@@ -2281,33 +2320,6 @@
       "model": "claude-sonnet-5",
       "vendor": "anthropic",
       "name": "Claude Sonnet 5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-sonnet-4-6",
-      "vendor": "anthropic",
-      "name": "Claude Sonnet 4.6",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-sonnet-4-5-20250929",
-      "vendor": "anthropic",
-      "name": "Claude Sonnet 4.5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "claude-sonnet-4-20250514",
-      "vendor": "anthropic",
-      "name": "claude-sonnet-4-20250514",
       "event": "listed",
       "changes": 0,
       "highlights": []
