@@ -3,6 +3,124 @@
   "harness": "claude-desktop",
   "steps": [
     {
+      "version": "19.28495.1",
+      "previous": "19.28495.0",
+      "changes": [
+        {
+          "id": "model.params.safeguards.0.classifier_context.git_state.branch",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.git_state.branch: none → main",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.git_state.error",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter safeguards.0.classifier_context.git_state.error: pending → none",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.git_state.root",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.git_state.visibility",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.git_state.visibility: none → {\"origin\":{\"host\":\"github.com\",\"remote\":\"acme/repo\",\"visi…",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+53 −53 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.GET api.anthropic.com/api/directory/plugins",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: GET api.anthropic.com/api/directory/plugins",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_auto_mode_git_reuse_shadow",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_auto_mode_git_reuse_shadow",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_config_lock_contention",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_config_lock_contention",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_headless_latency",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_headless_latency",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_autoupdate_pass",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: tengu_plugin_autoupdate_pass",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_directory_catalog_load",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: tengu_plugin_directory_catalog_load",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_directory_search",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: tengu_plugin_directory_search",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_fixed_path_missed",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: desktop_ccd_fixed_path_missed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "storage.cache",
+          "category": "storage",
+          "op": "added",
+          "title": "On-disk cache added",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "19.28495.0",
       "previous": "19.9903.1",
       "changes": [

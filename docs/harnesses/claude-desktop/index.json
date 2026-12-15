@@ -6,30 +6,57 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "19.28495.0",
+    "latest": "19.28495.1",
     "support": "supported",
-    "versions_tracked": 21,
+    "versions_tracked": 22,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "19.9903.1",
-      "to": "19.28495.0",
-      "at": "2026-12-15T15:49:44.895150459Z",
-      "released_at": "2026-12-15T07:16:59.377Z",
-      "changes": 156,
+      "from": "19.28495.0",
+      "to": "19.28495.1",
+      "at": "2026-12-15T17:35:31.731131676Z",
+      "released_at": "2026-12-15T16:58:19.809Z",
+      "changes": 14,
       "categories": {
-        "binary": 4,
-        "caching": 3,
-        "cli": 17,
-        "config": 10,
         "model": 4,
-        "prompt": 7,
-        "request": 17,
-        "side_requests": 5,
-        "tools": 89
+        "network": 8,
+        "prompt": 1,
+        "storage": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "19.28495.1",
+      "released_at": "2026-12-15T16:58:19.809Z",
+      "captured_at": "2026-12-15T17:35:31.731131676Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.28495.0",
+      "changes": 14,
+      "categories": {
+        "model": 4,
+        "network": 8,
+        "prompt": 1,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 1,
+        "notable": 13
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.git_state.branch: none → main",
+        "Model parameter safeguards.0.classifier_context.git_state.error: pending → none",
+        "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-15T17:35:31.731131676Z",
+      "attempts": 1
+    },
     {
       "version": "19.28495.0",
       "released_at": "2026-12-15T07:16:59.377Z",

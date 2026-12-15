@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T17:29:25.158870666Z",
+  "generated_at": "2026-12-15T17:35:31.731131676Z",
   "versions": [
     {
       "harness": "claude",
@@ -34,6 +34,40 @@
       ],
       "signing": "valid",
       "attempted_at": "2026-12-15T17:29:25.158870666Z",
+      "attempts": 1
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.28495.1",
+      "released_at": "2026-12-15T16:58:19.809Z",
+      "captured_at": "2026-12-15T17:35:31.731131676Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.28495.0",
+      "changes": 14,
+      "categories": {
+        "model": 4,
+        "network": 8,
+        "prompt": 1,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 1,
+        "notable": 13
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.git_state.branch: none → main",
+        "Model parameter safeguards.0.classifier_context.git_state.error: pending → none",
+        "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-15T17:35:31.731131676Z",
       "attempts": 1
     },
     {
@@ -6237,41 +6271,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.159.1",
-      "released_at": "2026-09-29T20:36:58.049Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.159.0",
-      "changes": 15,
-      "categories": {
-        "behavior": 6,
-        "cli": 2,
-        "filesystem": 4,
-        "model": 1,
-        "prompt": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 6,
-        "notable": 9
-      },
-      "undocumented": 10,
-      "highlights": [
-        "Default model: gpt-6-astra → gpt-6.1-sol",
-        "System prompt changed (+451 −105 chars)",
-        "collaboration/spawn_agent tool description changed (+446 −454 chars)"
-      ],
-      "signing": "valid"
     }
   ]
 }
