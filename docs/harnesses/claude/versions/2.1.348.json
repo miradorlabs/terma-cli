@@ -18809,7 +18809,7 @@
         "read": false
       },
       "CLAUDE_CODE_ARTIFACT_COMMENTS": {
-        "description": "Set to `0` to stop the `Artifact` tool from reading and replying to comments on an artifact. Has no effect when `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` has turned artifacts off. Requires Claude Code v2.1.221 or later",
+        "description": "Set to `0` to stop Claude Code from watching for comments on an artifact, and the `Artifact` tool from reading and replying to them. Has no effect when `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` has turned artifacts off. Requires Claude Code v2.1.221 or later",
         "read": false
       },
       "CLAUDE_CODE_ARTIFACT_COMMENTS_AUTOREACT": {
@@ -20233,7 +20233,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-15T17:35:31.731131676Z",
+    "fetched_at": "2026-12-15T19:33:46.483991357Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"
