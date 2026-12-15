@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T21:40:40.008853661Z",
+  "generated_at": "2026-12-15T22:43:33.097261349Z",
   "versions": [
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.178.0",
+      "released_at": "2026-12-15T22:19:09.151Z",
+      "captured_at": "2026-12-15T22:43:33.097261349Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "0.177.4",
+      "changes": 64,
+      "categories": {
+        "cli": 6,
+        "config": 27,
+        "filesystem": 7,
+        "request": 1,
+        "telemetry": 22,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 2,
+        "informational": 54,
+        "notable": 8
+      },
+      "undocumented": 50,
+      "highlights": [
+        "Telemetry surface no longer sent: metrics/codex.mcp.binding_catalog.raw_definition_json_bytes",
+        "Telemetry surface no longer sent: traces/record_context_updates_and_set_reference_context_item",
+        "exec tool description changed (+170 −184 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-15T22:43:33.097261349Z",
+      "attempts": 1
+    },
     {
       "harness": "gemini",
       "name": "Gemini CLI",
@@ -486,21 +523,21 @@
       ],
       "support": "degraded",
       "previous": "0.177.1",
-      "changes": 18,
+      "changes": 16,
       "categories": {
         "behavior": 8,
         "cli": 3,
-        "filesystem": 4,
+        "filesystem": 2,
         "model": 1,
         "prompt": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 7,
+        "informational": 5,
         "notable": 11
       },
-      "undocumented": 13,
+      "undocumented": 11,
       "highlights": [
         "Default model: gpt-6.2-sol → gpt-6.3-astra",
         "System prompt changed (+9260 −16983 chars)",
@@ -670,23 +707,29 @@
       "name": "Codex CLI",
       "version": "0.176.1",
       "released_at": "2026-12-11T04:51:01.721Z",
-      "captured_at": "2026-12-11T05:08:45.276371439Z",
+      "captured_at": "2026-12-15T22:43:33.097261349Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "degraded",
       "previous": "0.176.0",
-      "changes": 0,
-      "categories": {},
+      "changes": 225,
+      "categories": {
+        "telemetry": 225
+      },
       "impact": {
         "breaking": 0,
-        "degrading": 0,
+        "degrading": 225,
         "informational": 0,
         "notable": 0
       },
-      "undocumented": 0,
-      "highlights": [],
+      "undocumented": 225,
+      "highlights": [
+        "Telemetry surface no longer sent: logs/codex.api_request",
+        "Telemetry surface no longer sent: logs/codex.conversation_starts",
+        "Telemetry surface no longer sent: logs/codex.guardian_probe_comparison"
+      ],
       "signing": "valid",
       "attempted_at": "2026-12-11T05:08:45.276371439Z",
       "attempts": 1
@@ -729,22 +772,22 @@
       ],
       "support": "degraded",
       "previous": "0.176.1",
-      "changes": 13,
+      "changes": 238,
       "categories": {
         "config": 9,
-        "telemetry": 4
+        "telemetry": 229
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 11,
+        "informational": 236,
         "notable": 2
       },
-      "undocumented": 8,
+      "undocumented": 228,
       "highlights": [
         "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
         "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…",
-        "New telemetry surface: metrics/codex.rollout.persistence.append (2 fields)"
+        "New telemetry surface: logs/codex.api_request (19 fields)"
       ],
       "signing": "valid",
       "attempted_at": "2026-12-11T01:16:45.070821051Z",
@@ -6255,30 +6298,6 @@
         "Interactive session's injected context changed (+249 −0 chars)",
         "New network request: POST api.anthropic.com/api/event_logging/v2/batch"
       ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.159.2",
-      "released_at": "2026-09-30T00:03:49.293Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.159.1",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
       "signing": "valid"
     }
   ]

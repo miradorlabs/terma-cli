@@ -18291,6 +18291,7 @@
       "CLAUDE_CODE_MAX_RETRIES",
       "CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION",
       "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH",
+      "CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY",
       "CLAUDE_CODE_MAX_TURNS",
       "CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION",
       "CLAUDE_CODE_MCP_ALLOWLIST_ENV",
@@ -18333,6 +18334,7 @@
       "CLAUDE_CODE_PROXY_RESOLVES_HOSTS",
       "CLAUDE_CODE_REMOTE",
       "CLAUDE_CODE_REMOTE_SESSION_ID",
+      "CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP",
       "CLAUDE_CODE_RESTRICTED",
       "CLAUDE_CODE_RESUME_HINT_COMMAND",
       "CLAUDE_CODE_RESUME_INTERRUPTED_TURN",
@@ -19372,6 +19374,10 @@
         "description": "Number of subagent layers allowed below the main conversation (default: 3). At the default, subagents can spawn their own subagents, and a subagent at the third layer can't spawn further; set `1` to turn nesting off. In v2.1.217 through v2.1.218, the default was 1, so a subagent couldn't spawn its own unless you raised the limit; v2.1.219 raised the default to 3. Accepts a positive whole number in plain digits; anything else is ignored, so the limit can be adjusted but not removed. Requires Claude Code v2.1.217 or later",
         "read": false
       },
+      "CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY": {
+        "description": "Maximum number of tool calls from one of Claude's replies that run at the same time. When unset, there is no cap. Requires Claude Code v2.1.348 or later",
+        "read": false
+      },
       "CLAUDE_CODE_MAX_TURNS": {
         "description": "Cap the number of agentic turns when no explicit limit is passed. Equivalent to passing `--max-turns`, which takes precedence when both are set. A value that is not a positive integer is rejected at startup with an error rather than treated as no cap",
         "read": false
@@ -19544,6 +19550,10 @@
         "description": "Set automatically in cloud sessions to the current session's ID. Read this to construct a link back to the session transcript. See Link output back to the session",
         "read": false
       },
+      "CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP": {
+        "description": "Set to `1` to have `claude -p` restore a damaged `~/.claude.json` from a backup and keep running. Changes made since that backup are lost. Claude Code ignores this variable in a settings file's `env` block. Requires Claude Code v2.1.348 or later",
+        "read": false
+      },
       "CLAUDE_CODE_RESTRICTED": {
         "description": "Set to `1` to start the session in restricted mode, the same as passing `--restricted`. Claude Code ignores this variable in a settings file's `env` block. Requires Claude Code v2.1.248 or later",
         "read": false
@@ -19557,7 +19567,7 @@
         "read": false
       },
       "CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS": {
-        "description": "Maximum age in milliseconds of the last transcript message for a session that ended mid-turn to continue automatically on resume. When the last message is older than this bound, Claude Code skips the `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` automatic resume and its `CLAUDE_CODE_RESUME_PROMPT` continuation message, and the session starts idle so you continue explicitly. Unset or `0` sets no bound, except that some turns resume only within six hours of their last message, such as one that ended with an API error. A positive value bounds every turn, including those; a negative or non-numeric value applies a one-hour bound. Spawn scripts for long-running agents can set this so a restart against an old transcript doesn't re-run a stale prompt. Claude Code sets a one-hour bound itself when it restarts a crashed agent view session that inherited its conversation from an interactive session. Requires Claude Code v2.1.211 or later",
+        "description": "Maximum age in milliseconds of the last transcript message for `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` to continue a turn on resume. Set it when scripts restart long-running agents, so Claude doesn't act on a stale prompt. When unset or `0`, most turns have no age limit, but a turn that ended in an API error has a six-hour limit. A negative or non-numeric value applies a one-hour limit. Requires Claude Code v2.1.211 or later",
         "read": false
       },
       "CLAUDE_CODE_RESUME_PROMPT": {
@@ -20233,7 +20243,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-15T21:40:40.008853661Z",
+    "fetched_at": "2026-12-15T22:43:33.097261349Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"
