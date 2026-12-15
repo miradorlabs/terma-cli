@@ -3,8 +3,8 @@
   "harness": "claude-desktop",
   "window": {
     "oldest": "4.16336.0",
-    "newest": "19.9903.1",
-    "builds": 20
+    "newest": "19.28495.0",
+    "builds": 21
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -3004,8 +3004,8 @@
       "ranges": [
         {
           "since": "19.9903.1",
-          "until": null,
-          "removed": null
+          "until": "19.9903.1",
+          "removed": "19.28495.0"
         }
       ],
       "since_bounded": true
@@ -3022,6 +3022,11 @@
           "since": "18.57950.2",
           "until": "19.9903.0",
           "removed": "19.9903.1"
+        },
+        {
+          "since": "19.28495.0",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -7849,8 +7854,8 @@
       "ranges": [
         {
           "since": "4.16336.0",
-          "until": null,
-          "removed": null
+          "until": "19.9903.1",
+          "removed": "19.28495.0"
         }
       ],
       "since_bounded": false
@@ -11173,6 +11178,11 @@
           "since": "4.16336.0",
           "until": "18.57950.1",
           "removed": "18.57950.2"
+        },
+        {
+          "since": "19.28495.0",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -12821,8 +12831,8 @@
       "ranges": [
         {
           "since": "4.16336.0",
-          "until": null,
-          "removed": null
+          "until": "19.9903.1",
+          "removed": "19.28495.0"
         }
       ],
       "since_bounded": false
@@ -13679,8 +13689,8 @@
       "ranges": [
         {
           "since": "4.16336.0",
-          "until": null,
-          "removed": null
+          "until": "19.9903.1",
+          "removed": "19.28495.0"
         }
       ],
       "since_bounded": false
@@ -16676,8 +16686,8 @@
       "ranges": [
         {
           "since": "18.57950.2",
-          "until": null,
-          "removed": null
+          "until": "19.9903.1",
+          "removed": "19.28495.0"
         }
       ],
       "since_bounded": true
@@ -16687,8 +16697,8 @@
       "ranges": [
         {
           "since": "4.16336.0",
-          "until": null,
-          "removed": null
+          "until": "19.9903.1",
+          "removed": "19.28495.0"
         }
       ],
       "since_bounded": false
@@ -16797,8 +16807,8 @@
       "ranges": [
         {
           "since": "4.16336.0",
-          "until": null,
-          "removed": null
+          "until": "19.9903.1",
+          "removed": "19.28495.0"
         }
       ],
       "since_bounded": false
@@ -18193,8 +18203,8 @@
         },
         {
           "since": "18.57950.2",
-          "until": null,
-          "removed": null
+          "until": "19.9903.1",
+          "removed": "19.28495.0"
         }
       ],
       "since_bounded": false

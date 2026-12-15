@@ -7486,7 +7486,11 @@
               "user_type"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "tengu_auto_mode_git_reuse_shadow",
+          "tengu_context_usage_estimated"
+        ]
       },
       "POST claude.ai/api/event_logging/v2/batch": {
         "events": {

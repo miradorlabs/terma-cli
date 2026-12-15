@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T15:02:16.232746017Z",
+  "generated_at": "2026-12-15T15:49:44.895150459Z",
   "versions": [
     {
       "harness": "copilot",
@@ -58,6 +58,45 @@
       "partial": true,
       "attempted_at": "2026-12-15T15:02:16.232746017Z",
       "attempts": 2
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.28495.0",
+      "released_at": "2026-12-15T07:16:59.377Z",
+      "captured_at": "2026-12-15T15:49:44.895150459Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.9903.1",
+      "changes": 156,
+      "categories": {
+        "binary": 4,
+        "caching": 3,
+        "cli": 17,
+        "config": 10,
+        "model": 4,
+        "prompt": 7,
+        "request": 17,
+        "side_requests": 5,
+        "tools": 89
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 23,
+        "notable": 133
+      },
+      "undocumented": null,
+      "highlights": [
+        "Max output tokens: none → 128000",
+        "Model parameter output_config added",
+        "Model parameter safeguards added"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-15T15:49:44.895150459Z",
+      "attempts": 1
     },
     {
       "harness": "copilot",
@@ -1159,7 +1198,7 @@
       ],
       "support": "supported",
       "previous": "18.35363.2",
-      "changes": 145,
+      "changes": 144,
       "categories": {
         "binary": 4,
         "caching": 3,
@@ -1167,7 +1206,7 @@
         "config": 5,
         "hooks": 12,
         "model": 4,
-        "network": 31,
+        "network": 30,
         "prompt": 7,
         "request": 15,
         "side_requests": 6,
@@ -1177,7 +1216,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 35,
-        "notable": 110
+        "notable": 109
       },
       "undocumented": null,
       "highlights": [
@@ -6237,40 +6276,6 @@
         "Model parameter safeguards added",
         "Injected context changed (+173 −147 chars)",
         "Injected context changed (+55 −68 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.159.0",
-      "released_at": "2026-09-29T08:10:59.17Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.158.0",
-      "changes": 34,
-      "categories": {
-        "behavior": 1,
-        "cli": 5,
-        "config": 2,
-        "filesystem": 24,
-        "prompt": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 30,
-        "notable": 4
-      },
-      "undocumented": 27,
-      "highlights": [
-        "Injected context changed (+616 −563 chars)",
-        "System prompt changed (+0 −522 chars)",
-        "Behaviour: subagents system 1 text changed"
       ],
       "signing": "valid"
     }

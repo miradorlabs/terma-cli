@@ -7514,6 +7514,7 @@
           }
         },
         "unobserved": [
+          "tengu_context_usage_estimated",
           "tengu_headless_latency"
         ]
       },

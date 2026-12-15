@@ -6,27 +6,67 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "19.9903.1",
+    "latest": "19.28495.0",
     "support": "supported",
-    "versions_tracked": 20,
+    "versions_tracked": 21,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "19.9903.0",
-      "to": "19.9903.1",
-      "at": "2026-12-11T06:58:31.710615436Z",
-      "released_at": "2026-12-10T23:37:47.614Z",
-      "changes": 14,
+      "from": "19.9903.1",
+      "to": "19.28495.0",
+      "at": "2026-12-15T15:49:44.895150459Z",
+      "released_at": "2026-12-15T07:16:59.377Z",
+      "changes": 156,
       "categories": {
-        "binary": 3,
-        "cli": 1,
-        "config": 2,
-        "hooks": 3,
-        "request": 1,
-        "side_requests": 4
+        "binary": 4,
+        "caching": 3,
+        "cli": 17,
+        "config": 10,
+        "model": 4,
+        "prompt": 7,
+        "request": 17,
+        "side_requests": 5,
+        "tools": 89
       }
     }
   },
   "versions": [
+    {
+      "version": "19.28495.0",
+      "released_at": "2026-12-15T07:16:59.377Z",
+      "captured_at": "2026-12-15T15:49:44.895150459Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.9903.1",
+      "changes": 156,
+      "categories": {
+        "binary": 4,
+        "caching": 3,
+        "cli": 17,
+        "config": 10,
+        "model": 4,
+        "prompt": 7,
+        "request": 17,
+        "side_requests": 5,
+        "tools": 89
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 23,
+        "notable": 133
+      },
+      "undocumented": null,
+      "highlights": [
+        "Max output tokens: none → 128000",
+        "Model parameter output_config added",
+        "Model parameter safeguards added"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-15T15:49:44.895150459Z",
+      "attempts": 1
+    },
     {
       "version": "19.9903.1",
       "released_at": "2026-12-10T23:37:47.614Z",
@@ -163,7 +203,7 @@
       ],
       "support": "supported",
       "previous": "18.35363.2",
-      "changes": 145,
+      "changes": 144,
       "categories": {
         "binary": 4,
         "caching": 3,
@@ -171,7 +211,7 @@
         "config": 5,
         "hooks": 12,
         "model": 4,
-        "network": 31,
+        "network": 30,
         "prompt": 7,
         "request": 15,
         "side_requests": 6,
@@ -181,7 +221,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 35,
-        "notable": 110
+        "notable": 109
       },
       "undocumented": null,
       "highlights": [
