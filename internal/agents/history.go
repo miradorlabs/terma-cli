@@ -41,6 +41,7 @@ type HistoryReadOptions struct {
 	IncludeSupplemental bool
 	ScanOnly            bool
 	DisableScanCache    func()
+	ObserveOrigin       func(cwd, remote string)
 	AllowParent         func(parentSessionID string) bool
 	ParentPresent       func(parentSessionID string) bool
 	MaxRecordTime       time.Time
@@ -64,6 +65,13 @@ type HistorySegment struct {
 }
 
 type WorktreeWitness = t3state.WorktreeWitness
+
+func WorktreeRecoveryCandidate(ctx context.Context) func(HistoryFile) bool {
+	candidate := t3state.RecoveryCandidate(ctx)
+	return func(f HistoryFile) bool {
+		return candidate(f.SourceSystem, f.SessionID)
+	}
+}
 
 func (seg HistorySegment) IsWorktreePath() bool {
 	return t3state.IsWorktreePath(seg.Cwd)

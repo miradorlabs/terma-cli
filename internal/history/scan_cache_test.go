@@ -204,6 +204,11 @@ func TestWaveCachePrefetchHonorsVersionWindowAndSource(t *testing.T) {
 	if _, ok := cache.snapshot[scanCacheKey("claude", files[2].SessionID)]; !ok || len(cache.snapshot) != 2 {
 		t.Fatalf("missing resumable row: %v", cache.snapshot)
 	}
+	files[0].RequireParentRoute, files[0].ParentSessionID = true, files[2].SessionID
+	cache.loadWave(t.Context(), files, nil)
+	if _, ok := cache.snapshot[scanCacheKey("claude", files[2].SessionID)]; !ok {
+		t.Fatal("missing out-of-window parent needed for routing")
+	}
 	other := files[0]
 	other.SourceSystem = "codex"
 	cache.loadWave(t.Context(), []agents.HistoryFile{other}, nil)

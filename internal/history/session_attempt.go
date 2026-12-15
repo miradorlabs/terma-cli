@@ -85,12 +85,16 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 	})
 	stampOpts := q.opts
 	stampOpts.Version = cp.stamp
+	present := q.l.parentPresent(q.held, e.sp.file.SourceSystem)
+	allowed := func(id string) bool {
+		return id == e.sp.file.ParentSessionID && e.sp.allowsParent(id)
+	}
 	readOpts := agents.HistoryReadOptions{
 		IncludeSupplemental: true,
-		AllowParent: func(id string) bool {
-			return id == e.sp.file.ParentSessionID && (e.sp.allowParent == nil || e.sp.allowParent(id))
+		AllowParent:         allowed,
+		ParentPresent: func(id string) bool {
+			return allowed(id) && present(id)
 		},
-		ParentPresent: q.l.parentPresent(q.held, e.sp.file.SourceSystem),
 		MaxRecordTime: e.resumeMax,
 		AdmitPath:     e.resolver.admitPath(b.project.EnrollmentID),
 	}

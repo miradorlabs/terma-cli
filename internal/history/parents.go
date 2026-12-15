@@ -1,12 +1,15 @@
 package history
 
 import (
+	"context"
 	"slices"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-type parentRoutes map[string]map[string]bool
+type parentRoutes map[string]map[string]RouteTarget
 
 func newParentRoutes(files []agents.HistoryFile) parentRoutes {
 	parents := parentRoutes{}
@@ -22,21 +25,59 @@ func (parents parentRoutes) record(id string, scan fileScan) {
 	if _, referenced := parents[id]; !referenced {
 		return
 	}
-	routes := map[string]bool{}
+	routes := map[string]RouteTarget{}
 	if scan.err == nil {
 		for _, seg := range scan.segs {
 			if seg.ok {
-				routes[seg.target.Project.EnrollmentID] = true
+				routes[seg.target.Project.EnrollmentID] = seg.target
 			}
 		}
 	}
 	parents[id] = routes
 }
 
-func (parents parentRoutes) forEnrollment(eid string) func(string) bool {
-	return func(id string) bool {
-		return parents[id][eid]
+func (parents parentRoutes) forEnrollment(eid string) func(string) (RouteTarget, bool) {
+	return func(id string) (RouteTarget, bool) {
+		target, ok := parents[id][eid]
+		return target, ok
 	}
+}
+
+func (sp *routeSessionPlan) allowsParent(id string) bool {
+	if sp.parentRoute == nil {
+		return !sp.file.RequireParentRoute
+	}
+	_, ok := sp.parentRoute(id)
+	return ok
+}
+
+func (sp *routeSessionPlan) parentsValid(ctx context.Context, worktrees map[string]worktreeOrigin) bool {
+	if sp.parentRoute == nil {
+		return true
+	}
+	for _, id := range ancestorIDs(sp) {
+		target, _ := sp.parentRoute(id)
+		seg := agents.HistorySegment{SourceSystem: sp.file.SourceSystem, SessionID: id, Cwd: target.Checkout.Cwd}
+		switch {
+		case target.recovered:
+			if !worktrees[worktreeKey(seg.Cwd)].verified(ctx, seg) {
+				return false
+			}
+		case target.Location.Kind == routing.Unknown:
+			if !missingUnclaimed(ctx, seg, worktrees) {
+				return false
+			}
+		default:
+			if target.Checkout.Root == "" {
+				seg.FallbackRepoURL = target.Checkout.Remote
+			}
+			loc, _, reason := locateSegmentCheckout(ctx, seg)
+			if reason != "" || loc.Kind != target.Location.Kind || !strings.EqualFold(loc.Repository, target.Location.Repository) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func referencedParentIDs(listed []string, queues ...[]*routeSessionPlan) []string {
@@ -67,7 +108,7 @@ func ancestorIDs(sp *routeSessionPlan) []string {
 	var out []string
 	for cur := sp.file; !cur.OneWayParent && cur.ParentSessionID != "" && !seen[cur.ParentSessionID]; {
 		id := cur.ParentSessionID
-		if sp.allowParent != nil && !sp.allowParent(id) {
+		if !sp.allowsParent(id) {
 			break
 		}
 		seen[id] = true

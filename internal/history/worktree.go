@@ -219,3 +219,18 @@ func (origin worktreeOrigin) verified(ctx context.Context, seg agents.HistorySeg
 	repo, valid := gitx.ParseOrigin(id)
 	return valid && strings.EqualFold(repo.Name, filepath.Base(root)) && routing.Owner(id) != "" && sanitizeCachedRemote(remote) == origin.remote
 }
+
+func (scan fileScan) collectWorktrees(f agents.HistoryFile, claims map[string]worktreeClaim, witnesses map[string][]agents.WorktreeWitness) {
+	for _, seg := range scan.observed {
+		root := cachedWorktreeRoot(seg.Cwd)
+		key := worktreeKey(root)
+		if seg.WorktreeRemote == "" && seg.FallbackRepoURL == "" {
+			claims[key] = worktreeClaim{owner: "ambiguous", conflict: true}
+			continue
+		}
+		observeWorktree(claims, key, seg)
+		if scan.err == nil && root == seg.Cwd && seg.RecordCount > 0 && !seg.UnverifiedRepo && !seg.ExpectedOutsideGit {
+			witnesses[key] = append(witnesses[key], agents.WorktreeWitness{Source: f.SourceSystem, ID: f.SessionID})
+		}
+	}
+}

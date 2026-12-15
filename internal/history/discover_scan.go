@@ -24,7 +24,7 @@ type fileScan struct {
 	skip       string
 	unreadable string
 	segs       []segSummary
-	uncached   []cachedSegment
+	observed   []cachedSegment
 	err        error
 }
 
@@ -192,21 +192,34 @@ func scanHistoryFile(
 	}
 	var fresh []cachedSegment
 	var disableReuse bool
-	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{ScanOnly: true, DisableScanCache: func() { disableReuse = true }}, func(seg agents.HistorySegment) error {
+	opts := agents.HistoryReadOptions{
+		ScanOnly:         true,
+		DisableScanCache: func() { disableReuse = true },
+		ObserveOrigin: func(cwd, remote string) {
+			if cachedWorktreeRoot(cwd) != "" {
+				res.observed = append(res.observed, cachedSegment{Cwd: cwd, FallbackRepoURL: sanitizeCachedRemote(remote), UnverifiedRepo: true})
+			}
+		},
+	}
+	res.err = src.ReadHistory(ctx, f, opts, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		remote := res.addSegment(ctx, seg, resolver, consented)
-		if seg.RecordCount > 0 && (cacheable && !disableReuse || cachedWorktreeRoot(seg.Cwd) != "") {
+		worktree := cachedWorktreeRoot(seg.Cwd) != ""
+		if seg.RecordCount > 0 && (cacheable && !disableReuse || worktree) {
 			cs := cachedSegmentOf(seg)
 			cs.WorktreeRemote = cmp.Or(priorOrigins[cs.Cwd], remote)
-			fresh = append(fresh, cs)
+			if worktree && (cs.FallbackRepoURL != "" || cs.WorktreeRemote != "") {
+				res.observed = append(res.observed, cs)
+			}
+			if cacheable && !disableReuse {
+				fresh = append(fresh, cs)
+			}
 		}
 		return nil
 	})
-	if disableReuse {
-		res.uncached = fresh
-	} else if res.err == nil && cacheable {
+	if !disableReuse && res.err == nil && cacheable {
 		cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: fresh})
 	}
 	return res

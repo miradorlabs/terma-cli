@@ -23,12 +23,13 @@ type codexHistoryParser struct {
 	scanOnly            bool
 	emit                func(agents.HistorySegment) error
 	disableScanCache    func()
+	observeOrigin       func(string, string)
 	allowParent         func(string) bool
 
 	hasMeta       bool
 	metaTime      time.Time
 	metaCwd       string
-	sameCheckout  bool
+	checkout      codexCheckout
 	metaRepoURL   string
 	metaBranch    string
 	originator    string
@@ -259,6 +260,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			p.recordCompaction(pl.Item.ID, trigger, cmp.Or(pl.Item.PreTokens, pl.PreTokens), cmp.Or(pl.Item.PostTokens, pl.PostTokens), durMs, 0, ts)
 			return nil
 		case "UserMessage":
+			if pl.TurnID != "" && pl.TurnID != p.turnID {
+				return nil
+			}
 			var b strings.Builder
 			for _, c := range pl.Item.Content {
 				if c.Text != "" {

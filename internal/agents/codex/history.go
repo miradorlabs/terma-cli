@@ -108,7 +108,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 			}
 			hf := agents.HistoryFile{
 				SourceSystem:       codexSourceSystem,
-				CacheToken:         "codex-session-meta-v2",
+				CacheToken:         "codex-session-meta-v3",
 				SessionID:          sid,
 				ParentSessionID:    parentID,
 				RequireParentRoute: parentID != "",
@@ -213,6 +213,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, opts.ScanOnly, emit)
 	p.setTitleReader(ctx)
 	p.disableScanCache = opts.DisableScanCache
+	p.observeOrigin = opts.ObserveOrigin
 	p.allowParent = opts.AllowParent
 	f, err := os.Open(file.Path)
 	if err != nil {

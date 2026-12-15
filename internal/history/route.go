@@ -100,7 +100,7 @@ func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (R
 }
 
 func (sp *routeSessionPlan) hasRouteEvidence() bool {
-	return sp.allowParent != nil || len(sp.unknownCwds)+len(sp.recoveredCwds)+len(sp.requiredCheckouts) > 0
+	return sp.parentRoute != nil || len(sp.unknownCwds)+len(sp.recoveredCwds)+len(sp.requiredCheckouts) > 0
 }
 
 func (sp *routeSessionPlan) routeEvidenceValid(ctx context.Context, worktrees map[string]worktreeOrigin) bool {
@@ -122,7 +122,7 @@ func (sp *routeSessionPlan) routeEvidenceValid(ctx context.Context, worktrees ma
 			return false
 		}
 	}
-	return true
+	return sp.parentsValid(ctx, worktrees)
 }
 
 func missingUnclaimed(ctx context.Context, seg agents.HistorySegment, worktrees map[string]worktreeOrigin) bool {

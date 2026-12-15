@@ -43,6 +43,9 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 	if pl.Git != nil {
 		repoURL, branch = pl.Git.RepositoryURL, pl.Git.Branch
 	}
+	if repoURL != "" && p.observeOrigin != nil {
+		p.observeOrigin(pl.Cwd, repoURL)
+	}
 	prevURL, prevBranch := p.gitFor(pl.Cwd)
 	if p.parentSessionID != "" && repoURL != prevURL {
 		return errors.New("inconsistent Codex subagent repository")
@@ -54,6 +57,7 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 		return err
 	}
 	p.metaCwd, p.metaRepoURL, p.metaBranch = pl.Cwd, repoURL, branch
+	p.checkout = independentCheckout
 	p.hasMeta = true
 	if !p.scanOnly {
 		p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)

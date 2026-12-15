@@ -80,6 +80,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 				f := agents.HistoryFile{SourceSystem: name, SessionID: id, Path: path, ModTime: time.UnixMilli(st.modTime), CacheToken: st.token}
 				if st.parentID != id && session.ValidID(st.parentID) {
 					f.ParentSessionID = st.parentID
+					f.RequireParentRoute = true
 				}
 				f.Active = opts.ActiveWindow > 0 && (now.Sub(f.ModTime) < opts.ActiveWindow || st.busy)
 				f.OutsideSince = !opts.Since.IsZero() && f.ModTime.Before(opts.Since)

@@ -376,3 +376,35 @@ func (c *cancelingStatter) StatHistorySession(ctx context.Context, f agents.Hist
 	c.cancel()
 	return c.HistorySource.(agents.HistorySessionStatter).StatHistorySession(ctx, f, comp)
 }
+
+func TestOpenCodeParentRequiresSameEnrollment(t *testing.T) {
+	for _, same := range []bool{false, true} {
+		t.Run(fmt.Sprint("same=", same), func(t *testing.T) {
+			r := newOCRig(t)
+			repo := initTestGitRepo(t, confRemoteA)
+			parentRepo := repo
+			if !same {
+				parentRepo = initTestGitRepo(t, confRemoteC)
+			}
+			r.v1("ses_parent", "", parentRepo, "Parent")
+			r.turn("ses_parent", "1", parentRepo, "PARENT_PROMPT")
+			r.at += 24 * 60 * 60 * 1000
+			r.v1("ses_child", "ses_parent", repo, "Child")
+			r.turn("ses_child", "1", repo, "CHILD_PROMPT")
+			c := newOCCapture(t)
+			sum, err := r.upload(twoOrgState(time.Now(), false), c, func(o *Options) {
+				o.Since = time.Now().Add(-36 * time.Hour)
+				o.Holdings = holdingsFunc(func(_ context.Context, _ routing.Project, ids []string) (HeldSet, error) {
+					if slices.Contains(ids, "ses_parent") != same {
+						t.Errorf("lookup %v", ids)
+					}
+					return NewHeldSet(), nil
+				})
+			})
+			if err != nil || sum.SentSessions != 1 {
+				t.Fatalf("%+v err=%v", sum, err)
+			}
+			checkSent(t, c.sent("project-a"), []string{"CHILD_PROMPT"}, []string{"PARENT_PROMPT", "ses_parent"})
+		})
+	}
+}

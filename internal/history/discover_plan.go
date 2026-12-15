@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +52,22 @@ func discoverSources(ctx context.Context, opts Options, now time.Time, activeWin
 		out = append(out, discoveredSource{src: src, files: files})
 	}
 	return out, nil
+}
+
+func deferWorktreeRecovery[T any](ctx context.Context, opts Options, items []T, files func(T) []agents.HistoryFile) ([]T, []T) {
+	if len(opts.worktrees) == 0 {
+		return items, nil
+	}
+	candidate := agents.WorktreeRecoveryCandidate(ctx)
+	var recovery []T
+	regular := slices.DeleteFunc(items, func(item T) bool {
+		if !slices.ContainsFunc(files(item), candidate) {
+			return false
+		}
+		recovery = append(recovery, item)
+		return true
+	})
+	return regular, recovery
 }
 
 type routePlanner struct {
@@ -108,7 +125,8 @@ func discoverAndPlan(
 		opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys,
 		labelFor: labelFor, sum: sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}, cache: cache,
 	}
-	for _, ds := range sources {
+	regular, recovery := deferWorktreeRecovery(ctx, opts, sources, func(ds discoveredSource) []agents.HistoryFile { return ds.files })
+	for _, ds := range append(regular, recovery...) {
 		if err := p.planFiles(ctx, ds.src, ds.files); err != nil {
 			return nil, nil, err
 		}
@@ -122,6 +140,7 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 	scanned := scanHistoryFiles(ctx, src, files, p.resumableKeys, p.resolver, sourceConsentMemo(src, opts), p.cache)
 	defer scanned.stop()
 	claims := make(map[string]worktreeClaim)
+	witnesses := make(map[string][]agents.WorktreeWitness)
 	parents := newParentRoutes(files)
 	for i, f := range files {
 		if err := ctx.Err(); err != nil {
@@ -131,11 +150,7 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 		sum.DiscoveredFiles++
 		scan := scanned.get(i)
 		parents.record(f.SessionID, scan)
-		for _, seg := range scan.uncached {
-			if root := cachedWorktreeRoot(seg.Cwd); root != "" && (seg.WorktreeRemote != "" || seg.FallbackRepoURL != "") {
-				observeWorktree(claims, worktreeKey(root), seg)
-			}
-		}
+		scan.collectWorktrees(f, claims, witnesses)
 		if scan.skip != "" {
 			if scan.unreadable != "" {
 				sum.addUnreadable(scan.unreadable)
@@ -185,7 +200,7 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 			if !opts.DryRun {
 				sp := p.addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
 				if f.RequireParentRoute {
-					sp.allowParent = parents.forEnrollment(eid)
+					sp.parentRoute = parents.forEnrollment(eid)
 				}
 				sp.unknownCwds = unknownCwds
 				if rs.requiresCheckout || f.RequiresCheckout {
@@ -215,6 +230,10 @@ func (p *routePlanner) planFiles(ctx context.Context, src agents.HistorySource, 
 	for key, claim := range claims {
 		if hashHex(opts.worktrees[key].remote) != claim.owner {
 			opts.worktrees[key] = worktreeOrigin{}
+		} else if len(witnesses[key]) > 0 {
+			origin := opts.worktrees[key]
+			origin.witnesses = append(origin.witnesses, witnesses[key]...)
+			opts.worktrees[key] = origin
 		}
 	}
 	return saveWorktreeClaims(p.cache.store, claims)

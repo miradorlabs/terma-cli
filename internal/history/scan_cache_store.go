@@ -45,10 +45,12 @@ func loadScanCacheBatch(ctx context.Context, q queryer, files []agents.HistoryFi
 	if len(files) == 0 {
 		return nil
 	}
+	parents := newParentRoutes(files)
 	args := make([]any, 1, len(files)+1)
 	args[0] = files[0].SourceSystem
 	for _, f := range files {
-		if f.SourceSystem != files[0].SourceSystem || f.Active || f.CompanionReadError != "" || f.OutsideSince && !resumable[SessionKey(f.SourceSystem, f.SessionID)] {
+		_, parent := parents[f.SessionID]
+		if f.SourceSystem != files[0].SourceSystem || f.Active || f.CompanionReadError != "" || f.OutsideSince && !parent && !resumable[SessionKey(f.SourceSystem, f.SessionID)] {
 			continue
 		}
 		args = append(args, f.SessionID)

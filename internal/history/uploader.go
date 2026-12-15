@@ -42,7 +42,7 @@ type routeSessionPlan struct {
 	key               string
 	file              agents.HistoryFile
 	companions        []agents.HistoryFile
-	allowParent       func(string) bool
+	parentRoute       func(string) (RouteTarget, bool)
 	source            agents.HistorySource
 	unknownCwds       map[string]bool
 	recoveredCwds     map[string]bool

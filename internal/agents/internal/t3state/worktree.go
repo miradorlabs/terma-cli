@@ -29,9 +29,10 @@ type worktree struct {
 }
 
 type worktreeIndex struct {
-	sessions      map[nativeSession]worktree
-	owners        map[string]string
-	nativeRemotes map[string]bool
+	sessions       map[nativeSession]worktree
+	owners         map[string]string
+	nativeRemotes  map[string]bool
+	nativeSessions map[string]map[nativeSession]bool
 }
 
 var worktreeCache = sqliteread.NewSnapshotCache[worktreeIndex](t3MaxCachedDBPaths)
@@ -60,14 +61,20 @@ func WorktreeWorkspace(ctx context.Context, source, sessionID, cwd string, witne
 	if !ok || w.root == "" {
 		return ""
 	}
+	required := index.nativeSessions[cwd]
+	matched := make(map[nativeSession]bool)
+	linked := false
 	for _, obs := range witnesses {
 		if obs.Linked && obs.Source == source && obs.ID == sessionID {
-			return w.root
+			linked = true
 		}
-		if obs.ID != sessionID && (obs.Source == "codex" || obs.Source == "grok") &&
-			index.sessions[nativeSession{obs.Source, obs.ID}] == w {
-			return w.root
+		key := nativeSession{obs.Source, obs.ID}
+		if obs.ID != "" && obs.ID != sessionID && required[key] && index.sessions[key] == w {
+			matched[key] = true
 		}
+	}
+	if len(matched) == len(required) && (linked || len(matched) > 0) {
+		return w.root
 	}
 	return ""
 }
@@ -92,6 +99,38 @@ func CheckWorktreePath(ctx context.Context, source, sessionID, cwd string) (stri
 }
 
 func worktreeBinding(ctx context.Context, source, sessionID, cwd string) (worktree, worktreeIndex, bool) {
+	index := loadWorktrees(ctx)
+	if index.sessions == nil || sessionID == "" {
+		return worktree{}, worktreeIndex{}, false
+	}
+	if source == "claude" {
+		source = "claudeAgent"
+	}
+	w, bound := index.sessions[nativeSession{source, sessionID}]
+	owner, claimed := index.owners[cwd]
+	if !bound && !claimed {
+		return worktree{}, index, true
+	}
+	return w, index, w.path == cwd && w.project != "" && owner == w.project &&
+		filepath.IsAbs(w.root) && filepath.Base(w.root) == filepath.Base(filepath.Dir(cwd))
+}
+
+func RecoveryCandidate(ctx context.Context) func(source, id string) bool {
+	index := loadWorktrees(ctx)
+	return func(source, id string) bool {
+		switch source {
+		case "claude":
+			source = "claudeAgent"
+		case "opencode":
+		default:
+			return false
+		}
+		w := index.sessions[nativeSession{source, id}]
+		return w.path != ""
+	}
+}
+
+func loadWorktrees(ctx context.Context) worktreeIndex {
 	path := DefaultDBPath()
 	index, exists, err := worktreeCache.GetOrLoad(ctx, path, true, func(ctx context.Context) (worktreeIndex, error) {
 		var out worktreeIndex
@@ -105,19 +144,10 @@ func worktreeBinding(ctx context.Context, source, sessionID, cwd string) (worktr
 		}
 		return out, err
 	})
-	if err != nil || !exists || index.sessions == nil || sessionID == "" {
-		return worktree{}, worktreeIndex{}, false
+	if err != nil || !exists {
+		return worktreeIndex{}
 	}
-	if source == "claude" {
-		source = "claudeAgent"
-	}
-	w, bound := index.sessions[nativeSession{source, sessionID}]
-	owner, claimed := index.owners[cwd]
-	if !bound && !claimed {
-		return worktree{}, index, true
-	}
-	return w, index, w.path == cwd && w.project != "" && owner == w.project &&
-		filepath.IsAbs(w.root) && filepath.Base(w.root) == filepath.Base(filepath.Dir(cwd))
+	return index
 }
 
 func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
@@ -138,7 +168,7 @@ func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 	if err != nil {
 		return worktreeIndex{}, err
 	}
-	index := worktreeIndex{sessions: make(map[nativeSession]worktree), owners: make(map[string]string), nativeRemotes: make(map[string]bool)}
+	index := worktreeIndex{sessions: make(map[nativeSession]worktree), owners: make(map[string]string), nativeRemotes: make(map[string]bool), nativeSessions: make(map[string]map[nativeSession]bool)}
 	for n := 0; rows.Next(); n++ {
 		if n >= t3SnapshotMaxRows {
 			_ = rows.Close()
@@ -160,10 +190,14 @@ func readWorktrees(ctx context.Context, tx *sql.Tx) (worktreeIndex, error) {
 		} else {
 			index.owners[w.path] = w.project
 		}
+		key := nativeSession{provider.String, id.String}
 		if provider.String == "codex" || provider.String == "grok" {
 			index.nativeRemotes[w.path] = true
+			if index.nativeSessions[w.path] == nil {
+				index.nativeSessions[w.path] = make(map[nativeSession]bool)
+			}
+			index.nativeSessions[w.path][key] = true
 		}
-		key := nativeSession{provider.String, id.String}
 		if prev, known := index.sessions[key]; known && prev != w {
 			w = worktree{}
 		}

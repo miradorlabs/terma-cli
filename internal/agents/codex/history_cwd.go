@@ -53,7 +53,7 @@ func sameCodexCwd(a, b string) bool {
 }
 
 func (p *codexHistoryParser) gitFor(cwd string) (string, string) {
-	if sameCodexCwd(cwd, p.metaCwd) || p.sameCheckout && sameCodexCwd(cwd, p.cwd) {
+	if sameCodexCwd(cwd, p.metaCwd) || (p.checkout == sameCheckout || p.checkout == requireMatchingCheckout) && sameCodexCwd(cwd, p.cwd) {
 		return p.metaRepoURL, p.metaBranch
 	}
 	return "", ""
@@ -73,13 +73,13 @@ func (p *codexHistoryParser) setLocation(cwd string, gitChanged bool) error {
 	if !same && p.parentSessionID != "" {
 		return errors.New("inconsistent Codex subagent location")
 	}
-	var sameCheckout bool
+	var checkout codexCheckout
 	if p.metaRepoURL != "" && cwd != "" && !sameCodexCwd(cwd, p.metaCwd) {
 		if p.disableScanCache != nil {
 			p.disableScanCache()
 		}
 		var err error
-		sameCheckout, err = sameCodexCheckout(p.metaCwd, cwd)
+		checkout, err = compareCodexCheckouts(p.metaCwd, cwd)
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ func (p *codexHistoryParser) setLocation(cwd string, gitChanged bool) error {
 	}
 	p.retireCalls()
 	p.lastPromptText = ""
-	p.sameCheckout = sameCheckout
+	p.checkout = checkout
 	p.cwd = cwd
 	return nil
 }
@@ -115,31 +115,66 @@ func (p *codexHistoryParser) applyContextCwd(raw json.RawMessage) error {
 	return p.setLocation(cwd, false)
 }
 
-func sameCodexCheckout(a, b string) (bool, error) {
+type codexCheckout uint8
+
+const (
+	independentCheckout codexCheckout = iota
+	sameCheckout
+	requireMatchingCheckout
+	unknownCheckout
+)
+
+func compareCodexCheckouts(a, b string) (codexCheckout, error) {
 	if !filepath.IsAbs(a) || !filepath.IsAbs(b) {
-		return false, nil
+		return unknownCheckout, nil
+	}
+	dirB, rootB, err := codexCheckoutInfo(b)
+	if err != nil {
+		return unknownCheckout, err
 	}
 	dirA, rootA, err := codexCheckoutInfo(a)
 	if err != nil {
-		return false, err
+		return unknownCheckout, err
 	}
-	dirB, rootB, err := codexCheckoutInfo(b)
-	if err != nil || dirB == nil {
-		return false, err
+	if dirB == nil {
+		if dirA == nil || rootA == nil {
+			return unknownCheckout, nil
+		}
+		ancestor, ok := gitx.ResolveFolderFS(b)
+		if !ok {
+			return unknownCheckout, nil
+		}
+		_, rootB, err = codexCheckoutInfo(ancestor)
+		if err != nil {
+			return unknownCheckout, err
+		}
+		if rootB != nil && os.SameFile(rootA, rootB) {
+			return sameCheckout, nil
+		}
+		return unknownCheckout, nil
 	}
 	if dirA == nil {
 		ancestor, ok := gitx.ResolveFolderFS(a)
 		if !ok {
-			return false, errors.New("ambiguous Codex starting directory")
+			return unknownCheckout, nil
 		}
 		_, rootA, err = codexCheckoutInfo(ancestor)
-		if err != nil || rootA == nil || rootB == nil {
-			return false, errors.New("unverified Codex checkout change")
+		if err != nil {
+			return unknownCheckout, err
+		}
+		if rootB == nil {
+			return requireMatchingCheckout, nil
+		}
+		if rootA == nil {
+			return independentCheckout, nil
 		}
 	} else if os.SameFile(dirA, dirB) {
-		return false, errors.New("ambiguous Codex checkout alias")
+		return unknownCheckout, errors.New("ambiguous Codex checkout alias")
 	}
-	return rootA != nil && rootB != nil && os.SameFile(rootA, rootB), nil
+	if rootA != nil && rootB != nil && os.SameFile(rootA, rootB) {
+		return sameCheckout, nil
+	}
+	return independentCheckout, nil
 }
 
 func codexCheckoutInfo(path string) (os.FileInfo, os.FileInfo, error) {

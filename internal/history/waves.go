@@ -224,7 +224,10 @@ func runWaves(
 	defer func() { cache.finish(completed) }()
 	routes := map[string]*waveRouteState{}
 	orgBlocked := map[string]string{}
-	waves := sliceWaves(buildFamilies(sources, resumableKeys), defaultWaveFamilies, waveSourceByteSoftCap)
+	families := buildFamilies(sources, resumableKeys)
+	regular, recovery := deferWorktreeRecovery(ctx, opts, families, func(f historyFamily) []agents.HistoryFile { return f.files })
+	waves := sliceWaves(regular, defaultWaveFamilies, waveSourceByteSoftCap)
+	waves = append(waves, sliceWaves(recovery, defaultWaveFamilies, waveSourceByteSoftCap)...)
 	var pending []int
 	if opts.Supervised {
 		pending = opts.pendingByWave(waves, existingStates, resumableKeys)
