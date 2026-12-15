@@ -4,8 +4,8 @@ Unit tests check the cases someone thought to write. These checks cover concurre
 
 | Area | Tool | What it checks |
 |---|---|---|
-| [`history-upload`](history-upload/README.md) | TLA+ | Concurrent upload workers, pacing, setup and checkout checks before every request, separate offline and server retries, bounded parallel discovery, cache hits and cancellation |
-| [`history-queue`](history-queue/README.md) | TLA+ | Parent ordering, session accounting, crash recovery, chunk checkpoints, strike cooldown, holdings lookup and fallback, foreground lock handoff, credential renewal, background job identity and retry deadlines |
+| [`history-upload`](history-upload/README.md) | TLA+ | Concurrent upload workers, pacing, setup and checkout checks before every request, separate offline and server retries, bounded parallel discovery, cache hits, deleted worktree evidence and cancellation |
+| [`history-queue`](history-queue/README.md) | TLA+ | Parent ordering, session accounting, crash recovery, chunk checkpoints, strike cooldown, holdings lookup and fallback, foreground lock handoff, credential renewal, background job identity, sibling readiness, retry deadlines and outage backoff across workers |
 | [`oauth-refresh`](oauth-refresh/README.md) | TLA+ | Multi-process OAuth refresh token rotation, `RefreshInDoubtSince`/`RefreshBudget`/`sendGuard`, `SIGN_IN_RETIRED`, and `user-credentials.json` + OS keychain dual-write consistency |
 | [`relay-fencing`](relay-fencing/README.md) | TLA+ | Live relay account-switch fencing (including ABA `Generation`), `cutoff` drops, hold/pinned queues, outbox `sender.loop`, policy narrowing, and project deselection / `OrgAccessLost` |
 | [`spool-routing`](spool-routing/README.md) | TLA+ | Concurrent hook spool appends, routed multi-parcel flush with `revalidate`/`PartialDelivery`/`ackBatch`, and `setup` vs daemon `refreshProject` routing-state CAS |

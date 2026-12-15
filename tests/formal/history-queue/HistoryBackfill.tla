@@ -4,26 +4,36 @@ EXTENDS Naturals
 CONSTANT Break
 ASSUME Break \in {"none", "useWorkerHome", "shortenOnRestart", "loseOnResume",
                   "crashPenalty", "idleDuringWait", "ignoreSibling",
-                  "retryNewFailure", "inheritFailures"}
+                  "retryNewFailure", "inheritFailures", "countAuthHold",
+                  "countLocked", "countSignedOut", "countDelayed"}
+
+Siblings == {"none", "ready", "pausedAuth", "signedOut", "locked", "delayed"}
 
 \* One queued retry of a previously failed session alongside work which
 \* receives a throttle. A replacement selects a different source.
 VARIABLES phase, homeMatches, sibling, due, remaining, penalty, tried, rejected,
-          replacement, failures, readForeign, early, starved
+          replacement, failures, readForeign, early, starved, churn
 vars == <<phase, homeMatches, sibling, due, remaining, penalty, tried, rejected,
-          replacement, failures, readForeign, early, starved>>
+          replacement, failures, readForeign, early, starved, churn>>
 job == <<homeMatches, sibling, replacement>>
 ledger == <<tried, rejected, failures>>
 waits == <<due, remaining, penalty>>
-bad == <<readForeign, early, starved>>
+bad == <<readForeign, early, starved, churn>>
+
+SiblingReady ==
+    \/ (sibling = "ready" /\ Break # "ignoreSibling")
+    \/ (sibling = "pausedAuth" /\ Break = "countAuthHold")
+    \/ (sibling = "signedOut" /\ Break = "countSignedOut")
+    \/ (sibling = "locked" /\ Break = "countLocked")
+    \/ (sibling = "delayed" /\ Break = "countDelayed")
 
 Init ==
     /\ phase = "queued"
-    /\ homeMatches \in BOOLEAN /\ sibling \in BOOLEAN
+    /\ homeMatches \in BOOLEAN /\ sibling \in Siblings
     /\ due = 0 /\ remaining = 0 /\ penalty = 0
     /\ tried = FALSE /\ rejected = FALSE /\ failures = 0
     /\ replacement = FALSE
-    /\ readForeign = FALSE /\ early = FALSE /\ starved = FALSE
+    /\ readForeign = FALSE /\ early = FALSE /\ starved = FALSE /\ churn = FALSE
 
 Start ==
     /\ phase = "queued" /\ due = 0 /\ penalty = 0
@@ -31,7 +41,7 @@ Start ==
     /\ readForeign' = (~homeMatches /\ phase' = "running")
     /\ early' = (remaining > 0)
     /\ tried' = FALSE
-    /\ UNCHANGED <<job, rejected, failures, waits, starved>>
+    /\ UNCHANGED <<job, rejected, failures, waits, starved, churn>>
 
 Reject ==
     /\ phase = "running" /\ ~replacement /\ ~tried
@@ -42,9 +52,10 @@ Reject ==
 Throttle ==
     /\ phase = "running" /\ tried
     /\ due' \in {1, 3} /\ remaining' = due'
-    /\ phase' = IF due' = 1 /\ (~sibling \/ Break = "ignoreSibling")
+    /\ phase' = IF due' = 1 /\ ~SiblingReady
                 THEN "sleeping" ELSE "queued"
-    /\ starved' = (sibling /\ phase' = "sleeping")
+    /\ starved' = (sibling = "ready" /\ phase' = "sleeping")
+    /\ churn' = (due' = 1 /\ sibling # "ready" /\ phase' = "queued")
     /\ penalty' = IF Break = "crashPenalty" /\ phase' = "queued" THEN 4 ELSE 0
     /\ UNCHANGED <<job, ledger, readForeign, early>>
 
@@ -100,11 +111,13 @@ TypeOK ==
     /\ phase \in {"queued", "running", "sleeping", "paused", "done", "stranded"}
     /\ due \in 0..3 /\ remaining \in 0..3 /\ penalty \in 0..4
     /\ failures \in Nat /\ tried \in BOOLEAN /\ rejected \in BOOLEAN
+    /\ sibling \in Siblings /\ churn \in BOOLEAN
 SameHome == ~readForeign
 DelaySurvives == ~early
 NoExtraBackoff == penalty <= remaining
 RetryRemainsScheduled == phase # "stranded"
 YieldToSibling == ~starved
+StayForShortWait == ~churn
 AtMostOneRejection == failures <= 1
 DoNotInheritFailures == replacement => failures = 0
 =============================================================================

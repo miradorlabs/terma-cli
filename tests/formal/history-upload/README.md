@@ -1,16 +1,17 @@
 # Verify historical session upload transport and parallel discovery (TLA+)
 
-Three TLA+ models cover historical upload in `internal/history/`.
+Four TLA+ models cover historical upload in `internal/history/`.
 
 1. `HistoryUploadTransport.tla` — 4 concurrent upload workers sharing one `RoutePacer` and `pauseGate` (with monotonic `epoch` counter bumped on both held and over-budget 429s), running `BeforeAttempt` (policy/routing recheck) and credential lookup before reserving byte-pacing slots, looping top-of-loop gate waits on overlapping HTTP 429 `Retry-After` extensions, and propagating project route stops (policy change or throttle wait budget exhaustion) via `sessionQueue.pool`.
 2. `HistoryDiscoveryScan.tla` models the ordered merge window of twice the worker count, companion retention, and draining after completion or cancellation.
 3. `HistoryRequestGuards.tla` checks which IDs or content can be sent after a change in setup, selection or checkout, and how retries account for time offline.
+4. `HistoryWorktree.tla` checks whether a missing worktree can be treated as unclaimed after an upgrade, a rescan or cache pruning.
 
 TLC explores interleavings of mutexes, timers, channel handoffs, policy changes, and cancellations that unit tests only sample on chosen schedules.
 
-Sync commit: `bebf2e5e2c040678989da465e508d54acf7c62d2` (original transport line references and the discovery model based on `e986edf8`). Actions and properties marked **[plan-3]** model the full-history-upload design (`plan-3-cli.md` sections B, H and I: `scan_cache`, offline and sleep/wake handling, the final `BeforeAttempt` before every POST). They were written against the design while the Go code landed in the same PR, so their code map names files and functions rather than line numbers; advance this sync commit to that PR's merge commit once the line references are filled in.
+Sync commit for the request and cache checks is `5753f846fdd83d8584f885f4c464a0e25fc2b377`.
 
-The request and cache changes below were checked against `e781d5a66370f1fc211931ab9a784f1cb52023be`. Earlier line references retain their original baseline.
+The original transport and discovery maps retain the earlier baseline `bebf2e5e2c040678989da465e508d54acf7c62d2` and references to `e986edf8`. Entries marked **[plan-3]** cover the scan cache, offline and wake handling, and final request check from sections B, H and I of `plan-3-cli.md`.
 
 ### [plan-3] additions
 
@@ -59,7 +60,16 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `NoStaleRequest` | Each data-host attempt checks the current setup, enrollment and required checkout, including the legacy lookup, sign-in replay and prepared-body retry. |
 | `SetupLossPauses`, `ReplanIfSelected` | Setup loss pauses supervised work. A surviving selection gets a fresh plan after a consent change. A removed enrollment stops. |
 | `OfflineBounded` | A finite offline budget caps the total sleep during one outage, including fast retries and jitter. |
+| `NoWaitPastBudget` | Lookup and upload retries count elapsed request time. A slow failure can finish after the budget expires. It cannot schedule another wait. |
 | `IndependentRetries`, `ReconnectResetsWait` | Only server errors consume the server retry count. A server response ends the previous offline period. |
+
+### `HistoryWorktree.tla`
+
+| Property | What must hold |
+|---|---|
+| `NoPersonalFallback` | Once the ledger has observed repository evidence for a path, losing the cache row cannot make it an unclaimed Personal path. |
+| `OnlyVerifiedOrigin` | Recovery requires evidence from the current parser plus a matching live binding and repository. |
+| `FreshRecovery` | A saved claim still permits recovery after a successful scan and verification. |
 
 ## Code map
 
@@ -70,8 +80,15 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `Change`, `Allowed` | `cli/history_account.go:139` reloads setup and routing. `history/discover_plan.go:177–195` retains required checkouts. `history/route.go:106` validates the current location against the plan. |
 | `Attempt` for lookups | `history/holdings_batch.go:137–167` attaches the guard per batch or legacy filter. `account/api/client.go:310–325` runs it again on replay. `history/holdings_filter.go:133–181` checks the plans for those IDs. |
 | `Attempt` for content | `history/transport.go:201–257` calls the check in `history/session_upload.go:72–99` before credentials and again after pacing. |
-| `Stop` | `history/recheck.go:146–210`, `history/holdings_retry.go:168`, `history/route_stop.go:19`, and `cli/history_supervised_outcome.go:41–111` distinguish setup loss, a removed project and a changed plan. |
-| `Proceed`, `Offline`, `Server` | `history/transport.go:259–345` classifies responses, resets the outage and charges server retries. `history/transport_config.go:170–205` and `history/holdings_retry.go:64–152` use `history/retry_wait.go:107–140` for bounded offline waits. |
+| `Stop` | `history/recheck.go:146–210`, `history/holdings_retry.go:177`, `history/route_stop.go:19`, and `cli/history_supervised_outcome.go:41–111` distinguish setup loss, a removed project and a changed plan. |
+| `Proceed`, `Offline`, `Server` | `history/transport.go:260–349` classifies responses, resets the outage and charges server retries. `history/transport_config.go:169–206` and `history/holdings_retry.go:64–161` use `history/retry_wait.go:115–160` for bounded offline waits. Both paths record the start of a failed attempt and hold the shared gate before deferring. |
+
+### `HistoryWorktree.tla`
+
+| Action | Code in `internal/history/` |
+|---|---|
+| `Load` | `worktree.go:28–148` reads the account and profile ledger. It records hashed path claims before replacing old rows. `route.go:81–99,128–149` and `worktree.go:150` check the current binding and parent origin. |
+| `Refresh` | `scan_cache.go:75–81,265–295` disables writes if reading or saving the evidence failed. `scan_cache_store.go:17–32,95–123` rejects obsolete parses and writes or prunes scan rows. |
 
 ### `HistoryUploadTransport.tla`
 
@@ -90,7 +107,7 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `PropagateRouteStop` | `internal/history/session_upload.go:188-194,224`, `internal/history/session_queue.go:310-329` (`record` sets `stop` and calls `cancelCause(errWorkerStopped)` on policy change or throttle budget exhaustion) |
 | `CancelActiveWorker` | `internal/history/transport.go:226,231,255,278,317` (`ctx.Done()` exits; releases slot on pace sleep cancel) |
 | `CredentialNetErr` [plan-3] | `internal/history/transport_post.go` `t.credential()`: retries only genuine network or 5xx errors from `SignIn.Token`, holding `p.gate` (epoch bump) with `RetryPhaseSignIn` keepalives, then `continue` to the top of `RoutePacer.Send` |
-| `PostNetErr` [plan-3] | `internal/history/transport.go:259–284` detects network errors and captive portals. `internal/history/transport_config.go:177` handles the offline wait without a strike. |
+| `PostNetErr` [plan-3] | `internal/history/transport.go:259–284` detects network errors and captive portals. `internal/history/transport_config.go:179` handles the offline wait without a strike. |
 | `OfflineSleepWake` [plan-3] | `internal/history/sleep_detect.go` `sleepWallAware`, `internal/history/pacer.go` `pauseGate.passed`; the loop continues to the top so `BeforeAttempt` re-runs |
 | `FinalCheck` / `FinalSettle` [plan-3] | `internal/history/transport.go` `RoutePacer.Send`: `p.gate` snapshot check and the unconditional `req.BeforeAttempt(ctx)` after credential acquisition and the pace wait, right before `postOnce`; re-reserve the slot when that check returned after the slot's start (TLC finding above) |
 | `WallClockWake` [plan-3] | `internal/history/sleep_detect.go` (`min(wall, mono)` deadlines, `sleepJumpThreshold = 30s`, `onWake` closes idle connections and forces a keepalive beat) |
@@ -108,7 +125,7 @@ Safety invariants are checked at **post admission** (`transport.go:260`, the fin
 | `ConsumerGetResult` / `ConsumerReleaseSlot` | `internal/history/discover_scan.go:40-50` (`fileScans.get`: `<-s.results[i]`, then non-blocking `<-s.slots`), `internal/history/uploader.go:333-359` |
 | `ConsumerStartEarlyStop` / `ConsumerFinishStop` | `internal/history/discover_scan.go:52-57` (`fileScans.stop`: `cancel()` then `wg.Wait()`), `internal/history/uploader.go:332,334-336,349-351` |
 
-Within `internal/history/`, `waves.go:198–210`, `scan_cache.go:89` and `scan_cache_store.go:44` prefetch up to 250 metadata rows per source in a wave. Larger families use individual reads. `discover_scan.go:111–174` applies the active, cutoff and family checks before using any row. The model treats a prefetched row as available metadata. Its cache hit is the later decision to use the row after fingerprint validation. The model excludes SQL execution and parser version migration.
+Within `internal/history/`, `waves.go:226–236`, `scan_cache.go:93` and `scan_cache_store.go:44` prefetch up to 250 metadata rows per source in a wave. Larger families use individual reads. `discover_scan.go:111–174` applies the active, cutoff and family checks before using any row. The model treats a prefetched row as available metadata. Its cache hit is the later decision to use the row after fingerprint validation. The discovery model excludes SQL execution. The worktree model covers the effect of parser version changes on missing paths.
 
 ## Historical bug regressions (fixed in PR #257 and PR #260)
 
@@ -141,7 +158,8 @@ Note: `pauseGate.epoch` closes strictly the post-429 recheck invariant (and `con
 | `discovery-safety` | `pass` | 3 workers, `Window = 6` (`2 * |Workers|`), 8 files with skipped families, early `stop()`, and cancel: bounded window (including `canceled_read`), 0 companions on pre-scan skips and fast-fail cancels, write-once, no leaks, no deadlock; [plan-3] 3 files with valid `scan_cache` rows, one of them also skipped. |
 | `discovery-cancel-drain` | `pass` (`EventuallyTerminates`) | `LiveSpec` (2 workers): draining every remaining `get(i)` after `ctx` cancel terminates cleanly without deadlock. |
 | `discovery-liveness` | `pass` (`EventuallyTerminates`) | `LiveSpec` (2 workers): normal completion, early `stop()`, and cancel all terminate with zero goroutine leaks. |
-| `requests-safety` | `pass` | 1,889 distinct states. The eight `requests-safety` breaks in `breaks.tsv` each fail the indicated invariant. |
+| `requests-safety` | `pass` | Both lookup and send paths exercise the offline budget. The `ignoreLookupTime` and `ignoreSendTime` breaks violate `NoWaitPastBudget`. |
+| `worktree-safety` | `pass` | Dropping a claim or writing on failure permits Personal fallback. Trusting old or unchecked evidence permits a wrong recovery. Blocking all recovery fails `FreshRecovery`. |
 
 Vacuity breaks in `breaks.tsv` verify each active guard fails when removed from its passing base config: `noGateEpoch`, `noOverBudgetEpochBump`, `noGateWaitLoop`, `noPostGateCheck`, `noGateHold`, `passedClearsAll`, `unboundedWindow` (pre-#257 `53eecd0d`), `keepSkippedCompanions` (pre-#257 `53eecd0d`), `releaseSlotBeforeRecv`, `workerReturnsOnCancel`, and `noCancelBackfill`; [plan-3] `noCredentialRetryGateEpoch` and `skipRecheckAfterOfflineWake` (`NoPostAfterPolicyChangeDuringOfflineWait`), `skipRecheckAfterCredentialOrPace` (`NoPostAfterPolicyChangeAfterCredentialOrPace`), `noReReserveAfterSlowRecheck` (`NoPacingBurst`, the finding above), and `cacheHitBeforeSkipCheck` (`SkippedNeverScanned`).
 
@@ -162,7 +180,9 @@ tests/formal/run.sh history-upload one transport-bug-no-gate-epoch-pace
 
 ## Bounds and assumptions
 
-The request model uses one project and one optional change between attempts. It allows a batch lookup, legacy fallback or sign-in replay, then an upload and retries. It explores up to five offline or server errors, two server retries and offline budgets of 0, 1, 3 or 6 ticks with delays of 1, 2 or 4 ticks. Checks apply when a request is admitted. Existing requests may complete. The model abstracts clock time, the filesystem, concurrent peer scheduling and parser output. The transport and discovery models below cover their own concurrency bounds.
+The request model uses one project and one optional change between attempts. It allows a batch lookup, legacy fallback or sign-in replay, then an upload and retries. It explores up to five offline or server errors across lookups and sends. The model scales the server retry limit to two per call. The Go defaults are three short retries for a lookup and five for a send. Offline budgets are 0, 1, 3 or 6 ticks. Failed attempts take 0 to 2 ticks and waits after jitter take 1, 2 or 4 ticks before clipping. Checks apply when a request is admitted. Existing requests may complete. The model abstracts clock time, the filesystem, concurrent peer scheduling and parser output. The transport and discovery models below cover their own concurrency bounds. `TestCodexRepeatedMetadataCannotRerouteHistory` checks preview, cached discovery, session IDs and transcript content using the real parser and router.
+
+The worktree model follows one exact path in one account and profile. It assumes an otherwise eligible Personal route and an absent checkout. A row has no evidence, obsolete evidence or one current unambiguous origin. A successful read and claim write happen before any replacement or prune. The verification result abstracts the filesystem and T3 binding. Go tests exercise the real parser, SQLite errors, conflicts and nested paths.
 
 - **Upload transport:** 4 workers in `transport-safety-4w` and `transport-bug-no-gate-epoch-pace`, 3 workers in `transport-safety-3w-overlapping-429`, `transport-liveness-termination`, and `transport-liveness-complete` (without symmetry for `LiveSpec`); 1 chunk per worker, uniform `Pace = 1` tick, `RetryAfter` 2–3 ticks, 1–2 server 429s, `ThrottleBudget` 1–2, at most 2 slow-preflight ticks. Time uses urgent-step discrete ticks: `Tick` advances time while workers sleep or sit in slow preflight I/O (`credential`), but does not insert arbitrary OS preemption pauses between a zero-I/O post-sleep check and admission (so `NoPacingBurst` checks pacer slot spacing rather than OS scheduling jitter).
 - **Admission-time boundary (`transport.go:260 -> 423`):** `p.gate.mu` is released at `transport.go:260` before `t.postOnce` calls `client.Do` at line 423. The model checks safety invariants at that admission decision; a peer 429 hold arriving between line 260 and line 423 overlaps the already-admitted request on the wire and is not preventable without holding the gate mutex across HTTP I/O.

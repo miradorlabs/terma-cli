@@ -20,6 +20,7 @@ spec_of() {
     holdings-*) echo HistoryHoldings ;;
     preempt-*) echo HistoryPreempt ;;
     backfill-*) echo HistoryBackfill ;;
+    outage-*) echo HistoryOutage ;;
     *) echo "unknown model for $1" >&2; exit 2 ;;
   esac
 }

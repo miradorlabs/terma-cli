@@ -14,3 +14,4 @@ discovery-safety	pass
 discovery-cancel-drain	pass	EventuallyTerminates
 discovery-liveness	pass	EventuallyTerminates
 requests-safety	pass
+worktree-safety	pass

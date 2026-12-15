@@ -18,6 +18,7 @@ spec_of() {
   case "$1" in
     transport-*) echo HistoryUploadTransport ;;
     requests-*) echo HistoryRequestGuards ;;
+    worktree-*) echo HistoryWorktree ;;
     discovery-*) echo HistoryDiscoveryScan ;;
     *) echo "unknown model for $1" >&2; exit 2 ;;
   esac

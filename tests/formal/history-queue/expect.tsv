@@ -14,3 +14,4 @@ holdings-batch-3w	pass
 preempt-safety	pass
 preempt-liveness	pass	ForegroundEventuallyRuns
 backfill-safety	pass
+outage-safety	pass

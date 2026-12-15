@@ -51,3 +51,13 @@ backfill-safety	idleDuringWait	RetryRemainsScheduled	fail:RetryRemainsScheduled	
 backfill-safety	ignoreSibling	YieldToSibling	fail:YieldToSibling	invariant
 backfill-safety	retryNewFailure	AtMostOneRejection	fail:AtMostOneRejection	invariant
 backfill-safety	inheritFailures	DoNotInheritFailures	fail:DoNotInheritFailures	invariant
+backfill-safety	countAuthHold	StayForShortWait	fail:StayForShortWait	invariant
+backfill-safety	countSignedOut	StayForShortWait	fail:StayForShortWait	invariant
+backfill-safety	countLocked	StayForShortWait	fail:StayForShortWait	invariant
+backfill-safety	countDelayed	StayForShortWait	fail:StayForShortWait	invariant
+outage-safety	forgetOnSpawn	NoFastRestart	fail:NoFastRestart	invariant
+outage-safety	clearBoth	EndpointIsolation	fail:EndpointIsolation	invariant
+outage-safety	keepOnResponse	EndpointIsolation	fail:EndpointIsolation	invariant
+outage-safety	inheritOutage	EndpointIsolation	fail:EndpointIsolation	invariant
+outage-safety	uncappedJitter	DelayCapped	fail:DelayCapped	invariant
+outage-safety	flatDelay	BackoffSurvives	fail:BackoffSurvives	invariant
