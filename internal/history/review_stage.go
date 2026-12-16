@@ -27,7 +27,7 @@ CREATE INDEX IF NOT EXISTS upload_v2_family ON upload_v2_stage(enrollment,source
 CREATE INDEX IF NOT EXISTS upload_v2_lookup ON upload_v2_stage(enrollment,checked,skip,resume DESC,activity DESC,source,root);
 CREATE TEMP TABLE IF NOT EXISTS upload_v2_groups (
  enrollment TEXT NOT NULL,source TEXT NOT NULL,root TEXT NOT NULL,
- activity INTEGER NOT NULL, resume INTEGER NOT NULL, ready INTEGER NOT NULL, 
+ activity INTEGER NOT NULL, resume INTEGER NOT NULL, ready INTEGER NOT NULL,
  sequence INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(enrollment,source,root)
 );
