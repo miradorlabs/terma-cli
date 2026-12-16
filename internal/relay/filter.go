@@ -24,6 +24,10 @@ func NewContentFilter(capturers []shape.Capturer) *ContentFilter {
 	return &ContentFilter{rules: compose(nil, capturers)}
 }
 
+func (f *ContentFilter) Configured() bool {
+	return f != nil && f.rules != nil
+}
+
 func (f *ContentFilter) FilterLogs(msg *logspb.LogsData, prompts, toolContent bool) (int, map[string]int) {
 	if f == nil || f.rules == nil || msg == nil {
 		return 0, nil

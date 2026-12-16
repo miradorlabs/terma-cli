@@ -28,6 +28,7 @@ type Chunk struct {
 }
 
 type PreparedSegment struct {
+	result *agents.HistoryResult
 	Logs   *logspb.LogsData
 	Traces *tracepb.TracesData
 }
@@ -50,6 +51,10 @@ func prepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 		native := cloneLogs(seg.NativeLogs)
 		if filter != nil {
 			filter.FilterLogs(native, prompts, toolContent)
+		}
+		if seg.Result != nil {
+			out.result = seg.Result
+			encodeResults(native, seg.Result, prompts, toolContent && filter.Configured())
 		}
 		relay.StampLogs(native, stamp)
 		ensureHistorical(native)
@@ -320,6 +325,10 @@ func newChunkWriterTarget(maxBytes, targetBytes int, onChunk func(Chunk) error) 
 }
 
 func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
+	return w.addLogs(batch, nil)
+}
+
+func (w *ChunkWriter) addLogs(batch *logspb.LogsData, result *agents.HistoryResult) error {
 	for _, rl := range batch.GetResourceLogs() {
 		resOverhead := proto.Size(rl.Resource) + len(rl.SchemaUrl) + 32
 		for _, sl := range rl.GetScopeLogs() {
@@ -340,7 +349,7 @@ func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
 			for _, lr := range sl.GetLogRecords() {
 				recSize := proto.Size(lr) + 16
 				if recSize+scopeOverhead > w.maxBytes && singleLogSize(rl, sl, lr) > w.maxBytes {
-					fitted, ok := fitLogRecord(rl, sl, lr, w.maxBytes)
+					fitted, ok := fitLogRecord(rl, sl, lr, w.maxBytes, result)
 					if !ok {
 						w.dropRecord()
 						continue

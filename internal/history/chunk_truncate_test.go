@@ -52,7 +52,7 @@ func TestFitLogRecordCutsPlainBodyAndKeepsIdentity(t *testing.T) {
 		},
 	}
 	orig := proto.CloneOf(lr)
-	got, ok := fitLogRecord(rl, sl, lr, 1024)
+	got, ok := fitLogRecord(rl, sl, lr, 1024, nil)
 	if !ok {
 		t.Fatal("fitLogRecord refused a record with one long body")
 	}
@@ -81,7 +81,7 @@ func TestFitLogRecordPrefersPlainTextOverJSON(t *testing.T) {
 		truncKV("gen_ai.input.messages", js),
 		truncKV("gen_ai.output.text", strings.Repeat("p", 600)),
 	}}
-	got, ok := fitLogRecord(rl, sl, lr, 1024)
+	got, ok := fitLogRecord(rl, sl, lr, 1024, nil)
 	if !ok {
 		t.Fatal("fitLogRecord refused the record")
 	}
@@ -104,7 +104,7 @@ func TestFitLogRecordCutsJSONWhenPlainTextIsNotEnough(t *testing.T) {
 		truncKV("gen_ai.input.messages", js),
 		truncKV("gen_ai.output.text", strings.Repeat("p", 200)),
 	}}
-	got, ok := fitLogRecord(rl, sl, lr, 1024)
+	got, ok := fitLogRecord(rl, sl, lr, 1024, nil)
 	if !ok {
 		t.Fatal("fitLogRecord refused the record")
 	}
@@ -125,7 +125,7 @@ func TestFitLogRecordCutsOnRuneBoundariesAndNestedValues(t *testing.T) {
 			truncStr(strings.Repeat("é", 2000)),
 		}}}}},
 	}}}}}
-	got, ok := fitLogRecord(rl, sl, lr, 1024)
+	got, ok := fitLogRecord(rl, sl, lr, 1024, nil)
 	if !ok {
 		t.Fatal("fitLogRecord refused the record")
 	}
@@ -188,13 +188,13 @@ func TestFitIsDeterministic(t *testing.T) {
 		truncKV("b", strings.Repeat("y", 900)),
 		truncKV("a", strings.Repeat("z", 900)),
 	}}
-	first, ok := fitLogRecord(rl, sl, lr, 1024)
+	first, ok := fitLogRecord(rl, sl, lr, 1024, nil)
 	if !ok {
 		t.Fatal("fitLogRecord refused the record")
 	}
 	want, _ := proto.MarshalOptions{Deterministic: true}.Marshal(first)
 	for range 20 {
-		again, _ := fitLogRecord(rl, sl, lr, 1024)
+		again, _ := fitLogRecord(rl, sl, lr, 1024, nil)
 		got, _ := proto.MarshalOptions{Deterministic: true}.Marshal(again)
 		if string(got) != string(want) {
 			t.Fatal("fitLogRecord is not deterministic")

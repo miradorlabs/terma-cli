@@ -12,6 +12,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -36,7 +37,7 @@ type truncLeaf struct {
 	set    func(string)
 }
 
-func fitLogRecord(rl *logspb.ResourceLogs, sl *logspb.ScopeLogs, lr *logspb.LogRecord, maxBytes int) (*logspb.LogRecord, bool) {
+func fitLogRecord(rl *logspb.ResourceLogs, sl *logspb.ScopeLogs, lr *logspb.LogRecord, maxBytes int, result *agents.HistoryResult) (*logspb.LogRecord, bool) {
 	c := proto.CloneOf(lr)
 	c.Attributes = stampTruncated(c.Attributes)
 	env := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
@@ -44,6 +45,16 @@ func fitLogRecord(rl *logspb.ResourceLogs, sl *logspb.ScopeLogs, lr *logspb.LogR
 		SchemaUrl: rl.GetSchemaUrl(),
 		ScopeLogs: []*logspb.ScopeLogs{{Scope: sl.GetScope(), SchemaUrl: sl.GetSchemaUrl(), LogRecords: []*logspb.LogRecord{c}}},
 	}}}
+	if result != nil && matchesResult(sl, c, result) {
+		if v, ok := uniqueValue(c.Attributes, result.WireKey).GetValue().(*commonpb.AnyValue_StringValue); ok {
+			original := v.StringValue
+			leaf := truncLeaf{get: func() string { return v.StringValue }, set: func(s string) { v.StringValue = s }}
+			if shrinkLeaves(env, []truncLeaf{leaf}, maxBytes) {
+				return c, true
+			}
+			v.StringValue = original
+		}
+	}
 	var leaves []truncLeaf
 	if c.Body != nil {
 		leaves = collectValueLeaves(leaves, "body", c.Body)

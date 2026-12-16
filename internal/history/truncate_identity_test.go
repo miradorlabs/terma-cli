@@ -17,7 +17,7 @@ func TestOversizedLogsPreserveCorrelationIDs(t *testing.T) {
 	for _, k := range []string{semconv.SessionIDKey, "conversation.id", "thread.id", "thread_id", semconv.GenAIToolCallIDKey, semconv.TermaAgentIDKey, semconv.TermaAgentParentIDKey, semconv.TermaSessionParentIDKey, semconv.TermaMessageIDKey, semconv.TermaTurnIDKey} {
 		lr.Attributes = append(lr.Attributes, truncKV(k, id))
 	}
-	got, ok := fitLogRecord(rl, sl, lr, 2048)
+	got, ok := fitLogRecord(rl, sl, lr, 2048, nil)
 	if !ok || singleLogSize(rl, sl, got) > 2048 {
 		t.Fatal("record did not fit")
 	}
@@ -26,7 +26,7 @@ func TestOversizedLogsPreserveCorrelationIDs(t *testing.T) {
 			t.Errorf("cut %s", attr.Key)
 		}
 	}
-	if _, ok := fitLogRecord(rl, sl, lr, 256); ok {
+	if _, ok := fitLogRecord(rl, sl, lr, 256, nil); ok {
 		t.Fatal("fit by corrupting identity")
 	}
 }
@@ -38,7 +38,7 @@ func BenchmarkFitManyLeaves(b *testing.B) {
 		lr.Attributes = append(lr.Attributes, truncKV(fmt.Sprint(i), strings.Repeat("x", 256)))
 	}
 	for b.Loop() {
-		if _, ok := fitLogRecord(rl, sl, lr, 140000); !ok {
+		if _, ok := fitLogRecord(rl, sl, lr, 140000, nil); !ok {
 			b.Fatal("did not fit")
 		}
 	}

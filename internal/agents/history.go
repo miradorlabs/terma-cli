@@ -49,7 +49,13 @@ type HistoryReadOptions struct {
 	AdmitPath           func(cwd, target string, isDir bool) bool
 }
 
+type HistoryResult struct {
+	Scope, Event, InternalKey, WireKey string
+	RequiresPrompts                    func(tool string) bool
+}
+
 type HistorySegment struct {
+	Result             *HistoryResult
 	SourceSystem       string
 	SessionID          string
 	Cwd                string

@@ -152,7 +152,7 @@ func (w *ChunkWriter) AddPrepared(seg PreparedSegment) error {
 		}
 	}
 	if seg.Logs != nil {
-		if err := w.Add(seg.Logs); err != nil {
+		if err := w.addLogs(seg.Logs, seg.result); err != nil {
 			return err
 		}
 	}
