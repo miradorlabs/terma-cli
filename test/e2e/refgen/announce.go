@@ -3,15 +3,16 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
 type Announcement struct {
+	failedRuns   []uint64
 	Harness      string        `json:"harness"`
 	Name         string        `json:"name"`
 	Version      string        `json:"version"`
@@ -119,8 +120,9 @@ func checked(s, previous *Snapshot) bool {
 	return true
 }
 
-func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
-	partialBefore func(version string) bool, now time.Time) []Announcement {
+func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
+	partialBefore func(version string) bool) []Announcement {
+	now := n.now
 	if before == "" || site == "" {
 		return nil
 	}
@@ -179,6 +181,14 @@ func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map
 		if !a.Completed {
 			c.AnnouncedAt = &now
 			a.Text = postText(a)
+		}
+		if len(a.Failed) > 0 {
+			version := supportVersion(s)
+			for _, row := range n.history {
+				if row.Harness == s.Harness && row.Version == version && row.Result == "fail" && row.RunID != 0 && !slices.Contains(a.failedRuns, row.RunID) {
+					a.failedRuns = append(a.failedRuns, row.RunID)
+				}
+			}
 		}
 		a.Slack = slackMessage(a)
 		out = append(out, a)
@@ -301,9 +311,13 @@ func slackMessage(a Announcement) *SlackMessage {
 	if a.CompareURL != "" {
 		buttons = append(buttons, button("Compare with "+a.Previous, a.CompareURL))
 	}
-	if len(a.Failed) > 0 {
-		if id, err := strconv.ParseUint(os.Getenv("GITHUB_RUN_ID"), 10, 64); err == nil && id > 0 && os.Getenv("GITHUB_REPOSITORY") != "" {
-			buttons = append(buttons, button("View test run", fmt.Sprintf("https://github.com/%s/actions/runs/%d", os.Getenv("GITHUB_REPOSITORY"), id)))
+	if repo := os.Getenv("GITHUB_REPOSITORY"); repo != "" {
+		for i, id := range a.failedRuns {
+			label := "View test run"
+			if len(a.failedRuns) > 1 {
+				label += fmt.Sprintf(" %d", i+1)
+			}
+			buttons = append(buttons, button(label, fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, id)))
 		}
 	}
 	blocks = append(blocks, SlackBlock{Type: "actions", Elements: buttons})

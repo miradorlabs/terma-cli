@@ -979,7 +979,9 @@ highlights, links to the page and comparison, `text` (up to 280 characters) and
 `slack` (the Slack payload). A genuine failure is reported. Partial captures, skipped checks,
 exhausted retries without results, first publications and backfills stay silent. A release
 announced as partial under the earlier policy can receive a single verified follow-up
-(`completed`) with the same breakdown.
+(`completed`) with the same breakdown. Failed checks carry the originating workflow
+`run_id` in compatibility history when available. Slack uses those IDs for test links,
+including when a later capture completes the report.
 
 ## recent.json
 

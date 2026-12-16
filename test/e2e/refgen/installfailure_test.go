@@ -143,13 +143,14 @@ func TestSlackExplainsGlobalModeFailure(t *testing.T) {
 	if news := run(n); len(news) != 0 {
 		t.Fatalf("setup failed but announced %+v", news)
 	}
+	n.history[0].RunID = 707
 	n.history[0].Result, n.history[0].Why = "fail", "Sessions outside a repository reached the wrong project"
 	news := run(n)
 	if len(news) != 1 {
 		t.Fatalf("expected one verified failure, got %+v", news)
 	}
 	s := news[0].Slack.Blocks[1].Text.Text
-	if !strings.Contains(string(marshalPlain(news[0].Slack)), "https://github.com/org/cli/actions/runs/808") {
+	if s := string(marshalPlain(news[0].Slack)); !strings.Contains(s, "https://github.com/org/cli/actions/runs/707") || strings.Contains(s, "runs/808") {
 		t.Error("missing the failing run link")
 	}
 	for _, want := range []string{"Linux", n.history[0].Why, "1 of 2"} {

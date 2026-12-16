@@ -193,16 +193,19 @@ func (sb *Sandbox) CodexExec(route Route, prompt string, extra ...string) *Codex
 	cmd.Stdin = nil
 	done := make(chan error, 1)
 	if err := cmd.Start(); err != nil {
+		blockChecks(t, "The test could not start Codex")
 		t.Fatalf("start codex: %v", err)
 	}
 	go func() { done <- cmd.Wait() }()
 	select {
 	case err := <-done:
 		if err != nil {
+			checkFailure(t, "Codex exited with an error during the test turn")
 			t.Fatalf("codex exec: %v\n%s\n%s", err, stdout.String(), stderr.String())
 		}
 	case <-time.After(scenarioTimeout):
 		_ = cmd.Process.Kill()
+		checkFailure(t, "Codex did not finish the test turn before the timeout")
 		t.Fatalf("codex exec did not finish in %v\n%s\n%s", scenarioTimeout, stdout.String(), stderr.String())
 	}
 	run := &CodexRun{Route: route, Stdout: stdout.String(), Stderr: stderr.String()}
@@ -222,6 +225,7 @@ func (sb *Sandbox) CodexExec(route Route, prompt string, extra ...string) *Codex
 		}
 	}
 	if run.ThreadID == "" {
+		checkFailure(t, "Codex did not report starting a thread")
 		t.Fatalf("codex exec printed no thread.started:\n%s\n%s", run.Stdout, run.Stderr)
 	}
 	return run

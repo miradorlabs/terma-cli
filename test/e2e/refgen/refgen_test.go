@@ -854,7 +854,6 @@ func TestLoadedChangelogIsBounded(t *testing.T) {
 }
 
 func TestSlackMessageJSON(t *testing.T) {
-	t.Setenv("GITHUB_RUN_ID", "")
 	undoc, sig := 2, "revoked"
 	for a, want := range map[*Announcement]string{
 		{Harness: "claude", Name: "Claude Code", Version: "2.1.319", Previous: "2.1.318", URL: "https://terma.ai/h/claude/2.1.319",

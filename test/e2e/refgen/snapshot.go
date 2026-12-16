@@ -20,6 +20,7 @@ type HistoryEntry struct {
 	Capability string    `json:"capability"`
 	Result     string    `json:"result"`
 	LastRun    time.Time `json:"last_run"`
+	RunID      uint64    `json:"run_id,omitempty"`
 	Why        string    `json:"why,omitempty"`
 }
 
@@ -250,16 +251,20 @@ func deriveTelemetryProbe(s *Snapshot, p e2e.Profile) {
 	s.Telemetry = v
 }
 
+func supportVersion(s *Snapshot) string {
+	if agentOf(s.Harness) != s.Harness {
+		if v := agentVersion(s); v != "" {
+			return v
+		}
+	}
+	return s.Version
+}
+
 func (n night) deriveSupport(s *Snapshot) {
 	var caps []refdiff.Capability
 	pass, fail := 0, 0
 	coreFailed := false
-	version := s.Version
-	if agentOf(s.Harness) != s.Harness {
-		if v := agentVersion(s); v != "" {
-			version = v
-		}
-	}
+	version := supportVersion(s)
 	for _, h := range n.history {
 		if h.Harness != s.Harness || h.Version != version {
 			continue
