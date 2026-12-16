@@ -125,24 +125,30 @@ func TestCodexDirectoryAliasCannotLoseOrigin(t *testing.T) {
 }
 
 func TestCodexStandaloneCommandMustBelongToCurrentTurn(t *testing.T) {
+	a, b := workPath("a"), workPath("b")
+	turn := func(id, dir string) string {
+		return jsonText(map[string]string{"turn_id": id, "cwd": dir})
+	}
 	for _, tc := range []struct {
 		name, change, turn, cwd string
 		keep                    bool
 	}{
-		{"matching", `{"turn_id":"new","cwd":"/work/b"}`, "new", "file:///work/b", true},
-		{"started before context", `{"turn_id":"new","cwd":"/work/b"}`, "new", "", true},
-		{"standalone", `{"turn_id":"new","cwd":"/work/b"}`, "new", "", true},
-		{"late", `{"turn_id":"new","cwd":"/work/b"}`, "old", "file:///work/a", false},
-		{"wrong turn", `{"turn_id":"new","cwd":"/work/b"}`, "old", "", false},
-		{"wrong location", `{"turn_id":"new","cwd":"/work/b"}`, "new", "file:///work/a", false},
-		{"untagged", `{"turn_id":"new","cwd":"/work/b"}`, "", "file:///work/a", false},
-		{"no evidence", `{"turn_id":"new","cwd":"/work/b"}`, "", "", false},
-		{"same location", `{"turn_id":"new","cwd":"/work/a"}`, "old", "", false},
-		{"stale turn", `{"cwd":"/work/b"}`, "old", "", false},
+		{"matching native", turn("new", b), "new", b, true},
+		{"wrong native", turn("new", b), "new", a, false},
+		{"matching", turn("new", b), "new", fileURL(b), true},
+		{"started before context", turn("new", b), "new", "", true},
+		{"standalone", turn("new", b), "new", "", true},
+		{"late", turn("new", b), "old", fileURL(a), false},
+		{"wrong turn", turn("new", b), "old", "", false},
+		{"wrong location", turn("new", b), "new", fileURL(a), false},
+		{"untagged", turn("new", b), "", fileURL(a), false},
+		{"no evidence", turn("new", b), "", "", false},
+		{"same location", turn("new", a), "old", "", false},
+		{"stale turn", jsonText(map[string]string{"cwd": b}), "old", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			lines := []string{
-				`{"type":"turn_context","payload":{"turn_id":"old","cwd":"/work/a"}}`,
+				`{"type":"turn_context","payload":` + turn("old", a) + `}`,
 				`{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"call-1","name":"exec","input":"command"}}`,
 				`{"type":"turn_context","payload":` + tc.change + `}`,
 				fmt.Sprintf(`{"type":"event_msg","payload":{"type":"item_completed","turn_id":%q,"item":{"type":"CommandExecution","id":"exec-1","cwd":%q,"command":["command"],"formatted_output":"MARKER"}}}`, tc.turn, tc.cwd),
@@ -154,11 +160,11 @@ func TestCodexStandaloneCommandMustBelongToCurrentTurn(t *testing.T) {
 			for _, scan := range []bool{true, false} {
 				segs := readCodexShapes(t, agents.HistoryFile{SessionID: "s", Path: path}, false, scan)
 				if tc.keep && (len(segs) != 1 || segs[0].RecordCount != 2) || !tc.keep && len(segs) != 0 {
-					t.Errorf("scan=%t segments=%+v", scan, segs)
+					t.Errorf("scan=%t segment count=%d, keep=%t", scan, len(segs), tc.keep)
 				}
 			}
 			if _, wire := readCodexLines(t, lines); strings.Contains(wire, "MARKER") != tc.keep {
-				t.Errorf("unexpected replay %q", wire)
+				t.Errorf("result present=%t, want %t", !tc.keep, tc.keep)
 			}
 		})
 	}
