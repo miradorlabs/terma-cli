@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T13:21:49.660268583Z",
+  "generated_at": "2026-12-16T14:20:44.308528337Z",
   "versions": [
     {
       "harness": "copilot",
@@ -74,9 +74,11 @@
       "name": "Codex app",
       "version": "26.1212.42035",
       "released_at": "2026-12-16T07:38:30Z",
-      "captured_at": "2026-12-16T08:02:49.323349728Z",
-      "platforms": [],
-      "support": "untested",
+      "captured_at": "2026-12-16T14:20:44.308528337Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
       "previous": "26.1212.41730",
       "changes": 0,
       "categories": {},
@@ -88,10 +90,9 @@
       },
       "undocumented": null,
       "highlights": [],
-      "signing": null,
-      "partial": true,
-      "attempted_at": "2026-12-16T08:02:49.323349728Z",
-      "attempts": 1
+      "signing": "valid",
+      "attempted_at": "2026-12-16T14:20:44.308528337Z",
+      "attempts": 2
     },
     {
       "harness": "codex-desktop",

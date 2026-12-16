@@ -29,6 +29,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop agents.options.--cloud": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop agents.options.--config": {
       "kind": "option",
       "ranges": [
@@ -61,6 +72,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop agents.options.--env": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop agents.options.--help": {
       "kind": "option",
@@ -293,6 +315,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop app-server.options.--startup-oauth": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop app-server.options.--startup-sign-out": {
       "kind": "option",
       "ranges": [
@@ -463,8 +496,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -474,8 +507,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -485,8 +518,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -496,8 +529,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -507,8 +540,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -738,8 +771,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -749,8 +782,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -760,8 +793,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -771,8 +804,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -782,8 +815,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -793,8 +826,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -804,8 +837,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -815,8 +848,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -826,8 +859,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -837,8 +870,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -848,8 +881,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -1459,6 +1492,28 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec-server.options.--chatgpt-account-id": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex-desktop exec-server.options.--chatgpt-token-stdin": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec-server.options.--concurrent-requests": {
       "kind": "option",
       "ranges": [
@@ -1558,6 +1613,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec-server.options.--linux-sandbox-transparent-tcp": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec-server.options.--listen": {
       "kind": "option",
       "ranges": [
@@ -1591,6 +1657,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec-server.options.--registration-bearer-stdin": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec-server.options.--remote": {
       "kind": "option",
       "ranges": [
@@ -1623,6 +1700,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop exec-server.options.--tcp-upstream-proxy": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop exec-server.options.--use-agent-identity-auth": {
       "kind": "option",
@@ -1745,6 +1833,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec.options.--cloud": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec.options.--color": {
       "kind": "option",
       "ranges": [
@@ -1821,6 +1920,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop exec.options.--env": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop exec.options.--ephemeral": {
       "kind": "option",
@@ -1954,6 +2064,28 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec.options.--remote": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex-desktop exec.options.--remote-auth-token-env": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec.options.--sandbox": {
       "kind": "option",
       "ranges": [
@@ -1997,6 +2129,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop exec.options.--trust": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop exec.options.--version": {
       "kind": "option",
@@ -2174,6 +2317,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop fork.options.--cloud": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop fork.options.--config": {
       "kind": "option",
       "ranges": [
@@ -2228,6 +2382,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop fork.options.--env": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop fork.options.--help": {
       "kind": "option",
@@ -3274,6 +3439,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop resume.options.--cloud": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop resume.options.--config": {
       "kind": "option",
       "ranges": [
@@ -3328,6 +3504,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop resume.options.--env": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop resume.options.--help": {
       "kind": "option",
@@ -3614,6 +3801,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop review.options.--trust": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop review.options.--uncommitted": {
       "kind": "option",
@@ -4110,6 +4308,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop.options.--cloud": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop.options.--config": {
       "kind": "option",
       "ranges": [
@@ -4164,6 +4373,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop.options.--env": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop.options.--help": {
       "kind": "option",
@@ -4616,6 +4836,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.CODEX_BUNDLED_STATSIG_CLIENT_KEY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CODEX_BWRAP_SHA256": {
       "kind": "env_var",
       "ranges": [
@@ -4632,8 +4863,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -4643,8 +4874,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -4654,8 +4885,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -4836,6 +5067,28 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.CODEX_MCP_PARENT_BINDING": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CODEX_MCP_PARENT_PID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CODEX_OSS_BASE_URL": {
       "kind": "env_var",
       "ranges": [
@@ -4857,6 +5110,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.CODEX_POWERSHELL_PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.CODEX_REFRESH_TOKEN_URL_OVERRIDE": {
       "kind": "env_var",
@@ -4918,8 +5182,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -4962,8 +5226,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -5039,8 +5303,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -5088,6 +5352,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.HC_TERMINAL_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.HERDR_ENV": {
       "kind": "env_var",
@@ -5188,6 +5463,39 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.OPENAI_IDENTITY_TOKEN_SOURCE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.OPENAI_SPIFFE_AUDIENCE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.OPENAI_SPIFFE_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.OPENAI_WORKLOAD_IDENTITY_CONTEXT": {
       "kind": "env_var",
       "ranges": [
@@ -5198,6 +5506,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.ORCA_IMAGE_PROTOCOL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": {
       "kind": "env_var",
@@ -5253,6 +5572,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.SPIFFE_ENDPOINT_SOCKET": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.SSH_CONNECTION": {
       "kind": "env_var",
@@ -5347,8 +5677,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -5463,6 +5793,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.WAYLAND_SOCKET": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.WEZTERM_EXECUTABLE": {
       "kind": "env_var",
       "ranges": [
@@ -5518,13 +5859,35 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.XDG_RUNTIME_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.XDG_SESSION_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.ZELLIJ": {
       "kind": "env_var",
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -5534,8 +5897,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -5545,8 +5908,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -6117,8 +6480,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -6128,8 +6491,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
         }
       ],
       "since_bounded": false
@@ -6375,6 +6738,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.code_mode": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.code_mode.heartbeat_interval_s": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.compact_prompt": {
       "kind": "setting",
@@ -6717,6 +7102,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.agent_message_board_mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.analytics_plan_history": {
       "kind": "setting",
       "ranges": [
@@ -6882,6 +7278,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.async_compaction_root_only": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.auth_elicitation": {
       "kind": "setting",
       "ranges": [
@@ -6959,6 +7366,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.catalog_apps_instructions": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.chatgpt_account_switching": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.chronicle": {
       "kind": "setting",
       "ranges": [
@@ -6980,6 +7409,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.cli_resume_account_check": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.code_mode": {
       "kind": "setting",
@@ -7058,6 +7498,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.code_mode_all_tools_schema": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.code_mode_buffered_exec": {
       "kind": "setting",
       "ranges": [
@@ -7135,6 +7586,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.code_mode_mcp_result_dedup": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.code_mode_only": {
       "kind": "setting",
       "ranges": [
@@ -7167,6 +7629,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.code_mode_schema_composition": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.code_mode_tool_description_first": {
       "kind": "setting",
@@ -7245,6 +7718,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.command_sessions_world_state": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.compact_filesystem_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.compaction_image_budget": {
       "kind": "setting",
       "ranges": [
@@ -7255,6 +7750,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.compress_skill_paths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.computer_use": {
       "kind": "setting",
@@ -7277,6 +7783,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.config_tools": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.connector_tool_result_passthrough": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.connectors": {
       "kind": "setting",
@@ -7432,6 +7960,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.daemon_updates": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.daybreak_program_propagation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.default_mode_request_user_input": {
       "kind": "setting",
       "ranges": [
@@ -7442,6 +7992,61 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.defer_async_user_messaging": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.defer_current_time_tool": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.defer_environment_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.defer_goal_tools": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.defer_image_generation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.defer_mailbox_preemption": {
       "kind": "setting",
@@ -7630,6 +8235,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.file_backed_tool_audio": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.gateway_setup_wizard": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.gcp_setup_wizard": {
       "kind": "setting",
       "ranges": [
@@ -7663,6 +8290,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.guardian_audio_transcription": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.guardian_conversation_history_tools": {
       "kind": "setting",
       "ranges": [
@@ -7673,6 +8311,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.guardian_denial_reconsideration": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.guardian_enhanced_node_repl_transcripts": {
       "kind": "setting",
@@ -7696,6 +8345,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.guardian_include_additional_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardian_native_action_framing": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.guardian_native_multi_agent_history": {
       "kind": "setting",
       "ranges": [
@@ -7706,6 +8377,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.guardian_nested_approval_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.guardian_node_repl_transcript_images": {
       "kind": "setting",
@@ -7794,6 +8476,39 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.guardianv2.async_elastic_budgeting": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv2.async_elastic_sections": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv2.async_elastic_sections.<name>": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.guardianv2.classifier_instructions": {
       "kind": "setting",
@@ -7949,6 +8664,39 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.guardianv2.sync_elastic_budgeting": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv2.sync_elastic_sections": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv2.sync_elastic_sections.<name>": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.guardianv2.thread_context": {
       "kind": "setting",
       "ranges": [
@@ -8092,6 +8840,127 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.guardianv3.housekeeper": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.housekeeper.batch_limit": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.housekeeper.batch_timeout_ms": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.housekeeper.routing_instructions": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.max_instruction_tokens": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.message_board_in_memory": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.reviewer": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.reviewer.retrieval_instructions": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.shadow_board_limit_mib": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.shadow_enabled": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.hide_model_catalog_in_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.hooks": {
       "kind": "setting",
       "ranges": [
@@ -8102,6 +8971,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.host_skills_read": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.image_detail_original": {
       "kind": "setting",
@@ -8124,6 +9004,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.image_generation_animation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.image_resize_notice": {
       "kind": "setting",
@@ -8235,6 +9126,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.incremental_tools_legacy": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.incremental_tools_legacy_gcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.instant_interrupt": {
       "kind": "setting",
       "ranges": [
@@ -8345,6 +9258,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.mcp_lazy_stdio_startup": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.mcp_oauth_refresh_coordination": {
       "kind": "setting",
       "ranges": [
@@ -8355,6 +9279,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.mcp_refresh_reason_telemetry": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.mcp_shared_repl_cwd": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.mcp_tool_list_changed": {
       "kind": "setting",
@@ -8410,6 +9356,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.model_catalog_lookup": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.multi_agent": {
       "kind": "setting",
@@ -8488,6 +9445,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.multi_agent_v2.expose_spawn_agent_environment_ids": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.multi_agent_v2.expose_spawn_agent_model_overrides": {
       "kind": "setting",
       "ranges": [
@@ -8499,6 +9467,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.multi_agent_v2.expose_spawn_agent_service_tier": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.multi_agent_v2.hide_spawn_agent_metadata": {
       "kind": "setting",
       "ranges": [
@@ -8509,6 +9488,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.multi_agent_v2.interrupt_at_item_boundary": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.multi_agent_v2.max_concurrent_threads_per_session": {
       "kind": "setting",
@@ -8730,6 +9720,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.multi_environment_mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.network_proxy": {
       "kind": "setting",
       "ranges": [
@@ -8906,6 +9907,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.network_proxy.transparent_tcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.network_proxy.unix_sockets": {
       "kind": "setting",
       "ranges": [
@@ -8994,6 +10006,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.omit_tool_namespace_descriptions": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.output_token_replay": {
       "kind": "setting",
       "ranges": [
@@ -9005,6 +10028,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.pathless_host_skills": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.per_environment_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.personality": {
       "kind": "setting",
       "ranges": [
@@ -9015,6 +10060,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.pets": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.pets_creation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.plugin_discovery_prefetch": {
       "kind": "setting",
@@ -9093,6 +10160,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.prefer_search_mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.prevent_idle_sleep": {
       "kind": "setting",
       "ranges": [
@@ -9125,6 +10203,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.realtime_frames_local": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.reasoning_effort_override": {
       "kind": "setting",
@@ -9269,6 +10358,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.restored_history_prewarm": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.retain_client_developer_messages": {
       "kind": "setting",
       "ranges": [
@@ -9290,6 +10390,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.reuse_executor_config_for_mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.rollout_budget": {
       "kind": "setting",
@@ -9324,6 +10435,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.rollout_budget.limit_budget": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.rollout_budget.limit_tokens": {
       "kind": "setting",
       "ranges": [
@@ -9345,6 +10467,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.rollout_budget.reminder_at_context_start": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.rollout_budget.reminder_at_remaining_tokens": {
       "kind": "setting",
@@ -9412,6 +10545,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.safe_image_decoder": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.search_tool": {
       "kind": "setting",
       "ranges": [
@@ -9450,6 +10594,39 @@
       "ranges": [
         {
           "since": "26.1029.70936",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.features.send_message_to_user_async.direct_only": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.features.send_message_to_user_async.root_agent": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.features.send_message_to_user_async.subagents": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
           "until": null,
           "removed": null
         }
@@ -9632,6 +10809,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.statsig_gates": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.steer": {
       "kind": "setting",
       "ranges": [
@@ -9763,6 +10951,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.token_budget.context_window_as_tool_output": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.token_budget.enabled": {
       "kind": "setting",
@@ -9918,6 +11117,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.tui_dots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.tui_extensions_statusline": {
       "kind": "setting",
       "ranges": [
@@ -9939,6 +11149,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.tui_workspace": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.ultrafast_mode": {
       "kind": "setting",
@@ -10083,6 +11304,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.features.utc_environment_date": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.view_image": {
       "kind": "setting",
       "ranges": [
@@ -10126,6 +11358,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.web_search_indexed_default": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.web_search_request": {
       "kind": "setting",
@@ -10435,6 +11678,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.Interrupt[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.Interrupt[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -10445,6 +11699,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.Interrupt[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.Interrupt[].hooks[].server": {
       "kind": "setting",
@@ -10578,6 +11843,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.PermissionRequest[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.PermissionRequest[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -10588,6 +11864,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.PermissionRequest[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.PermissionRequest[].hooks[].server": {
       "kind": "setting",
@@ -10721,6 +12008,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.PostCompact[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.PostCompact[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -10731,6 +12029,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.PostCompact[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.PostCompact[].hooks[].server": {
       "kind": "setting",
@@ -10864,6 +12173,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.PostModelRequest[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.PostModelRequest[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -10874,6 +12194,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.PostModelRequest[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.PostModelRequest[].hooks[].server": {
       "kind": "setting",
@@ -11007,6 +12338,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.PostToolUse[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.PostToolUse[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -11017,6 +12359,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.PostToolUse[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.PostToolUse[].hooks[].server": {
       "kind": "setting",
@@ -11150,6 +12503,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.PreCompact[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.PreCompact[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -11160,6 +12524,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.PreCompact[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.PreCompact[].hooks[].server": {
       "kind": "setting",
@@ -11293,6 +12668,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.PreModelRequest[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.PreModelRequest[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -11303,6 +12689,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.PreModelRequest[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.PreModelRequest[].hooks[].server": {
       "kind": "setting",
@@ -11436,6 +12833,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.PreToolUse[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.PreToolUse[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -11446,6 +12854,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.PreToolUse[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.PreToolUse[].hooks[].server": {
       "kind": "setting",
@@ -11579,6 +12998,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.SessionEnd[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.SessionEnd[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -11589,6 +13019,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.SessionEnd[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.SessionEnd[].hooks[].server": {
       "kind": "setting",
@@ -11722,6 +13163,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.SessionStart[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.SessionStart[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -11732,6 +13184,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.SessionStart[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.SessionStart[].hooks[].server": {
       "kind": "setting",
@@ -11865,6 +13328,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.Stop[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.Stop[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -11875,6 +13349,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.Stop[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.Stop[].hooks[].server": {
       "kind": "setting",
@@ -12008,6 +13493,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.SubagentStart[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.SubagentStart[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -12018,6 +13514,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.SubagentStart[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.SubagentStart[].hooks[].server": {
       "kind": "setting",
@@ -12151,6 +13658,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.SubagentStop[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.SubagentStop[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -12161,6 +13679,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.SubagentStop[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.SubagentStop[].hooks[].server": {
       "kind": "setting",
@@ -12294,6 +13823,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.hooks.UserPromptSubmit[].hooks[].includeWorkspaceRoots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.hooks.UserPromptSubmit[].hooks[].input": {
       "kind": "setting",
       "ranges": [
@@ -12304,6 +13844,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.hooks.UserPromptSubmit[].hooks[].onFailure": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.hooks.UserPromptSubmit[].hooks[].server": {
       "kind": "setting",
@@ -12524,6 +14075,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.marketplaces.<name>.auto_update": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.marketplaces.<name>.last_revision": {
       "kind": "setting",
@@ -12942,6 +14504,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.mcp_servers.<name>.http_headers_helper_env_vars": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.mcp_servers.<name>.name": {
       "kind": "setting",
@@ -13735,6 +15308,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.model_providers.<name>.gateway_oauth.credential_export": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.model_providers.<name>.gateway_oauth.credentials_store": {
       "kind": "setting",
       "ranges": [
@@ -13756,6 +15340,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.model_providers.<name>.gateway_oauth.device_authorization_url": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.model_providers.<name>.gateway_oauth.openai_delivery": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.model_providers.<name>.gateway_oauth.redirect_port": {
       "kind": "setting",
@@ -13954,6 +15560,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.model_providers.<name>.usage_url": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.model_providers.<name>.websocket_connect_timeout_ms": {
       "kind": "setting",
@@ -14416,6 +16033,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.otel.headers_helper": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.otel.headers_helper_refresh_interval_ms": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.otel.log_agent_responses": {
       "kind": "setting",
@@ -15066,6 +16705,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.agent_message_board_mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.analytics_plan_history": {
       "kind": "setting",
       "ranges": [
@@ -15187,6 +16837,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.async_compaction_root_only": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.auth_elicitation": {
       "kind": "setting",
       "ranges": [
@@ -15264,6 +16925,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.catalog_apps_instructions": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.chatgpt_account_switching": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.chronicle": {
       "kind": "setting",
       "ranges": [
@@ -15286,6 +16969,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.cli_resume_account_check": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.code_mode": {
       "kind": "setting",
       "ranges": [
@@ -15296,6 +16990,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.code_mode_all_tools_schema": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.code_mode_buffered_exec": {
       "kind": "setting",
@@ -15352,6 +17057,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.code_mode_mcp_result_dedup": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.code_mode_only": {
       "kind": "setting",
       "ranges": [
@@ -15384,6 +17100,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.code_mode_schema_composition": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.code_mode_tool_description_first": {
       "kind": "setting",
@@ -15462,6 +17189,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.command_sessions_world_state": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.compact_filesystem_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.compaction_image_budget": {
       "kind": "setting",
       "ranges": [
@@ -15472,6 +17221,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.compress_skill_paths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.computer_use": {
       "kind": "setting",
@@ -15494,6 +17254,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.config_tools": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.connector_tool_result_passthrough": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.connectors": {
       "kind": "setting",
@@ -15583,6 +17365,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.daemon_updates": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.daybreak_program_propagation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.default_mode_request_user_input": {
       "kind": "setting",
       "ranges": [
@@ -15593,6 +17397,61 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.defer_async_user_messaging": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.defer_current_time_tool": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.defer_environment_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.defer_goal_tools": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.defer_image_generation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.defer_mailbox_preemption": {
       "kind": "setting",
@@ -15781,6 +17640,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.file_backed_tool_audio": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.gateway_setup_wizard": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.gcp_setup_wizard": {
       "kind": "setting",
       "ranges": [
@@ -15814,6 +17695,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.guardian_audio_transcription": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.guardian_conversation_history_tools": {
       "kind": "setting",
       "ranges": [
@@ -15824,6 +17716,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.guardian_denial_reconsideration": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.guardian_enhanced_node_repl_transcripts": {
       "kind": "setting",
@@ -15847,6 +17750,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.guardian_include_additional_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.guardian_native_action_framing": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.guardian_native_multi_agent_history": {
       "kind": "setting",
       "ranges": [
@@ -15857,6 +17782,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.guardian_nested_approval_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.guardian_node_repl_transcript_images": {
       "kind": "setting",
@@ -15946,6 +17882,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.hide_model_catalog_in_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.hooks": {
       "kind": "setting",
       "ranges": [
@@ -15956,6 +17903,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.host_skills_read": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.image_detail_original": {
       "kind": "setting",
@@ -15978,6 +17936,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.image_generation_animation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.image_resize_notice": {
       "kind": "setting",
@@ -16089,6 +18058,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.incremental_tools_legacy": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.incremental_tools_legacy_gcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.instant_interrupt": {
       "kind": "setting",
       "ranges": [
@@ -16199,6 +18190,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.mcp_lazy_stdio_startup": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.mcp_oauth_refresh_coordination": {
       "kind": "setting",
       "ranges": [
@@ -16209,6 +18211,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.mcp_refresh_reason_telemetry": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.mcp_shared_repl_cwd": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.mcp_tool_list_changed": {
       "kind": "setting",
@@ -16265,6 +18289,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.model_catalog_lookup": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.multi_agent": {
       "kind": "setting",
       "ranges": [
@@ -16319,6 +18354,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.multi_environment_mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.network_proxy": {
       "kind": "setting",
@@ -16375,6 +18421,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.omit_tool_namespace_descriptions": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.output_token_replay": {
       "kind": "setting",
       "ranges": [
@@ -16386,6 +18443,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.pathless_host_skills": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.per_environment_context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.personality": {
       "kind": "setting",
       "ranges": [
@@ -16396,6 +18475,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.pets": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.pets_creation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.plugin_discovery_prefetch": {
       "kind": "setting",
@@ -16474,6 +18575,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.prefer_search_mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.prevent_idle_sleep": {
       "kind": "setting",
       "ranges": [
@@ -16506,6 +18618,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.realtime_frames_local": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.reasoning_effort_override": {
       "kind": "setting",
@@ -16650,6 +18773,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.restored_history_prewarm": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.retain_client_developer_messages": {
       "kind": "setting",
       "ranges": [
@@ -16671,6 +18805,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.reuse_executor_config_for_mcp": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.rollout_budget": {
       "kind": "setting",
@@ -16704,6 +18849,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.safe_image_decoder": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.search_tool": {
       "kind": "setting",
@@ -16903,6 +19059,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.statsig_gates": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.steer": {
       "kind": "setting",
       "ranges": [
@@ -17090,6 +19257,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.tui_dots": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.tui_extensions_statusline": {
       "kind": "setting",
       "ranges": [
@@ -17111,6 +19289,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.tui_workspace": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.ultrafast_mode": {
       "kind": "setting",
@@ -17255,6 +19444,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.features.utc_environment_date": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.features.view_image": {
       "kind": "setting",
       "ranges": [
@@ -17298,6 +19498,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.web_search_indexed_default": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.web_search_request": {
       "kind": "setting",
@@ -17777,11 +19988,33 @@
       "ranges": [
         {
           "since": "26.1029.70936",
+          "until": "26.1103.60933",
+          "removed": "26.1212.42035"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.responses": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
           "until": null,
           "removed": null
         }
       ],
-      "since_bounded": false
+      "since_bounded": true
+    },
+    "config.options.responses.process_mode": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.responses_api_metadata": {
       "kind": "setting",
@@ -17815,6 +20048,39 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.rollout_trace": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.rollout_trace.max_bytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.rollout_trace.max_payload_bytes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.sandbox_mode": {
       "kind": "setting",
@@ -18046,6 +20312,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.skills.catalog_layout": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.skills.config": {
       "kind": "setting",
@@ -18432,6 +20709,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.collapse_turn_details": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.copy_on_select": {
       "kind": "setting",
       "ranges": [
@@ -18453,6 +20741,72 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.default_cloud_environments": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.default_cloud_environments.<name>": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.default_cloud_environments.<name>.<name>": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.default_hosts": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.default_hosts.<name>": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.default_hosts.<name>.<name>": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.disable_paste_burst": {
       "kind": "setting",
@@ -18640,6 +20994,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.keymap.agents.next_group": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.agents.previous_group": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.keymap.agents.rename": {
       "kind": "setting",
@@ -18905,6 +21281,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.keymap.chat.scroll_down": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.chat.scroll_up": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.keymap.chat.skip_question": {
       "kind": "setting",
       "ranges": [
@@ -18982,6 +21380,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.keymap.composer.redo": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.keymap.composer.submit": {
       "kind": "setting",
       "ranges": [
@@ -19003,6 +21412,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.keymap.composer.undo": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.keymap.editor": {
       "kind": "setting",
@@ -19213,6 +21633,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.keymap.global.change_host": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.choose_cloud_environment": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.keymap.global.clear_terminal": {
       "kind": "setting",
       "ranges": [
@@ -19224,6 +21666,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.keymap.global.close_sidebar_tab": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.keymap.global.copy": {
       "kind": "setting",
       "ranges": [
@@ -19234,6 +21687,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.keymap.global.equalize_pane_widths": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.keymap.global.find_transcript": {
       "kind": "setting",
@@ -19257,6 +21721,72 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.keymap.global.focus_main_composer": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.focus_pane_left": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.focus_pane_right": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.focus_sidebar_content": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.focus_sidebar_tabs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.hide_pane": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.keymap.global.leader": {
       "kind": "setting",
       "ranges": [
@@ -19267,6 +21797,50 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.keymap.global.maximize_pane_width": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.minimize_pane_width": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.move_divider_left": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.move_divider_right": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.keymap.global.open_agents": {
       "kind": "setting",
@@ -19312,6 +21886,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.keymap.global.resize_panes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.keymap.global.select_transcript": {
       "kind": "setting",
       "ranges": [
@@ -19322,6 +21907,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.keymap.global.sidebar_down": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.sidebar_up": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.keymap.global.submit": {
       "kind": "setting",
@@ -19344,6 +21951,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.keymap.global.toggle_pane_zoom": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.keymap.global.toggle_raw_output": {
       "kind": "setting",
@@ -19598,6 +22216,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.keymap.pager.mark_markdown": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.keymap.pager.page_down": {
       "kind": "setting",
       "ranges": [
@@ -19707,6 +22336,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.keymap.vim_normal.delete_char_backward": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.keymap.vim_normal.delete_to_line_end": {
       "kind": "setting",
@@ -19928,6 +22568,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.keymap.vim_normal.paste_before": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.keymap.vim_normal.redo": {
       "kind": "setting",
       "ranges": [
@@ -20004,6 +22655,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.keymap.vim_normal.substitute_line": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.keymap.vim_normal.till_backward": {
       "kind": "setting",
@@ -20445,6 +23107,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.max_conversation_width": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.model_availability_nux": {
       "kind": "setting",
       "ranges": [
@@ -20720,6 +23393,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.sidebar_width_percent": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.status_line": {
       "kind": "setting",
       "ranges": [
@@ -20730,6 +23414,39 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.status_line_provider": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.status_line_provider.server": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.status_line_provider.tool": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.status_line_use_colors": {
       "kind": "setting",

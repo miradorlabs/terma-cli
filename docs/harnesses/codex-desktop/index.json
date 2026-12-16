@@ -7,13 +7,13 @@
     "homepage": "https://openai.com/codex",
     "source": null,
     "latest": "26.1212.42035",
-    "support": "untested",
+    "support": "supported",
     "versions_tracked": 25,
     "first_tracked": "2026-11-04",
     "last_change": {
       "from": "26.1212.41730",
       "to": "26.1212.42035",
-      "at": "2026-12-16T08:02:49.323349728Z",
+      "at": "2026-12-16T14:20:44.308528337Z",
       "released_at": "2026-12-16T07:38:30Z",
       "changes": 0,
       "categories": {}
@@ -23,9 +23,11 @@
     {
       "version": "26.1212.42035",
       "released_at": "2026-12-16T07:38:30Z",
-      "captured_at": "2026-12-16T08:02:49.323349728Z",
-      "platforms": [],
-      "support": "untested",
+      "captured_at": "2026-12-16T14:20:44.308528337Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
       "previous": "26.1212.41730",
       "changes": 0,
       "categories": {},
@@ -37,10 +39,9 @@
       },
       "undocumented": null,
       "highlights": [],
-      "signing": null,
-      "partial": true,
-      "attempted_at": "2026-12-16T08:02:49.323349728Z",
-      "attempts": 1
+      "signing": "valid",
+      "attempted_at": "2026-12-16T14:20:44.308528337Z",
+      "attempts": 2
     },
     {
       "version": "26.1212.41730",
