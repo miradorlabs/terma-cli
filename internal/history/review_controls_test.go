@@ -110,14 +110,14 @@ func TestUploadV2RealLoss(t *testing.T) {
 				e.write(path, string(b)+`{"type":"response_item","payload":{"type":"message",`)
 			}
 			if tc == "duplicate" {
-				copy := filepath.Join(e.home, ".codex/archived_sessions", filepath.Base(path))
+				duplicate := filepath.Join(e.home, ".codex/archived_sessions", filepath.Base(path))
 				b, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
-				e.write(copy, strings.Join(strings.Split(string(b), "\n")[:2], "\n")+"\n")
+				e.write(duplicate, strings.Join(strings.Split(string(b), "\n")[:2], "\n")+"\n")
 				newer := e.now.Add(-10 * time.Hour)
-				if err := os.Chtimes(copy, newer, newer); err != nil {
+				if err := os.Chtimes(duplicate, newer, newer); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -155,11 +155,11 @@ func (fn beforeLookup) Check(context.Context, routing.Project, []string) (HeldSe
 }
 
 func TestUploadV2PartitionAndReplay(t *testing.T) {
-	e, c, o := vectorFixture(t, "codex")
+	e, c, _ := vectorFixture(t, "codex")
 	v := readVectors(t)
 	vectorFile(e, "codex", v.Codex)
 	vectorFile(e, "claude", v.Claude)
-	o = captureOptions(e, c, e.src, vectorSource(t, "claude"))
+	o := captureOptions(e, c, e.src, vectorSource(t, "claude"))
 	o.ReviewRequest = uuid.NewString()
 	o.Supervised = true
 	c.endResponse = func(w http.ResponseWriter, r *http.Request, i int) {

@@ -48,7 +48,7 @@ func worktreeOrigins(ctx context.Context, opts Options) map[string]worktreeOrigi
 			       CASE WHEN length(CAST(segments_json AS BLOB)) <= ?2 THEN segments_json END
 			FROM scan_cache
 			WHERE instr(segments_json, '"fallback_repo_url"') OR instr(segments_json, '"worktree_remote"')
-		`, scanCacheParserVersion, 4<<20)
+		`, cacheParserVersion(opts.ReviewUploads && !opts.DryRun && !opts.ServerKey), 4<<20)
 		if err != nil {
 			return err
 		}

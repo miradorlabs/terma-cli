@@ -23,7 +23,7 @@ func scanCacheRowFrom(scan func(dest ...any) error, verify bool) (scanCacheRow, 
 	if err := scan(&row.sourceSystem, &row.sessionID, &row.fp.filePath, &row.fp.modTimeNS, &row.fp.sizeBytes, &row.fp.fileCount, &row.fp.extraDigest, &row.fp.tokenHash, &version, &segs, &row.seenNS); err != nil {
 		return scanCacheRow{}, false, err
 	}
-	if verify && version != 6 || !verify && version != scanCacheParserVersion {
+	if version != cacheParserVersion(verify) {
 		return scanCacheRow{}, false, nil
 	}
 	if err := json.Unmarshal([]byte(segs), &row.segments); err != nil {
@@ -108,7 +108,7 @@ func (s *Store) putScanCacheRows(rows []scanCacheRow, now time.Time) error {
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO scan_cache (`+scanCacheCols+`, seen_at_ns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				row.sourceSystem, row.sessionID, row.fp.filePath, row.fp.modTimeNS, row.fp.sizeBytes, row.fp.fileCount,
-				row.fp.extraDigest, row.fp.tokenHash, row.version, string(b), now.UnixNano()); err != nil {
+				row.fp.extraDigest, row.fp.tokenHash, cacheParserVersion(row.verified), string(b), now.UnixNano()); err != nil {
 				return err
 			}
 		}

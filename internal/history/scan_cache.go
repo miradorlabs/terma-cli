@@ -24,6 +24,13 @@ const (
 	scanCachePruneAge      = 90 * 24 * time.Hour
 )
 
+func cacheParserVersion(verified bool) int {
+	if verified {
+		return 6
+	}
+	return scanCacheParserVersion
+}
+
 type cachedSegment struct {
 	Activity           int64  `json:"activity,omitempty"`
 	Loss               bool   `json:"loss,omitempty"`
@@ -47,7 +54,7 @@ type scanFingerprint struct {
 }
 
 type scanCacheRow struct {
-	version      int
+	verified     bool
 	seenNS       int64
 	sourceSystem string
 	sessionID    string
@@ -272,10 +279,7 @@ func (c *scanCache) stage(row scanCacheRow) {
 		return
 	}
 	c.mu.Lock()
-	row.version = scanCacheParserVersion
-	if c.verify {
-		row.version = 6
-	}
+	row.verified = c.verify
 	c.pending = append(c.pending, row)
 	var batch []scanCacheRow
 	if len(c.pending) >= scanCacheWriteBatch {
