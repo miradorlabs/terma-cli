@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.127",
-    "builds": 23
+    "newest": "1.0.128",
+    "builds": 24
   },
   "items": {
     "cli.commands.copilot app": {
@@ -5500,6 +5500,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.modelDefaultMode": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.128",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.modelProviderId": {
       "kind": "setting",

@@ -3,6 +3,68 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.128",
+      "previous": "1.0.127",
+      "changes": [
+        {
+          "id": "cli.commands.copilot.options.--attachment.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`copilot --attachment`: description changed (+105 −127 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+124 −155 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.help environment",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `help environment` changed (+201 −201 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.modelDefaultMode",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: modelDefaultMode",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.locks.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk locks path changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "binary.runtime",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary runtime: node v24.22.3 (single executable application) → node v24.24.0 (single executable application)",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "1.0.127",
       "previous": "1.0.126",
       "changes": [
