@@ -8682,7 +8682,10 @@
               "user_type"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "tengu_attachment_compute_duration"
+        ]
       }
     }
   },

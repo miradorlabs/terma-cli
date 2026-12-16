@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "harness": "claude",
+  "from": "2.1.350",
+  "to": "2.1.351",
+  "generated_at": "2026-12-16T23:08:11.098559768Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 0,
+    "categories": {},
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 0
+    },
+    "undocumented": null
+  },
+  "changes": []
+}

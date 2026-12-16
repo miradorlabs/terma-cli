@@ -7,22 +7,45 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.350",
+    "latest": "2.1.351",
     "support": "supported",
-    "versions_tracked": 127,
+    "versions_tracked": 128,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.349",
-      "to": "2.1.350",
-      "at": "2026-12-16T19:38:39.177675527Z",
-      "released_at": "2026-12-16T19:16:30.877Z",
-      "changes": 1,
-      "categories": {
-        "network": 1
-      }
+      "from": "2.1.350",
+      "to": "2.1.351",
+      "at": "2026-12-16T23:08:11.098559768Z",
+      "released_at": "2026-12-16T22:48:43.441Z",
+      "changes": 0,
+      "categories": {}
     }
   },
   "versions": [
+    {
+      "version": "2.1.351",
+      "released_at": "2026-12-16T22:48:43.441Z",
+      "captured_at": "2026-12-16T23:08:11.098559768Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.350",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-16T23:08:11.098559768Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.350",
       "released_at": "2026-12-16T19:16:30.877Z",
@@ -33,20 +56,16 @@
       ],
       "support": "supported",
       "previous": "2.1.349",
-      "changes": 1,
-      "categories": {
-        "network": 1
-      },
+      "changes": 0,
+      "categories": {},
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 1
+        "notable": 0
       },
-      "undocumented": 1,
-      "highlights": [
-        "Vendor telemetry event no longer sent: tengu_attachment_compute_duration"
-      ],
+      "undocumented": 0,
+      "highlights": [],
       "signing": "valid",
       "needs_checks": true,
       "attempted_at": "2026-12-16T19:38:39.177675527Z",
