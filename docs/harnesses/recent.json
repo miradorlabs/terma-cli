@@ -1,7 +1,38 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T16:21:22.887332788Z",
+  "generated_at": "2026-12-16T19:38:39.177675527Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.350",
+      "released_at": "2026-12-16T19:16:30.877Z",
+      "captured_at": "2026-12-16T19:38:39.177675527Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.349",
+      "changes": 1,
+      "categories": {
+        "network": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 1
+      },
+      "undocumented": null,
+      "highlights": [
+        "Vendor telemetry event no longer sent: tengu_attachment_compute_duration"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-16T19:38:39.177675527Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6255,41 +6286,6 @@
         "Description of `codex cloud` changed",
         "Full help text of `cloud --help` changed (+0 −88 chars)",
         "Full help text of `login -h` changed (+0 −105 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.290",
-      "released_at": "2026-10-05T18:12:44.907Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.289",
-      "changes": 70,
-      "categories": {
-        "cli": 7,
-        "config": 27,
-        "filesystem": 30,
-        "hooks": 2,
-        "prompt": 2,
-        "tools": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 49,
-        "notable": 21
-      },
-      "undocumented": 62,
-      "highlights": [
-        "Injected context changed (+841 −379 chars)",
-        "Interactive session's injected context changed (+841 −379 chars)",
-        "TaskStop tool description changed (+84 −98 chars)"
       ],
       "signing": "valid"
     }

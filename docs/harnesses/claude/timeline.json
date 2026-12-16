@@ -3,6 +3,20 @@
   "harness": "claude",
   "steps": [
     {
+      "version": "2.1.350",
+      "previous": "2.1.349",
+      "changes": [
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_attachment_compute_duration",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_attachment_compute_duration",
+          "impact": "notable",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "2.1.349",
       "previous": "2.1.348",
       "changes": [
