@@ -226,12 +226,12 @@ func TestCapturePlan(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "outputs")
 	cmd := exec.Command("bash", "reference/capture-plan.sh", out)
-	cmd.Stdin = strings.NewReader("claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\nt3=0.1.9\n../etc=1\ncodex=0.2;rm\ngemini=latest\ndsh=0.2.2,last1\n")
+	cmd.Stdin = strings.NewReader("claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.42035\nt3=0.1.9\n../etc=1\ncodex=0.2;rm\ngemini=latest\ndsh=0.2.2,last1\n")
 	taken, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("capture-plan.sh: %v", err)
 	}
-	if got, want := strings.TrimSpace(string(taken)), "claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\nt3=0.1.9"; got != want {
+	if got, want := strings.TrimSpace(string(taken)), "claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.42035\nt3=0.1.9"; got != want {
 		t.Errorf("taken:\n%s\nwant\n%s", got, want)
 	}
 	data, err := os.ReadFile(out)
@@ -242,8 +242,8 @@ func TestCapturePlan(t *testing.T) {
 	for _, want := range []string{
 		"claude=2.1.1,2.1.2\n", "claude_desktop=1.2.0\n", "t3=0.1.9\n",
 		`matrix={"include":[{"harness":"claude","versions":"2.1.1,2.1.2"},{"harness":"t3","versions":"0.1.9"}]}` + "\n",
-		"desktop_tests=^(TestClaudeDesktopProfile)$\n",
-		"builds<<EOF\nclaude=2.1.1,2.1.2\nclaude-desktop=1.2.0\nt3=0.1.9\nEOF\n",
+		"desktop_tests=^(TestClaudeDesktopProfile|TestCodexDesktopProfile|TestRelayCodexDesktop|TestRelayCodexDesktopResumedElsewhere)$\n",
+		"builds<<EOF\nclaude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.42035\nt3=0.1.9\nEOF\n",
 	} {
 		if !strings.Contains(outputs, want) {
 			t.Errorf("outputs lack %q:\n%s", want, outputs)

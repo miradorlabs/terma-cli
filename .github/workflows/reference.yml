@@ -275,7 +275,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: profiles-desktop
-          path: test/e2e/report/profiles.json
+          path: |
+            test/e2e/report/profiles.json
+            test/e2e/report/compat.json
+            test/e2e/report/notes.json
           if-no-files-found: ignore
           retention-days: 30
 
