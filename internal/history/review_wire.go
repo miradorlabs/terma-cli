@@ -8,7 +8,6 @@ import (
 	"hash"
 	"math"
 	"net/http"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -30,21 +29,6 @@ type reviewPart struct {
 	index, total, attempt, chunk uint32
 	last                         bool
 	home                         [32]byte
-}
-
-func reviewHome(run uuid.UUID, source, root string) ([32]byte, error) {
-	h := sha256.New()
-	h.Write(run[:])
-	for _, s := range []string{source, root} {
-		if s == "" || len(s) > 512 || !utf8.ValidString(s) {
-			return [32]byte{}, errInventory
-		}
-		h.Write(binary.BigEndian.AppendUint32(nil, uint32(len(s))))
-		h.Write([]byte(s))
-	}
-	var out [32]byte
-	h.Sum(out[:0])
-	return out, nil
 }
 
 func reviewSource(source string) bool {
@@ -163,8 +147,4 @@ func dataAck(r postResult) reviewAck {
 		return reviewAck{ambiguous: true}
 	}
 	return reviewAck{ambiguous: len(r.headers.Values(reviewHeader)) != 0 || len(r.headers.Values(sessionHeader)) != 0}
-}
-
-func endAck(r postResult) bool {
-	return r.status == http.StatusNoContent && len(r.body) == 0 && singleHeader(r.headers, reviewHeader) == "2"
 }

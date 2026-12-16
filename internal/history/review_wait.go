@@ -30,10 +30,3 @@ func deferProjectWait(ctx context.Context, wait time.Duration, phase string, sta
 	}
 	return true
 }
-
-func (w *projectWaits) finish(ctx context.Context, t *Transport) error {
-	if delay := time.Until(w.until); delay > 0 {
-		return t.Keepalive.sleep(ctx, delay, w.phase, w.status, t.sleep)
-	}
-	return nil
-}

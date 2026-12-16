@@ -6,10 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"errors"
 	"math"
-
-	"github.com/google/uuid"
 )
 
 type familyTransfer struct {
@@ -19,44 +16,6 @@ type familyTransfer struct {
 	part                    reviewPart
 	lost, possible, witness bool
 	key, path, hash         string
-}
-
-func (s *Store) transfer(ctx context.Context, enrollment, key string) (*familyTransfer, error) {
-	f := &familyTransfer{store: s}
-	var source, root string
-	var prefix, next []byte
-	err := s.read(func(_ context.Context, q queryer) error {
-		return q.QueryRowContext(ctx, `SELECT s.run,s.rank,CASE WHEN r.fixed THEN r.total ELSE 0 END,s.source,s.root,s.attempt,s.chunk,s.witness,s.lost,s.possible,s.pending_key,s.pending_path,s.pending_hash,s.terminal,s.prefix,s.pending_chain
-    FROM upload_v2_members m JOIN upload_v2_slots s USING(run,rank) JOIN upload_v2_runs r USING(run)
-    WHERE m.enrollment=? AND m.member=? AND m.result=0 AND s.result=0 AND r.closed=0`, enrollment, key).Scan(&f.run, &f.rank, &f.part.total, &source, &root, &f.part.attempt, &f.part.chunk, &f.witness, &f.lost, &f.possible, &f.key, &f.path, &f.hash, &f.part.last, &prefix, &next)
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if len(prefix) != 32 || f.hash != "" && len(next) != 32 {
-		return nil, errInventory
-	}
-	f.part.chain = [32]byte(prefix)
-	f.part.source = source
-	if f.hash != "" {
-		f.pendingChain = next
-	}
-	f.part.index = f.rank
-	f.part.run, err = uuid.Parse(f.run)
-	if err != nil {
-		return nil, errInventory
-	}
-	f.part.home, err = reviewHome(f.part.run, source, root)
-	if err != nil {
-		return nil, err
-	}
-	if f.part.last {
-		f.possible = true
-	}
-	return f, nil
 }
 
 func (f *familyTransfer) retire() error {

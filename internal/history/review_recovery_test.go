@@ -136,3 +136,92 @@ func TestUploadV2ActivityOrder(t *testing.T) {
 		})
 	}
 }
+
+func TestUploadV2LostFinalAck(t *testing.T) {
+	e, c, o := vectorFixture(t, "codex")
+	vectorFile(e, "codex", readVectors(t).Codex[:2])
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c.respond = func(w http.ResponseWriter, index int) {
+		if index == 1 {
+			cancel()
+			panic(http.ErrAbortHandler)
+		}
+		w.Header().Del(reviewHeader)
+		w.Header().Del(sessionHeader)
+	}
+	_, _ = Upload(ctx, o)
+	sum, err := Upload(t.Context(), o)
+	if err != nil || sum.SentSessions != 1 || len(c.ends) != 1 || len(c.markers) != 2 || c.markers[0] == "" || c.markers[0] != c.markers[1] || c.bodies[0] != c.bodies[1] {
+		t.Fatal("terminal replay failed", err)
+	}
+	requireEnd(t, c.ends[0], "codex", 1, 0, 0, 0, 0, 1, 0)
+}
+
+func TestUploadV2FinishRetry(t *testing.T) {
+	for _, initial := range []string{"503", "connection-lost", "204-no-ack", "400", "415", "404"} {
+		t.Run(initial, func(t *testing.T) {
+			e, c, o := vectorFixture(t, "codex")
+			vectorFile(e, "codex", readVectors(t).Codex[:2])
+			o.Supervised = true
+			o.ReviewRequest = uuid.NewString()
+			c.endResponse = func(w http.ResponseWriter, _ *http.Request, i int) {
+				if i == 1 {
+					switch initial {
+					case "503":
+						w.Header().Set("Retry-After", "10")
+						w.WriteHeader(503)
+					case "connection-lost":
+						panic(http.ErrAbortHandler)
+					case "204-no-ack":
+						w.Header().Del(reviewHeader)
+						w.WriteHeader(204)
+					case "400":
+						w.WriteHeader(400)
+					case "415":
+						w.WriteHeader(415)
+					case "404":
+						w.WriteHeader(404)
+					}
+					return
+				}
+				w.WriteHeader(204)
+			}
+			if _, err := Upload(t.Context(), o); err != nil || len(c.ends) != 1 || len(c.markers) != 1 {
+				t.Fatal("first delivery", err)
+			}
+			wait := time.Second
+			if initial == "503" {
+				wait = 10 * time.Second
+			}
+			if initial == "404" {
+				wait = time.Hour
+			}
+			o.Now = func() time.Time { return e.now.Add(wait - time.Millisecond) }
+			if err := RetryHistoryEnd(t.Context(), o); err != nil || len(c.ends) != 1 {
+				t.Fatal("backoff", err)
+			}
+			o.Now = func() time.Time { return e.now.Add(24 * time.Hour) }
+			o.ReviewAllowed = func() bool { return false }
+			if err := RetryHistoryEnd(t.Context(), o); err != nil || len(c.ends) != 1 {
+				t.Fatal("authorization", err)
+			}
+			o.ReviewAllowed = func() bool { return true }
+			if _, err := Upload(t.Context(), o); err != nil || len(c.markers) != 1 {
+				t.Fatal("content replay", err)
+			}
+			if initial == "400" || initial == "415" {
+				if len(c.ends) != 1 {
+					t.Fatal("quarantine")
+				}
+				return
+			}
+			if len(c.ends) != 2 || string(c.ends[0]) != string(c.ends[1]) {
+				t.Fatal("changed notice")
+			}
+			if err := RetryHistoryEnd(t.Context(), o); err != nil || len(c.ends) != 2 {
+				t.Fatal("duplicate after ACK", err)
+			}
+		})
+	}
+}

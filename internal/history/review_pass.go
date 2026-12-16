@@ -64,7 +64,7 @@ func (p *inventory) completePass(ctx context.Context, w *routeWork, stopped bool
 		}
 	})
 	if err == nil {
-		p.opts.pump.signal()
+		p.pump.signal()
 	}
 	return err
 }

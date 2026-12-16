@@ -231,12 +231,12 @@ func (p *noticePump) run(ctx context.Context, o Options) {
 	}
 }
 
-func (o *Options) beginNotices(ctx context.Context) func(bool) error {
+func (p *inventory) beginNotices(ctx context.Context) func(bool) error {
 	worker, cancel := context.WithCancel(ctx)
 	pump := &noticePump{wake: make(chan struct{}, 1), finish: make(chan struct{}), done: make(chan error, 1)}
-	o.pump = pump
+	p.pump = pump
 	finish := pump.finish
-	go pump.run(worker, *o)
+	go pump.run(worker, p.opts)
 	return func(drain bool) error {
 		defer cancel()
 		if !drain {
@@ -301,4 +301,8 @@ func (o Options) pendingReview(ctx context.Context) (bool, error) {
 		return q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM upload_v2_runs r WHERE closed=0 AND (r.request=?1 OR EXISTS(SELECT 1 FROM upload_v2_owners o WHERE o.run=r.run AND o.request=?1)))`, o.ReviewRequest).Scan(&found)
 	})
 	return found, err
+}
+
+func endAck(r postResult) bool {
+	return r.status == http.StatusNoContent && len(r.body) == 0 && singleHeader(r.headers, reviewHeader) == "2"
 }

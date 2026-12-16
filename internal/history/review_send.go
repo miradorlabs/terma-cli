@@ -165,17 +165,3 @@ func (q *sessionQueue) transmit(ctx context.Context, e *attemptEnv, cp checkpoin
 	a.emittedBytes += int64(len(ch.Body))
 	return nil
 }
-
-type reviewMember struct {
-	index, total            int
-	enrollment              string
-	routes                  []routeProof
-	activity                int64
-	loss                    bool
-	digest, content, parent string
-	resume                  bool
-	transfer                *familyTransfer
-	seal                    func(context.Context) (bool, error)
-	final                   bool
-	outcome                 string
-}

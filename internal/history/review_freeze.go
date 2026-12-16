@@ -154,8 +154,8 @@ func (p *inventory) flushReady(ctx context.Context, w *routeWork, final bool) er
 	if err != nil {
 		return err
 	}
-	p.opts.pump.signal()
-	if !p.opts.PlanFirst {
+	p.pump.signal()
+	if final && !p.opts.PlanFirst {
 		return p.send(ctx, w)
 	}
 	return nil

@@ -48,7 +48,22 @@ type stagedPaths struct {
 	Required           map[string]routing.Location
 }
 
+type reviewMember struct {
+	index, total            int
+	enrollment              string
+	routes                  []routeProof
+	activity                int64
+	loss                    bool
+	digest, content, parent string
+	resume                  bool
+	transfer                *familyTransfer
+	seal                    func(context.Context) (bool, error)
+	final                   bool
+	outcome                 string
+}
+
 type inventory struct {
+	pump            *noticePump
 	parents         map[string]parentRoutes
 	incomplete      map[string]bool
 	opts            Options
@@ -303,10 +318,17 @@ func (p *inventory) holdings(ctx context.Context, w *routeWork) error {
 		for _, sp := range plans {
 			b.sessions[sp.key] = sp
 		}
-		upload, held, heldSet, _, stopped, err := filterHeldCandidates(ctx, p.opts, fresh, b, &w.st, plans, nil, false, p.report, p.blocked, p.sum)
+		opts := p.opts
+		if ri := p.routes[eid]; !opts.PlanFirst && ri.after.offset+ri.after.count < ri.total {
+			opts.duringHoldings = func() error { return p.send(ctx, w) }
+		}
+		upload, held, heldSet, _, stopped, err := filterHeldCandidates(ctx, opts, fresh, b, &w.st, plans, nil, false, p.report, p.blocked, p.sum)
 		clear(b.sessions)
 		if err != nil {
 			return err
+		}
+		if b.carry != nil && !stopped {
+			return nil
 		}
 		if stopped {
 			return p.holdingsStopped(ctx, w, len(plans))

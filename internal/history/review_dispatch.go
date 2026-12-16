@@ -174,7 +174,7 @@ func (p *inventory) uploadFamily(ctx context.Context, q sessionQueue, g reviewGr
 			return i, stop, nil
 		}
 		if f != nil {
-			p.opts.pump.signal()
+			p.pump.signal()
 		}
 		if reason := sp.review.outcome; reason != "" {
 			if err := p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {

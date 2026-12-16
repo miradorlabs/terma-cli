@@ -9,49 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const reviewSchema = `
-CREATE TABLE IF NOT EXISTS upload_v2_frontier(run TEXT NOT NULL,member TEXT NOT NULL,root TEXT NOT NULL,digest TEXT NOT NULL,assigned INTEGER NOT NULL DEFAULT 0,excluded INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(run,member));
-CREATE TABLE IF NOT EXISTS upload_v2_runs (
- run TEXT PRIMARY KEY, request TEXT NOT NULL, intent TEXT NOT NULL,
- enrollment TEXT NOT NULL, project TEXT NOT NULL, authority TEXT NOT NULL,
- source TEXT NOT NULL,generation TEXT NOT NULL, staged INTEGER NOT NULL DEFAULT 0, exhausted INTEGER NOT NULL DEFAULT 0, fixed INTEGER NOT NULL DEFAULT 0, cutoff TEXT NOT NULL, sequence INTEGER NOT NULL,
- total INTEGER NOT NULL, excluded INTEGER NOT NULL, remaining INTEGER NOT NULL,
- deferred TEXT NOT NULL DEFAULT '', passes INTEGER NOT NULL DEFAULT 0,
- closed INTEGER NOT NULL DEFAULT 0, acknowledged INTEGER NOT NULL DEFAULT 0,
- notice BLOB, due INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0,
- UNIQUE(request,enrollment,source)
-);
-CREATE INDEX IF NOT EXISTS upload_v2_open ON upload_v2_runs(intent,closed,enrollment);
-CREATE INDEX IF NOT EXISTS upload_v2_due ON upload_v2_runs(due,run) WHERE notice IS NOT NULL;
-CREATE TABLE IF NOT EXISTS upload_v2_owners (
- request TEXT NOT NULL, run TEXT NOT NULL, PRIMARY KEY(request,run)
-);
-CREATE TABLE IF NOT EXISTS upload_v2_slots (
- run TEXT NOT NULL, rank INTEGER NOT NULL, source TEXT NOT NULL, root TEXT NOT NULL,
- attempt INTEGER NOT NULL DEFAULT 1, chunk INTEGER NOT NULL DEFAULT 0,
- witness INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0,
- confirmed INTEGER NOT NULL DEFAULT 0, reason TEXT NOT NULL DEFAULT '', possible INTEGER NOT NULL DEFAULT 0, result INTEGER NOT NULL DEFAULT 0,
- prefix BLOB NOT NULL DEFAULT (zeroblob(32)), pending_chain BLOB, pending_key TEXT NOT NULL DEFAULT '', pending_path TEXT NOT NULL DEFAULT '',
- pending_hash TEXT NOT NULL DEFAULT '', terminal INTEGER NOT NULL DEFAULT 0,
- PRIMARY KEY(run,rank), UNIQUE(run,source,root)
-);
-CREATE TABLE IF NOT EXISTS upload_v2_members (
- run TEXT NOT NULL, rank INTEGER NOT NULL, ordinal INTEGER NOT NULL,
- enrollment TEXT NOT NULL, member TEXT NOT NULL, fingerprint TEXT NOT NULL,
- parent TEXT NOT NULL, stamp TEXT NOT NULL, target INTEGER NOT NULL,
- acked INTEGER NOT NULL DEFAULT 0,chain TEXT NOT NULL DEFAULT '',
- result INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(run,rank,ordinal),
- UNIQUE(enrollment,member)
-);
-`
-
-func (s *Store) initReview() error {
-	return s.write(true, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, reviewSchema)
-		return err
-	})
-}
-
 type slotID struct {
 	run  string
 	rank uint32

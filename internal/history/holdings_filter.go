@@ -54,7 +54,25 @@ func filterHeldCandidates(
 		return nil, 0, HeldSet{}, false, true, nil
 	}
 	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
-	heldSet, err = checkCandidateHoldings(ctx, opts, b, ids)
+	if opts.duringHoldings == nil {
+		heldSet, err = checkCandidateHoldings(ctx, opts, b, ids)
+	} else {
+		lookup, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			heldSet, err = checkCandidateHoldings(lookup, opts, b, ids)
+		}()
+		sendErr := opts.duringHoldings()
+		if sendErr != nil || b.carry != nil {
+			cancel()
+		}
+		<-done
+		cancel()
+		if sendErr != nil || b.carry != nil {
+			return nil, 0, HeldSet{}, false, false, sendErr
+		}
+	}
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			sum.Interrupted = true

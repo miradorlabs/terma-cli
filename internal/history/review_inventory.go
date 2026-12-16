@@ -150,7 +150,7 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 	if err := p.start(ctx, planner); err != nil {
 		return err
 	}
-	finish := p.opts.beginNotices(ctx)
+	finish := p.beginNotices(ctx)
 	defer func() {
 		if err := finish(result == nil); result == nil {
 			result = err
@@ -245,5 +245,12 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 	}
 	appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), p.states, planner.labelFor, sum)
 	slices.SortStableFunc(sum.ProjectIssues, func(a, b ProjectIssue) int { return strings.Compare(a.EnrollmentID, b.EnrollmentID) })
+	return nil
+}
+
+func (w *projectWaits) finish(ctx context.Context, t *Transport) error {
+	if delay := time.Until(w.until); delay > 0 {
+		return t.Keepalive.sleep(ctx, delay, w.phase, w.status, t.sleep)
+	}
 	return nil
 }
