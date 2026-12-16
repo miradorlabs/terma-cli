@@ -170,3 +170,5 @@ Total runtime across all 8 configs and 18 vacuity breaks is ~1.8 minutes on a `l
 ## Keeping it in step
 
 When covered Go code changes, update the matching actions and code map in `DaemonHandoff.tla` and this README, add a vacuity break for any new guard, rerun the full suite in a `large` Boat sandbox, and advance the sync commit above only once every config and break reports `OK`.
+
+For opted-in history jobs the idle notice retry in `backfill_end.go` uses the same background lease as the worker. The [partition model](../history-queue/README.md#disabled-history-sender) treats surrender of that lease as `Yield`. It abstracts the polling interval and process lifetime.

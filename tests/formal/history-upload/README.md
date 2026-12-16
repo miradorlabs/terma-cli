@@ -211,3 +211,5 @@ The worktree model follows one missing path in one account and profile. The path
 ## Keeping it in step
 
 When covered Go code changes, update the matching actions and code map, add a vacuity break for any new guard, rerun `tests/formal/run.sh history-upload`, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.
+
+The disabled sender uses the same lookup and data request guards. The final check in `session_upload.go` also calls `currentInput` in `review_evidence.go`. The [partition model](../history-queue/README.md#disabled-history-sender) covers the additional pending request and finish acknowledgements. It assumes the fixture controller serializes input changes with admission.

@@ -78,7 +78,7 @@ func TestUploadV2RealLoss(t *testing.T) {
 			}
 		})
 	}
-	for _, tc := range []string{"damaged", "duplicate", "bad-time", "filter", "unknown", "changed-origin"} {
+	for _, tc := range []string{"damaged", "ambiguous", "duplicate", "bad-time", "filter", "unknown", "changed-origin"} {
 		t.Run(tc, func(t *testing.T) {
 			e, c, o := vectorFixture(t, "codex")
 			lines := slices.Clone(v.Codex)
@@ -95,12 +95,19 @@ func TestUploadV2RealLoss(t *testing.T) {
 				})
 			}
 			path := vectorFile(e, "codex", lines)
-			if tc == "damaged" {
+			if tc == "ambiguous" {
 				b, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
 				e.write(path, string(b)+`{"type":"response_item",`)
+			}
+			if tc == "damaged" {
+				b, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				e.write(path, string(b)+`{"type":"response_item","payload":{"type":"message",`)
 			}
 			if tc == "duplicate" {
 				copy := filepath.Join(e.home, ".codex/archived_sessions", filepath.Base(path))
@@ -119,6 +126,12 @@ func TestUploadV2RealLoss(t *testing.T) {
 				if m != "" {
 					t.Fatal("unreliable proof")
 				}
+			}
+			if tc == "ambiguous" {
+				if len(c.markers) != 0 || len(c.ends) != 0 {
+					t.Fatal("ambiguous tail admitted")
+				}
+				return
 			}
 			if tc == "changed-origin" {
 				if len(c.markers) > 0 {

@@ -272,3 +272,7 @@ The preemption model uses three rotation ticks and a two-tick foreground wait. T
 ## Keeping it in step
 
 When covered Go code changes, update the matching actions and code map, add a vacuity break for any new guard, rerun `tests/formal/run.sh history-queue`, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.
+
+## Disabled history sender
+
+`HistoryPartitions.tla` checks two selected sources with one position each. `Save` abstracts the durable request, assignment and pending bytes in `review_inventory.go`, `review_freeze.go` and `review_request.go`. `Send` can lose a response or commit a confirmed checkpoint and settle it. `Finish` can lose its response and retry the immutable notice in `review_outbox.go`. `Yield` and `Recover` abstract a crash or a handoff through the profile lock. The five negative controls change one guard each. This checks safety only. The model omits file contents, time, authentication, batching and database internals.

@@ -63,3 +63,8 @@ outage-safety	uncappedJitter	DelayCapped	fail:DelayCapped	invariant
 outage-safety	flatDelay	BackoffSurvives	fail:BackoffSurvives	invariant
 backfill-safety	ignoreRecovery	YieldToSibling	fail:YieldToSibling	invariant
 backfill-safety	countBackoff	StayForShortWait	fail:StayForShortWait	invariant
+partitions-safety	borrowRun	Scoped	fail:Scoped	invariant
+partitions-safety	replaceSeal	OneSeal	fail:OneSeal	invariant
+partitions-safety	replaceEnd	SameEnd	fail:SameEnd	invariant
+partitions-safety	closeEarly	NoPrematureEnd	fail:NoPrematureEnd	invariant
+partitions-safety	sendAfterYield	OwnerChecked	fail:OwnerChecked	invariant

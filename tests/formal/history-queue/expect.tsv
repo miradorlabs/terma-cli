@@ -15,3 +15,4 @@ preempt-safety	pass
 preempt-liveness	pass	ForegroundEventuallyRuns
 backfill-safety	pass
 outage-safety	pass
+partitions-safety	pass
