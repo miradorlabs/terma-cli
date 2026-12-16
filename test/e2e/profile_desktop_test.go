@@ -87,7 +87,7 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		r.Snap("2-welcomed")
 		link := "claude://code/new?" + url.Values{"q": {profilePrompt}, "folder": {sb.Repo}}.Encode()
-		if out, err := desktopCmd("open", link).CombinedOutput(); err != nil {
+		if out, err := r.openLink(link).CombinedOutput(); err != nil {
 			t.Fatalf("open %s: %v: %s", link, err, out)
 		}
 		time.Sleep(15 * time.Second)

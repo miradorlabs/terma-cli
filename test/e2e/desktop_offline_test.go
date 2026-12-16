@@ -360,15 +360,21 @@ func TestDesktopHeldOutputPipeOffline(t *testing.T) {
 
 func TestDesktopUpdateLeavesCapturedVersionOffline(t *testing.T) {
 	app := DesktopApp{Name: "Example.app", Bundle: filepath.Join(t.TempDir(), "Example.app"), Version: "1.0"}
-	writeFiles(t, map[string]string{app.Executable(): "original"})
+	binary := func(a DesktopApp) string { return filepath.Join(a.Bundle, "Contents", "MacOS", "Example") }
+	writeFiles(t, map[string]string{binary(app): "original"})
 	launched := app.launchCopy(t)
-	if got, err := os.ReadFile(launched.Executable()); err != nil || string(got) != "original" {
+	r := RunningApp{App: launched}
+	const link = "claude://code/new"
+	if cmd := r.openLink(link); !slices.Equal(cmd.Args, []string{"open", "-a", launched.Bundle, link}) {
+		t.Errorf("link must target the launched copy without a registered URL handler: %q", cmd.Args)
+	}
+	if got, err := os.ReadFile(binary(launched)); err != nil || string(got) != "original" {
 		t.Fatalf("launch copy: %q, %v", got, err)
 	}
-	if err := os.WriteFile(launched.Executable(), []byte("updated"), 0o755); err != nil {
+	if err := os.WriteFile(binary(launched), []byte("updated"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := os.ReadFile(app.Executable()); err != nil || string(got) != "original" {
+	if got, err := os.ReadFile(binary(app)); err != nil || string(got) != "original" {
 		t.Fatalf("an update changed the build for relay checks: %q, %v", got, err)
 	}
 }

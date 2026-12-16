@@ -409,6 +409,10 @@ func LaunchDesktopApp(t *testing.T, app DesktopApp, env []string, args ...string
 	return r
 }
 
+func (r *RunningApp) openLink(link string) *exec.Cmd {
+	return desktopCmd("open", "-a", r.App.Bundle, link)
+}
+
 func (r *RunningApp) Quit() {
 	r.once.Do(func() {
 		_ = desktopCmd("osascript", "-e", fmt.Sprintf("tell application id %q to quit", r.App.BundleID)).Run()
