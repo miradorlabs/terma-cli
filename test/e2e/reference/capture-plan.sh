@@ -18,7 +18,7 @@ desktop=()
 while IFS='=' read -r harness versions; do
 	echo "${harness//-/_}=$versions" >>"$out"
 	case "$harness" in
-	claude-desktop) desktop+=(TestClaudeDesktopProfile) ;;
+	claude-desktop) desktop+=(TestClaudeDesktopProfile TestRelayClaudeDesktop) ;;
 	codex-desktop) desktop+=(TestCodexDesktopProfile TestRelayCodexDesktop TestRelayCodexDesktopResumedElsewhere) ;;
 	*) include=$(jq -c --arg h "$harness" --arg v "$versions" '. + [{harness: $h, versions: $v}]' <<<"$include") ;;
 	esac

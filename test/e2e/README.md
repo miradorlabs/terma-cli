@@ -454,7 +454,8 @@ Harnesses with no first-turn profile, such as T3, stay on the site only.
 
 Desktop checks are keyed by the agent version the app runs. The Codex app job runs
 `TestRelayCodexDesktop` and `TestRelayCodexDesktopResumedElsewhere` with its bundled binary,
-including builds never released separately. Agent captures also run their desktop checks
+including builds never released separately. The Claude app job runs `TestRelayClaudeDesktop`
+with the Claude Code version pinned by that release. Agent captures also run their desktop checks
 (`TERMA_E2E_ONLY=claude` includes `claude-desktop`). The publish job shares a concurrency
 group with Model Reference so only one job pushes `compat-matrix` at a time.
 

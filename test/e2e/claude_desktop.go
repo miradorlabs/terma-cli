@@ -49,6 +49,20 @@ func forEachClaudeDesktop(t *testing.T, run func(t *testing.T, b Binary)) {
 	if !Enabled() {
 		t.Skip("live tests run only with TERMA_E2E=1")
 	}
+	if os.Getenv("TERMA_E2E_DESKTOP_APPS") == "1" && os.Getenv("TERMA_E2E_CLAUDE_DESKTOP_APP_VERSIONS") != "" {
+		forEachDesktopApp(t, "claude-desktop", func(t *testing.T, app DesktopApp) {
+			pin, err := claudeDesktopPinOf(app)
+			if err != nil {
+				t.Fatalf("read the Claude Code version pinned by Desktop %s: %v", app.Version, err)
+			}
+			path, err := ensureClaude(pin.Version)
+			if err != nil {
+				t.Fatalf("fetch Claude Code %s for Desktop %s: %v", pin.Version, app.Version, err)
+			}
+			run(t, Binary{Harness: "claude", Version: pin.Version, Path: path})
+		})
+		return
+	}
 	for _, b := range ClaudeDesktopBinaries(t) {
 		t.Run(b.Label(), func(t *testing.T) { scenarioOfBuild(t, b); run(t, b) })
 	}

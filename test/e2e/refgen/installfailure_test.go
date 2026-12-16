@@ -43,7 +43,8 @@ func TestBuildThatFailedToInstallIsNotBroken(t *testing.T) {
 }
 
 func TestDeferredReleaseRecovers(t *testing.T) {
-	run := releasePublisher(t, t.TempDir())
+	dir := t.TempDir()
+	run := releasePublisher(t, dir)
 	run(night{profiles: []e2e.Profile{claudeProfile("1.0.0", "Before", nil, "", "")}})
 	id := buildID{"claude", "1.0.1"}
 	if news := run(night{attempted: []buildID{id}, unfinished: []buildID{id}}); len(news) != 0 {
@@ -55,6 +56,16 @@ func TestDeferredReleaseRecovers(t *testing.T) {
 	if len(news) != 1 || news[0].Completed || news[0].Partial || news[0].Support != "supported" || news[0].Previous != "1.0.0" ||
 		!strings.Contains(news[0].Slack.Text, "is out") || news[0].CompareURL == "" {
 		t.Fatalf("recovered %+v", news)
+	}
+	if news := run(night{attempted: []buildID{id}, unfinished: []buildID{id}}); len(news) > 0 {
+		t.Fatalf("unfinished recheck announced %+v", news)
+	}
+	var s Snapshot
+	if err := readJSON(filepath.Join(dir, "claude", "versions", "1.0.1.json"), &s); err != nil {
+		t.Fatal(err)
+	}
+	if s.Capture.Attempts != 3 || s.Capture.Partial || s.Capture.PendingPost || s.Capture.AnnouncedAt == nil {
+		t.Errorf("unfinished recheck lost verified state: %+v", s.Capture)
 	}
 	if news := run(whole); len(news) > 0 {
 		t.Errorf("announced again %+v", news)

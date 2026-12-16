@@ -246,7 +246,7 @@ func TestCapturePlan(t *testing.T) {
 	for _, want := range []string{
 		"claude=2.1.1,2.1.2\n", "claude_desktop=1.2.0\n", "t3=0.1.9\n",
 		`matrix={"include":[{"harness":"claude","versions":"2.1.1,2.1.2"},{"harness":"t3","versions":"0.1.9"}]}` + "\n",
-		"desktop_tests=^(TestClaudeDesktopProfile|TestCodexDesktopProfile|TestRelayCodexDesktop|TestRelayCodexDesktopResumedElsewhere)$\n",
+		"desktop_tests=^(TestClaudeDesktopProfile|TestRelayClaudeDesktop|TestCodexDesktopProfile|TestRelayCodexDesktop|TestRelayCodexDesktopResumedElsewhere)$\n",
 		"builds<<EOF\nclaude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.42035\nt3=0.1.9\nEOF\n",
 	} {
 		if !strings.Contains(outputs, want) {
