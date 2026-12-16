@@ -2,7 +2,6 @@ package history
 
 import (
 	"slices"
-	"strings"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -50,8 +49,8 @@ func encodeResults(logs *logspb.LogsData, spec *agents.HistoryResult, prompts, t
 				value := uniqueValue(lr.Attributes, spec.InternalKey)
 				allowed := tools && value.GetStringValue() != "" && matchesResult(sl, lr, spec)
 				if allowed && !prompts {
-					name := strings.TrimSpace(uniqueValue(lr.Attributes, "tool_name").GetStringValue())
-					allowed = name != "" && uniqueValue(lr.Attributes, "success").GetBoolValue() && spec.RequiresPrompts != nil && !spec.RequiresPrompts(name)
+					name := uniqueValue(lr.Attributes, "tool_name").GetStringValue()
+					allowed = spec.AllowsWithoutPrompts(name, uniqueValue(lr.Attributes, "success").GetBoolValue())
 					if allowed && len(spec.PromptOnlyCalls) != 0 {
 						id := uniqueValue(lr.Attributes, spec.CallIDKey).GetStringValue()
 						allowed = id != "" && !spec.PromptOnlyCalls[id]

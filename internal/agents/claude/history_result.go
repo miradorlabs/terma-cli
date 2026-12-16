@@ -1,8 +1,10 @@
 package claude
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"strings"
 	"time"
 
@@ -41,6 +43,39 @@ func deniedResult(rec *claudeTranscriptLine) bool {
 		return true
 	}
 	return false
+}
+
+func (p *claudeHistoryParser) rememberDenial(line []byte, role string) {
+	var row struct {
+		Message struct {
+			Content historyresult.LineToken `json:"content"`
+		} `json:"message"`
+	}
+	if json.Unmarshal(line, &row) != nil {
+		return
+	}
+	d := jsontext.NewDecoder(bytes.NewBuffer(row.Message.Content), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	if start, err := d.ReadToken(); err != nil || start.Kind() != '[' {
+		return
+	}
+	for d.PeekKind() != ']' && len(p.closed) < historyresult.MaxClosed {
+		raw, err := d.ReadValue()
+		if err != nil {
+			return
+		}
+		var block struct {
+			Type      string `json:"type"`
+			ID        string `json:"id"`
+			ToolUseID string `json:"tool_use_id"`
+		}
+		_ = json.Unmarshal(raw, &block)
+		switch {
+		case role == "user" && block.Type == "tool_result" && block.ToolUseID != "":
+			p.closeResult(block.ToolUseID)
+		case role == "assistant" && block.Type == "tool_use" && block.ID != "":
+			p.closeResult(block.ID)
+		}
+	}
 }
 
 func (p *claudeHistoryParser) closeResult(id string) bool {

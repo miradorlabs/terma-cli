@@ -3,6 +3,7 @@ package codex
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
 )
@@ -22,6 +23,24 @@ func (out *commandOutput) UnmarshalJSON(raw []byte) error {
 	}
 	out.token = raw
 	return nil
+}
+
+func (p *codexHistoryParser) rejectSkippedResponse(raw []byte) {
+	if p.scanOnly {
+		return
+	}
+	var item struct {
+		Type   string `json:"type"`
+		CallID string `json:"call_id"`
+	}
+	if json.Unmarshal(raw, &item) != nil {
+		p.rejectObservation(item.CallID)
+		return
+	}
+	switch item.Type {
+	case "function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output":
+		p.rejectObservation(item.CallID)
+	}
 }
 
 func (p *codexHistoryParser) rejectObservation(id string) {

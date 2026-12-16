@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -54,6 +55,11 @@ type HistoryResult struct {
 	RequiresPrompts                    func(tool string) bool
 	CallIDKey                          string
 	PromptOnlyCalls                    map[string]bool
+}
+
+func (r *HistoryResult) AllowsWithoutPrompts(name string, success bool) bool {
+	name = strings.TrimSpace(name)
+	return success && name != "" && r.RequiresPrompts != nil && !r.RequiresPrompts(name)
 }
 
 type HistorySegment struct {

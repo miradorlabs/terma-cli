@@ -147,7 +147,11 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 		return nil
 	}
 	var rec claudeTranscriptLine
-	if json.Unmarshal(line, &rec) != nil {
+	err := json.Unmarshal(line, &rec)
+	if !p.scanOnly && deniedResult(&rec) && !p.copiedFromOtherSession(&rec) {
+		p.rememberDenial(line, rec.Type)
+	}
+	if err != nil {
 		return nil
 	}
 	if rec.SessionID != "" && session.ValidID(rec.SessionID) && p.sessionID == "" {

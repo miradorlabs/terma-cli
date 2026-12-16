@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -116,6 +117,8 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		switch rec.Type {
 		case "", "session_meta", "turn_context", "event_msg":
 			return err
+		case "response_item":
+			p.rejectSkippedResponse(rec.Payload)
 		}
 		return nil
 	}
@@ -204,7 +207,11 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			} `json:"content"`
 		} `json:"item"`
 	}
-	if err := json.Unmarshal(raw, &pl); err != nil {
+	err := json.Unmarshal(raw, &pl)
+	if err == nil && pl.Item != nil && (pl.Item.FormattedOutput.invalid || pl.Item.AggregatedOutput.invalid) {
+		err = errors.New("invalid Codex command output")
+	}
+	if err != nil {
 		var event struct {
 			Type string `json:"type"`
 		}
@@ -216,10 +223,6 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
 			return err
 		}
-		return nil
-	}
-	if pl.Item != nil && (pl.Item.FormattedOutput.invalid || pl.Item.AggregatedOutput.invalid) {
-		p.rejectObservation(pl.Item.ID)
 		return nil
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)

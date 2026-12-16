@@ -354,7 +354,7 @@ func (h *soakHarness) holdings() {
 }
 
 func TestSoakNativeResults(t *testing.T) {
-	for _, kind := range []string{"ordinary", "parts", "escaped"} {
+	for _, kind := range []string{"ordinary", "parts", "escaped", "wide", "large-parts"} {
 		for _, agent := range []string{"claude", "codex"} {
 			if !t.Run(kind+"/"+agent, func(t *testing.T) {
 				soakNativeResults(t, agent, kind)

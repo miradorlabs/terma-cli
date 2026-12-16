@@ -154,7 +154,7 @@ func (p *codexHistoryParser) authorizedText(call codexPendingCall, ok, success b
 	if id := p.wrapperID; id != "" {
 		outer := p.pendingCalls[id]
 		outer.nested = true
-		outer.promptOnly = outer.promptOnly || !success || codexResult.RequiresPrompts(strings.TrimSpace(call.Name))
+		outer.promptOnly = outer.promptOnly || !codexResult.AllowsWithoutPrompts(call.Name, success)
 		p.pendingCalls[id] = outer
 	}
 	return text

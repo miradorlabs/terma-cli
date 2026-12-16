@@ -222,6 +222,25 @@ func soakHoldingsCorpus(t *testing.T, home string, n int) soakCorpus {
 func writeSoakResult(t *testing.T, file *os.File, agent, kind string, index int) {
 	t.Helper()
 	const size = (64 << 20) - 4096
+	if kind == "wide" || kind == "large-parts" {
+		fmt.Fprint(file, "[{")
+		count := 4
+		if kind == "wide" {
+			count = 1
+			for i := range 100000 {
+				fmt.Fprintf(file, `"field%d":0,`, i)
+			}
+		}
+		part := strings.Repeat("x", 4<<20)
+		for i := range count {
+			if i > 0 {
+				fmt.Fprint(file, "},{")
+			}
+			fmt.Fprintf(file, `"type":"text","text":"%s"`, part)
+		}
+		fmt.Fprint(file, "}]")
+		return
+	}
 	if kind == "parts" {
 		part, count := `{"text":"x"}`, 4800000
 		if agent == "claude" {

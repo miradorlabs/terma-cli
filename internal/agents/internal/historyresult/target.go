@@ -38,7 +38,7 @@ func absolute(base, raw string) (string, bool) {
 	if filepath.IsAbs(raw) {
 		return filepath.Clean(raw), true
 	}
-	if base == "" || filepath.VolumeName(raw) != "" {
+	if base == "" || filepath.VolumeName(raw) != "" || strings.HasPrefix(slash, "/") {
 		return "", false
 	}
 	return filepath.Join(base, raw), true
