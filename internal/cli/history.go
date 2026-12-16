@@ -347,7 +347,8 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			return app.acquireForegroundLock(uploadCtx, lane, cfg.ProfileName)
 		},
 	}
-	if pinned != nil && pinned.cred.RetiredAt.IsZero() && pinned.cred.CheckEnvironment(cfg.AuthURL) == nil && since.IsZero() && chosen == nil {
+	fullWindow := since.IsZero() || strings.HasSuffix(strings.TrimSpace(args.since), "d") && now.Sub(since) >= fullHistoryWindow
+	if pinned != nil && pinned.cred.RetiredAt.IsZero() && pinned.cred.CheckEnvironment(cfg.AuthURL) == nil && fullWindow && chosen == nil {
 		check := &App{dir: app.dir, stateDir: app.stateDir, flags: app.flags}
 		opts.StatusOutcome = uploadStatusOutcome
 		opts.StatusAuth = func(ctx context.Context, finish bool) (routing.State, string, error) {

@@ -23,6 +23,7 @@ import (
 const historySinceAll = "all"
 
 const (
+	fullHistoryWindow   = 3650 * 24 * time.Hour
 	maxActiveWindowDays = 100 * 365
 	maxActiveWindow     = maxActiveWindowDays * 24 * time.Hour
 )

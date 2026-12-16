@@ -124,6 +124,40 @@ func TestUploadStatusFullSelection(t *testing.T) {
 	}
 }
 
+func TestUploadStatusDesktopWindow(t *testing.T) {
+	for _, tc := range []struct {
+		window string
+		report bool
+	}{
+		{"7d", false}, {"30d", false}, {"90d", false}, {"3649d", false},
+		{"3650d", true}, {"3651d", true}, {"all", true},
+		{"87600h", false}, {"2000-01-01", false},
+	} {
+		t.Run(tc.window, func(t *testing.T) {
+			fx := newHistoryFixture(t)
+			started := make(chan struct{}, 2)
+			var finished atomic.Int32
+			captureNotices(t, fx, func(_ string, n uploadNotice) int {
+				if !tc.report {
+					t.Errorf("unexpected %s for %s", n.Kind, tc.window)
+				} else if n.Kind == "started" {
+					started <- struct{}{}
+				} else if n.Kind == "finished" {
+					waitNotices(t, started, 1)
+					finished.Add(1)
+				}
+				return http.StatusNoContent
+			})
+			if _, _, err := (termaRun{}).exec(t, "history", "upload", "--env", "dev", "--since", tc.window, "--json-stream"); err != nil {
+				t.Fatal(err)
+			}
+			if tc.report && finished.Load() != 2 {
+				t.Fatalf("finished=%d, want one per project", finished.Load())
+			}
+		})
+	}
+}
+
 func TestUploadStatusEmptyPlan(t *testing.T) {
 	fx := newHistoryFixture(t)
 	var finishes atomic.Int32
