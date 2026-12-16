@@ -109,12 +109,12 @@ func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
  VALUES(?,?,?,?,?,?,?,?,?,0,0,0,0,?) ON CONFLICT(request,enrollment,source) DO NOTHING`, id.String(), p.request, p.intent, eid, t.ProjectID, ri.authority, source, reviewHash(o.ReviewGeneration), cutoff, o.PlanFirst); err != nil {
 					return err
 				}
-				var run, authority, intent string
+				var run, authority, intent, generation string
 				var closed bool
-				if err := tx.QueryRowContext(ctx, "SELECT run,closed,authority,intent FROM upload_v2_runs WHERE request=? AND enrollment=? AND source=?", p.request, eid, source).Scan(&run, &closed, &authority, &intent); err != nil {
+				if err := tx.QueryRowContext(ctx, "SELECT run,closed,authority,intent,generation FROM upload_v2_runs WHERE request=? AND enrollment=? AND source=?", p.request, eid, source).Scan(&run, &closed, &authority, &intent, &generation); err != nil {
 					return err
 				}
-				if authority != ri.authority || intent != p.intent {
+				if authority != ri.authority || intent != p.intent || generation != reviewHash(o.ReviewGeneration) {
 					return errInventory
 				}
 				if closed {

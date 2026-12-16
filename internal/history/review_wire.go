@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
 const (
@@ -47,19 +48,26 @@ func reviewHome(run uuid.UUID, source, root string) ([32]byte, error) {
 }
 
 func reviewSource(source string) bool {
-	switch source {
-	case "antigravity", "claude", "codex", "copilot", "grok", "muse", "omp", "opencode", "pi":
-		return true
+	if len(source) == 0 || len(source) > 255 {
+		return false
 	}
-	return false
+	for _, b := range []byte(source) {
+		if b < 'a' || b > 'z' {
+			return false
+		}
+	}
+	return true
 }
 
-func proofSource(source string) bool { return source == "claude" || source == "codex" }
+func proofSource(src agents.HistorySource) bool {
+	_, ok := src.(interface{ HistoryProofSource() })
+	return ok
+}
 
 func validRun(id uuid.UUID) bool { return id.Version() == 7 && id.Variant() == uuid.RFC4122 }
 
 func (p reviewPart) header() (string, error) {
-	if !validRun(p.run) || p.index == 0 || !proofSource(p.source) || p.total != 0 && p.index > p.total || p.attempt == 0 {
+	if !validRun(p.run) || p.index == 0 || !reviewSource(p.source) || p.total != 0 && p.index > p.total || p.attempt == 0 {
 		return "", errInventory
 	}
 	last := 0

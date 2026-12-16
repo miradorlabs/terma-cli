@@ -238,7 +238,7 @@ func (p *inventory) stageMember(ctx context.Context, stmt *sql.Stmt, w *routeWor
 		return err
 	}
 	prompts, tools := w.b.project.Policy.Content()
-	eligible := known && skip == "" && proofSource(f.SourceSystem) && !sp.review.loss && prompts && tools && sp.review.activity > 0 && len(sp.companions) == 0 && !f.Ambiguous && f.ParentSessionID == ""
+	eligible := known && skip == "" && proofSource(sp.source) && !sp.review.loss && prompts && tools && sp.review.activity > 0 && len(sp.companions) == 0 && !f.Ambiguous && f.ParentSessionID == ""
 	if wasFailed && !prev.SourceModTime.IsZero() && f.ModTime.After(prev.SourceModTime) {
 		eligible = false
 	}

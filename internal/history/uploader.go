@@ -216,7 +216,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	opts.worktrees = worktreeOrigins(ctx, opts)
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
 	resolver.worktrees = opts.worktrees
-	if opts.ReviewUploads && !opts.ServerKey && !opts.DryRun {
+	if ReviewBuild && opts.ReviewUploads && !opts.ServerKey && !opts.DryRun {
 		planner := &routePlanner{opts: opts, resolver: resolver, existingStates: existingStates, resumableByRoute: resumableByRoute, resumableKeys: resumableKeys, labelFor: labelFor, sum: &sum, buckets: map[string]*routeBucket{}, held: map[string]*heldRoute{}}
 		err = reviewUpload(ctx, planner, activeWindow, report, &planTotal)
 		if errors.Is(err, context.Canceled) {

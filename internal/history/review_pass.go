@@ -136,6 +136,9 @@ func (p *inventory) observe(ctx context.Context, tx *sql.Tx, eid, run string, sa
 		if err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, "UPDATE upload_v2_slots SET reason=? WHERE (run,rank)=(SELECT run,rank FROM upload_v2_members WHERE enrollment=? AND member=?)", reason, eid, key); err != nil {
+			return err
+		}
 		if err := loseMember(ctx, tx, eid, key); err != nil {
 			return err
 		}

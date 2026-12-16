@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/binary"
-
 	"errors"
 	"math"
 	"net/http"
@@ -67,19 +66,12 @@ func (o Options) endAllowed(ctx context.Context, n endNotice) bool {
 	if sources == nil {
 		sources = o.Sources
 	}
-	for _, name := range []string{n.source} {
-		allowed := false
-		for _, src := range sources {
-			if name == src.SourceSystem() && sourceConsented(src, o, t.Policy.Global()) {
-				allowed = true
-				break
-			}
-		}
-		if !allowed {
-			return false
+	for _, src := range sources {
+		if src.SourceSystem() == n.source {
+			return sourceConsented(src, o, t.Policy.Global()) && ctx.Err() == nil
 		}
 	}
-	return ctx.Err() == nil
+	return false
 }
 
 func (o Options) deliver(ctx context.Context, n endNotice) (bool, time.Duration) {
@@ -156,7 +148,11 @@ func (o Options) attemptNotice(ctx context.Context, n endNotice) error {
 			return context.Canceled
 		}
 		if ack {
-			return changeOne(ctx, tx, "UPDATE upload_v2_runs SET acknowledged=1,notice=NULL WHERE run=? AND notice=?", n.run, n.body)
+			if err := changeOne(ctx, tx, "UPDATE upload_v2_runs SET acknowledged=1,notice=NULL WHERE run=? AND notice=?", n.run, n.body); err != nil {
+				return err
+			}
+			_, err := tx.ExecContext(ctx, "DELETE FROM upload_v2_frontier WHERE run=?", n.run)
+			return err
 		}
 		return changeOne(ctx, tx, "UPDATE upload_v2_runs SET failures=failures+1,due=? WHERE run=? AND notice=?", due, n.run, n.body)
 	})

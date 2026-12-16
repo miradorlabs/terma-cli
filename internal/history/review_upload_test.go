@@ -85,7 +85,7 @@ func requireEnd(t *testing.T, b []byte, source string, want ...uint32) {
 func TestUploadV2UntrackedSources(t *testing.T) {
 	_, sources := historySources(t)
 	for _, src := range sources {
-		if proofSource(src.SourceSystem()) {
+		if proofSource(src) {
 			continue
 		}
 		t.Run(src.SourceSystem(), func(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"hash"
 	"io"
 	"os"
@@ -82,7 +83,7 @@ func sourceDigest(ctx context.Context, src agents.HistorySource, f agents.Histor
 			}
 		}
 		_ = file.Close()
-		if err != io.EOF {
+		if !errors.Is(err, io.EOF) {
 			return "", errInventory
 		}
 	}

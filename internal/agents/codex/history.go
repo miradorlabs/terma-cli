@@ -389,3 +389,5 @@ type codexUsageNumbers struct {
 	ReasoningOutputTokens int64 `json:"reasoning_output_tokens"`
 	TotalTokens           int64 `json:"total_tokens"`
 }
+
+func (Agent) HistoryProofSource() {}

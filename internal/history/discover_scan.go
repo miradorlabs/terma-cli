@@ -166,7 +166,7 @@ func scanHistoryFile(
 		}
 		res.content = digest
 		res.loss = f.Ambiguous
-		cacheable = cacheable && proofSource(f.SourceSystem) && len(companions) == 0
+		cacheable = cacheable && proofSource(src) && len(companions) == 0
 		fp.tokenHash = digest
 	}
 	var priorOrigins map[string]string
@@ -229,7 +229,7 @@ func scanHistoryFile(
 		opts.OnLoss = func() { res.loss = true }
 		opts.Activity = res.recordActivity
 		opts.ObserveFile = stream.observe
-		opts.ScanOnly = proofSource(f.SourceSystem)
+		opts.ScanOnly = proofSource(src)
 	}
 	res.err = src.ReadHistory(ctx, f, opts, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
@@ -253,7 +253,7 @@ func scanHistoryFile(
 		return nil
 	})
 	if verify {
-		if proofSource(f.SourceSystem) && stream.digest(f) != res.content {
+		if proofSource(src) && stream.digest(f) != res.content {
 			res.loss = true
 			disableReuse = true
 		}

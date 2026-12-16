@@ -279,3 +279,5 @@ func readJSONLLines(ctx context.Context, path string, observe func(string, io.Re
 		}
 	}
 }
+
+func (Agent) HistoryProofSource() {}

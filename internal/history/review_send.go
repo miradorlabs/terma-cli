@@ -66,7 +66,7 @@ func (r *reviewSend) response(res postResult, doErr error) error {
 	return r.err
 }
 
-func (l *routeLedger) ackReview(sp *routeSessionPlan, r *reviewSend, n int, hash string, now time.Time) error {
+func (l *routeLedger) ackReview(sp *routeSessionPlan, r *reviewSend, n int, hash string) error {
 	if r == nil || r.family == nil || r.family.lost {
 		return l.updateCheckpoint(sp, n, hash)
 	}
@@ -84,7 +84,7 @@ func (l *routeLedger) ackReview(sp *routeSessionPlan, r *reviewSend, n int, hash
 		if err := changeOne(ctx, tx, "UPDATE upload_v2_members SET acked=?,chain=? WHERE run=? AND rank=? AND member=? AND acked=? AND result=0", n, hash, r.family.run, r.family.rank, sp.key, n-1); err != nil {
 			return err
 		}
-		return r.family.advance(ctx, tx, r.ack, now)
+		return r.family.advance(ctx, tx, r.ack)
 	})
 	if err == nil {
 		l.st.InProgress[sp.key] = rec
@@ -157,7 +157,7 @@ func (q *sessionQueue) transmit(ctx context.Context, e *attemptEnv, cp checkpoin
 		return err
 	}
 	n, hash := ck.acked()
-	if err := q.l.ackReview(e.sp, r, n, hash, q.opts.Now()); err != nil {
+	if err := q.l.ackReview(e.sp, r, n, hash); err != nil {
 		a.stateSaveErr = err
 		return err
 	}

@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS upload_v2_slots (
  run TEXT NOT NULL, rank INTEGER NOT NULL, source TEXT NOT NULL, root TEXT NOT NULL,
  attempt INTEGER NOT NULL DEFAULT 1, chunk INTEGER NOT NULL DEFAULT 0,
  witness INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0,
- possible INTEGER NOT NULL DEFAULT 0, result INTEGER NOT NULL DEFAULT 0,
+ confirmed INTEGER NOT NULL DEFAULT 0, reason TEXT NOT NULL DEFAULT '', possible INTEGER NOT NULL DEFAULT 0, result INTEGER NOT NULL DEFAULT 0,
  prefix BLOB NOT NULL DEFAULT (zeroblob(32)), pending_chain BLOB, pending_key TEXT NOT NULL DEFAULT '', pending_path TEXT NOT NULL DEFAULT '',
  pending_hash TEXT NOT NULL DEFAULT '', terminal INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(run,rank), UNIQUE(run,source,root)
@@ -158,12 +158,20 @@ func finishMember(ctx context.Context, tx *sql.Tx, enrollment, key string, d dis
 	if n != 0 {
 		return nil
 	}
-	var possible bool
-	if err := tx.QueryRowContext(ctx, `SELECT possible OR terminal FROM upload_v2_slots WHERE run=? AND rank=?`, id.run, id.rank).Scan(&possible); err != nil {
+	var possible, confirmed, witness bool
+	if err := tx.QueryRowContext(ctx, `SELECT possible OR terminal,confirmed,witness FROM upload_v2_slots WHERE run=? AND rank=?`, id.run, id.rank).Scan(&possible, &confirmed, &witness); err != nil {
 		return err
 	}
 	switch {
-	case possible:
+	case confirmed && worst == untracked:
+		worst = sent
+		if !witness {
+			worst = skipped
+			if err := changeOne(ctx, tx, "UPDATE upload_v2_slots SET reason='no_session' WHERE run=? AND rank=?", id.run, id.rank); err != nil {
+				return err
+			}
+		}
+	case possible || confirmed:
 		worst = uncertain
 	case worst == skipped:
 		var anyFailed bool

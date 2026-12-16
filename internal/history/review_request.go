@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"math"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -108,20 +107,14 @@ func (f *familyTransfer) prepare(key string, ch Chunk, last bool) (string, error
 	return header, nil
 }
 
-func (f *familyTransfer) advance(ctx context.Context, tx *sql.Tx, a reviewAck, now time.Time) error {
+func (f *familyTransfer) advance(ctx context.Context, tx *sql.Tx, a reviewAck) error {
 	if f.lost {
 		return nil
 	}
 	f.witness = f.witness || a.witness
-	if f.part.last && a.tracked {
-		if !f.witness {
-			return f.settle(ctx, tx, skipped, now)
-		}
-		return f.settle(ctx, tx, sent, now)
-	}
 	f.possible = f.part.last && !a.tracked && (a.ambiguous || f.possible)
 	f.lost = !a.tracked || f.part.last
-	err := changeOne(ctx, tx, `UPDATE upload_v2_slots SET chunk=chunk+1,prefix=pending_chain,pending_chain=NULL,witness=?,lost=?,possible=?,pending_key='',pending_path='',pending_hash='',terminal=0 WHERE run=? AND rank=? AND result=0 AND chunk=? AND pending_hash=?`, f.witness, f.lost, f.possible, f.run, f.rank, f.part.chunk, f.hash)
+	err := changeOne(ctx, tx, `UPDATE upload_v2_slots SET chunk=chunk+1,confirmed=?,prefix=pending_chain,pending_chain=NULL,witness=?,lost=?,possible=?,pending_key='',pending_path='',pending_hash='',terminal=0 WHERE run=? AND rank=? AND result=0 AND chunk=? AND pending_hash=?`, f.part.last && a.tracked, f.witness, f.lost, f.possible, f.run, f.rank, f.part.chunk, f.hash)
 	if err != nil {
 		return err
 	}

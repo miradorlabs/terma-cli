@@ -91,7 +91,19 @@ func soakFault(w http.ResponseWriter, step string) bool {
 func (s *soakServer) handle(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	switch {
+	case ReviewBuild && r.URL.Path == endPath:
+		body, err := io.ReadAll(r.Body)
+		if err != nil || len(body) < endLength || len(body) != endLength+int(body[17]) || body[0] != 2 {
+			w.WriteHeader(400)
+			return
+		}
+		w.Header().Set(reviewHeader, "2")
+		w.WriteHeader(204)
 	case r.URL.Path == otlpLogsPath || r.URL.Path == otlpTracesPath:
+		if ReviewBuild && r.Header.Get(reviewHeader) != "" {
+			w.Header().Set(reviewHeader, "2")
+			w.Header().Set(sessionHeader, "1")
+		}
 		if soakFault(w, s.next(&s.otlpPlan)) {
 			_, _ = io.Copy(io.Discard, r.Body)
 			return

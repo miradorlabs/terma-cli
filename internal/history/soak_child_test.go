@@ -117,6 +117,9 @@ func runSoakChild(cfg soakCfg) soakMetrics {
 	if cfg.TwoProjects {
 		st = twoOrgState(start, false)
 	}
+	if ReviewBuild {
+		st.Profile = "default"
+	}
 	tr := &Transport{Version: "soak", HTTP: NewHTTPClient(), SignIn: &fakeSignIn{account: "acc1", tokens: []string{"tok"}}, Compress: true}
 	rates := RatesFor(cfg.WireBps, cfg.Background)
 	tr.SetRates(rates)
@@ -151,6 +154,12 @@ func runSoakChild(cfg soakCfg) soakMetrics {
 				once.Do(func() { m.FirstSession = time.Since(start) })
 			}
 		},
+	}
+	if ReviewBuild {
+		opts.ReviewUploads = true
+		opts.ReviewAllowed = func() bool { return true }
+		opts.ReviewGeneration = cfg.Home
+		opts.UserIDFor = func(routing.Project, string) string { return "person" }
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
