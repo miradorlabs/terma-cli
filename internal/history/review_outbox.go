@@ -141,6 +141,7 @@ func (o Options) attemptNotice(ctx context.Context, n endNotice) error {
 	if wait >= 0 {
 		delay := max(wait, time.Second<<min(n.failures, 10))
 		now := o.Now().UnixNano()
+		due = math.MaxInt64 - 1
 		if now < math.MaxInt64-int64(delay) {
 			due = now + int64(delay)
 		}

@@ -139,11 +139,11 @@ func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *rou
 						continue
 					}
 					eid := seg.target.Project.EnrollmentID
-					if p.routes[eid].runs[source] == "" {
-						continue
-					}
 					if planner.opts.blockedLegacy[eid] != nil {
 						p.sum.addSkippedSegment(SkipUnreadable, 1)
+						continue
+					}
+					if p.routes[eid].runs[source] == "" {
 						continue
 					}
 					cutoff := p.routes[eid].cutoff
@@ -154,7 +154,7 @@ func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *rou
 					if sp.review == nil {
 						sp.review = &reviewMember{enrollment: eid, content: scan.content}
 					}
-					sp.review.activity = max(sp.review.activity, scan.activity[seg.target.Checkout.Cwd])
+					sp.review.activity = max(sp.review.activity, scan.activity[seg.input.Cwd])
 					sp.review.routes = append(sp.review.routes, routeProof{seg.input, seg.requiresCheckout, reviewHash(seg.target.Location, seg.target.Checkout, seg.target.recovered)})
 					sp.review.loss = scan.loss || len(sp.review.routes) != len(scan.segs)
 					if seg.requiresCheckout || file.RequiresCheckout {

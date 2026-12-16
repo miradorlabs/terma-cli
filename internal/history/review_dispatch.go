@@ -128,7 +128,13 @@ feed:
 		return err
 	}
 	if stop != nil {
-		q.l.stopRoute(remaining, stop)
+		var planned int
+		if err := p.opts.store.read(func(_ context.Context, db queryer) error {
+			return db.QueryRowContext(ctx, "SELECT count(*) FROM upload_v2_stage WHERE enrollment=? AND skip=''", eid).Scan(&planned)
+		}); err != nil {
+			return err
+		}
+		q.l.stopRoute(remaining+planned-ri.total, stop)
 		return nil
 	}
 	ri.after = after
@@ -279,6 +285,9 @@ func (p *inventory) restart(ctx context.Context, q sessionQueue, f *familyTransf
 		}
 		for _, sp := range plans {
 			if err := changeOne(ctx, tx, `UPDATE upload_v2_members SET fingerprint=?,stamp=?,acked=0,chain='' WHERE run=? AND rank=? AND member=?`, sp.review.digest, p.opts.Version, f.run, f.rank, sp.key); err != nil {
+				return err
+			}
+			if err := changeOne(ctx, tx, "UPDATE upload_v2_frontier SET digest=? WHERE run=? AND member=? AND assigned=1", sp.review.digest, f.run, sp.key); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE sessions SET acked_chunks=0,acked_chain_hash='',stamp_version=?,chunk_target_bytes=? WHERE enrollment=? AND session_key=? AND state='in_progress'`, p.opts.Version, TargetChunkBytes, eid, sp.key); err != nil {

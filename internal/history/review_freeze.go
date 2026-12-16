@@ -18,8 +18,8 @@ func (p *inventory) stageFrontier(ctx context.Context, eid string) error {
 			}
 			if !staged {
 				if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO upload_v2_frontier(run,member,root,digest)
- SELECT ?,a.member,a.root,a.digest FROM upload_v2_stage a WHERE enrollment=? AND source=?
- AND NOT EXISTS(SELECT 1 FROM upload_v2_members m WHERE m.enrollment=a.enrollment AND m.member=a.member)`, run, eid, source); err != nil {
+ SELECT ?,a.member,a.root,a.digest FROM upload_v2_stage a WHERE enrollment=? AND source=? AND a.skip<>?
+ AND NOT EXISTS(SELECT 1 FROM upload_v2_members m WHERE m.enrollment=a.enrollment AND m.member=a.member)`, run, eid, source, SkipFailedPreviously); err != nil {
 					return err
 				}
 				if !p.incomplete[source] {
@@ -76,15 +76,15 @@ const resolveGroups = `UPDATE upload_v2_groups AS g SET (ready,activity,resume)=
  ) WHERE enrollment=? AND ready=0`
 
 const numberGroups = `WITH barrier AS MATERIALIZED (
- SELECT resume,activity,source,root FROM upload_v2_groups
- WHERE enrollment=?1 AND ready=0 ORDER BY resume DESC,activity DESC,source,root LIMIT 1
+ SELECT resume,activity,source,root,row_number() OVER(PARTITION BY source ORDER BY resume DESC,activity DESC,root) AS position
+ FROM upload_v2_groups WHERE enrollment=?1 AND ready=0
  ), ordered AS MATERIALIZED (
  SELECT g.rowid AS id,row_number() OVER(ORDER BY g.previous IS NULL,g.previous,g.resume DESC,g.activity DESC,g.source,g.root) AS n
  FROM upload_v2_groups g
  WHERE g.enrollment=?1 AND g.ready=1 AND g.sequence=0 AND EXISTS(
  SELECT 1 FROM upload_v2_stage a WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root AND a.skip='')
  AND (g.previous IS NOT NULL OR NOT EXISTS(SELECT 1 FROM barrier b WHERE
- (b.resume,b.activity,b.source<g.source OR (b.source=g.source AND b.root<g.root))>(g.resume,g.activity,0))))
+ b.source=g.source AND b.position=1 AND (b.resume,b.activity,b.root<g.root)>(g.resume,g.activity,0))))
  UPDATE upload_v2_groups AS g SET sequence=?2+o.n FROM ordered AS o WHERE g.rowid=o.id`
 
 const assignSlots = `INSERT INTO upload_v2_slots(run,rank,source,root,lost)

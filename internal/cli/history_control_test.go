@@ -164,6 +164,8 @@ func TestHistoryStreamSummaryTrimsCarriedFailuresFirst(t *testing.T) {
 func TestDecideSupervisedOutcome(t *testing.T) {
 	unreadable := history.Summary{SkippedSessions: map[string]int{history.SkipUnreadable: 1},
 		DeferredItems: []history.DeferredItem{{Kind: history.SkipUnreadable, SourceSystem: "agentx", ID: "s1"}}}
+	pending := unreadable
+	pending.PendingReview = true
 	fp := deferredFingerprint(unreadable)
 	cases := []struct {
 		name      string
@@ -182,6 +184,8 @@ func TestDecideSupervisedOutcome(t *testing.T) {
 		{name: "active only never converges", sum: history.Summary{SkippedSessions: map[string]int{history.SkipActive: 2}}, prev: backfillmeta.Status{Generation: 1, DeferredPasses: 9}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 9},
 		{name: "first unreadable pass", sum: unreadable, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 1},
 		{name: "second unchanged pass", sum: unreadable, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: fp, DeferredPasses: 1}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 2},
+		{name: "open discovery still converges", sum: pending, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: fp, DeferredPasses: 2}, found: true, wantState: backfillmeta.StateCompleteWithIssues, wantIdle: true, passes: 3},
+		{name: "open discovery interrupted", sum: pending, err: history.ErrYielded, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: fp, DeferredPasses: 2}, found: true, wantState: backfillmeta.StateYielded, wantExit: ExitYielded, passes: 2},
 		{name: "third unchanged pass converges", sum: unreadable, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: fp, DeferredPasses: 2}, found: true, wantState: backfillmeta.StateCompleteWithIssues, wantIdle: true, passes: 3},
 		{name: "new generation resets", sum: unreadable, prev: backfillmeta.Status{Generation: 0, DeferredFingerprint: fp, DeferredPasses: 2}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 1},
 		{name: "changed fingerprint resets", sum: unreadable, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: "other", DeferredPasses: 2}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 1},

@@ -224,3 +224,77 @@ func TestUploadV2ChunkChain(t *testing.T) {
 	}
 	requireEnd(t, c.ends[0], "codex", 1, 1)
 }
+
+func TestUploadV2PreterminalRestart(t *testing.T) {
+	e, c, o := vectorFixture(t, "codex")
+	v := readVectors(t)
+	lines := slices.Clone(v.Codex[:1])
+	for i := range 120 {
+		lines = append(lines, bytes.Replace(v.Codex[1], []byte("final prompt"), []byte(fmt.Sprintf("%d-%s", i, strings.Repeat("z", 9000))), 1))
+	}
+	vectorFile(e, "codex", lines)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c.respond = func(_ http.ResponseWriter, index int) {
+		if index == 2 {
+			cancel()
+			panic(http.ErrAbortHandler)
+		}
+	}
+	_, _ = Upload(ctx, o)
+	c.mu.Lock()
+	if len(c.markers) != 2 || !strings.Contains(c.markers[1], "/1/0/1/1/0/") || len(c.ends) != 0 {
+		c.mu.Unlock()
+		t.Fatal("expected interrupted prefix")
+	}
+	first := strings.Split(c.markers[0], "/")
+	c.mu.Unlock()
+	lines[1] = bytes.Replace(lines[1], []byte("zzzzz"), []byte("yyyyy"), 1)
+	vectorFile(e, "codex", lines)
+	o.ReviewGeneration = "rotated"
+	sum, err := Upload(t.Context(), o)
+	if err != nil || sum.SentSessions != 1 || len(c.markers) <= 3 || len(c.ends) != 1 {
+		t.Fatalf("restart sent=%d chunks=%d ends=%d err=%v", sum.SentSessions, len(c.markers), len(c.ends), err)
+	}
+	for i, m := range c.markers[2:] {
+		fields := strings.Split(m, "/")
+		if len(fields) != 10 || !slices.Equal(fields[:5], first[:5]) || fields[5] != "2" || fields[6] != fmt.Sprint(i) {
+			t.Fatalf("restart chunk %d did not advance attempt", i)
+		}
+	}
+	if c.bodies[0] == c.bodies[2] {
+		t.Fatal("reused stale payload")
+	}
+	requireEnd(t, c.ends[0], "codex", 1, 1, 0, 0, 0, 0, 0)
+}
+
+func TestUploadV2RouteStopped(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusNotFound} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			e, c, o := vectorFixture(t, "claude")
+			path := vectorFile(e, "claude", readVectors(t).Claude)
+			buf, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
+			name := uuid.NewString()
+			e.write(filepath.Join(filepath.Dir(path), name+".jsonl"), strings.ReplaceAll(string(buf), id, name))
+			o.Workers = 1
+			c.respond = func(w http.ResponseWriter, i int) {
+				if i == 1 {
+					w.WriteHeader(status)
+				}
+			}
+			sum, err := Upload(t.Context(), o)
+			if err != nil || len(sum.ProjectIssues) != 1 || len(c.markers) != 1 || len(c.ends) != 0 {
+				t.Fatalf("stop posts=%d ends=%d err=%v", len(c.markers), len(c.ends), err)
+			}
+			sum, err = Upload(t.Context(), o)
+			if err != nil || sum.SentSessions == 0 || len(c.ends) != 1 {
+				t.Fatalf("recovery sent=%d err=%v", sum.SentSessions, err)
+			}
+			requireEnd(t, c.ends[0], "claude", 2, 1, 0)
+		})
+	}
+}

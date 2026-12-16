@@ -117,6 +117,7 @@ func TestUploadV2ActivityOrder(t *testing.T) {
 			newer := uuid.NewString()
 			copyPath := filepath.Join(filepath.Dir(path), strings.Replace(filepath.Base(path), home, newer, 1))
 			e.write(copyPath, strings.NewReplacer(home, newer, "T00:00:", "T00:01:").Replace(string(b)))
+			b = []byte(strings.ReplaceAll(string(b), filepath.ToSlash(e.repoA), filepath.ToSlash(e.repoA)+"/"))
 			i := strings.LastIndex(string(b), "T00:00:")
 			if i < 0 {
 				t.Fatal("missing fixture time")
@@ -312,6 +313,7 @@ func TestUploadV2StalePermissionOnRetry(t *testing.T) {
 		t.Fatal("obsolete route sent notice", err)
 	}
 }
+
 func TestUploadV2GenerationRecovery(t *testing.T) {
 	e, c, o := vectorFixture(t, "codex")
 	vectorFile(e, "codex", readVectors(t).Codex[:2])
@@ -330,6 +332,7 @@ func TestUploadV2GenerationRecovery(t *testing.T) {
 		t.Fatalf("ordinary retry failed sent=%d posts=%d finishes=%d err=%v", sum.SentSessions, len(c.markers), len(c.ends), err)
 	}
 }
+
 func TestUploadV2IncompleteDesktop(t *testing.T) {
 	e, c, o := vectorFixture(t, "claude")
 	o.PlanFirst = true
@@ -357,6 +360,51 @@ func TestUploadV2IncompleteDesktop(t *testing.T) {
 	for _, m := range c.markers {
 		if m != "" && strings.Split(m, "/")[4] != "2" {
 			t.Fatal("changed positive total")
+		}
+	}
+}
+
+func TestUploadV2ReauthorizeOpen(t *testing.T) {
+	for _, supervised := range []bool{false, true} {
+		e, c, o := vectorFixture(t, "codex")
+		vectorFile(e, "codex", readVectors(t).Codex[:2])
+		o.Supervised = supervised
+		if supervised {
+			o.ReviewRequest = uuid.NewString()
+		}
+		o.PlanFirst = true
+		ctx, cancel := context.WithCancel(t.Context())
+		o.Progress = func(ev ProgressEvent) {
+			if ev.Kind == ProgressPlan {
+				cancel()
+			}
+		}
+		_, _ = Upload(ctx, o)
+		cancel()
+		if len(c.ends) != 0 || len(c.markers) != 0 {
+			t.Fatal("premature send")
+		}
+		o.Progress = nil
+		o.State.ConsentGeneration++
+		sum, err := Upload(t.Context(), o)
+		if err != nil || sum.SentSessions != 1 || len(c.markers) != 1 || len(c.ends) != 1 || sum.PendingReview {
+			t.Fatalf("send after consent refresh sent=%d posts=%d ends=%d pending=%v err=%v", sum.SentSessions, len(c.markers), len(c.ends), sum.PendingReview, err)
+		}
+		path, err := DBPath(o.StateDir, o.Account, o.Profile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var parked int
+		err = readLedger(t.Context(), path, func(tx *sql.Tx) error {
+			return tx.QueryRow("SELECT count(*) FROM upload_v2_runs WHERE authority='' AND closed=0 AND notice IS NULL AND total=1").Scan(&parked)
+		})
+		if err != nil || parked != 1 {
+			t.Fatal("old assignment still owns data", err)
+		}
+		if supervised {
+			if _, err = Upload(t.Context(), o); err != nil || len(c.markers) != 1 || len(c.ends) != 1 {
+				t.Fatal("reopened supervised request", err)
+			}
 		}
 	}
 }
