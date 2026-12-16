@@ -122,3 +122,45 @@ func TestTargetAdmission(t *testing.T) {
 		t.Fatal("accepted foreign symlink parent")
 	}
 }
+
+func TestResultPartStream(t *testing.T) {
+	raw := []byte(`[null,{"ignored":{"text":"nested"}},{"te\u0078t":"a","TYPE":"text"},{"text":null},{"type":"text","text":" 🦉 "},{"text":[]},{"type":"text","text":"b"}]`)
+	var got TextJoiner
+	if !Unambiguous(raw) || !VisitParts(raw, func(part TextPart) {
+		if part.Type == "text" && part.TextKind == '"' {
+			got.Add(part.Text, "\n")
+		}
+	}) || got.String() != "a\n 🦉 \nb" {
+		t.Fatal("invalid streamed text sequence")
+	}
+	for _, bad := range []string{`[{"text":"ok"},{"text":"x","TEXT":"y"}]`, `[{"type":"ok"},{"ty\u0070e":"text","type":"x"}]`, `[{"text":"x"},{"text":"\u0000"}]`} {
+		if Unambiguous([]byte(bad)) {
+			t.Error("ambiguous part accepted")
+		}
+	}
+}
+
+func FuzzResultPartStream(f *testing.F) {
+	for _, seed := range []string{`[{"text":"one","type":"text"},{"text":"two"}]`, `[null,{"TEXT":"\ud83e\udd89"}]`, `[{"text":{"text":"nested"}},3]`, `[]`} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, raw string) {
+		if len(raw) > 65536 || !strings.HasPrefix(raw, "[") || !Unambiguous([]byte(raw)) {
+			return
+		}
+		var parts []struct {
+			Text string `json:"text"`
+		}
+		if json.Unmarshal([]byte(raw), &parts) != nil {
+			return
+		}
+		var want strings.Builder
+		for _, p := range parts {
+			want.WriteString(p.Text)
+		}
+		var got TextJoiner
+		if !VisitParts([]byte(raw), func(part TextPart) { got.Add(part.Text, "") }) || got.String() != want.String() {
+			t.Fatal("streamed text differs from decoded array")
+		}
+	})
+}

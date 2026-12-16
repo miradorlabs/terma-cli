@@ -310,57 +310,6 @@ func truncatedMessage(line []byte) bool {
 
 var _ agents.HistorySource = Agent{}
 
-func codexOutputSuccess(raw json.RawMessage, decoded string) bool {
-	checkJSON := func(s string) (decided, ok bool) {
-		if len(s) == 0 || s[0] != '{' {
-			return false, true
-		}
-		var obj struct {
-			ExitCode *int64 `json:"exit_code"`
-			IsError  bool   `json:"is_error"`
-			Success  *bool  `json:"success"`
-		}
-		if json.Unmarshal([]byte(s), &obj) != nil {
-			return false, true
-		}
-		if obj.ExitCode != nil {
-			return true, *obj.ExitCode == 0
-		}
-		if obj.Success != nil {
-			return true, *obj.Success
-		}
-		if obj.IsError {
-			return true, false
-		}
-		return false, true
-	}
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) > 0 && trimmed[0] == '[' {
-		var parts []struct {
-			Text string `json:"text"`
-		}
-		if json.Unmarshal(trimmed, &parts) == nil {
-			for _, part := range parts {
-				if decided, ok := checkJSON(strings.TrimSpace(part.Text)); decided {
-					return ok
-				}
-			}
-		}
-	}
-	if decided, ok := checkJSON(strings.TrimSpace(decoded)); decided {
-		return ok
-	}
-	for _, prefix := range []string{"Process exited with code ", "Exit code: "} {
-		if _, rest, ok := strings.Cut(decoded, prefix); ok {
-			rest = strings.TrimSpace(rest)
-			if len(rest) > 0 && rest[0] != '0' {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 type codexPendingCall struct {
 	custom, withheld, nested, promptOnly bool
 	Name                                 string

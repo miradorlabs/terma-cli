@@ -23,6 +23,7 @@ func Unambiguous(raw []byte) bool {
 		return false
 	}
 	var objects []map[string]bool
+	depth := 0
 	for len(raw) > 0 {
 		i := bytes.IndexAny(raw, "{}\"")
 		if i < 0 {
@@ -31,9 +32,17 @@ func Unambiguous(raw []byte) bool {
 		raw = raw[i:]
 		switch raw[0] {
 		case '{':
-			objects = append(objects, make(map[string]bool))
+			if depth == len(objects) {
+				objects = append(objects, make(map[string]bool))
+			}
+			depth++
 		case '}':
-			objects = objects[:len(objects)-1]
+			depth--
+			if len(objects[depth]) > 32 {
+				objects[depth] = make(map[string]bool)
+			} else {
+				clear(objects[depth])
+			}
 		case '"':
 			end := stringEnd(raw)
 			if end < 0 {
@@ -42,11 +51,18 @@ func Unambiguous(raw []byte) bool {
 			tail := bytes.TrimLeft(raw[end+1:], " \t\r\n")
 			if len(tail) > 0 && tail[0] == ':' {
 				var key string
-				if json.Unmarshal(raw[:end+1], &key) != nil {
-					return false
+				switch string(raw[1:end]) {
+				case "text":
+					key = "TEXT"
+				case "type":
+					key = "TYPE"
+				default:
+					if json.Unmarshal(raw[:end+1], &key) != nil {
+						return false
+					}
+					key = strings.ToUpper(strings.ToLower(key))
 				}
-				key = strings.ToUpper(strings.ToLower(key))
-				keys := objects[len(objects)-1]
+				keys := objects[depth-1]
 				if keys[key] {
 					return false
 				}

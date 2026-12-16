@@ -211,12 +211,16 @@ func TestCodexOutputSuccessPrefixGuard(t *testing.T) {
 		{"plain exit code error", `"Exit code: 2"`, "Exit code: 2", false},
 		{"whitespace json error", `"  {\"exit_code\":1}"`, "  {\"exit_code\":1}", false},
 		{"whitespace json ok", `"  {\"exit_code\":0}"`, "  {\"exit_code\":0}", true},
-		{"array json error", `[{"text":" {\"is_error\":true}"}]`, "", false},
+		{"array json error", `[{"text":" {\"is_error\":true}"}]`, ` {"is_error":true}`, false},
+		{"first decision", `[{"text":"{\"success\":true}"},{"text":"{\"exit_code\":1}"}]`, `{"success":true}{"exit_code":1}`, true},
+		{"joined decision", `[{"text":"{\"exit_"},{"text":"code\":1}"}]`, `{"exit_code":1}`, false},
+		{"joined prefix", `[{"text":"Exit "},{"text":"code: 2"}]`, "Exit code: 2", false},
+		{"metadata only", `[{"type":"image","text":"{\"is_error\":true}"}]`, `{"is_error":true}`, false},
 		{"empty output", `""`, "", true},
 	}
 	for _, tc := range cases {
-		if got := codexOutputSuccess(json.RawMessage(tc.raw), tc.decoded); got != tc.want {
-			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		if got := decodeCodexOutput([]byte(tc.raw)); got.success != tc.want || got.text != tc.decoded {
+			t.Errorf("%s: got success %t, want %t", tc.name, got.success, tc.want)
 		}
 	}
 }

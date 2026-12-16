@@ -67,7 +67,7 @@ func TestHistoricalOutputProjection(t *testing.T) {
 		if len(got) != 1 || got[0] != tc.want {
 			t.Error("unexpected text projection")
 		}
-		if tc.want != "" && decodeCodexOutput(json.RawMessage(tc.raw)) != tc.want {
+		if tc.want != "" && legacyOutputText(t, json.RawMessage(tc.raw)) != tc.want {
 			t.Error("legacy prefix mismatch")
 		}
 	}
@@ -189,4 +189,23 @@ func FuzzHistoricalOutput(f *testing.F) {
 			t.Fatal("output mismatch")
 		}
 	})
+}
+
+func legacyOutputText(t *testing.T, raw json.RawMessage) string {
+	t.Helper()
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	var parts []struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &parts) != nil {
+		t.Fatal("unexpected legacy projection")
+	}
+	var out strings.Builder
+	for _, part := range parts {
+		out.WriteString(part.Text)
+	}
+	return out.String()
 }

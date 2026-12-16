@@ -327,7 +327,12 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return p.emitScanRecord(ts)
 			}
 			argsJSON, _ := json.Marshal(map[string]any{"cmd": strings.Join(item.Command, " ")})
-			out := decodeCodexOutput(json.RawMessage(token))
+			var out string
+			if token != nil {
+				if err := json.Unmarshal(token, &out); err != nil {
+					return err
+				}
+			}
 			success := item.Status == "completed"
 			if item.ExitCode != nil {
 				success = *item.ExitCode == 0
@@ -342,7 +347,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			p.bytes.AddTools("", int64(len(argsJSON)))
 			p.bytes.AddToolResult("", "exec_command", int64(len(out)))
 			call.Name = "exec_command"
-			out = p.authorizedText(call, allowed && supportedOutput(token), success, out)
+			out = p.authorizedText(call, allowed, success, out)
 			return p.emitToolResult(pl.Item.ID, "exec_command", string(argsJSON), out, success, durMs, p.traceBytes, ts)
 		}
 	}

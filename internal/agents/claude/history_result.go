@@ -108,19 +108,11 @@ func claudeResultText(raw []byte) string {
 	if raw[0] != '[' {
 		return ""
 	}
-	var parts []historyresult.LineToken
-	if json.Unmarshal(raw, &parts) != nil {
-		return ""
-	}
-	var texts []string
-	for _, part := range parts {
-		var block struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
+	var texts historyresult.TextJoiner
+	historyresult.VisitParts(raw, func(part historyresult.TextPart) {
+		if part.Type == "text" && part.TextKind == '"' {
+			texts.Add(part.Text, "\n")
 		}
-		if json.Unmarshal(part, &block) == nil && block.Type == "text" && block.Text != "" {
-			texts = append(texts, block.Text)
-		}
-	}
-	return strings.Join(texts, "\n")
+	})
+	return texts.String()
 }

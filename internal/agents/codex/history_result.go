@@ -72,52 +72,6 @@ func selectedOutput(first, second historyresult.LineToken) historyresult.LineTok
 	return nil
 }
 
-func supportedOutput(raw []byte) bool {
-	if len(raw) == 0 || raw[0] == '"' || bytes.Equal(raw, []byte("null")) {
-		return true
-	}
-	if raw[0] != '[' {
-		return false
-	}
-	var parts []map[string]historyresult.LineToken
-	if json.Unmarshal(raw, &parts) != nil {
-		return false
-	}
-	for _, part := range parts {
-		var kind, text historyresult.LineToken
-		for k, v := range part {
-			switch strings.ToLower(k) {
-			case "type":
-				kind = v
-			case "text":
-				text = v
-			}
-		}
-		if text == nil {
-			continue
-		}
-		if text[0] != '"' {
-			return false
-		}
-		if kind == nil {
-			if len(part) != 1 {
-				return false
-			}
-			continue
-		}
-		var typ string
-		if json.Unmarshal(kind, &typ) != nil {
-			return false
-		}
-		switch typ {
-		case "text", "input_text", "output_text":
-		default:
-			return false
-		}
-	}
-	return true
-}
-
 func (p *codexHistoryParser) openTool(id, name, args string, custom bool, origin resultOrigin, ts time.Time) {
 	p.awaitingContext = false
 	if !p.scanOnly {
@@ -216,21 +170,20 @@ func (p *codexHistoryParser) pairedOutput(id string, custom bool, raw historyres
 		return nil
 	}
 	p.resultBytes += len(raw)
-	output := json.RawMessage(raw)
 	if p.scanOnly {
 		p.ensureSegment(ts)
 		if contexttelemetry.MayCarryToolSkill(call.Name) {
-			if _, ok := contexttelemetry.ExtractToolSkill(call.Name, call.Arguments); ok && codexOutputSuccess(output, decodeCodexOutput(output)) {
+			if _, ok := contexttelemetry.ExtractToolSkill(call.Name, call.Arguments); ok && decodeCodexOutput(raw).success {
 				p.segCount++
 			}
 		}
 		p.segCount++
 		return p.maybeFlushSegmentChunk()
 	}
-	out := decodeCodexOutput(output)
-	p.bytes.AddToolResult("", call.Name, int64(len(out)))
-	success := codexOutputSuccess(output, out)
-	out = p.authorizedText(call, allowed && supportedOutput(raw), success, out)
+	output := decodeCodexOutput(raw)
+	p.bytes.AddToolResult("", call.Name, int64(len(output.text)))
+	success := output.success
+	out := p.authorizedText(call, allowed && output.supported, success, output.text)
 	if out != "" && call.promptOnly {
 		if p.promptOnlyCalls == nil {
 			p.promptOnlyCalls = map[string]bool{}

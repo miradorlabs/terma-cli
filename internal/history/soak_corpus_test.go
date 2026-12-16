@@ -218,3 +218,38 @@ func soakHoldingsCorpus(t *testing.T, home string, n int) soakCorpus {
 	}
 	return c
 }
+
+func writeSoakResult(t *testing.T, file *os.File, agent, kind string, index int) {
+	t.Helper()
+	const size = (64 << 20) - 4096
+	if kind == "parts" {
+		part, count := `{"text":"x"}`, 4800000
+		if agent == "claude" {
+			part, count = `{"type":"text","text":"x"}`, 2400000
+		}
+		fmt.Fprint(file, "[", part)
+		block := strings.Repeat(","+part, 1000)
+		for range (count - 1) / 1000 {
+			if _, err := file.WriteString(block); err != nil {
+				t.Fatal(err)
+			}
+		}
+		fmt.Fprint(file, strings.Repeat(","+part, (count-1)%1000), "]")
+		return
+	}
+	block := strings.Repeat(`\n`, 2048)
+	n := 512
+	if kind == "escaped" {
+		n = size / len(block)
+	} else if index >= 8 {
+		block = strings.Repeat("a", 4096)
+		n = size / len(block)
+	}
+	fmt.Fprint(file, `"`)
+	for range n {
+		if _, err := file.WriteString(block); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fmt.Fprint(file, `"`)
+}

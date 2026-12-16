@@ -1,9 +1,7 @@
 package codex
 
 import (
-	"bytes"
 	"cmp"
-	"encoding/json"
 	"slices"
 	"strings"
 	"time"
@@ -406,30 +404,4 @@ func joinCodexText(parts []struct {
 		}
 	}
 	return b.String()
-}
-
-func decodeCodexOutput(raw json.RawMessage) string {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		return ""
-	}
-	if trimmed[0] == '"' {
-		var s string
-		if json.Unmarshal(trimmed, &s) == nil {
-			return s
-		}
-	}
-	if trimmed[0] == '[' {
-		var parts []struct {
-			Text string `json:"text"`
-		}
-		if json.Unmarshal(trimmed, &parts) == nil {
-			texts := make([]string, len(parts))
-			for i, part := range parts {
-				texts[i] = part.Text
-			}
-			return strings.Join(texts, "")
-		}
-	}
-	return string(trimmed)
 }
