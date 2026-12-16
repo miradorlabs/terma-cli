@@ -108,3 +108,19 @@ func TestDeferredReleaseReportsConfirmedFailureImmediately(t *testing.T) {
 		t.Errorf("announced again %+v", news)
 	}
 }
+
+func TestNewReleaseDisplacesPendingFinalAttemptInSameRun(t *testing.T) {
+	t.Setenv("TERMA_REFERENCE_MAX", "1")
+	t.Setenv("TERMA_REFERENCE_MAX_ATTEMPTS", "2")
+	run := releasePublisher(t, t.TempDir())
+	run(night{attempted: []buildID{{"claude", "1.0.0"}}})
+	older := buildID{"claude", "1.0.1"}
+	newer := buildID{"claude", "1.0.2"}
+	run(night{attempted: []buildID{older}})
+	if news := run(night{attempted: []buildID{older, newer}}); len(news) != 0 {
+		t.Fatalf("superseded release announced %+v", news)
+	}
+	if news := run(night{attempted: []buildID{newer}}); len(news) != 1 || news[0].Version != newer.version {
+		t.Errorf("final alert %+v", news)
+	}
+}

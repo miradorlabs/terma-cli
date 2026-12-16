@@ -95,11 +95,16 @@ func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map
 			continue
 		}
 		if release {
-			if c.Partial && e.Support == "untested" && c.Attempts < maxAttempts {
-				c.PendingPost = i < window
-				continue
-			}
 			c.PendingPost = false
+			if c.Partial && e.Support == "untested" {
+				if i >= window {
+					continue
+				}
+				if c.Attempts < maxAttempts {
+					c.PendingPost = true
+					continue
+				}
+			}
 			c.AnnouncedAt = &now
 		}
 		a := Announcement{Harness: entry.ID, Name: entry.Name, Version: e.Version, Changes: e.Changes, Impact: ImpactN(e.Impact),
