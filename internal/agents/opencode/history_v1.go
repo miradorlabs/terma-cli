@@ -206,7 +206,6 @@ func queryMsgs(ctx context.Context, tx *sql.Tx, q, id string) ([]msgRow, error) 
 			_ = rows.Close()
 			return nil, err
 		}
-
 		out = append(out, m)
 	}
 	return out, closeRows(rows)

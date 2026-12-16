@@ -100,6 +100,10 @@ func referencedParentIDs(listed []string, queues ...[]*routeSessionPlan) []strin
 }
 
 func ancestorIDs(sp *routeSessionPlan) []string {
+	return lineage(sp, sp.allowsParent)
+}
+
+func lineage(sp *routeSessionPlan, allowed func(string) bool) []string {
 	family := make(map[string]agents.HistoryFile, len(sp.companions))
 	for _, c := range sp.companions {
 		family[c.SessionID] = c
@@ -108,7 +112,7 @@ func ancestorIDs(sp *routeSessionPlan) []string {
 	var out []string
 	for cur := sp.file; !cur.OneWayParent && cur.ParentSessionID != "" && !seen[cur.ParentSessionID]; {
 		id := cur.ParentSessionID
-		if !sp.allowsParent(id) {
+		if allowed != nil && !allowed(id) {
 			break
 		}
 		seen[id] = true

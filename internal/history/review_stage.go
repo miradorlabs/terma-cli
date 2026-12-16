@@ -40,9 +40,13 @@ DELETE FROM review_stage;
 DELETE FROM review_groups;
 `
 
-type stagedPaths struct{ Unknown, Recovered map[string]bool }
+type stagedPaths struct {
+	Unknown, Recovered map[string]bool
+	Required           map[string]routing.Location
+}
 
 type inventory struct {
+	parents         map[string]parentRoutes
 	watches         map[string]*sourceWatch
 	opts            Options
 	intent, request string
@@ -62,6 +66,10 @@ type inventory struct {
 func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *routePlanner) error {
 	source := ds.src.SourceSystem()
 	fam := newFamilyIndex(ds.files)
+	parents := newParentRoutes(ds.files)
+	p.parents[source] = parents
+	claims := make(map[string]worktreeClaim)
+	witnesses := make(map[string][]agents.WorktreeWitness)
 	p.sources[source], p.files[source] = ds.src, fam
 	consent := sourceConsentMemo(ds.src, p.opts)
 	for files := range slices.Chunk(ds.files, 64) {
@@ -82,6 +90,8 @@ func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *rou
 				}
 				p.sum.DiscoveredFiles++
 				scan := scans[i]
+				parents.record(file.SessionID, scan)
+				scan.collectWorktrees(file, claims, witnesses)
 				if scan.err != nil {
 					if ctx.Err() != nil {
 						return ctx.Err()
@@ -119,6 +129,12 @@ func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *rou
 						continue
 					}
 					sp := planner.addBucketPlan(eid, seg.target.Project, scan.key, file, scan.companions, ds.src, seg.records, 0)
+					if seg.requiresCheckout || file.RequiresCheckout {
+						if sp.requiredCheckouts == nil {
+							sp.requiredCheckouts = make(map[string]routing.Location)
+						}
+						sp.requiredCheckouts[seg.target.Checkout.Cwd] = seg.target.Location
+					}
 					if seg.target.recovered {
 						if sp.recoveredCwds == nil {
 							sp.recoveredCwds = map[string]bool{}
@@ -151,7 +167,7 @@ func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *rou
 			return err
 		}
 	}
-	return nil
+	return p.opts.applyWorktreeClaims(claims, witnesses)
 }
 
 func parallelPage(size, workers int, fn func(int)) {
@@ -173,7 +189,7 @@ func (p *inventory) stageMember(ctx context.Context, stmt *sql.Stmt, w *routeWor
 	if !known {
 		root = f.SessionID
 	}
-	parents := ancestorIDs(sp)
+	parents := lineage(sp, nil)
 	parent := ""
 	if len(parents) > 0 {
 		parent = parents[0]
@@ -206,7 +222,7 @@ func (p *inventory) stageMember(ctx context.Context, stmt *sql.Stmt, w *routeWor
 	if _, err := reviewHome([16]byte{}, f.SourceSystem, root); err != nil || len(f.SessionID) > 512 {
 		known = false
 	}
-	cwds, err := json.Marshal(stagedPaths{Unknown: sp.unknownCwds, Recovered: sp.recoveredCwds})
+	cwds, err := json.Marshal(stagedPaths{Unknown: sp.unknownCwds, Recovered: sp.recoveredCwds, Required: sp.requiredCheckouts})
 	if err != nil {
 		return err
 	}
@@ -239,6 +255,10 @@ func (p *inventory) page(ctx context.Context, eid, where string, args ...any) ([
 			sp.unknownCwds, sp.recoveredCwds = paths.Unknown, paths.Recovered
 			sp.source = p.sources[source]
 			sp.file = p.files[source].bySession[id]
+			sp.requiredCheckouts = paths.Required
+			if sp.file.RequireParentRoute {
+				sp.parentRoute = p.parents[source].forEnrollment(eid)
+			}
 			sp.companions = p.files[source].companions(sp.file)
 			plans = append(plans, sp)
 		}

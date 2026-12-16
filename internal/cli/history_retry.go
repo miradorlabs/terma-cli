@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/history"
@@ -56,10 +57,11 @@ func (r *supervisedRetry) DeferRetry(state string, wait time.Duration) error {
 		return historySetupLost(errTornDown)
 	}
 	until := time.Now().Add(wait)
-	stay := state == history.PauseStateThrottled && wait <= shortThrottleWait && !s.siblingReady()
+	short := state == history.PauseStateThrottled && wait <= shortThrottleWait
+	sibling := (short || s.independentRetry) && s.siblingReady()
 	s.retryMu.Lock()
 	defer s.retryMu.Unlock()
-	if s.retryState == "" && stay {
+	if s.retryState == "" && short && !sibling {
 		return r.saveWait(state, until)
 	}
 	if until.After(s.retryAt) {
@@ -67,6 +69,9 @@ func (r *supervisedRetry) DeferRetry(state string, wait time.Duration) error {
 		s.retryErr = r.saveWait(state, until)
 	} else if state == history.PauseStateOffline && s.retryErr == nil {
 		s.retryErr = r.saveWait(state, until)
+	}
+	if s.independentRetry && s.retryErr == nil && !sibling {
+		return &history.TransientError{Err: fmt.Errorf("background upload deferred until %s", s.retryAt.UTC().Format(time.RFC3339))}
 	}
 	s.cancel()
 	return context.Canceled
@@ -82,6 +87,9 @@ func (r *supervisedRetry) saveWait(state string, until time.Time) error {
 		if err == nil {
 			return history.ErrYielded
 		}
+	}
+	if err == nil && until.After(s.ownedUntil) {
+		s.ownedUntil = until
 	}
 	return err
 }

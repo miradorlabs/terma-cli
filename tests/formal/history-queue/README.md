@@ -289,6 +289,6 @@ When covered Go code changes, update the matching actions and code map, add a va
 | Rewrite, Restart | `review_dispatch.go` and `review_request.go` | `replayChanged` reuses a possible seal after a rewrite |
 | Seal, Lose | `review_request.go` and `review_store.go` | `noWitness` accepts an empty witness chain and `forgetAmbiguity` loses a possible terminal |
 | Observe, Converge | `review_pass.go` | `earlySkip` settles an unreadable slot prematurely |
-| Fence, Deliver, DeliverPeer | `review_outbox.go`, `internal/cli/history_review.go` and `internal/relay/daemon/backfill.go` | `ignoreFence` posts without consent, `mutateEnd` changes the retry and `starvePeer` couples independent projects |
+| Fence, Deliver, DeliverPeer | `review_outbox.go`, `internal/cli/history_review.go` and `internal/relay/daemon/backfill_end.go` | `ignoreFence` posts without consent, `mutateEnd` changes the retry and `starvePeer` couples independent projects |
 
 The model represents a retry by the same disposition. Go tests exercise exact bytes, rank digests, SQLite rollback, cross-mode ownership, real transport responses, staging query plans and native file discovery. The model assumes atomic commits and collision-resistant hashes. It makes no claim about downstream storage.

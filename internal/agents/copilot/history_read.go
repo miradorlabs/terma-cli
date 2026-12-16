@@ -71,9 +71,7 @@ func readCopilotHistory(ctx context.Context, rootPath string, file agents.Histor
 	r.scanOnly = opts.ScanOnly || !opts.IncludeSupplemental
 	r.onLoss = opts.OnLoss
 	for _, name := range append(chain, copilotEventsName) {
-		if err := eachCopilotLine(ctx, dir, name, func(b []byte) {
-			r.line(b)
-		}); err != nil {
+		if err := eachCopilotLine(ctx, dir, name, r.line); err != nil {
 			return err
 		}
 	}

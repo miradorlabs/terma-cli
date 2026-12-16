@@ -15,6 +15,14 @@ import (
 )
 
 func TestWorktreeRecoveryWaitsForOwnerEvidence(t *testing.T) {
+	testWorktreeRecoveryWaitsForOwnerEvidence(t, false)
+}
+
+func TestReviewWorktreeRecoveryWaitsForOwnerEvidence(t *testing.T) {
+	testWorktreeRecoveryWaitsForOwnerEvidence(t, true)
+}
+
+func testWorktreeRecoveryWaitsForOwnerEvidence(t *testing.T, review bool) {
 	for _, mode := range []string{"cacheable", "later wave", "plan first", "missing witness", "metadata only", "partial", "matching"} {
 		t.Run(mode, func(t *testing.T) {
 			e := codexRoutingEnv(t)
@@ -51,6 +59,7 @@ func TestWorktreeRecoveryWaitsForOwnerEvidence(t *testing.T) {
 			src := sessionsSource("claude", cwd, e.now, files...)
 			srv, received := captureServer(t)
 			opts := uploadOpts(e.stateDir, twoOrgState(e.now, false), srv, e.now, src, e.src)
+			opts.ReviewUploads = review
 			opts.PlanFirst = mode == "plan first"
 			if mode == "missing witness" {
 				opts.Sources = opts.Sources[:1]
@@ -78,6 +87,14 @@ func TestWorktreeRecoveryWaitsForOwnerEvidence(t *testing.T) {
 }
 
 func TestCodexDeletedCheckoutKeepsVerifiedSegments(t *testing.T) {
+	testCodexDeletedCheckoutKeepsVerifiedSegments(t, false)
+}
+
+func TestReviewCodexDeletedCheckoutKeepsVerifiedSegments(t *testing.T) {
+	testCodexDeletedCheckoutKeepsVerifiedSegments(t, true)
+}
+
+func testCodexDeletedCheckoutKeepsVerifiedSegments(t *testing.T, review bool) {
 	e := codexRoutingEnv(t)
 	gone := goneFolder(t)
 	inside := filepath.Join(e.repoA, "gone", "nested")
@@ -102,6 +119,7 @@ func TestCodexDeletedCheckoutKeepsVerifiedSegments(t *testing.T) {
 	}
 	srv, received := captureServer(t)
 	opts := uploadOpts(e.stateDir, twoOrgState(e.now, false), srv, e.now, e.src)
+	opts.ReviewUploads = review
 	opts.ConsentFor, opts.Filter = selectedAgents("codex"), confFilter()
 	if sum, err := Upload(t.Context(), opts); err != nil || sum.SentSessions != 2 {
 		t.Fatalf("%+v err=%v", sum, err)
@@ -139,6 +157,14 @@ func TestCodexMissingDestinationNeverFallsBackToPersonal(t *testing.T) {
 }
 
 func TestParentRouteRecheckedAfterLookup(t *testing.T) {
+	testParentRouteRecheckedAfterLookup(t, false)
+}
+
+func TestReviewParentRouteRecheckedAfterLookup(t *testing.T) {
+	testParentRouteRecheckedAfterLookup(t, true)
+}
+
+func testParentRouteRecheckedAfterLookup(t *testing.T, review bool) {
 	e := codexRoutingEnv(t)
 	parent, child := confUUID("codex", "recheck", 1), confUUID("codex", "recheck", 2)
 	parentRepo := e.gitRepo("parent", confRemoteA)
@@ -151,6 +177,7 @@ func TestParentRouteRecheckedAfterLookup(t *testing.T) {
 	newCodexConfRollout(e).meta(child, e.repoA, spawn).user("CHILD").write(e, child)
 	srv, received := captureServer(t)
 	opts := uploadOpts(e.stateDir, twoOrgState(e.now, false), srv, e.now, e.src)
+	opts.ReviewUploads = review
 	opts.ConsentFor, opts.Filter = selectedAgents("codex"), confFilter()
 	opts.Since = e.now.Add(-48 * time.Hour)
 	checked := false

@@ -302,6 +302,13 @@ func TestReviewProjectThrottle(t *testing.T) {
 	t.Run("inline", func(t *testing.T) { testReviewProjectThrottle(t, false) })
 	t.Run("deferred", func(t *testing.T) { testReviewProjectThrottle(t, true) })
 }
+
+type reviewRetry func(string, time.Duration) error
+
+func (r reviewRetry) OfflineDeferrals() int                             { return 0 }
+func (r reviewRetry) Recovered()                                        {}
+func (r reviewRetry) DeferRetry(state string, wait time.Duration) error { return r(state, wait) }
+
 func testReviewProjectThrottle(t *testing.T, durable bool) {
 	for _, blocked := range []string{"project-a", "project-b"} {
 		for _, phase := range []string{"holdings", "data"} {
@@ -347,15 +354,15 @@ func testReviewProjectThrottle(t *testing.T, durable bool) {
 				}
 				var deferred atomic.Int32
 				if durable {
-					o.Transport.DeferRetry = func(state string, wait time.Duration) error {
+					o.Transport.Retry = reviewRetry(func(state string, wait time.Duration) error {
 						if state != PauseStateThrottled || wait < time.Minute {
 							t.Errorf("deferred %s %v", state, wait)
 						}
 						deferred.Add(1)
 						return &TransientError{Err: errors.New("deferred")}
-					}
+					})
 					if h, ok := o.Holdings.(*APIHoldingsChecker); ok {
-						h.DeferRetry = o.Transport.DeferRetry
+						h.Retry = o.Transport.Retry
 					}
 				}
 				waited := false

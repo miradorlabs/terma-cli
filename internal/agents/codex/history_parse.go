@@ -194,6 +194,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		}
 		return nil
 	}
+	if p.onLoss != nil && bytes.Equal(raw, []byte("null")) {
+		p.onLoss()
+	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
 	switch pl.Type {
 	case "thread_settings_applied":

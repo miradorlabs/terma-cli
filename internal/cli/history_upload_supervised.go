@@ -71,9 +71,6 @@ func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploa
 	if code != 0 {
 		return exitWith(code)
 	}
-	if job.NextAttemptAt.After(time.Now()) {
-		return exitWith(ExitYielded)
-	}
 	lowPriority := procinfo.SetLowPriority
 	if app.lowPriority != nil {
 		lowPriority = app.lowPriority

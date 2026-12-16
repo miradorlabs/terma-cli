@@ -208,7 +208,7 @@ func (p *inventory) validate(ctx context.Context, eid string, g reviewGroup, f *
 		return false, err
 	}
 	for _, sp := range plans {
-		if !sourceConsented(sp.source, p.opts, t.Policy.Global()) || !sp.stillMissing(ctx, p.opts.worktrees) {
+		if !sourceConsented(sp.source, p.opts, t.Policy.Global()) || !sp.routeEvidenceValid(ctx, p.opts.worktrees) {
 			return false, ctx.Err()
 		}
 		snap, reason, err := statSession(ctx, sp.source, sp.file, sp.companions)

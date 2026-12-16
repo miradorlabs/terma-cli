@@ -72,6 +72,14 @@ func TestCodexHistoricalOriginFollowsCheckout(t *testing.T) {
 }
 
 func TestCodexRechecksRestoredAliasBeforeHoldings(t *testing.T) {
+	testCodexRechecksRestoredAliasBeforeHoldings(t, false)
+}
+
+func TestReviewCodexRechecksRestoredAliasBeforeHoldings(t *testing.T) {
+	testCodexRechecksRestoredAliasBeforeHoldings(t, true)
+}
+
+func testCodexRechecksRestoredAliasBeforeHoldings(t *testing.T, review bool) {
 	e := codexRoutingEnv(t)
 	alias := filepath.Join(e.home, "alias")
 	id := confUUID("codex", "alias", 1)
@@ -79,6 +87,7 @@ func TestCodexRechecksRestoredAliasBeforeHoldings(t *testing.T) {
 		turn("turn", alias).user("PRIVATE_ALIAS").write(e, id)
 	srv, received := captureServer(t)
 	opts := uploadOpts(e.stateDir, twoOrgState(e.now, false), srv, e.now, e.src)
+	opts.ReviewUploads = review
 	opts.ConsentFor, opts.Filter = selectedAgents("codex"), confFilter()
 	opts.Holdings = holdingsFunc(func(_ context.Context, _ routing.Project, ids []string) (HeldSet, error) {
 		t.Errorf("lookup exposed excluded session %v", ids)
@@ -98,6 +107,14 @@ func TestCodexRechecksRestoredAliasBeforeHoldings(t *testing.T) {
 }
 
 func TestCodexParentRequiresSameEnrollment(t *testing.T) {
+	testCodexParentRequiresSameEnrollment(t, false)
+}
+
+func TestReviewCodexParentRequiresSameEnrollment(t *testing.T) {
+	testCodexParentRequiresSameEnrollment(t, true)
+}
+
+func testCodexParentRequiresSameEnrollment(t *testing.T, review bool) {
 	for _, tc := range []struct {
 		name                                 string
 		depth                                any
@@ -133,6 +150,7 @@ func TestCodexParentRequiresSameEnrollment(t *testing.T) {
 			newCodexConfRollout(e).meta(child, e.repoA, source).user("CHILD_PROMPT").usage(10).write(e, child)
 			srv, received := captureServer(t)
 			opts := uploadOpts(e.stateDir, twoOrgState(e.now, false), srv, e.now, e.src)
+			opts.ReviewUploads = review
 			opts.ConsentFor, opts.Filter = selectedAgents("codex"), confFilter()
 			opts.Since, opts.PlanFirst = e.now.Add(-48*time.Hour), tc.planFirst
 			opts.Holdings = holdingsFunc(func(_ context.Context, p routing.Project, ids []string) (HeldSet, error) {
@@ -161,6 +179,14 @@ func TestCodexParentRequiresSameEnrollment(t *testing.T) {
 }
 
 func TestCodexUncachedConflictVetoesDeletedWorktree(t *testing.T) {
+	testCodexUncachedConflictVetoesDeletedWorktree(t, false)
+}
+
+func TestReviewCodexUncachedConflictVetoesDeletedWorktree(t *testing.T) {
+	testCodexUncachedConflictVetoesDeletedWorktree(t, true)
+}
+
+func testCodexUncachedConflictVetoesDeletedWorktree(t *testing.T, review bool) {
 	e := codexRoutingEnv(t)
 	_, cwd, _ := missingWorktree(t)
 	id := confUUID("codex", "conflict", 1)
@@ -168,6 +194,7 @@ func TestCodexUncachedConflictVetoesDeletedWorktree(t *testing.T) {
 		user("PRIVATE_ROOT").turn("move", filepath.Join(cwd, "src")).user("PRIVATE_SUBDIR").write(e, id)
 	srv, received := captureServer(t)
 	opts := uploadOpts(e.stateDir, twoOrgState(e.now, false), srv, e.now, e.src)
+	opts.ReviewUploads = review
 	opts.ConsentFor, opts.Filter = selectedAgents("codex", "claude"), confFilter()
 	opts.Holdings = holdingsFunc(func(_ context.Context, _ routing.Project, ids []string) (HeldSet, error) {
 		t.Errorf("ambiguous worktree disclosed sessions %v", ids)

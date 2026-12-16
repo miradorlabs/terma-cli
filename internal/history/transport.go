@@ -249,11 +249,12 @@ func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
 	}
 	if credentialStale(credAt, t.instant()) && req.review != nil && req.review.last {
 		var named bool
+		started = t.instant()
 		t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { bearer, named, err = t.credential(ctx, req) })
 		if err != nil || named != nameProject {
 			p.release(reserved)
 			if retry, ok := errors.AsType[*credentialRetryError](err); ok {
-				return false, s.waitOffline(ctx, &TransientError{Err: retry.Err}, 0, RetryPhaseSignIn)
+				return false, s.waitOffline(ctx, started, &TransientError{Err: retry.Err}, 0, RetryPhaseSignIn)
 			}
 			return err != nil, err
 		}
@@ -346,6 +347,9 @@ func (s *sendAttempt) waitThrottle(ctx context.Context, status int, retryAfter s
 		if err := t.Retry.DeferRetry(PauseStateThrottled, wait); err != nil {
 			return err
 		}
+	}
+	if s.throttle.deferWait(wait) && deferProjectWait(ctx, wait, RetryPhaseUpload, status) {
+		return &TransientError{Err: fmt.Errorf("ingest returned HTTP %d; upload deferred", status)}
 	}
 	t.pauseState(PauseStateThrottled, fmt.Sprintf("ingest returned HTTP %d", status))
 	err := t.Keepalive.sleep(ctx, wait, RetryPhaseUpload, status, t.sleep)

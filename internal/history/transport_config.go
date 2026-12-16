@@ -196,6 +196,9 @@ func (s *sendAttempt) waitOffline(ctx context.Context, started instant, final er
 		if t.Retry != nil {
 			return t.Retry.DeferRetry(PauseStateOffline, wait)
 		}
+		if t.InfiniteOffline && deferProjectWait(ctx, wait, phase, status) {
+			return final
+		}
 		s.offline.paused = true
 		t.pauseState(PauseStateOffline, final.Error())
 	}

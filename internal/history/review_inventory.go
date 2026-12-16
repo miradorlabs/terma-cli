@@ -140,7 +140,9 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 	planner.cache = newScanCache(opts, opts.Now())
 	complete := false
 	defer func() { planner.cache.finish(complete) }()
-	for _, ds := range sources {
+	regular, recovery := deferWorktreeRecovery(ctx, p.opts, sources, func(ds discoveredSource) []agents.HistoryFile { return ds.files })
+	p.parents = make(map[string]parentRoutes)
+	for _, ds := range append(regular, recovery...) {
 		if err := p.stage(ctx, ds, planner); err != nil {
 			return err
 		}
@@ -169,7 +171,7 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 	}
 	ids := slices.Sorted(maps.Keys(p.works))
 	var waits projectWaits
-	if opts.Supervised && len(ids) > 1 && opts.Transport.DeferRetry == nil {
+	if opts.Supervised && len(ids) > 1 {
 		ctx = context.WithValue(ctx, projectWaitKey{}, &waits)
 	}
 	plan := UploadPlan{HoldingsChecked: true, Projects: []PlanProject{}, SkippedSessions: map[string]int{}}

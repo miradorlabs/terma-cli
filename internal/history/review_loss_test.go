@@ -139,6 +139,9 @@ func TestReviewRecordLoss(t *testing.T) {
 	reg, sources := historySources(t)
 	for _, src := range sources {
 		kinds := []string{"typed", "truncated"}
+		if src.Name() == "codex" {
+			kinds = append(kinds, "truncated_message", "null_event")
+		}
 		if src.Name() == "pi" {
 			kinds = append(kinds, "nested")
 		}
@@ -196,6 +199,10 @@ func TestReviewRecordLoss(t *testing.T) {
 					t.Fatal("missing required typed-loss case")
 				}
 				switch kind {
+				case "null_event":
+					tail = `{"type":"event_msg","payload":null}`
+				case "truncated_message":
+					tail = `{"type":"event_msg","payload":{"type":"user_message","message":`
 				case "nested":
 					tail = `{"type":"message","id":"bad","message":{"role":"user","content":[{"type":"text","text":42}]}}`
 				case "usage":
@@ -222,6 +229,17 @@ func TestReviewRecordLoss(t *testing.T) {
 				o.ConsentFor = selectedAgents(src.Name())
 				o.ReviewUploads = true
 				o.UserIDFor = func(routing.Project, string) string { return "person" }
+				if src.Name() == "codex" && kind == "truncated" {
+					for _, review := range []bool{true, false} {
+						o.ReviewUploads = review
+						o.StateDir = t.TempDir()
+						sum, err := Upload(t.Context(), o)
+						if err != nil || sum.SentSessions != 0 || sum.SkippedSessions[SkipUnreadable] != 1 || len(c.bodies)+len(c.ends) != 0 {
+							t.Fatalf("review=%t: unreadable Codex routing record escaped discovery: %+v err=%v", review, sum, err)
+						}
+					}
+					return
+				}
 				sum, err := Upload(t.Context(), o)
 				if err != nil || sum.SentSessions != 1 {
 					t.Fatal(err, sum)

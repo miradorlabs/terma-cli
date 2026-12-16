@@ -142,7 +142,11 @@ func summarizeMember(ctx context.Context, opts Options, project routing.Project,
 		r.records += ch.Records
 		return ctx.Err()
 	})
-	ro := agents.HistoryReadOptions{IncludeSupplemental: true, AdmitPath: resolver.admitPath(project.EnrollmentID), ParentPresent: func(id string) bool { return id != "" && id == parent }, OnLoss: func() { r.loss = true }}
+	allowed := func(id string) bool { return id != "" && id == parent && sp.allowsParent(id) }
+	if parent != "" && !allowed(parent) {
+		r.loss = true
+	}
+	ro := agents.HistoryReadOptions{IncludeSupplemental: true, AdmitPath: resolver.admitPath(project.EnrollmentID), AllowParent: allowed, ParentPresent: allowed, OnLoss: func() { r.loss = true }}
 	err = sp.source.ReadHistory(ctx, sp.file, ro, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err

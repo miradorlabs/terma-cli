@@ -243,6 +243,9 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 			if err := p.handleLine(line, offset); err != nil {
 				if _, syntax := errors.AsType[*json.SyntaxError](err); syntax && !json.Valid(line) && truncatedMessage(line) {
 					if _, peekErr := br.Peek(1); errors.Is(peekErr, io.EOF) {
+						if p.onLoss != nil {
+							p.onLoss()
+						}
 						break
 					}
 				}
