@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T22:43:33.097261349Z",
+  "generated_at": "2026-12-16T00:40:05.812367337Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1212.41233",
+      "released_at": "2026-12-16T00:01:22Z",
+      "captured_at": "2026-12-16T00:40:05.812367337Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1212.32238",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-16T00:40:05.812367337Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -6264,39 +6290,6 @@
       "undocumented": 1,
       "highlights": [
         "Behaviour: subagents removed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.286",
-      "released_at": "2026-09-30T17:14:38.859Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.285",
-      "changes": 16,
-      "categories": {
-        "cli": 2,
-        "config": 10,
-        "network": 2,
-        "prompt": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 12,
-        "notable": 4
-      },
-      "undocumented": 15,
-      "highlights": [
-        "Injected context changed (+249 −0 chars)",
-        "Interactive session's injected context changed (+249 −0 chars)",
-        "New network request: POST api.anthropic.com/api/event_logging/v2/batch"
       ],
       "signing": "valid"
     }

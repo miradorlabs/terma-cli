@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "harness": "codex-desktop",
+  "from": "26.1212.32238",
+  "to": "26.1212.41233",
+  "generated_at": "2026-12-16T00:40:05.812367337Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 0,
+    "categories": {},
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 0
+    },
+    "undocumented": null
+  },
+  "changes": []
+}
