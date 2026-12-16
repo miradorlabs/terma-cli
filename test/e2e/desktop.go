@@ -355,6 +355,24 @@ type RunningApp struct {
 	once  sync.Once
 }
 
+func (app DesktopApp) launchCopy(t *testing.T) DesktopApp {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(dir, app.Name)
+	flags := "-R"
+	if runtime.GOOS == "darwin" {
+		flags = "-cR"
+	}
+	if out, err := desktopCmd("cp", flags, app.Bundle, dst).CombinedOutput(); err != nil {
+		t.Fatalf("copy %s for launch: %v: %s", app.Name, err, out)
+	}
+	app.Bundle = dst
+	return app
+}
+
 func LaunchDesktopApp(t *testing.T, app DesktopApp, env []string, args ...string) *RunningApp {
 	t.Helper()
 	cmd := []string{"-n", "-a", app.Bundle}
@@ -389,6 +407,10 @@ func LaunchDesktopApp(t *testing.T, app DesktopApp, env []string, args ...string
 	}
 	t.Cleanup(r.Quit)
 	return r
+}
+
+func (r *RunningApp) openLink(link string) *exec.Cmd {
+	return desktopCmd("open", "-a", r.App.Bundle, link)
 }
 
 func (r *RunningApp) Quit() {

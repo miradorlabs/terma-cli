@@ -1,47 +1,40 @@
 #!/usr/bin/env bash
-# What refgen is told of a run's captures (reference.yml's publish job), one argument a line:
-# -attempted for every build the run set out to capture, and -unfinished for those a job of it
-# did not finish. A capture job's run writes compat.json when it gets to its end (TestMain), so a
-# job without one did not finish (a timeout, a runner lost): its builds are published partial, and
-# tried again some hours later (new-builds.sh). The desktop job runs every app's scenario, so an
-# app is judged by its own profile: one it recorded finished, whatever the other app did (a
-# scenario that recorded and failed leaves the build partial in refgen all the same).
-#
-# capture-args.sh <runs>, where <runs> holds the jobs' artifacts, each in a folder of its name;
-# BUILDS is the detect job's lines (harness=version,…), CLAUDE_BUILDS and CODEX_BUILDS what the
-# Linux job captured, DESKTOP_CAPTURE the desktop job's result.
+# Tell refgen which builds were attempted and which to retry. A single artifact is
+# extracted directly into runs, several into subdirectories. Match the results
+# themselves so a different version or the other platform cannot stand in for one.
 set -euo pipefail
 
 runs=$1
 
-# unrecorded prints, comma-separated, the versions of harness the desktop job recorded no profile of.
-unrecorded() {
-	local harness=$1 versions=$2 v missing=""
+# Linux uploads its files profiles separately. macOS includes the first turn.
+# Desktop compatibility tests target the agent pinned by the app, whose version
+# only the matching app profile in the same artifact can identify.
+recorded=$(
+	while IFS= read -r -d '' checks; do
+		profiles="${checks%/*}/profiles.json"
+		if [ ! -f "$profiles" ]; then profiles=/dev/null; fi
+		jq -r --slurpfile profiles "$profiles" '
+			(.[] | select(.platform | startswith("linux/")) | "linux \(.harness)=\(.version)"),
+			(. as $rows | $profiles[0][]? as $p
+				| (if $p.harness | endswith("-desktop") then $p.binary.agent.version else $p.version end) as $agent
+				| select($agent != null and $agent != "" and any($rows[];
+					.harness == $p.harness and .version == $agent and (.platform | startswith("darwin/"))))
+				| "darwin \($p.harness)=\($p.version)")' "$checks"
+	done < <(find "$runs" -name compat.json -type f -print0)
+)
+
+unfinished() {
+	local h=$1 versions=$2 os=$3 v missing=""
 	for v in ${versions//,/ }; do
-		if ! [ -f "$runs/profiles-desktop/profiles.json" ] ||
-			! jq -e --arg h "$harness" --arg v "$v" 'any(.[]; .harness == $h and .version == $v)' \
-				"$runs/profiles-desktop/profiles.json" >/dev/null; then
-			missing="${missing:+$missing,}$v"
-		fi
+		if ! grep -Fxq "$os $h=$v" <<<"$recorded"; then missing="${missing:+$missing,}$v"; fi
 	done
-	echo "$missing"
+	if [ -n "$missing" ]; then printf '%s\n' -unfinished "$h=$missing"; fi
 }
 
 while IFS= read -r line; do
 	[ -n "$line" ] || continue
-	harness=${line%%=*}
 	printf '%s\n' -attempted "$line"
-	case "$harness" in
-	claude-desktop | codex-desktop)
-		if [ "${DESKTOP_CAPTURE:-}" != success ]; then
-			missing=$(unrecorded "$harness" "${line#*=}")
-			if [ -n "$missing" ]; then printf '%s\n' -unfinished "$harness=$missing"; fi
-		fi
-		;;
-	*) [ -f "$runs/capture-$harness/compat.json" ] || printf '%s\n' -unfinished "$line" ;;
-	esac
+	unfinished "${line%%=*}" "${line#*=}" darwin
 done <<<"${BUILDS:-}"
-if [ ! -f "$runs/compat-linux/compat.json" ]; then
-	if [ -n "${CLAUDE_BUILDS:-}" ]; then printf '%s\n' -unfinished "claude=$CLAUDE_BUILDS"; fi
-	if [ -n "${CODEX_BUILDS:-}" ]; then printf '%s\n' -unfinished "codex=$CODEX_BUILDS"; fi
-fi
+unfinished claude "${CLAUDE_BUILDS:-}" linux
+unfinished codex "${CODEX_BUILDS:-}" linux

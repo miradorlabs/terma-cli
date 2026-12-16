@@ -1,7 +1,6 @@
 package e2e
 
 import (
-	"encoding/json"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -19,14 +18,6 @@ const (
 	globalKnown   = "p-known"
 )
 
-func globalPolicy() string {
-	data, _ := json.Marshal(map[string]any{
-		"mode": "global", "include_prompts": true, "include_tool_content": true,
-		"git_hooks": true, "default_project_id": globalDefault,
-	})
-	return string(data)
-}
-
 func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 	t := sb.T
 	t.Helper()
@@ -38,18 +29,21 @@ func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 	sb.relayAddr = ln.Addr().String()
 	_ = ln.Close()
 	sb.relayed = true
-	sb.ExtraEnv = append(sb.ExtraEnv, "TERMA_POLICY_STUB="+globalPolicy())
+	acct.global.Store(true)
 	out := sb.Setup(nil, "--harness", agents)
 	if !setupSaysGlobal(out) {
+		blockChecks(t, "Terma setup did not confirm global mode")
 		t.Fatalf("setup did not enter global mode:\n%s", out)
 	}
 	if !strings.Contains(oneLine(out), "this machine reported to your organization") {
+		blockChecks(t, "Terma setup did not report a check-in")
 		t.Errorf("setup did not report its check-in:\n%s", out)
 	}
 	checkedIn := len(sb.Receiver.WaitLogs(time.Second, func(l LogRecord) bool {
 		return l.EventName == "terma.relay.heartbeat" && l.Attrs["terma.relay.heartbeat.reason"] == "setup"
 	})) > 0
 	if !checkedIn {
+		blockChecks(t, "No setup check-in reached the test receiver")
 		t.Error("the ingest received no setup check-in")
 	}
 	sb.StopRelay()
@@ -115,61 +109,98 @@ func projectOfSession(sb *Sandbox, sid string) map[string]int {
 	return projects
 }
 
+func placementProblem(t *testing.T, place string, got map[string]int) {
+	where := "in a repository"
+	if place == "outside-any-repository" {
+		where = "outside a repository"
+	}
+	if len(got) == 0 {
+		checkFailure(t, "No session telemetry arrived for work "+where)
+	} else {
+		checkFailure(t, "Session telemetry for work "+where+" reached an unexpected project")
+	}
+}
+
+type commitStamp struct{ place, session, message string }
+
 func TestGlobalModeClaude(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
-		ProvesAll(t, b, "global.placement", "global.commits")
 		track(t)
-		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithClaude(b), WithProject(globalDefault))
-		sb.UseGlobalSetup("claude")
+		var commits []commitStamp
+		wantCommits := 0
+		t.Run("placement", func(t *testing.T) {
+			ProvesAll(t, b, "global.placement")
+			t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
+			sb := New(t, Isolated, WithClaude(b), WithProject(globalDefault))
+			sb.UseGlobalSetup("claude")
+			if t.Failed() {
+				return
+			}
 
-		known := sb.newRepo("known", "git@github.com:org/known.git")
-		unknown := sb.newRepo("unknown", "https://gitlab.example/me/side.git")
-		scratch := filepath.Join(sb.Dir, "scratch")
-		_ = os.MkdirAll(scratch, 0o700)
+			known := sb.newRepo("known", "git@github.com:org/known.git")
+			unknown := sb.newRepo("unknown", "https://gitlab.example/me/side.git")
+			scratch := filepath.Join(sb.Dir, "scratch")
+			_ = os.MkdirAll(scratch, 0o700)
 
-		for _, place := range []struct {
-			name, dir, want string
-			commit          bool
-		}{
-			{"bound", sb.Repo, globalDefault, true},
-			{"known-remote", known, globalDefault, true},
-			{"unknown-remote", unknown, globalDefault, true},
-			{"outside-any-repository", scratch, globalDefault, false},
-		} {
-			t.Run(place.name, func(t *testing.T) {
-				file := place.name + ".txt"
-				var calls atomic.Int32
-				provider := httptest.NewServer(claudeScriptedProvider(&calls, []map[string]any{
-					{"name": "Write", "input": map[string]any{"file_path": filepath.Join(place.dir, file), "content": "written by the agent\n"}},
-				}))
-				defer provider.Close()
-				sb.ClaudeBaseURL = provider.URL
-				_, sid := sb.ClaudeHeadlessIn(place.dir, RouteAPIKey, "Write the file.", "--max-turns", "3", "--tools", "Write", "--allowedTools", "Write")
-				got := projectOfSession(sb, sid)
-				if len(got) != 1 || got[place.want] == 0 {
-					t.Errorf("session %s in %s filed under %v, want only %s", sid, place.name, got, place.want)
-				}
+			for _, place := range []struct {
+				name, dir, want string
+				commit          bool
+			}{
+				{"bound", sb.Repo, globalDefault, true},
+				{"known-remote", known, globalDefault, true},
+				{"unknown-remote", unknown, globalDefault, true},
+				{"outside-any-repository", scratch, globalDefault, false},
+			} {
 				if place.commit {
-					msg := sb.commitByHand(place.dir, file)
-					if !strings.Contains(msg, "Agent-Session-Id: "+sid) {
-						t.Errorf("the commit in %s is not stamped with its session %s:\n%s", place.name, sid, msg)
+					wantCommits++
+				}
+				t.Run(place.name, func(t *testing.T) {
+					file := place.name + ".txt"
+					var calls atomic.Int32
+					provider := httptest.NewServer(claudeScriptedProvider(&calls, []map[string]any{
+						{"name": "Write", "input": map[string]any{"file_path": filepath.Join(place.dir, file), "content": "written by the agent\n"}},
+					}))
+					defer provider.Close()
+					sb.ClaudeBaseURL = provider.URL
+					_, sid := sb.ClaudeHeadlessIn(place.dir, RouteAPIKey, "Write the file.", "--max-turns", "3", "--tools", "Write", "--allowedTools", "Write")
+					got := projectOfSession(sb, sid)
+					if len(got) != 1 || got[place.want] == 0 {
+						placementProblem(t, place.name, got)
+						t.Errorf("session %s in %s filed under %v, want only %s", sid, place.name, got, place.want)
 					}
+					if place.commit {
+						msg := sb.commitByHand(place.dir, file)
+						commits = append(commits, commitStamp{place.name, sid, msg})
+					}
+					if starts := sb.Delivered("terma.session.start", sid, 30*time.Second); len(starts) != 1 {
+						checkFailure(t, "The session start was missing or duplicated")
+						t.Errorf("session %s in %s was announced %d times, want once", sid, place.name, len(starts))
+					} else if got := starts[0].Resource["mirador.project.id"] + starts[0].Attrs["mirador.project.id"]; !strings.Contains(got, place.want) {
+						t.Logf("session start in %s: resource %v attrs %v", place.name, starts[0].Resource, starts[0].Attrs)
+					}
+				})
+			}
+			sb.checkSentAsPerson(t, globalDefault)
+			sb.StopRelay()
+			c := sb.RelayStats()
+			noteRelayStats(t, c)
+			if n := sum(c, "dropped.unclaimed"); n > 0 {
+				checkFailure(t, "The relay dropped records without a project")
+				t.Errorf("global mode dropped %d unclaimed records: %v", n, c)
+			}
+		})
+		t.Run("commits", func(t *testing.T) {
+			ProvesAll(t, b, "global.commits")
+			if wantCommits == 0 || len(commits) != wantCommits {
+				SkipBuild(t, "The test did not create all repository commits")
+			}
+			for _, c := range commits {
+				if !strings.Contains(c.message, "Agent-Session-Id: "+c.session) {
+					checkFailure(t, "A commit was missing its session ID")
+					t.Errorf("the commit in %s is not stamped with its session %s:\n%s", c.place, c.session, c.message)
 				}
-				if starts := sb.Delivered("terma.session.start", sid, 30*time.Second); len(starts) != 1 {
-					t.Errorf("session %s in %s was announced %d times, want once", sid, place.name, len(starts))
-				} else if got := starts[0].Resource["mirador.project.id"] + starts[0].Attrs["mirador.project.id"]; !strings.Contains(got, place.want) {
-					t.Logf("session start in %s: resource %v attrs %v", place.name, starts[0].Resource, starts[0].Attrs)
-				}
-			})
-		}
-		sb.checkSentAsPerson(t, globalDefault)
-		sb.StopRelay()
-		c := sb.RelayStats()
-		noteRelayStats(t, c)
-		if n := sum(c, "dropped.unclaimed"); n > 0 {
-			t.Errorf("global mode dropped %d unclaimed records: %v", n, c)
-		}
+			}
+		})
 	})
 }
 
@@ -200,6 +231,7 @@ func TestGlobalModeCodex(t *testing.T) {
 					}
 				}
 				if len(got) != 1 || got[globalDefault] == 0 {
+					placementProblem(t, place.name, got)
 					t.Errorf("thread %s in %s filed under %v, want only %s", run.ThreadID, place.name, got, globalDefault)
 				}
 			})
@@ -209,10 +241,12 @@ func TestGlobalModeCodex(t *testing.T) {
 		noteRelayStats(t, c)
 		for _, k := range []string{"dropped.unclaimed_expired.metrics", "dropped.no_session_id.metrics", "dropped.no_session_process.metrics"} {
 			if c[k] > 0 {
+				checkFailure(t, "The relay dropped Codex metrics without a session")
 				t.Errorf("global mode dropped Codex metrics (%s): %v", k, c)
 			}
 		}
 		if c["forwarded.metrics"] == 0 {
+			checkFailure(t, "No Codex metrics reached the default project")
 			t.Errorf("no Codex metric reached the default project: %v", c)
 		}
 	})
@@ -256,6 +290,7 @@ func TestGlobalModeManagedConfig(t *testing.T) {
 		sb.UseGlobalSetup("claude,codex")
 		for _, f := range []string{filepath.Join(sb.CodexHome, "hooks.json"), filepath.Join(sb.ClaudeConfig, "settings.json")} {
 			if data, _ := os.ReadFile(f); strings.Contains(string(data), "hook --user") {
+				checkFailure(t, "Setup installed user hooks alongside organization-managed hooks")
 				t.Errorf("setup wrote per-user hooks beside the managed ones: %s", f)
 			}
 		}
@@ -277,9 +312,11 @@ func TestGlobalModeManagedConfig(t *testing.T) {
 			}
 		}
 		if len(got) != 1 || got[globalDefault] == 0 {
+			placementProblem(t, "outside-any-repository", got)
 			t.Errorf("thread %s filed under %v, want only %s: the managed hooks did not claim it", run.ThreadID, got, globalDefault)
 		}
 		if starts := sb.Delivered("terma.session.start", run.ThreadID, 30*time.Second); len(starts) != 1 {
+			checkFailure(t, "Managed hooks reported a missing or duplicate session start")
 			t.Errorf("thread announced %d times, want once", len(starts))
 		}
 	})

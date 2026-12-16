@@ -2,14 +2,17 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"slices"
+	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
 type Announcement struct {
+	failedRuns   []uint64
 	Harness      string        `json:"harness"`
 	Name         string        `json:"name"`
 	Version      string        `json:"version"`
@@ -25,6 +28,8 @@ type Announcement struct {
 	Failed       []string      `json:"failed,omitempty"`
 	Partial      bool          `json:"partial,omitempty"`
 	Completed    bool          `json:"completed,omitempty"`
+	Checks       int           `json:"checks"`
+	Passed       int           `json:"passed"`
 	Text         string        `json:"text"`
 	Slack        *SlackMessage `json:"slack"`
 }
@@ -64,37 +69,126 @@ func newestPublished(byVersion map[string]*Snapshot) string {
 	return newest
 }
 
-func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
-	partialBefore func(version string) bool, now time.Time) []Announcement {
+func completeProfile(s *Snapshot) bool {
+	return !s.Capture.Partial && !s.Capture.Truncated && hasProfileRequests(s)
+}
+
+func hasProfileRequests(s *Snapshot) bool {
+	if len(s.Capture.Command) == 0 || len(s.Request) == 0 {
+		return false
+	}
+	if agent := metaOf(s.Harness).secondAgent; agent != "" {
+		turn, _ := s.Behavior[agent].(map[string]any)
+		request, _ := turn["request"].(map[string]any)
+		return len(request) > 0
+	}
+	return true
+}
+
+func checked(s, previous *Snapshot) bool {
+	if s.Support == nil || len(s.Support.Capabilities) == 0 {
+		return false
+	}
+	switch s.Support.Status {
+	case "supported", "degraded", "unsupported":
+	default:
+		return false
+	}
+	type check struct{ id, platform string }
+	ran := map[check]bool{}
+	for _, c := range s.Support.Capabilities {
+		if c.Result != "pass" && c.Result != "fail" {
+			return false
+		}
+		ran[check{c.ID, c.Platform}] = true
+	}
+	if agentOf(s.Harness) != s.Harness && agentVersion(s) == "" {
+		return false
+	}
+	for _, id := range metaOf(s.Harness).requiredChecks {
+		if !ran[check{id, s.Platform}] {
+			return false
+		}
+	}
+	if previous != nil && previous.Support != nil {
+		for _, c := range previous.Support.Capabilities {
+			if (c.Result == "pass" || c.Result == "fail") && !ran[check{c.ID, c.Platform}] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
+	partialBefore func(version string) bool) []Announcement {
+	now := n.now
 	if before == "" || site == "" {
 		return nil
 	}
+	window, err := strconv.Atoi(os.Getenv("TERMA_REFERENCE_MAX"))
+	if err != nil || window < 0 {
+		window = 5
+	}
+	if metaOf(entry.ID).feed != "" {
+		window = 1
+	}
 	var out []Announcement
+	var lastProfile, lastVerified *Snapshot
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
 		s := byVersion[e.Version]
+		previous := lastProfile
+		profile := completeProfile(s)
+		verified := profile && checked(s, lastVerified)
+		if profile {
+			lastProfile = s
+		}
+		if verified {
+			lastVerified = s
+		}
+		c := &s.Capture
 		release := versionLess(before, e.Version)
-		completed := !release && partialBefore(e.Version) && !s.Capture.Partial && s.Capture.AnnouncedAt != nil
-		if !release && !completed {
+		recovered := partialBefore(e.Version) && !c.Partial && c.AnnouncedAt != nil
+		if !release && !recovered && !c.PendingPost {
 			continue
 		}
-		if release {
-			at := now
-			s.Capture.AnnouncedAt = &at
+		c.PendingPost = false
+		if !release && i >= window {
+			continue
 		}
-		a := Announcement{Harness: entry.ID, Name: entry.Name, Version: e.Version, Changes: e.Changes, Impact: ImpactN(e.Impact),
-			Undocumented: e.Undocumented, Highlights: []string{}, Signing: e.Signing,
-			URL: fmt.Sprintf("%s/h/%s/%s", site, entry.ID, e.Version), Support: e.Support, Failed: failedChecks(s), Partial: s.Capture.Partial,
-			Completed: completed}
-		if e.Previous != nil {
-			a.Previous = *e.Previous
-			a.CompareURL = fmt.Sprintf("%s/harnesses/%s/compare/%s...%s", site, entry.ID, *e.Previous, e.Version)
-			if d := diffs[*e.Previous+".."+e.Version]; d != nil {
-				a.Highlights = refdiff.Highlights(d, 5)
+		if previous == nil || !verified {
+			c.PendingPost = i < window
+			entries[i].NeedsChecks = c.PendingPost && profile && !verified
+			continue
+		}
+		d := diffs[previous.Version+".."+e.Version]
+		if d == nil {
+			d = refdiff.New(previous, s, nil, now)
+		}
+		a := Announcement{Harness: entry.ID, Name: entry.Name, Version: e.Version, Previous: previous.Version,
+			Changes: d.Summary.Changes, Impact: ImpactN(d.Summary.Impact), Undocumented: d.Summary.Undocumented,
+			Highlights: refdiff.Highlights(d, 5), Signing: e.Signing,
+			URL: fmt.Sprintf("%s/h/%s/%s", site, entry.ID, e.Version), Support: e.Support, Failed: failedChecks(s),
+			CompareURL: fmt.Sprintf("%s/harnesses/%s/compare/%s...%s", site, entry.ID, previous.Version, e.Version),
+			Completed:  c.AnnouncedAt != nil}
+		a.Checks = len(s.Support.Capabilities)
+		for _, check := range s.Support.Capabilities {
+			if check.Result == "pass" {
+				a.Passed++
 			}
 		}
-		if !completed {
+		if !a.Completed {
+			c.AnnouncedAt = &now
 			a.Text = postText(a)
+		}
+		if len(a.Failed) > 0 {
+			version := supportVersion(s)
+			for _, row := range n.history {
+				if row.Harness == s.Harness && row.Version == version && row.Result == "fail" && row.RunID != 0 && !slices.Contains(a.failedRuns, row.RunID) {
+					a.failedRuns = append(a.failedRuns, row.RunID)
+				}
+			}
 		}
 		a.Slack = slackMessage(a)
 		out = append(out, a)
@@ -106,26 +200,27 @@ func failedChecks(s *Snapshot) []string {
 	if s.Support == nil {
 		return nil
 	}
-	failed, ran := map[string][]string{}, map[string]int{}
-	var order []string
+	var out []string
 	for _, c := range s.Support.Capabilities {
+		if c.Result != "fail" {
+			continue
+		}
 		label := c.Label
 		if label == "" {
 			label = c.ID
 		}
-		ran[label]++
-		if c.Result != "fail" {
-			continue
+		if c.Platform != "" {
+			osName, arch, _ := strings.Cut(c.Platform, "/")
+			switch osName {
+			case "darwin":
+				osName = "macOS"
+			case "linux":
+				osName = "Linux"
+			}
+			label += " (" + strings.TrimSpace(osName+" "+arch) + ")"
 		}
-		if failed[label] == nil {
-			order = append(order, label)
-		}
-		failed[label] = append(failed[label], c.Platform)
-	}
-	out := make([]string, 0, len(order))
-	for _, label := range order {
-		if len(failed[label]) < ran[label] {
-			label += " (" + strings.Join(failed[label], ", ") + ")"
+		if c.Why != "" {
+			label += " — " + c.Why
 		}
 		out = append(out, label)
 	}
@@ -145,10 +240,10 @@ func teamVerdict(a Announcement) string {
 		v = ":grey_question: *Not tested with terma*"
 	}
 	if len(a.Failed) > 0 {
-		v += ": " + slackEscape(strings.Join(a.Failed, "; "))
+		v += "\n• " + slackEscape(strings.Join(a.Failed, "\n• "))
 	}
-	if a.Partial {
-		v += "\n:hourglass: Its capture failed in part; it is tried again in a few hours, up to four attempts, and its page updates then."
+	if a.Checks > 0 {
+		v += fmt.Sprintf("\n%d of %d compatibility checks passed", a.Passed, a.Checks)
 	}
 	return v
 }
@@ -182,13 +277,11 @@ func slackMessage(a Announcement) *SlackMessage {
 	button := func(label, url string) SlackButton {
 		return SlackButton{Type: "button", Text: SlackText{Type: "plain_text", Text: label}, URL: url}
 	}
-	if a.Completed {
-		return &SlackMessage{Text: fmt.Sprintf("%s %s is captured whole now (%s with terma): %s", a.Name, a.Version, verdictWord(a.Support), a.URL),
-			Blocks: []SlackBlock{section(fmt.Sprintf("*%s %s* is captured whole now", a.Name, a.Version)), section(teamVerdict(a)),
-				{Type: "actions", Elements: []SlackButton{button("View changelog", a.URL)}}}}
-	}
 	summary := fmt.Sprintf("*%s %s* is out", a.Name, a.Version)
-	if a.Previous != "" && a.Changes > 0 {
+	if a.Completed {
+		summary = fmt.Sprintf("*%s %s* checks complete", a.Name, a.Version)
+	}
+	if a.Previous != "" {
 		summary += fmt.Sprintf(": %d %s since %s", a.Changes, plural(a.Changes, "change", "changes"), a.Previous)
 	}
 	var counts []string
@@ -218,8 +311,21 @@ func slackMessage(a Announcement) *SlackMessage {
 	if a.CompareURL != "" {
 		buttons = append(buttons, button("Compare with "+a.Previous, a.CompareURL))
 	}
+	if repo := os.Getenv("GITHUB_REPOSITORY"); repo != "" {
+		for i, id := range a.failedRuns {
+			label := "View test run"
+			if len(a.failedRuns) > 1 {
+				label += fmt.Sprintf(" %d", i+1)
+			}
+			buttons = append(buttons, button(label, fmt.Sprintf("https://github.com/%s/actions/runs/%d", repo, id)))
+		}
+	}
 	blocks = append(blocks, SlackBlock{Type: "actions", Elements: buttons})
-	return &SlackMessage{Text: fmt.Sprintf("%s %s is out (%s with terma): %s", a.Name, a.Version, verdictWord(a.Support), a.URL), Blocks: blocks}
+	title := fmt.Sprintf("%s %s is out", a.Name, a.Version)
+	if a.Completed {
+		title = fmt.Sprintf("%s %s checks complete", a.Name, a.Version)
+	}
+	return &SlackMessage{Text: fmt.Sprintf("%s (%s with terma): %s", title, verdictWord(a.Support), a.URL), Blocks: blocks}
 }
 
 func slackEscape(s string) string {

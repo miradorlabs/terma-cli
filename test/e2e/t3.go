@@ -70,17 +70,17 @@ func t3Version(launcher string) string {
 }
 
 type T3 struct {
-	t     *testing.T
-	sb    *Sandbox
-	url   string
-	token string
-	env   []string
-	bin   string
-	base  string
-	cmd   *exec.Cmd
-	out   t3Output
-	once  sync.Once
-	v2    bool
+	t          *testing.T
+	sb         *Sandbox
+	url        string
+	token      string
+	env        []string
+	bin        string
+	base       string
+	cmd        *exec.Cmd
+	out        t3Output
+	once       sync.Once
+	apiVersion string
 }
 
 func (sb *Sandbox) StartT3(b Binary, env ...string) *T3 {
@@ -124,10 +124,8 @@ func (sb *Sandbox) StartT3(b Binary, env ...string) *T3 {
 		t.Fatalf("t3 auth session issue: %v\n%s", err, x.out.String())
 	}
 	x.token = strings.TrimSpace(string(tok))
-	switch x.api() {
-	case "0.1":
-		x.v2 = true
-	case "":
+	x.apiVersion = x.api()
+	if x.apiVersion == "" {
 		SkipBuild(t, "the test driver can't drive this version (it serves neither /api/orchestration/snapshot nor /api/orchestration/shell for protocol "+t3Protocol+")")
 	}
 	return x
@@ -262,7 +260,7 @@ func (x *T3) dispatch(cmd map[string]any) {
 func (x *T3) Project(dir string) string {
 	x.t.Helper()
 	id := "proj-" + uuid.NewString()[:8]
-	if x.v2 {
+	if x.apiVersion == "0.1" {
 		x.request(http.MethodPost, "/api/projects/mutate", map[string]any{"type": "project.create", "commandId": uuid.NewString(),
 			"projectId": id, "title": filepath.Base(dir), "workspaceRoot": dir})
 		return id
@@ -279,7 +277,7 @@ var (
 func (x *T3) Turn(project string, agent map[string]any, prompt string) {
 	x.t.Helper()
 	thread := "thread-" + uuid.NewString()[:8]
-	if x.v2 {
+	if x.apiVersion == "0.1" {
 		x.turnV2(project, thread, agent, prompt)
 		return
 	}

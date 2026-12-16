@@ -3,6 +3,7 @@ package e2e
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDesktopFeedsOffline(t *testing.T) {
@@ -288,6 +290,9 @@ func TestRootChangesGuardOffline(t *testing.T) {
 		if ok := err == nil; ok != c.ok {
 			t.Errorf("%+v: allowed %v, want %v (%v)", c, ok, c.ok, err)
 		}
+		if err == nil && cmd.WaitDelay <= 0 {
+			t.Error("a descendant holding a sudo output pipe can block the whole capture after timeout")
+		}
 		if err == nil && !slices.Equal(cmd.Args, []string{"sudo", "-n", "rm", "-f", "/Library/Managed Preferences/x.plist"}) {
 			t.Errorf("command = %q", cmd.Args)
 		}
@@ -333,5 +338,86 @@ func TestDesktopFeedRefusesEscapingVersionOffline(t *testing.T) {
 	ok := `{"releases":[{"updateTo":{"version":"4.16336.0","url":"https://x/a.zip","pub_date":"2026-11-01T00:00:00Z"}}]}`
 	if rs, err := ParseDesktopFeed("claude-desktop", []byte(ok)); err != nil || len(rs) != 1 {
 		t.Errorf("a good feed: %v %v", rs, err)
+	}
+}
+
+func TestDesktopHeldOutputPipeOffline(t *testing.T) {
+	input, release, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	defer release.Close()
+	timeout := time.AfterFunc(7*time.Second, func() { _ = release.Close() })
+	defer timeout.Stop()
+	cmd := desktopCmd("sh", "-c", "cat <&3 & echo parent-exited")
+	cmd.ExtraFiles = []*os.File{input}
+	out, err := cmd.CombinedOutput()
+	if !errors.Is(err, exec.ErrWaitDelay) || string(out) != "parent-exited\n" {
+		t.Fatalf("waiting for inherited output: %q, %v", out, err)
+	}
+}
+
+func TestDesktopUpdateLeavesCapturedVersionOffline(t *testing.T) {
+	app := DesktopApp{Name: "Example.app", Bundle: filepath.Join(t.TempDir(), "Example.app"), Version: "1.0"}
+	binary := func(a DesktopApp) string { return filepath.Join(a.Bundle, "Contents", "MacOS", "Example") }
+	writeFiles(t, map[string]string{binary(app): "original"})
+	launched := app.launchCopy(t)
+	r := RunningApp{App: launched}
+	const link = "claude://code/new"
+	if cmd := r.openLink(link); !slices.Equal(cmd.Args, []string{"open", "-a", launched.Bundle, link}) {
+		t.Errorf("link must target the launched copy without a registered URL handler: %q", cmd.Args)
+	}
+	if got, err := os.ReadFile(binary(launched)); err != nil || string(got) != "original" {
+		t.Fatalf("launch copy: %q, %v", got, err)
+	}
+	if err := os.WriteFile(binary(launched), []byte("updated"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(binary(app)); err != nil || string(got) != "original" {
+		t.Fatalf("an update changed the build for relay checks: %q, %v", got, err)
+	}
+}
+
+func TestCodexComposerOffline(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs Node to run the desktop script")
+	}
+	const fixture = `
+import assert from "node:assert/strict"
+let changed, clicks = 0
+global.MutationObserver = class {
+    constructor(fn) { changed = fn }
+    observe() {}
+    disconnect() { changed = null }
+}
+const composer = { checkVisibility: () => true, focus() { document.activeElement = this } }
+const skip = {
+    innerText: "Skip", checkVisibility: () => true, getAttribute: () => null,
+    click() {
+        clicks++
+        queueMicrotask(() => { changed(); show("New thread", [composer]); changed() })
+    }
+}
+function show(text, editors) {
+    global.document = {
+        body: {innerText: text},
+        querySelectorAll: selector => selector.includes("button") ? [skip] : editors,
+    }
+}
+async function test(text, editors, wantClicks) {
+    show(text, editors)
+    const ready = await (` + codexComposer + `)(1000)
+    assert.equal(ready, true)
+    assert.equal(document.activeElement, composer)
+    assert.equal(clicks, wantClicks)
+    assert.ok(!changed)
+}
+await test("New thread\nSkip", [composer], 0)
+await test("What type of work do you do?\nCustomize ChatGPT to fit the way you work\nContinue\nSkip", [], 1)
+`
+	if out, err := exec.Command(node, "--input-type=module", "-e", fixture).CombinedOutput(); err != nil {
+		t.Fatalf("Codex composer: %v\n%s", err, out)
 	}
 }

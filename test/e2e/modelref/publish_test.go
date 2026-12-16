@@ -181,19 +181,56 @@ func TestAnnouncements(t *testing.T) {
 	dir := t.TempDir()
 	r := testRun(testNow, docsObs("claude-fable-5-1", fable51), docsObs("claude-fable-5-2", fable52))
 	res := mustPublish(t, dir, r)
-	if a := announcements(res, "https://terma.ai", ""); len(a) != 0 {
+	var state probeState
+	const site = "https://terma.ai"
+	if a := announcements(res, site, "", &state); len(a) != 0 || len(state.Pending) != 0 {
 		t.Errorf("a vendor's first publish announced %d models", len(a))
 	}
-	if a := announcements(res, "https://terma.ai", "2026-11-01"); len(a) != 1 || a[0].Model != "claude-fable-5-2" {
-		t.Errorf("-announce-since: %+v", a)
+	const id = "claude-fable-5-2"
+	if a := announcements(res, site, "2026-11-01", &state); len(a) != 0 || !slices.Equal(state.Pending, []string{id}) {
+		t.Fatalf("without checks %+v pending %v", a, state.Pending)
+	}
+	file := filepath.Join(dir, probeStateFile)
+	if err := writeJSON(file, state); err != nil {
+		t.Fatal(err)
+	}
+	state = probeState{}
+	if err := readOptional(file, &state); err != nil {
+		t.Fatal(err)
+	}
+	probed := func(r *run, overloaded bool) *result {
+		t.Helper()
+		prev, err := readPublished(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := anthropicFixture(t, overloaded)
+		res, err := publish(dir, r, prev, nil, nil, func(s *Snapshot) *Probes {
+			return anthropicProbe(context.Background(), c, "k", s)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res = probed(r, true)
+	if a := announcements(res, site, "", &state); len(a) != 0 || !slices.Equal(state.Pending, []string{id}) {
+		t.Fatalf("a parameter went unanswered %+v pending %v", a, state.Pending)
+	}
+	res = probed(r, false)
+	if a := announcements(res, site, "", &state); len(a) != 1 || a[0].Model != id || a[0].Rejected != 1 || a[0].Accepted == 0 || len(state.Pending) != 0 {
+		t.Fatalf("recovered %+v pending %v", a, state.Pending)
+	}
+	if a := announcements(res, site, "", &state); len(a) != 0 {
+		t.Errorf("duplicate %+v", a)
 	}
 	next := maps.Clone(fable52)
 	next[factName], next[factReleasedAt] = "Claude Fable 5.3", "2026-12-01"
 	long := docsObs("claude-fable-5-3", next)
 	long.docs["whats_new"] = Page{Text: "## Breaking changes\n\n### " + strings.Repeat("A very long breaking change heading ", 6) +
 		"\n\n### Thinking is always on\n\n### Forced tool use is refused\n"}
-	res = mustPublish(t, dir, testRun(testNow.Add(time.Hour), docsObs("claude-fable-5-1", fable51), docsObs("claude-fable-5-2", fable52), long))
-	a := announcements(res, "https://terma.ai", "")
+	res = probed(testRun(testNow.Add(time.Hour), docsObs("claude-fable-5-1", fable51), docsObs("claude-fable-5-2", fable52), long), false)
+	a := announcements(res, site, "", &state)
 	if len(a) != 1 || a[0].Model != "claude-fable-5-3" || a[0].URL != "https://terma.ai/m/claude-fable-5-3" {
 		t.Fatalf("announcements = %+v", a)
 	}
@@ -208,7 +245,7 @@ func TestAnnouncements(t *testing.T) {
 		t.Errorf("slackEscape = %q", got)
 	}
 	data, _ := json.Marshal(a[0].Slack)
-	if !strings.Contains(string(data), `"View the notes"`) || !strings.Contains(string(data), "Thinking is always on") {
+	if !strings.Contains(string(data), `"View the notes"`) || !strings.Contains(string(data), "Thinking is always on") || !strings.Contains(string(data), "1 rejected") {
 		t.Errorf("slack = %s", data)
 	}
 }

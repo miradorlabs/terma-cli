@@ -6,9 +6,8 @@ name: Harness Reference new builds
 # each of them once, fully: everything the e2e suite does with a build, on macOS (its profile
 # and probes, its files profile, every contract of terma's and the field census), its Linux
 # files profile and relay contracts, and a desktop app's on a machine of its own. The build's
-# page and changelog are published once, with terma's verdict, and announced then (refgen,
-# publish.sh publish-reference). This is when a build is tested: nothing runs on a schedule
-# besides; live.yml is a full run by hand that publishes nothing.
+# page and changelog are published together. Only complete, tested releases reach Slack.
+# live.yml is a full run by hand that publishes nothing.
 
 on:
   schedule:
@@ -50,9 +49,7 @@ jobs:
       matrix: ${{ steps.new.outputs.matrix }}
       claude: ${{ steps.new.outputs.claude }}
       codex: ${{ steps.new.outputs.codex }}
-      claude_desktop: ${{ steps.new.outputs.claude_desktop }}
-      codex_desktop: ${{ steps.new.outputs.codex_desktop }}
-      desktop_tests: ${{ steps.new.outputs.desktop_tests }}
+      desktop_matrix: ${{ steps.new.outputs.desktop_matrix }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -231,8 +228,12 @@ jobs:
   # update feed, run whole on a machine of its own, as the scenarios change machine-wide settings
   # (an organization's managed preferences, a trusted CA for the recording proxy) and put them back.
   capture-desktop:
+    name: Capture ${{ matrix.harness }} ${{ matrix.version }}
     needs: detect
-    if: needs.detect.outputs.desktop_tests != ''
+    if: needs.detect.outputs.desktop_matrix != ''
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.detect.outputs.desktop_matrix) }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -266,25 +267,26 @@ jobs:
           TERMA_E2E_DESKTOP_APPS: "1"
           TERMA_E2E_BINARY: ${{ github.workspace }}/test/e2e/bin/terma
           TERMA_E2E_UNCLASSIFIED: note
-          TERMA_E2E_CLAUDE_DESKTOP_APP_VERSIONS: ${{ needs.detect.outputs.claude_desktop }}
-          TERMA_E2E_CODEX_DESKTOP_APP_VERSIONS: ${{ needs.detect.outputs.codex_desktop }}
-          TESTS: ${{ needs.detect.outputs.desktop_tests }}
+          TERMA_E2E_CLAUDE_DESKTOP_APP_VERSIONS: ${{ matrix.harness == 'claude-desktop' && matrix.version || '' }}
+          TERMA_E2E_CODEX_DESKTOP_APP_VERSIONS: ${{ matrix.harness == 'codex-desktop' && matrix.version || '' }}
+          TESTS: ${{ matrix.tests }}
         run: ./bin/e2e.test -test.v -test.timeout 40m -test.run "$TESTS"
       - name: Upload the profiles
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: profiles-desktop
-          path: test/e2e/report/profiles.json
+          name: profiles-${{ matrix.harness }}-${{ matrix.version }}
+          path: |
+            test/e2e/report/profiles.json
+            test/e2e/report/compat.json
+            test/e2e/report/notes.json
           if-no-files-found: ignore
           retention-days: 30
 
   publish:
     needs: [detect, capture, capture-linux, capture-desktop]
-    # After every capture, so each build is published once, whole. A capture that failed still
-    # publishes its builds, partial, and announces them saying so: the next check does not take
-    # them for new again, and captures them again once some hours have passed since this attempt
-    # (new-builds.sh), without announcing them twice.
+    # Publish partial captures too so the next check can apply the retry interval and limit.
+    # refgen withholds Slack until both the profile and checks are complete.
     if: ${{ !cancelled() && needs.detect.outputs.builds != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -305,16 +307,11 @@ jobs:
         with:
           go-version-file: test/e2e/go.mod
           cache-dependency-path: test/e2e/go.sum
-      # macOS's profiles and Linux's files profiles, each in a folder of its own.
+      # Download together so two single matches never overwrite one another.
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          pattern: profiles-*
-          path: test/e2e/runs
-      - uses: actions/download-artifact@v8
-        continue-on-error: true
-        with:
-          pattern: "{capture,compat}-*"
+          pattern: "{capture,compat,profiles}-*"
           path: test/e2e/runs
       - name: Render the reference
         working-directory: test/e2e
@@ -323,7 +320,6 @@ jobs:
           BUILDS: ${{ needs.detect.outputs.builds }}
           CLAUDE_BUILDS: ${{ needs.detect.outputs.claude }}
           CODEX_BUILDS: ${{ needs.detect.outputs.codex }}
-          DESKTOP_CAPTURE: ${{ needs.capture-desktop.result }}
         run: |
           mkdir -p runs
           # The contracts' rows first, so the verdict refgen gives each build is theirs.
@@ -344,8 +340,12 @@ jobs:
           for f in $(find runs -name census.json | sort); do args+=(-census "$f"); done
           # Every build the run set out to capture, and those a job of it did not finish, which
           # are published partial and tried again some hours later.
-          mapfile -t captured < <(reference/capture-args.sh runs)
-          args+=("${captured[@]}")
+          captured=$(reference/capture-args.sh runs)
+          if [ -n "$captured" ]; then
+            mapfile -t flags <<<"$captured"
+            printf 'Capture results %s\n' "${flags[*]}"
+            args+=("${flags[@]}")
+          fi
           # Every step stays in timeline.json (-timeline-steps 1000) until the reader's pages
           # load the timeline-<n>.json archives; then the default pages it.
           go run ./refgen "${args[@]}" -catalog ../../docs/compat/fields.json -history ../../docs/compat/history.json -compat ../../docs/compat/compat.json -out ../../docs/harnesses -timeline-steps 1000 -fetch -source -announce "$RUNNER_TEMP/announcements.json"
@@ -358,11 +358,7 @@ jobs:
         env:
           BUILDS: ${{ needs.detect.outputs.builds }}
         run: TERMA_REFERENCE_BUILDS="$(paste -sd' ' - <<<"$BUILDS")" test/e2e/compatgen/publish.sh publish-reference
-      # Each version newer than any captured before, once, after it is published: never a
-      # backfill. One announced while its capture was partial is told of once more, when a retry
-      # captures it whole. SLACK_RELEASES_WEBHOOK_URL picks a channel of its own; without it,
-      # the digest's. Each says whether terma works with the build. A dry run shows them in its
-      # summary instead.
+      # Only releases with a complete comparison and verdict. Dry runs use the summary.
       - name: Announce new versions
         if: success()
         continue-on-error: true

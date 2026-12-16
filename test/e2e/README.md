@@ -401,9 +401,11 @@ The desktop apps' profiles (`TestClaudeDesktopProfile`, `TestCodexDesktopProfile
 app whole, versioned by the app's own release, fetched from its update feed: one first turn
 against the fixture provider, the window driven as a person drives it (Claude Desktop through
 the accessibility API, `desktop/ui.swift`, built with swiftc; the Codex app through its DevTools
-protocol, `cdp.go`), the app's other requests through the recording proxy. Claude Desktop runs
-in its third-party inference mode, set up with an organization's managed preferences; the Codex
-app signed in with an API key, its model provider the fixture. Besides the agent's sections
+protocol, `cdp.go`), the app's other requests through the recording proxy. When Codex asks
+“What type of work do you do?”, the driver clicks Skip and waits for the composer to take
+focus. Claude Desktop runs in its third-party inference mode, set up with an organization's
+managed preferences. The Codex app signs in with an API key and uses the fixture provider.
+Besides the agent's sections
 they record how the app started its agent (its command line and environment, read from the
 kernel), the app bundle's signature and the agent it bundles or downloads. They change
 machine-wide settings (managed preferences, the proxy's CA trusted in the System keychain) and
@@ -422,7 +424,8 @@ hour: `reference/new-builds.sh` asks each registry for the builds the reference 
 capture whole (a few requests, no build; nothing else runs when there are none): a new release
 among each harness's newest five, or one of its newest five published builds whose capture was
 partial and whose last attempt (`attempted_at`) is six hours old, until it has made four
-attempts. A release counts as out only once npm has its builds for every platform
+attempts. For desktop apps only the latest release in the update feed is eligible.
+An npm release counts as out only once npm has its builds for every platform
 `TERMA_REFERENCE_PLATFORMS` names (`darwin-arm64 linux-x64`): npm skips a missing optional
 platform package without an error, so a capture started earlier would install a build that
 cannot run. Until then the check prints a `::notice::` and leaves the release for the next one. An
@@ -432,20 +435,45 @@ macOS, one job a harness, every scenario of the harness's against these builds a
 (`TERMA_E2E_ONLY` and the versions: its profile and probes, its files profile, terma's contracts
 and the field census); on Linux, Claude Code's and Codex's relay contracts and files profiles;
 and a desktop app's on a machine of its own. The publish job waits for all of them, so a build's
-page and changelog are published once, complete, with terma's verdict, and announced then
+page and changelog are published together with the available checks
 (`publish.sh publish-reference`). A capture any scenario of which failed (its profile, a files
-profile, the field census), or a job of it that did not finish (it
-wrote no `compat.json`, or the desktop job failed: `reference/capture-args.sh`, `refgen
--unfinished`), is published partial (`refgen -attempted`) and marked `partial` in the index. A
+profile, the field census), or a job of it that did not finish, is marked `partial` in the
+index. `reference/capture-args.sh` passes `-attempted` for every build. It adds `-unfinished`
+when a required platform lacks matching rows in `compat.json` or the macOS result lacks a
+matching profile. It reads both flat and nested downloads. A
 capture scenario (`Test<Harness>Profile…`, `Test<Harness>Probe…`) that fails before it records
-anything still leaves its profile of the build, failed (`scenarioOfBuild`). Each version newer
-than any captured before is announced once, when first published: whether terma works with the
-build, "Works", "Partly broken" or "Broken" with the checks that failed, or "Not tested", and
-that its capture failed in part where it did; one announced so is told of once more, when a
-retry captures it whole. A desktop app's checks run its agent's builds, so they run with its
-agent's capture (`TERMA_E2E_ONLY=claude` takes `claude-desktop`'s), and its page reads those of
-the agent build it bundles. Its publish
-job and Model Reference's share a concurrency group, so they never push `compat-matrix` at once.
+anything still leaves its profile of the build, failed (`scenarioOfBuild`).
+
+Slack announces a release only after a complete first turn and a compatibility verdict.
+Every recorded check must have passed or failed, including the last verified release's
+checks on each platform and the required desktop checks. The post gives the pass count, any failed
+checks and the changes since the last complete profile. A failed check is a result worth
+reporting. An unfinished profile or missing checks keep the release pending. The same
+retry limits apply to missing checks. Running out of attempts never sends an incomplete
+post. A pending build that leaves the retry window stays on the site without a post.
+
+T3 runs a first turn through both Codex and Claude Code against local providers. The main
+request shows Codex. `behavior.claude` holds Claude Code's request, model, tools, prompt and
+caching. `behavior.orchestration` records T3's API and both agent versions. A comparison needs
+both turns on both releases and a relay result on the new one. To establish a baseline when
+older captures exhausted their retries, run the Harness Reference workflow with two builds
+together (for example `t3=0.1.15,0.1.16`). Clear `publish` to preview without posting.
+
+A broken test setup leaves the affected checks marked as not run and still fails the test
+job. Global mode uses the same account fixture throughout setup and advances its policy
+revision. For failed checks the post shows the platform, any recorded symptom and a link
+to the run. Only include fixed descriptions of observed symptoms in `checkFailure`. Logs
+can contain local paths, account data and session IDs.
+
+Each desktop build gets a fresh macOS runner. This keeps the test certificate and app state
+local to that build and preserves other captures if one times out. The app launches from
+a temporary copy so an automatic update on quit leaves the downloaded bundle intact for
+inspection and relay tests. Desktop checks are keyed by the agent version the app runs. The Codex app job runs
+`TestRelayCodexDesktop` and `TestRelayCodexDesktopResumedElsewhere` with its bundled binary,
+including builds never released separately. The Claude app job runs `TestRelayClaudeDesktop`
+with the Claude Code version pinned by that release. Agent captures also run their desktop checks
+(`TERMA_E2E_ONLY=claude` includes `claude-desktop`). The publish job shares a concurrency
+group with Model Reference so only one job pushes `compat-matrix` at a time.
 
 A build is tested when it comes out, which is when it can stop sending what terma expects, and
 terma's own changes are tested by CI: nothing else runs on a schedule. A harness the frequent
@@ -464,8 +492,10 @@ every model once a day; joins the Harness Reference for the harnesses that use e
 writes each model's facts, notes against the model before it in its family, and a timeline of
 what changed. A run that finds nothing new writes the same bytes, so `publish.sh publish-models`
 commits only on change; a source not read (an outage) or a probe not answered keeps what it said
-before. Each model listed for the first time is announced in Slack, its X post's text in the
-run's summary.
+before. A new model waits for limits, notes and a complete API probe before Slack posts
+the accepted and rejected parameter counts and links to the breakdown. Missing keys or
+incomplete probes leave the announcement pending in `probes.json`. The X post's text is in
+the run's summary.
 
 ```bash
 git archive origin/compat-matrix docs/models | tar -x -C /tmp/ref

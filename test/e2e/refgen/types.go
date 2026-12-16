@@ -79,6 +79,7 @@ type VersionEntry struct {
 	Highlights   []string       `json:"highlights"`
 	Signing      *string        `json:"signing"`
 	Partial      bool           `json:"partial,omitempty"`
+	NeedsChecks  bool           `json:"needs_checks,omitempty"`
 	AttemptedAt  *time.Time     `json:"attempted_at,omitempty"`
 	Attempts     int            `json:"attempts,omitempty"`
 }

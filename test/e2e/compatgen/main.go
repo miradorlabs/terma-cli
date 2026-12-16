@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ type Entry struct {
 	Capability  string    `json:"capability"`
 	Result      string    `json:"result"`
 	LastRun     time.Time `json:"last_run"`
+	RunID       uint64    `json:"run_id,omitempty"`
 	FirstPassed time.Time `json:"first_passed,omitzero"`
 	Terma       string    `json:"terma,omitempty"`
 	Test        string    `json:"test,omitempty"`
@@ -134,9 +136,14 @@ func run(c config, now time.Time) error {
 			return err
 		}
 	}
+	runID, _ := strconv.ParseUint(os.Getenv("GITHUB_RUN_ID"), 10, 64)
 	for _, r := range compatRows {
-		merge(hist, Entry{Harness: r.Harness, Version: r.Version, Platform: r.Platform, Capability: r.Capability,
-			Result: r.Result, LastRun: r.At, Terma: r.Terma, Test: r.Test, Why: r.Why})
+		entry := Entry{Harness: r.Harness, Version: r.Version, Platform: r.Platform, Capability: r.Capability,
+			Result: r.Result, LastRun: r.At, Terma: r.Terma, Test: r.Test, Why: r.Why}
+		if r.Result == "fail" {
+			entry.RunID = runID
+		}
+		merge(hist, entry)
 	}
 	if len(fieldRows) > 0 || len(catalog.Fields) > 0 {
 		mergeFields(&catalog, fieldRows, ran.failed)

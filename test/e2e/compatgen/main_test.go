@@ -22,6 +22,7 @@ func writeRun(t *testing.T, dir, name string, rows []e2e.CompatRow) string {
 }
 
 func TestCompatHistory(t *testing.T) {
+	t.Setenv("GITHUB_RUN_ID", "707")
 	dir := t.TempDir()
 	day1 := time.Date(2026, 9, 29, 4, 0, 0, 0, time.UTC)
 	day2 := day1.Add(24 * time.Hour)
@@ -36,6 +37,16 @@ func TestCompatHistory(t *testing.T) {
 	if err := run(config{runs: []string{r1}, history: hist, md: md, json: web, catalog: filepath.Join(dir, "fields.json"), fieldsMD: filepath.Join(dir, "FIELDS.md")}, day1); err != nil {
 		t.Fatal(err)
 	}
+	var first []Entry
+	if err := readJSON(hist, &first); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range first {
+		if (e.Result == "fail") != (e.RunID == 707) {
+			t.Errorf("failure lost its run: %+v", e)
+		}
+	}
+	t.Setenv("GITHUB_RUN_ID", "808")
 	r2 := writeRun(t, dir, "r2.json", []e2e.CompatRow{
 		{Harness: "codex", Version: "0.158.0", Capability: "relay.telemetry", Result: "pass", Platform: "linux/arm64", At: day2},
 		{Harness: "codex", Version: "0.158.0", Capability: "relay.daemon", Result: "not run", Platform: "linux/arm64", At: day2},
@@ -53,7 +64,7 @@ func TestCompatHistory(t *testing.T) {
 	for _, e := range entries {
 		got[e.key()] = e
 	}
-	if e := got["codex|0.158.0|linux/arm64|relay.telemetry"]; e.Result != "pass" || !e.FirstPassed.Equal(day2) {
+	if e := got["codex|0.158.0|linux/arm64|relay.telemetry"]; e.Result != "pass" || e.RunID != 0 || !e.FirstPassed.Equal(day2) {
 		t.Errorf("a later pass did not replace the failure: %+v", e)
 	}
 	if e := got["codex|0.158.0|linux/arm64|relay.daemon"]; e.Result != "pass" || !e.LastRun.Equal(day1) {

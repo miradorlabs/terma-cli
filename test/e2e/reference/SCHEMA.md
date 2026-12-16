@@ -98,10 +98,16 @@ The harness's entry from `index.json`, and every version tracked, newest first:
 `released_at` is the registry's publish time; `captured_at` when a capture last changed what
 the snapshot says. `partial` (present only when true) marks a build whose capture failed, whole
 or in part, `attempted_at` when a run last set out to capture it, whatever it took, and
-`attempts` how many runs have: the frequent check tries a partial build among a harness's newest
-five again six hours after its last attempt, until it has made four. `announced_at` is when the
-build was announced as a new release: one announced while partial is announced again, once, when
-a capture makes it whole. `previous` is the build the diff compares it with, null for the first
+`attempts` how many runs have. By default the frequent check retries partial builds six hours
+apart, up to four attempts. It considers the newest five published builds for CLI harnesses
+and only the latest feed release for desktop apps. The snapshot's `capture.announcement_pending`
+marks a release awaiting a complete profile, comparison or verdict. It clears when the release
+is announced or leaves that window. `capture.announced_at` records the first announcement.
+
+The version index sets `needs_checks` when the profile is complete but the checks are
+missing or incomplete. It uses the same retry limits as `partial`.
+
+`previous` is the build the diff compares it with, null for the first
 tracked.
 `undocumented` counts changes the vendor's changelog for the version does not mention (null
 where there is no changelog to read). `signing` is Gatekeeper's verdict on the build's macOS
@@ -962,12 +968,20 @@ The reference's pages, which announcements and anything else link to:
 
 ## Announcements
 
-Not published: what `refgen -announce` writes for the workflows to post, each version newer
-than any of its harness captured before, once (a backfill, a failed capture and a harness's
-first publication announce nothing). Each has the version, the one before, its page and
-comparison links, counts, highlights, its signing verdict, `text` (a post of at most 280
-characters, a link counted as 23) and `slack` (a Slack message with buttons to the page and
-the comparison).
+`refgen -announce` writes new releases with a complete first-turn capture, a comparison to
+the last complete profile and at least one compatibility check. Each recorded check must
+have a pass or fail result. The release must cover the last verified release's checks
+by platform and the checks required by that harness. T3 requires both agent requests
+(Codex in `request` and Claude Code in `behavior.claude.request`) and a `relay.telemetry`
+result. `behavior.orchestration` records the API and both agent versions. The post includes
+`passed` and `checks`, the verdict, failed checks with their platforms and available reasons,
+highlights, links to the page and comparison, `text` (up to 280 characters) and
+`slack` (the Slack payload). A genuine failure is reported. Partial captures, skipped checks,
+exhausted retries without results, first publications and backfills stay silent. A release
+announced as partial under the earlier policy can receive a single verified follow-up
+(`completed`) with the same breakdown. Failed checks carry the originating workflow
+`run_id` in compatibility history when available. Slack uses those IDs for test links,
+including when a later capture completes the report.
 
 ## recent.json
 

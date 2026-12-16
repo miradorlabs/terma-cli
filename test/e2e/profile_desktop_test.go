@@ -35,7 +35,8 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		userData := filepath.Join(home, "Library", "Application Support", "Claude-3p")
 		sb := New(t, Isolated, CleanRoom())
 		b := Binary{Harness: app.Harness, Version: app.Version, Path: app.Executable()}
-		desktopPlaceholders(t, b, app, sb, home)
+		forLaunch := app.launchCopy(t)
+		desktopPlaceholders(t, b, forLaunch, sb, home)
 		Placeholder(t, b, userData, "<app-data>")
 		Placeholder(t, b, filepath.Join(home, ".claude"), "<claude-config>")
 
@@ -77,7 +78,7 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		storage := claudeDesktopStorage(home, userData, sb)
 		before := SnapshotFiles(storage.Roots...)
 
-		r := LaunchDesktopApp(t, app, nil)
+		r := LaunchDesktopApp(t, forLaunch, nil)
 		r.Snap("1-launched")
 		if !r.Press("Continue", 90*time.Second) {
 			r.Snap("2-no-continue")
@@ -86,7 +87,7 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		r.Snap("2-welcomed")
 		link := "claude://code/new?" + url.Values{"q": {profilePrompt}, "folder": {sb.Repo}}.Encode()
-		if out, err := desktopCmd("open", link).CombinedOutput(); err != nil {
+		if out, err := r.openLink(link).CombinedOutput(); err != nil {
 			t.Fatalf("open %s: %v: %s", link, err, out)
 		}
 		time.Sleep(15 * time.Second)
@@ -118,7 +119,7 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		if agent == 0 {
 			t.Fatalf("no Claude Code process under Desktop:\n%v", descendants(r.PID))
 		}
-		launch, err := launchOf(agent, r.PID, desktopPlaces(app, home))
+		launch, err := launchOf(agent, r.PID, desktopPlaces(r.App, home))
 		if err != nil {
 			t.Fatalf("read how Desktop started Claude Code: %v", err)
 		}
@@ -151,6 +152,37 @@ func TestClaudeDesktopProfile(t *testing.T) {
 	})
 }
 
+const codexComposer = `timeout => new Promise(resolve => {
+    let skipped = false
+    const observer = new MutationObserver(check)
+    const timer = setTimeout(() => finish(false), timeout)
+    function finish(ready) {
+        observer.disconnect()
+        clearTimeout(timer)
+        resolve(ready)
+    }
+    function check() {
+        if (!document.body) return
+        if (document.body.innerText.includes("What type of work do you do?")) {
+            if (skipped) return
+            const skip = [...document.querySelectorAll('button, [role=button]')].find(
+                b => b.innerText.trim() === "Skip" && b.checkVisibility() && !b.disabled && b.getAttribute("aria-disabled") !== "true")
+            if (skip) {
+                skipped = true
+                skip.click()
+            }
+            return
+        }
+        for (const e of document.querySelectorAll('[contenteditable=true], [role=textbox], textarea')) {
+            if (!e.checkVisibility() || e.disabled || e.readOnly) continue
+            e.focus()
+            if (document.activeElement === e) return finish(true)
+        }
+    }
+    observer.observe(document, {subtree: true, childList: true, attributes: true, characterData: true})
+    check()
+})`
+
 func TestCodexDesktopProfile(t *testing.T) {
 	forEachDesktopApp(t, "codex-desktop", func(t *testing.T, app DesktopApp) {
 		track(t)
@@ -162,10 +194,12 @@ func TestCodexDesktopProfile(t *testing.T) {
 		codexHome := filepath.Join(home, ".codex")
 		sb := New(t, Isolated, CleanRoom())
 		b := Binary{Harness: app.Harness, Version: app.Version, Path: app.Executable()}
-		desktopPlaceholders(t, b, app, sb, home)
+		forLaunch := app.launchCopy(t)
+		desktopPlaceholders(t, b, forLaunch, sb, home)
 		Placeholder(t, b, codexHome, "<codex-home>")
 		Placeholder(t, b, filepath.Join(home, "Library", "Application Support", "Codex"), "<app-data>")
 		Placeholder(t, b, codexPath, "<agent>")
+		Placeholder(t, b, strings.Replace(codexPath, app.Bundle, forLaunch.Bundle, 1), "<agent>")
 		asideHome(t, codexHome)
 
 		proxy := StartEgressProxy(t)
@@ -208,25 +242,22 @@ trust_level = "trusted"
 				env = append(env, kv)
 			}
 		}
-		r := LaunchDesktopApp(t, app, env, fmt.Sprintf("--remote-debugging-port=%d", port), "--proxy-server="+proxy.URL)
+		r := LaunchDesktopApp(t, forLaunch, env, fmt.Sprintf("--remote-debugging-port=%d", port), "--proxy-server="+proxy.URL)
 		page, err := DialCDP(port, func(u string) bool { return strings.HasPrefix(u, "app://") }, 90*time.Second)
 		if err != nil {
 			r.Snap("1-no-page")
 			t.Fatal(err)
 		}
 		defer page.Close()
-		composer := `(() => { const e = document.querySelector('[contenteditable=true], [role=textbox], textarea'); if (!e) return false; e.focus(); return true; })()`
-		deadline := time.Now().Add(90 * time.Second)
-		for ok := false; !ok; {
-			v, _ := page.Eval(composer)
-			ok, _ = v.(bool)
-			if !ok && time.Now().After(deadline) {
-				r.Snap("1-no-composer")
-				t.Fatalf("the Codex app showed no composer:\n%s", tail(page.Text(), 3000))
-			}
-			if !ok {
-				time.Sleep(2 * time.Second)
-			}
+		const wait = 90 * time.Second
+		ready, err := page.Eval(fmt.Sprintf("(%s)(%d)", codexComposer, wait.Milliseconds()), wait+5*time.Second)
+		if err != nil {
+			r.Snap("1-no-composer")
+			t.Fatalf("wait for the Codex composer: %v", err)
+		}
+		if ready != true {
+			r.Snap("1-no-composer")
+			t.Fatalf("the Codex app showed no composer:\n%s", tail(page.Text(), 3000))
 		}
 		r.Snap("1-composer")
 		if err := page.Type(profilePrompt); err != nil {
@@ -251,7 +282,7 @@ trust_level = "trusted"
 		if server == 0 {
 			t.Fatalf("no app-server under the Codex app:\n%v", descendants(r.PID))
 		}
-		launch, err := launchOf(server, r.PID, desktopPlaces(app, home))
+		launch, err := launchOf(server, r.PID, desktopPlaces(r.App, home))
 		if err != nil {
 			t.Fatalf("read how the Codex app started its app-server: %v", err)
 		}

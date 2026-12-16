@@ -33,8 +33,23 @@ func codexThreadReached(sb *Sandbox, thread string) (any, ok bool) {
 	return len(r) > 0, maps.Equal(r, asPerson(sb.ProjectID))
 }
 
+func forEachCodexDesktopAgent(t *testing.T, run func(*testing.T, Binary)) {
+	t.Helper()
+	if os.Getenv("TERMA_E2E_DESKTOP_APPS") != "1" || os.Getenv("TERMA_E2E_CODEX_DESKTOP_APP_VERSIONS") == "" {
+		forEachCodex(t, func(t *testing.T, b Binary, _ bool) { run(t, b) })
+		return
+	}
+	forEachDesktopApp(t, "codex-desktop", func(t *testing.T, app DesktopApp) {
+		pkg, path, err := codexDesktopCLI(app)
+		if err != nil {
+			t.Fatalf("read the agent bundled in Codex %s: %v", app.Version, err)
+		}
+		run(t, Binary{Harness: "codex", Version: pkg.Version, Path: path})
+	})
+}
+
 func TestRelayCodexDesktop(t *testing.T) {
-	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
+	forEachCodexDesktopAgent(t, func(t *testing.T, b Binary) {
 		Proves(t, "codex-desktop", b.Version, "relay.desktop")
 		track(t)
 		sb, app, personal := codexDesktopSandbox(t, b)
@@ -102,7 +117,7 @@ func metricNewest(m *metricspb.Metric) uint64 {
 }
 
 func TestRelayCodexDesktopResumedElsewhere(t *testing.T) {
-	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
+	forEachCodexDesktopAgent(t, func(t *testing.T, b Binary) {
 		Proves(t, "codex-desktop", b.Version, "relay.resumed_elsewhere")
 		track(t)
 		sb, app, personal := codexDesktopSandbox(t, b)

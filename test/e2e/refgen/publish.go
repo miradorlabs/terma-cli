@@ -178,7 +178,7 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 		}
 		unfinished := slices.Contains(n.unfinished, id)
 		failed := n.failedScenario(id)
-		firstTurn := len(tonight.Capture.Command) > 0 || metaOf(id.harness).unprofiled
+		firstTurn := hasProfileRequests(tonight)
 		switch {
 		case old != nil && !old.Capture.Partial && (unfinished || failed || attempted && !firstTurn):
 		case unfinished:
@@ -354,7 +354,7 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			return writeLineage(filepath.Join(dir, h), h, versions, byVersion, src)
 		})
 		completed := func(v string) bool { return partialBefore[buildID{h, v}] }
-		news = append(news, announce(opt.site, entry, entries, diffs, byVersion, before[h], completed, n.now)...)
+		news = append(news, n.announce(opt.site, entry, entries, diffs, byVersion, before[h], completed)...)
 		for _, e := range entries {
 			if e.Previous != nil {
 				recent = append(recent, RecentEntry{Harness: h, Name: meta.name, VersionEntry: e})

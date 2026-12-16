@@ -26,13 +26,14 @@ type delMarker struct{}
 var del = delMarker{}
 
 type probeTarget struct {
-	url     string
-	headers map[string]string
-	base    map[string]any
-	cases   []probeCase
-	shape   func(body []byte) ResponseShape
-	stream  func(base map[string]any) (url string, body map[string]any)
-	count   func(ctx context.Context, c *client, text string) (int, error)
+	url       string
+	headers   map[string]string
+	base      map[string]any
+	cases     []probeCase
+	shape     func(body []byte) ResponseShape
+	streamEnd string
+	stream    func(base map[string]any) (url string, body map[string]any)
+	count     func(ctx context.Context, c *client, text string) (int, error)
 }
 
 func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, now time.Time) *Probes {
@@ -86,6 +87,7 @@ func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, n
 			p.Response = &s
 		}
 	}
+	streamComplete := t.stream == nil
 	if p.Response != nil && t.stream != nil {
 		url, body := t.stream(t.base)
 		resp, err := c.post(ctx, url, t.headers, body)
@@ -94,7 +96,7 @@ func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, n
 			p.streamMissed = true
 			p.Errors = append(p.Errors, "stream: not answered")
 		case resp.Status/100 == 2:
-			p.Response.StreamEvents = streamEvents(resp.Body)
+			p.Response.StreamEvents, streamComplete = streamEvents(resp.Body, t.streamEnd)
 		}
 	}
 	if t.count != nil {
@@ -107,6 +109,14 @@ func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, n
 				break
 			}
 			p.Tokens[text.name] = n
+		}
+	}
+	p.complete = p.Params["baseline"].Accepted && len(p.Params) > 1 && len(p.Params) == len(t.cases) &&
+		len(p.Errors) == 0 && p.Response != nil && p.Response.Model != "" && len(p.Response.UsageKeys) > 0 &&
+		streamComplete
+	for _, c := range corpus {
+		if p.Tokens[c.name] <= 0 {
+			p.complete = false
 		}
 	}
 	return p
@@ -169,6 +179,7 @@ func keepUnobserved(old, p *Probes) *Probes {
 	if reflectEqual(probeView(old), probeView(p)) {
 		kept := *old
 		kept.Errors = p.Errors
+		kept.complete = p.complete
 		return &kept
 	}
 	return p
@@ -233,42 +244,63 @@ func headerNames(h http.Header) []string {
 	return out
 }
 
-func streamEvents(body []byte) []string {
+func streamEvents(body []byte, terminal string) ([]string, bool) {
 	var out []string
-	add := func(s string) {
-		if s != "" && !slices.Contains(out, s) {
-			out = append(out, s)
-		}
-	}
 	sc := bufio.NewScanner(bytes.NewReader(body))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
-	named := false
+	var event string
+	var ended, failed bool
 	for sc.Scan() {
-		l := sc.Text()
-		if name, ok := strings.CutPrefix(l, "event:"); ok {
-			add(strings.TrimSpace(name))
-			named = true
+		line := sc.Text()
+		if line == "" {
+			event = ""
 			continue
 		}
-		data, ok := strings.CutPrefix(l, "data:")
-		if !ok || named {
+		if name, ok := strings.CutPrefix(line, "event:"); ok {
+			event = strings.TrimSpace(name)
+			continue
+		}
+		data, ok := strings.CutPrefix(line, "data:")
+		if !ok {
 			continue
 		}
 		data = strings.TrimSpace(data)
-		if data == "[DONE]" {
-			add("[DONE]")
-			continue
+		var payload struct {
+			Type     string `json:"type"`
+			Object   string `json:"object"`
+			Error    any    `json:"error"`
+			Response struct {
+				Incomplete struct {
+					Reason string `json:"reason"`
+				} `json:"incomplete_details"`
+			} `json:"response"`
 		}
-		var v map[string]any
-		if json.Unmarshal([]byte(data), &v) == nil {
-			if t, ok := v["type"].(string); ok {
-				add(t)
-			} else if t, ok := v["object"].(string); ok {
-				add(t)
+		name := event
+		if data == "[DONE]" {
+			name = data
+		} else if err := json.Unmarshal([]byte(data), &payload); err != nil {
+			failed = true
+			continue
+		} else if name == "" {
+			name = payload.Type
+			if name == "" {
+				name = payload.Object
 			}
 		}
+		if name != "" && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+		if payload.Error != nil || name == "error" || name == "response.failed" {
+			failed = true
+		}
+		if name == "response.incomplete" {
+			ended = terminal == "response.completed" && payload.Response.Incomplete.Reason == "max_output_tokens"
+			failed = failed || !ended
+		} else if name == terminal && terminal != "" {
+			ended = true
+		}
 	}
-	return out
+	return out, ended && !failed && sc.Err() == nil && len(out) > 1
 }
 
 func usageKeys(u any) []string {

@@ -19,7 +19,7 @@ func main() {
 	probeMode := flag.String("probe", "new", "which models to probe where a vendor's key is set: new (never probed), all, none, or daily (new, and each model a day after its probes last answered, kept in probes.json)")
 	only := flag.String("vendors", "", "read only these vendors (comma-separated ids); the others keep what was published")
 	site := flag.String("site", "https://terma.ai", "the reference's public site, for the links announcements carry")
-	announcePath := flag.String("announce", "", "write the models to announce (new this run) to this JSON file")
+	announcePath := flag.String("announce", "", "write newly verified model releases to this JSON file")
 	since := flag.String("announce-since", "", "also announce a model released on or after this date (YYYY-MM-DD) when its vendor is published for the first time")
 	nowFlag := flag.String("now", "", "the time the run takes for its own, RFC 3339 (default the current time)")
 	flag.Parse()
@@ -103,7 +103,7 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	next := probeState{SchemaVersion: schemaVersion, Models: map[string]time.Time{}}
+	next := probeState{SchemaVersion: schemaVersion, Models: map[string]time.Time{}, Pending: state.Pending}
 	for id, at := range state.Models {
 		if res.snaps[id] != nil {
 			next.Models[id] = at
@@ -112,14 +112,14 @@ func main() {
 	for _, id := range res.observed {
 		next.Models[id] = now
 	}
-	if err := writeJSON(filepath.Join(*out, probeStateFile), next); err != nil {
-		fail(err)
-	}
 	report(r, res)
 	if *announcePath != "" {
-		if err := writeJSON(*announcePath, announcements(res, strings.TrimSuffix(*site, "/"), *since)); err != nil {
+		if err := writeJSON(*announcePath, announcements(res, strings.TrimSuffix(*site, "/"), *since, &next)); err != nil {
 			fail(err)
 		}
+	}
+	if err := writeJSON(filepath.Join(*out, probeStateFile), next); err != nil {
+		fail(err)
 	}
 }
 
@@ -188,6 +188,7 @@ const probeStateFile = "probes.json"
 type probeState struct {
 	SchemaVersion int                  `json:"schema_version"`
 	Models        map[string]time.Time `json:"models"`
+	Pending       []string             `json:"pending_announcements,omitempty"`
 }
 
 func needsProbe(s *Snapshot, mode string, last, now time.Time) bool {

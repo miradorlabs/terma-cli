@@ -10,17 +10,22 @@ import (
 	"time"
 )
 
+func t3Sandbox(t *testing.T) *Sandbox {
+	t.Helper()
+	codexBuilds, claudeBuilds := CodexBinaries(t), ClaudeBinaries(t)
+	if len(codexBuilds) == 0 || len(claudeBuilds) == 0 {
+		t.Skip("T3 needs a Codex and a Claude Code build")
+	}
+	t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
+	t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
+	return New(t, Isolated, WithCodex(codexBuilds[len(codexBuilds)-1]), WithClaude(claudeBuilds[len(claudeBuilds)-1]))
+}
+
 func TestRelayT3(t *testing.T) {
 	forEachT3(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.telemetry")
 		track(t)
-		codexBuilds, claudeBuilds := CodexBinaries(t), ClaudeBinaries(t)
-		if len(codexBuilds) == 0 || len(claudeBuilds) == 0 {
-			t.Skip("T3 needs a Codex and a Claude Code build")
-		}
-		t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
-		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithCodex(codexBuilds[len(codexBuilds)-1]), WithClaude(claudeBuilds[len(claudeBuilds)-1]))
+		sb := t3Sandbox(t)
 		sb.UseRelay(RelayOptions{Start: true, Hold: 5 * time.Second, Content: true})
 		personal := filepath.Join(sb.Dir, "personal")
 		if err := os.MkdirAll(personal, 0o700); err != nil {
@@ -70,16 +75,19 @@ func TestRelayT3(t *testing.T) {
 		t.Logf("upstream by service and event: %v", seen)
 		for _, marker := range []string{"TERMA_REPO_CODEX", "TERMA_REPO_CLAUDE"} {
 			if len(leakedFieldsOf(e, marker)) == 0 {
+				checkFailure(t, "A repository thread never reached the project")
 				t.Errorf("the repository's %s thread never reached upstream", marker)
 			}
 		}
 		for _, marker := range []string{"TERMA_PERSONAL_CODEX", "TERMA_PERSONAL_CLAUDE"} {
 			if leaked := leakedFieldsOf(e, marker); len(leaked) > 0 {
+				checkFailure(t, "A personal thread was sent to the project")
 				t.Errorf("the personal %s thread reached upstream in: %v", marker, leaked)
 			}
 		}
 		for _, r := range e.logs {
 			if !fromTerma(r) && r.Resource["mirador.project.id"] != sb.ProjectID {
+				checkFailure(t, "A record arrived without its project ID")
 				t.Errorf("a record reached upstream without the project: %v", r.Attrs)
 			}
 		}
@@ -88,6 +96,7 @@ func TestRelayT3(t *testing.T) {
 		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_project") == 0 {
+			checkFailure(t, "The relay did not record dropping any personal threads")
 			t.Errorf("the personal threads were never received and dropped: %v", c)
 		}
 	})

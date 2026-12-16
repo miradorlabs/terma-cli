@@ -45,7 +45,9 @@ func rootCmd(t testing.TB, args ...string) *exec.Cmd {
 func desktopCmd(name string, args ...string) *exec.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	time.AfterFunc(90*time.Second, cancel)
-	return exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = 2 * time.Second
+	return cmd
 }
 
 func sudoWrite(t *testing.T, path string, data []byte) {

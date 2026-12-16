@@ -90,6 +90,7 @@ type Probes struct {
 	unanswered   map[string]bool
 	streamMissed bool
 	keyRefused   bool
+	complete     bool
 }
 
 type ProbeResult struct {

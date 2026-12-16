@@ -20,6 +20,7 @@ type Account struct {
 	srv                            *httptest.Server
 	token                          string
 	withholdPrompts, withholdTools atomic.Bool
+	global                         atomic.Bool
 	mu                             sync.Mutex
 	desktopRefresh                 string
 	delegated                      map[string]delegatedCode
@@ -111,8 +112,20 @@ func (sb *Sandbox) startAccountServer(front func(http.ResponseWriter, *http.Requ
 				http.Error(w, "missing policy project_id", http.StatusBadRequest)
 				return
 			}
-			repos, _ := json.Marshal(append([]string{}, sb.Repositories...))
-			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, a.withholdPrompts.Load(), a.withholdTools.Load())
+			rules := map[string]any{"git_hooks": true, "capture": map[string]bool{
+				"exclude_prompts": a.withholdPrompts.Load(), "exclude_tool_content": a.withholdTools.Load(),
+			}}
+			revision := 1
+			if a.global.Load() {
+				rules["global"] = struct{}{}
+				revision++
+			} else {
+				rules["per_repository"] = map[string][]string{"repositories": append([]string{}, sb.Repositories...)}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"policy":   map[string]any{"version": "1.1", "terma": rules},
+				"revision": revision, "updated_at": "2026-09-30T12:27:05Z",
+			})
 		default:
 			http.NotFound(w, r)
 		}

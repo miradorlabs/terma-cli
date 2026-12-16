@@ -145,14 +145,14 @@ func (c *CDP) receive() ([]byte, error) {
 	}
 }
 
-func (c *CDP) Call(method string, params any) (json.RawMessage, error) {
+func (c *CDP) Call(method string, params any, timeout time.Duration) (json.RawMessage, error) {
 	c.id++
 	id := c.id
 	data, _ := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
 	if err := c.send(data); err != nil {
 		return nil, err
 	}
-	_ = c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	_ = c.conn.SetReadDeadline(time.Now().Add(timeout))
 	defer c.conn.SetReadDeadline(time.Time{})
 	for {
 		msg, err := c.receive()
@@ -176,8 +176,8 @@ func (c *CDP) Call(method string, params any) (json.RawMessage, error) {
 	}
 }
 
-func (c *CDP) Eval(expression string) (any, error) {
-	raw, err := c.Call("Runtime.evaluate", map[string]any{"expression": expression, "returnByValue": true, "awaitPromise": true})
+func (c *CDP) Eval(expression string, timeout time.Duration) (any, error) {
+	raw, err := c.Call("Runtime.evaluate", map[string]any{"expression": expression, "returnByValue": true, "awaitPromise": true}, timeout)
 	if err != nil {
 		return nil, err
 	}
@@ -199,13 +199,13 @@ func (c *CDP) Eval(expression string) (any, error) {
 }
 
 func (c *CDP) Text() string {
-	v, _ := c.Eval(`document.body ? document.body.innerText : ""`)
+	v, _ := c.Eval(`document.body ? document.body.innerText : ""`, time.Minute)
 	s, _ := v.(string)
 	return s
 }
 
 func (c *CDP) Type(text string) error {
-	_, err := c.Call("Input.insertText", map[string]any{"text": text})
+	_, err := c.Call("Input.insertText", map[string]any{"text": text}, time.Minute)
 	return err
 }
 
@@ -215,7 +215,7 @@ func (c *CDP) Enter() error {
 		if typ == "keyDown" {
 			p["text"] = "\r"
 		}
-		if _, err := c.Call("Input.dispatchKeyEvent", p); err != nil {
+		if _, err := c.Call("Input.dispatchKeyEvent", p, time.Minute); err != nil {
 			return err
 		}
 	}

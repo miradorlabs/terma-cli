@@ -59,6 +59,7 @@ type Capture struct {
 	AttemptedAt *time.Time           `json:"attempted_at,omitempty"`
 	Attempts    int                  `json:"attempts,omitempty"`
 	AnnouncedAt *time.Time           `json:"announced_at,omitempty"`
+	PendingPost bool                 `json:"announcement_pending,omitempty"`
 }
 
 var Sections = []string{"model", "prompt", "tools", "caching", "request", "side_requests", "behavior",
