@@ -70,6 +70,10 @@ func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
 			}
 		}
 	}
+	o.reviewAuthority = func(st routing.State, t routing.Project) bool {
+		ri := p.routes[t.EnrollmentID]
+		return ri != nil && ri.authority != "" && o.authority(st, t) == ri.authority
+	}
 	slices.Sort(bindings)
 	p.intent = reviewHash(o.Account, o.Profile, o.AuthURL, names, bindings, o.SourcesChosen, cmp.Or(o.ReviewSince, o.Since.UTC().String()), p.window, o.RetryFailed, o.ReviewDiscovery)
 	if _, err := o.store.db.ExecContext(ctx, "PRAGMA temp_store=FILE"); err != nil {

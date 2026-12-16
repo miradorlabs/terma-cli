@@ -190,14 +190,14 @@ func (p *inventory) uploadFamily(ctx context.Context, q sessionQueue, g reviewGr
 func (p *inventory) compatible(ctx context.Context, eid string, g reviewGroup, f *familyTransfer) (bool, error) {
 	var ok bool
 	err := p.opts.store.read(func(_ context.Context, q queryer) error {
-		return q.QueryRowContext(ctx, `SELECT r.authority=? AND s.source=? AND s.root=? AND
+		return q.QueryRowContext(ctx, `SELECT r.authority=? AND r.generation=? AND s.source=? AND s.root=? AND
    (SELECT count(*) FROM upload_v2_stage WHERE enrollment=? AND source=s.source AND root=s.root)=count(*) AND
    min(a.member IS NOT NULL AND a.eligible=1 AND m.fingerprint=a.digest AND m.parent=a.parent AND m.stamp=? AND m.target=?
    AND ((m.result=0 AND a.skip='' AND m.acked=coalesce(c.acked_chunks,0) AND m.chain=coalesce(c.acked_chain_hash,'')) OR (m.result=? AND (a.skip='' OR a.skip=?))))
    FROM upload_v2_members m JOIN upload_v2_slots s USING(run,rank) JOIN upload_v2_runs r USING(run)
    LEFT JOIN upload_v2_stage a ON a.enrollment=m.enrollment AND a.member=m.member
    LEFT JOIN sessions c ON c.enrollment=m.enrollment AND c.session_key=m.member
-   WHERE m.run=? AND m.rank=?`, p.routes[eid].authority, g.source, g.root, eid, p.opts.Version, TargetChunkBytes, untracked, SkipAlreadyDone, f.run, f.rank).Scan(&ok)
+   WHERE m.run=? AND m.rank=?`, p.routes[eid].authority, reviewHash(p.opts.ReviewGeneration), g.source, g.root, eid, p.opts.Version, TargetChunkBytes, untracked, SkipAlreadyDone, f.run, f.rank).Scan(&ok)
 	})
 	return ok, err
 }
@@ -247,14 +247,14 @@ func (p *inventory) restart(ctx context.Context, q sessionQueue, f *familyTransf
 	var ok bool
 	err := p.opts.store.write(true, func(_ context.Context, tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `SELECT count(*)=? AND min(
-   a.member IS NOT NULL AND m.result=0 AND r.authority=? AND s.lost=0 AND s.terminal=0 AND s.possible=0 AND
+   a.member IS NOT NULL AND m.result=0 AND r.authority=? AND r.generation=? AND s.lost=0 AND s.terminal=0 AND s.possible=0 AND
    a.source=s.source AND a.root=s.root AND a.parent=m.parent AND a.skip='' AND a.digest<>'' AND
    a.eligible=1 AND m.acked=coalesce(c.acked_chunks,0) AND m.chain=coalesce(c.acked_chain_hash,'')
   ) AND coalesce(max(a.witness),0) AND coalesce(max(a.digest<>m.fingerprint OR m.stamp<>?),0)
   FROM upload_v2_members m JOIN upload_v2_slots s USING(run,rank) JOIN upload_v2_runs r USING(run)
   LEFT JOIN upload_v2_stage a ON a.enrollment=m.enrollment AND a.member=m.member
   LEFT JOIN sessions c ON c.enrollment=m.enrollment AND c.session_key=m.member
-  WHERE m.run=? AND m.rank=?`, len(plans), p.routes[eid].authority, p.opts.Version, f.run, f.rank).Scan(&ok)
+  WHERE m.run=? AND m.rank=?`, len(plans), p.routes[eid].authority, reviewHash(p.opts.ReviewGeneration), p.opts.Version, f.run, f.rank).Scan(&ok)
 		if err != nil || !ok {
 			return err
 		}

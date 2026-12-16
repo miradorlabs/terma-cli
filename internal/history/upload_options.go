@@ -13,6 +13,7 @@ import (
 )
 
 type Options struct {
+	reviewAuthority  func(routing.State, routing.Project) bool
 	ReviewAllowed    func() bool
 	ReviewGeneration string
 	ReviewSources    []agents.HistorySource

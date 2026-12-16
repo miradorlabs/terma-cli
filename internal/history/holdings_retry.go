@@ -181,14 +181,14 @@ func (e *holdingsRecheckStop) Error() string { return e.reason }
 func holdingsRouteRecheck(opts Options, enrollmentID string) func(context.Context) error {
 	return func(context.Context) error {
 		now := opts.Now()
-		checkState, _, skip, reason, ok, fatal := recheckRouteProject(opts, enrollmentID, now)
+		checkState, current, skip, reason, ok, fatal := recheckRouteProject(opts, enrollmentID, now)
 		if fatal != nil {
 			return fatal
 		}
 		if !ok {
 			return &holdingsRecheckStop{skipReason: skip, reason: reason}
 		}
-		if !routingPoliciesMatch(opts.State, checkState, now) {
+		if opts.reviewAuthority != nil && !opts.reviewAuthority(checkState, current) || !routingPoliciesMatch(opts.State, checkState, now) {
 			return &holdingsRecheckStop{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during the holdings check; re-run to apply updated policy"}
 		}
 		return nil
