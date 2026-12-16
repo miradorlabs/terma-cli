@@ -127,12 +127,6 @@ func (r *cpReplay) resetTurns() {
 }
 
 func (r *cpReplay) decodeCp(raw json.RawMessage, v any) bool {
-	if len(raw) == 0 {
-		if r.onLoss != nil {
-			r.onLoss()
-		}
-		return false
-	}
 	err := json.Unmarshal(raw, v)
 	if r.onLoss != nil && (err != nil || string(raw) == "null") {
 		r.onLoss()
