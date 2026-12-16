@@ -62,8 +62,8 @@ func (p *inventory) stageFrontier(ctx context.Context, eid string) error {
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO upload_v2_groups(enrollment,source,root,activity,resume,ready,previous)
- SELECT a.enrollment,a.source,a.root,max(activity),max(a.resume),0,min(m.rank)
+		_, err := tx.ExecContext(ctx, `INSERT INTO upload_v2_groups(enrollment,source,root,activity,resume,ready,previous,dependency)
+ SELECT a.enrollment,a.source,a.root,max(activity),max(a.resume),-1,min(m.rank),max(a.dependency)
  FROM upload_v2_stage a LEFT JOIN upload_v2_members m ON m.enrollment=a.enrollment AND m.member=a.member
  WHERE a.enrollment=? GROUP BY a.enrollment,a.source,a.root`, eid)
 		return err
@@ -71,26 +71,25 @@ func (p *inventory) stageFrontier(ctx context.Context, eid string) error {
 }
 
 const resolveGroups = `UPDATE upload_v2_groups AS g SET (ready,activity,resume)=(
- SELECT min(checked),coalesce(max(activity) FILTER(WHERE skip=''),0),coalesce(max(resume) FILTER(WHERE skip=''),0)
+ SELECT CASE WHEN min(checked)=1 AND max(outstanding)=0 THEN 2 ELSE min(checked) END,coalesce(max(activity) FILTER(WHERE skip=''),0),coalesce(max(resume) FILTER(WHERE skip=''),0)
  FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root
- ) WHERE enrollment=? AND ready=0`
+ ) WHERE enrollment=? AND ready=-1`
 
-const numberGroups = `WITH barrier AS MATERIALIZED (
- SELECT resume,activity,source,root,row_number() OVER(PARTITION BY source ORDER BY resume DESC,activity DESC,root) AS position
- FROM upload_v2_groups WHERE enrollment=?1 AND ready=0
- ), ordered AS MATERIALIZED (
+const numberGroups = `WITH ordered AS MATERIALIZED (
  SELECT g.rowid AS id,row_number() OVER(ORDER BY g.previous IS NULL,g.previous,g.resume DESC,g.activity DESC,g.source,g.root) AS n
- FROM upload_v2_groups g
- WHERE g.enrollment=?1 AND g.ready=1 AND g.sequence=0 AND EXISTS(
- SELECT 1 FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root AND a.skip='')
- AND (g.previous IS NOT NULL OR NOT EXISTS(SELECT 1 FROM barrier b WHERE
- b.source=g.source AND b.position=1 AND (b.resume,b.activity,b.root<g.root)>(g.resume,g.activity,0))))
+ FROM upload_v2_groups g INDEXED BY upload_v2_number
+ WHERE g.enrollment=?1 AND g.ready=1 AND g.sequence=0
+ AND (g.previous IS NOT NULL OR NOT coalesce((
+ SELECT (b.resume,b.activity,b.root<g.root)>(g.resume,g.activity,0)
+ FROM upload_v2_groups b INDEXED BY upload_v2_order
+ WHERE b.enrollment=g.enrollment AND b.ready=0 AND b.source=g.source
+ ORDER BY b.resume DESC,b.activity DESC,b.root LIMIT 1),0)))
  UPDATE upload_v2_groups AS g SET sequence=?2+o.n FROM ordered AS o WHERE g.rowid=o.id`
 
 const assignSlots = `INSERT INTO upload_v2_slots(run,rank,source,root,lost)
  SELECT ?1,?2+row_number() OVER(ORDER BY g.sequence),g.source,g.root,
  NOT (min(a.eligible) AND count(*)=1 AND max(a.members)=1 AND max(a.depth)=0)
- FROM upload_v2_groups g JOIN upload_v2_stage a USING(enrollment,source,root)
+ FROM upload_v2_groups g INDEXED BY upload_v2_sequence CROSS JOIN upload_v2_stage a INDEXED BY upload_v2_family USING(enrollment,source,root)
  WHERE g.enrollment=?3 AND g.source=?4 AND g.sequence>?5 AND g.previous IS NULL
  GROUP BY g.source,g.root`
 
@@ -120,22 +119,31 @@ func (p *inventory) assign(ctx context.Context, tx *sql.Tx, eid, source, run str
 		if _, err := tx.ExecContext(ctx, assignMembers, p.opts.Version, TargetChunkBytes, eid, run, total); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_frontier AS f SET assigned=1 WHERE run=? AND EXISTS(SELECT 1 FROM upload_v2_slots s WHERE s.run=f.run AND s.source=? AND s.root=f.root)`, run, source); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_frontier AS f SET assigned=1 WHERE run=?1 AND member IN (
+ SELECT a.member FROM upload_v2_slots s CROSS JOIN upload_v2_stage a INDEXED BY upload_v2_family
+ WHERE s.run=?1 AND s.rank>?2 AND a.enrollment=?3 AND a.source=s.source AND a.root=s.root)`, run, total, eid); err != nil {
 			return err
 		}
 	}
+	if !final {
+		if n == 0 {
+			return nil
+		}
+		return changeOne(ctx, tx, "UPDATE upload_v2_runs SET total=total+?, remaining=remaining+?, fixed=0 WHERE run=? AND closed=0", n, n, run)
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_frontier AS f SET excluded=1 WHERE run=? AND assigned=0 AND excluded=0
- AND EXISTS(SELECT 1 FROM upload_v2_groups g WHERE g.enrollment=? AND g.source=? AND g.root=f.root AND g.ready=1)
+ AND EXISTS(SELECT 1 FROM upload_v2_groups g WHERE g.enrollment=? AND g.source=? AND g.root=f.root AND g.ready>0)
  AND NOT EXISTS(SELECT 1 FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=? AND a.source=? AND a.root=f.root AND a.skip NOT IN (?,?))`, run, eid, source, eid, source, SkipAlreadyDone, SkipAlreadyHeld); err != nil {
 		return err
 	}
-	if err := changeOne(ctx, tx, `UPDATE upload_v2_runs SET total=total+?,remaining=remaining+?,excluded=(SELECT count(DISTINCT root) FROM upload_v2_frontier WHERE run=? AND excluded=1),exhausted=exhausted OR (staged AND ?) WHERE run=? AND closed=0`, n, n, run, final && !p.incomplete[source], run); err != nil {
+	if err := changeOne(ctx, tx, `UPDATE upload_v2_runs SET total=total+?,remaining=remaining+?,excluded=(SELECT count(DISTINCT root) FROM upload_v2_frontier WHERE run=? AND excluded=1),exhausted=exhausted OR (staged AND ?) WHERE run=? AND closed=0`, n, n, run, !p.incomplete[source], run); err != nil {
 		return err
 	}
 	return closeReady(ctx, tx, run, p.opts.Now())
 }
 
-func (p *inventory) flushReady(ctx context.Context, w *routeWork, final bool) error {
+func (pool *reviewPool) flushReady(ctx context.Context, w *routeWork, final bool) error {
+	p := pool.p
 	eid := w.b.project.EnrollmentID
 	ri := p.routes[eid]
 	fresh, cur, skip, reason, ok, err := recheckRouteProject(p.opts, eid, p.opts.Now())
@@ -143,6 +151,7 @@ func (p *inventory) flushReady(ctx context.Context, w *routeWork, final bool) er
 		return err
 	}
 	if !ok || p.opts.authority(fresh, cur) != ri.authority || !p.opts.ReviewAllowed() {
+		pool.wait()
 		stopRouteWithIssue(w.b, 0, skip, reason, BlockPhasePlan, p.report, p.sum)
 		return nil
 	}
@@ -162,15 +171,17 @@ func (p *inventory) flushReady(ctx context.Context, w *routeWork, final bool) er
 				return err
 			}
 		}
-		return tx.QueryRowContext(ctx, `SELECT count(*) FROM upload_v2_stage a JOIN upload_v2_groups g USING(enrollment,source,root) WHERE enrollment=? AND a.skip='' AND g.sequence>0`, eid).Scan(&ri.total)
+		var added int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM upload_v2_groups g INDEXED BY upload_v2_sequence CROSS JOIN upload_v2_stage a INDEXED BY upload_v2_family USING(enrollment,source,root) WHERE g.enrollment=? AND g.sequence>? AND a.outstanding`, eid, after).Scan(&added); err != nil {
+			return err
+		}
+		ri.total += added
+		return nil
 	})
 	if err != nil {
 		return err
 	}
 	p.pump.signal()
-	if final && !p.opts.PlanFirst {
-		return p.send(ctx, w)
-	}
 	return nil
 }
 func (p *inventory) addPlan(ctx context.Context, w *routeWork, plan *UploadPlan) error {

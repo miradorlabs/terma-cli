@@ -10,6 +10,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -296,10 +297,25 @@ func RetryHistoryEnd(ctx context.Context, o Options) error {
 	return o.attemptNotice(ctx, n)
 }
 
-func (o Options) pendingReview(ctx context.Context) (bool, error) {
+func (o Options) pendingReview(ctx context.Context, issues []ProjectIssue) (bool, error) {
 	var found bool
 	err := o.store.read(func(_ context.Context, q queryer) error {
-		return q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM upload_v2_runs r WHERE closed=0 AND r.authority<>'' AND (r.request=?1 OR EXISTS(SELECT 1 FROM upload_v2_owners o WHERE o.run=r.run AND o.request=?1)))`, o.ReviewRequest).Scan(&found)
+		rows, err := q.QueryContext(ctx, `SELECT DISTINCT r.enrollment FROM upload_v2_runs r WHERE closed=0 AND r.authority<>'' AND (r.request=?1 OR EXISTS(SELECT 1 FROM upload_v2_owners o WHERE o.run=r.run AND o.request=?1))`, o.ReviewRequest)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var eid string
+			if err := rows.Scan(&eid); err != nil {
+				return err
+			}
+			if !slices.ContainsFunc(issues, func(issue ProjectIssue) bool { return issue.EnrollmentID == eid && !issue.Retryable }) {
+				found = true
+				break
+			}
+		}
+		return rows.Err()
 	})
 	return found, err
 }

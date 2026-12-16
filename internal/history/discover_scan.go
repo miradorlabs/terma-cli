@@ -172,7 +172,7 @@ func scanHistoryFile(
 	var priorOrigins map[string]string
 	if cacheable {
 		segs, hit, refresh := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp)
-		if hit && !f.RequiresCheckout {
+		if hit && !f.RequiresCheckout && (!verify || len(segs) > 0) {
 			copied := false
 			for i, cs := range segs {
 				if err := ctx.Err(); err != nil {
@@ -255,6 +255,10 @@ func scanHistoryFile(
 	if verify {
 		if proofSource(src) && stream.digest(ctx, f) != res.content {
 			res.loss = true
+			disableReuse = true
+		}
+		if res.loss && len(res.segs) == 0 {
+			res.skip = SkipUnreadable
 			disableReuse = true
 		}
 		for i := range fresh {

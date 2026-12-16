@@ -38,12 +38,40 @@ func filterHeldCandidates(
 	orgBlocked map[string]string,
 	sum *Summary,
 ) (upload []*routeSessionPlan, held int, heldSet HeldSet, orgBlockedRoute bool, stopped bool, err error) {
+	ids := holdingsIDs(b, candidateQueue, resumeQueue, report)
+	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
+	var result HeldSet
+	var lookupErr error
+	if opts.Holdings != nil {
+		result, lookupErr = checkCandidateHoldings(ctx, opts, b, ids)
+	}
+	return applyHoldings(ctx, opts, orgEpochs, b, st, candidateQueue, resumeQueue, resumeWaitsOnCandidates, report, orgBlocked, sum, result, lookupErr)
+}
+
+func holdingsIDs(b *routeBucket, candidateQueue, resumeQueue []*routeSessionPlan, report func(ProgressEvent)) []string {
 	ids := make([]string, 0, len(candidateQueue))
 	for _, sp := range candidateQueue {
 		ids = append(ids, sp.file.SessionID)
 	}
 	report(ProgressEvent{Kind: ProgressHoldings, RouteLabel: b.label, EnrollmentID: b.project.EnrollmentID, ProjectID: b.project.ProjectID, Total: len(ids)})
 	ids = append(ids, referencedParentIDs(ids, candidateQueue, resumeQueue)...)
+	return ids
+}
+
+func applyHoldings(
+	ctx context.Context,
+	opts Options,
+	orgEpochs map[string]int64,
+	b *routeBucket,
+	st *RouteState,
+	candidateQueue, resumeQueue []*routeSessionPlan,
+	resumeWaitsOnCandidates bool,
+	report func(ProgressEvent),
+	orgBlocked map[string]string,
+	sum *Summary,
+	result HeldSet, lookupErr error,
+) (upload []*routeSessionPlan, held int, heldSet HeldSet, orgBlockedRoute bool, stopped bool, err error) {
+	heldSet, err = result, lookupErr
 	resumed := len(resumeQueue)
 	failSkip := len(candidateQueue)
 	if resumeWaitsOnCandidates {
@@ -52,26 +80,6 @@ func filterHeldCandidates(
 	if opts.Holdings == nil {
 		stopRouteRetryable(b, failSkip, SkipHoldingsFailed, "holdings check is unavailable", BlockPhasePlan, false, report, sum)
 		return nil, 0, HeldSet{}, false, true, nil
-	}
-	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
-	if opts.duringHoldings == nil {
-		heldSet, err = checkCandidateHoldings(ctx, opts, b, ids)
-	} else {
-		lookup, cancel := context.WithCancel(ctx)
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			heldSet, err = checkCandidateHoldings(lookup, opts, b, ids)
-		}()
-		sendErr := opts.duringHoldings()
-		if sendErr != nil || b.carry != nil {
-			cancel()
-		}
-		<-done
-		cancel()
-		if sendErr != nil || b.carry != nil {
-			return nil, 0, HeldSet{}, false, false, sendErr
-		}
 	}
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
@@ -177,9 +185,12 @@ func guardHoldingsBatch(ctx context.Context, ids []string) context.Context {
 }
 
 func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
-	var resolver *cwdResolver
-	if g.opts.ReviewUploads {
-		resolver = g.opts.attemptResolver()
+	check, err := g.guardInputs(ctx, ids)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return &holdingsRecheckStop{skipReason: SkipPolicyChanged, reason: "history source changed before checking history"}
 	}
 	consented := make(map[string]bool)
 	seen := make(map[*routeSessionPlan]bool)
@@ -190,7 +201,7 @@ func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
 			}
 			seen[sp] = true
 			source := sp.file.SourceSystem
-			if sp.review != nil && !sp.currentInput(ctx, g.opts, sp.review.enrollment, resolver) || !sp.routeEvidenceValid(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
+			if sp.review != nil && !sp.currentInput(ctx, g.opts, sp.review.enrollment, check) || !sp.routeEvidenceValid(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
 				if err := ctx.Err(); err != nil {
 					return err
 				}

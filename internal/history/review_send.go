@@ -107,6 +107,9 @@ func (l *routeLedger) reviewResult(sp *routeSessionPlan, d disposition, at time.
 		if err != nil {
 			return err
 		}
+		if err := changeOne(ctx, tx, "UPDATE upload_v2_stage SET settled=1 WHERE enrollment=? AND member=?", eid, sp.key); err != nil {
+			return err
+		}
 		if d == failed {
 			if err := loseMember(ctx, tx, eid, sp.key); err != nil {
 				return err

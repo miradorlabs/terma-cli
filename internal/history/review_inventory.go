@@ -23,8 +23,6 @@ type projectInventory struct {
 	total, offset int
 	cutoff        time.Time
 	resumeOnly    bool
-	queue         *sessionQueue
-	after         reviewGroup
 }
 
 func (o Options) authority(st routing.State, t routing.Project) string {
@@ -148,7 +146,7 @@ func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
 			if len(ri.runs) > 0 {
 				b := &routeBucket{project: t, label: planner.labelFor(t), sessions: map[string]*routeSessionPlan{}}
 				planner.buckets[eid] = b
-				p.works[eid] = &routeWork{b: b, st: p.states[eid], skipped: map[string]int{}}
+				p.works[eid] = &routeWork{b: b, st: p.states[eid], held: NewHeldSet(), skipped: map[string]int{}}
 			}
 		}
 		return nil
@@ -206,22 +204,15 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 		if err := p.stageFrontier(ctx, eid); err != nil {
 			return err
 		}
-		if !opts.PlanFirst && (len(w.st.InProgress) > 0 || opts.RetryFailed && len(w.st.Failed) > 0) {
-			if err := p.flushReady(ctx, w, false); err != nil {
-				return err
-			}
-			if w.b.carry != nil {
-				continue
-			}
-		}
-		if err := p.holdings(ctx, w); err != nil {
+		pool := p.newPool(ctx, w)
+		if err := pool.finish(ctx, pool.planRoute(w)); err != nil {
 			return err
+		}
+		if ri.resumeOnly || w.b.carry != nil {
+			plan.HoldingsChecked = false
 		}
 		if w.b.carry != nil {
 			continue
-		}
-		if err := p.flushReady(ctx, w, true); err != nil {
-			return err
 		}
 		if opts.PlanFirst {
 			if err := p.addPlan(ctx, w, &plan); err != nil {
@@ -253,7 +244,7 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 		}
 	}
 	if opts.Supervised {
-		pending, err := opts.pendingReview(ctx)
+		pending, err := opts.pendingReview(ctx, sum.ProjectIssues)
 		if err != nil {
 			return err
 		}

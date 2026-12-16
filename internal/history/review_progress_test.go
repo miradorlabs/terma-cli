@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,18 +115,17 @@ func TestUploadV2PartialResume(t *testing.T) {
 					refusal = &api.Error{StatusCode: 403, Reason: api.ReasonOrgNotAccessible}
 				}
 				o.Holdings = checkerFunc(func(routing.Project) error { return refusal })
-				var plan *UploadPlan
-				o.Progress = func(ev ProgressEvent) {
-					if ev.Kind == ProgressPlan {
-						plan = ev.Plan
-					}
-				}
+				var events []ProgressEvent
+				o.Progress = func(ev ProgressEvent) { events = append(events, ev) }
 				sum, err := Upload(t.Context(), o)
 				if err != nil || sum.SentSessions != want || len(c.ends) != 0 || sum.SkippedSessions[skip] != 2-want || len(sum.ProjectIssues) != 1 || sum.ProjectIssues[0].Skipped != 2-want {
 					t.Fatalf("sent=%d skipped=%v issues=%v finishes=%d err=%v", sum.SentSessions, sum.SkippedSessions, sum.ProjectIssues, len(c.ends), err)
 				}
-				if desktop && (plan == nil || plan.Sessions != want || plan.ResumeSessions != want) {
-					t.Fatalf("partial plan=%+v", plan)
+				if desktop {
+					plan := checkPlanAccounting(t, events)
+					if plan.Sessions != want || plan.ResumeSessions != want || want > 0 && (plan.HoldingsChecked || plan.SkippedSessions[skip] != 2-want) {
+						t.Fatalf("partial plan=%+v", plan)
+					}
 				}
 				o.Holdings = stubHoldings{}
 				sum, err = Upload(t.Context(), o)
@@ -221,7 +221,7 @@ func TestUploadV2Refusal(t *testing.T) {
 }
 
 func TestUploadV2ClaudeInventory(t *testing.T) {
-	for _, mode := range []string{"malformed", "empty", "metadata", "mixed"} {
+	for _, mode := range []string{"malformed", "empty", "metadata", "unsupported", "mixed"} {
 		t.Run(mode, func(t *testing.T) {
 			e, c, o := vectorFixture(t, "claude")
 			path := vectorFile(e, "claude", readVectors(t).Claude)
@@ -229,13 +229,13 @@ func TestUploadV2ClaudeInventory(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			e.write(path, map[string]string{"malformed": "{bad\n", "metadata": "{\"type\":\"summary\",\"summary\":\"text\"}\n", "mixed": "{bad\n" + string(raw)}[mode])
+			e.write(path, map[string]string{"malformed": "{bad\n", "metadata": "{\"type\":\"api-request\",\"id\":\"req1\",\"params\":{}}\n", "unsupported": "{\"type\":\"summary\",\"summary\":\"text\"}\n", "mixed": "{bad\n" + string(raw)}[mode])
 			for pass := range 2 {
 				sum, err := Upload(t.Context(), o)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if mode == "malformed" {
+				if mode == "malformed" || mode == "unsupported" {
 					if len(c.ends) != 0 || sum.SkippedSessions[SkipUnreadable] != 1 || len(sum.DeferredItems) != 1 {
 						t.Errorf("pass=%d skipped=%v finishes=%d", pass, sum.SkippedSessions, len(c.ends))
 					}
@@ -296,5 +296,56 @@ func TestUploadV2PagePeer(t *testing.T) {
 				t.Fatal("missing completion", err)
 			}
 		})
+	}
+}
+
+func TestUploadV2PriorEmptyCache(t *testing.T) {
+	e, _, o := vectorFixture(t, "claude")
+	path := vectorFile(e, "claude", nil)
+	e.write(path, "{bad\n")
+	f := agents.HistoryFile{Path: path, SessionID: strings.TrimSuffix(filepath.Base(path), ".jsonl"), SourceSystem: "claude"}
+	fp, ok := fingerprintHistoryFile(e.src, f)
+	if !ok {
+		t.Fatal("uncacheable")
+	}
+	digest, err := sourceDigest(t.Context(), e.src, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fp.tokenHash = digest
+	cache := newScanCache(o, e.now)
+	cache.snapshot = map[string]scanCacheRow{scanCacheKey(f.SourceSystem, f.SessionID): {fp: fp, verified: true}}
+	result := scanHistoryFile(t.Context(), e.src, f, newFamilyIndex([]agents.HistoryFile{f}), nil, o.attemptResolver(), func(bool) bool { return true }, cache)
+	if cache.hits != 1 || result.skip != SkipUnreadable {
+		t.Fatal("ambiguous cached empty result accepted", cache.hits, result.skip)
+	}
+}
+
+func TestUploadV2EqualStatRetry(t *testing.T) {
+	e, c, o := vectorFixture(t, "codex")
+	path := vectorFile(e, "codex", readVectors(t).Codex[:2])
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(string(raw), "final prompt", "other prompt", 1)
+	if changed == string(raw) || len(changed) != len(raw) {
+		t.Fatal("fixture")
+	}
+	c.respond = func(w http.ResponseWriter, n int) {
+		if n == 1 {
+			if err := os.WriteFile(path, []byte(changed), 0600); err != nil {
+				t.Error(err)
+			}
+			old := e.now.Add(-24 * time.Hour)
+			if err := os.Chtimes(path, old, old); err != nil {
+				t.Error(err)
+			}
+			w.WriteHeader(503)
+		}
+	}
+	sum, err := Upload(t.Context(), o)
+	if err != nil || len(sum.ProjectIssues) != 1 || len(c.bodies) != 1 || len(c.ends) != 0 || sum.SentSessions != 0 || sum.SkippedSessions[SkipDeselected] != 1 {
+		t.Fatalf("changed input on retry sent=%d posts=%d skips=%v err=%v", sum.SentSessions, len(c.bodies), sum.SkippedSessions, err)
 	}
 }

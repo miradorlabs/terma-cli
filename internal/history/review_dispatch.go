@@ -7,155 +7,178 @@ import (
 	"database/sql"
 	"errors"
 	"math"
-	"sync"
 )
 
 type reviewGroup struct {
-	sequence      int
-	source, root  string
-	count, offset int
+	source, root         string
+	count, offset, total int
 }
 
-func (p *inventory) nextGroups(ctx context.Context, eid string, after reviewGroup) ([]reviewGroup, error) {
+type groupResult struct {
+	stop *routeStop
+	err  error
+}
+
+type reviewPool struct {
+	p                  *inventory
+	q                  sessionQueue
+	work               context.Context
+	cancel             context.CancelCauseFunc
+	done               chan groupResult
+	active, dispatched int
+	stop               *routeStop
+	fatal              error
+}
+
+func (p *inventory) newPool(ctx context.Context, w *routeWork) *reviewPool {
+	work, cancel := context.WithCancelCause(ctx)
+	q := newSessionQueue(p.opts, w, p.window, p.report, p.blocked, p.sum)
+	q.held = w.held
+	return &reviewPool{p: p, q: q, work: work, cancel: cancel, done: make(chan groupResult, max(p.opts.Workers, 1))}
+}
+
+func (pool *reviewPool) nextGroups() ([]reviewGroup, error) {
+	ctx := pool.work
+	eid := pool.q.l.b.project.EnrollmentID
+	ri := pool.p.routes[eid]
+	offset := ri.offset + pool.dispatched
 	var gs []reviewGroup
-	offset := after.offset + after.count
-	err := p.opts.store.read(func(_ context.Context, q queryer) error {
-		rows, err := q.QueryContext(ctx, `SELECT g.sequence,g.source,g.root,
-  (SELECT count(*) FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root AND a.skip='')
-  FROM upload_v2_groups g INDEXED BY upload_v2_sequence
-  WHERE enrollment=? AND sequence>0 AND (sequence,source,root)>(?,?,?)
-  ORDER BY sequence,source,root LIMIT 64`, eid, after.sequence, after.source, after.root)
+	err := pool.p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT g.source,g.root,
+ (SELECT count(*) FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root AND a.outstanding)
+ FROM upload_v2_groups g INDEXED BY upload_v2_queue
+ WHERE g.enrollment=? AND g.queued=0 AND g.sequence>0 AND (g.dependency='' OR NOT EXISTS(
+ SELECT 1 FROM upload_v2_stage p WHERE p.enrollment=g.enrollment AND p.member=g.dependency AND p.outstanding))
+ ORDER BY g.sequence LIMIT 64`, eid)
 		if err != nil {
 			return err
 		}
-		defer func() { _ = rows.Close() }()
 		for rows.Next() {
-			g := reviewGroup{offset: offset}
-			if err := rows.Scan(&g.sequence, &g.source, &g.root, &g.count); err != nil {
+			g := reviewGroup{offset: offset, total: ri.total}
+			if err := rows.Scan(&g.source, &g.root, &g.count); err != nil {
+				_ = rows.Close()
 				return err
 			}
 			offset += g.count
 			gs = append(gs, g)
 		}
-		return rows.Err()
+		if err := closeRows(rows); err != nil {
+			return err
+		}
+		for _, g := range gs {
+			if err := changeOne(ctx, tx, "UPDATE upload_v2_groups SET queued=1 WHERE enrollment=? AND source=? AND root=?", eid, g.source, g.root); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return gs, err
 }
 
-func (p *inventory) send(ctx context.Context, w *routeWork) error {
-	eid := w.b.project.EnrollmentID
-	ri := p.routes[eid]
-	if ri.total == 0 {
-		return nil
+func (pool *reviewPool) receive() {
+	result := <-pool.done
+	pool.active--
+	if result.stop != nil && pool.stop == nil {
+		pool.stop = result.stop
 	}
-	if ri.queue == nil {
-		q := newSessionQueue(p.opts, w, p.window, p.report, p.blocked, p.sum)
-		ri.queue = &q
+	if err := result.err; err != nil && pool.fatal == nil && (!errors.Is(err, context.Canceled) || pool.work.Err() == nil) {
+		pool.fatal = err
 	}
-	q := *ri.queue
-	q.held = w.held
-	after := ri.after
-	if after.sequence == 0 {
-		after.offset = ri.offset
-	}
-	remaining := ri.total - (after.offset + after.count - ri.offset)
-	if remaining <= 0 {
-		return nil
-	}
-	work, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	var stop *routeStop
-	var fatal error
-	workers := min(max(p.opts.Workers, 1), remaining)
-	jobs := make(chan reviewGroup, workers)
-	for range workers {
-		wg.Go(func() {
-			for g := range jobs {
-				if work.Err() != nil {
-					return
-				}
-				n, s, err := p.uploadFamily(work, q, g)
-				mu.Lock()
-				remaining -= n
-				if err != nil && fatal == nil && (!errors.Is(err, context.Canceled) || work.Err() == nil) {
-					fatal = err
-					cancel(errWorkerStopped)
-				}
-				if s != nil && stop == nil {
-					stop = s
-					cancel(errWorkerStopped)
-				}
-				mu.Unlock()
-			}
-		})
-	}
-	var fetchErr error
-feed:
-	for work.Err() == nil {
-		groups, err := p.nextGroups(work, eid, after)
+}
+
+func (pool *reviewPool) feed(final bool) error {
+	ri := pool.p.routes[pool.q.l.b.project.EnrollmentID]
+	for pool.work.Err() == nil && pool.dispatched < ri.total {
+		groups, err := pool.nextGroups()
 		if err != nil {
-			if work.Err() == nil {
-				fetchErr = err
-				cancel(errWorkerStopped)
-			}
-			break
-		}
-		if len(groups) == 0 {
-			break
-		}
-		for _, g := range groups {
-			if g.count > 0 {
-				select {
-				case jobs <- g:
-				case <-work.Done():
-					break feed
-				}
-			}
-			after = g
-		}
-	}
-	close(jobs)
-	wg.Wait()
-	if fetchErr != nil {
-		return fetchErr
-	}
-	if fatal != nil {
-		return fatal
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if stop != nil {
-		var planned int
-		if err := p.opts.store.read(func(_ context.Context, db queryer) error {
-			return db.QueryRowContext(ctx, "SELECT count(*) FROM upload_v2_stage WHERE enrollment=? AND skip=''", eid).Scan(&planned)
-		}); err != nil {
 			return err
 		}
-		q.l.stopRoute(remaining+planned-ri.total, stop)
-		return nil
+		if len(groups) == 0 {
+			if !final {
+				return nil
+			}
+			if pool.active == 0 {
+				return errInventory
+			}
+			pool.receive()
+			continue
+		}
+		for _, g := range groups {
+			if pool.active == cap(pool.done) {
+				pool.receive()
+			}
+			if err := pool.work.Err(); err != nil {
+				return err
+			}
+			pool.active++
+			pool.dispatched += g.count
+			go func() {
+				stop, err := pool.p.uploadFamily(pool.work, pool.q, g)
+				if stop != nil || err != nil {
+					pool.cancel(errWorkerStopped)
+				}
+				pool.done <- groupResult{stop, err}
+			}()
+		}
 	}
-	ri.after = after
+	return pool.work.Err()
+}
+
+func (pool *reviewPool) wait() {
+	for pool.active > 0 {
+		pool.receive()
+	}
+}
+
+func (pool *reviewPool) finish(ctx context.Context, err error) error {
+	if err != nil {
+		pool.cancel(err)
+	}
+	pool.wait()
+	pool.cancel(nil)
+	if pool.fatal != nil {
+		return pool.fatal
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	if pool.stop == nil {
+		return err
+	}
+	var remaining int
+	l := pool.q.l
+	if err := pool.p.opts.store.read(func(_ context.Context, q queryer) error {
+		return q.QueryRowContext(ctx, "SELECT count(*) FROM upload_v2_stage WHERE enrollment=? AND outstanding", l.b.project.EnrollmentID).Scan(&remaining)
+	}); err != nil {
+		return err
+	}
+	l.stopRoute(remaining, pool.stop)
 	return nil
 }
 
-func (p *inventory) uploadFamily(ctx context.Context, q sessionQueue, g reviewGroup) (int, *routeStop, error) {
+func (p *inventory) send(ctx context.Context, w *routeWork) error {
+	pool := p.newPool(ctx, w)
+	return pool.finish(ctx, pool.feed(true))
+}
+
+func (p *inventory) uploadFamily(ctx context.Context, q sessionQueue, g reviewGroup) (*routeStop, error) {
 	eid := q.l.b.project.EnrollmentID
-	plans, err := p.page(ctx, eid, `source=? AND root=? AND skip='' ORDER BY depth,member`, g.source, g.root)
+	plans, err := p.page(ctx, eid, `source=? AND root=? AND outstanding ORDER BY depth,member`, g.source, g.root)
 	if err != nil {
-		return 0, nil, err
+		return nil, err
 	}
 	if len(plans) != g.count {
-		return 0, nil, errInventory
+		return nil, errInventory
 	}
 	q.queue = plans
 	last := -1
 	for i, sp := range plans {
 		sp.overall = g.offset + i + 1
 		sp.review.index = sp.overall - p.routes[eid].offset
-		sp.review.total = p.routes[eid].total
+		sp.review.total = g.total
 		if sp.review.content != "" {
 			last = i
 		}
@@ -163,22 +186,22 @@ func (p *inventory) uploadFamily(ctx context.Context, q sessionQueue, g reviewGr
 	for i, sp := range plans {
 		f, err := p.opts.store.transfer(ctx, eid, sp.key)
 		if err != nil {
-			return i, nil, err
+			return nil, err
 		}
 		if f != nil && !f.lost {
 			valid, err := p.compatible(ctx, eid, g, f)
 			if err != nil {
-				return i, nil, err
+				return nil, err
 			}
 			if !valid && i == 0 {
 				valid, err = p.restart(ctx, q, f, plans)
 				if err != nil {
-					return i, nil, err
+					return nil, err
 				}
 			}
 			if !valid {
 				if err := f.retire(); err != nil {
-					return i, nil, err
+					return nil, err
 				}
 			}
 			sp.review.transfer = f
@@ -187,13 +210,10 @@ func (p *inventory) uploadFamily(ctx context.Context, q sessionQueue, g reviewGr
 		}
 		stop, err := q.upload(ctx, i)
 		if err != nil {
-			return i, nil, err
+			return nil, err
 		}
 		if stop != nil {
-			if stop.settled {
-				i++
-			}
-			return i, stop, nil
+			return stop, nil
 		}
 		if f != nil {
 			p.pump.signal()
@@ -202,11 +222,11 @@ func (p *inventory) uploadFamily(ctx context.Context, q sessionQueue, g reviewGr
 			if err := p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {
 				return changeOne(ctx, tx, "UPDATE upload_v2_stage SET skip=? WHERE enrollment=? AND member=?", reason, eid, sp.key)
 			}); err != nil {
-				return i, nil, err
+				return nil, err
 			}
 		}
 	}
-	return len(plans), nil, nil
+	return nil, nil
 }
 
 func (p *inventory) compatible(ctx context.Context, eid string, g reviewGroup, f *familyTransfer) (bool, error) {

@@ -130,15 +130,32 @@ func (o Options) attemptResolver() *cwdResolver {
 	return r
 }
 
-func (sp *routeSessionPlan) currentInput(ctx context.Context, o Options, eid string, r *cwdResolver) bool {
+type inputCheck struct {
+	resolver *cwdResolver
+	digests  map[*routeSessionPlan]string
+}
+
+func (sp *routeSessionPlan) currentInput(ctx context.Context, o Options, eid string, check *inputCheck) bool {
 	if sp.review == nil {
 		return true
 	}
 	if o.ReviewAllowed == nil || !o.ReviewAllowed() || sp.review.content == "" {
 		return false
 	}
-	digest, err := sourceDigest(ctx, sp.source, sp.file)
-	if err != nil || digest != sp.review.content {
+	var r *cwdResolver
+	var digest string
+	if check != nil {
+		r = check.resolver
+		digest = check.digests[sp]
+	}
+	if digest == "" {
+		var err error
+		digest, err = sourceDigest(ctx, sp.source, sp.file)
+		if err != nil {
+			return false
+		}
+	}
+	if digest != sp.review.content {
 		return false
 	}
 	if r == nil {

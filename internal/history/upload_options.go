@@ -13,7 +13,6 @@ import (
 )
 
 type Options struct {
-	duringHoldings   func() error
 	reviewAuthority  func(routing.State, routing.Project) bool
 	ReviewAllowed    func() bool
 	ReviewGeneration string

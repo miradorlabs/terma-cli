@@ -22,7 +22,8 @@ CREATE TEMP TABLE IF NOT EXISTS upload_v2_stage (
  members INTEGER NOT NULL,depth INTEGER NOT NULL, parent TEXT NOT NULL, unknown_cwds TEXT NOT NULL,
  records INTEGER NOT NULL, bytes INTEGER NOT NULL, resume INTEGER NOT NULL,
  skip TEXT NOT NULL, activity INTEGER NOT NULL, witness INTEGER NOT NULL,
- eligible INTEGER NOT NULL, digest TEXT NOT NULL, content TEXT NOT NULL, checked INTEGER NOT NULL DEFAULT 0,
+ eligible INTEGER NOT NULL, digest TEXT NOT NULL, content TEXT NOT NULL, checked INTEGER NOT NULL, dependency TEXT NOT NULL,
+ settled INTEGER NOT NULL, outstanding INTEGER AS (skip='' AND settled=0),
  PRIMARY KEY(enrollment,member)
 );
 CREATE INDEX IF NOT EXISTS upload_v2_family ON upload_v2_stage(enrollment,source,root,depth,member);
@@ -30,10 +31,13 @@ CREATE INDEX IF NOT EXISTS upload_v2_lookup ON upload_v2_stage(enrollment,checke
 CREATE TEMP TABLE IF NOT EXISTS upload_v2_groups (
  enrollment TEXT NOT NULL,source TEXT NOT NULL,root TEXT NOT NULL,
  activity INTEGER NOT NULL, resume INTEGER NOT NULL, ready INTEGER NOT NULL,
- sequence INTEGER NOT NULL DEFAULT 0, previous INTEGER,
+ sequence INTEGER NOT NULL DEFAULT 0, previous INTEGER, dependency TEXT NOT NULL,
+ queued INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(enrollment,source,root)
 );
-CREATE INDEX IF NOT EXISTS upload_v2_order ON upload_v2_groups(enrollment,ready,resume DESC,activity DESC,source,root);
+CREATE INDEX IF NOT EXISTS upload_v2_order ON upload_v2_groups(enrollment,ready,source,resume DESC,activity DESC,root);
+CREATE INDEX IF NOT EXISTS upload_v2_number ON upload_v2_groups(enrollment,ready,sequence);
+CREATE INDEX IF NOT EXISTS upload_v2_queue ON upload_v2_groups(enrollment,queued,sequence);
 CREATE INDEX IF NOT EXISTS upload_v2_sequence ON upload_v2_groups(enrollment,sequence,source,root);
 CREATE TEMP TABLE IF NOT EXISTS upload_v2_observed(source TEXT,member TEXT,reason TEXT,PRIMARY KEY(source,member));
 CREATE INDEX IF NOT EXISTS upload_v2_unique_source ON upload_v2_stage(member,enrollment);
@@ -95,7 +99,7 @@ func (p *inventory) stage(ctx context.Context, ds discoveredSource, planner *rou
 			scans[i] = scanHistoryFile(ctx, ds.src, files[i], fam, planner.resumableKeys, planner.resolver, consent, planner.cache)
 		})
 		if err := p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {
-			stmt, err := tx.PrepareContext(ctx, `INSERT INTO upload_v2_stage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+			stmt, err := tx.PrepareContext(ctx, `INSERT INTO upload_v2_stage VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`)
 			if err != nil {
 				return err
 			}
@@ -259,7 +263,11 @@ func (p *inventory) stageMember(ctx context.Context, stmt *sql.Stmt, w *routeWor
 	if wasFailed && !prev.SourceModTime.IsZero() && f.ModTime.After(prev.SourceModTime) {
 		eligible = false
 	}
-	_, err = stmt.ExecContext(ctx, eid, sp.key, f.SourceSystem, root, len(sp.companions)+1, len(parents), parent, string(cwds), sp.records, sp.sourceBytes, resume, skip, sp.review.activity, 1, eligible, reviewHash(sp.review.content, string(cwds), sp.records, sp.review.activity), sp.review.content, resume || skip != "")
+	dependency := ""
+	if f.OneWayParent {
+		dependency = parentKey(sp)
+	}
+	_, err = stmt.ExecContext(ctx, eid, sp.key, f.SourceSystem, root, len(sp.companions)+1, len(parents), parent, string(cwds), sp.records, sp.sourceBytes, resume, skip, sp.review.activity, 1, eligible, reviewHash(sp.review.content, string(cwds), sp.records, sp.review.activity), sp.review.content, resume || skip != "", dependency)
 	return err
 }
 
@@ -296,93 +304,4 @@ func (p *inventory) page(ctx context.Context, eid, where string, args ...any) ([
 		return rows.Err()
 	})
 	return plans, err
-}
-
-func (p *inventory) holdings(ctx context.Context, w *routeWork) error {
-	b := w.b
-	eid := b.project.EnrollmentID
-	for {
-		plans, err := p.page(ctx, eid, `checked=0 AND skip='' ORDER BY resume DESC,activity DESC,source,root LIMIT 256`)
-		if err != nil || len(plans) == 0 {
-			return err
-		}
-
-		fresh, cur, skip, reason, ok, fatal := recheckRouteProject(p.opts, eid, p.opts.Now())
-		if fatal != nil {
-			return fatal
-		}
-		if !ok || p.opts.authority(fresh, cur) != p.routes[eid].authority {
-			stopRouteWithIssue(b, len(plans), skip, reason, BlockPhasePlan, p.report, p.sum)
-			return nil
-		}
-		for _, sp := range plans {
-			b.sessions[sp.key] = sp
-		}
-		opts := p.opts
-		if ri := p.routes[eid]; !opts.PlanFirst && ri.after.offset+ri.after.count < ri.total {
-			opts.duringHoldings = func() error { return p.send(ctx, w) }
-		}
-		upload, held, heldSet, _, stopped, err := filterHeldCandidates(ctx, opts, fresh, b, &w.st, plans, nil, false, p.report, p.blocked, p.sum)
-		clear(b.sessions)
-		if err != nil {
-			return err
-		}
-		if b.carry != nil && !stopped {
-			return nil
-		}
-		if stopped {
-			return p.holdingsStopped(ctx, w, len(plans))
-		}
-		for _, sp := range plans {
-			if id := sp.file.ParentSessionID; id != "" && heldSet.Contains(sp.file.SourceSystem, id) {
-				w.held.Add(sp.file.SourceSystem, id)
-			}
-		}
-
-		w.skipped[SkipAlreadyHeld] += held
-		if err := p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {
-			for _, sp := range plans {
-				if slices.Contains(upload, sp) {
-					if err := changeOne(ctx, tx, "UPDATE upload_v2_stage SET checked=1 WHERE enrollment=? AND member=?", eid, sp.key); err != nil {
-						return err
-					}
-					continue
-				}
-				if err := changeOne(ctx, tx, `UPDATE upload_v2_stage SET checked=1,skip=?,eligible=0 WHERE enrollment=? AND member=?`, SkipAlreadyHeld, eid, sp.key); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); err != nil {
-			return err
-		}
-		if !p.opts.PlanFirst && len(upload) > 0 {
-			if err := p.flushReady(ctx, w, false); err != nil || b.carry != nil {
-				return err
-			}
-		}
-	}
-}
-
-func (p *inventory) holdingsStopped(ctx context.Context, w *routeWork, reported int) error {
-	eid := w.b.project.EnrollmentID
-	reason := w.b.carry.stopSkipReason
-	resume := reason == SkipHoldingsFailed
-	var skipped int
-	err := p.opts.store.write(false, func(_ context.Context, tx *sql.Tx) error {
-		r, err := tx.ExecContext(ctx, `UPDATE upload_v2_stage SET skip=?,eligible=0 WHERE enrollment=? AND skip='' AND (NOT ? OR resume=0)`, reason, eid, resume)
-		if err != nil {
-			return err
-		}
-		n, err := r.RowsAffected()
-		skipped = int(n)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	p.sum.addSkippedSession(reason, skipped-reported)
-	p.sum.ProjectIssues[w.b.carry.stopIssueIdx].Skipped = skipped
-	p.routes[eid].resumeOnly = resume
-	return nil
 }

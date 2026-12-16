@@ -22,3 +22,5 @@ type reviewMember struct {
 func reviewUpload(context.Context, *routePlanner, time.Duration, func(ProgressEvent), *int) error {
 	return errInventory
 }
+
+func (*holdingsGuard) guardInputs(context.Context, []string) (*inputCheck, error) { return nil, nil }
