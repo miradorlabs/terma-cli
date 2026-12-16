@@ -52,6 +52,10 @@ func encodeResults(logs *logspb.LogsData, spec *agents.HistoryResult, prompts, t
 				if allowed && !prompts {
 					name := strings.TrimSpace(uniqueValue(lr.Attributes, "tool_name").GetStringValue())
 					allowed = name != "" && uniqueValue(lr.Attributes, "success").GetBoolValue() && spec.RequiresPrompts != nil && !spec.RequiresPrompts(name)
+					if allowed && len(spec.PromptOnlyCalls) != 0 {
+						id := uniqueValue(lr.Attributes, spec.CallIDKey).GetStringValue()
+						allowed = id != "" && !spec.PromptOnlyCalls[id]
+					}
 				}
 				if allowed && spec.InternalKey != spec.WireKey {
 					allowed = !slices.ContainsFunc(lr.Attributes, func(kv *commonpb.KeyValue) bool { return kv.GetKey() == spec.WireKey })

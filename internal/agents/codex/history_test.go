@@ -244,14 +244,14 @@ func TestCodexReadHistoryLegacyTokenCountAndMissingCwd(t *testing.T) {
 func TestCodexToolFailureTraceResetAndRepeatedLegacyPrompts(t *testing.T) {
 	t.Parallel()
 	lines := []string{
-		`{"timestamp":"2026-10-03T22:01:00Z","type":"session_meta","payload":{"id":"sess-edge","cwd":"/work/a","originator":"codex_cli_rs"}}`,
+		`{"timestamp":"2026-10-03T22:01:00Z","type":"session_meta","payload":{"id":"sess-edge","cwd":` + jsonText(workPath("a")) + `,"originator":"codex_cli_rs"}}`,
 		`{"timestamp":"2026-10-03T22:01:01Z","type":"event_msg","payload":{"type":"task_started","turn_id":"turn-1","trace_id":"1bfee82c6a26cd8a5d2d851536d8d50c"}}`,
 		`{"timestamp":"2026-10-03T22:01:02Z","type":"event_msg","payload":{"type":"user_message","message":"continue"}}`,
 		`{"timestamp":"2026-10-03T22:01:03Z","type":"response_item","payload":{"type":"custom_tool_call","call_id":"call-fail","name":"exec","input":"false"}}`,
 		`{"timestamp":"2026-10-03T22:01:04Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"exec-fail","command":["/bin/sh","-c","false"],"status":"failed","exit_code":1}}}`,
 		`{"timestamp":"2026-10-03T22:01:05Z","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call-fail","output":[{"type":"input_text","text":"{\"exit_code\":1,\"output\":\"boom\"}"}]}}`,
 		`{"timestamp":"2026-10-03T22:01:06Z","type":"token_usage_record","payload":{"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}}`,
-		`{"timestamp":"2026-10-03T22:02:00Z","type":"turn_context","payload":{"turn_id":"turn-2","cwd":"/work/a"}}`,
+		`{"timestamp":"2026-10-03T22:02:00Z","type":"turn_context","payload":{"turn_id":"turn-2","cwd":` + jsonText(workPath("a")) + `}}`,
 		`{"timestamp":"2026-10-03T22:02:01Z","type":"event_msg","payload":{"type":"user_message","message":"continue"}}`,
 	}
 	path := filepath.Join(t.TempDir(), "rollout-edge.jsonl")
@@ -278,6 +278,9 @@ func TestCodexToolFailureTraceResetAndRepeatedLegacyPrompts(t *testing.T) {
 	}
 	if len(tools) != 2 {
 		t.Fatalf("got %d tool_result records, want 2 (exec_command + exec wrapper)", len(tools))
+	}
+	if cxStr(tools[1].Attributes, "output") != `{"exit_code":1,"output":"boom"}` {
+		t.Fatal("admitted wrapper failure details missing")
 	}
 	for i, tr := range tools {
 		if cxBoolTrue(tr.Attributes, "success") {

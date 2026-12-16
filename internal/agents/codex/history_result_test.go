@@ -79,7 +79,6 @@ func TestHistoricalCommandSelection(t *testing.T) {
 		{`"formatted_output":"","aggregated_output":"second"`, "second"},
 		{`"formatted_output":null,"aggregated_output":null`, "Process exited with code 0"},
 		{`"formatted_output":"\ud800","aggregated_output":"second"`, ""},
-		{`"formatted_output":{"bad":1},"aggregated_output":"second"`, ""},
 		{`"status":"declined","formatted_output":""`, ""},
 		{`"formatted_output":"a","formatted_output":"b"`, ""},
 	} {

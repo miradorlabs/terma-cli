@@ -323,6 +323,12 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		Cwd:          cwd,
 		RecordCount:  count,
 	}
+	if p.promptOnlyCalls != nil {
+		spec := codexResult
+		spec.PromptOnlyCalls = p.promptOnlyCalls
+		p.promptOnlyCalls = nil
+		seg.Result = &spec
+	}
 	seg.FallbackRepoURL, seg.FallbackBranch = p.gitFor(cwd)
 	seg.UnverifiedRepo = p.checkout == unknownCheckout
 	if seg.FallbackRepoURL != "" || p.checkout == missingDestination {

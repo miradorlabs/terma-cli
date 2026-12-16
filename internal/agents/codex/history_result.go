@@ -20,7 +20,7 @@ const (
 )
 
 var codexResult = agents.HistoryResult{
-	Scope: codexOTLPScope, Event: "codex.tool_result", InternalKey: "output", WireKey: "output",
+	Scope: codexOTLPScope, CallIDKey: "call_id", Event: "codex.tool_result", InternalKey: "output", WireKey: "output",
 	RequiresPrompts: func(name string) bool {
 		switch strings.ToLower(name) {
 		case "request_user_input", "wait_agent", "wait_agents":
@@ -128,24 +128,20 @@ func (p *codexHistoryParser) openTool(id, name, args string, custom bool, origin
 	call := codexPendingCall{Name: name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes, custom: custom}
 	if !p.scanOnly {
 		_, collision := p.pendingCalls[id]
-		call.withheld = id == "" || collision || p.unsafeLine || p.untrusted || !origin.matches(p.sessionID)
+		call.withheld = id == "" || collision || p.refusedCall(id) || p.unsafeLine || p.untrusted || !origin.matches(p.sessionID)
 		if call.wrapper() && len(p.pendingCalls) > 0 {
 			call.withheld = true
 		}
 		if call.kind() == "write_stdin" && p.continuation != continuationAllowed {
 			call.withheld = true
 		}
-		if !call.withheld && (call.command() || len(p.wrappers) > 0) && !call.wrapper() {
+		if !call.withheld && (call.command() || p.wrapperID != "") && !call.wrapper() {
 			call.withheld = !p.admitResult(call, origin, "")
 		}
 		if call.withheld {
 			p.rejectNested(true)
-		}
-		if id != "" && call.wrapper() {
-			if p.wrappers == nil {
-				p.wrappers = map[string]bool{}
-			}
-			p.wrappers[id] = true
+		} else if call.wrapper() {
+			p.wrapperID = id
 		}
 	}
 	if id != "" {
@@ -165,10 +161,11 @@ func (c codexPendingCall) command() bool {
 }
 
 func (p *codexHistoryParser) rejectNested(disable bool) {
-	for id := range p.wrappers {
+	if id := p.wrapperID; id != "" {
 		call := p.pendingCalls[id]
 		call.withheld = true
 		p.pendingCalls[id] = call
+		p.wrapperID = ""
 	}
 	if disable {
 		p.continuation = continuationBlocked
@@ -200,10 +197,10 @@ func (p *codexHistoryParser) authorizedText(call codexPendingCall, ok, success b
 	if call.kind() == "exec_command" && p.continuation != continuationBlocked {
 		p.continuation = continuationAllowed
 	}
-	for id := range p.wrappers {
+	if id := p.wrapperID; id != "" {
 		outer := p.pendingCalls[id]
 		outer.nested = true
-		outer.withheld = outer.withheld || !success || codexResult.RequiresPrompts(strings.TrimSpace(call.Name))
+		outer.promptOnly = outer.promptOnly || !success || codexResult.RequiresPrompts(strings.TrimSpace(call.Name))
 		p.pendingCalls[id] = outer
 	}
 	return text
@@ -234,6 +231,12 @@ func (p *codexHistoryParser) pairedOutput(id string, custom bool, raw historyres
 	p.bytes.AddToolResult("", call.Name, int64(len(out)))
 	success := codexOutputSuccess(output, out)
 	out = p.authorizedText(call, allowed && supportedOutput(raw), success, out)
+	if out != "" && call.promptOnly {
+		if p.promptOnlyCalls == nil {
+			p.promptOnlyCalls = map[string]bool{}
+		}
+		p.promptOnlyCalls[id] = true
+	}
 	durMs := int64(-1)
 	if !call.At.IsZero() && !ts.IsZero() && !ts.Before(call.At) {
 		durMs = ts.Sub(call.At).Milliseconds()

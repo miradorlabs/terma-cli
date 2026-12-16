@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	scanCacheParserVersion = 6
+	scanCacheParserVersion = 7
 	scanCacheWriteBatch    = 100
 	scanCachePruneAge      = 90 * 24 * time.Hour
 )

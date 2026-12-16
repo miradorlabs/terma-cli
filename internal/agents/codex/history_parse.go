@@ -22,7 +22,9 @@ type codexHistoryParser struct {
 	admitPath             historyresult.AdmitPath
 	unsafeLine, untrusted bool
 	continuation          continuationState
-	wrappers              map[string]bool
+	wrapperID             string
+	refusedCalls          map[[32]byte]bool
+	promptOnlyCalls       map[string]bool
 	resultBytes           int
 	sessionID             string
 	includeSupplemental   bool
@@ -181,17 +183,17 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			LastTokenUsage     *codexUsageNumbers `json:"last_token_usage"`
 		} `json:"info"`
 		Item *struct {
-			Type             string                  `json:"type"`
-			ID               string                  `json:"id"`
-			Status           string                  `json:"status"`
-			Trigger          string                  `json:"trigger"`
-			PreTokens        int64                   `json:"pre_tokens"`
-			PostTokens       int64                   `json:"post_tokens"`
-			Cwd              string                  `json:"cwd"`
-			Command          []string                `json:"command"`
-			ExitCode         *int64                  `json:"exit_code"`
-			FormattedOutput  historyresult.LineToken `json:"formatted_output"`
-			AggregatedOutput historyresult.LineToken `json:"aggregated_output"`
+			Type             string        `json:"type"`
+			ID               string        `json:"id"`
+			Status           string        `json:"status"`
+			Trigger          string        `json:"trigger"`
+			PreTokens        int64         `json:"pre_tokens"`
+			PostTokens       int64         `json:"post_tokens"`
+			Cwd              string        `json:"cwd"`
+			Command          []string      `json:"command"`
+			ExitCode         *int64        `json:"exit_code"`
+			FormattedOutput  commandOutput `json:"formatted_output"`
+			AggregatedOutput commandOutput `json:"aggregated_output"`
 			Duration         *struct {
 				Secs  int64 `json:"secs"`
 				Nanos int64 `json:"nanos"`
@@ -206,12 +208,18 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		var event struct {
 			Type string `json:"type"`
 		}
-		if !p.scanOnly {
-			p.rejectNested(true)
+		if pl.Item != nil {
+			p.rejectObservation(pl.Item.ID)
+		} else {
+			p.rejectObservation("")
 		}
 		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
 			return err
 		}
+		return nil
+	}
+	if pl.Item != nil && (pl.Item.FormattedOutput.invalid || pl.Item.AggregatedOutput.invalid) {
+		p.rejectObservation(pl.Item.ID)
 		return nil
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
@@ -300,16 +308,11 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			call, paired := p.pendingCalls[item.ID]
 			if !paired {
 				call.Name = "exec_command"
+				call.withheld = p.refusedCall(item.ID)
 			}
-			allowed := !p.scanOnly && !refused(item.Status) && p.admitResult(call, pl.resultOrigin, item.Cwd)
+			allowed := !p.scanOnly && call.matchesCommand() && !refused(item.Status) && p.admitResult(call, pl.resultOrigin, item.Cwd)
 			if !p.acceptCommand(item.ID, pl.TurnID, item.Cwd) {
-				if !p.scanOnly {
-					if paired {
-						call.withheld = true
-						p.pendingCalls[item.ID] = call
-					}
-					p.rejectNested(true)
-				}
+				p.rejectObservation(item.ID)
 				return nil
 			}
 			if !p.closeCall(item.ID) {
@@ -318,7 +321,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				}
 				return nil
 			}
-			token := selectedOutput(item.FormattedOutput, item.AggregatedOutput)
+			token := selectedOutput(item.FormattedOutput.token, item.AggregatedOutput.token)
 			p.resultBytes += len(token)
 			if p.scanOnly {
 				return p.emitScanRecord(ts)
@@ -370,9 +373,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		} `json:"internal_chat_message_metadata_passthrough"`
 	}
 	if json.Unmarshal(raw, &pl) != nil {
-		if !p.scanOnly {
-			p.rejectNested(true)
-		}
+		p.rejectObservation(pl.CallID)
 		return nil
 	}
 	switch pl.Type {

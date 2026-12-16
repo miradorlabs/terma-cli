@@ -27,7 +27,9 @@ func (p *codexHistoryParser) retireCalls() {
 }
 
 func (p *codexHistoryParser) closeCall(id string) bool {
-	delete(p.wrappers, id)
+	if id == p.wrapperID {
+		p.wrapperID = ""
+	}
 	_, pending := p.pendingCalls[id]
 	delete(p.pendingCalls, id)
 	key := sha256.Sum256([]byte(id))

@@ -362,12 +362,12 @@ func codexOutputSuccess(raw json.RawMessage, decoded string) bool {
 }
 
 type codexPendingCall struct {
-	custom, withheld, nested bool
-	Name                     string
-	Arguments                string
-	Cwd                      string
-	At                       time.Time
-	TraceID                  []byte
+	custom, withheld, nested, promptOnly bool
+	Name                                 string
+	Arguments                            string
+	Cwd                                  string
+	At                                   time.Time
+	TraceID                              []byte
 }
 
 type codexUsageNumbers struct {

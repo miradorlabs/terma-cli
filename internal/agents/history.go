@@ -52,6 +52,8 @@ type HistoryReadOptions struct {
 type HistoryResult struct {
 	Scope, Event, InternalKey, WireKey string
 	RequiresPrompts                    func(tool string) bool
+	CallIDKey                          string
+	PromptOnlyCalls                    map[string]bool
 }
 
 type HistorySegment struct {
