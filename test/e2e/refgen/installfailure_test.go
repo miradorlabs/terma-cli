@@ -103,6 +103,11 @@ func TestAnnouncementRequiresThePreviousPlatformsChecks(t *testing.T) {
 	if news := run(missing); len(news) != 0 {
 		t.Fatalf("missing platform announced %+v", news)
 	}
+	again := build("1.0.2")
+	again.history = again.history[:1]
+	if news := run(again); len(news) != 0 {
+		t.Fatalf("consecutive missing platform announced %+v", news)
+	}
 	skipped := build("1.0.1")
 	skipped.history[1].Result = "not run"
 	if news := run(skipped); len(news) != 0 {

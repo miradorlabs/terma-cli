@@ -122,14 +122,18 @@ func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map
 		window = 1
 	}
 	var out []Announcement
-	var last *Snapshot
+	var lastProfile, lastVerified *Snapshot
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
 		s := byVersion[e.Version]
-		previous := last
+		previous := lastProfile
 		profile := completeProfile(s)
+		verified := profile && checked(s, lastVerified)
 		if profile {
-			last = s
+			lastProfile = s
+		}
+		if verified {
+			lastVerified = s
 		}
 		c := &s.Capture
 		release := versionLess(before, e.Version)
@@ -141,8 +145,7 @@ func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map
 		if !release && i >= window {
 			continue
 		}
-		verified := checked(s, previous)
-		if previous == nil || !profile || !verified {
+		if previous == nil || !verified {
 			c.PendingPost = i < window
 			entries[i].NeedsChecks = c.PendingPost && profile && !verified
 			continue
