@@ -1321,6 +1321,8 @@ func TestCaptureWholeness(t *testing.T) {
 	claude := buildID{"claude", "1.0.0"}
 	t3 := buildID{"t3", "0.1.9"}
 	whole := claudeProfile("1.0.0", "Be brief.", []string{"Bash"}, "", "")
+	noModel := whole
+	noModel.Requests = []e2e.ProviderRequest{{Probe: "first-turn", Method: "HEAD", Path: "/api/hello"}}
 	cut := claudeProfile("1.0.0", "Truncated.", []string{"Bash"}, "", "")
 	cut.Failed = true
 	files := e2e.Profile{Harness: "claude", Version: "1.0.0", Platform: "linux/amd64", Scenario: "TestClaudeProfileFiles", Failed: true}
@@ -1339,6 +1341,8 @@ func TestCaptureWholeness(t *testing.T) {
 	}{
 		{name: "a profiled build whose first turn never ran (its download failed) is partial", id: claude,
 			nights: []night{{attempted: []buildID{claude}, history: rows(claude)}}, partial: true, notes: []string{failedNote}},
+		{name: "a command with only a health check leaves the release pending", id: claude,
+			nights: []night{{attempted: []buildID{claude}, profiles: []e2e.Profile{noModel}, history: rows(claude)}}, partial: true, notes: []string{failedNote}},
 		{name: "a whole page stays whole under a capture that failed beside it", id: claude,
 			nights: []night{{attempted: []buildID{claude}, profiles: []e2e.Profile{whole}}, {attempted: []buildID{claude}, profiles: []e2e.Profile{whole, files}}}},
 		{name: "a truncated page made whole by a whole retry", id: claude,

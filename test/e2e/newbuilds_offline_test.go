@@ -220,11 +220,17 @@ func TestCaptureArgs(t *testing.T) {
 			if out, err := cmd.CombinedOutput(); err != nil || string(out) != want {
 				t.Errorf("single flat capture: %q, %v, want %q", out, err, want)
 			}
-			write(dir, "compat.json", []CompatRow{{Harness: h, Version: "2.1.346", Platform: "darwin/arm64"}})
-			cmd = exec.Command("bash", "reference/capture-args.sh", dir)
-			cmd.Env = append(cmd.Environ(), "BUILDS="+h+"=1.0", "CLAUDE_BUILDS=", "CODEX_BUILDS=")
-			if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "-unfinished\n"+h+"=1.0\n") {
-				t.Errorf("different agent version counted as complete: %q, %v", out, err)
+			for _, rows := range [][]CompatRow{
+				{},
+				{{Harness: h, Version: "2.1.346", Platform: "darwin/arm64"}},
+				{{Harness: h, Version: "1.0", Platform: "linux/amd64"}},
+			} {
+				write(dir, "compat.json", rows)
+				cmd = exec.Command("bash", "reference/capture-args.sh", dir)
+				cmd.Env = append(cmd.Environ(), "BUILDS="+h+"=1.0", "CLAUDE_BUILDS=", "CODEX_BUILDS=")
+				if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "-unfinished\n"+h+"=1.0\n") {
+					t.Errorf("missing macOS result counted as complete for %+v: %q, %v", rows, out, err)
+				}
 			}
 		})
 	}
