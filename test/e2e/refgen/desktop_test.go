@@ -56,3 +56,22 @@ func TestDesktopAppSnapshot(t *testing.T) {
 		t.Errorf("support = %v: the checks of the agent build the release runs, alone", s.Support)
 	}
 }
+
+func TestCodexDesktopWaitsForBothBundledChecks(t *testing.T) {
+	run := releasePublisher(t, t.TempDir())
+	app := func(version string) e2e.Profile {
+		p := claudeProfile(version, "test", nil, "", "")
+		p.Harness = "codex-desktop"
+		p.Binary = marshalPlain(map[string]any{"agent": map[string]string{"version": "0.178.0-alpha.5", "harness": "codex"}})
+		return p
+	}
+	run(night{profiles: []e2e.Profile{app("26.1212.41730")}})
+	rows := []HistoryEntry{{Harness: "codex-desktop", Version: "0.178.0-alpha.5", Capability: "relay.desktop", Platform: "darwin/arm64", Result: "pass"}}
+	if news := run(night{profiles: []e2e.Profile{app("26.1212.42035")}, history: rows}); len(news) != 0 {
+		t.Fatalf("missing resume check %+v", news)
+	}
+	rows = append(rows, HistoryEntry{Harness: "codex-desktop", Version: "0.178.0-alpha.5", Capability: "relay.resumed_elsewhere", Platform: "darwin/arm64", Result: "fail"})
+	if news := run(night{history: rows}); len(news) != 1 || news[0].Checks != 2 || news[0].Passed != 1 || news[0].Support != "degraded" {
+		t.Errorf("desktop verdict %+v", news)
+	}
+}

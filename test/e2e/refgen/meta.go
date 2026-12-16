@@ -23,16 +23,17 @@ type harnessMeta struct {
 	changelogRaw           string
 	feed                   string
 	unprofiled             bool
+	desktopChecks          []string
 }
 
 var harnesses = map[string]harnessMeta{
 	"claude": {name: "Claude Code", vendor: "Anthropic", homepage: "https://claude.com/claude-code", npm: "@anthropic-ai/claude-code",
 		changelog:    "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
 		changelogRaw: "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md"},
-	"claude-desktop": {name: "Claude Desktop (Code)", vendor: "Anthropic", homepage: "https://claude.ai/download", feed: "claude-desktop"},
+	"claude-desktop": {name: "Claude Desktop (Code)", vendor: "Anthropic", homepage: "https://claude.ai/download", feed: "claude-desktop", desktopChecks: []string{"relay.desktop"}},
 	"codex": {name: "Codex CLI", vendor: "OpenAI", homepage: "https://github.com/openai/codex", npm: "@openai/codex",
 		repo: "openai/codex", language: "rust", tag: "rust-v%s", changelog: "https://github.com/openai/codex/releases"},
-	"codex-desktop": {name: "Codex app", vendor: "OpenAI", homepage: "https://openai.com/codex", feed: "codex-desktop"},
+	"codex-desktop": {name: "Codex app", vendor: "OpenAI", homepage: "https://openai.com/codex", feed: "codex-desktop", desktopChecks: []string{"relay.desktop", "relay.resumed_elsewhere"}},
 	"gemini": {name: "Gemini CLI", vendor: "Google", homepage: "https://github.com/google-gemini/gemini-cli", npm: "@google/gemini-cli",
 		repo: "google-gemini/gemini-cli", language: "typescript", tag: "v%s", changelog: "https://github.com/google-gemini/gemini-cli/releases"},
 	"opencode": {name: "OpenCode", vendor: "Anomaly", homepage: "https://opencode.ai", npm: "opencode-ai", npmNext: "@opencode/cli",

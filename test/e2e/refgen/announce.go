@@ -72,7 +72,7 @@ func completeProfile(s *Snapshot) bool {
 	return !s.Capture.Partial && !s.Capture.Truncated && len(s.Capture.Command) > 0 && len(s.Request) > 0
 }
 
-func checked(s *Snapshot) bool {
+func checked(s, previous *Snapshot) bool {
 	if s.Support == nil || len(s.Support.Capabilities) == 0 {
 		return false
 	}
@@ -81,9 +81,29 @@ func checked(s *Snapshot) bool {
 	default:
 		return false
 	}
+	type check struct{ id, platform string }
+	ran := map[check]bool{}
 	for _, c := range s.Support.Capabilities {
 		if c.Result != "pass" && c.Result != "fail" {
 			return false
+		}
+		ran[check{c.ID, c.Platform}] = true
+	}
+	if required := metaOf(s.Harness).desktopChecks; len(required) > 0 {
+		if agentVersion(s) == "" {
+			return false
+		}
+		for _, id := range required {
+			if !ran[check{id, s.Platform}] {
+				return false
+			}
+		}
+	}
+	if previous != nil && previous.Support != nil {
+		for _, c := range previous.Support.Capabilities {
+			if (c.Result == "pass" || c.Result == "fail") && !ran[check{c.ID, c.Platform}] {
+				return false
+			}
 		}
 	}
 	return true
@@ -121,7 +141,7 @@ func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map
 		if !release && i >= window {
 			continue
 		}
-		verified := checked(s)
+		verified := checked(s, previous)
 		if previous == nil || !profile || !verified {
 			c.PendingPost = i < window
 			entries[i].NeedsChecks = c.PendingPost && profile && !verified

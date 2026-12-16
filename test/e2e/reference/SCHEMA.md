@@ -967,7 +967,8 @@ The reference's pages, which announcements and anything else link to:
 
 `refgen -announce` writes new releases with a complete first-turn capture, a comparison to
 the last complete profile and at least one compatibility check. Each recorded check must
-have a pass or fail result. The post includes `passed` and `checks`, the verdict, failed
+have a pass or fail result. The release must cover the previous complete profile's checks
+by platform and its required desktop checks. The post includes `passed` and `checks`, the verdict, failed
 checks, highlights, links to the page and comparison, `text` (up to 280 characters) and
 `slack` (the Slack payload). A genuine failure is reported. Partial captures, skipped checks,
 exhausted retries without results, first publications and backfills stay silent. A release

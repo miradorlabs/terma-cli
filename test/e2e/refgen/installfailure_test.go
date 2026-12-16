@@ -88,3 +88,27 @@ func TestReleaseComparesWithLastCompleteCapture(t *testing.T) {
 		t.Fatalf("compared against incomplete predecessor %+v", news)
 	}
 }
+
+func TestAnnouncementRequiresThePreviousPlatformsChecks(t *testing.T) {
+	run := releasePublisher(t, t.TempDir())
+	build := func(version string) night {
+		return night{profiles: []e2e.Profile{claudeProfile(version, "test", nil, "", "")}, history: []HistoryEntry{
+			{Harness: "claude", Version: version, Capability: "relay.telemetry", Platform: "darwin/arm64", Result: "pass"},
+			{Harness: "claude", Version: version, Capability: "relay.telemetry", Platform: "linux/amd64", Result: "pass"},
+		}}
+	}
+	run(build("1.0.0"))
+	missing := build("1.0.1")
+	missing.history = missing.history[:1]
+	if news := run(missing); len(news) != 0 {
+		t.Fatalf("missing platform announced %+v", news)
+	}
+	skipped := build("1.0.1")
+	skipped.history[1].Result = "not run"
+	if news := run(skipped); len(news) != 0 {
+		t.Fatalf("skipped platform announced %+v", news)
+	}
+	if news := run(build("1.0.1")); len(news) != 1 || news[0].Checks != 2 || news[0].Passed != 2 {
+		t.Fatalf("completed platform checks %+v", news)
+	}
+}

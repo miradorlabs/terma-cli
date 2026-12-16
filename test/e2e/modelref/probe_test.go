@@ -23,6 +23,10 @@ func fakeAnthropic(t *testing.T) *client {
 }
 
 func anthropicFixture(t *testing.T, overloaded bool) *client {
+	return anthropicStreamFixture(t, overloaded, "event: message_stop\ndata: {}\n\n")
+}
+
+func anthropicStreamFixture(t *testing.T, overloaded bool, end string) *client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
@@ -44,7 +48,7 @@ func anthropicFixture(t *testing.T, overloaded bool) *client {
 			w.WriteHeader(529)
 		case body["stream"] == true:
 			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = w.Write([]byte("event: message_start\ndata: {}\n\nevent: content_block_delta\ndata: {}\n\nevent: content_block_delta\ndata: {}\n\nevent: message_stop\ndata: {}\n\n"))
+			_, _ = w.Write([]byte("event: message_start\ndata: {}\n\nevent: content_block_delta\ndata: {}\n\nevent: content_block_delta\ndata: {}\n\n" + end))
 		default:
 			w.Header().Set("Anthropic-Ratelimit-Requests-Limit", "50")
 			w.Header().Set("Request-Id", "req_1")
@@ -459,5 +463,46 @@ func TestUnavailableStaysWhenNotAnswered(t *testing.T) {
 	p := &Probes{Endpoint: "e", Params: map[string]ProbeResult{}, unanswered: map[string]bool{"baseline": true}, streamMissed: true}
 	if got := keepUnobserved(old, p); got.Unavailable != old.Unavailable {
 		t.Errorf("unavailable lost to an unanswered request: %+v", got)
+	}
+}
+
+func TestIncompleteStreamsCannotAnnounce(t *testing.T) {
+	for _, end := range []string{"", "event: error\ndata: {}\n\n", "event: error\ndata: {}\n\nevent: message_stop\ndata: {}\n\n"} {
+		c := anthropicStreamFixture(t, false, end)
+		p := anthropicProbe(context.Background(), c, "k", &Snapshot{ID: "claude-fable-5-2", Facts: fable52})
+		if p.complete {
+			t.Errorf("accepted incomplete stream ending in %q", end)
+		}
+	}
+}
+
+func TestStreamTerminals(t *testing.T) {
+	data := func(v any) string {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "data: " + string(b) + "\n\n"
+	}
+	start := data(map[string]string{"type": "response.created"})
+	incomplete := func(reason string) string {
+		return data(map[string]any{"type": "response.incomplete", "response": map[string]any{"incomplete_details": map[string]string{"reason": reason}}})
+	}
+	chunk := data(map[string]string{"object": "chat.completion.chunk"})
+	for _, tc := range []struct {
+		stream, end string
+		want        bool
+	}{
+		{start + data(map[string]string{"type": "response.completed"}), "response.completed", true},
+		{start + incomplete("max_output_tokens"), "response.completed", true},
+		{start + incomplete("content_filter"), "response.completed", false},
+		{start + data(map[string]string{"type": "response.failed"}), "response.completed", false},
+		{chunk + "data: [DONE]\n\n", "[DONE]", true},
+		{chunk + data(map[string]string{"error": "overloaded"}) + "data: [DONE]\n\n", "[DONE]", false},
+		{chunk + "data: [DONE]\n\n", "message_stop", false},
+	} {
+		if _, ok := streamEvents([]byte(tc.stream), tc.end); ok != tc.want {
+			t.Errorf("stream %q ending in %s, complete %v", tc.stream, tc.end, ok)
+		}
 	}
 }

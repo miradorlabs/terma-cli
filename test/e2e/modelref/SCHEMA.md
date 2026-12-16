@@ -265,7 +265,7 @@ tokens the same (a new model of a tokenizer touches all its siblings).
 `modelref -announce <file>` considers newly listed models from previously published vendors,
 plus releases covered by `-announce-since` and pending models. Each needs known context
 and output limits, generated notes and a fresh complete probe. The baseline must succeed,
-every parameter case must return a result, and the response shape, stream events where
+every parameter case must return a result, and the response shape, a finished stream where
 tested and all token counts must be present. Previously saved results can fill a page
 during an outage but cannot qualify a release for an announcement.
 

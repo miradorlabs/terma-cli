@@ -72,7 +72,8 @@ func anthropicProbe(ctx context.Context, c *client, key string, m *Snapshot) *Pr
 		"messages": []any{map[string]any{"role": "user", "content": probePrompt}}}
 	t := probeTarget{
 		url: "https://api.anthropic.com/v1/messages", headers: h, base: base, cases: cases,
-		shape: shapeOf("model", "usage"),
+		streamEnd: "message_stop",
+		shape:     shapeOf("model", "usage"),
 		stream: func(base map[string]any) (string, map[string]any) {
 			return "https://api.anthropic.com/v1/messages", merge(base, map[string]any{"stream": true})
 		},
@@ -112,7 +113,8 @@ func openAIProbe(ctx context.Context, c *client, key string, m *Snapshot) *Probe
 	base := map[string]any{"model": m.ID, "input": probePrompt, "max_output_tokens": maxProbeOutput, "store": false}
 	t := probeTarget{
 		url: "https://api.openai.com/v1/responses", headers: h, base: base, cases: cases,
-		shape: shapeOf("model", "usage"),
+		streamEnd: "response.completed",
+		shape:     shapeOf("model", "usage"),
 		stream: func(base map[string]any) (string, map[string]any) {
 			return "https://api.openai.com/v1/responses", merge(base, map[string]any{"stream": true})
 		},
@@ -186,7 +188,8 @@ func xaiProbe(ctx context.Context, c *client, key string, m *Snapshot) *Probes {
 		"messages": []any{map[string]any{"role": "user", "content": probePrompt}}}
 	t := probeTarget{
 		url: "https://api.x.ai/v1/chat/completions", headers: h, base: base, cases: cases,
-		shape: shapeOf("model", "usage"),
+		streamEnd: "[DONE]",
+		shape:     shapeOf("model", "usage"),
 		stream: func(base map[string]any) (string, map[string]any) {
 			return "https://api.x.ai/v1/chat/completions", merge(base, map[string]any{"stream": true})
 		},
