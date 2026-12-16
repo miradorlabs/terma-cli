@@ -18,10 +18,11 @@
     "last_change": {
       "from": "0.73.0",
       "to": "0.74.0",
-      "at": "2026-12-16T03:47:12.890370128Z",
+      "at": "2026-12-16T10:01:46.091623319Z",
       "released_at": "2026-12-15T21:22:01.837Z",
-      "changes": 2,
+      "changes": 9,
       "categories": {
+        "network": 7,
         "request": 1,
         "storage": 1
       }
@@ -31,14 +32,15 @@
     {
       "version": "0.74.0",
       "released_at": "2026-12-15T21:22:01.837Z",
-      "captured_at": "2026-12-16T03:47:12.890370128Z",
+      "captured_at": "2026-12-16T10:01:46.091623319Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "0.73.0",
-      "changes": 2,
+      "changes": 9,
       "categories": {
+        "network": 7,
         "request": 1,
         "storage": 1
       },
@@ -46,17 +48,18 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 2,
-        "notable": 0
+        "notable": 7
       },
-      "undocumented": 2,
+      "undocumented": 9,
       "highlights": [
-        "Header x-goog-api-client: google-genai-sdk/1.30.0 gl-node/v24.22.3 → google-genai-sdk/1.30.0 gl-node/v24.23.0",
-        "On-disk transcript path changed"
+        "Vendor telemetry event no longer sent: api_request",
+        "Vendor telemetry event no longer sent: api_response",
+        "Vendor telemetry event no longer sent: hook_call"
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-16T03:47:12.890370128Z",
-      "attempts": 2
+      "attempted_at": "2026-12-16T10:01:46.091623319Z",
+      "attempts": 3
     },
     {
       "version": "0.73.0",
