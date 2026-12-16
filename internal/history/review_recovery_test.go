@@ -225,3 +225,54 @@ func TestUploadV2FinishRetry(t *testing.T) {
 		})
 	}
 }
+
+func TestUploadV2Overlap(t *testing.T) {
+	e, c, o := vectorFixture(t, "claude")
+	path := vectorFile(e, "claude", readVectors(t).Claude)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
+	for range 256 {
+		name := uuid.NewString()
+		e.write(filepath.Join(filepath.Dir(path), name+".jsonl"), strings.ReplaceAll(string(b), id, name))
+	}
+	sent, asked := make(chan struct{}), make(chan struct{})
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	c.respond = func(_ http.ResponseWriter, i int) {
+		if i == 1 {
+			close(sent)
+			select {
+			case <-asked:
+			case <-ctx.Done():
+			}
+		}
+	}
+	lookups := 0
+	o.Holdings = beforeLookup(func() {
+		lookups++
+		if lookups == 2 {
+			close(asked)
+			select {
+			case <-sent:
+			case <-ctx.Done():
+			}
+		}
+	})
+	o.Workers = 4
+	sum, err := Upload(ctx, o)
+	if err != nil || lookups != 2 || sum.SentSessions != 257 || len(c.ends) != 1 {
+		t.Fatalf("pages=%d sent=%d err=%v", lookups, sum.SentSessions, err)
+	}
+	requireEnd(t, c.ends[0], "claude", 257, 257)
+	ranks := map[string]bool{}
+	for _, m := range c.markers {
+		fields := strings.Split(m, "/")
+		if len(fields) != 10 || fields[4] != "0" || ranks[fields[3]] {
+			t.Fatal("invalid open-plan rank")
+		}
+		ranks[fields[3]] = true
+	}
+}

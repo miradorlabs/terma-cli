@@ -195,6 +195,14 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 		if err := p.stageFrontier(ctx, eid); err != nil {
 			return err
 		}
+		if !opts.PlanFirst && (len(w.st.InProgress) > 0 || opts.RetryFailed && len(w.st.Failed) > 0) {
+			if err := p.flushReady(ctx, w, false); err != nil {
+				return err
+			}
+			if w.b.carry != nil {
+				continue
+			}
+		}
 		if err := p.holdings(ctx, w); err != nil {
 			return err
 		}

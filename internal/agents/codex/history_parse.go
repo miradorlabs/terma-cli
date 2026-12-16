@@ -105,9 +105,7 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		case "", "session_meta", "turn_context", "event_msg":
 			return err
 		}
-		if p.onLoss != nil {
-			p.onLoss()
-		}
+		p.unknownHistoryItem()
 		return nil
 	}
 	var ts time.Time
@@ -131,9 +129,7 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	case "response_item":
 		return p.handleResponseItem(rec.Payload, ts, offset)
 	default:
-		if p.onLoss != nil {
-			p.onLoss()
-		}
+		p.unknownHistoryItem()
 	}
 	return nil
 }
@@ -191,9 +187,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
 			return err
 		}
-		if p.onLoss != nil {
-			p.onLoss()
-		}
+		p.unknownHistoryItem()
 		return nil
 	}
 	if p.onLoss != nil && bytes.Equal(raw, []byte("null")) {
@@ -299,7 +293,11 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			p.bytes.AddTools("", int64(len(argsJSON)))
 			p.bytes.AddToolResult("", "exec_command", int64(len(out)))
 			return p.emitToolResult(pl.Item.ID, "exec_command", string(argsJSON), out, success, durMs, p.traceBytes, ts)
+		default:
+			p.unknownHistoryItem()
 		}
+	default:
+		p.unknownHistoryItem()
 	}
 	return nil
 }
@@ -383,6 +381,8 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 				phase = pl.Phase
 			}
 			return p.emitAssistantReply(msgID, text, phase, ts)
+		default:
+			p.unknownHistoryItem()
 		}
 	case "custom_tool_call":
 		p.awaitingContext = false
@@ -441,6 +441,8 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			trace = p.traceBytes
 		}
 		return p.emitToolResult(pl.CallID, call.Name, call.Arguments, out, success, durMs, trace, ts)
+	default:
+		p.unknownHistoryItem()
 	}
 	return nil
 }

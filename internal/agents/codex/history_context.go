@@ -16,6 +16,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
+func (p *codexHistoryParser) unknownHistoryItem() {
+	if p.onLoss != nil {
+		p.onLoss()
+	}
+}
+
 func (p *codexHistoryParser) decodePayload(raw json.RawMessage, v any) bool {
 	err := json.Unmarshal(raw, v)
 	if p.onLoss != nil && (err != nil || len(raw) == 0 || raw[0] != '{') {
@@ -29,6 +35,7 @@ func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time
 		Usage *codexUsageNumbers `json:"usage"`
 	}
 	if !p.decodePayload(raw, &pl) || pl.Usage == nil {
+		p.unknownHistoryItem()
 		return nil
 	}
 	p.seenUsageRecord = true

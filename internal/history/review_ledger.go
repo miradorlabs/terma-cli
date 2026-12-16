@@ -71,6 +71,9 @@ func (s *Store) transfer(ctx context.Context, enrollment, key string) (*familyTr
 	if err != nil {
 		return nil, err
 	}
+	if f.lost {
+		return f, nil
+	}
 	if len(prefix) != 32 || f.hash != "" && len(next) != 32 {
 		return nil, errInventory
 	}

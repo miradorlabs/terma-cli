@@ -78,7 +78,7 @@ func TestUploadV2RealLoss(t *testing.T) {
 			}
 		})
 	}
-	for _, tc := range []string{"damaged", "ambiguous", "duplicate", "bad-time", "filter", "unknown", "changed-origin"} {
+	for _, tc := range []string{"damaged", "ambiguous", "duplicate", "bad-time", "filter", "unknown", "unknown-item", "changed-origin"} {
 		t.Run(tc, func(t *testing.T) {
 			e, c, o := vectorFixture(t, "codex")
 			lines := slices.Clone(v.Codex)
@@ -87,6 +87,8 @@ func TestUploadV2RealLoss(t *testing.T) {
 				lines[3] = bytes.ReplaceAll(lines[3], []byte("2026-01-01T00:00:03.000Z"), []byte("bad"))
 			case "filter":
 				o.State.Projects[0].Policy.IncludeToolContent = false
+			case "unknown-item":
+				lines = append(lines, json.RawMessage(`{"type":"response_item","timestamp":"2026-01-01T00:00:07Z","payload":{"type":"unsupported"}}`))
 			case "unknown":
 				lines = append(lines, json.RawMessage(`{"type":"unsupported","timestamp":"2026-01-01T00:00:07Z"}`))
 			case "changed-origin":
