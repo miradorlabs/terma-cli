@@ -180,31 +180,44 @@ func TestCaptureArgs(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")
 	}
-	runs := t.TempDir()
-	for _, job := range []string{"capture-claude", "capture-gemini"} {
-		if err := os.MkdirAll(filepath.Join(runs, job), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(runs, job, "compat.json"), []byte("[]\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, id := range []struct{ harness, version string }{{"claude-desktop", "1.1.0"}, {"codex-desktop", "26.1106.1"}} {
-		dir := filepath.Join(runs, "profiles-"+id.harness+"-"+id.version)
+	write := func(dir, file string, rows any) {
+		t.Helper()
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		data, err := json.Marshal([]Profile{{Harness: id.harness, Version: id.version}})
+		data, err := json.Marshal(rows)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "profiles.json"), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "compat.json"), []byte("[]\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, file), data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+	capture := func(dir, h, v string) {
+		write(dir, "profiles.json", []Profile{{Harness: h, Version: v}})
+		write(dir, "compat.json", []CompatRow{{Harness: h, Version: v, Platform: "darwin/arm64"}})
+	}
+	for _, h := range []string{"t3", "claude-desktop", "codex-desktop"} {
+		t.Run(h, func(t *testing.T) {
+			dir := t.TempDir()
+			capture(dir, h, "1.0")
+			cmd := exec.Command("bash", "reference/capture-args.sh", dir)
+			cmd.Env = append(cmd.Environ(), "BUILDS="+h+"=1.0,1.1", "CLAUDE_BUILDS=", "CODEX_BUILDS=")
+			want := "-attempted\n" + h + "=1.0,1.1\n-unfinished\n" + h + "=1.1\n"
+			if out, err := cmd.CombinedOutput(); err != nil || string(out) != want {
+				t.Errorf("single flat capture: %q, %v, want %q", out, err, want)
+			}
+		})
+	}
+	runs := t.TempDir()
+	capture(filepath.Join(runs, "capture-claude"), "claude", "2.1.1")
+	capture(filepath.Join(runs, "capture-gemini"), "gemini", "0.9.0")
+	capture(filepath.Join(runs, "profiles-claude-desktop-1.1.0"), "claude-desktop", "1.1.0")
+	capture(filepath.Join(runs, "profiles-codex-desktop-26.1106.1"), "codex-desktop", "26.1106.1")
+	write(filepath.Join(runs, "compat-linux"), "compat.json", []CompatRow{
+		{Harness: "claude", Version: "2.1.1", Platform: "linux/amd64"},
+		{Harness: "codex", Version: "0.199.0", Platform: "linux/amd64"},
+	})
 	cmd := exec.Command("bash", "reference/capture-args.sh", runs)
 	cmd.Env = append(cmd.Environ(), "BUILDS=claude=2.1.1\ngemini=0.9.0\ncodex=0.200.0\nclaude-desktop=1.1.0,1.2.0\ncodex-desktop=26.1106.1",
 		"CLAUDE_BUILDS=2.1.1", "CODEX_BUILDS=0.200.0")
@@ -219,7 +232,7 @@ func TestCaptureArgs(t *testing.T) {
 		"-attempted", "codex=0.200.0", "-unfinished", "codex=0.200.0",
 		"-attempted", "claude-desktop=1.1.0,1.2.0", "-unfinished", "claude-desktop=1.2.0",
 		"-attempted", "codex-desktop=26.1106.1",
-		"-unfinished", "claude=2.1.1", "-unfinished", "codex=0.200.0",
+		"-unfinished", "codex=0.200.0",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("capture-args.sh =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
