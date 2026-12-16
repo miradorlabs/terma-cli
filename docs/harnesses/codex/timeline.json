@@ -517,6 +517,22 @@
           "title": "Command no longer run: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (linux/amd64)",
           "impact": "informational",
           "documented": false
+        },
+        {
+          "id": "support.capabilities.global.managed@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: organization-managed hooks, no trust step now passes on linux/amd64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now passes on linux/amd64",
+          "impact": "notable",
+          "documented": true
         }
       ]
     },

@@ -20,12 +20,13 @@
       "to": "0.178.0",
       "at": "2026-12-15T22:43:33.097261349Z",
       "released_at": "2026-12-15T22:19:09.151Z",
-      "changes": 64,
+      "changes": 66,
       "categories": {
         "cli": 6,
         "config": 27,
         "filesystem": 7,
         "request": 1,
+        "support": 2,
         "telemetry": 22,
         "tools": 1
       }
@@ -42,12 +43,13 @@
       ],
       "support": "degraded",
       "previous": "0.177.4",
-      "changes": 64,
+      "changes": 66,
       "categories": {
         "cli": 6,
         "config": 27,
         "filesystem": 7,
         "request": 1,
+        "support": 2,
         "telemetry": 22,
         "tools": 1
       },
@@ -55,7 +57,7 @@
         "breaking": 0,
         "degrading": 2,
         "informational": 54,
-        "notable": 8
+        "notable": 10
       },
       "undocumented": 50,
       "highlights": [

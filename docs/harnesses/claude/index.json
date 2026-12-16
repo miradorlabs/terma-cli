@@ -7,24 +7,63 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.348",
-    "support": "degraded",
-    "versions_tracked": 125,
+    "latest": "2.1.349",
+    "support": "supported",
+    "versions_tracked": 126,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.347",
-      "to": "2.1.348",
-      "at": "2026-12-15T17:29:25.158870666Z",
-      "released_at": "2026-12-15T17:10:04.356Z",
-      "changes": 4,
+      "from": "2.1.348",
+      "to": "2.1.349",
+      "at": "2026-12-16T15:54:50.700616073Z",
+      "released_at": "2026-12-16T15:17:50.01Z",
+      "changes": 14,
       "categories": {
-        "cli": 2,
-        "prompt": 1,
-        "tools": 1
+        "cli": 1,
+        "config": 1,
+        "filesystem": 3,
+        "prompt": 2,
+        "support": 5,
+        "tools": 2
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.349",
+      "released_at": "2026-12-16T15:17:50.01Z",
+      "captured_at": "2026-12-16T15:54:50.700616073Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.348",
+      "changes": 14,
+      "categories": {
+        "cli": 1,
+        "config": 1,
+        "filesystem": 3,
+        "prompt": 2,
+        "support": 5,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 5,
+        "notable": 9
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+0 −10 chars)",
+        "Interactive session's injected context changed (+0 −10 chars)",
+        "Bash tool description changed (+86 −85 chars)"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-16T15:54:50.700616073Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.348",
       "released_at": "2026-12-15T17:10:04.356Z",

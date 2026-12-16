@@ -48,7 +48,7 @@
       "request": "2026-12-15T22:43:33.097261349Z",
       "side_requests": "2026-12-15T22:43:33.097261349Z",
       "storage": "2026-12-15T22:43:33.097261349Z",
-      "support": "2026-12-15T22:43:33.097261349Z",
+      "support": "2026-12-16T15:54:50.700616073Z",
       "telemetry": "2026-12-15T22:43:33.097261349Z",
       "tools": "2026-12-15T22:43:33.097261349Z"
     },
@@ -78582,7 +78582,7 @@
         "id": "global.managed",
         "label": "Global mode: organization-managed hooks, no trust step",
         "platform": "linux/amd64",
-        "result": "fail"
+        "result": "pass"
       },
       {
         "id": "global.placement",
@@ -78594,7 +78594,7 @@
         "id": "global.placement",
         "label": "Global mode: every session placed in its project",
         "platform": "linux/amd64",
-        "result": "fail"
+        "result": "pass"
       },
       {
         "id": "relay.cold_start",

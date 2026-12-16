@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T15:31:49.978520624Z",
+  "generated_at": "2026-12-16T15:54:50.700616073Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.349",
+      "released_at": "2026-12-16T15:17:50.01Z",
+      "captured_at": "2026-12-16T15:54:50.700616073Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.348",
+      "changes": 14,
+      "categories": {
+        "cli": 1,
+        "config": 1,
+        "filesystem": 3,
+        "prompt": 2,
+        "support": 5,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 5,
+        "notable": 9
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+0 −10 chars)",
+        "Interactive session's injected context changed (+0 −10 chars)",
+        "Bash tool description changed (+86 −85 chars)"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-16T15:54:50.700616073Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -157,12 +195,13 @@
       ],
       "support": "degraded",
       "previous": "0.177.4",
-      "changes": 64,
+      "changes": 66,
       "categories": {
         "cli": 6,
         "config": 27,
         "filesystem": 7,
         "request": 1,
+        "support": 2,
         "telemetry": 22,
         "tools": 1
       },
@@ -170,7 +209,7 @@
         "breaking": 0,
         "degrading": 2,
         "informational": 54,
-        "notable": 8
+        "notable": 10
       },
       "undocumented": 50,
       "highlights": [
@@ -6252,36 +6291,6 @@
         "Injected context changed (+841 −379 chars)",
         "Interactive session's injected context changed (+841 −379 chars)",
         "TaskStop tool description changed (+84 −98 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.289",
-      "released_at": "2026-10-03T20:12:02.717Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.288",
-      "changes": 6,
-      "categories": {
-        "config": 6
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 6,
-        "notable": 0
-      },
-      "undocumented": 6,
-      "highlights": [
-        "enabledPlugins.<name>.serverCommand description changed (+75 −75 chars)",
-        "enabledPlugins.<name>.serverName description changed (+49 −58 chars)",
-        "enabledPlugins.<name>.serverUrl description changed (+98 −98 chars)"
       ],
       "signing": "valid"
     }
