@@ -123,6 +123,11 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 				OutsideSince:       outside,
 				CompanionReadError: subErr,
 			}
+			if opts.Verify {
+				for _, sub := range extras {
+					hf.OptionalPaths = append(hf.OptionalPaths, strings.TrimSuffix(sub, ".jsonl")+".meta.json")
+				}
+			}
 			if prev, exists := bySession[sid]; exists && opts.Verify {
 				hf.Ambiguous = true
 				prev.Ambiguous = true

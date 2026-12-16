@@ -112,7 +112,7 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 		streamErr = chunker.Flush()
 	}
 	if lookahead {
-		match := streamErr == nil && !loss && !chunker.truncated && !chunker.traces.truncated && chunker.Dropped() == 0 && e.resumeMax.IsZero() && stream.digest(e.sp.file) == m.content && ck.verifyEOF() == nil
+		match := streamErr == nil && !loss && !chunker.truncated && !chunker.traces.truncated && chunker.Dropped() == 0 && e.resumeMax.IsZero() && stream.digest(ctx, e.sp.file) == m.content && ck.verifyEOF() == nil
 		if !match && ctx.Err() == nil && a.stateSaveErr == nil && !a.fromSend && !errors.Is(a.callbackErr, errCheckpointMismatch) {
 			if err := m.transfer.retire(); err != nil {
 				a.stateSaveErr = err

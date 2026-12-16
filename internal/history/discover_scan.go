@@ -253,7 +253,7 @@ func scanHistoryFile(
 		return nil
 	})
 	if verify {
-		if proofSource(src) && stream.digest(f) != res.content {
+		if proofSource(src) && stream.digest(ctx, f) != res.content {
 			res.loss = true
 			disableReuse = true
 		}

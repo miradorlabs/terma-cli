@@ -23,6 +23,7 @@ type HistoryFile struct {
 	RequireParentRoute bool
 	Path               string
 	ExtraPaths         []string
+	OptionalPaths      []string
 	WatchDirs          []string
 	SeenWatchFiles     []string
 	ModTime            time.Time

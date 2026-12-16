@@ -281,17 +281,25 @@ func TestUploadV2RouteStopped(t *testing.T) {
 			name := uuid.NewString()
 			e.write(filepath.Join(filepath.Dir(path), name+".jsonl"), strings.ReplaceAll(string(buf), id, name))
 			o.Workers = 1
+			requests := 1
+			if status == http.StatusNotFound {
+				requests = 2
+			}
 			c.respond = func(w http.ResponseWriter, i int) {
-				if i == 1 {
+				if i <= requests {
 					w.WriteHeader(status)
 				}
 			}
 			sum, err := Upload(t.Context(), o)
-			if err != nil || len(sum.ProjectIssues) != 1 || len(c.markers) != 1 || len(c.ends) != 0 {
+			if err != nil || len(sum.ProjectIssues) != 1 || len(c.markers) != requests || len(c.ends) != 0 {
 				t.Fatalf("stop posts=%d ends=%d err=%v", len(c.markers), len(c.ends), err)
 			}
+			o.Transport.fallbackLegacy.Clear()
+			if requests == 2 && c.markers[1] != "" {
+				t.Fatal("legacy request marked")
+			}
 			sum, err = Upload(t.Context(), o)
-			if err != nil || sum.SentSessions == 0 || len(c.ends) != 1 {
+			if err != nil || sum.SentSessions != 2 || len(c.ends) != 1 {
 				t.Fatalf("recovery sent=%d err=%v", sum.SentSessions, err)
 			}
 			requireEnd(t, c.ends[0], "claude", 2, 1, 0)

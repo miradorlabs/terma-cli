@@ -36,7 +36,7 @@ func (d *inputDigest) observe(path string, r io.Reader) io.Reader {
 	return io.TeeReader(r, h)
 }
 
-func (d *inputDigest) digest(f agents.HistoryFile) string {
+func (d *inputDigest) digest(ctx context.Context, f agents.HistoryFile) string {
 	if len(d.files) != len(f.ExtraPaths)+1 || d.files[0] != f.Path {
 		return ""
 	}
@@ -45,6 +45,19 @@ func (d *inputDigest) digest(f agents.HistoryFile) string {
 		if i > 0 && d.files[i] != f.ExtraPaths[i-1] {
 			return ""
 		}
+		h.Write(part.Sum(nil))
+	}
+	for _, path := range f.OptionalPaths {
+		part := sha256.New()
+		err := hashInput(ctx, path, part, make([]byte, 64<<10))
+		if errors.Is(err, os.ErrNotExist) {
+			h.Write([]byte{0})
+			continue
+		}
+		if err != nil {
+			return ""
+		}
+		h.Write([]byte{1})
 		h.Write(part.Sum(nil))
 	}
 	return reviewHash(f.Path, f.ExtraPaths, f.WatchDirs, f.SeenWatchFiles, f.CacheToken, f.SessionID, f.ParentSessionID, f.OneWayParent, f.Ambiguous, h.Sum(nil))
@@ -61,33 +74,48 @@ func sourceDigest(ctx context.Context, src agents.HistorySource, f agents.Histor
 	var d inputDigest
 	buf := make([]byte, 64<<10)
 	for _, path := range append([]string{f.Path}, f.ExtraPaths...) {
-		if err := ctx.Err(); err != nil {
+		part := sha256.New()
+		if err := hashInput(ctx, path, part, buf); err != nil {
 			return "", err
 		}
-		before, err := os.Lstat(path)
-		if err != nil || !before.Mode().IsRegular() {
-			return "", errInventory
+		d.files = append(d.files, path)
+		d.hashes = append(d.hashes, part)
+	}
+	digest := d.digest(ctx, f)
+	if digest == "" {
+		return "", errInventory
+	}
+	return digest, nil
+}
+
+func hashInput(ctx context.Context, path string, h hash.Hash, buf []byte) error {
+	before, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !before.Mode().IsRegular() {
+		return errInventory
+	}
+	file, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
+	current, err := file.Stat()
+	if err != nil || !os.SameFile(before, current) {
+		return errInventory
+	}
+	for ctx.Err() == nil {
+		n, err := file.Read(buf)
+		h.Write(buf[:n])
+		if errors.Is(err, io.EOF) {
+			return nil
 		}
-		file, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 		if err != nil {
-			return "", err
-		}
-		current, err := file.Stat()
-		if err == nil && os.SameFile(before, current) {
-			r := d.observe(path, file)
-			for ctx.Err() == nil {
-				_, err = r.Read(buf)
-				if err != nil {
-					break
-				}
-			}
-		}
-		_ = file.Close()
-		if !errors.Is(err, io.EOF) {
-			return "", errInventory
+			return err
 		}
 	}
-	return d.digest(f), nil
+	return ctx.Err()
 }
 
 type routeProof struct {
