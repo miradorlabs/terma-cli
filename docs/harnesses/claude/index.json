@@ -43,7 +43,7 @@
         "informational": 0,
         "notable": 1
       },
-      "undocumented": null,
+      "undocumented": 1,
       "highlights": [
         "Vendor telemetry event no longer sent: tengu_attachment_compute_duration"
       ],
@@ -55,7 +55,7 @@
     {
       "version": "2.1.349",
       "released_at": "2026-12-16T15:17:50.01Z",
-      "captured_at": "2026-12-16T15:54:50.700616073Z",
+      "captured_at": "2026-12-16T22:08:35.995529065Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -77,7 +77,7 @@
         "informational": 5,
         "notable": 9
       },
-      "undocumented": null,
+      "undocumented": 8,
       "highlights": [
         "Injected context changed (+0 −10 chars)",
         "Interactive session's injected context changed (+0 −10 chars)",
@@ -85,8 +85,8 @@
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-16T15:54:50.700616073Z",
-      "attempts": 1
+      "attempted_at": "2026-12-16T22:08:35.995529065Z",
+      "attempts": 2
     },
     {
       "version": "2.1.348",

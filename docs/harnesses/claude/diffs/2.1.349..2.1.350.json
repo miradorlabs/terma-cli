@@ -3,9 +3,12 @@
   "harness": "claude",
   "from": "2.1.349",
   "to": "2.1.350",
-  "generated_at": "2026-12-16T19:38:39.177675527Z",
+  "generated_at": "2026-12-16T22:08:35.995529065Z",
   "source": null,
-  "changelog": null,
+  "changelog": {
+    "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+    "text": "- Bug fixes and reliability improvements"
+  },
   "summary": {
     "changes": 1,
     "categories": {
@@ -17,7 +20,7 @@
       "informational": 0,
       "notable": 1
     },
-    "undocumented": null
+    "undocumented": 1
   },
   "changes": [
     {
@@ -34,7 +37,7 @@
       "title": "Vendor telemetry event no longer sent: tengu_attachment_compute_duration",
       "impact": "notable",
       "before": {
-        "count": 2,
+        "count": 4,
         "fields": [
           "additional_metadata",
           "betas",
@@ -79,7 +82,7 @@
       "text_diff": null,
       "terma": null,
       "source": null,
-      "documented": null
+      "documented": false
     }
   ]
 }

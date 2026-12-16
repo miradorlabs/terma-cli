@@ -14640,7 +14640,7 @@
         "read": true
       },
       "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": {
-        "description": "Override the default token limit for file reads, which is 25,000 tokens. Useful when you need to read larger files in full. A read that Claude makes with the `allow_large` parameter can go past this limit when the context window has room",
+        "description": "Override the default token limit for file reads, which is at least 25,000 tokens. Useful when you need to read larger files in full. A read that Claude makes with the `allow_large` parameter can go past this limit when the context window has room",
         "read": false
       },
       "CLAUDE_CODE_FORCE_SESSION_PERSISTENCE": {
@@ -15652,7 +15652,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-16T19:38:39.177675527Z",
+    "fetched_at": "2026-12-16T22:08:35.995529065Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"
