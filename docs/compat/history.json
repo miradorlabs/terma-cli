@@ -17315,7 +17315,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.content_allowed",
     "result": "pass",
-    "last_run": "2026-12-16T09:19:57.951599Z",
+    "last_run": "2026-12-16T15:30:37.407098Z",
     "first_passed": "2026-12-16T09:19:57.951599Z",
     "terma": "terma version dev",
     "test": "TestRelayDsh/v0.3.0-rc.3/content"
@@ -17326,7 +17326,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.content_withheld",
     "result": "pass",
-    "last_run": "2026-12-16T09:20:01.682868Z",
+    "last_run": "2026-12-16T15:30:41.854115Z",
     "first_passed": "2026-12-16T09:20:01.682868Z",
     "terma": "terma version dev",
     "test": "TestRelayDsh/v0.3.0-rc.3/withheld"
@@ -17337,7 +17337,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.equivalent",
     "result": "pass",
-    "last_run": "2026-12-16T09:19:54.82098Z",
+    "last_run": "2026-12-16T15:30:32.976161Z",
     "first_passed": "2026-12-16T09:19:54.82098Z",
     "terma": "terma version dev",
     "test": "TestRelayWorkloadsDsh/v0.3.0-rc.3"
@@ -17348,7 +17348,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.only_opted_in",
     "result": "pass",
-    "last_run": "2026-12-16T09:20:13.328567Z",
+    "last_run": "2026-12-16T15:30:54.188554Z",
     "first_passed": "2026-12-16T09:20:13.328567Z",
     "terma": "terma version dev",
     "test": "TestRelayDshOutsideARepository/v0.3.0-rc.3"
@@ -17359,7 +17359,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.telemetry",
     "result": "pass",
-    "last_run": "2026-12-16T09:20:01.682921Z",
+    "last_run": "2026-12-16T15:30:41.854212Z",
     "first_passed": "2026-12-16T09:20:01.682921Z",
     "terma": "terma version dev",
     "test": "TestRelayDsh/v0.3.0-rc.3"

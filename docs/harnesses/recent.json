@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T14:20:44.308528337Z",
+  "generated_at": "2026-12-16T15:31:49.978520624Z",
   "versions": [
     {
       "harness": "copilot",
@@ -41,7 +41,7 @@
       "name": "DeepSeek Harness",
       "version": "0.3.0-rc.3",
       "released_at": "2026-12-16T08:47:19.301Z",
-      "captured_at": "2026-12-16T09:21:08.810402049Z",
+      "captured_at": "2026-12-16T15:31:49.978520624Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -65,9 +65,8 @@
         "New setting: dsh-tool-registry-native"
       ],
       "signing": null,
-      "partial": true,
-      "attempted_at": "2026-12-16T09:21:08.810402049Z",
-      "attempts": 1
+      "attempted_at": "2026-12-16T15:31:49.978520624Z",
+      "attempts": 2
     },
     {
       "harness": "codex-desktop",

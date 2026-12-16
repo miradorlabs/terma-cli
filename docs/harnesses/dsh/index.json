@@ -18,7 +18,7 @@
     "last_change": {
       "from": "0.3.0-rc.2",
       "to": "0.3.0-rc.3",
-      "at": "2026-12-16T09:21:08.810402049Z",
+      "at": "2026-12-16T15:31:49.978520624Z",
       "released_at": "2026-12-16T08:47:19.301Z",
       "changes": 5,
       "categories": {
@@ -31,7 +31,7 @@
     {
       "version": "0.3.0-rc.3",
       "released_at": "2026-12-16T08:47:19.301Z",
-      "captured_at": "2026-12-16T09:21:08.810402049Z",
+      "captured_at": "2026-12-16T15:31:49.978520624Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -55,9 +55,8 @@
         "New setting: dsh-tool-registry-native"
       ],
       "signing": null,
-      "partial": true,
-      "attempted_at": "2026-12-16T09:21:08.810402049Z",
-      "attempts": 1
+      "attempted_at": "2026-12-16T15:31:49.978520624Z",
+      "attempts": 2
     },
     {
       "version": "0.3.0-rc.2",

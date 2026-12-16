@@ -18201,6 +18201,7 @@
       "CLAUDE_CODE_DISABLE_CRON",
       "CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT",
       "CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME",
+      "CLAUDE_CODE_DISABLE_EARLY_KEY_GUARD",
       "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS",
       "CLAUDE_CODE_DISABLE_FAST_MODE",
       "CLAUDE_CODE_DISABLE_FEATURE_FLAGS",
@@ -18552,7 +18553,7 @@
         "read": false
       },
       "ANTHROPIC_BETAS": {
-        "description": "Comma-separated list of additional `anthropic-beta` header values to include in API requests. Claude Code already sends the beta headers it needs; use this to opt into an Anthropic API beta before Claude Code adds native support. Unlike the `--betas` flag, which requires API key authentication, this variable works with all auth methods including Claude.ai subscription",
+        "description": "Comma-separated list of additional `anthropic-beta` header values to include in API requests. Claude Code already sends the beta headers it needs; use this to opt into an Anthropic API beta before Claude Code adds native support. Unlike the `--betas` flag, which requires API key authentication, this variable also works with a claude.ai subscription",
         "read": false
       },
       "ANTHROPIC_CUSTOM_HEADERS": {
@@ -19007,6 +19008,10 @@
         "description": "Set to `1` to skip a deferred tool call when you resume or continue with `-p`. Claude can still repeat the call. Ignored in a settings `env` block. Requires Claude Code v2.1.328 or later",
         "read": false
       },
+      "CLAUDE_CODE_DISABLE_EARLY_KEY_GUARD": {
+        "description": "When a mod's pane fills the terminal, a prompt that asks you a question over it ignores most keys until you pause typing, except in screen reader mode. Set to `1` to turn off that wait. Ignored in project and local settings. Requires Claude Code v2.1.334 or later",
+        "read": false
+      },
       "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": {
         "description": "Set to `1` to strip pre-release `anthropic-beta` request headers, the body fields that pair with them, and beta tool-schema fields such as `defer_loading` and `eager_input_streaming` from API requests. Use this when a proxy gateway rejects requests with an `Unexpected value(s)` error for the `anthropic-beta` header or an `Extra inputs are not permitted` error. Disable pre-release capabilities lists what the variable removes, including MCP tool search, and what Claude Code keeps sending",
         "read": true
@@ -19084,7 +19089,7 @@
         "read": false
       },
       "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": {
-        "description": "Set to `1` to disable automatic registration of the official plugin marketplace. Claude Code reads the variable when it is about to register the marketplace, usually during a machine's first interactive launch. If the variable is set at that point, Claude Code skips the registration permanently. Unsetting the variable later doesn't undo the skip. Run `claude plugin marketplace add anthropics/claude-plugins-official` to register the marketplace at any time",
+        "description": "Set to `1` to disable automatic registration of the official plugin marketplace. If an interactive session skipped the registration because the variable was set, Claude Code doesn't retry that step after you unset the variable. Run `claude plugin marketplace add anthropics/claude-plugins-official` to register the marketplace at any time",
         "read": false
       },
       "CLAUDE_CODE_DISABLE_PERMISSION_PROMPT_NOTIFY_HOOKS": {
@@ -19360,7 +19365,7 @@
         "read": false
       },
       "CLAUDE_CODE_MAX_CONTEXT_TOKENS": {
-        "description": "Override the context window size Claude Code assumes for the active model. As of v2.1.193, how it applies depends on how Claude Code resolves the model ID; see Correct the window for a gateway or custom model ID. Use this when routing to a model through `ANTHROPIC_BASE_URL` whose context window does not match the built-in size for its name",
+        "description": "Override the context window size Claude Code assumes for the active model. As of v2.1.193, how it applies depends on how Claude Code resolves the model ID; see Correct the window for a gateway or custom model ID",
         "read": false
       },
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": {
@@ -19512,7 +19517,7 @@
         "read": false
       },
       "CLAUDE_CODE_PLUGIN_DIR_WATCH": {
-        "description": "Controls whether a mod reloads when its code changes. By default, mods in skills directories reload in any session that takes more than one prompt, non-interactive included. Mods in `--plugin-dir` directories reload only in interactive terminal sessions. Set to `1` to reload them as skills-directory mods do, or `0` to turn reloading off everywhere. Requires Claude Code v2.1.287 or later",
+        "description": "Controls whether a mod reloads when its code changes. By default, mods in skills directories reload in sessions that take more than one prompt, non-interactive included. Mods in `--plugin-dir` directories reload only in interactive terminal sessions. Set to `1` to reload them as skills-directory mods do, or `0` to turn reloading off everywhere. Requires Claude Code v2.1.287 or later",
         "read": false
       },
       "CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS": {
@@ -19740,7 +19745,7 @@
         "read": false
       },
       "CLAUDE_CODE_SYNC_SKILLS": {
-        "description": "Set to `1` to make Claude Code download the skills enabled for your claude.ai account. In non-interactive mode with the `-p` flag, Claude Code also waits up to `CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS` for the list of skills before it runs the first query. Requires claude.ai authentication. Terminal sessions where you sign in with your claude.ai account sync these skills without this variable. In an interactive session, the variable requires v2.1.323 or later",
+        "description": "Set to `1` to make Claude Code download the skills enabled for your claude.ai account. A `-p` run on a machine that hasn't synced skills before also waits up to `CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS` for the skill list. Requires claude.ai authentication. Terminal sessions where you sign in with your claude.ai account sync these skills without this variable. In an interactive session, the variable requires v2.1.323 or later",
         "read": false
       },
       "CLAUDE_CODE_SYNC_SKILLS_INSTALL_TIMEOUT_MS": {
@@ -19748,7 +19753,7 @@
         "read": false
       },
       "CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS": {
-        "description": "Timeout in milliseconds for the first query to wait for the initial skill list when `CLAUDE_CODE_SYNC_SKILLS` is set (default: 5000). When exceeded, the first query runs with whichever skills have arrived. The downloads finish in the background either way, and Claude waits for a skill's download when it invokes that skill",
+        "description": "Timeout in milliseconds for the skill list wait that `CLAUDE_CODE_SYNC_SKILLS` describes (default: 5000). When exceeded, the first query runs with whichever skills have arrived",
         "read": false
       },
       "CLAUDE_CODE_SYNTAX_HIGHLIGHT": {
@@ -20068,7 +20073,7 @@
         "read": false
       },
       "MCP_DISCOVERY_CACHE": {
-        "description": "Turns the MCP discovery cache on or off. With the cache on, a remote HTTP or SSE server you've used before can show the `cached` status, and Claude Code connects it on its first tool call instead of at startup. The cache is off by default unless a gradual rollout has enabled it for your account. Set to `1` to turn it on, or `0` to keep it off even when the rollout has enabled it. Before v2.1.238, the cache was on by default. The `cached` status requires Claude Code v2.1.221 or later",
+        "description": "Turns the MCP discovery cache on or off. With the cache on, a remote HTTP or SSE server you've used before can show the `cached` status. The cache is off by default unless a gradual rollout has enabled it for your account. Set to `1` to turn it on, or `0` to keep it off. The `cached` status requires Claude Code v2.1.221 or later",
         "read": false
       },
       "MCP_DISCOVERY_CACHE_MAX_STALE_S": {
@@ -20268,7 +20273,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-16T14:20:44.308528337Z",
+    "fetched_at": "2026-12-16T15:31:49.978520624Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

@@ -3,20 +3,19 @@
   "harness": "dsh",
   "version": "0.3.0-rc.3",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-16T09:21:08.810402049Z",
+  "captured_at": "2026-12-16T15:31:49.978520624Z",
   "capture": {
     "command": [
       "dsh",
       "headless"
     ],
-    "partial": true,
+    "partial": false,
     "notes": [
       "Model requests were answered by a local fixture provider, not the vendor's API; nothing was sent to a model.",
-      "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live.",
-      "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
+      "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live."
     ],
     "sections": {
-      "behavior": "2026-12-16T09:21:08.810402049Z",
+      "behavior": "2026-12-16T15:31:49.978520624Z",
       "binary": "2026-12-16T09:21:08.810402049Z",
       "caching": "2026-12-16T09:21:08.810402049Z",
       "cli": "2026-12-16T09:21:08.810402049Z",
@@ -30,8 +29,8 @@
       "telemetry": "2026-12-16T09:21:08.810402049Z",
       "tools": "2026-12-16T09:21:08.810402049Z"
     },
-    "attempted_at": "2026-12-16T09:21:08.810402049Z",
-    "attempts": 1,
+    "attempted_at": "2026-12-16T15:31:49.978520624Z",
+    "attempts": 2,
     "announced_at": "2026-12-16T09:21:08.810402049Z"
   },
   "model": {
@@ -1149,8 +1148,8 @@
           "attempts": 4,
           "backoff_ms": [
             0,
-            2036,
-            2027
+            2023,
+            2010
           ],
           "failed": 3,
           "failed_first": 3,
@@ -1163,8 +1162,8 @@
           "attempts": 4,
           "backoff_ms": [
             0,
-            2036,
-            2027
+            2027,
+            2015
           ],
           "failed": 3,
           "failed_first": 3,
