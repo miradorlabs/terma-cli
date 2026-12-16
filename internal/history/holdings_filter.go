@@ -177,6 +177,10 @@ func guardHoldingsBatch(ctx context.Context, ids []string) context.Context {
 }
 
 func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
+	var resolver *cwdResolver
+	if g.opts.ReviewUploads {
+		resolver = g.opts.attemptResolver()
+	}
 	consented := make(map[string]bool)
 	seen := make(map[*routeSessionPlan]bool)
 	for _, id := range ids {
@@ -186,7 +190,7 @@ func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
 			}
 			seen[sp] = true
 			source := sp.file.SourceSystem
-			if sp.review != nil && !sp.currentInput(ctx, g.opts, sp.review.enrollment) || !sp.routeEvidenceValid(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
+			if sp.review != nil && !sp.currentInput(ctx, g.opts, sp.review.enrollment, resolver) || !sp.routeEvidenceValid(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
 				if err := ctx.Err(); err != nil {
 					return err
 				}

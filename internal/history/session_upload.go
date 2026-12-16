@@ -66,7 +66,7 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 	lastCheckProject := freshProject
 	lastOrgEpochs := orgEpochSnapshot(freshState.Projects, freshProject.OrganizationID, freshProject.AuthURL)
 	beforeAttempt := func(attemptCtx context.Context) error {
-		if sp.review != nil && !sp.currentInput(attemptCtx, opts, b.project.EnrollmentID) {
+		if sp.review != nil && !sp.currentInput(attemptCtx, opts, b.project.EnrollmentID, nil) {
 			return &preAttemptStopError{skipReason: SkipDeselected, reason: "history request changed during upload"}
 		}
 		curNow := opts.Now()

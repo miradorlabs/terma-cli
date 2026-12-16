@@ -306,3 +306,29 @@ func TestUploadV2RouteStopped(t *testing.T) {
 		})
 	}
 }
+
+type guardProbe func(context.Context, []string) error
+
+func (probe guardProbe) Check(ctx context.Context, _ routing.Project, ids []string) (HeldSet, error) {
+	return HeldSet{}, probe(ctx, ids)
+}
+
+func TestUploadV2HoldingsRouteRefresh(t *testing.T) {
+	e, c, o := vectorFixture(t, "codex")
+	vectorFile(e, "codex", readVectors(t).Codex[:2])
+	rejected := false
+	o.Holdings = guardProbe(func(ctx context.Context, ids []string) error {
+		guard := ctx.Value(holdingsGuardKey{}).(*holdingsGuard)
+		if err := guard.check(ctx, ids); err != nil {
+			return err
+		}
+		e.write(filepath.Join(e.repoA, ".git/config"), "[remote \"origin\"]\nurl = https://github.com/org-b/other.git\n")
+		err := guard.check(ctx, ids)
+		rejected = err != nil
+		return err
+	})
+	sum, err := Upload(t.Context(), o)
+	if err != nil || !rejected || len(sum.ProjectIssues) == 0 || len(c.markers) != 0 || len(c.ends) != 0 {
+		t.Fatalf("stale holding route allowed, rejected=%v err=%v", rejected, err)
+	}
+}

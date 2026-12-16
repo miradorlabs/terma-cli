@@ -245,7 +245,7 @@ func (p *inventory) validate(ctx context.Context, eid string, g reviewGroup, f *
 		if err != nil || reason != "" || snapshotActive(now, snap, p.window) {
 			return false, err
 		}
-		if !sp.currentInput(ctx, p.opts, eid) {
+		if !sp.currentInput(ctx, p.opts, eid, nil) {
 			return false, ctx.Err()
 		}
 	}

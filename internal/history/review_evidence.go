@@ -124,7 +124,13 @@ type routeProof struct {
 	Location string
 }
 
-func (sp *routeSessionPlan) currentInput(ctx context.Context, o Options, eid string) bool {
+func (o Options) attemptResolver() *cwdResolver {
+	r := newCwdResolver(o.State, o.AuthURL, false, "", "", o.Now())
+	r.worktrees = o.worktrees
+	return r
+}
+
+func (sp *routeSessionPlan) currentInput(ctx context.Context, o Options, eid string, r *cwdResolver) bool {
 	if sp.review == nil {
 		return true
 	}
@@ -135,11 +141,12 @@ func (sp *routeSessionPlan) currentInput(ctx context.Context, o Options, eid str
 	if err != nil || digest != sp.review.content {
 		return false
 	}
+	if r == nil {
+		r = o.attemptResolver()
+	}
 	for _, ev := range sp.review.routes {
 		seg := ev.Segment.segment(sp.file.SourceSystem, sp.file.SessionID)
 		seg.RequiresCheckout = ev.Required
-		r := newCwdResolver(o.State, o.AuthURL, false, "", "", o.Now())
-		r.worktrees = o.worktrees
 		target, ok, _ := r.resolve(ctx, seg)
 		if !ok || target.Project.EnrollmentID != eid || reviewHash(target.Location, target.Checkout, target.recovered) != ev.Location {
 			return false
