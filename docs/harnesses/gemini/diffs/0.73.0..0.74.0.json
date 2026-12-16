@@ -3,7 +3,7 @@
   "harness": "gemini",
   "from": "0.73.0",
   "to": "0.74.0",
-  "generated_at": "2026-12-15T21:40:40.008853661Z",
+  "generated_at": "2026-12-16T03:47:12.890370128Z",
   "source": {
     "compare": "https://github.com/google-gemini/gemini-cli/compare/v0.73.0...v0.74.0"
   },

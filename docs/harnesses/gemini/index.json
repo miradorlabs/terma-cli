@@ -18,7 +18,7 @@
     "last_change": {
       "from": "0.73.0",
       "to": "0.74.0",
-      "at": "2026-12-15T21:40:40.008853661Z",
+      "at": "2026-12-16T03:47:12.890370128Z",
       "released_at": "2026-12-15T21:22:01.837Z",
       "changes": 2,
       "categories": {
@@ -31,7 +31,7 @@
     {
       "version": "0.74.0",
       "released_at": "2026-12-15T21:22:01.837Z",
-      "captured_at": "2026-12-15T21:40:40.008853661Z",
+      "captured_at": "2026-12-16T03:47:12.890370128Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -55,8 +55,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-15T21:40:40.008853661Z",
-      "attempts": 1
+      "attempted_at": "2026-12-16T03:47:12.890370128Z",
+      "attempts": 2
     },
     {
       "version": "0.73.0",

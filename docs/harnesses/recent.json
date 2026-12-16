@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T03:21:36.840981238Z",
+  "generated_at": "2026-12-16T03:47:12.890370128Z",
   "versions": [
     {
       "harness": "codex-desktop",
@@ -96,7 +96,7 @@
       "name": "Gemini CLI",
       "version": "0.74.0",
       "released_at": "2026-12-15T21:22:01.837Z",
-      "captured_at": "2026-12-15T21:40:40.008853661Z",
+      "captured_at": "2026-12-16T03:47:12.890370128Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -120,8 +120,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-15T21:40:40.008853661Z",
-      "attempts": 1
+      "attempted_at": "2026-12-16T03:47:12.890370128Z",
+      "attempts": 2
     },
     {
       "harness": "claude",
