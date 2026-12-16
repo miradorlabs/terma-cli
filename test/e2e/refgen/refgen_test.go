@@ -854,12 +854,13 @@ func TestLoadedChangelogIsBounded(t *testing.T) {
 }
 
 func TestSlackMessageJSON(t *testing.T) {
+	t.Setenv("GITHUB_RUN_ID", "")
 	undoc, sig := 2, "revoked"
 	for a, want := range map[*Announcement]string{
 		{Harness: "claude", Name: "Claude Code", Version: "2.1.319", Previous: "2.1.318", URL: "https://terma.ai/h/claude/2.1.319",
 			CompareURL: "https://terma.ai/harnesses/claude/compare/2.1.318...2.1.319", Changes: 4, Impact: ImpactN{"breaking": 1, "notable": 2, "degrading": 0},
 			Undocumented: &undoc, Highlights: []string{"New tool: Monitor", "a <b> & c"}, Signing: &sig,
-			Support: "unsupported", Failed: []string{"Telemetry reaches the project through the local relay (linux/amd64)"}}: `{"blocks":[{"text":{"text":"*Claude Code 2.1.319* is out: 4 changes since 2.1.318\n1 breaking · 2 notable · 2 not in the vendor's changelog · code signature revoked","type":"mrkdwn"},"type":"section"},{"text":{"text":":x: *Broken with terma*: Telemetry reaches the project through the local relay (linux/amd64)","type":"mrkdwn"},"type":"section"},{"text":{"text":"• New tool: Monitor\n• a &lt;b&gt; &amp; c","type":"mrkdwn"},"type":"section"},{"elements":[{"text":{"text":"View changelog","type":"plain_text"},"type":"button","url":"https://terma.ai/h/claude/2.1.319"},{"text":{"text":"Compare with 2.1.318","type":"plain_text"},"type":"button","url":"https://terma.ai/harnesses/claude/compare/2.1.318...2.1.319"}],"type":"actions"}],"text":"Claude Code 2.1.319 is out (broken with terma): https://terma.ai/h/claude/2.1.319","unfurl_links":false}`,
+			Support: "unsupported", Failed: []string{"Telemetry reaches the project through the local relay (linux/amd64)"}}: `{"blocks":[{"text":{"text":"*Claude Code 2.1.319* is out: 4 changes since 2.1.318\n1 breaking · 2 notable · 2 not in the vendor's changelog · code signature revoked","type":"mrkdwn"},"type":"section"},{"text":{"text":":x: *Broken with terma*\n• Telemetry reaches the project through the local relay (linux/amd64)","type":"mrkdwn"},"type":"section"},{"text":{"text":"• New tool: Monitor\n• a &lt;b&gt; &amp; c","type":"mrkdwn"},"type":"section"},{"elements":[{"text":{"text":"View changelog","type":"plain_text"},"type":"button","url":"https://terma.ai/h/claude/2.1.319"},{"text":{"text":"Compare with 2.1.318","type":"plain_text"},"type":"button","url":"https://terma.ai/harnesses/claude/compare/2.1.318...2.1.319"}],"type":"actions"}],"text":"Claude Code 2.1.319 is out (broken with terma): https://terma.ai/h/claude/2.1.319","unfurl_links":false}`,
 		{Harness: "codex", Name: "Codex CLI", Version: "0.167.0", URL: "https://terma.ai/h/codex/0.167.0", Highlights: []string{}, Support: "supported"}: `{"blocks":[{"text":{"text":"*Codex CLI 0.167.0* is out","type":"mrkdwn"},"type":"section"},{"text":{"text":":white_check_mark: *Works with terma*","type":"mrkdwn"},"type":"section"},{"elements":[{"text":{"text":"View changelog","type":"plain_text"},"type":"button","url":"https://terma.ai/h/codex/0.167.0"}],"type":"actions"}],"text":"Codex CLI 0.167.0 is out (works with terma): https://terma.ai/h/codex/0.167.0","unfurl_links":false}`,
 	} {
 		if got := string(marshalPlain(slackMessage(*a))); got != want {
@@ -993,7 +994,7 @@ func TestReleaseIsAnnouncedOnceWithTermasVerdict(t *testing.T) {
 	whole := night{now: time.Now(), profiles: []e2e.Profile{claudeProfile("1.0.1", "Be briefer.", []string{"Bash"}, "", "")}}
 	news, err = publish(dir, whole, opt)
 	if err != nil || len(news) != 1 || news[0].Support != "unsupported" || news[0].Text == "" ||
-		!strings.Contains(teamVerdict(news[0]), "Telemetry reaches the project (linux/amd64)") {
+		!strings.Contains(teamVerdict(news[0]), "Telemetry reaches the project (Linux amd64)") {
 		t.Fatalf("whole release %+v (%v)", news, err)
 	}
 	if news, _ = publish(dir, whole, opt); len(news) != 0 {

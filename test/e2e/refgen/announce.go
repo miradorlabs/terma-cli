@@ -180,26 +180,27 @@ func failedChecks(s *Snapshot) []string {
 	if s.Support == nil {
 		return nil
 	}
-	failed, ran := map[string][]string{}, map[string]int{}
-	var order []string
+	var out []string
 	for _, c := range s.Support.Capabilities {
+		if c.Result != "fail" {
+			continue
+		}
 		label := c.Label
 		if label == "" {
 			label = c.ID
 		}
-		ran[label]++
-		if c.Result != "fail" {
-			continue
+		if c.Platform != "" {
+			osName, arch, _ := strings.Cut(c.Platform, "/")
+			switch osName {
+			case "darwin":
+				osName = "macOS"
+			case "linux":
+				osName = "Linux"
+			}
+			label += " (" + strings.TrimSpace(osName+" "+arch) + ")"
 		}
-		if failed[label] == nil {
-			order = append(order, label)
-		}
-		failed[label] = append(failed[label], c.Platform)
-	}
-	out := make([]string, 0, len(order))
-	for _, label := range order {
-		if len(failed[label]) < ran[label] {
-			label += " (" + strings.Join(failed[label], ", ") + ")"
+		if c.Why != "" {
+			label += " — " + c.Why
 		}
 		out = append(out, label)
 	}
@@ -219,7 +220,7 @@ func teamVerdict(a Announcement) string {
 		v = ":grey_question: *Not tested with terma*"
 	}
 	if len(a.Failed) > 0 {
-		v += ": " + slackEscape(strings.Join(a.Failed, "; "))
+		v += "\n• " + slackEscape(strings.Join(a.Failed, "\n• "))
 	}
 	if a.Checks > 0 {
 		v += fmt.Sprintf("\n%d of %d compatibility checks passed", a.Passed, a.Checks)
@@ -289,6 +290,11 @@ func slackMessage(a Announcement) *SlackMessage {
 	buttons := []SlackButton{button("View changelog", a.URL)}
 	if a.CompareURL != "" {
 		buttons = append(buttons, button("Compare with "+a.Previous, a.CompareURL))
+	}
+	if len(a.Failed) > 0 {
+		if id, err := strconv.ParseUint(os.Getenv("GITHUB_RUN_ID"), 10, 64); err == nil && id > 0 && os.Getenv("GITHUB_REPOSITORY") != "" {
+			buttons = append(buttons, button("View test run", fmt.Sprintf("https://github.com/%s/actions/runs/%d", os.Getenv("GITHUB_REPOSITORY"), id)))
+		}
 	}
 	blocks = append(blocks, SlackBlock{Type: "actions", Elements: buttons})
 	title := fmt.Sprintf("%s %s is out", a.Name, a.Version)

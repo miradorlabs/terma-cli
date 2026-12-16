@@ -128,3 +128,33 @@ func TestAnnouncementRequiresThePreviousPlatformsChecks(t *testing.T) {
 		t.Fatalf("completed platform checks %+v", news)
 	}
 }
+
+func TestSlackExplainsGlobalModeFailure(t *testing.T) {
+	t.Setenv("GITHUB_RUN_ID", "808")
+	t.Setenv("GITHUB_REPOSITORY", "org/cli")
+	run := releasePublisher(t, t.TempDir())
+	run(night{profiles: []e2e.Profile{claudeProfile("1.0.0", "test", nil, "", "")}})
+	n := night{profiles: []e2e.Profile{claudeProfile("1.0.1", "test", nil, "", "")},
+		labels: map[string]string{"global.placement": "Global mode: every session placed in its project"},
+		history: []HistoryEntry{
+			{Harness: "claude", Version: "1.0.1", Platform: "linux/amd64", Capability: "global.placement", Result: "not run", Why: "Terma setup failed"},
+			{Harness: "claude", Version: "1.0.1", Platform: "darwin/arm64", Capability: "global.placement", Result: "pass"},
+		}}
+	if news := run(n); len(news) != 0 {
+		t.Fatalf("setup failed but announced %+v", news)
+	}
+	n.history[0].Result, n.history[0].Why = "fail", "Sessions outside a repository reached the wrong project"
+	news := run(n)
+	if len(news) != 1 {
+		t.Fatalf("expected one verified failure, got %+v", news)
+	}
+	s := news[0].Slack.Blocks[1].Text.Text
+	if !strings.Contains(string(marshalPlain(news[0].Slack)), "https://github.com/org/cli/actions/runs/808") {
+		t.Error("missing the failing run link")
+	}
+	for _, want := range []string{"Linux", n.history[0].Why, "1 of 2"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q in %s", want, s)
+		}
+	}
+}

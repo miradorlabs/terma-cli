@@ -186,6 +186,7 @@ func (sb *Sandbox) Setup(env []string, args ...string) string {
 	t.Helper()
 	out, err := sb.trySetup(env, args...)
 	if err != nil {
+		blockChecks(t, "Terma setup failed before the compatibility check could run")
 		t.Fatalf("terma setup %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
 	return out

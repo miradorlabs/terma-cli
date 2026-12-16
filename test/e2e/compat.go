@@ -60,6 +60,7 @@ var (
 	compatRows []CompatRow
 	scenarios  = map[string]string{}
 	skipWhy    = map[string]string{}
+	failureWhy = map[string]string{}
 )
 
 func scenarioOf(t *testing.T, harness string) {
@@ -84,13 +85,46 @@ func harnessOf(t *testing.T) string {
 	}
 }
 
-func SkipBuild(t *testing.T, why string) {
+func blockChecks(t *testing.T, why string) {
 	t.Helper()
 	compatMu.Lock()
 	skipWhy[t.Name()] = why
 	compatMu.Unlock()
+}
+
+func SkipBuild(t *testing.T, why string) {
+	t.Helper()
+	blockChecks(t, why)
 	Record(t.Name(), "not run", why)
 	t.Skip(why)
+}
+
+func checkFailure(t *testing.T, why string) {
+	compatMu.Lock()
+	defer compatMu.Unlock()
+	for name := t.Name(); ; {
+		if scenarios[name] != "" {
+			if failureWhy[name] == "" {
+				failureWhy[name] = why
+			}
+			return
+		}
+		i := strings.LastIndexByte(name, '/')
+		if i < 0 {
+			return
+		}
+		name = name[:i]
+	}
+}
+
+func checkResult(failed, skipped bool, blocked string) string {
+	switch {
+	case blocked != "" || skipped:
+		return "not run"
+	case failed:
+		return "fail"
+	}
+	return "pass"
 }
 
 func Proves(t *testing.T, harness, version, capability string) {
@@ -104,18 +138,12 @@ func Proves(t *testing.T, harness, version, capability string) {
 	}
 	scenarioOf(t, harness)
 	t.Cleanup(func() {
-		result := "pass"
-		switch {
-		case t.Failed():
-			result = "fail"
-		case t.Skipped():
-			result = "not run"
-		}
 		compatMu.Lock()
 		defer compatMu.Unlock()
-		var why string
-		if result == "not run" {
-			why = skipWhy[t.Name()]
+		why := skipWhy[t.Name()]
+		result := checkResult(t.Failed(), t.Skipped(), why)
+		if result == "fail" {
+			why = failureWhy[t.Name()]
 		}
 		compatRows = append(compatRows, CompatRow{Harness: harness, Version: version, Capability: capability,
 			Result: result, Platform: runtime.GOOS + "/" + runtime.GOARCH, Test: t.Name(), Why: why, At: time.Now().UTC()})
