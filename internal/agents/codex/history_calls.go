@@ -2,7 +2,6 @@ package codex
 
 import (
 	"crypto/sha256"
-	"encoding/json"
 )
 
 func (p *codexHistoryParser) acceptCommand(id, turn, cwd string) bool {
@@ -38,10 +37,4 @@ func (p *codexHistoryParser) closeCall(id string) bool {
 	}
 	p.closedCalls[key] = true
 	return true
-}
-
-type codexRolloutLine struct {
-	Timestamp string          `json:"timestamp"`
-	Type      string          `json:"type"`
-	Payload   json.RawMessage `json:"payload"`
 }
