@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
@@ -194,6 +195,7 @@ func peekClaudeSessionID(path string) string {
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newClaudeHistoryParser(file.SessionID, emit)
 	p.scanOnly = opts.ScanOnly
+	p.admitPath = opts.AdmitPath
 	if err := p.readFile(ctx, file.Path, ""); err != nil {
 		return err
 	}
@@ -244,7 +246,7 @@ func readJSONLLines(ctx context.Context, path string, handle func(line []byte) e
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, _, over, rerr := pisession.ReadLineScratch(br, &scratch, claudeLineMax)
+		line, _, over, rerr := historyresult.ReadLine(br, &scratch, claudeLineMax)
 		if over {
 			return fmt.Errorf("%s: %w", path, errLineTooLong)
 		}

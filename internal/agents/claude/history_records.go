@@ -13,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -79,6 +80,10 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 }
 
 func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.LogRecord) error {
+	return p.appendRecord(cwd, branch, lr, 0)
+}
+
+func (p *claudeHistoryParser) appendRecord(cwd, branch string, lr *logspb.LogRecord, resultBytes int) error {
 	if p.segStarted && (cwd != p.segCwd || (branch != "" && p.segBranch != "" && branch != p.segBranch)) {
 		if err := p.flushSegment(); err != nil {
 			return err
@@ -91,8 +96,13 @@ func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.Log
 		p.segRecords = append(p.segRecords, lr)
 	}
 	p.segCount++
-	if p.segCount >= claudeMaxSegRecords {
-		return p.flushSegment()
+	p.resultBytes += resultBytes
+	if p.segCount >= claudeMaxSegRecords || p.resultBytes >= historyresult.SegmentBytes {
+		lastBranch := p.segBranch
+		if err := p.flushSegment(); err != nil {
+			return err
+		}
+		p.segStarted, p.segBranch = true, lastBranch
 	}
 	return nil
 }
@@ -111,6 +121,7 @@ func (p *claudeHistoryParser) flushSegment() error {
 	p.segRecords = nil
 	p.suppRecords = nil
 	p.segCount = 0
+	p.resultBytes = 0
 	p.suppCount = 0
 	p.segStarted = false
 	p.segBranch = ""
@@ -135,6 +146,7 @@ func (p *claudeHistoryParser) flushSegment() error {
 	}
 	return p.emit(agents.HistorySegment{
 		SourceSystem:     claudeSourceSystem,
+		Result:           &claudeResult,
 		SessionID:        p.sessionID,
 		Cwd:              cwd,
 		FallbackBranch:   branch,
@@ -275,7 +287,7 @@ func (p *claudeHistoryParser) makeAssistantResponseRecord(c *claudePendingCall, 
 	return lr
 }
 
-func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID, toolUseID string, tool claudePendingTool, blk claudeContentBlock, skillName string, ts time.Time) *logspb.LogRecord {
+func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID, toolUseID string, tool claudePendingTool, blk claudeContentBlock, skillName, result string, ts time.Time) *logspb.LogRecord {
 	lr, attrs := p.baseRecord("tool_result", sessionID, agentID, promptID, ts)
 	attrs = append(attrs,
 		strKV("tool_use_id", toolUseID),
@@ -295,6 +307,9 @@ func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID,
 			strKV("tool_input", tool.InputJSON),
 			intKV("tool_input_size_bytes", int64(len(tool.InputJSON))),
 		)
+	}
+	if result != "" {
+		attrs = append(attrs, strKV(semconv.GenAIToolCallResultKey, result))
 	}
 	if blk.Content > 0 {
 		attrs = append(attrs, intKV("tool_result_size_bytes", int64(blk.Content)))

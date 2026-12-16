@@ -12,6 +12,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
@@ -22,15 +23,6 @@ type claudeAPIRequestMeta struct {
 	SystemBytes         int64
 	ToolsBytes          int64
 	CompactionThreshold int64
-}
-
-type claudePendingTool struct {
-	Name      string
-	InputJSON string
-	Cwd       string
-	At        time.Time
-	PromptID  string
-	AgentID   string
 }
 
 type claudePendingCall struct {
@@ -71,6 +63,9 @@ type claudePendingCall struct {
 }
 
 type claudeHistoryParser struct {
+	admitPath         historyresult.AdmitPath
+	closed            map[[32]byte]bool
+	resultBytes       int
 	sessionID         string
 	scanOnly          bool
 	emit              func(agents.HistorySegment) error
@@ -169,6 +164,9 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 		p.serviceName = claudeServiceDesktop
 	}
 
+	if !p.scanOnly && (rec.Type == "assistant" || rec.Type == "user") {
+		rec.unsafeResult = !historyresult.Unambiguous(line)
+	}
 	switch rec.Type {
 	case "api-request":
 		p.recordAPIRequestMeta(&rec, defaultAgentID)
@@ -197,13 +195,13 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	if rec.IsCompactSummary {
 		p.setCaveat(agentID, false)
 		if !p.scanOnly {
-			_, n := extractClaudeTextBytes(msg.Content)
+			_, n := extractClaudeTextBytes(json.RawMessage(msg.Content))
 			p.bytes.AddSummary(agentID, n)
 		}
 		return nil
 	}
 	if rec.IsMeta || rec.IsVisibleInTranscriptOnly {
-		return p.handleMetaUser(rec, sid, agentID, msg.Content, ts)
+		return p.handleMetaUser(rec, sid, agentID, json.RawMessage(msg.Content), ts)
 	}
 	if rec.PromptID != "" {
 		p.promptID = rec.PromptID
@@ -224,12 +222,14 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	if json.Unmarshal(raw, &blocks) != nil {
 		return nil
 	}
-	for _, blk := range blocks {
+	var results []claudeResultBlock
+	for i, blk := range blocks {
 		if blk.Type != "tool_result" || blk.ToolUseID == "" {
 			continue
 		}
 		tool, seenTool := p.tools[blk.ToolUseID]
 		delete(p.tools, blk.ToolUseID)
+		first := p.closeResult(blk.ToolUseID)
 		if !seenTool || tool.Cwd != rec.Cwd {
 			continue
 		}
@@ -258,9 +258,13 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		}
 		var trRec *logspb.LogRecord
 		if !p.scanOnly {
-			trRec = p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, skillName, ts)
+			var result string
+			if first {
+				result = p.resultText(rec, agentID, tool, &results, i)
+			}
+			trRec = p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, skillName, result, ts)
 		}
-		if err := p.appendToSegment(rec.Cwd, rec.GitBranch, trRec); err != nil {
+		if err := p.appendRecord(rec.Cwd, rec.GitBranch, trRec, int(blk.Content)); err != nil {
 			return err
 		}
 	}
@@ -340,10 +344,10 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 			preSnap:             p.bytes.Snapshot(agentID),
 		}
 	}
-	return p.mergeAssistantChunk(p.pending, rec, msg, ts)
+	return p.mergeAssistantChunk(p.pending, rec, msg, agentID, ts)
 }
 
-func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *claudeTranscriptLine, msg *claudeMessageEnvelope, ts time.Time) error {
+func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *claudeTranscriptLine, msg *claudeMessageEnvelope, agentID string, ts time.Time) error {
 	c.requestID = cmp.Or(c.requestID, rec.RequestID)
 	c.branch = cmp.Or(c.branch, rec.GitBranch)
 	c.requestRef = cmp.Or(c.requestRef, rec.RequestRef)
@@ -419,17 +423,15 @@ func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *cla
 				inputJSON = compactRawJSON(blk.Input)
 			}
 			if blk.ID != "" {
-				if len(p.tools) >= 1024 {
-					clear(p.tools)
-				}
-				p.tools[blk.ID] = claudePendingTool{
+				p.rememberTool(blk.ID, claudePendingTool{
+					withheld:  rec.unsafeResult || deniedResult(rec) || agentID != c.agentID,
 					Name:      blk.Name,
 					InputJSON: inputJSON,
 					Cwd:       c.cwd,
 					At:        ts,
 					PromptID:  c.promptID,
 					AgentID:   c.agentID,
-				}
+				})
 			}
 		}
 	}

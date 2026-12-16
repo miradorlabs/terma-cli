@@ -99,7 +99,7 @@ func claudeConformanceDriver() conformanceDriver {
 				claudeConfUser(id, repo, "2026-11-27T10:00:06Z", "<bash-stdout>"+c+"BASH</bash-stdout><bash-stderr></bash-stderr><bash-exit-code>1</bash-exit-code>"),
 				claudeConfUser(id, repo, "2026-11-27T10:00:07Z", "<command-name>/compact</command-name>\n<command-args>"+c+"BUILTIN</command-args>"),
 			))
-			return confSession{id: id, prompt: []string{c + "PROMPT", c + "REPLY", c + "CMD", c + "ARG"}, tool: []string{c + "TOOLARG"}, never: []string{c + "TOOLRES", c + "LOCAL", c + "BASH", c + "BUILTIN"}, tokens: []int64{11, 23}}
+			return confSession{id: id, prompt: []string{c + "PROMPT", c + "REPLY", c + "CMD", c + "ARG"}, tool: []string{c + "TOOLARG", c + "TOOLRES"}, never: []string{c + "LOCAL", c + "BASH", c + "BUILTIN"}, tokens: []int64{11, 23}}
 		},
 		fork: func(e *confEnv, tag string) confFork {
 			orig, fork := confID(tag, 1), confID(tag, 2)

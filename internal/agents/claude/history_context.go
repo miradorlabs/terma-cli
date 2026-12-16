@@ -12,6 +12,7 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -24,6 +25,7 @@ type claudeCompactMetadata struct {
 }
 
 type claudeTranscriptLine struct {
+	unsafeResult              bool
 	Type                      string                 `json:"type"`
 	Subtype                   string                 `json:"subtype"`
 	UUID                      string                 `json:"uuid"`
@@ -81,12 +83,12 @@ func (m *claudeMessageField) UnmarshalJSON(b []byte) error {
 }
 
 type claudeMessageEnvelope struct {
-	ID         string          `json:"id"`
-	Role       string          `json:"role"`
-	Model      string          `json:"model"`
-	StopReason string          `json:"stop_reason"`
-	Content    json.RawMessage `json:"content"`
-	Usage      *claudeUsage    `json:"usage"`
+	ID         string                  `json:"id"`
+	Role       string                  `json:"role"`
+	Model      string                  `json:"model"`
+	StopReason string                  `json:"stop_reason"`
+	Content    historyresult.LineToken `json:"content"`
+	Usage      *claudeUsage            `json:"usage"`
 }
 
 type claudeUsage struct {
