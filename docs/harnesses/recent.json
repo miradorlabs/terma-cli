@@ -1,7 +1,31 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T03:47:12.890370128Z",
+  "generated_at": "2026-12-16T08:02:49.323349728Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1212.42035",
+      "released_at": "2026-12-16T07:38:30Z",
+      "captured_at": "2026-12-16T08:02:49.323349728Z",
+      "platforms": [],
+      "support": "untested",
+      "previous": "26.1212.41730",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-16T08:02:49.323349728Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -196,7 +220,7 @@
       "name": "GitHub Copilot CLI",
       "version": "1.0.127",
       "released_at": "2026-12-15T12:57:54.53Z",
-      "captured_at": "2026-12-16T01:47:19.93066237Z",
+      "captured_at": "2026-12-16T08:02:49.323349728Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -219,8 +243,8 @@
       ],
       "signing": "valid",
       "partial": true,
-      "attempted_at": "2026-12-16T01:47:19.93066237Z",
-      "attempts": 3
+      "attempted_at": "2026-12-16T08:02:49.323349728Z",
+      "attempts": 4
     },
     {
       "harness": "codex-desktop",
@@ -6256,38 +6280,6 @@
         "Behaviour: subagents added",
         "Description of `codex cloud` changed",
         "Full help text of `cloud --help` changed (+88 −0 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.287",
-      "released_at": "2026-10-01T16:59:25.986Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.286",
-      "changes": 14,
-      "categories": {
-        "cli": 2,
-        "config": 8,
-        "filesystem": 4
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 11,
-        "notable": 3
-      },
-      "undocumented": 13,
-      "highlights": [
-        "Flag removed: `claude --client-data-url`",
-        "Setting blockedMarketplaces[].source lost value url",
-        "New command at turn: `/bin/bash -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh …` (linux/amd64)"
       ],
       "signing": "valid"
     }
