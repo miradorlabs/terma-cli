@@ -39,6 +39,10 @@ func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time
 	if id := cmp.Or(pl.ID, pl.SessionID); session.ValidID(id) && p.sessionID == "" {
 		p.sessionID = id
 	}
+	if !p.scanOnly && (!p.trustedContext(raw) || pl.ID != "" && pl.ID != p.sessionID) {
+		p.untrusted = true
+		p.rejectNested(true)
+	}
 	var repoURL, branch string
 	if pl.Git != nil {
 		repoURL, branch = pl.Git.RepositoryURL, pl.Git.Branch

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
@@ -211,6 +212,7 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, opts.ScanOnly, emit)
+	p.admitPath = opts.AdmitPath
 	p.setTitleReader(ctx)
 	p.disableScanCache = opts.DisableScanCache
 	p.observeOrigin = opts.ObserveOrigin
@@ -234,7 +236,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, n, over, rerr := pisession.ReadLineScratch(br, &scratch, codexLineMax)
+		line, n, over, rerr := historyresult.ReadLine(br, &scratch, codexLineMax)
 		if over {
 			return fmt.Errorf("%s: %w", file.Path, errLineTooLong)
 		}
@@ -360,11 +362,12 @@ func codexOutputSuccess(raw json.RawMessage, decoded string) bool {
 }
 
 type codexPendingCall struct {
-	Name      string
-	Arguments string
-	Cwd       string
-	At        time.Time
-	TraceID   []byte
+	custom, withheld, nested bool
+	Name                     string
+	Arguments                string
+	Cwd                      string
+	At                       time.Time
+	TraceID                  []byte
 }
 
 type codexUsageNumbers struct {

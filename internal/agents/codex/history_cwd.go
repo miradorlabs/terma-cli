@@ -89,6 +89,7 @@ func (p *codexHistoryParser) setLocation(cwd string, gitChanged bool) error {
 	}
 	if p.emittedAny || p.cwd != "" && cwd != "" {
 		p.multiCwd = true
+		p.rejectNested(true)
 		p.turnMoved = p.turnID != ""
 	}
 	p.retireCalls()

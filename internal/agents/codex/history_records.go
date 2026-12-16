@@ -14,6 +14,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -26,8 +27,8 @@ const (
 	codexDefaultOrigin  = "codex_cli_rs"
 	codexDefaultProv    = "OpenAI"
 	codexEventTimeFmt   = "2006-01-02T15:04:05.000Z"
-	codexMaxToolOutput  = 16 << 10
-	codexMaxSegRecords  = 256
+
+	codexMaxSegRecords = 256
 )
 
 func (p *codexHistoryParser) ensureSegment(ts time.Time) {
@@ -187,7 +188,7 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 	if !ts.IsZero() && ts.UnixNano() > 0 {
 		nanos = uint64(ts.UnixNano())
 	}
-	outText, _ := cutUTF8(output, codexMaxToolOutput)
+
 	attrs := p.commonNativeAttrs("codex.tool_result", ts)
 	attrs = append(attrs,
 		cStrKV("call_id", callID),
@@ -205,8 +206,8 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 	if arguments != "" {
 		attrs = append(attrs, cStrKV("arguments", arguments))
 	}
-	if outText != "" {
-		attrs = append(attrs, cStrKV("output", outText))
+	if output != "" {
+		attrs = append(attrs, cStrKV("output", output))
 	}
 	if durationMs >= 0 {
 		attrs = append(attrs, cIntKV("duration_ms", durationMs))
@@ -265,7 +266,7 @@ func (p *codexHistoryParser) emitAssistantReply(msgID, text, phase string, ts ti
 }
 
 func (p *codexHistoryParser) maybeFlushSegmentChunk() error {
-	if p.segCount >= codexMaxSegRecords {
+	if p.segCount >= codexMaxSegRecords || p.resultBytes >= historyresult.SegmentBytes {
 		return p.flushSegmentWithReset(false)
 	}
 	return nil
@@ -310,12 +311,14 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 	count := p.segCount
 	cwd := p.segCwd
 	p.segNative, p.segSupplements, p.segCount = nil, nil, 0
+	p.resultBytes = 0
 	if reset {
 		p.segStarted, p.segHasStart = false, false
 	}
 
 	seg := agents.HistorySegment{
 		SourceSystem: codexSourceSystem,
+		Result:       &codexResult,
 		SessionID:    p.sessionID,
 		Cwd:          cwd,
 		RecordCount:  count,
@@ -415,11 +418,11 @@ func decodeCodexOutput(raw json.RawMessage) string {
 			Text string `json:"text"`
 		}
 		if json.Unmarshal(trimmed, &parts) == nil {
-			var b strings.Builder
-			for _, part := range parts {
-				b.WriteString(part.Text)
+			texts := make([]string, len(parts))
+			for i, part := range parts {
+				texts[i] = part.Text
 			}
-			return b.String()
+			return strings.Join(texts, "")
 		}
 	}
 	return string(trimmed)

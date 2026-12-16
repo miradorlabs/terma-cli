@@ -13,18 +13,24 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 type codexHistoryParser struct {
-	sessionID           string
-	includeSupplemental bool
-	scanOnly            bool
-	emit                func(agents.HistorySegment) error
-	disableScanCache    func()
-	observeOrigin       func(string, string)
-	allowParent         func(string) bool
+	admitPath             historyresult.AdmitPath
+	unsafeLine, untrusted bool
+	continuation          continuationState
+	wrappers              map[string]bool
+	resultBytes           int
+	sessionID             string
+	includeSupplemental   bool
+	scanOnly              bool
+	emit                  func(agents.HistorySegment) error
+	disableScanCache      func()
+	observeOrigin         func(string, string)
+	allowParent           func(string) bool
 
 	hasMeta       bool
 	metaTime      time.Time
@@ -90,9 +96,9 @@ func newCodexHistoryParser(sessionID string, includeSupplemental, scanOnly bool,
 }
 
 type codexRolloutLine struct {
-	Timestamp string          `json:"timestamp"`
-	Type      string          `json:"type"`
-	Payload   json.RawMessage `json:"payload"`
+	Timestamp string                  `json:"timestamp"`
+	Type      string                  `json:"type"`
+	Payload   historyresult.LineToken `json:"payload"`
 }
 
 func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
@@ -115,19 +121,25 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	if !p.scanOnly {
 		ts = parseCodexTime(rec.Timestamp)
 	}
+	p.unsafeLine = !p.scanOnly && !historyresult.Unambiguous(line)
+	if !p.scanOnly && rec.Type == "turn_context" && !p.trustedContext(rec.Payload) {
+		p.untrusted = true
+		p.rejectNested(true)
+	}
+	payload := json.RawMessage(rec.Payload)
 	switch rec.Type {
 	case "session_meta":
-		return p.handleSessionMeta(rec.Payload, ts)
+		return p.handleSessionMeta(payload, ts)
 	case "turn_context":
-		return p.handleTurnContext(rec.Payload)
+		return p.handleTurnContext(payload)
 	case "token_usage_record":
-		return p.handleTokenUsageRecord(rec.Payload, ts)
+		return p.handleTokenUsageRecord(payload, ts)
 	case "compacted":
-		return p.handleCompacted(rec.Payload, ts)
+		return p.handleCompacted(payload, ts)
 	case "event_msg":
-		return p.handleEventMsg(rec.Payload, ts)
+		return p.handleEventMsg(payload, ts)
 	case "response_item":
-		return p.handleResponseItem(rec.Payload, ts, offset)
+		return p.handleResponseItem(payload, ts, offset)
 	}
 	return nil
 }
@@ -145,6 +157,7 @@ func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time
 
 func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) error {
 	var pl struct {
+		resultOrigin
 		Type             string          `json:"type"`
 		TurnID           string          `json:"turn_id"`
 		TraceID          string          `json:"trace_id"`
@@ -168,17 +181,17 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			LastTokenUsage     *codexUsageNumbers `json:"last_token_usage"`
 		} `json:"info"`
 		Item *struct {
-			Type             string   `json:"type"`
-			ID               string   `json:"id"`
-			Status           string   `json:"status"`
-			Trigger          string   `json:"trigger"`
-			PreTokens        int64    `json:"pre_tokens"`
-			PostTokens       int64    `json:"post_tokens"`
-			Cwd              string   `json:"cwd"`
-			Command          []string `json:"command"`
-			ExitCode         *int64   `json:"exit_code"`
-			FormattedOutput  string   `json:"formatted_output"`
-			AggregatedOutput string   `json:"aggregated_output"`
+			Type             string                  `json:"type"`
+			ID               string                  `json:"id"`
+			Status           string                  `json:"status"`
+			Trigger          string                  `json:"trigger"`
+			PreTokens        int64                   `json:"pre_tokens"`
+			PostTokens       int64                   `json:"post_tokens"`
+			Cwd              string                  `json:"cwd"`
+			Command          []string                `json:"command"`
+			ExitCode         *int64                  `json:"exit_code"`
+			FormattedOutput  historyresult.LineToken `json:"formatted_output"`
+			AggregatedOutput historyresult.LineToken `json:"aggregated_output"`
 			Duration         *struct {
 				Secs  int64 `json:"secs"`
 				Nanos int64 `json:"nanos"`
@@ -193,6 +206,9 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		var event struct {
 			Type string `json:"type"`
 		}
+		if !p.scanOnly {
+			p.rejectNested(true)
+		}
 		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
 			return err
 		}
@@ -201,6 +217,10 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
 	switch pl.Type {
 	case "thread_settings_applied":
+		if !p.scanOnly && (p.unsafeLine || !pl.matches(p.sessionID)) {
+			p.untrusted = true
+			p.rejectNested(true)
+		}
 		return p.handleThreadSettings(pl.ThreadSettings)
 	case "task_started", "turn_started":
 		if pl.TurnID != p.turnID {
@@ -276,19 +296,40 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return p.emitUserPrompt(text, ts)
 			}
 		case "CommandExecution":
-			if !p.acceptCommand(pl.Item.ID, pl.TurnID, pl.Item.Cwd) || !p.closeCall(pl.Item.ID) {
+			item := pl.Item
+			call, paired := p.pendingCalls[item.ID]
+			if !paired {
+				call.Name = "exec_command"
+			}
+			allowed := !p.scanOnly && !refused(item.Status) && p.admitResult(call, pl.resultOrigin, item.Cwd)
+			if !p.acceptCommand(item.ID, pl.TurnID, item.Cwd) {
+				if !p.scanOnly {
+					if paired {
+						call.withheld = true
+						p.pendingCalls[item.ID] = call
+					}
+					p.rejectNested(true)
+				}
 				return nil
 			}
+			if !p.closeCall(item.ID) {
+				if !p.scanOnly {
+					p.rejectNested(true)
+				}
+				return nil
+			}
+			token := selectedOutput(item.FormattedOutput, item.AggregatedOutput)
+			p.resultBytes += len(token)
 			if p.scanOnly {
 				return p.emitScanRecord(ts)
 			}
-			argsJSON, _ := json.Marshal(map[string]any{"cmd": strings.Join(pl.Item.Command, " ")})
-			out := cmp.Or(pl.Item.FormattedOutput, pl.Item.AggregatedOutput)
-			success := pl.Item.Status == "completed"
-			if pl.Item.ExitCode != nil {
-				success = *pl.Item.ExitCode == 0
-				if out == "" {
-					out = fmt.Sprintf("Process exited with code %d", *pl.Item.ExitCode)
+			argsJSON, _ := json.Marshal(map[string]any{"cmd": strings.Join(item.Command, " ")})
+			out := decodeCodexOutput(json.RawMessage(token))
+			success := item.Status == "completed"
+			if item.ExitCode != nil {
+				success = *item.ExitCode == 0
+				if token == nil {
+					out = fmt.Sprintf("Process exited with code %d", *item.ExitCode)
 				}
 			}
 			var durMs int64 = -1
@@ -297,6 +338,8 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			}
 			p.bytes.AddTools("", int64(len(argsJSON)))
 			p.bytes.AddToolResult("", "exec_command", int64(len(out)))
+			call.Name = "exec_command"
+			out = p.authorizedText(call, allowed && supportedOutput(token), success, out)
 			return p.emitToolResult(pl.Item.ID, "exec_command", string(argsJSON), out, success, durMs, p.traceBytes, ts)
 		}
 	}
@@ -305,15 +348,16 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 
 func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Time, offset int64) error {
 	var pl struct {
-		Type      string          `json:"type"`
-		Role      string          `json:"role"`
-		ID        string          `json:"id"`
-		Phase     string          `json:"phase"`
-		CallID    string          `json:"call_id"`
-		Name      string          `json:"name"`
-		Input     string          `json:"input"`
-		Arguments string          `json:"arguments"`
-		Output    json.RawMessage `json:"output"`
+		resultOrigin
+		Type      string                  `json:"type"`
+		Role      string                  `json:"role"`
+		ID        string                  `json:"id"`
+		Phase     string                  `json:"phase"`
+		CallID    string                  `json:"call_id"`
+		Name      string                  `json:"name"`
+		Input     string                  `json:"input"`
+		Arguments string                  `json:"arguments"`
+		Output    historyresult.LineToken `json:"output"`
 		Content   []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
@@ -326,6 +370,9 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		} `json:"internal_chat_message_metadata_passthrough"`
 	}
 	if json.Unmarshal(raw, &pl) != nil {
+		if !p.scanOnly {
+			p.rejectNested(true)
+		}
 		return nil
 	}
 	switch pl.Type {
@@ -381,59 +428,11 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			return p.emitAssistantReply(msgID, text, phase, ts)
 		}
 	case "custom_tool_call":
-		p.awaitingContext = false
-		if !p.scanOnly {
-			p.bytes.AddTools("", int64(len(pl.Input)))
-		}
-		if pl.CallID != "" {
-			args := ""
-			if !p.scanOnly || contexttelemetry.MayCarryToolSkill(pl.Name) {
-				args = pl.Input
-			}
-			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
-		}
+		p.openTool(pl.CallID, pl.Name, pl.Input, true, pl.resultOrigin, ts)
 	case "function_call":
-		p.awaitingContext = false
-		if !p.scanOnly {
-			p.bytes.AddTools("", int64(len(pl.Arguments)))
-		}
-		if pl.CallID != "" {
-			args := ""
-			if !p.scanOnly || contexttelemetry.MayCarryToolSkill(pl.Name) {
-				args = pl.Arguments
-			}
-			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
-		}
+		p.openTool(pl.CallID, pl.Name, pl.Arguments, false, pl.resultOrigin, ts)
 	case "custom_tool_call_output", "function_call_output":
-		call, hadCall := p.pendingCalls[pl.CallID]
-		if !p.closeCall(pl.CallID) || !hadCall || call.Cwd != p.cwd {
-			return nil
-		}
-		if p.scanOnly {
-			p.ensureSegment(ts)
-			if contexttelemetry.MayCarryToolSkill(call.Name) {
-				if _, ok := contexttelemetry.ExtractToolSkill(call.Name, call.Arguments); ok {
-					out := decodeCodexOutput(pl.Output)
-					if codexOutputSuccess(pl.Output, out) {
-						p.segCount++
-					}
-				}
-			}
-			p.segCount++
-			return p.maybeFlushSegmentChunk()
-		}
-		out := decodeCodexOutput(pl.Output)
-		p.bytes.AddToolResult("", call.Name, int64(len(out)))
-		success := codexOutputSuccess(pl.Output, out)
-		durMs := int64(-1)
-		if !call.At.IsZero() && !ts.IsZero() && !ts.Before(call.At) {
-			durMs = ts.Sub(call.At).Milliseconds()
-		}
-		trace := call.TraceID
-		if len(trace) == 0 {
-			trace = p.traceBytes
-		}
-		return p.emitToolResult(pl.CallID, call.Name, call.Arguments, out, success, durMs, trace, ts)
+		return p.pairedOutput(pl.CallID, pl.Type == "custom_tool_call_output", pl.Output, pl.resultOrigin, ts)
 	}
 	return nil
 }

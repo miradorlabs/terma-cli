@@ -1,6 +1,10 @@
 package codex
 
-import "crypto/sha256"
+import (
+	"crypto/sha256"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/historyresult"
+)
 
 func (p *codexHistoryParser) acceptCommand(id, turn, cwd string) bool {
 	if turn != "" && turn != p.turnID {
@@ -23,14 +27,14 @@ func (p *codexHistoryParser) retireCalls() {
 }
 
 func (p *codexHistoryParser) closeCall(id string) bool {
-	const maxClosedCalls = 65536
+	delete(p.wrappers, id)
 	_, pending := p.pendingCalls[id]
 	delete(p.pendingCalls, id)
 	key := sha256.Sum256([]byte(id))
 	if id == "" || p.closedCalls[key] {
 		return false
 	}
-	if len(p.closedCalls) >= maxClosedCalls {
+	if len(p.closedCalls) >= historyresult.MaxClosed {
 		return pending
 	}
 	p.closedCalls[key] = true
