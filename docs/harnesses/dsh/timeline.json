@@ -3,6 +3,52 @@
   "harness": "dsh",
   "steps": [
     {
+      "version": "0.3.0-rc.3",
+      "previous": "0.3.0-rc.2",
+      "changes": [
+        {
+          "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version: 1.3.0 → 1.3.1",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-registry-native",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-tool-registry-native",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-tool-registry-native.allow",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-tool-registry-native.allow",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-working-directory-context",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-working-directory-context",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.dsh-working-directory-context.required",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: dsh-working-directory-context.required",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.3.0-rc.2",
       "previous": "0.3.0-rc.1",
       "changes": [

@@ -11,23 +11,54 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/deepseek-ai/deepseek-harness/releases",
-    "latest": "0.3.0-rc.2",
+    "latest": "0.3.0-rc.3",
     "support": "supported",
-    "versions_tracked": 7,
+    "versions_tracked": 8,
     "first_tracked": "2026-09-29",
     "last_change": {
-      "from": "0.3.0-rc.1",
-      "to": "0.3.0-rc.2",
-      "at": "2026-12-15T07:01:02.327913716Z",
-      "released_at": "2026-12-14T08:54:51.188Z",
-      "changes": 3,
+      "from": "0.3.0-rc.2",
+      "to": "0.3.0-rc.3",
+      "at": "2026-12-16T09:21:08.810402049Z",
+      "released_at": "2026-12-16T08:47:19.301Z",
+      "changes": 5,
       "categories": {
-        "binary": 1,
-        "config": 2
+        "config": 4,
+        "model": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "0.3.0-rc.3",
+      "released_at": "2026-12-16T08:47:19.301Z",
+      "captured_at": "2026-12-16T09:21:08.810402049Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.3.0-rc.2",
+      "changes": 5,
+      "categories": {
+        "config": 4,
+        "model": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 2
+      },
+      "undocumented": 5,
+      "highlights": [
+        "Model parameter dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version: 1.3.0 → 1.3.1",
+        "New setting: dsh-tool-registry-native.allow",
+        "New setting: dsh-tool-registry-native"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-16T09:21:08.810402049Z",
+      "attempts": 1
+    },
     {
       "version": "0.3.0-rc.2",
       "released_at": "2026-12-14T08:54:51.188Z",

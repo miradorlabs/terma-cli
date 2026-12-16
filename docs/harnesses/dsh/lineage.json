@@ -3,8 +3,8 @@
   "harness": "dsh",
   "window": {
     "oldest": "0.2.0-rc.2",
-    "newest": "0.3.0-rc.2",
-    "builds": 7
+    "newest": "0.3.0-rc.3",
+    "builds": 8
   },
   "items": {
     "cli.commands.dsh headless": {
@@ -11623,6 +11623,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.dsh-tool-registry-native": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.3",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-tool-registry-native.allow": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.3",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.dsh-tool-registry-ptc": {
       "kind": "setting",
       "ranges": [
@@ -12799,6 +12821,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.dsh-working-directory-context": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.3",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.dsh-working-directory-context.required": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.3.0-rc.3",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.dsh-working-directory.defaultDirectory": {
       "kind": "setting",

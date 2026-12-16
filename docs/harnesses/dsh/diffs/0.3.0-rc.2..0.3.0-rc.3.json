@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "harness": "dsh",
+  "from": "0.3.0-rc.2",
+  "to": "0.3.0-rc.3",
+  "generated_at": "2026-12-16T09:21:08.810402049Z",
+  "source": {
+    "compare": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.2...dsh-v0.3.0-rc.3"
+  },
+  "changelog": {
+    "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3",
+    "text": "[中文](#cn-v0.3.0-rc.3) | [English](#en-v0.3.0-rc.3)\n\n<h3 id=\"cn-v0.3.0-rc.3\">新增功能</h3>\n\n- 默认启用自动电脑操作（CUA）插件，并优化智能体和用户引导提醒。 @Tuyixiang, @CreatixChu\n\n### 体验优化\n\n- 优化自动电脑操作（CUA）投屏预览，并在界面中显示虚拟指针，呈现智能体操作移动轨迹和点击位置 @CreatixChu, @yudshj\n\n### 问题修复\n\n- 修复聊天模式在启用插件时会额外带入非预期工具的问题 @LegGasai\n- 修复 macOS 上 CUA 窗口截图可能选中虚拟指针或流光提示面板的问题 @yudshj\n- 修复 Windows 上 CUA 在操作失败或取消时完整释放已按下按键和鼠标按钮的问题 @CreatixChu\n- 修复 Windows 上 CUA 将 UWP 临时窗口当作可操作窗口及缩放截图误报尺寸失败的问题 @huoyaoyuan\n\n<h3 id=\"en-v0.3.0-rc.3\">New Features</h3>\n\n- Enabled the Computer Use (CUA) plugin by default and improved guidance and reminders for agents and users by @Tuyixiang, @CreatixChu\n\n### Improvements\n\n- Improved the Computer Use (CUA) screen-cast preview with a virtual pointer that shows the agent's movement path and click locations by @CreatixChu, @yudshj\n\n### Bug Fixes\n\n- Fixed Chat mode bringing in unexpected extra tools when plugins are enabled by @LegGasai\n- Fixed macOS CUA window captures selecting the virtual pointer or glow hint panel by @yudshj\n- Fixed Windows CUA fully releasing pressed keys and mouse buttons after an operation fails or is cancelled by @CreatixChu\n- Fixed Windows CUA treating transient UWP windows as operable and falsely reporting scaled-capture size failures by @huoyaoyuan\n\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.2...dsh-v0.3.0-rc.3"
+  },
+  "summary": {
+    "changes": 5,
+    "categories": {
+      "config": 4,
+      "model": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 3,
+      "notable": 2
+    },
+    "undocumented": 5
+  },
+  "changes": [
+    {
+      "id": "model.params.dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version",
+      "category": "model",
+      "op": "changed",
+      "path": [
+        "model",
+        "params",
+        "dsh_plugin_packages",
+        "packages",
+        "@deepseek-ai/cordis-plugin-timer",
+        "version"
+      ],
+      "title": "Model parameter dsh_plugin_packages.packages.@deepseek-ai/cordis-plugin-timer.version: 1.3.0 → 1.3.1",
+      "impact": "notable",
+      "before": "1.3.0",
+      "after": "1.3.1",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/index.ts",
+            "line": 205,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/llm/plugin-package-inventory-deepseek/src/index.ts#L205"
+          },
+          {
+            "path": "packages/llm/plugin-package-inventory-deepseek/src/types.ts",
+            "line": 17,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/llm/plugin-package-inventory-deepseek/src/types.ts#L17"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-registry-native",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-registry-native"
+      ],
+      "title": "New setting: dsh-tool-registry-native",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Limits on the tools offered by this root.",
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-tool-registry-native.allow",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-tool-registry-native.allow"
+      ],
+      "title": "New setting: dsh-tool-registry-native.allow",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Names this root may declare and execute. Omit to offer all visible tools or pass an empty list to offer none.",
+        "type": "array"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/api/remote-access/src/index.ts",
+            "line": 45,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/api/remote-access/src/index.ts#L45"
+          },
+          {
+            "path": "packages/api/remote-access/src/index.ts",
+            "line": 77,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/api/remote-access/src/index.ts#L77"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-working-directory-context",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-working-directory-context"
+      ],
+      "title": "New setting: dsh-working-directory-context",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Visibility of the directory in model requests.",
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.dsh-working-directory-context.required",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "dsh-working-directory-context.required"
+      ],
+      "title": "New setting: dsh-working-directory-context.required",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Keep the directory when optional runtime context is suppressed. Defaults to true.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/api/gateway/src/index.ts",
+            "line": 281,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/api/gateway/src/index.ts#L281"
+          },
+          {
+            "path": "packages/boot/app-boot/src/config-schema/projector.ts",
+            "line": 215,
+            "url": "https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/boot/app-boot/src/config-schema/projector.ts#L215"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    }
+  ]
+}
