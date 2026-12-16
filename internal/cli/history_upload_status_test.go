@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,12 +22,12 @@ import (
 
 type uploadNotice struct {
 	Kind    string
-	ID      string    `json:"upload_id"`
-	Started time.Time `json:"started_at"`
-	Sent    int       `json:"sessions_sent"`
-	Failed  int       `json:"sessions_failed"`
-	Total   int       `json:"sessions_total"`
-	Issues  *bool     `json:"with_issues"`
+	ID      string          `json:"upload_id"`
+	Started time.Time       `json:"started_at"`
+	Sent    int             `json:"sessions_sent"`
+	Failed  int             `json:"sessions_failed"`
+	Total   json.RawMessage `json:"sessions_total"`
+	Issues  *bool           `json:"with_issues"`
 }
 
 func captureNotices(t *testing.T, fx *historyFixture, reply func(string, uploadNotice) int) {
@@ -36,12 +37,12 @@ func captureNotices(t *testing.T, fx *historyFixture, reply func(string, uploadN
 			next.ServeHTTP(w, r)
 			return
 		}
-		var n uploadNotice
+		n := uploadNotice{Sent: -1, Failed: -1}
 		project := r.Header.Get(sendas.ProjectHeader)
 		if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json" || project == "" || r.Header.Get("Authorization") != "Bearer "+fakeUserToken("u-1") {
 			t.Error("invalid status headers")
 		}
-		if json.NewDecoder(r.Body).Decode(&n) != nil || len(n.ID) != 36 || n.Started.IsZero() || n.Started.Location() != time.UTC || (n.Issues != nil) != (n.Kind == "finished") {
+		if json.NewDecoder(r.Body).Decode(&n) != nil || n.Sent < 0 || n.Failed < 0 || len(n.ID) != 36 || n.Started.IsZero() || n.Started.Location() != time.UTC || (n.Issues != nil) != (n.Kind == "finished") {
 			t.Error("invalid status request")
 		}
 		w.WriteHeader(reply(project, n))
@@ -111,12 +112,29 @@ func TestUploadStatusFullSelection(t *testing.T) {
 					if id == "" {
 						id = n.ID
 					}
-					if n.ID != id || kind == "finished" && (n.Sent != 2 || n.Total != 2 || n.Failed != 0 || *n.Issues) || kind == "progress" && (n.Sent != 1 || n.Total != 2) {
-						t.Errorf("unexpected %s counts sent=%d total=%d", kind, n.Sent, n.Total)
+					if kind == "started" && n.Total != nil || kind != "started" && string(n.Total) != "2" {
+						t.Errorf("unexpected %s total=%s", kind, n.Total)
+					}
+					if n.ID != id || kind == "finished" && (n.Sent != 2 || n.Failed != 0 || *n.Issues) || kind == "progress" && n.Sent != 1 {
+						t.Errorf("unexpected %s counts sent=%d total=%s", kind, n.Sent, n.Total)
 					}
 				}
 			}
 		})
+	}
+}
+
+func TestUploadStatusEmptyPlan(t *testing.T) {
+	fx := newHistoryFixture(t)
+	var finishes atomic.Int32
+	captureNotices(t, fx, func(_ string, n uploadNotice) int {
+		if n.Kind == "finished" && string(n.Total) == "0" {
+			finishes.Add(1)
+		}
+		return 204
+	})
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--json-stream", "--active-window", "12h"); err != nil || finishes.Load() != 2 {
+		t.Fatalf("finishes with zero total=%d err=%v", finishes.Load(), err)
 	}
 }
 
@@ -164,15 +182,26 @@ func TestUploadStatusResume(t *testing.T) {
 		t.Fatal("active-only resume did not finish exactly once per project")
 	}
 	for range 2 {
-		if n := <-finished; n.ID != first.ID || n.Started != first.Started || n.Total != 0 || *n.Issues {
+		if n := <-finished; n.ID != first.ID || n.Started != first.Started || n.Total != nil || *n.Issues {
 			t.Error("resume changed identity, invented a plan or reported issues")
 		}
 	}
 }
 
 func TestUploadStatusPending(t *testing.T) {
+	for _, code := range []int{http.StatusServiceUnavailable, http.StatusUnauthorized} {
+		t.Run(http.StatusText(code), func(t *testing.T) { testUploadStatusPending(t, code) })
+	}
+}
+
+func testUploadStatusPending(t *testing.T, code int) {
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)
+	var refreshed atomic.Bool
+	fx.answer(func(f *historyFixture) {
+		f.refreshStatus = http.StatusTooManyRequests
+		f.onRefresh = func(context.Context) { refreshed.Store(true) }
+	})
 	var mu sync.Mutex
 	var attempts []uploadNotice
 	var accepted int
@@ -186,7 +215,7 @@ func TestUploadStatusPending(t *testing.T) {
 			}
 			attempts = append(attempts, n)
 			if len(attempts) <= 2 {
-				return 503
+				return code
 			}
 		}
 		return 204
@@ -206,7 +235,10 @@ func TestUploadStatusPending(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if accepted != 1 || len(attempts) != 3 || attempts[2].ID != attempts[0].ID || attempts[2].Sent != 2 {
+	if refreshed.Load() != (code == http.StatusUnauthorized) {
+		t.Fatalf("unexpected refresh attempt for %d", code)
+	}
+	if accepted != 1 || len(attempts) != 3 || attempts[2].ID != attempts[0].ID || attempts[0].Sent != 2 || attempts[2].Sent != 2 {
 		t.Fatalf("finish attempts=%d, want two in-run and one on restart with original counts", len(attempts))
 	}
 }

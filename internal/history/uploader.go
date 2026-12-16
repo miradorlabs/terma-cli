@@ -87,6 +87,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		return t.ProjectID
 	}
 	planTotal, listed := 0, 0
+	var statusTotal *int
 	var progress *progressWriter
 	var status *uploadStatus
 	report := func(ev ProgressEvent) {
@@ -107,7 +108,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			progress.observe(&sum, remaining, false)
 		}
 		if status != nil && (ev.Kind == ProgressSessionDone || ev.Kind == ProgressSessionFailed) {
-			status.progress(ctx, opts, &sum, progress, planTotal)
+			status.progress(ctx, opts, &sum, progress, statusTotal)
 		}
 	}
 
@@ -129,7 +130,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			}
 			progress.observe(&sum, remaining, true)
 			if status != nil && ctx.Err() == nil {
-				sum.FinishPending = status.finish(ctx, opts, &sum, err, progress, planTotal)
+				sum.FinishPending = status.finish(ctx, opts, &sum, err, progress, statusTotal)
 			}
 			if opts.OnFinish != nil {
 				var status StatusStore
@@ -293,6 +294,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	}
 	plan := buildUploadPlan(works, !opts.DryRun)
 	planTotal = plan.Sessions
+	statusTotal = &planTotal
 	report(ProgressEvent{Kind: ProgressPlan, Plan: &plan})
 	if opts.DryRun {
 		appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)

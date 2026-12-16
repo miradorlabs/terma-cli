@@ -23,7 +23,7 @@ type statusEvent struct {
 	Started time.Time `json:"started_at"`
 	Sent    int       `json:"sessions_sent"`
 	Failed  int       `json:"sessions_failed"`
-	Total   int       `json:"sessions_total"`
+	Total   *int      `json:"sessions_total,omitempty"`
 	Issues  *bool     `json:"with_issues,omitempty"`
 }
 
@@ -73,7 +73,7 @@ func beginUploadStatus(ctx context.Context, opts Options) (*uploadStatus, bool) 
 	return &s, false
 }
 
-func (s *uploadStatus) event(kind string, sum *Summary, p *progressWriter, total int) statusEvent {
+func (s *uploadStatus) event(kind string, sum *Summary, p *progressWriter, total *int) statusEvent {
 	e := statusEvent{Kind: kind, ID: s.ID, Started: s.Started, Total: total}
 	if p != nil {
 		e.Sent, e.Failed = p.cur.SessionsDone, p.cur.SessionsFailed
@@ -83,7 +83,7 @@ func (s *uploadStatus) event(kind string, sum *Summary, p *progressWriter, total
 	return e
 }
 
-func (s *uploadStatus) progress(ctx context.Context, opts Options, sum *Summary, p *progressWriter, total int) {
+func (s *uploadStatus) progress(ctx context.Context, opts Options, sum *Summary, p *progressWriter, total *int) {
 	now := opts.Now()
 	if now.Sub(s.lastProgress) < time.Minute {
 		return
@@ -92,7 +92,7 @@ func (s *uploadStatus) progress(ctx context.Context, opts Options, sum *Summary,
 	go sendStatus(ctx, opts, s.event("progress", sum, p, total), nil)
 }
 
-func (s *uploadStatus) finish(ctx context.Context, opts Options, sum *Summary, err error, p *progressWriter, total int) bool {
+func (s *uploadStatus) finish(ctx context.Context, opts Options, sum *Summary, err error, p *progressWriter, total *int) bool {
 	var prev backfillmeta.Status
 	if p != nil {
 		prev = p.cur
@@ -161,15 +161,13 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 				}
 				wg.Go(func() {
 					delay, code := postStatus(attemptCtx, client, opts, project.ProjectID, token, body)
-					if !finish {
+					if !finish || !retryFinish(code) {
 						return
 					}
 					mu.Lock()
 					defer mu.Unlock()
 					if code == http.StatusUnauthorized && !refreshed {
 						refused = true
-					} else if code == http.StatusNoContent || code/100 == 4 && code != http.StatusTooManyRequests && code != http.StatusRequestTimeout {
-						return
 					}
 					retry = append(retry, id)
 					wait = max(wait, delay)
@@ -188,6 +186,14 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 		}
 	}
 	return pending
+}
+
+func retryFinish(code int) bool {
+	switch code {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusProxyAuthRequired, http.StatusRequestTimeout, http.StatusTooManyRequests:
+		return true
+	}
+	return code != http.StatusNoContent && code/100 != 4
 }
 
 func postStatus(ctx context.Context, client *http.Client, opts Options, projectID, token string, body []byte) (time.Duration, int) {
