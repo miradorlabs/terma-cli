@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
@@ -32,6 +33,7 @@ type uploadStatus struct {
 	Started      time.Time
 	Finish       *statusEvent `json:",omitempty"`
 	Pending      []string     `json:",omitempty"`
+	PendingSince time.Time    `json:",omitzero"`
 	Closed       bool
 	lastProgress time.Time
 }
@@ -104,19 +106,40 @@ func (s *uploadStatus) finish(ctx context.Context, opts Options, sum *Summary, e
 	e := s.event("finished", sum, p, total)
 	e.Issues = &issues
 	s.Finish = &e
-	for _, project := range opts.State.Projects {
-		s.Pending = append(s.Pending, project.EnrollmentID)
-	}
-	return s.save(opts.store) != nil || s.deliver(ctx, opts)
+	return s.deliver(ctx, opts)
 }
 
 func (s *uploadStatus) deliver(ctx context.Context, opts Options) bool {
-	s.Pending = sendStatus(ctx, opts, *s.Finish, s.Pending)
-	if len(s.Pending) == 0 {
-		s.Closed = true
-		s.Finish = nil
+	now := opts.Now().UTC()
+	if s.PendingSince.IsZero() {
+		s.PendingSince = now
 	}
-	return s.save(opts.store) != nil || !s.Closed
+	expired := now.Sub(s.PendingSince) >= 7*24*time.Hour
+	if !expired && len(s.Pending) == 0 {
+		for _, project := range opts.State.Projects {
+			s.Pending = append(s.Pending, project.EnrollmentID)
+		}
+		if s.save(opts.store) != nil || len(s.Pending) == 0 {
+			return true
+		}
+	}
+	if !expired {
+		s.Pending = sendStatus(ctx, opts, *s.Finish, s.Pending)
+	}
+	if expired || len(s.Pending) == 0 {
+		s.Closed, s.Finish, s.Pending = true, nil, nil
+	}
+	if s.save(opts.store) != nil {
+		return true
+	}
+	if expired {
+		if dir, err := daemon.Dir(opts.StateDir); err == nil {
+			log := daemon.NewLog(dir)
+			log.Printf("history upload: dropped pending finish after 7 days")
+			log.Close()
+		}
+	}
+	return !s.Closed
 }
 
 func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []string) []string {
@@ -148,6 +171,10 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 		}
 		attemptCtx, cancel := context.WithTimeout(ctx, timeout)
 		fresh, token, err := opts.StatusAuth(attemptCtx, finish)
+		if _, changed := errors.AsType[*AccountChangedError](err); changed || err == nil && fresh.Account != "" && fresh.Account != opts.Account {
+			cancel()
+			return nil
+		}
 		if err == nil && token != "" && fresh.Account == opts.Account {
 			opts.State, opts.ReloadState = fresh, nil
 			var wg sync.WaitGroup
@@ -155,18 +182,23 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 			var retry []string
 			var refused bool
 			for _, id := range pending {
-				_, project, _, _, ok, _ := recheckRouteProject(opts, id, opts.Now())
+				_, project, reason, _, ok, _ := recheckRouteProject(opts, id, opts.Now())
 				if !ok {
+					if finish && reason != SkipDeselected {
+						mu.Lock()
+						retry = append(retry, id)
+						mu.Unlock()
+					}
 					continue
 				}
 				wg.Go(func() {
 					delay, code := postStatus(attemptCtx, client, opts, project.ProjectID, token, body)
-					if !finish || !retryFinish(code) {
+					if !finish || !retryFinish(code, refreshed) {
 						return
 					}
 					mu.Lock()
 					defer mu.Unlock()
-					if code == http.StatusUnauthorized && !refreshed {
+					if !refreshed && (code == http.StatusUnauthorized || code == http.StatusForbidden) {
 						refused = true
 					}
 					retry = append(retry, id)
@@ -188,9 +220,11 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 	return pending
 }
 
-func retryFinish(code int) bool {
+func retryFinish(code int, refreshed bool) bool {
 	switch code {
-	case http.StatusUnauthorized, http.StatusForbidden, http.StatusProxyAuthRequired, http.StatusRequestTimeout, http.StatusTooManyRequests:
+	case http.StatusForbidden:
+		return !refreshed
+	case http.StatusUnauthorized, http.StatusProxyAuthRequired, http.StatusRequestTimeout, http.StatusTooManyRequests:
 		return true
 	}
 	return code != http.StatusNoContent && code/100 != 4
