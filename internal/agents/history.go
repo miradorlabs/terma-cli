@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 )
 
 type HistoryFile struct {
+	Ambiguous          bool
 	SourceSystem       string
 	SessionID          string
 	ParentSessionID    string
@@ -32,6 +34,7 @@ type HistoryFile struct {
 }
 
 type HistoryDiscoverOptions struct {
+	Verify        bool
 	ObserveOrigin func(cwd, remote string)
 	Since         time.Time
 	Now           time.Time
@@ -39,6 +42,9 @@ type HistoryDiscoverOptions struct {
 }
 
 type HistoryReadOptions struct {
+	OnLoss              func()
+	Activity            func(string, time.Time)
+	ObserveFile         func(string, io.Reader) io.Reader
 	IncludeSupplemental bool
 	ScanOnly            bool
 	DisableScanCache    func()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/flock"
@@ -76,11 +77,15 @@ func both(first, second func()) func() {
 	}
 }
 
+var intentProbe sync.Mutex
+
 func IntentBusy(stateDir, account, profile string) bool {
 	root, err := Root(stateDir, account, profile)
 	if err != nil {
 		return false
 	}
+	intentProbe.Lock()
+	defer intentProbe.Unlock()
 	return busyAt(filepath.Join(root, IntentFile))
 }
 

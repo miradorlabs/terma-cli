@@ -14,7 +14,7 @@ import (
 
 const scanCacheCols = `source_system, session_id, file_path, mod_time_ns, size_bytes, file_count, extra_digest, token_hash, parser_version, segments_json`
 
-func scanCacheRowFrom(scan func(dest ...any) error) (scanCacheRow, bool, error) {
+func scanCacheRowFrom(scan func(dest ...any) error, verify bool) (scanCacheRow, bool, error) {
 	var (
 		row     scanCacheRow
 		version int
@@ -23,7 +23,7 @@ func scanCacheRowFrom(scan func(dest ...any) error) (scanCacheRow, bool, error) 
 	if err := scan(&row.sourceSystem, &row.sessionID, &row.fp.filePath, &row.fp.modTimeNS, &row.fp.sizeBytes, &row.fp.fileCount, &row.fp.extraDigest, &row.fp.tokenHash, &version, &segs, &row.seenNS); err != nil {
 		return scanCacheRow{}, false, err
 	}
-	if version != scanCacheParserVersion {
+	if verify && version != 6 || !verify && version != scanCacheParserVersion {
 		return scanCacheRow{}, false, nil
 	}
 	if err := json.Unmarshal([]byte(segs), &row.segments); err != nil {
@@ -32,9 +32,9 @@ func scanCacheRowFrom(scan func(dest ...any) error) (scanCacheRow, bool, error) 
 	return row, true, nil
 }
 
-func loadScanCacheRow(ctx context.Context, q queryer, sourceSystem, sessionID string) (scanCacheRow, bool, error) {
+func loadScanCacheRow(ctx context.Context, q queryer, sourceSystem, sessionID string, verify bool) (scanCacheRow, bool, error) {
 	r := q.QueryRowContext(ctx, `SELECT `+scanCacheCols+`, seen_at_ns FROM scan_cache WHERE source_system = ? AND session_id = ?`, sourceSystem, sessionID)
-	row, ok, err := scanCacheRowFrom(r.Scan)
+	row, ok, err := scanCacheRowFrom(r.Scan, verify)
 	if errors.Is(err, sql.ErrNoRows) {
 		return scanCacheRow{}, false, nil
 	}
@@ -65,7 +65,7 @@ func loadScanCacheBatch(ctx context.Context, q queryer, files []agents.HistoryFi
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		row, ok, err := scanCacheRowFrom(rows.Scan)
+		row, ok, err := scanCacheRowFrom(rows.Scan, false)
 		if err != nil {
 			return err
 		}
@@ -108,7 +108,7 @@ func (s *Store) putScanCacheRows(rows []scanCacheRow, now time.Time) error {
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO scan_cache (`+scanCacheCols+`, seen_at_ns) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				row.sourceSystem, row.sessionID, row.fp.filePath, row.fp.modTimeNS, row.fp.sizeBytes, row.fp.fileCount,
-				row.fp.extraDigest, row.fp.tokenHash, scanCacheParserVersion, string(b), now.UnixNano()); err != nil {
+				row.fp.extraDigest, row.fp.tokenHash, row.version, string(b), now.UnixNano()); err != nil {
 				return err
 			}
 		}

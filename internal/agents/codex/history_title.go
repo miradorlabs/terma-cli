@@ -109,6 +109,9 @@ func (p *codexHistoryParser) finish() error {
 	if err := p.flushPendingCompaction(); err != nil {
 		return err
 	}
+	if len(p.pendingCalls) > 0 && p.onLoss != nil {
+		p.onLoss()
+	}
 	p.emitHistoryTitle()
 	return p.flushSegmentWithReset(true)
 }
@@ -120,6 +123,9 @@ func (p *codexHistoryParser) emitHistoryTitle() {
 	title, found := p.readTitle()
 	if !found {
 		return
+	}
+	if p.onLoss != nil {
+		p.onLoss()
 	}
 	if p.segCwd == "" {
 		p.segCwd = p.cwd

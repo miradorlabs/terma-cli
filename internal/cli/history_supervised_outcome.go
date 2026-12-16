@@ -63,6 +63,10 @@ func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded boo
 	}
 	active := sum.SkippedSessions[history.SkipActive] > 0
 	unreadable := sum.SkippedSessions[history.SkipUnreadable] > 0 || sum.UnreadableRoots > 0 || sum.RetryableDiscoveryBlocked > 0
+	if sum.PendingReview {
+		keep.state, keep.exit = backfillmeta.StateDeferredRetry, ExitRetryDeferred
+		return keep
+	}
 	if !active && !unreadable {
 		out := supervisedOutcome{state: backfillmeta.StateComplete, idle: true}
 		if hasNewHistoryFailures(sum) || sameGen && prev.SessionsFailed > 0 {

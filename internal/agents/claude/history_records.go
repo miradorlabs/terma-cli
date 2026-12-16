@@ -31,6 +31,12 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 		return nil
 	}
 	p.pending = nil
+	if p.activity != nil && (c.hasUsage || c.hasText || c.isAPIError) {
+		p.activity(c.cwd, c.at)
+		if !c.textAt.IsZero() {
+			p.activity(c.cwd, c.textAt)
+		}
+	}
 	if p.scanOnly {
 		if c.hasUsage || c.isAPIError {
 			if err := p.appendToSegment(c.cwd, c.branch, nil); err != nil {

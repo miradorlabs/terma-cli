@@ -3,8 +3,9 @@ package claude
 import (
 	"bytes"
 	"cmp"
-	"context"
+
 	"encoding/json"
+	"io"
 	"strings"
 	"time"
 
@@ -71,6 +72,9 @@ type claudePendingCall struct {
 }
 
 type claudeHistoryParser struct {
+	activity          func(string, time.Time)
+	observeFile       func(string, io.Reader) io.Reader
+	onLoss            func()
 	sessionID         string
 	scanOnly          bool
 	emit              func(agents.HistorySegment) error
@@ -116,43 +120,19 @@ func newClaudeHistoryParser(sessionID string, emit func(agents.HistorySegment) e
 	}
 }
 
-func (p *claudeHistoryParser) readFile(ctx context.Context, path, defaultAgentID string) error {
-	if err := p.flushPendingCall(); err != nil {
-		return err
-	}
-	if err := p.releaseHeldPrompts(); err != nil {
-		return err
-	}
-	if defaultAgentID != "" {
-		if err := p.flushSegment(); err != nil {
-			return err
-		}
-	}
-	p.promptID = ""
-	clear(p.pendingCmd)
-	clear(p.afterCaveat)
-	return readJSONLLines(ctx, path, func(line []byte) error {
-		return p.handleLine(line, defaultAgentID)
-	})
-}
-
-func (p *claudeHistoryParser) finish() error {
-	if err := p.flushPendingCall(); err != nil {
-		return err
-	}
-	if err := p.releaseHeldPrompts(); err != nil {
-		return err
-	}
-	return p.flushSegment()
-}
-
 func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) error {
 	line = bytes.TrimSpace(line)
+	if len(line) > 0 && line[0] != '{' && p.onLoss != nil {
+		p.onLoss()
+	}
 	if len(line) == 0 || line[0] != '{' {
 		return nil
 	}
 	var rec claudeTranscriptLine
 	if json.Unmarshal(line, &rec) != nil {
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return nil
 	}
 	if rec.SessionID != "" && session.ValidID(rec.SessionID) && p.sessionID == "" {
@@ -161,6 +141,10 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	if p.copiedFromOtherSession(&rec) {
 		p.skipCopiedLine(&rec)
 		return nil
+	}
+	p.checkRecord(&rec)
+	if p.onLoss != nil && (rec.Type == "user" || rec.Type == "assistant") && !rec.Message.validContent(rec.Type == "assistant") {
+		p.onLoss()
 	}
 	if rec.Version != "" && p.serviceVersion == "" {
 		p.serviceVersion = rec.Version
@@ -190,7 +174,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	}
 	msg := rec.Message.v
 	var ts time.Time
-	if !p.scanOnly {
+	if !p.scanOnly || p.activity != nil {
 		ts = parseClaudeTime(rec.Timestamp)
 	}
 	sid := cmp.Or(p.sessionID, rec.SessionID)
@@ -230,6 +214,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		}
 		tool, seenTool := p.tools[blk.ToolUseID]
 		delete(p.tools, blk.ToolUseID)
+		p.checkTool(rec, blk, seenTool && tool.Cwd == rec.Cwd, ts)
 		if !seenTool || tool.Cwd != rec.Cwd {
 			continue
 		}
@@ -297,7 +282,7 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 		return nil
 	}
 	var ts time.Time
-	if !p.scanOnly {
+	if !p.scanOnly || p.activity != nil {
 		ts = parseClaudeTime(rec.Timestamp)
 	}
 	sid := cmp.Or(p.sessionID, rec.SessionID)
@@ -399,6 +384,9 @@ func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *cla
 		case "text":
 			if strings.TrimSpace(blk.Text) != "" {
 				c.hasText = true
+				if p.activity != nil {
+					c.textAt = ts
+				}
 				if !p.scanOnly {
 					c.textParts = append(c.textParts, blk.Text)
 					c.textUUID = cmp.Or(rec.UUID, c.textUUID)
@@ -420,6 +408,9 @@ func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *cla
 			}
 			if blk.ID != "" {
 				if len(p.tools) >= 1024 {
+					if p.onLoss != nil {
+						p.onLoss()
+					}
 					clear(p.tools)
 				}
 				p.tools[blk.ID] = claudePendingTool{

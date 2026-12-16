@@ -145,6 +145,7 @@ type ProjectIssue struct {
 }
 
 type Summary struct {
+	PendingReview   bool            `json:"-"`
 	DryRun          bool            `json:"dry_run,omitempty"`
 	Interrupted     bool            `json:"interrupted,omitempty"`
 	DiscoveredFiles int             `json:"discovered_files"`

@@ -271,6 +271,7 @@ type ChunkWriter struct {
 	traces     *traceChunker
 	onDropped  func(reason string)
 	dropped    int
+	truncated  bool
 }
 
 func (w *ChunkWriter) OnRecordDropped(fn func(reason string)) {
@@ -345,6 +346,7 @@ func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
 						w.dropRecord()
 						continue
 					}
+					w.truncated = true
 					lr = fitted
 					recSize = proto.Size(lr) + 16
 				}

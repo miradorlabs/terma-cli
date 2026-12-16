@@ -1,0 +1,148 @@
+package history
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"hash"
+	"io"
+	"os"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+)
+
+func reviewHash(values ...any) string {
+	b, err := json.Marshal(values)
+	if err != nil {
+		return ""
+	}
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+type inputDigest struct {
+	files  []string
+	hashes []hash.Hash
+}
+
+func (d *inputDigest) observe(path string, r io.Reader) io.Reader {
+	h := sha256.New()
+	d.files = append(d.files, path)
+	d.hashes = append(d.hashes, h)
+	return io.TeeReader(r, h)
+}
+
+func (d *inputDigest) digest(f agents.HistoryFile) string {
+	if len(d.files) != len(f.ExtraPaths)+1 || d.files[0] != f.Path {
+		return ""
+	}
+	h := sha256.New()
+	for i, part := range d.hashes {
+		if i > 0 && d.files[i] != f.ExtraPaths[i-1] {
+			return ""
+		}
+		h.Write(part.Sum(nil))
+	}
+	return reviewHash(f.Path, f.ExtraPaths, f.WatchDirs, f.SeenWatchFiles, f.CacheToken, f.SessionID, f.ParentSessionID, f.OneWayParent, f.Ambiguous, h.Sum(nil))
+}
+
+func sourceDigest(ctx context.Context, src agents.HistorySource, f agents.HistoryFile) (string, error) {
+	if statter, ok := src.(agents.HistorySessionStatter); ok {
+		snap, err := statter.StatHistorySession(ctx, f, nil)
+		if err != nil || snap.Busy {
+			return "", errInventory
+		}
+		return reviewHash(f, snap), nil
+	}
+	var d inputDigest
+	buf := make([]byte, 64<<10)
+	for _, path := range append([]string{f.Path}, f.ExtraPaths...) {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		before, err := os.Lstat(path)
+		if err != nil || !before.Mode().IsRegular() {
+			return "", errInventory
+		}
+		file, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
+		if err != nil {
+			return "", err
+		}
+		current, err := file.Stat()
+		if err == nil && os.SameFile(before, current) {
+			r := d.observe(path, file)
+			for ctx.Err() == nil {
+				_, err = r.Read(buf)
+				if err != nil {
+					break
+				}
+			}
+		}
+		_ = file.Close()
+		if err != io.EOF {
+			return "", errInventory
+		}
+	}
+	return d.digest(f), nil
+}
+
+type routeProof struct {
+	Segment  cachedSegment
+	Required bool
+	Location string
+}
+
+func (sp *routeSessionPlan) currentInput(ctx context.Context, o Options, eid string) bool {
+	if sp.review == nil {
+		return true
+	}
+	if o.ReviewAllowed == nil || !o.ReviewAllowed() || sp.review.content == "" {
+		return false
+	}
+	digest, err := sourceDigest(ctx, sp.source, sp.file)
+	if err != nil || digest != sp.review.content {
+		return false
+	}
+	for _, ev := range sp.review.routes {
+		seg := ev.Segment.segment(sp.file.SourceSystem, sp.file.SessionID)
+		seg.RequiresCheckout = ev.Required
+		r := newCwdResolver(o.State, o.AuthURL, false, "", "", o.Now())
+		r.worktrees = o.worktrees
+		target, ok, _ := r.resolve(ctx, seg)
+		if !ok || target.Project.EnrollmentID != eid || reviewHash(target.Location, target.Checkout, target.recovered) != ev.Location {
+			return false
+		}
+	}
+	return len(sp.review.routes) > 0 && o.ReviewAllowed()
+}
+
+func (s *fileScan) recordActivity(cwd string, at time.Time) {
+	if at.IsZero() || at.UnixNano() <= 0 {
+		s.loss = true
+		return
+	}
+	if s.activity == nil {
+		s.activity = map[string]int64{}
+	}
+	s.activity[cwd] = max(s.activity[cwd], at.UnixNano())
+}
+
+func (s *fileScan) observeSegment(seg agents.HistorySegment) {
+	for _, rl := range seg.NativeLogs.GetResourceLogs() {
+		for _, sl := range rl.GetScopeLogs() {
+			for _, lr := range sl.GetLogRecords() {
+				s.recordActivity(seg.Cwd, logRecordTime(lr))
+			}
+		}
+	}
+	for _, rs := range seg.NativeTraces.GetResourceSpans() {
+		for _, ss := range rs.GetScopeSpans() {
+			for _, span := range ss.GetSpans() {
+				s.recordActivity(seg.Cwd, spanEndTime(span))
+			}
+		}
+	}
+}

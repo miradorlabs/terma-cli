@@ -68,6 +68,9 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 		projPath := filepath.Join(projectsDir, pe.Name())
 		entries, err := os.ReadDir(projPath)
 		if err != nil {
+			if opts.Verify {
+				return nil, err
+			}
 			continue
 		}
 		for _, ent := range entries {
@@ -79,6 +82,9 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 			}
 			mainPath := filepath.Join(projPath, ent.Name())
 			info, err := ent.Info()
+			if err != nil && opts.Verify {
+				return nil, err
+			}
 			if err != nil || !info.Mode().IsRegular() {
 				continue
 			}
@@ -110,6 +116,11 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 				Active:             active,
 				OutsideSince:       outside,
 				CompanionReadError: subErr,
+			}
+			if prev, exists := bySession[sid]; exists && opts.Verify {
+				hf.Ambiguous = true
+				prev.Ambiguous = true
+				bySession[sid] = prev
 			}
 			if prev, exists := bySession[sid]; !exists || hf.ModTime.After(prev.ModTime) {
 				bySession[sid] = hf
@@ -193,6 +204,9 @@ func peekClaudeSessionID(path string) string {
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newClaudeHistoryParser(file.SessionID, emit)
+	p.onLoss = opts.OnLoss
+	p.activity = opts.Activity
+	p.observeFile = opts.ObserveFile
 	p.scanOnly = opts.ScanOnly
 	if err := p.readFile(ctx, file.Path, ""); err != nil {
 		return err
@@ -225,7 +239,7 @@ func claudeSubagentIDFromPath(path string) string {
 
 var _ agents.HistorySource = Agent{}
 
-func readJSONLLines(ctx context.Context, path string, handle func(line []byte) error) error {
+func readJSONLLines(ctx context.Context, path string, observe func(string, io.Reader) io.Reader, handle func(line []byte) error) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -238,7 +252,11 @@ func readJSONLLines(ctx context.Context, path string, handle func(line []byte) e
 	if !info.Mode().IsRegular() {
 		return nil
 	}
-	br := bufio.NewReaderSize(f, 64<<10)
+	var input io.Reader = f
+	if observe != nil {
+		input = observe(path, f)
+	}
+	br := bufio.NewReaderSize(input, 64<<10)
 	var scratch []byte
 	for {
 		if err := ctx.Err(); err != nil {

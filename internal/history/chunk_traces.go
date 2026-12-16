@@ -160,13 +160,14 @@ func (w *ChunkWriter) AddPrepared(seg PreparedSegment) error {
 }
 
 type traceChunker struct {
-	maxBytes int
-	target   int
-	onChunk  func(Chunk) error
-	cur      *tracepb.TracesData
-	curSpans int
-	estBytes int
-	drop     func()
+	maxBytes  int
+	target    int
+	onChunk   func(Chunk) error
+	cur       *tracepb.TracesData
+	curSpans  int
+	estBytes  int
+	drop      func()
+	truncated bool
 }
 
 func singleSpanSize(rs *tracepb.ResourceSpans, ss *tracepb.ScopeSpans, sp *tracepb.Span) int {
@@ -230,6 +231,7 @@ func (c *traceChunker) add(batch *tracepb.TracesData) error {
 						}
 						continue
 					}
+					c.truncated = true
 					sp = fitted
 					spanSize = proto.Size(sp) + 16
 				}

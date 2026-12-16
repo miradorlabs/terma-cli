@@ -38,49 +38,20 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 	var a sessionAttempt
 	b := q.l.b
 	ck := newChunkCheckpointer(cp)
+	var buffered Chunk
+	m := e.sp.review
+	lookahead := m != nil && m.transfer != nil && !m.transfer.lost
+	var loss bool
 	chunker := newChunkWriterTarget(q.opts.MaxReqBytes, cp.target, func(ch Chunk) error {
-		skip, err := ck.observe(ch)
-		if err != nil {
-			a.callbackErr = err
-			return err
+		if !lookahead {
+			return q.transmit(ctx, e, cp, ck, &a, ch, false)
 		}
-		if skip {
-			a.emittedRecs += ch.Records
-			a.emittedBytes += int64(len(ch.Body))
-			return nil
-		}
-		if !a.markedInProgress {
-			if err := e.beforeAttempt(ctx); err != nil {
-				a.callbackErr = err
+		if buffered.Body != nil {
+			if err := q.transmit(ctx, e, cp, ck, &a, buffered, false); err != nil {
 				return err
 			}
-			if err := q.l.markInProgress(e.sp, q.opts.Now(), e.preSnap.modTime, cp); err != nil {
-				a.stateSaveErr = err
-				return err
-			}
-			a.markedInProgress = true
 		}
-		if err := q.pacer.Send(ctx, SendRequest{
-			Endpoint:         q.endpoint,
-			Path:             ch.Path,
-			ProjectID:        b.project.ProjectID,
-			Account:          q.opts.Account,
-			ServerKey:        q.serverKey,
-			Body:             ch.Body,
-			BeforeAttempt:    e.beforeAttempt,
-			FailOnSignInLost: q.opts.FailOnSignInLost,
-			CheckSignInLost:  q.opts.CheckSignInLost,
-		}); err != nil {
-			a.callbackErr, a.fromSend = err, true
-			return err
-		}
-		n, hash := ck.acked()
-		if err := q.l.updateCheckpoint(e.sp, n, hash); err != nil {
-			a.stateSaveErr = err
-			return err
-		}
-		a.emittedRecs += ch.Records
-		a.emittedBytes += int64(len(ch.Body))
+		buffered = ch
 		return nil
 	})
 	stampOpts := q.opts
@@ -98,6 +69,16 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 		MaxRecordTime: e.resumeMax,
 		AdmitPath:     e.resolver.admitPath(b.project.EnrollmentID),
 	}
+	var stream inputDigest
+	if lookahead {
+		readOpts.ObserveFile = stream.observe
+		readOpts.Activity = func(_ string, at time.Time) {
+			if at.IsZero() {
+				loss = true
+			}
+		}
+		readOpts.OnLoss = func() { loss = true }
+	}
 	streamErr := e.sp.source.ReadHistory(ctx, e.sp.file, readOpts, func(seg agents.HistorySegment) error {
 		if q.opts.PlanFirst {
 			if err := ctx.Err(); err != nil {
@@ -114,10 +95,14 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 			}
 		}
 		if !ok || target.Project.EnrollmentID != b.project.EnrollmentID {
+			loss = true
 			return nil
 		}
 		a.offsets = maxOffsets(a.offsets, seg.StreamOffsets)
 		prepared, n := prepareSegmentForUpload(seg, q.opts.Filter, e.policy, buildStampOptions(stampOpts, target), e.resumeMax)
+		if n != seg.RecordCount {
+			loss = true
+		}
 		if n == 0 || prepared.Empty() {
 			return nil
 		}
@@ -125,6 +110,18 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 	})
 	if streamErr == nil {
 		streamErr = chunker.Flush()
+	}
+	if lookahead {
+		match := streamErr == nil && !loss && !chunker.truncated && !chunker.traces.truncated && chunker.Dropped() == 0 && e.resumeMax.IsZero() && stream.digest(e.sp.file) == m.content && ck.verifyEOF() == nil
+		if !match && ctx.Err() == nil && a.stateSaveErr == nil && !a.fromSend && !errors.Is(a.callbackErr, errCheckpointMismatch) {
+			if err := m.transfer.retire(); err != nil {
+				a.stateSaveErr = err
+				streamErr = err
+			}
+		}
+		if streamErr == nil && buffered.Body != nil {
+			streamErr = q.transmit(ctx, e, cp, ck, &a, buffered, true)
+		}
 	}
 	if streamErr == nil {
 		if err := ck.verifyEOF(); err != nil {

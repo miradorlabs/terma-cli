@@ -121,6 +121,10 @@ func (c *APIHoldingsChecker) doHoldingsCall(ctx context.Context, client *api.Cli
 				return c.Retry.DeferRetry(PauseStateOffline, wait)
 			}
 		}
+		sustained := kind == holdingsOffline && offline.infinite && offline.attempt > offline.fastRetries || kind == holdingsThrottled && throttle.deferWait(wait)
+		if sustained && deferProjectWait(ctx, wait, RetryPhaseHoldings, status) {
+			return err
+		}
 		if kind == holdingsOffline {
 			client.CloseIdleConnections()
 		}

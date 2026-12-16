@@ -18,6 +18,8 @@ import (
 )
 
 type codexHistoryParser struct {
+	activity            func(string, time.Time)
+	onLoss              func()
 	sessionID           string
 	includeSupplemental bool
 	scanOnly            bool
@@ -89,12 +91,6 @@ func newCodexHistoryParser(sessionID string, includeSupplemental, scanOnly bool,
 	}
 }
 
-type codexRolloutLine struct {
-	Timestamp string          `json:"timestamp"`
-	Type      string          `json:"type"`
-	Payload   json.RawMessage `json:"payload"`
-}
-
 func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	line = bytes.TrimSpace(line)
 	if len(line) == 0 {
@@ -109,11 +105,17 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		case "", "session_meta", "turn_context", "event_msg":
 			return err
 		}
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return nil
 	}
 	var ts time.Time
-	if !p.scanOnly {
+	if !p.scanOnly || p.activity != nil {
 		ts = parseCodexTime(rec.Timestamp)
+		if ts.IsZero() && p.onLoss != nil {
+			p.onLoss()
+		}
 	}
 	switch rec.Type {
 	case "session_meta":
@@ -128,19 +130,12 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		return p.handleEventMsg(rec.Payload, ts)
 	case "response_item":
 		return p.handleResponseItem(rec.Payload, ts, offset)
+	default:
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 	}
 	return nil
-}
-
-func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time.Time) error {
-	var pl struct {
-		Usage *codexUsageNumbers `json:"usage"`
-	}
-	if json.Unmarshal(raw, &pl) != nil || pl.Usage == nil {
-		return nil
-	}
-	p.seenUsageRecord = true
-	return p.emitModelCall(*pl.Usage, ts)
 }
 
 func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) error {
@@ -196,7 +191,13 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
 			return err
 		}
+		if p.onLoss != nil {
+			p.onLoss()
+		}
 		return nil
+	}
+	if p.onLoss != nil && bytes.Equal(raw, []byte("null")) {
+		p.onLoss()
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
 	switch pl.Type {
@@ -325,7 +326,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			ContentItemKinds []string `json:"content_item_kinds"`
 		} `json:"internal_chat_message_metadata_passthrough"`
 	}
-	if json.Unmarshal(raw, &pl) != nil {
+	if !p.decodePayload(raw, &pl) {
 		return nil
 	}
 	switch pl.Type {
@@ -357,6 +358,9 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			return p.emitUserPrompt(text, ts)
 		case "assistant":
 			if p.scanOnly && !p.includeSupplemental {
+				if p.activity != nil && strings.TrimSpace(joinCodexText(pl.Content, "output_text")) != "" {
+					p.activity(p.cwd, ts)
+				}
 				return nil
 			}
 			text := joinCodexText(pl.Content, "output_text")
@@ -407,6 +411,9 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 	case "custom_tool_call_output", "function_call_output":
 		call, hadCall := p.pendingCalls[pl.CallID]
 		if !p.closeCall(pl.CallID) || !hadCall || call.Cwd != p.cwd {
+			if p.onLoss != nil {
+				p.onLoss()
+			}
 			return nil
 		}
 		if p.scanOnly {

@@ -16,6 +16,25 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
+func (p *codexHistoryParser) decodePayload(raw json.RawMessage, v any) bool {
+	err := json.Unmarshal(raw, v)
+	if p.onLoss != nil && (err != nil || len(raw) == 0 || raw[0] != '{') {
+		p.onLoss()
+	}
+	return err == nil
+}
+
+func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time.Time) error {
+	var pl struct {
+		Usage *codexUsageNumbers `json:"usage"`
+	}
+	if !p.decodePayload(raw, &pl) || pl.Usage == nil {
+		return nil
+	}
+	p.seenUsageRecord = true
+	return p.emitModelCall(*pl.Usage, ts)
+}
+
 func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time) error {
 	var pl struct {
 		ID               string          `json:"id"`
@@ -118,7 +137,7 @@ func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
 			} `json:"settings"`
 		} `json:"collaboration_mode"`
 	}
-	if json.Unmarshal(raw, &pl) != nil {
+	if !p.decodePayload(raw, &pl) {
 		return nil
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
@@ -236,7 +255,7 @@ func (p *codexHistoryParser) handleCompacted(raw json.RawMessage, ts time.Time) 
 		ModelContextWindow int64  `json:"model_context_window"`
 		AutoCompactLimit   int64  `json:"model_auto_compact_token_limit"`
 	}
-	_ = json.Unmarshal(raw, &pl)
+	_ = p.decodePayload(raw, &pl)
 	p.updateContextWindow(pl.ModelContextWindow, pl.AutoCompactLimit)
 	summaryBytes := int64(len(pl.Message))
 	trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(pl.Trigger, pl.Reason), pl.Auto)

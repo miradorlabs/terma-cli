@@ -50,10 +50,12 @@ type supervisedRun struct {
 	exit        int
 	exitSet     bool
 
-	retryMu    sync.Mutex
-	retryState string
-	retryAt    time.Time
-	retryErr   error
+	retryMu          sync.Mutex
+	retryState       string
+	retryAt          time.Time
+	retryErr         error
+	independentRetry bool
+	ownedUntil       time.Time
 }
 
 func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploadArgs) error {
@@ -68,9 +70,6 @@ func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploa
 	job, code := app.validateSupervisedJob(args, cfg.Environment, cfg.Project, cfg.ServerKeyAuthURL, cfg.ServerKeySignIn, lane, cfg.ProfileName)
 	if code != 0 {
 		return exitWith(code)
-	}
-	if job.NextAttemptAt.After(time.Now()) {
-		return exitWith(ExitYielded)
 	}
 	lowPriority := procinfo.SetLowPriority
 	if app.lowPriority != nil {
@@ -122,7 +121,7 @@ func (app *App) validateSupervisedJob(args historyUploadArgs, env, project, serv
 	if err != nil || !found {
 		return backfillmeta.Job{}, ExitNotSetUp
 	}
-	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning {
+	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning || job.NextAttemptAt.After(time.Now()) && !args.sup.ownsRetry(job.NextAttemptAt) {
 		return job, ExitYielded
 	}
 	serverKey := serverKeySignIn || lane == sendas.NoPersonLane
@@ -181,7 +180,7 @@ func (s *supervisedRun) stillValid() error {
 		return err
 	}
 	lane := s.app.profileLane(cfg)
-	args := historyUploadArgs{expectAccount: s.account, jobGen: s.job.Generation}
+	args := historyUploadArgs{expectAccount: s.account, jobGen: s.job.Generation, sup: s}
 	_, code := s.app.validateSupervisedJob(args, cfg.Environment, cfg.Project, cfg.ServerKeyAuthURL, cfg.ServerKeySignIn, lane, cfg.ProfileName)
 	return supervisedValidityError(code)
 }
@@ -324,6 +323,15 @@ func (s *supervisedRun) hardExit(code int) {
 		return
 	}
 	os.Exit(code)
+}
+
+func (s *supervisedRun) ownsRetry(deadline time.Time) bool {
+	if s == nil {
+		return false
+	}
+	s.retryMu.Lock()
+	defer s.retryMu.Unlock()
+	return s.retryErr == nil && s.ownedUntil.Equal(deadline)
 }
 
 func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, sum history.Summary, uploadErr error) error {

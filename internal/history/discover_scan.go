@@ -11,6 +11,7 @@ import (
 )
 
 type segSummary struct {
+	input            cachedSegment
 	requiresCheckout bool
 	target           RouteTarget
 	ok               bool
@@ -19,6 +20,9 @@ type segSummary struct {
 }
 
 type fileScan struct {
+	loss       bool
+	content    string
+	activity   map[string]int64
 	key        string
 	companions []agents.HistoryFile
 	skip       string
@@ -153,6 +157,18 @@ func scanHistoryFile(
 	if cache.enabled() {
 		fp, cacheable = fingerprintHistoryFile(src, f)
 	}
+	verify := cache != nil && cache.verify
+	if verify {
+		digest, err := sourceDigest(ctx, src, f)
+		if err != nil {
+			res.err = err
+			return res
+		}
+		res.content = digest
+		res.loss = f.Ambiguous
+		cacheable = cacheable && proofSource(f.SourceSystem) && len(companions) == 0
+		fp.tokenHash = digest
+	}
 	var priorOrigins map[string]string
 	if cacheable {
 		segs, hit, refresh := cache.lookup(ctx, f.SourceSystem, f.SessionID, fp)
@@ -162,6 +178,13 @@ func scanHistoryFile(
 				if err := ctx.Err(); err != nil {
 					res.err = err
 					return res
+				}
+				if verify {
+					if res.activity == nil {
+						res.activity = map[string]int64{}
+					}
+					res.activity[cs.Cwd] = cs.Activity
+					res.loss = res.loss || cs.Loss || cs.Ambiguous
 				}
 				remote := res.addSegment(ctx, cs.segment(f.SourceSystem, f.SessionID), resolver, consented)
 				if cache.store != nil && cs.WorktreeRemote == "" && remote != "" {
@@ -201,9 +224,19 @@ func scanHistoryFile(
 			}
 		},
 	}
+	var stream inputDigest
+	if verify {
+		opts.OnLoss = func() { res.loss = true }
+		opts.Activity = res.recordActivity
+		opts.ObserveFile = stream.observe
+		opts.ScanOnly = proofSource(f.SourceSystem)
+	}
 	res.err = src.ReadHistory(ctx, f, opts, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if verify && !opts.ScanOnly {
+			res.observeSegment(seg)
 		}
 		remote := res.addSegment(ctx, seg, resolver, consented)
 		worktree := cachedWorktreeRoot(seg.Cwd) != ""
@@ -219,6 +252,17 @@ func scanHistoryFile(
 		}
 		return nil
 	})
+	if verify {
+		if proofSource(f.SourceSystem) && stream.digest(f) != res.content {
+			res.loss = true
+			disableReuse = true
+		}
+		for i := range fresh {
+			fresh[i].Activity = res.activity[fresh[i].Cwd]
+			fresh[i].Loss = res.loss
+			fresh[i].Ambiguous = f.Ambiguous
+		}
+	}
 	if !disableReuse && res.err == nil && cacheable {
 		cache.stage(scanCacheRow{sourceSystem: f.SourceSystem, sessionID: f.SessionID, fp: fp, segments: fresh})
 	}
@@ -231,7 +275,7 @@ func (res *fileScan) addSegment(ctx context.Context, seg agents.HistorySegment, 
 		ok, skipReason = false, SkipNotSelected
 	}
 	if seg.RecordCount > 0 {
-		res.segs = append(res.segs, segSummary{requiresCheckout: seg.RequiresCheckout, target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
+		res.segs = append(res.segs, segSummary{input: cachedSegmentOf(seg), requiresCheckout: seg.RequiresCheckout, target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
 	}
 	if ok && target.Checkout.Worktree != "" && target.Checkout.Root == seg.Cwd && seg.IsWorktreePath() {
 		return sanitizeCachedRemote(target.Checkout.Remote)

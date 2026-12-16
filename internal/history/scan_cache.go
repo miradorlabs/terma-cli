@@ -25,6 +25,9 @@ const (
 )
 
 type cachedSegment struct {
+	Activity           int64  `json:"activity,omitempty"`
+	Loss               bool   `json:"loss,omitempty"`
+	Ambiguous          bool   `json:"ambiguous,omitempty"`
 	WorktreeRemote     string `json:"worktree_remote,omitempty"`
 	Cwd                string `json:"cwd,omitempty"`
 	FallbackRepoURL    string `json:"fallback_repo_url,omitempty"`
@@ -44,6 +47,7 @@ type scanFingerprint struct {
 }
 
 type scanCacheRow struct {
+	version      int
 	seenNS       int64
 	sourceSystem string
 	sessionID    string
@@ -55,6 +59,7 @@ type scanCache struct {
 	store    *Store
 	snapshot map[string]scanCacheRow
 	workers  int
+	verify   bool
 	now      time.Time
 	mu       sync.Mutex
 	pending  []scanCacheRow
@@ -73,7 +78,7 @@ func discoverWorkersFor(opts Options) int {
 }
 
 func newScanCache(opts Options, now time.Time) *scanCache {
-	c := &scanCache{workers: discoverWorkersFor(opts), now: now}
+	c := &scanCache{verify: opts.ReviewUploads && !opts.DryRun && !opts.ServerKey, workers: discoverWorkersFor(opts), now: now}
 	if opts.worktrees != nil {
 		c.store = opts.store
 	}
@@ -247,7 +252,7 @@ func (c *scanCache) lookup(ctx context.Context, sourceSystem, sessionID string, 
 	} else {
 		_ = c.store.read(func(_ context.Context, q queryer) error {
 			var err error
-			row, ok, err = loadScanCacheRow(ctx, q, sourceSystem, sessionID)
+			row, ok, err = loadScanCacheRow(ctx, q, sourceSystem, sessionID, c.verify)
 			return err
 		})
 	}
@@ -267,6 +272,10 @@ func (c *scanCache) stage(row scanCacheRow) {
 		return
 	}
 	c.mu.Lock()
+	row.version = scanCacheParserVersion
+	if c.verify {
+		row.version = 6
+	}
 	c.pending = append(c.pending, row)
 	var batch []scanCacheRow
 	if len(c.pending) >= scanCacheWriteBatch {

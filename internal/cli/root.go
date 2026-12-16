@@ -65,6 +65,9 @@ Every command is safe to run again.`,
 		SilenceErrors: true,
 		Version:       app.version,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if app.historyFixture != nil {
+				return app.checkHistoryFixture()
+			}
 			if app.dirErr == nil || worksWithoutDirs(cmd) {
 				return nil
 			}
@@ -216,6 +219,7 @@ type progressSpinner interface {
 }
 
 type App struct {
+	historyFixture       func() string
 	dir, stateDir        string
 	agentsFor            func(configDir string) *agents.Registry
 	agents               *agents.Registry

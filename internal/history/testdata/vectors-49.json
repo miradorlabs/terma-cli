@@ -1,0 +1,374 @@
+{
+  "version": 2,
+  "org": "00000000-0000-4000-8000-000000000001",
+  "project": "00000000-0000-4000-8000-000000000002",
+  "owner": "00000000-0000-4000-8000-000000000003",
+  "run": "019b78a0-0000-7000-8000-000000000001",
+  "source": "codex",
+  "root": "019b78a0-0000-7000-8000-000000000048",
+  "data": [
+    [
+      1,
+      0,
+      1,
+      0,
+      0,
+      "/v1/historical/logs",
+      "0a020a00",
+      "8fc29e135befdd00a6a445e4707679e0e27e00e8565b08d5e3bb401c6a5c5041",
+      "2/019b78a0-0000-7000-8000-000000000001/codex/1/0/1/0/0/e5898d855008de4dbbd9585ffe67889dac6ae66a670b33b690bf151bab6448e2/4d20d2f73d19196d3a96e10370812a6be94600cd75effc107ce12688739a78d2"
+    ],
+    [
+      1,
+      0,
+      1,
+      1,
+      1,
+      "/v1/historical/traces",
+      "0a020a00",
+      "23aab9210adb1696538ee2213491d85708f5c3445958211f10b2e7dc7f6ccf72",
+      "2/019b78a0-0000-7000-8000-000000000001/codex/1/0/1/1/1/e5898d855008de4dbbd9585ffe67889dac6ae66a670b33b690bf151bab6448e2/14c71da64258b103d2ef13782c63965bde7b726566a8268f4fb459456747d5a2"
+    ]
+  ],
+  "ends": [
+    [
+      "empty",
+      "codex",
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      [],
+      "02019b78a000007000800000000000000105636f64657800000000000000000000000000000000000000000000000000000000e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    [
+      "partial",
+      "codex",
+      10,
+      8,
+      1,
+      1,
+      0,
+      0,
+      2,
+      [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9
+      ],
+      "02019b78a000007000800000000000000105636f6465780000000a000000080000000100000001000000000000000000000002754cfd9dd0fbfe55a5ca86e1fc0e2f9468646ac3b8c8d203812753e9f6ed2bb1"
+    ],
+    [
+      "wrong_set",
+      "codex",
+      10,
+      8,
+      1,
+      1,
+      0,
+      0,
+      2,
+      [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "02019b78a000007000800000000000000105636f6465780000000a00000008000000010000000100000000000000000000000267949fdbd603ce8fa8ab1ca9c738c8b02f287c4102af05bc97ebde9e7d2b5497"
+    ],
+    [
+      "unknown_outcomes",
+      "codex",
+      5,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      [
+        1
+      ],
+      "02019b78a000007000800000000000000105636f64657800000005000000010000000100000001000000010000000100000003b40711a88c7039756fb8a73827eabe2c0fe5a0346ca7e0a104adc0fc764f528d"
+    ],
+    [
+      "held",
+      "claude",
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      [],
+      "02019b78a000007000800000000000000206636c6175646500000000000000000000000000000000000000000000000000000005e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    [
+      "zero_witness",
+      "codex",
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      [],
+      "02019b78a000007000800000000000000105636f64657800000001000000000000000100000000000000000000000000000000e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    [
+      "held_after_freeze",
+      "codex",
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      [],
+      "02019b78a000007000800000000000000105636f64657800000001000000000000000100000000000000000000000000000000e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    [
+      "clean_one",
+      "codex",
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      [
+        1
+      ],
+      "02019b78a000007000800000000000000105636f64657800000001000000010000000000000000000000000000000000000000b40711a88c7039756fb8a73827eabe2c0fe5a0346ca7e0a104adc0fc764f528d"
+    ]
+  ],
+  "codex_jsonl": [
+    {
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "type": "session_meta",
+      "payload": {
+        "id": "019b78a0-0000-7000-8000-000000000048",
+        "cwd": "/work/shop",
+        "originator": "codex_cli_rs",
+        "cli_version": "0.151.0",
+        "model_provider": "openai",
+        "git": {
+          "repository_url": "https://github.com/example/shop.git"
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:01.000Z",
+      "type": "event_msg",
+      "payload": {
+        "type": "user_message",
+        "message": "final prompt"
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:02.000Z",
+      "type": "response_item",
+      "payload": {
+        "type": "function_call",
+        "name": "exec_command",
+        "arguments": "{\"cmd\":\"printf A\"}",
+        "call_id": "call_k"
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:03.000Z",
+      "type": "response_item",
+      "payload": {
+        "type": "function_call_output",
+        "call_id": "call_k",
+        "output": "A"
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:04.000Z",
+      "type": "event_msg",
+      "payload": {
+        "type": "user_message",
+        "message": "last prompt"
+      }
+    }
+  ],
+  "owner_digest": "ab97467ee28928b22e3ab7cb57a833290a510b2c6a213f9985ae7bae97cf09e8",
+  "home": "e5898d855008de4dbbd9585ffe67889dac6ae66a670b33b690bf151bab6448e2",
+  "positive_total": [
+    [
+      1,
+      1,
+      1,
+      0,
+      0,
+      "/v1/historical/logs",
+      "0a020a00",
+      "8fc29e135befdd00a6a445e4707679e0e27e00e8565b08d5e3bb401c6a5c5041",
+      "2/019b78a0-0000-7000-8000-000000000001/codex/1/1/1/0/0/e5898d855008de4dbbd9585ffe67889dac6ae66a670b33b690bf151bab6448e2/4d20d2f73d19196d3a96e10370812a6be94600cd75effc107ce12688739a78d2"
+    ],
+    [
+      1,
+      1,
+      1,
+      1,
+      1,
+      "/v1/historical/traces",
+      "0a020a00",
+      "23aab9210adb1696538ee2213491d85708f5c3445958211f10b2e7dc7f6ccf72",
+      "2/019b78a0-0000-7000-8000-000000000001/codex/1/1/1/1/1/e5898d855008de4dbbd9585ffe67889dac6ae66a670b33b690bf151bab6448e2/14c71da64258b103d2ef13782c63965bde7b726566a8268f4fb459456747d5a2"
+    ]
+  ],
+  "codex_extension": [
+    {
+      "timestamp": "2026-01-01T00:00:05.000Z",
+      "type": "token_usage_record",
+      "payload": {
+        "usage": {
+          "input_tokens": 80,
+          "output_tokens": 20,
+          "total_tokens": 100
+        }
+      }
+    },
+    {
+      "timestamp": "2026-01-01T00:00:06.000Z",
+      "type": "response_item",
+      "payload": {
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "The answer is A."
+          }
+        ]
+      }
+    }
+  ],
+  "git_stage": {
+    "arguments": "{\"cmd\":\"git add file.txt\"}",
+    "output": "Process exited with code 0\nOutput:\n"
+  },
+  "claude_jsonl": [
+    {
+      "type": "user",
+      "timestamp": "2026-01-01T00:00:01.000Z",
+      "sessionId": "019b78a0-0000-7000-8000-000000000049",
+      "uuid": "019b78a0-0000-7000-8000-000000000051",
+      "cwd": "/work/shop",
+      "version": "2.1.301",
+      "gitBranch": "main",
+      "promptId": "019b78a0-0000-7000-8000-000000000053",
+      "message": {
+        "role": "user",
+        "content": "Which day had the most rain?"
+      }
+    },
+    {
+      "type": "assistant",
+      "timestamp": "2026-01-01T00:00:02.000Z",
+      "sessionId": "019b78a0-0000-7000-8000-000000000049",
+      "uuid": "019b78a0-0000-7000-8000-000000000052",
+      "cwd": "/work/shop",
+      "version": "2.1.301",
+      "gitBranch": "main",
+      "requestId": "req_weather",
+      "message": {
+        "id": "msg_weather",
+        "role": "assistant",
+        "model": "claude-opus-5-5",
+        "stop_reason": "end_turn",
+        "content": [
+          {
+            "type": "text",
+            "text": "Wednesday."
+          }
+        ],
+        "usage": {
+          "input_tokens": 80,
+          "output_tokens": 20,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0
+        }
+      }
+    }
+  ],
+  "paired_fold": {
+    "type": "model",
+    "subtype": "call",
+    "key": "req_weather",
+    "providerSession": "019b78a0-0000-7000-8000-000000000049",
+    "ids": [
+      "log_id",
+      "trace_id"
+    ],
+    "ns": [
+      "1767225602000000000",
+      "1767225603000000000"
+    ],
+    "parts": [
+      [],
+      []
+    ],
+    "version": 2,
+    "event_ns": "1767225602000000000"
+  },
+  "runs": {
+    "codex": "019b78a0-0000-7000-8000-000000000001",
+    "claude": "019b78a0-0000-7000-8000-000000000002"
+  },
+  "empty_mapping_response": {
+    "status": 200,
+    "X-Terma-History-Upload": "untracked",
+    "X-Terma-History-Session": null,
+    "tracked_splits": 0
+  },
+  "total_cases": [
+    {
+      "observed_rank": 1,
+      "header_total": 0,
+      "end": "clean_one",
+      "result": "consistent"
+    },
+    {
+      "observed_rank": 1,
+      "header_total": 1,
+      "end": "clean_one",
+      "result": "consistent"
+    },
+    {
+      "observed_rank": 1,
+      "header_total": 2,
+      "end": "clean_one",
+      "result": "conflict"
+    },
+    {
+      "observed_rank": 2,
+      "header_total": 0,
+      "end": "clean_one",
+      "result": "conflict"
+    }
+  ],
+  "notes": [
+    "Use runs[source] for ends. Independent examples reuse the same scoped run unless deliberately combined.",
+    "zero_witness and held_after_freeze have identical bytes because skip reasons stay local.",
+    "Empty-resource data vectors only test encoding and downgrade. clean_one belongs to the independently generated valid positive."
+  ]
+}

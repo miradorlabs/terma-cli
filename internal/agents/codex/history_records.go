@@ -31,6 +31,9 @@ const (
 )
 
 func (p *codexHistoryParser) ensureSegment(ts time.Time) {
+	if p.activity != nil {
+		p.activity(p.cwd, ts)
+	}
 	p.emittedAny = true
 	if !p.segStarted {
 		p.segStarted = true
@@ -187,7 +190,10 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 	if !ts.IsZero() && ts.UnixNano() > 0 {
 		nanos = uint64(ts.UnixNano())
 	}
-	outText, _ := cutUTF8(output, codexMaxToolOutput)
+	outText, cut := cutUTF8(output, codexMaxToolOutput)
+	if cut && p.onLoss != nil {
+		p.onLoss()
+	}
 	attrs := p.commonNativeAttrs("codex.tool_result", ts)
 	attrs = append(attrs,
 		cStrKV("call_id", callID),
@@ -225,6 +231,9 @@ func (p *codexHistoryParser) emitAssistantReply(msgID, text, phase string, ts ti
 	p.lastPromptText = ""
 	p.ensureSegment(ts)
 	cutText, truncated := cutUTF8(text, codexReplyMaxText)
+	if truncated && p.onLoss != nil {
+		p.onLoss()
+	}
 	nanos := uint64(0)
 	if !ts.IsZero() && ts.UnixNano() > 0 {
 		nanos = uint64(ts.UnixNano())

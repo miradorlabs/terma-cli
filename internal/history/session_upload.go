@@ -56,12 +56,19 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 		return nil, nil
 	}
 
-	resumeMax, cp := l.start(sp, i+1, len(q.queue), preSnap.modTime)
+	index, total := i+1, len(q.queue)
+	if sp.review != nil {
+		index, total = sp.review.index, sp.review.total
+	}
+	resumeMax, cp := l.start(sp, index, total, preSnap.modTime)
 	cp = cp.withDefaults(opts.Version)
 
 	lastCheckProject := freshProject
 	lastOrgEpochs := orgEpochSnapshot(freshState.Projects, freshProject.OrganizationID, freshProject.AuthURL)
 	beforeAttempt := func(attemptCtx context.Context) error {
+		if sp.review != nil && !sp.currentInput(attemptCtx, opts, b.project.EnrollmentID) {
+			return &preAttemptStopError{skipReason: SkipDeselected, reason: "history request changed during upload"}
+		}
 		curNow := opts.Now()
 		snap, statSkip, statErr := statSession(attemptCtx, sp.source, sp.file, sp.companions)
 		if statErr != nil {
@@ -79,6 +86,9 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 		}
 		if !ok {
 			return &preAttemptStopError{skipReason: checkSkip, reason: checkReason}
+		}
+		if sp.review != nil && (opts.State.StateID != checkState.StateID || opts.State.ConsentGeneration != checkState.ConsentGeneration) {
+			return &preAttemptStopError{skipReason: SkipDeselected, reason: "project selections changed after discovery"}
 		}
 		if !routingPoliciesMatch(freshState, checkState, curNow) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during upload; re-run to apply updated policy"}
@@ -107,6 +117,11 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 	}
 	att := q.runAttempt(ctx, env, cp)
 	if att.mismatched() {
+		if sp.review != nil {
+			if err := sp.review.transfer.retire(); err != nil {
+				return nil, err
+			}
+		}
 		cp = checkpointState{target: TargetChunkBytes, stamp: opts.Version}
 		if err := l.resetCheckpoint(sp, cp); err != nil {
 			return nil, err
@@ -193,7 +208,7 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 	if skipped, statErr := q.skipIfTranscriptChanged(ctx, sp, preSnap); statErr != nil || skipped {
 		return nil, statErr
 	}
-	return nil, l.done(sp, i+1, len(q.queue), att.emittedRecs, att.emittedBytes, att.offsets, opts.Now())
+	return nil, l.done(sp, index, total, att.emittedRecs, att.emittedBytes, att.offsets, opts.Now())
 }
 
 func (q *sessionQueue) skipIfTranscriptChanged(ctx context.Context, sp *routeSessionPlan, preSnap fileSnapshot) (bool, error) {

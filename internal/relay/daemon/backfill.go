@@ -45,6 +45,7 @@ const (
 var backfillBackoff = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute}
 
 type BackfillConfig struct {
+	RetryEnd    func(context.Context, backfillmeta.Job)
 	StateDir    string
 	Exe         string
 	Env         []string
@@ -69,8 +70,9 @@ type backfillHold struct {
 }
 
 type Backfill struct {
-	cfg   BackfillConfig
-	nudge chan struct{}
+	endCursor int
+	cfg       BackfillConfig
+	nudge     chan struct{}
 
 	mu        sync.Mutex
 	running   *backfillmeta.Job
@@ -139,16 +141,19 @@ func (b *Backfill) Run(stopCtx context.Context) {
 			b.runChild(stopCtx, job)
 			continue
 		}
+		finish := b.idleEnd(stopCtx)
 		t := time.NewTimer(b.pollDelay())
 		select {
 		case <-stopCtx.Done():
 			t.Stop()
+			finish()
 			return
 		case <-b.nudge:
 			t.Stop()
 			b.releaseNudgeHolds()
 		case <-t.C:
 		}
+		finish()
 	}
 }
 

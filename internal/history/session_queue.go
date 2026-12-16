@@ -69,6 +69,9 @@ func (l *routeLedger) droppedRecords(n int) {
 func (l *routeLedger) skip(sp *routeSessionPlan, reason string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if sp.review != nil {
+		sp.review.outcome = reason
+	}
 	l.sum.addSkippedSession(reason, 1)
 	if reason == SkipActive || reason == SkipUnreadable {
 		l.sum.addDeferred(reason, sp.file.SourceSystem, sp.file.SessionID)
@@ -153,6 +156,9 @@ func (l *routeLedger) orgAccessLost(opts Options, lost error, orgID, authURL str
 func (l *routeLedger) markFailedLocked(sp *routeSessionPlan, perm *PermanentError, at time.Time) error {
 	l.st.MarkFailed(sp.file.SourceSystem, sp.file.SessionID, at, perm.Reason, perm.Rejected)
 	if err := l.persist(func(s *Store, enrollment, projectID string) error {
+		if sp.review != nil {
+			return l.reviewResult(sp, failed, at)
+		}
 		return s.PutFailed(enrollment, projectID, l.st.Failed[sp.key])
 	}); err != nil {
 		return err
@@ -226,6 +232,9 @@ func (l *routeLedger) emptied(sp *routeSessionPlan) error {
 			return err
 		}
 	}
+	if sp.review != nil {
+		sp.review.outcome = SkipEmptyAfterFilter
+	}
 	l.sum.addSkippedSession(SkipEmptyAfterFilter, 1)
 	l.report(sessionEvent(ProgressSessionSkipped, l.b, sp, SkipEmptyAfterFilter))
 	return nil
@@ -237,6 +246,9 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 	l.st.MarkDone(sp.file.SourceSystem, sp.file.SessionID, at, records, bytes)
 	l.st.SetStreamOffsets(sp.file.SourceSystem, sp.file.SessionID, offsets)
 	if err := l.persist(func(s *Store, enrollment, projectID string) error {
+		if sp.review != nil {
+			return l.reviewResult(sp, untracked, at)
+		}
 		return s.PutDone(enrollment, projectID, l.st.Done[sp.key])
 	}); err != nil {
 		return err

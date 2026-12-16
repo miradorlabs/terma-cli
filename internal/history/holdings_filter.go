@@ -132,7 +132,7 @@ type holdingsGuard struct {
 
 func checkCandidateHoldings(ctx context.Context, opts Options, b *routeBucket, ids []string) (HeldSet, error) {
 	byID := make(map[string][]*routeSessionPlan)
-	protected := false
+	protected := opts.ReviewUploads
 	for _, sp := range b.sessions {
 		protected = protected || sp.hasRouteEvidence()
 		byID[sp.file.SessionID] = append(byID[sp.file.SessionID], sp)
@@ -168,7 +168,7 @@ func (g *holdingsGuard) check(ctx context.Context, ids []string) error {
 			}
 			seen[sp] = true
 			source := sp.file.SourceSystem
-			if !sp.routeEvidenceValid(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
+			if sp.review != nil && !sp.currentInput(ctx, g.opts, sp.review.enrollment) || !sp.routeEvidenceValid(ctx, g.opts.worktrees) || !consented[source] && !sourceConsented(sp.source, g.opts, g.global) {
 				if err := ctx.Err(); err != nil {
 					return err
 				}

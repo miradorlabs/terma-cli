@@ -121,6 +121,11 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 				hf.CompanionReadError = path
 				unreadable = append(unreadable, path)
 			}
+			if prev, exists := bySession[sid]; exists && opts.Verify {
+				hf.Ambiguous = true
+				prev.Ambiguous = true
+				bySession[sid] = prev
+			}
 			if prev, exists := bySession[sid]; !exists || hf.ModTime.After(prev.ModTime) {
 				bySession[sid] = hf
 			}
@@ -211,6 +216,8 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, opts.ScanOnly, emit)
+	p.onLoss = opts.OnLoss
+	p.activity = opts.Activity
 	p.setTitleReader(ctx)
 	p.disableScanCache = opts.DisableScanCache
 	p.observeOrigin = opts.ObserveOrigin
@@ -227,7 +234,11 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	if !info.Mode().IsRegular() {
 		return nil
 	}
-	br := bufio.NewReaderSize(f, 64<<10)
+	var input io.Reader = f
+	if opts.ObserveFile != nil {
+		input = opts.ObserveFile(file.Path, f)
+	}
+	br := bufio.NewReaderSize(input, 64<<10)
 	var scratch []byte
 	var offset int64
 	for {
@@ -242,6 +253,9 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 			if err := p.handleLine(line, offset); err != nil {
 				if _, syntax := errors.AsType[*json.SyntaxError](err); syntax && !json.Valid(line) && truncatedMessage(line) {
 					if _, peekErr := br.Peek(1); errors.Is(peekErr, io.EOF) {
+						if p.onLoss != nil {
+							p.onLoss()
+						}
 						break
 					}
 				}
