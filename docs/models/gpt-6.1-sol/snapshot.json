@@ -289,7 +289,7 @@
       "first": "26.1029.70936",
       "last": "26.1103.60933",
       "builds": 2,
-      "current": true,
+      "current": false,
       "params": {
         "include": [
           "reasoning.encrypted_content"

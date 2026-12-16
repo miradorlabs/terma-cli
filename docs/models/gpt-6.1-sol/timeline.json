@@ -3,6 +3,30 @@
   "id": "gpt-6.1-sol",
   "steps": [
     {
+      "at": "2026-12-16T14:24:44.742452199Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "harnesses/codex-desktop/default/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "codex-desktop/default",
+            "current"
+          ],
+          "title": "Codex app stopped using it as its default model",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [

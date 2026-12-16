@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-15T16:53:37.149786628Z",
+  "generated_at": "2026-12-16T14:24:44.742452199Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -47,11 +47,12 @@
       "knowledge_cutoff": "2026-05-18",
       "reasoning": true,
       "harnesses": [
-        "codex"
+        "codex",
+        "codex-desktop"
       ],
       "last_change": {
-        "at": "2026-12-12T00:38:01.349745882Z",
-        "changes": 3
+        "at": "2026-12-16T14:24:44.742452199Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -282,11 +283,9 @@
       "max_output": 128000,
       "knowledge_cutoff": "2026-04-30",
       "reasoning": true,
-      "harnesses": [
-        "codex-desktop"
-      ],
+      "harnesses": [],
       "last_change": {
-        "at": "2026-12-15T16:53:37.149786628Z",
+        "at": "2026-12-16T14:24:44.742452199Z",
         "changes": 1
       },
       "probed": false

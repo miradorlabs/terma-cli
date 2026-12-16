@@ -16437,8 +16437,32 @@
           "captured": false
         },
         "26.1212.42035": {
-          "captured_at": "2026-12-16T08:02:49.323349728Z",
-          "captured": false
+          "captured_at": "2026-12-16T14:20:44.308528337Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-6.3-astra",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": false,
+                "reasoning": {
+                  "context": "all_turns",
+                  "effort": "low"
+                },
+                "text": {
+                  "verbosity": "low"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-6-luna",
+              "role": "side_request"
+            }
+          ]
         }
       }
     },
