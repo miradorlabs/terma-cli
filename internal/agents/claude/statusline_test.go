@@ -200,3 +200,22 @@ func TestStatusLineExoticCommandsAndOptionsRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+func TestStatusLineSeenFromHomeIsNotItsOwnOverride(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	c := exporter{dir: t.TempDir()}
+	if _, err := c.InstallStatusLine(); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	st, err := c.StatusLineState(home)
+	if err != nil || !st.Installed || len(st.Overrides) != 0 {
+		t.Fatalf("state %+v err %v", st, err)
+	}
+	_ = os.WriteFile(home+"/.claude/settings.local.json", []byte(`{"statusLine":{"type":"command","command":"echo mine"}}`), 0o644)
+	st, err = c.StatusLineState(home)
+	if err != nil || len(st.Overrides) != 1 || !strings.HasSuffix(st.Overrides[0], "settings.local.json") {
+		t.Fatalf("overrides %+v err %v", st.Overrides, err)
+	}
+}

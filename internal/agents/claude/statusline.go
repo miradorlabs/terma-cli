@@ -296,6 +296,9 @@ func statusLineOverrides(cwd, userPath string) []string {
 	}
 	var out []string
 	for _, p := range candidates {
+		if sameFile(p, userPath) {
+			continue
+		}
 		data, err := os.ReadFile(p)
 		if err != nil {
 			continue
