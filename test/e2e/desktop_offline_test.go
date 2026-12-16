@@ -335,3 +335,46 @@ func TestDesktopFeedRefusesEscapingVersionOffline(t *testing.T) {
 		t.Errorf("a good feed: %v %v", rs, err)
 	}
 }
+
+func TestCodexComposerOffline(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs Node to run the desktop script")
+	}
+	const fixture = `
+import assert from "node:assert/strict"
+let changed, clicks = 0
+global.MutationObserver = class {
+    constructor(fn) { changed = fn }
+    observe() {}
+    disconnect() { changed = null }
+}
+const composer = { checkVisibility: () => true, focus() { document.activeElement = this } }
+const skip = {
+    innerText: "Skip", checkVisibility: () => true, getAttribute: () => null,
+    click() {
+        clicks++
+        queueMicrotask(() => { changed(); show("New thread", [composer]); changed() })
+    }
+}
+function show(text, editors) {
+    global.document = {
+        body: {innerText: text},
+        querySelectorAll: selector => selector.includes("button") ? [skip] : editors,
+    }
+}
+async function test(text, editors, wantClicks) {
+    show(text, editors)
+    const ready = await (` + codexComposer + `)(1000)
+    assert.equal(ready, true)
+    assert.equal(document.activeElement, composer)
+    assert.equal(clicks, wantClicks)
+    assert.ok(!changed)
+}
+await test("New thread\nSkip", [composer], 0)
+await test("What type of work do you do?\nCustomize ChatGPT to fit the way you work\nContinue\nSkip", [], 1)
+`
+	if out, err := exec.Command(node, "--input-type=module", "-e", fixture).CombinedOutput(); err != nil {
+		t.Fatalf("Codex composer: %v\n%s", err, out)
+	}
+}

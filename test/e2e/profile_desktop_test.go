@@ -151,6 +151,37 @@ func TestClaudeDesktopProfile(t *testing.T) {
 	})
 }
 
+const codexComposer = `timeout => new Promise(resolve => {
+    let skipped = false
+    const observer = new MutationObserver(check)
+    const timer = setTimeout(() => finish(false), timeout)
+    function finish(ready) {
+        observer.disconnect()
+        clearTimeout(timer)
+        resolve(ready)
+    }
+    function check() {
+        if (!document.body) return
+        if (document.body.innerText.includes("What type of work do you do?")) {
+            if (skipped) return
+            const skip = [...document.querySelectorAll('button, [role=button]')].find(
+                b => b.innerText.trim() === "Skip" && b.checkVisibility() && !b.disabled && b.getAttribute("aria-disabled") !== "true")
+            if (skip) {
+                skipped = true
+                skip.click()
+            }
+            return
+        }
+        for (const e of document.querySelectorAll('[contenteditable=true], [role=textbox], textarea')) {
+            if (!e.checkVisibility() || e.disabled || e.readOnly) continue
+            e.focus()
+            if (document.activeElement === e) return finish(true)
+        }
+    }
+    observer.observe(document, {subtree: true, childList: true, attributes: true, characterData: true})
+    check()
+})`
+
 func TestCodexDesktopProfile(t *testing.T) {
 	forEachDesktopApp(t, "codex-desktop", func(t *testing.T, app DesktopApp) {
 		track(t)
@@ -215,18 +246,15 @@ trust_level = "trusted"
 			t.Fatal(err)
 		}
 		defer page.Close()
-		composer := `(() => { const e = document.querySelector('[contenteditable=true], [role=textbox], textarea'); if (!e) return false; e.focus(); return true; })()`
-		deadline := time.Now().Add(90 * time.Second)
-		for ok := false; !ok; {
-			v, _ := page.Eval(composer)
-			ok, _ = v.(bool)
-			if !ok && time.Now().After(deadline) {
-				r.Snap("1-no-composer")
-				t.Fatalf("the Codex app showed no composer:\n%s", tail(page.Text(), 3000))
-			}
-			if !ok {
-				time.Sleep(2 * time.Second)
-			}
+		const wait = 90 * time.Second
+		ready, err := page.Eval(fmt.Sprintf("(%s)(%d)", codexComposer, wait.Milliseconds()), wait+5*time.Second)
+		if err != nil {
+			r.Snap("1-no-composer")
+			t.Fatalf("wait for the Codex composer: %v", err)
+		}
+		if ready != true {
+			r.Snap("1-no-composer")
+			t.Fatalf("the Codex app showed no composer:\n%s", tail(page.Text(), 3000))
 		}
 		r.Snap("1-composer")
 		if err := page.Type(profilePrompt); err != nil {
