@@ -224,12 +224,12 @@ func (p *inventory) stageMember(ctx context.Context, stmt *sql.Stmt, w *routeWor
 		known = known && root == parents[len(parents)-1]
 	}
 	prev, wasFailed := w.st.IsFailed(sp.key)
-	resume := w.st.IsInProgress(sp.key) || wasFailed && p.opts.RetryFailed
+	resume := w.st.IsInProgress(sp.key) || wasFailed && p.opts.retryFailure(prev)
 	skip := ""
 	switch {
 	case w.st.IsDone(sp.key):
 		skip = SkipAlreadyDone
-	case wasFailed && !p.opts.RetryFailed:
+	case wasFailed && !p.opts.retryFailure(prev):
 		skip = SkipFailedPreviously
 		p.sum.Failed = append(p.sum.Failed, FailedSession{EnrollmentID: eid, ProjectID: w.b.project.ProjectID, ProjectLabel: w.b.label, SourceSystem: f.SourceSystem, SessionID: f.SessionID, Reason: prev.Reason, RejectedRecords: prev.RejectedRecords, FailedAt: prev.FailedAt, Previously: true})
 	}

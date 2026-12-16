@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,6 +59,11 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 	}
 
 	bySession := map[string]agents.HistoryFile{}
+	var unreadable []agents.HistoryFile
+	noteUnreadable := func(path string) {
+		h := sha256.Sum256([]byte(path))
+		unreadable = append(unreadable, agents.HistoryFile{SourceSystem: claudeSourceSystem, SessionID: fmt.Sprintf("unreadable-%x", h[:8]), Path: path, ModTime: now, OutsideSince: !opts.Since.IsZero() && now.Before(opts.Since), CompanionReadError: path})
+	}
 	for _, pe := range projEntries {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -69,7 +75,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 		entries, err := os.ReadDir(projPath)
 		if err != nil {
 			if opts.Verify {
-				return nil, err
+				noteUnreadable(projPath)
 			}
 			continue
 		}
@@ -83,7 +89,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 			mainPath := filepath.Join(projPath, ent.Name())
 			info, err := ent.Info()
 			if err != nil && opts.Verify {
-				return nil, err
+				noteUnreadable(mainPath)
 			}
 			if err != nil || !info.Mode().IsRegular() {
 				continue
@@ -128,7 +134,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 		}
 	}
 
-	out := make([]agents.HistoryFile, 0, len(bySession))
+	out := unreadable
 	for _, hf := range bySession {
 		out = append(out, hf)
 	}

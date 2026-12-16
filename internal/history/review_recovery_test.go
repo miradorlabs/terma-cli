@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -239,11 +240,20 @@ func TestUploadV2Overlap(t *testing.T) {
 		e.write(filepath.Join(filepath.Dir(path), name+".jsonl"), strings.ReplaceAll(string(b), id, name))
 	}
 	sent, asked := make(chan struct{}), make(chan struct{})
+	var reached atomic.Int32
+	nextPage := make(chan struct{})
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
-	c.respond = func(_ http.ResponseWriter, i int) {
-		if i == 1 {
+	c.before = func() {
+		switch reached.Add(1) {
+		case 65:
+			close(nextPage)
+		case 1:
 			close(sent)
+			select {
+			case <-nextPage:
+			case <-ctx.Done():
+			}
 			select {
 			case <-asked:
 			case <-ctx.Done():
@@ -274,5 +284,79 @@ func TestUploadV2Overlap(t *testing.T) {
 			t.Fatal("invalid open-plan rank")
 		}
 		ranks[fields[3]] = true
+	}
+}
+
+func TestUploadV2StalePermissionOnRetry(t *testing.T) {
+	e, c, o := vectorFixture(t, "codex")
+	vectorFile(e, "codex", readVectors(t).Codex[:2])
+	o.Supervised = true
+	o.ReviewRequest = uuid.NewString()
+	c.endResponse = func(w http.ResponseWriter, _ *http.Request, i int) {
+		if i == 1 {
+			w.WriteHeader(503)
+			return
+		}
+		w.WriteHeader(204)
+	}
+	if _, err := Upload(t.Context(), o); err != nil || len(c.ends) != 1 {
+		t.Fatal("first notice", err)
+	}
+	o.Now = func() time.Time { return e.now.Add(time.Minute) }
+	competing := o.State.Projects[0]
+	competing.EnrollmentID = "other"
+	competing.ProjectID = "project-b"
+	competing.Policy.ProjectID = competing.ProjectID
+	o.State.Projects = append(o.State.Projects, competing)
+	if err := RetryHistoryEnd(t.Context(), o); err != nil || len(c.ends) != 1 {
+		t.Fatal("obsolete route sent notice", err)
+	}
+}
+func TestUploadV2GenerationRecovery(t *testing.T) {
+	e, c, o := vectorFixture(t, "codex")
+	vectorFile(e, "codex", readVectors(t).Codex[:2])
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c.respond = func(_ http.ResponseWriter, n int) {
+		if n == 1 {
+			cancel()
+			panic(http.ErrAbortHandler)
+		}
+	}
+	_, _ = Upload(ctx, o)
+	o.ReviewGeneration = "changed"
+	sum, err := Upload(t.Context(), o)
+	if err != nil || sum.SentSessions != 1 || len(c.markers) != 2 || c.markers[1] != "" || len(c.ends) != 0 {
+		t.Fatalf("ordinary retry failed sent=%d posts=%d finishes=%d err=%v", sum.SentSessions, len(c.markers), len(c.ends), err)
+	}
+}
+func TestUploadV2IncompleteDesktop(t *testing.T) {
+	e, c, o := vectorFixture(t, "claude")
+	o.PlanFirst = true
+	path := vectorFile(e, "claude", readVectors(t).Claude)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.TrimSuffix(filepath.Base(path), ".jsonl")
+	active := uuid.NewString()
+	other := filepath.Join(filepath.Dir(path), active+".jsonl")
+	e.write(other, strings.ReplaceAll(string(b), id, active))
+	if err = os.Chtimes(other, e.now, e.now); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := Upload(t.Context(), o)
+	if err != nil || sum.SentSessions != 1 || len(c.ends) != 0 {
+		t.Fatalf("first pass sent=%d finishes=%d err=%v", sum.SentSessions, len(c.ends), err)
+	}
+	o.Now = func() time.Time { return e.now.Add(2 * time.Hour) }
+	sum, err = Upload(t.Context(), o)
+	if err != nil || sum.SentSessions != 1 || len(c.ends) != 1 {
+		t.Fatalf("recovery sent=%d finishes=%d err=%v", sum.SentSessions, len(c.ends), err)
+	}
+	for _, m := range c.markers {
+		if m != "" && strings.Split(m, "/")[4] != "2" {
+			t.Fatal("changed positive total")
+		}
 	}
 }

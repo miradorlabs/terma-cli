@@ -11,16 +11,16 @@ import (
 )
 
 type reviewGroup struct {
-	category, sequence int
-	source, root       string
-	count, offset      int
+	sequence      int
+	source, root  string
+	count, offset int
 }
 
 func (p *inventory) nextGroups(ctx context.Context, eid string, after reviewGroup) ([]reviewGroup, error) {
 	var gs []reviewGroup
 	offset := after.offset + after.count
 	err := p.opts.store.read(func(_ context.Context, q queryer) error {
-		rows, err := q.QueryContext(ctx, `SELECT 0,g.sequence,g.source,g.root,
+		rows, err := q.QueryContext(ctx, `SELECT g.sequence,g.source,g.root,
   (SELECT count(*) FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root AND a.skip='')
   FROM upload_v2_groups g INDEXED BY upload_v2_sequence
   WHERE enrollment=? AND sequence>0 AND (sequence,source,root)>(?,?,?)
@@ -31,7 +31,7 @@ func (p *inventory) nextGroups(ctx context.Context, eid string, after reviewGrou
 		defer func() { _ = rows.Close() }()
 		for rows.Next() {
 			g := reviewGroup{offset: offset}
-			if err := rows.Scan(&g.category, &g.sequence, &g.source, &g.root, &g.count); err != nil {
+			if err := rows.Scan(&g.sequence, &g.source, &g.root, &g.count); err != nil {
 				return err
 			}
 			offset += g.count
@@ -45,6 +45,9 @@ func (p *inventory) nextGroups(ctx context.Context, eid string, after reviewGrou
 func (p *inventory) send(ctx context.Context, w *routeWork) error {
 	eid := w.b.project.EnrollmentID
 	ri := p.routes[eid]
+	if ri.total == 0 {
+		return nil
+	}
 	if ri.queue == nil {
 		q := newSessionQueue(p.opts, w, p.window, p.report, p.blocked, p.sum)
 		ri.queue = &q
@@ -55,67 +58,80 @@ func (p *inventory) send(ctx context.Context, w *routeWork) error {
 	if after.sequence == 0 {
 		after.offset = ri.offset
 	}
-
-	for ri.total > 0 {
-		groups, err := p.nextGroups(ctx, eid, after)
+	remaining := ri.total - (after.offset + after.count - ri.offset)
+	if remaining <= 0 {
+		return nil
+	}
+	work, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	var stop *routeStop
+	var fatal error
+	workers := min(max(p.opts.Workers, 1), remaining)
+	jobs := make(chan reviewGroup, workers)
+	for range workers {
+		wg.Go(func() {
+			for g := range jobs {
+				if work.Err() != nil {
+					return
+				}
+				n, s, err := p.uploadFamily(work, q, g)
+				mu.Lock()
+				remaining -= n
+				if err != nil && fatal == nil && (!errors.Is(err, context.Canceled) || work.Err() == nil) {
+					fatal = err
+					cancel(errWorkerStopped)
+				}
+				if s != nil && stop == nil {
+					stop = s
+					cancel(errWorkerStopped)
+				}
+				mu.Unlock()
+			}
+		})
+	}
+	var fetchErr error
+feed:
+	for work.Err() == nil {
+		groups, err := p.nextGroups(work, eid, after)
 		if err != nil {
-			return err
+			if work.Err() == nil {
+				fetchErr = err
+				cancel(errWorkerStopped)
+			}
+			break
 		}
 		if len(groups) == 0 {
 			break
 		}
-		work, cancel := context.WithCancelCause(ctx)
-		var mu sync.Mutex
-		var wg sync.WaitGroup
-		var stop *routeStop
-		var fatal error
-		completed := 0
-		jobs := make(chan reviewGroup, len(groups))
 		for _, g := range groups {
 			if g.count > 0 {
-				jobs <- g
-			}
-		}
-		close(jobs)
-		for range min(max(p.opts.Workers, 1), len(groups)) {
-			wg.Go(func() {
-				for g := range jobs {
-					if work.Err() != nil {
-						return
-					}
-					n, s, err := p.uploadFamily(work, q, g)
-					mu.Lock()
-					completed += n
-					if err != nil && fatal == nil && (!errors.Is(err, context.Canceled) || work.Err() == nil) {
-						fatal = err
-						cancel(errWorkerStopped)
-					}
-					if s != nil && stop == nil {
-						stop = s
-						cancel(errWorkerStopped)
-					}
-					mu.Unlock()
+				select {
+				case jobs <- g:
+				case <-work.Done():
+					break feed
 				}
-			})
-		}
-		wg.Wait()
-		cancel(nil)
-		if fatal != nil {
-			return fatal
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if stop != nil {
-			q.l.stopRoute(ri.total-(after.offset+after.count-ri.offset)-completed, stop)
-			if !stop.settled && !stop.terminal {
-				return nil
 			}
-			return p.completePass(ctx, w, true)
+			after = g
 		}
-		after = groups[len(groups)-1]
-		ri.after = after
 	}
+	close(jobs)
+	wg.Wait()
+	if fetchErr != nil {
+		return fetchErr
+	}
+	if fatal != nil {
+		return fatal
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if stop != nil {
+		q.l.stopRoute(remaining, stop)
+		return nil
+	}
+	ri.after = after
 	return nil
 }
 

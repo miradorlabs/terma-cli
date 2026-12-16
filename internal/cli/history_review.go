@@ -39,17 +39,15 @@ func (app *App) reviewOptions(opts *history.Options, args historyUploadArgs, cfg
 	raw, _ := json.Marshal([]any{env, cwd})
 	digest := sha256.Sum256(raw)
 	opts.ReviewDiscovery = hex.EncodeToString(digest[:])
-	job, found, err := backfillmeta.LoadJob(app.stateDir, opts.Account, opts.Profile)
 	opts.ReviewAllowed = func() bool {
-		if opts.ReviewGeneration == "" || app.historyFixture() != opts.ReviewGeneration || err != nil || !app.stateReady() {
+		if opts.ReviewGeneration == "" || app.historyFixture() != opts.ReviewGeneration || !app.stateReady() {
 			return false
 		}
-		if args.sup != nil && (!found || job.Generation != args.sup.job.Generation || args.sup.yielded.Load() || backfillmeta.IntentBusy(app.stateDir, opts.Account, opts.Profile)) {
-			return false
-		}
-		current, exists, loadErr := backfillmeta.LoadJob(app.stateDir, opts.Account, opts.Profile)
-		if loadErr != nil || exists != found || current.Generation != job.Generation || current.DesiredState == backfillmeta.DesiredPaused {
-			return false
+		if args.sup != nil {
+			current, exists, loadErr := backfillmeta.LoadJob(app.stateDir, opts.Account, opts.Profile)
+			if loadErr != nil || !exists || current.Generation != args.sup.job.Generation || current.DesiredState != backfillmeta.DesiredRunning || args.sup.yielded.Load() || backfillmeta.IntentBusy(app.stateDir, opts.Account, opts.Profile) {
+				return false
+			}
 		}
 		fresh, loadErr := app.loadProfileConfig(opts.Profile)
 		return loadErr == nil && fresh.AuthURL == cfg.AuthURL && fresh.OTLPURL == cfg.OTLPURL && fresh.Environment == cfg.Environment && app.profileLane(fresh) == opts.Account
@@ -62,12 +60,15 @@ type endSignIn struct {
 }
 
 func (s endSignIn) Token(ctx context.Context, account string) (string, error) {
-	if ctx.Err() != nil || s.held.Account() != account || s.held.Expired() || !s.held.RetiredAt.IsZero() || s.Account() != account {
+	if ctx.Err() != nil || s.held.Account() != account || !s.held.RetiredAt.IsZero() || s.Account() != account {
 		return "", auth.ErrNotLoggedIn
 	}
 	ident, err := auth.LoadIdentity(s.cfg.Dir, s.cfg.ProfileName)
 	if err != nil || ident.SessionID != s.held.SessionID || !ident.RetiredAt.IsZero() {
 		return "", auth.ErrNotLoggedIn
+	}
+	if s.held.Expired() {
+		return s.signInSource.Token(ctx, account)
 	}
 	return s.held.AccessToken, nil
 }
@@ -85,7 +86,7 @@ func (app *App) retryHistoryEnd(ctx context.Context, j backfillmeta.Job) {
 		return
 	}
 	held, err := auth.LoadCredential(cfg.Dir, j.Profile)
-	if err != nil || held.Expired() || held.Account() != j.Account || held.CheckEnvironment(cfg.AuthURL) != nil {
+	if err != nil || !held.RetiredAt.IsZero() || held.Account() != j.Account || held.CheckEnvironment(cfg.AuthURL) != nil {
 		return
 	}
 	generation := app.historyFixture()

@@ -111,3 +111,25 @@ func reviewHome(run uuid.UUID, source, root string) ([32]byte, error) {
 	h.Sum(out[:0])
 	return out, nil
 }
+
+func parkObsolete(ctx context.Context, tx *sql.Tx, eid, source, authority string) error {
+	const obsolete = `SELECT run FROM upload_v2_runs WHERE enrollment=? AND source=? AND closed=0 AND authority<>? AND authority<>''`
+	if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_slots SET reason='authority_changed',lost=1 WHERE result=0 AND run IN (`+obsolete+")", eid, source, authority); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM upload_v2_members WHERE run IN ("+obsolete+")", eid, source, authority); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "UPDATE upload_v2_runs SET authority='',intent='' WHERE run IN ("+obsolete+")", eid, source, authority)
+	return err
+}
+
+func refreshGeneration(ctx context.Context, tx *sql.Tx, run, eid, generation string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE upload_v2_runs SET generation=?1 WHERE run=?2 AND generation<>?1 AND closed=0
+ AND NOT EXISTS(SELECT 1 FROM upload_v2_slots WHERE run=?2 AND (possible=1 OR terminal=1 OR confirmed=1))
+ AND NOT EXISTS(SELECT 1 FROM upload_v2_frontier f LEFT JOIN upload_v2_stage a
+ ON a.member=f.member AND a.enrollment=?3 AND a.root=f.root WHERE f.run=?2 AND
+ (a.member IS NULL OR (a.digest<>f.digest AND NOT (a.eligible AND f.assigned AND EXISTS(
+ SELECT 1 FROM upload_v2_members m JOIN upload_v2_slots s USING(run,rank) WHERE m.run=?2 AND m.member=f.member AND m.result=0 AND s.lost=0)))))`, generation, run, eid)
+	return err
+}

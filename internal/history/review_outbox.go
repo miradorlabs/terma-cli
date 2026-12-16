@@ -298,7 +298,7 @@ func RetryHistoryEnd(ctx context.Context, o Options) error {
 func (o Options) pendingReview(ctx context.Context) (bool, error) {
 	var found bool
 	err := o.store.read(func(_ context.Context, q queryer) error {
-		return q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM upload_v2_runs r WHERE closed=0 AND (r.request=?1 OR EXISTS(SELECT 1 FROM upload_v2_owners o WHERE o.run=r.run AND o.request=?1)))`, o.ReviewRequest).Scan(&found)
+		return q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM upload_v2_runs r WHERE closed=0 AND r.authority<>'' AND (r.request=?1 OR EXISTS(SELECT 1 FROM upload_v2_owners o WHERE o.run=r.run AND o.request=?1)))`, o.ReviewRequest).Scan(&found)
 	})
 	return found, err
 }

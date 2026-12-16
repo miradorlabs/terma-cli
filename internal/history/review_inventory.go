@@ -36,8 +36,14 @@ func (o Options) authority(st routing.State, t routing.Project) string {
 	if endpoint == "" || user == "" {
 		return ""
 	}
-	t.Policy.FetchedAt = time.Time{}
-	return reviewHash(st.StateID, st.ConsentGeneration, st.Account, st.Profile, t.EnrollmentID, t.OrganizationID, t.ProjectID, t.AuthURL, t.Personal, t.Policy, user, endpoint)
+	routes := make([]string, 0, len(st.Projects))
+	now := o.Now()
+	for _, project := range st.Projects {
+		state := project.StateAt(now)
+		project.Policy.FetchedAt = time.Time{}
+		routes = append(routes, reviewHash(project.EnrollmentID, project.OrganizationID, project.ProjectID, project.AuthURL, project.Personal, project.Epoch, state, project.Policy))
+	}
+	return reviewHash(st.StateID, st.ConsentGeneration, st.Account, st.Profile, t.EnrollmentID, routes, user, endpoint)
 }
 
 func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
@@ -60,6 +66,9 @@ func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
 		eid := t.EnrollmentID
 		ri := &projectInventory{authority: o.authority(o.State, t), runs: map[string]string{}, cutoff: o.Since}
 		p.routes[eid] = ri
+		if ri.authority == "" && o.blockedLegacy[eid] == nil {
+			p.sum.ProjectIssues = append(p.sum.ProjectIssues, ProjectIssue{EnrollmentID: eid, ProjectID: t.ProjectID, ProjectLabel: planner.labelFor(t), Reason: "history upload requires the current project identity"})
+		}
 		if ri.authority == "" || o.blockedLegacy[eid] != nil {
 			continue
 		}
@@ -75,7 +84,7 @@ func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
 		return ri != nil && ri.authority != "" && o.authority(st, t) == ri.authority
 	}
 	slices.Sort(bindings)
-	p.intent = reviewHash(o.Account, o.Profile, o.AuthURL, names, bindings, o.SourcesChosen, cmp.Or(o.ReviewSince, o.Since.UTC().String()), p.window, o.RetryFailed, o.ReviewDiscovery)
+	p.intent = reviewHash(o.Account, o.Profile, o.AuthURL, names, bindings, o.SourcesChosen, cmp.Or(o.ReviewSince, o.Since.UTC().String()), p.window, o.RetryFailed, o.ReviewDiscovery, o.PlanFirst)
 	if _, err := o.store.db.ExecContext(ctx, "PRAGMA temp_store=FILE"); err != nil {
 		return err
 	}
@@ -84,16 +93,15 @@ func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
 			return err
 		}
 		var cutoff string
-		err := tx.QueryRowContext(ctx, `SELECT request,cutoff FROM upload_v2_runs WHERE intent=? AND (closed=0 OR request=?) ORDER BY request=? DESC,rowid LIMIT 1`, p.intent, o.ReviewRequest, o.ReviewRequest).Scan(&p.request, &cutoff)
+		err := tx.QueryRowContext(ctx, `SELECT request,cutoff FROM upload_v2_runs r WHERE intent=?1 AND (closed=0 OR EXISTS(
+   SELECT 1 FROM upload_v2_owners o WHERE o.request=?2 AND o.run=r.run))
+   ORDER BY EXISTS(SELECT 1 FROM upload_v2_owners o WHERE o.request=?2 AND o.run=r.run) DESC,rowid LIMIT 1`, p.intent, o.ReviewRequest).Scan(&p.request, &cutoff)
 		if errors.Is(err, sql.ErrNoRows) {
-			p.request = o.ReviewRequest
-			if p.request == "" {
-				id, err := uuid.NewV7()
-				if err != nil {
-					return err
-				}
-				p.request = id.String()
+			id, err := uuid.NewV7()
+			if err != nil {
+				return err
 			}
+			p.request = id.String()
 			cutoff = o.Since.UTC().Format(time.RFC3339Nano)
 		} else if err != nil {
 			return err
@@ -107,6 +115,9 @@ func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
 			ri := p.routes[eid]
 			ri.cutoff = o.Since
 			for source := range ri.runs {
+				if err := parkObsolete(ctx, tx, eid, source, ri.authority); err != nil {
+					return err
+				}
 				id, err := uuid.NewV7()
 				if err != nil {
 					return err
@@ -115,12 +126,12 @@ func (p *inventory) start(ctx context.Context, planner *routePlanner) error {
  VALUES(?,?,?,?,?,?,?,?,?,0,0,0,0,?) ON CONFLICT(request,enrollment,source) DO NOTHING`, id.String(), p.request, p.intent, eid, t.ProjectID, ri.authority, source, reviewHash(o.ReviewGeneration), cutoff, o.PlanFirst); err != nil {
 					return err
 				}
-				var run, authority, intent, generation string
+				var run, authority, intent string
 				var closed bool
-				if err := tx.QueryRowContext(ctx, "SELECT run,closed,authority,intent,generation FROM upload_v2_runs WHERE request=? AND enrollment=? AND source=?", p.request, eid, source).Scan(&run, &closed, &authority, &intent, &generation); err != nil {
+				if err := tx.QueryRowContext(ctx, "SELECT run,closed,authority,intent FROM upload_v2_runs WHERE request=? AND enrollment=? AND source=?", p.request, eid, source).Scan(&run, &closed, &authority, &intent); err != nil {
 					return err
 				}
-				if authority != ri.authority || intent != p.intent || generation != reviewHash(o.ReviewGeneration) {
+				if authority != ri.authority || intent != p.intent {
 					return errInventory
 				}
 				if closed {
@@ -216,7 +227,7 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 			if err := p.addPlan(ctx, w, &plan); err != nil {
 				return err
 			}
-		} else if err := p.completePass(ctx, w, false); err != nil {
+		} else if err := p.completePass(ctx, w); err != nil {
 			return err
 		}
 	}
@@ -235,7 +246,7 @@ func reviewUpload(ctx context.Context, planner *routePlanner, window time.Durati
 				return err
 			}
 			if w.b.carry == nil {
-				if err := p.completePass(ctx, w, false); err != nil {
+				if err := p.completePass(ctx, w); err != nil {
 					return err
 				}
 			}

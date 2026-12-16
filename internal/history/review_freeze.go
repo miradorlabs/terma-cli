@@ -33,7 +33,7 @@ func (p *inventory) stageFrontier(ctx context.Context, eid string) error {
  AND NOT EXISTS(SELECT 1 FROM upload_v2_members m JOIN upload_v2_runs r USING(run) WHERE m.enrollment=a.enrollment AND m.member=a.member AND r.authority=? AND r.closed=0)`, eid, source, run, ri.authority); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_stage AS a SET eligible=0 WHERE enrollment=? AND source=? AND EXISTS(SELECT 1 FROM upload_v2_frontier f WHERE f.run=? AND f.member=a.member AND f.digest<>a.digest)`, eid, source, run); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_stage AS a SET eligible=0 WHERE enrollment=? AND source=? AND EXISTS(SELECT 1 FROM upload_v2_frontier f WHERE f.run=? AND f.assigned=0 AND f.member=a.member AND f.digest<>a.digest)`, eid, source, run); err != nil {
 				return err
 			}
 			var missing bool
@@ -42,6 +42,19 @@ func (p *inventory) stageFrontier(ctx context.Context, eid string) error {
 			}
 			if missing {
 				p.incomplete[source] = true
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_stage AS a SET eligible=0 WHERE enrollment=? AND source=? AND resume=1
+ AND NOT EXISTS(SELECT 1 FROM upload_v2_members m WHERE m.enrollment=a.enrollment AND m.member=a.member)`, eid, source); err != nil {
+				return err
+			}
+			if !p.incomplete[source] {
+				if err := refreshGeneration(ctx, tx, run, eid, reviewHash(p.opts.ReviewGeneration)); err != nil {
+					return err
+				}
+			} else if p.opts.PlanFirst && !staged {
+				if _, err := tx.ExecContext(ctx, "UPDATE upload_v2_stage SET eligible=0 WHERE enrollment=? AND source=?", eid, source); err != nil {
+					return err
+				}
 			}
 		}
 		if p.opts.RetryFailed {
@@ -116,7 +129,7 @@ func (p *inventory) assign(ctx context.Context, tx *sql.Tx, eid, source, run str
  AND NOT EXISTS(SELECT 1 FROM upload_v2_stage a WHERE a.enrollment=? AND a.source=? AND a.root=f.root AND a.skip NOT IN (?,?))`, run, eid, source, eid, source, SkipAlreadyDone, SkipAlreadyHeld); err != nil {
 		return err
 	}
-	if err := changeOne(ctx, tx, `UPDATE upload_v2_runs SET total=total+?,remaining=remaining+?,excluded=(SELECT count(DISTINCT root) FROM upload_v2_frontier WHERE run=? AND excluded=1),exhausted=staged AND ? WHERE run=? AND closed=0`, n, n, run, final && !p.incomplete[source], run); err != nil {
+	if err := changeOne(ctx, tx, `UPDATE upload_v2_runs SET total=total+?,remaining=remaining+?,excluded=(SELECT count(DISTINCT root) FROM upload_v2_frontier WHERE run=? AND excluded=1),exhausted=exhausted OR (staged AND ?) WHERE run=? AND closed=0`, n, n, run, final && !p.incomplete[source], run); err != nil {
 		return err
 	}
 	return closeReady(ctx, tx, run, p.opts.Now())

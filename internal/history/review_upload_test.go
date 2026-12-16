@@ -20,6 +20,7 @@ import (
 )
 
 type reviewCapture struct {
+	before                           func()
 	endResponse                      func(http.ResponseWriter, *http.Request, int)
 	mu                               sync.Mutex
 	markers, paths, bodies, projects []string
@@ -29,6 +30,9 @@ type reviewCapture struct {
 
 func (c *reviewCapture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(r.Body)
+	if c.before != nil && r.URL.Path != endPath {
+		c.before()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	w.Header().Set(reviewHeader, "2")

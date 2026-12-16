@@ -34,7 +34,7 @@ func (p *inventory) reopenFailures(ctx context.Context, tx *sql.Tx, eid string) 
 	}
 }
 
-func (p *inventory) completePass(ctx context.Context, w *routeWork, stopped bool) error {
+func (p *inventory) completePass(ctx context.Context, w *routeWork) error {
 	eid := w.b.project.EnrollmentID
 	if p.routes[eid].resumeOnly {
 		return nil
@@ -57,7 +57,7 @@ func (p *inventory) completePass(ctx context.Context, w *routeWork, stopped bool
 			if err != nil {
 				return err
 			}
-			if err := p.observe(ctx, tx, eid, run, intent == p.intent, stopped); err != nil {
+			if err := p.observe(ctx, tx, eid, run, intent == p.intent); err != nil {
 				return err
 			}
 			after = run
@@ -73,9 +73,9 @@ const observedMembers = `SELECT m.member,coalesce(a.skip,o.reason,?) FROM upload
  LEFT JOIN upload_v2_stage a ON a.enrollment=m.enrollment AND a.member=m.member
  LEFT JOIN upload_v2_observed o ON o.source=s.source AND o.member=m.member
  WHERE m.run=? AND m.result=0 AND (? OR a.member IS NOT NULL)
- AND (? OR coalesce(a.skip,o.reason,?)<>'')`
+ AND coalesce(a.skip,o.reason,?)<>''`
 
-func (p *inventory) observe(ctx context.Context, tx *sql.Tx, eid, run string, same, stopped bool) error {
+func (p *inventory) observe(ctx context.Context, tx *sql.Tx, eid, run string, same bool) error {
 	var unobserved bool
 	if same {
 		rows, err := tx.QueryContext(ctx, "SELECT DISTINCT source FROM upload_v2_slots WHERE run=? AND result=0", run)
@@ -99,9 +99,9 @@ func (p *inventory) observe(ctx context.Context, tx *sql.Tx, eid, run string, sa
 	if unobserved {
 		return nil
 	}
-	args := []any{SkipUnreadable, run, same, stopped, SkipUnreadable}
+	args := []any{SkipUnreadable, run, same, SkipUnreadable}
 	settle := !p.opts.Supervised
-	if !settle && same && !stopped {
+	if !settle && same {
 		rows, err := tx.QueryContext(ctx, observedMembers+" ORDER BY m.rank,m.ordinal", args...)
 		if err != nil {
 			return err
