@@ -98,10 +98,12 @@ The harness's entry from `index.json`, and every version tracked, newest first:
 `released_at` is the registry's publish time; `captured_at` when a capture last changed what
 the snapshot says. `partial` (present only when true) marks a build whose capture failed, whole
 or in part, `attempted_at` when a run last set out to capture it, whatever it took, and
-`attempts` how many runs have: the frequent check tries a partial build among a harness's newest
-five again six hours after its last attempt, until it has made four. `announced_at` is when the
-build was announced as a new release: one announced while partial is announced again, once, when
-a capture makes it whole. `previous` is the build the diff compares it with, null for the first
+`attempts` how many runs have. By default the frequent check retries partial builds six hours
+apart, up to four attempts. It considers the newest five published builds for CLI harnesses
+and only the latest feed release for desktop apps. The snapshot's `capture.announcement_pending`
+marks a release waiting for its first verdict while retries remain. It clears when the release
+is announced or leaves that window. `capture.announced_at` records the first announcement.
+`previous` is the build the diff compares it with, null for the first
 tracked.
 `undocumented` counts changes the vendor's changelog for the version does not mention (null
 where there is no changelog to read). `signing` is Gatekeeper's verdict on the build's macOS
@@ -962,9 +964,11 @@ The reference's pages, which announcements and anything else link to:
 
 ## Announcements
 
-Not published: what `refgen -announce` writes for the workflows to post, each version newer
-than any of its harness captured before, once (a backfill, a failed capture and a harness's
-first publication announce nothing). Each has the version, the one before, its page and
+`refgen -announce` writes a file for the workflow to post. First publications and backfills
+stay silent. A new release with a partial capture and `untested` support waits for a complete
+capture, a verdict or the final attempt. `final_attempt` gives the number of attempts when
+retries are exhausted. A release announced while partial gets one Slack follow-up
+(`completed`) when its capture finishes. Each announcement has the version, the one before, its page and
 comparison links, counts, highlights, its signing verdict, `text` (a post of at most 280
 characters, a link counted as 23) and `slack` (a Slack message with buttons to the page and
 the comparison).

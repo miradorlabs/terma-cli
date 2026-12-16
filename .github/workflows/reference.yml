@@ -6,7 +6,7 @@ name: Harness Reference new builds
 # each of them once, fully: everything the e2e suite does with a build, on macOS (its profile
 # and probes, its files profile, every contract of terma's and the field census), its Linux
 # files profile and relay contracts, and a desktop app's on a machine of its own. The build's
-# page and changelog are published once, with terma's verdict, and announced then (refgen,
+# page and changelog are published together. Inconclusive captures wait for retries before Slack (refgen,
 # publish.sh publish-reference). This is when a build is tested: nothing runs on a schedule
 # besides; live.yml is a full run by hand that publishes nothing.
 
@@ -281,10 +281,8 @@ jobs:
 
   publish:
     needs: [detect, capture, capture-linux, capture-desktop]
-    # After every capture, so each build is published once, whole. A capture that failed still
-    # publishes its builds, partial, and announces them saying so: the next check does not take
-    # them for new again, and captures them again once some hours have passed since this attempt
-    # (new-builds.sh), without announcing them twice.
+    # Publish partial captures too so the next check can apply the retry interval and limit.
+    # refgen defers Slack while a partial release has no verdict and retries remain.
     if: ${{ !cancelled() && needs.detect.outputs.builds != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

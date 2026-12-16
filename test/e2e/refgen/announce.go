@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -25,6 +27,7 @@ type Announcement struct {
 	Failed       []string      `json:"failed,omitempty"`
 	Partial      bool          `json:"partial,omitempty"`
 	Completed    bool          `json:"completed,omitempty"`
+	FinalAttempt int           `json:"final_attempt,omitempty"`
 	Text         string        `json:"text"`
 	Slack        *SlackMessage `json:"slack"`
 }
@@ -64,28 +67,48 @@ func newestPublished(byVersion map[string]*Snapshot) string {
 	return newest
 }
 
+func referenceLimit(name string, fallback int) int {
+	if n, err := strconv.Atoi(os.Getenv(name)); err == nil && n >= 0 {
+		return n
+	}
+	return fallback
+}
+
 func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
 	partialBefore func(version string) bool, now time.Time) []Announcement {
 	if before == "" || site == "" {
 		return nil
 	}
+	maxAttempts := referenceLimit("TERMA_REFERENCE_MAX_ATTEMPTS", 4)
+	window := referenceLimit("TERMA_REFERENCE_MAX", 5)
+	if metaOf(entry.ID).feed != "" {
+		window = 1
+	}
 	var out []Announcement
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
 		s := byVersion[e.Version]
-		release := versionLess(before, e.Version)
-		completed := !release && partialBefore(e.Version) && !s.Capture.Partial && s.Capture.AnnouncedAt != nil
+		c := &s.Capture
+		release := versionLess(before, e.Version) || c.PendingPost
+		completed := !release && partialBefore(e.Version) && !c.Partial && c.AnnouncedAt != nil
 		if !release && !completed {
 			continue
 		}
 		if release {
-			at := now
-			s.Capture.AnnouncedAt = &at
+			if c.Partial && e.Support == "untested" && c.Attempts < maxAttempts {
+				c.PendingPost = i < window
+				continue
+			}
+			c.PendingPost = false
+			c.AnnouncedAt = &now
 		}
 		a := Announcement{Harness: entry.ID, Name: entry.Name, Version: e.Version, Changes: e.Changes, Impact: ImpactN(e.Impact),
 			Undocumented: e.Undocumented, Highlights: []string{}, Signing: e.Signing,
 			URL: fmt.Sprintf("%s/h/%s/%s", site, entry.ID, e.Version), Support: e.Support, Failed: failedChecks(s), Partial: s.Capture.Partial,
 			Completed: completed}
+		if c.Partial && c.Attempts >= maxAttempts {
+			a.FinalAttempt = c.Attempts
+		}
 		if e.Previous != nil {
 			a.Previous = *e.Previous
 			a.CompareURL = fmt.Sprintf("%s/harnesses/%s/compare/%s...%s", site, entry.ID, *e.Previous, e.Version)
@@ -147,8 +170,10 @@ func teamVerdict(a Announcement) string {
 	if len(a.Failed) > 0 {
 		v += ": " + slackEscape(strings.Join(a.Failed, "; "))
 	}
-	if a.Partial {
-		v += "\n:hourglass: Its capture failed in part; it is tried again in a few hours, up to four attempts, and its page updates then."
+	if n := a.FinalAttempt; n > 0 {
+		v += fmt.Sprintf("\nCapture incomplete after %d %s. Automatic retries have stopped.", n, plural(n, "attempt", "attempts"))
+	} else if a.Partial {
+		v += "\n:hourglass: Capture incomplete. It will be tried again in a few hours."
 	}
 	return v
 }

@@ -1177,8 +1177,9 @@ func TestReleaseWithoutProfileIsAnnounced(t *testing.T) {
 	if _, err := publish(dir, first, opt); err != nil {
 		t.Fatal(err)
 	}
-	news, err := publish(dir, night{now: time.Now(), attempted: []buildID{{"t3", "0.1.9"}}}, opt)
-	if err != nil || len(news) != 1 || news[0].Version != "0.1.9" || news[0].Support != "untested" {
+	news, err := publish(dir, night{now: time.Now(), attempted: []buildID{{"t3", "0.1.9"}},
+		history: []HistoryEntry{{Harness: "t3", Version: "0.1.9", Capability: "relay.telemetry", Result: "skip"}}}, opt)
+	if err != nil || len(news) != 1 || news[0].Version != "0.1.9" || news[0].Support != "untested" || news[0].Partial {
 		t.Fatalf("announced %+v (%v)", news, err)
 	}
 	if v := teamVerdict(news[0]); !strings.Contains(v, "Not tested with terma") {

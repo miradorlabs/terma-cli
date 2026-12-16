@@ -401,9 +401,11 @@ The desktop apps' profiles (`TestClaudeDesktopProfile`, `TestCodexDesktopProfile
 app whole, versioned by the app's own release, fetched from its update feed: one first turn
 against the fixture provider, the window driven as a person drives it (Claude Desktop through
 the accessibility API, `desktop/ui.swift`, built with swiftc; the Codex app through its DevTools
-protocol, `cdp.go`), the app's other requests through the recording proxy. Claude Desktop runs
-in its third-party inference mode, set up with an organization's managed preferences; the Codex
-app signed in with an API key, its model provider the fixture. Besides the agent's sections
+protocol, `cdp.go`), the app's other requests through the recording proxy. When Codex asks
+“What type of work do you do?”, the driver clicks Skip and waits for the composer to take
+focus. Claude Desktop runs in its third-party inference mode, set up with an organization's
+managed preferences. The Codex app signs in with an API key and uses the fixture provider.
+Besides the agent's sections
 they record how the app started its agent (its command line and environment, read from the
 kernel), the app bundle's signature and the agent it bundles or downloads. They change
 machine-wide settings (managed preferences, the proxy's CA trusted in the System keychain) and
@@ -422,7 +424,8 @@ hour: `reference/new-builds.sh` asks each registry for the builds the reference 
 capture whole (a few requests, no build; nothing else runs when there are none): a new release
 among each harness's newest five, or one of its newest five published builds whose capture was
 partial and whose last attempt (`attempted_at`) is six hours old, until it has made four
-attempts. A release counts as out only once npm has its builds for every platform
+attempts. For desktop apps only the latest release in the update feed is eligible.
+An npm release counts as out only once npm has its builds for every platform
 `TERMA_REFERENCE_PLATFORMS` names (`darwin-arm64 linux-x64`): npm skips a missing optional
 platform package without an error, so a capture started earlier would install a build that
 cannot run. Until then the check prints a `::notice::` and leaves the release for the next one. An
@@ -432,17 +435,21 @@ macOS, one job a harness, every scenario of the harness's against these builds a
 (`TERMA_E2E_ONLY` and the versions: its profile and probes, its files profile, terma's contracts
 and the field census); on Linux, Claude Code's and Codex's relay contracts and files profiles;
 and a desktop app's on a machine of its own. The publish job waits for all of them, so a build's
-page and changelog are published once, complete, with terma's verdict, and announced then
+page and changelog are published together with the available checks
 (`publish.sh publish-reference`). A capture any scenario of which failed (its profile, a files
 profile, the field census), or a job of it that did not finish (it
 wrote no `compat.json`, or the desktop job failed: `reference/capture-args.sh`, `refgen
 -unfinished`), is published partial (`refgen -attempted`) and marked `partial` in the index. A
 capture scenario (`Test<Harness>Profile…`, `Test<Harness>Probe…`) that fails before it records
-anything still leaves its profile of the build, failed (`scenarioOfBuild`). Each version newer
-than any captured before is announced once, when first published: whether terma works with the
-build, "Works", "Partly broken" or "Broken" with the checks that failed, or "Not tested", and
-that its capture failed in part where it did; one announced so is told of once more, when a
-retry captures it whole. A desktop app's checks run its agent's builds, so they run with its
+anything still leaves its profile of the build, failed (`scenarioOfBuild`).
+
+Slack announces releases newer than the previous latest. A partial capture with no verdict
+waits until a retry completes the capture, a check gives a verdict, or the last attempt
+fails. A release that leaves the retry window while still waiting stays on the site without
+a Slack post. Confirmed results go out immediately, even on a partial capture. If a later run
+completes an already announced capture, Slack sends one follow-up.
+
+A desktop app's checks run its agent's builds, so they run with its
 agent's capture (`TERMA_E2E_ONLY=claude` takes `claude-desktop`'s), and its page reads those of
 the agent build it bundles. Its publish
 job and Model Reference's share a concurrency group, so they never push `compat-matrix` at once.
