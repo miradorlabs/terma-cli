@@ -174,12 +174,17 @@ func TestDecideSupervisedOutcome(t *testing.T) {
 		wantExit  int
 		wantState string
 		wantIdle  bool
+		active    bool
 		passes    int
 	}{
+		{name: "interrupted", sum: history.Summary{Interrupted: true}, wantExit: ExitIncomplete, wantState: backfillmeta.StateRetryBackoff},
+		{name: "discovery home", err: errDiscoveryHome, wantState: backfillmeta.StateCompleteWithIssues, wantIdle: true, wantExit: ExitIncomplete},
+		{name: "dropped records", sum: history.Summary{SkippedSegments: map[string]int{history.SkipRecordTooLarge: 1}}, wantState: backfillmeta.StateCompleteWithIssues, wantIdle: true},
+		{name: "active and unreadable", sum: history.Summary{SkippedSessions: map[string]int{history.SkipActive: 1, history.SkipUnreadable: 1}}, wantState: backfillmeta.StateDeferredRetry, wantExit: ExitRetryDeferred, passes: 1},
 		{name: "complete", wantState: backfillmeta.StateComplete, wantIdle: true},
 		{name: "terminal issue completes with issues", sum: history.Summary{ProjectIssues: []history.ProjectIssue{{Reason: "forbidden"}}}, wantState: backfillmeta.StateCompleteWithIssues, wantIdle: true},
 		{name: "retryable issue", sum: history.Summary{ProjectIssues: []history.ProjectIssue{{Reason: "503", Retryable: true}}}, wantExit: ExitIncomplete, wantState: backfillmeta.StateRetryBackoff},
-		{name: "active only never converges", sum: history.Summary{SkippedSessions: map[string]int{history.SkipActive: 2}}, prev: backfillmeta.Status{Generation: 1, DeferredPasses: 9}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 9},
+		{name: "active only never converges", active: true, sum: history.Summary{SkippedSessions: map[string]int{history.SkipActive: 2}}, prev: backfillmeta.Status{Generation: 1, DeferredPasses: 9}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 9},
 		{name: "first unreadable pass", sum: unreadable, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 1},
 		{name: "second unchanged pass", sum: unreadable, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: fp, DeferredPasses: 1}, found: true, wantExit: ExitRetryDeferred, wantState: backfillmeta.StateDeferredRetry, passes: 2},
 		{name: "third unchanged pass converges", sum: unreadable, prev: backfillmeta.Status{Generation: 1, DeferredFingerprint: fp, DeferredPasses: 2}, found: true, wantState: backfillmeta.StateCompleteWithIssues, wantIdle: true, passes: 3},
@@ -195,6 +200,14 @@ func TestDecideSupervisedOutcome(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got := decideSupervisedOutcome(c.sum, c.err, false, c.prev, c.found, 1)
+			prev := c.prev
+			if !c.found || prev.Generation != 1 {
+				prev = backfillmeta.Status{}
+			}
+			done, issues := uploadStatusOutcome(c.sum, c.err, prev)
+			if done != (c.wantIdle || c.active) || issues != (c.wantState == backfillmeta.StateCompleteWithIssues) {
+				t.Errorf("finished=%t with_issues=%t", done, issues)
+			}
 			if got.exit != c.wantExit || got.state != c.wantState || got.idle != c.wantIdle || got.passes != c.passes {
 				t.Fatalf("outcome = %+v, want exit %d state %s idle %v passes %d", got, c.wantExit, c.wantState, c.wantIdle, c.passes)
 			}

@@ -347,6 +347,22 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			return app.acquireForegroundLock(uploadCtx, lane, cfg.ProfileName)
 		},
 	}
+	if pinned != nil && pinned.cred.RetiredAt.IsZero() && pinned.cred.CheckEnvironment(cfg.AuthURL) == nil && since.IsZero() && chosen == nil {
+		check := &App{dir: app.dir, stateDir: app.stateDir, flags: app.flags}
+		opts.StatusOutcome = uploadStatusOutcome
+		opts.StatusAuth = func(ctx context.Context, finish bool) (routing.State, string, error) {
+			if finish {
+				token, err := signIn.Token(ctx, lane)
+				if err != nil || token == "" {
+					return routing.State{}, "", auth.ErrNotLoggedIn
+				}
+				fresh, err := opts.ReloadState()
+				return fresh, token, err
+			}
+			fresh, err := check.reloadHistoryState(cfg.ProfileName, lane, laneGen, true, expectUser)
+			return fresh, signIn.historyToken(pinned.cred.AccessToken), err
+		}
+	}
 	if supervised {
 		args.sup.apply(&opts)
 		transport.Retry = args.sup.retry(history.RetryPhaseUpload)

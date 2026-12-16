@@ -1,0 +1,257 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
+)
+
+type uploadNotice struct {
+	Kind    string
+	ID      string    `json:"upload_id"`
+	Started time.Time `json:"started_at"`
+	Sent    int       `json:"sessions_sent"`
+	Failed  int       `json:"sessions_failed"`
+	Total   int       `json:"sessions_total"`
+	Issues  *bool     `json:"with_issues"`
+}
+
+func captureNotices(t *testing.T, fx *historyFixture, reply func(string, uploadNotice) int) {
+	next := fx.srv.Config.Handler
+	fx.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/historical/status" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		var n uploadNotice
+		project := r.Header.Get(sendas.ProjectHeader)
+		if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json" || project == "" || r.Header.Get("Authorization") != "Bearer "+fakeUserToken("u-1") {
+			t.Error("invalid status headers")
+		}
+		if json.NewDecoder(r.Body).Decode(&n) != nil || len(n.ID) != 36 || n.Started.IsZero() || n.Started.Location() != time.UTC || (n.Issues != nil) != (n.Kind == "finished") {
+			t.Error("invalid status request")
+		}
+		w.WriteHeader(reply(project, n))
+	})
+}
+
+func waitNotices(t *testing.T, arrived <-chan struct{}, count int) {
+	t.Helper()
+	for range count {
+		select {
+		case <-arrived:
+		case <-time.After(time.Second):
+			t.Error("missing status request")
+			return
+		}
+	}
+}
+
+func TestUploadStatusFullSelection(t *testing.T) {
+	for _, code := range []int{204, 404} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			fx := newHistoryFixture(t)
+			var mu sync.Mutex
+			events := map[string][]uploadNotice{}
+			release := make(chan struct{})
+			arrived := make(chan struct{}, 4)
+			defer close(release)
+			captureNotices(t, fx, func(p string, n uploadNotice) int {
+				mu.Lock()
+				events[n.Kind+p] = append(events[n.Kind+p], n)
+				mu.Unlock()
+				if n.Kind == "progress" || n.Kind == "started" {
+					arrived <- struct{}{}
+					<-release
+					return 503
+				}
+				if p == "project-a" {
+					waitNotices(t, arrived, 4)
+				}
+				return code
+			})
+			for _, flags := range [][]string{{"--dry-run"}, {"--since", "1h"}, {"--harness", "claude", "--active-window", "12h"}} {
+				if _, _, err := (termaRun{}).exec(t, append([]string{"history", "upload"}, flags...)...); err != nil {
+					t.Fatal(err)
+				}
+			}
+			mu.Lock()
+			if len(events) != 0 {
+				t.Error("partial upload reported status")
+			}
+			mu.Unlock()
+			for range 2 {
+				if _, _, err := within(2*time.Second).exec(t, "history", "upload", "--json-stream"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			var id string
+			for _, p := range []string{"project-a", "project-b"} {
+				for _, kind := range []string{"started", "progress", "finished"} {
+					ns := events[kind+p]
+					if len(ns) != 1 {
+						t.Fatalf("%s %s requests=%d, want 1", p, kind, len(ns))
+					}
+					n := ns[0]
+					if id == "" {
+						id = n.ID
+					}
+					if n.ID != id || kind == "finished" && (n.Sent != 2 || n.Total != 2 || n.Failed != 0 || *n.Issues) || kind == "progress" && (n.Sent != 1 || n.Total != 2) {
+						t.Errorf("unexpected %s counts sent=%d total=%d", kind, n.Sent, n.Total)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestUploadStatusResume(t *testing.T) {
+	fx := newHistoryFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	started := make(chan uploadNotice, 6)
+	ready := make(chan struct{}, 6)
+	finished := make(chan uploadNotice, 4)
+	captureNotices(t, fx, func(_ string, n uploadNotice) int {
+		switch n.Kind {
+		case "started":
+			started <- n
+			ready <- struct{}{}
+		case "finished":
+			finished <- n
+		}
+		return 204
+	})
+	fx.answer(func(f *historyFixture) {
+		interrupt := sync.OnceFunc(func() { waitNotices(t, ready, 2); cancel() })
+		f.onLogs = func(string) { interrupt() }
+	})
+	if _, err := execWith(t, ctx, io.Discard, "history", "upload", "--json-stream"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("want cancellation, got %v", err)
+	}
+	if len(started) != 2 || len(finished) != 0 {
+		t.Fatalf("interrupted started=%d finished=%d", len(started), len(finished))
+	}
+	first := <-started
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--harness", "claude"); err != nil {
+		t.Fatal(err)
+	}
+	if len(finished) != 0 {
+		t.Fatal("filtered resume finished a full upload")
+	}
+	if err := os.Chtimes(fx.cxPath, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
+		t.Fatal(err)
+	}
+	if len(started) != 1 || len(finished) != 2 {
+		t.Fatal("active-only resume did not finish exactly once per project")
+	}
+	for range 2 {
+		if n := <-finished; n.ID != first.ID || n.Started != first.Started || n.Total != 0 || *n.Issues {
+			t.Error("resume changed identity, invented a plan or reported issues")
+		}
+	}
+}
+
+func TestUploadStatusPending(t *testing.T) {
+	fx := newHistoryFixture(t)
+	noBackfillRelay(t)
+	var mu sync.Mutex
+	var attempts []uploadNotice
+	var accepted int
+	captureNotices(t, fx, func(p string, n uploadNotice) int {
+		if n.Kind == "finished" {
+			mu.Lock()
+			defer mu.Unlock()
+			if p == "project-b" {
+				accepted++
+				return 204
+			}
+			attempts = append(attempts, n)
+			if len(attempts) <= 2 {
+				return 503
+			}
+		}
+		return 204
+	})
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background"); err != nil {
+		t.Fatal(err)
+	}
+	for i, state := range []string{backfillmeta.StateRetryBackoff, backfillmeta.StateComplete} {
+		_, _, err := termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1")
+		if code, _ := exitCodeOf(err); i == 0 && code != ExitIncomplete || i == 1 && err != nil {
+			t.Fatalf("worker %d: %v", i, err)
+		}
+		st, err := testApp.historyBackfillStatus(t.Context())
+		if err != nil || st.State != state || st.Queued != (i == 0) {
+			t.Fatalf("state=%s queued=%t err=%v", st.State, st.Queued, err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if accepted != 1 || len(attempts) != 3 || attempts[2].ID != attempts[0].ID || attempts[2].Sent != 2 {
+		t.Fatalf("finish attempts=%d, want two in-run and one on restart with original counts", len(attempts))
+	}
+}
+
+func TestUploadStatusRetiredThenRefresh(t *testing.T) {
+	fx := newHistoryFixture(t)
+	if err := auth.MarkRetired(fx.cfgDir, config.DefaultProfile, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--active-window", "12h"); err != nil {
+		t.Fatal(err)
+	}
+	cred := storedSession(&fakeAuth{srv: fx.srv})
+	if err := saveSignIn(fx.cfgDir, cred); err != nil {
+		t.Fatal(err)
+	}
+	fx.answer(func(f *historyFixture) {
+		f.refreshStatus = http.StatusOK
+		f.refreshBody = fmt.Sprintf(`{"access_token":%q,"refresh_token":"rt-2","expires_in":3600,"token_type":"Bearer","session_id":%q}`, cred.AccessToken, cred.SessionID)
+	})
+	var mu sync.Mutex
+	var sent []int
+	captureNotices(t, fx, func(p string, n uploadNotice) int {
+		if n.Kind == "finished" && p == "project-a" {
+			mu.Lock()
+			defer mu.Unlock()
+			sent = append(sent, n.Sent)
+			switch len(sent) {
+			case 1:
+				return 503
+			case 2:
+				return 401
+			}
+		}
+		return 204
+	})
+	for range 2 {
+		if _, _, err := (termaRun{}).exec(t, "history", "upload"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := auth.LoadCredential(fx.cfgDir, config.DefaultProfile)
+	mu.Lock()
+	defer mu.Unlock()
+	if err != nil || got.Account() != cred.Account() || got.RefreshToken != "rt-2" || !slices.Equal(sent, []int{2, 2, 2}) {
+		t.Fatalf("expected one refresh and retry after full upload, counts=%v", sent)
+	}
+}

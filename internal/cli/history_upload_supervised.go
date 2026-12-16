@@ -336,6 +336,9 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	}
 	yielded := s.yielded.Load() || errors.Is(s.retryErr, history.ErrYielded)
 	out := decideSupervisedOutcome(sum, uploadErr, yielded, prev, found, s.job.Generation)
+	if sum.FinishPending && (out.idle || out.state == backfillmeta.StateDeferredRetry) {
+		out.state, out.exit, out.idle = backfillmeta.StateRetryBackoff, ExitIncomplete, false
+	}
 	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
 		if s.retryErr != nil {

@@ -56,6 +56,8 @@ type Options struct {
 	AcquireLock      func() (func(), error)
 	OnStoreOpened    func(fenceAndClose func())
 	BeforeDiscover   func([]agents.HistorySource) error
+	StatusAuth       func(ctx context.Context, finish bool) (routing.State, string, error)
+	StatusOutcome    func(Summary, error, backfillmeta.Status) (done, issues bool)
 	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
 
 	blockedLegacy map[string]error

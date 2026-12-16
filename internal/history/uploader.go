@@ -88,6 +88,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	}
 	planTotal, listed := 0, 0
 	var progress *progressWriter
+	var status *uploadStatus
 	report := func(ev ProgressEvent) {
 		if ev.Overall > 0 {
 			ev.OverallTotal = planTotal
@@ -104,6 +105,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 				remaining = ev.OverallTotal - ev.Overall
 			}
 			progress.observe(&sum, remaining, false)
+		}
+		if status != nil && (ev.Kind == ProgressSessionDone || ev.Kind == ProgressSessionFailed) {
+			status.progress(ctx, opts, &sum, progress, planTotal)
 		}
 	}
 
@@ -124,6 +128,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 				remaining = 0
 			}
 			progress.observe(&sum, remaining, true)
+			if status != nil && ctx.Err() == nil {
+				sum.FinishPending = status.finish(ctx, opts, &sum, err, progress, planTotal)
+			}
 			if opts.OnFinish != nil {
 				var status StatusStore
 				if store != nil {
@@ -167,6 +174,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			opts.OnStoreOpened(store.FenceAndClose)
 		}
 		opts.store = store
+		if opts.StatusOutcome != nil && ctx.Err() == nil {
+			status, sum.FinishPending = beginUploadStatus(ctx, opts)
+		}
 		if opts.Supervised {
 			job := backfillmeta.Job{Generation: opts.JobGeneration, FirstGeneration: opts.FirstGeneration}
 			progress = newProgressWriter(store, job, os.Getpid(), opts.Now, opts.Transport.WireBytesSent)

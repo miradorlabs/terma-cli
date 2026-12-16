@@ -24,7 +24,7 @@ type supervisedOutcome struct {
 }
 
 func decideSupervisedOutcome(sum history.Summary, uploadErr error, yielded bool, prev backfillmeta.Status, prevFound bool, gen uint64) supervisedOutcome {
-	out := classifySupervisedOutcome(sum, uploadErr, yielded, prev, prevFound, gen)
+	out := classifySupervisedOutcome(sum, uploadErr, yielded, prev, prevFound, gen, false)
 	return withDroppedWarning(out, sum, prev, prevFound, gen)
 }
 
@@ -38,7 +38,7 @@ func withDroppedWarning(out supervisedOutcome, sum history.Summary, prev backfil
 	return out
 }
 
-func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded bool, prev backfillmeta.Status, prevFound bool, gen uint64) supervisedOutcome {
+func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded bool, prev backfillmeta.Status, prevFound bool, gen uint64, allowActive bool) supervisedOutcome {
 	sameGen := prevFound && prev.Generation == gen
 	keep := supervisedOutcome{}
 	if sameGen {
@@ -63,7 +63,7 @@ func classifySupervisedOutcome(sum history.Summary, uploadErr error, yielded boo
 	}
 	active := sum.SkippedSessions[history.SkipActive] > 0
 	unreadable := sum.SkippedSessions[history.SkipUnreadable] > 0 || sum.UnreadableRoots > 0 || sum.RetryableDiscoveryBlocked > 0
-	if !active && !unreadable {
+	if (!active || allowActive) && !unreadable {
 		out := supervisedOutcome{state: backfillmeta.StateComplete, idle: true}
 		if hasNewHistoryFailures(sum) || sameGen && prev.SessionsFailed > 0 {
 			out.state, out.lastError = backfillmeta.StateCompleteWithIssues, firstIssue(sum)
@@ -158,4 +158,11 @@ func deferredDetail(sum history.Summary) string {
 		parts = append(parts, fmt.Sprintf("%d session part(s) waiting on a project", sum.RetryableDiscoveryBlocked))
 	}
 	return "could not upload " + strings.Join(parts, ", ")
+}
+
+func uploadStatusOutcome(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
+	found := prev.Generation != 0
+	out := classifySupervisedOutcome(sum, err, false, prev, found, prev.Generation, true)
+	out = withDroppedWarning(out, sum, prev, found, prev.Generation)
+	return out.idle, out.state == backfillmeta.StateCompleteWithIssues
 }

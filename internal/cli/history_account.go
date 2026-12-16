@@ -174,3 +174,12 @@ func (app *App) reloadHistoryState(profile, lane string, laneGen uint64, failOnS
 	}
 	return fresh, nil
 }
+
+func (s *signInSource) historyToken(fallback string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.sent) > 0 {
+		return s.sent[len(s.sent)-1].token
+	}
+	return fallback
+}

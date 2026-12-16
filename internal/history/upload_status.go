@@ -1,0 +1,209 @@
+package history
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
+)
+
+type statusEvent struct {
+	Kind    string    `json:"kind"`
+	ID      string    `json:"upload_id"`
+	Started time.Time `json:"started_at"`
+	Sent    int       `json:"sessions_sent"`
+	Failed  int       `json:"sessions_failed"`
+	Total   int       `json:"sessions_total"`
+	Issues  *bool     `json:"with_issues,omitempty"`
+}
+
+type uploadStatus struct {
+	ID           string
+	Started      time.Time
+	Finish       *statusEvent `json:",omitempty"`
+	Pending      []string     `json:",omitempty"`
+	Closed       bool
+	lastProgress time.Time
+}
+
+func (s *uploadStatus) save(store *Store) error {
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return store.write(true, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO meta (key,value) VALUES ('upload_status',?)`, string(data))
+		return err
+	})
+}
+
+func beginUploadStatus(ctx context.Context, opts Options) (*uploadStatus, bool) {
+	var s uploadStatus
+	var data string
+	err := opts.store.read(func(ctx context.Context, q queryer) error {
+		return q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='upload_status'`).Scan(&data)
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		s.ID, s.Started = uuid.NewString(), opts.Now().UTC()
+		if s.save(opts.store) != nil {
+			return nil, false
+		}
+		go sendStatus(ctx, opts, statusEvent{Kind: "started", ID: s.ID, Started: s.Started}, nil)
+	} else if err != nil {
+		return nil, true
+	} else if json.Unmarshal([]byte(data), &s) != nil || s.ID == "" || s.Started.IsZero() {
+		return nil, false
+	}
+	if s.Closed {
+		return nil, false
+	}
+	if s.Finish != nil {
+		return nil, s.deliver(ctx, opts)
+	}
+	return &s, false
+}
+
+func (s *uploadStatus) event(kind string, sum *Summary, p *progressWriter, total int) statusEvent {
+	e := statusEvent{Kind: kind, ID: s.ID, Started: s.Started, Total: total}
+	if p != nil {
+		e.Sent, e.Failed = p.cur.SessionsDone, p.cur.SessionsFailed
+	} else {
+		e.Sent, e.Failed = sum.SentSessions, newFailures(sum)
+	}
+	return e
+}
+
+func (s *uploadStatus) progress(ctx context.Context, opts Options, sum *Summary, p *progressWriter, total int) {
+	now := opts.Now()
+	if now.Sub(s.lastProgress) < time.Minute {
+		return
+	}
+	s.lastProgress = now
+	go sendStatus(ctx, opts, s.event("progress", sum, p, total), nil)
+}
+
+func (s *uploadStatus) finish(ctx context.Context, opts Options, sum *Summary, err error, p *progressWriter, total int) bool {
+	var prev backfillmeta.Status
+	if p != nil {
+		prev = p.cur
+	}
+	done, issues := opts.StatusOutcome(*sum, err, prev)
+	if !done {
+		return false
+	}
+	e := s.event("finished", sum, p, total)
+	e.Issues = &issues
+	s.Finish = &e
+	for _, project := range opts.State.Projects {
+		s.Pending = append(s.Pending, project.EnrollmentID)
+	}
+	return s.save(opts.store) != nil || s.deliver(ctx, opts)
+}
+
+func (s *uploadStatus) deliver(ctx context.Context, opts Options) bool {
+	s.Pending = sendStatus(ctx, opts, *s.Finish, s.Pending)
+	if len(s.Pending) == 0 {
+		s.Closed = true
+		s.Finish = nil
+	}
+	return s.save(opts.store) != nil || !s.Closed
+}
+
+func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []string) []string {
+	finish := event.Kind == "finished"
+	body, err := json.Marshal(event)
+	if err != nil {
+		return pending
+	}
+	if !finish {
+		for _, p := range opts.State.Projects {
+			pending = append(pending, p.EnrollmentID)
+		}
+	}
+	client := NewHTTPClient()
+	defer client.CloseIdleConnections()
+	timeout := 2 * time.Second
+	if finish {
+		timeout = 7 * time.Second
+	}
+	wait := 250 * time.Millisecond
+	refreshed := false
+	for attempt := range 2 {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return pending
+			case <-time.After(wait):
+			}
+		}
+		attemptCtx, cancel := context.WithTimeout(ctx, timeout)
+		fresh, token, err := opts.StatusAuth(attemptCtx, finish)
+		if err == nil && token != "" && fresh.Account == opts.Account {
+			opts.State, opts.ReloadState = fresh, nil
+			var wg sync.WaitGroup
+			var mu sync.Mutex
+			var retry []string
+			var refused bool
+			for _, id := range pending {
+				_, project, _, _, ok, _ := recheckRouteProject(opts, id, opts.Now())
+				if !ok {
+					continue
+				}
+				wg.Go(func() {
+					delay, code := postStatus(attemptCtx, client, opts, project.ProjectID, token, body)
+					if !finish {
+						return
+					}
+					mu.Lock()
+					defer mu.Unlock()
+					if code == http.StatusUnauthorized && !refreshed {
+						refused = true
+					} else if code == http.StatusNoContent || code/100 == 4 && code != http.StatusTooManyRequests && code != http.StatusRequestTimeout {
+						return
+					}
+					retry = append(retry, id)
+					wait = max(wait, delay)
+				})
+			}
+			wg.Wait()
+			if refused {
+				opts.Transport.SignIn.Refused(attemptCtx, token)
+				refreshed = true
+			}
+			pending = retry
+		}
+		cancel()
+		if !finish || len(pending) == 0 {
+			break
+		}
+	}
+	return pending
+}
+
+func postStatus(ctx context.Context, client *http.Client, opts Options, projectID, token string, body []byte) (time.Duration, int) {
+	endpoint := strings.TrimRight(opts.EndpointFor(projectID), "/")
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/v1/historical/status", bytes.NewReader(body))
+	if err != nil {
+		return 0, http.StatusBadRequest
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("User-Agent", "terma-history/"+opts.Version)
+	req.Header.Set(sendas.ProjectHeader, projectID)
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, 0
+	}
+	_ = resp.Body.Close()
+	return parseRetryAfter(resp.Header.Get("Retry-After"), time.Now(), 5*time.Second), resp.StatusCode
+}
