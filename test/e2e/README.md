@@ -453,8 +453,9 @@ post. A pending build that leaves the retry window stays on the site without a p
 Harnesses with no first-turn profile, such as T3, stay on the site only.
 
 Each desktop build gets a fresh macOS runner. This keeps the test certificate and app state
-local to that build and preserves other captures if one times out. Desktop checks are keyed
-by the agent version the app runs. The Codex app job runs
+local to that build and preserves other captures if one times out. The app launches from
+a temporary copy so an automatic update on quit leaves the downloaded bundle intact for
+inspection and relay tests. Desktop checks are keyed by the agent version the app runs. The Codex app job runs
 `TestRelayCodexDesktop` and `TestRelayCodexDesktopResumedElsewhere` with its bundled binary,
 including builds never released separately. The Claude app job runs `TestRelayClaudeDesktop`
 with the Claude Code version pinned by that release. Agent captures also run their desktop checks

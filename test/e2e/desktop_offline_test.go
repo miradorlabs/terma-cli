@@ -3,6 +3,7 @@ package e2e
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDesktopFeedsOffline(t *testing.T) {
@@ -336,6 +338,38 @@ func TestDesktopFeedRefusesEscapingVersionOffline(t *testing.T) {
 	ok := `{"releases":[{"updateTo":{"version":"4.16336.0","url":"https://x/a.zip","pub_date":"2026-11-01T00:00:00Z"}}]}`
 	if rs, err := ParseDesktopFeed("claude-desktop", []byte(ok)); err != nil || len(rs) != 1 {
 		t.Errorf("a good feed: %v %v", rs, err)
+	}
+}
+
+func TestDesktopHeldOutputPipeOffline(t *testing.T) {
+	input, release, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	defer release.Close()
+	timeout := time.AfterFunc(7*time.Second, func() { _ = release.Close() })
+	defer timeout.Stop()
+	cmd := desktopCmd("sh", "-c", "cat <&3 & echo parent-exited")
+	cmd.ExtraFiles = []*os.File{input}
+	out, err := cmd.CombinedOutput()
+	if !errors.Is(err, exec.ErrWaitDelay) || string(out) != "parent-exited\n" {
+		t.Fatalf("waiting for inherited output: %q, %v", out, err)
+	}
+}
+
+func TestDesktopUpdateLeavesCapturedVersionOffline(t *testing.T) {
+	app := DesktopApp{Name: "Example.app", Bundle: filepath.Join(t.TempDir(), "Example.app"), Version: "1.0"}
+	writeFiles(t, map[string]string{app.Executable(): "original"})
+	launched := app.launchCopy(t)
+	if got, err := os.ReadFile(launched.Executable()); err != nil || string(got) != "original" {
+		t.Fatalf("launch copy: %q, %v", got, err)
+	}
+	if err := os.WriteFile(launched.Executable(), []byte("updated"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(app.Executable()); err != nil || string(got) != "original" {
+		t.Fatalf("an update changed the build for relay checks: %q, %v", got, err)
 	}
 }
 

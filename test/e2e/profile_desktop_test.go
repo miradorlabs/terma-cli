@@ -35,7 +35,8 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		userData := filepath.Join(home, "Library", "Application Support", "Claude-3p")
 		sb := New(t, Isolated, CleanRoom())
 		b := Binary{Harness: app.Harness, Version: app.Version, Path: app.Executable()}
-		desktopPlaceholders(t, b, app, sb, home)
+		forLaunch := app.launchCopy(t)
+		desktopPlaceholders(t, b, forLaunch, sb, home)
 		Placeholder(t, b, userData, "<app-data>")
 		Placeholder(t, b, filepath.Join(home, ".claude"), "<claude-config>")
 
@@ -77,7 +78,7 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		storage := claudeDesktopStorage(home, userData, sb)
 		before := SnapshotFiles(storage.Roots...)
 
-		r := LaunchDesktopApp(t, app, nil)
+		r := LaunchDesktopApp(t, forLaunch, nil)
 		r.Snap("1-launched")
 		if !r.Press("Continue", 90*time.Second) {
 			r.Snap("2-no-continue")
@@ -118,7 +119,7 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		if agent == 0 {
 			t.Fatalf("no Claude Code process under Desktop:\n%v", descendants(r.PID))
 		}
-		launch, err := launchOf(agent, r.PID, desktopPlaces(app, home))
+		launch, err := launchOf(agent, r.PID, desktopPlaces(r.App, home))
 		if err != nil {
 			t.Fatalf("read how Desktop started Claude Code: %v", err)
 		}
@@ -193,10 +194,12 @@ func TestCodexDesktopProfile(t *testing.T) {
 		codexHome := filepath.Join(home, ".codex")
 		sb := New(t, Isolated, CleanRoom())
 		b := Binary{Harness: app.Harness, Version: app.Version, Path: app.Executable()}
-		desktopPlaceholders(t, b, app, sb, home)
+		forLaunch := app.launchCopy(t)
+		desktopPlaceholders(t, b, forLaunch, sb, home)
 		Placeholder(t, b, codexHome, "<codex-home>")
 		Placeholder(t, b, filepath.Join(home, "Library", "Application Support", "Codex"), "<app-data>")
 		Placeholder(t, b, codexPath, "<agent>")
+		Placeholder(t, b, strings.Replace(codexPath, app.Bundle, forLaunch.Bundle, 1), "<agent>")
 		asideHome(t, codexHome)
 
 		proxy := StartEgressProxy(t)
@@ -239,7 +242,7 @@ trust_level = "trusted"
 				env = append(env, kv)
 			}
 		}
-		r := LaunchDesktopApp(t, app, env, fmt.Sprintf("--remote-debugging-port=%d", port), "--proxy-server="+proxy.URL)
+		r := LaunchDesktopApp(t, forLaunch, env, fmt.Sprintf("--remote-debugging-port=%d", port), "--proxy-server="+proxy.URL)
 		page, err := DialCDP(port, func(u string) bool { return strings.HasPrefix(u, "app://") }, 90*time.Second)
 		if err != nil {
 			r.Snap("1-no-page")
@@ -279,7 +282,7 @@ trust_level = "trusted"
 		if server == 0 {
 			t.Fatalf("no app-server under the Codex app:\n%v", descendants(r.PID))
 		}
-		launch, err := launchOf(server, r.PID, desktopPlaces(app, home))
+		launch, err := launchOf(server, r.PID, desktopPlaces(r.App, home))
 		if err != nil {
 			t.Fatalf("read how the Codex app started its app-server: %v", err)
 		}

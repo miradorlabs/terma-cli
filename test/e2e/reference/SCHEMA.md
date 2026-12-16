@@ -102,8 +102,11 @@ or in part, `attempted_at` when a run last set out to capture it, whatever it to
 apart, up to four attempts. It considers the newest five published builds for CLI harnesses
 and only the latest feed release for desktop apps. The snapshot's `capture.announcement_pending`
 marks a release awaiting a complete profile, comparison or verdict. It clears when the release
-is announced or leaves that window. The version index sets `needs_checks` when the profile
-is complete but the checks are missing or incomplete. It uses the same retry limits as `partial`. `capture.announced_at` records the first announcement.
+is announced or leaves that window. `capture.announced_at` records the first announcement.
+
+The version index sets `needs_checks` when the profile is complete but the checks are
+missing or incomplete. It uses the same retry limits as `partial`.
+
 `previous` is the build the diff compares it with, null for the first
 tracked.
 `undocumented` counts changes the vendor's changelog for the version does not mention (null
