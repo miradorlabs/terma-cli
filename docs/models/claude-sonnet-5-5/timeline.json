@@ -3,6 +3,33 @@
   "id": "claude-sonnet-5-5",
   "steps": [
     {
+      "at": "2026-12-16T18:13:26.107862376Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+110 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -261,6 +261,11 @@\n   model = Anthropic::Model::CLAUDE_SONNET_5 # Before\n   model = Anthropic::Model::CLAUDE_SONNET_5_5 # After\n   ```\n+\n+  ```rust Rust\n+  let model = Model::ClaudeSonnet5; // Before\n+  let model = Model::ClaudeSonnet5_5; // After\n+  ```\n </CodeGroup>\n \n Then, make the changes under [Every starting model](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide#migration-checklist-from-claude-sonnet-5) in the migration guide’s checklist.\n",
+          "stats": {
+            "added_chars": 110,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-10T19:26:22.397998911Z",
       "event": "changed",
       "changes": [

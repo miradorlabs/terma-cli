@@ -3,6 +3,33 @@
   "id": "claude-opus-5-5",
   "steps": [
     {
+      "at": "2026-12-16T18:13:26.107862376Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+106 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -226,6 +226,11 @@\n   model = Anthropic::Model::CLAUDE_OPUS_5 # Before\n   model = Anthropic::Model::CLAUDE_OPUS_5_5 # After\n   ```\n+\n+  ```rust Rust\n+  let model = Model::ClaudeOpus5; // Before\n+  let model = Model::ClaudeOpus5_5; // After\n+  ```\n </CodeGroup>\n \n Then remove any `thinking: {\"type\": \"disabled\"}` or `thinking: {\"type\": \"enabled\", ...}` settings and choose an [effort](https://platform.claude.com/docs/en/build-with-claude/effort) level instead.\n",
+          "stats": {
+            "added_chars": 106,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-09T18:17:18.041561623Z",
       "event": "changed",
       "changes": [
