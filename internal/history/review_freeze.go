@@ -72,7 +72,7 @@ func (p *inventory) stageFrontier(ctx context.Context, eid string) error {
 
 const resolveGroups = `UPDATE upload_v2_groups AS g SET (ready,activity,resume)=(
  SELECT min(checked),coalesce(max(activity) FILTER(WHERE skip=''),0),coalesce(max(resume) FILTER(WHERE skip=''),0)
- FROM upload_v2_stage a WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root
+ FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root
  ) WHERE enrollment=? AND ready=0`
 
 const numberGroups = `WITH barrier AS MATERIALIZED (
@@ -82,7 +82,7 @@ const numberGroups = `WITH barrier AS MATERIALIZED (
  SELECT g.rowid AS id,row_number() OVER(ORDER BY g.previous IS NULL,g.previous,g.resume DESC,g.activity DESC,g.source,g.root) AS n
  FROM upload_v2_groups g
  WHERE g.enrollment=?1 AND g.ready=1 AND g.sequence=0 AND EXISTS(
- SELECT 1 FROM upload_v2_stage a WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root AND a.skip='')
+ SELECT 1 FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root AND a.skip='')
  AND (g.previous IS NOT NULL OR NOT EXISTS(SELECT 1 FROM barrier b WHERE
  b.source=g.source AND b.position=1 AND (b.resume,b.activity,b.root<g.root)>(g.resume,g.activity,0))))
  UPDATE upload_v2_groups AS g SET sequence=?2+o.n FROM ordered AS o WHERE g.rowid=o.id`
@@ -126,7 +126,7 @@ func (p *inventory) assign(ctx context.Context, tx *sql.Tx, eid, source, run str
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_frontier AS f SET excluded=1 WHERE run=? AND assigned=0 AND excluded=0
  AND EXISTS(SELECT 1 FROM upload_v2_groups g WHERE g.enrollment=? AND g.source=? AND g.root=f.root AND g.ready=1)
- AND NOT EXISTS(SELECT 1 FROM upload_v2_stage a WHERE a.enrollment=? AND a.source=? AND a.root=f.root AND a.skip NOT IN (?,?))`, run, eid, source, eid, source, SkipAlreadyDone, SkipAlreadyHeld); err != nil {
+ AND NOT EXISTS(SELECT 1 FROM upload_v2_stage a INDEXED BY upload_v2_family WHERE a.enrollment=? AND a.source=? AND a.root=f.root AND a.skip NOT IN (?,?))`, run, eid, source, eid, source, SkipAlreadyDone, SkipAlreadyHeld); err != nil {
 		return err
 	}
 	if err := changeOne(ctx, tx, `UPDATE upload_v2_runs SET total=total+?,remaining=remaining+?,excluded=(SELECT count(DISTINCT root) FROM upload_v2_frontier WHERE run=? AND excluded=1),exhausted=exhausted OR (staged AND ?) WHERE run=? AND closed=0`, n, n, run, final && !p.incomplete[source], run); err != nil {
