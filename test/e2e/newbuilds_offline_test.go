@@ -189,15 +189,25 @@ func TestCaptureArgs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.MkdirAll(filepath.Join(runs, "profiles-desktop"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(runs, "profiles-desktop", "profiles.json"), []byte(`[{"harness":"codex-desktop","version":"26.1106.1"},{"harness":"claude-desktop","version":"1.1.0"}]`+"\n"), 0o644); err != nil {
-		t.Fatal(err)
+	for _, id := range []struct{ harness, version string }{{"claude-desktop", "1.1.0"}, {"codex-desktop", "26.1106.1"}} {
+		dir := filepath.Join(runs, "profiles-"+id.harness+"-"+id.version)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.Marshal([]Profile{{Harness: id.harness, Version: id.version}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "profiles.json"), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "compat.json"), []byte("[]\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cmd := exec.Command("bash", "reference/capture-args.sh", runs)
 	cmd.Env = append(cmd.Environ(), "BUILDS=claude=2.1.1\ngemini=0.9.0\ncodex=0.200.0\nclaude-desktop=1.1.0,1.2.0\ncodex-desktop=26.1106.1",
-		"CLAUDE_BUILDS=2.1.1", "CODEX_BUILDS=0.200.0", "DESKTOP_CAPTURE=failure")
+		"CLAUDE_BUILDS=2.1.1", "CODEX_BUILDS=0.200.0")
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("capture-args.sh: %v\n%s", err, out)
@@ -215,10 +225,13 @@ func TestCaptureArgs(t *testing.T) {
 		t.Errorf("capture-args.sh =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 
-	cmd = exec.Command("bash", "reference/capture-args.sh", t.TempDir())
-	cmd.Env = append(cmd.Environ(), "BUILDS=claude-desktop=1.2.0", "DESKTOP_CAPTURE=success")
-	if out, err := cmd.Output(); err != nil || strings.TrimSpace(string(out)) != "-attempted\nclaude-desktop=1.2.0" {
-		t.Errorf("a desktop job that succeeded: %q, %v", out, err)
+	cmd = exec.Command("bash", "reference/capture-args.sh", runs)
+	if err := os.Remove(filepath.Join(runs, "profiles-claude-desktop-1.1.0", "compat.json")); err != nil {
+		t.Fatal(err)
+	}
+	cmd.Env = append(cmd.Environ(), "BUILDS=claude-desktop=1.1.0")
+	if out, err := cmd.Output(); err != nil || strings.TrimSpace(string(out)) != "-attempted\nclaude-desktop=1.1.0\n-unfinished\nclaude-desktop=1.1.0" {
+		t.Errorf("a desktop job missing its check results: %q, %v", out, err)
 	}
 }
 
@@ -230,12 +243,12 @@ func TestCapturePlan(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "outputs")
 	cmd := exec.Command("bash", "reference/capture-plan.sh", out)
-	cmd.Stdin = strings.NewReader("claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.42035\nt3=0.1.9\n../etc=1\ncodex=0.2;rm\ngemini=latest\ndsh=0.2.2,last1\n")
+	cmd.Stdin = strings.NewReader("claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.41730,26.1212.42035\nt3=0.1.9\n../etc=1\ncodex=0.2;rm\ngemini=latest\ndsh=0.2.2,last1\n")
 	taken, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("capture-plan.sh: %v", err)
 	}
-	if got, want := strings.TrimSpace(string(taken)), "claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.42035\nt3=0.1.9"; got != want {
+	if got, want := strings.TrimSpace(string(taken)), "claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.41730,26.1212.42035\nt3=0.1.9"; got != want {
 		t.Errorf("taken:\n%s\nwant\n%s", got, want)
 	}
 	data, err := os.ReadFile(out)
@@ -246,12 +259,24 @@ func TestCapturePlan(t *testing.T) {
 	for _, want := range []string{
 		"claude=2.1.1,2.1.2\n", "claude_desktop=1.2.0\n", "t3=0.1.9\n",
 		`matrix={"include":[{"harness":"claude","versions":"2.1.1,2.1.2"},{"harness":"t3","versions":"0.1.9"}]}` + "\n",
-		"desktop_tests=^(TestClaudeDesktopProfile|TestRelayClaudeDesktop|TestCodexDesktopProfile|TestRelayCodexDesktop|TestRelayCodexDesktopResumedElsewhere)$\n",
-		"builds<<EOF\nclaude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.42035\nt3=0.1.9\nEOF\n",
+		"builds<<EOF\nclaude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.41730,26.1212.42035\nt3=0.1.9\nEOF\n",
 	} {
 		if !strings.Contains(outputs, want) {
 			t.Errorf("outputs lack %q:\n%s", want, outputs)
 		}
+	}
+	_, desktop, _ := strings.Cut(outputs, "desktop_matrix=")
+	line, _, _ := strings.Cut(desktop, "\n")
+	type job struct{ Harness, Version, Tests string }
+	var matrix struct{ Include []job }
+	const codex = "^(TestCodexDesktopProfile|TestRelayCodexDesktop|TestRelayCodexDesktopResumedElsewhere)$"
+	want := []job{
+		{"claude-desktop", "1.2.0", "^(TestClaudeDesktopProfile|TestRelayClaudeDesktop)$"},
+		{"codex-desktop", "26.1212.41730", codex},
+		{"codex-desktop", "26.1212.42035", codex},
+	}
+	if err := json.Unmarshal([]byte(line), &matrix); err != nil || !slices.Equal(matrix.Include, want) {
+		t.Errorf("expected a separate runner for each app build, got %q: %v", line, err)
 	}
 	if strings.Contains(outputs, "etc") || strings.Contains(outputs, "rm") || strings.Contains(outputs, "latest") || strings.Contains(outputs, "last1") {
 		t.Errorf("an input that names no harness reached the outputs:\n%s", outputs)

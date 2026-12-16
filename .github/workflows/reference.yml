@@ -49,9 +49,7 @@ jobs:
       matrix: ${{ steps.new.outputs.matrix }}
       claude: ${{ steps.new.outputs.claude }}
       codex: ${{ steps.new.outputs.codex }}
-      claude_desktop: ${{ steps.new.outputs.claude_desktop }}
-      codex_desktop: ${{ steps.new.outputs.codex_desktop }}
-      desktop_tests: ${{ steps.new.outputs.desktop_tests }}
+      desktop_matrix: ${{ steps.new.outputs.desktop_matrix }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -230,8 +228,12 @@ jobs:
   # update feed, run whole on a machine of its own, as the scenarios change machine-wide settings
   # (an organization's managed preferences, a trusted CA for the recording proxy) and put them back.
   capture-desktop:
+    name: Capture ${{ matrix.harness }} ${{ matrix.version }}
     needs: detect
-    if: needs.detect.outputs.desktop_tests != ''
+    if: needs.detect.outputs.desktop_matrix != ''
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.detect.outputs.desktop_matrix) }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -265,15 +267,15 @@ jobs:
           TERMA_E2E_DESKTOP_APPS: "1"
           TERMA_E2E_BINARY: ${{ github.workspace }}/test/e2e/bin/terma
           TERMA_E2E_UNCLASSIFIED: note
-          TERMA_E2E_CLAUDE_DESKTOP_APP_VERSIONS: ${{ needs.detect.outputs.claude_desktop }}
-          TERMA_E2E_CODEX_DESKTOP_APP_VERSIONS: ${{ needs.detect.outputs.codex_desktop }}
-          TESTS: ${{ needs.detect.outputs.desktop_tests }}
+          TERMA_E2E_CLAUDE_DESKTOP_APP_VERSIONS: ${{ matrix.harness == 'claude-desktop' && matrix.version || '' }}
+          TERMA_E2E_CODEX_DESKTOP_APP_VERSIONS: ${{ matrix.harness == 'codex-desktop' && matrix.version || '' }}
+          TESTS: ${{ matrix.tests }}
         run: ./bin/e2e.test -test.v -test.timeout 40m -test.run "$TESTS"
       - name: Upload the profiles
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: profiles-desktop
+          name: profiles-${{ matrix.harness }}-${{ matrix.version }}
           path: |
             test/e2e/report/profiles.json
             test/e2e/report/compat.json
@@ -323,7 +325,6 @@ jobs:
           BUILDS: ${{ needs.detect.outputs.builds }}
           CLAUDE_BUILDS: ${{ needs.detect.outputs.claude }}
           CODEX_BUILDS: ${{ needs.detect.outputs.codex }}
-          DESKTOP_CAPTURE: ${{ needs.capture-desktop.result }}
         run: |
           mkdir -p runs
           # The contracts' rows first, so the verdict refgen gives each build is theirs.

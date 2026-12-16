@@ -452,7 +452,9 @@ retry limits apply to missing checks. Running out of attempts never sends an inc
 post. A pending build that leaves the retry window stays on the site without a post.
 Harnesses with no first-turn profile, such as T3, stay on the site only.
 
-Desktop checks are keyed by the agent version the app runs. The Codex app job runs
+Each desktop build gets a fresh macOS runner. This keeps the test certificate and app state
+local to that build and preserves other captures if one times out. Desktop checks are keyed
+by the agent version the app runs. The Codex app job runs
 `TestRelayCodexDesktop` and `TestRelayCodexDesktopResumedElsewhere` with its bundled binary,
 including builds never released separately. The Claude app job runs `TestRelayClaudeDesktop`
 with the Claude Code version pinned by that release. Agent captures also run their desktop checks

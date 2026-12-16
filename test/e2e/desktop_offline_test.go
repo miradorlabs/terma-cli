@@ -288,6 +288,9 @@ func TestRootChangesGuardOffline(t *testing.T) {
 		if ok := err == nil; ok != c.ok {
 			t.Errorf("%+v: allowed %v, want %v (%v)", c, ok, c.ok, err)
 		}
+		if err == nil && cmd.WaitDelay <= 0 {
+			t.Error("a descendant holding a sudo output pipe can block the whole capture after timeout")
+		}
 		if err == nil && !slices.Equal(cmd.Args, []string{"sudo", "-n", "rm", "-f", "/Library/Managed Preferences/x.plist"}) {
 			t.Errorf("command = %q", cmd.Args)
 		}
