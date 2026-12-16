@@ -194,8 +194,21 @@ func TestCaptureArgs(t *testing.T) {
 		}
 	}
 	capture := func(dir, h, v string) {
-		write(dir, "profiles.json", []Profile{{Harness: h, Version: v}})
-		write(dir, "compat.json", []CompatRow{{Harness: h, Version: v, Platform: "darwin/arm64"}})
+		profile := Profile{Harness: h, Version: v, Platform: "darwin/arm64"}
+		agent := v
+		if strings.HasSuffix(h, "-desktop") {
+			agent = "2.1.347"
+			if h == "codex-desktop" {
+				agent = "0.178.0-alpha.5"
+			}
+			data, err := json.Marshal(DesktopFacts{Agent: AgentFacts{Version: agent}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			profile.Binary = data
+		}
+		write(dir, "profiles.json", []Profile{profile})
+		write(dir, "compat.json", []CompatRow{{Harness: h, Version: agent, Platform: "darwin/arm64"}})
 	}
 	for _, h := range []string{"t3", "claude-desktop", "codex-desktop"} {
 		t.Run(h, func(t *testing.T) {
@@ -206,6 +219,12 @@ func TestCaptureArgs(t *testing.T) {
 			want := "-attempted\n" + h + "=1.0,1.1\n-unfinished\n" + h + "=1.1\n"
 			if out, err := cmd.CombinedOutput(); err != nil || string(out) != want {
 				t.Errorf("single flat capture: %q, %v, want %q", out, err, want)
+			}
+			write(dir, "compat.json", []CompatRow{{Harness: h, Version: "2.1.346", Platform: "darwin/arm64"}})
+			cmd = exec.Command("bash", "reference/capture-args.sh", dir)
+			cmd.Env = append(cmd.Environ(), "BUILDS="+h+"=1.0", "CLAUDE_BUILDS=", "CODEX_BUILDS=")
+			if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "-unfinished\n"+h+"=1.0\n") {
+				t.Errorf("different agent version counted as complete: %q, %v", out, err)
 			}
 		})
 	}
