@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -349,6 +350,73 @@ func (h *soakHarness) holdings() {
 			h.check(tr.Post404 == 1 && tr.Gets > 0, "%s fell back after one 404 (POST 404 %d, GET %d)", name, tr.Post404, tr.Gets)
 		} else {
 			h.check(tr.Posts > 0 && tr.Gets == 0, "%s used batch POST only (POST %d, GET %d)", name, tr.Posts, tr.Gets)
+		}
+	}
+}
+
+func TestSoakNativeResults(t *testing.T) {
+	for _, agent := range []string{"claude", "codex"} {
+		t.Run(agent, func(t *testing.T) {
+			root := t.TempDir()
+			h := &soakHarness{t: t, root: root, srv: newSoakServer(), report: map[string]any{}}
+			defer h.srv.srv.Close()
+			e := newSoakEnv(t, filepath.Join(root, "home"))
+			id := confID("result", 1)
+			const size = (64 << 20) - 4096
+			const ts = "2026-10-01T00:00:00Z"
+			path := claudeConfPath(e, "result", id) + ".jsonl"
+			if agent == "codex" {
+				path = filepath.Join(e.home, ".codex", "sessions", "2026", "10", "01", "rollout-2026-10-01T00-00-00-"+id+".jsonl")
+			}
+			e.write(path, "")
+			file, err := os.OpenFile(path, os.O_WRONLY, 0600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if agent == "codex" {
+				fmt.Fprintf(file, `{"type":"session_meta","timestamp":%q,"payload":{"id":%q,"cwd":%q}}`+"\n", ts, id, e.repoA)
+			}
+			for i := range 10 {
+				name := fmt.Sprint(i)
+				if agent == "codex" {
+					fmt.Fprintf(file, `{"type":"response_item","timestamp":%q,"payload":{"type":"function_call","call_id":%q,"name":"exec_command","arguments":"{}"}}`+"\n", ts, name)
+					fmt.Fprintf(file, `{"type":"response_item","timestamp":%q,"payload":{"type":"function_call_output","call_id":%q,"output":"`, ts, name)
+				} else {
+					fmt.Fprint(file, confLines(claudeConfAssistant(id, e.repoA, ts, name, "tool_use", 1, claudeConfToolUse(name, "qa"))))
+					fmt.Fprintf(file, `{"type":"user","sessionId":%q,"timestamp":%q,"cwd":%q,"message":{"content":[{"type":"tool_result","tool_use_id":%q,"content":"`, id, ts, e.repoA, name)
+				}
+				block := strings.Repeat(`\n`, 2048)
+				n := 512
+				if i >= 8 {
+					block = strings.Repeat("a", 4096)
+					n = size / len(block)
+				}
+				for range n {
+					if _, err := file.WriteString(block); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if agent == "codex" {
+					fmt.Fprintln(file, `"}}`)
+				} else {
+					fmt.Fprintln(file, `"}]}}`)
+				}
+			}
+			if err := file.Close(); err != nil {
+				t.Fatal(err)
+			}
+			old := e.now.Add(-24 * time.Hour)
+			if err := os.Chtimes(path, old, old); err != nil {
+				t.Fatal(err)
+			}
+			r := h.run(soakCfg{Name: "results-" + agent, Home: e.home, StateDir: e.stateDir, Sources: []string{agent}, Background: true})
+			h.resources(agent, r)
+			if r.exitCode != 0 || r.m.Err != "" || r.m.Failed != 0 || r.m.SentSessions != 1 || r.m.SentBytes < 14<<20 {
+				t.Fatal("large results did not reach the test receiver")
+			}
+		})
+		if t.Failed() {
+			return
 		}
 	}
 }
