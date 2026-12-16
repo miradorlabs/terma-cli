@@ -1,3 +1,5 @@
+//go:build historyupload_qa
+
 package cli
 
 import (
@@ -86,8 +88,9 @@ func (app *App) retryHistoryEnd(ctx context.Context, j backfillmeta.Job) {
 	if err != nil || held.Expired() || held.Account() != j.Account || held.CheckEnvironment(cfg.AuthURL) != nil {
 		return
 	}
+	generation := app.historyFixture()
 	allowed := func() bool {
-		if app.historyFixture() == "" || ctx.Err() != nil || api.RotationActive() || backfillmeta.IntentBusy(app.stateDir, j.Account, j.Profile) || !app.stateReady() {
+		if generation == "" || app.historyFixture() != generation || ctx.Err() != nil || api.RotationActive() || backfillmeta.IntentBusy(app.stateDir, j.Account, j.Profile) || !app.stateReady() {
 			return false
 		}
 		cur, found, err := backfillmeta.LoadJob(app.stateDir, j.Account, j.Profile)
@@ -128,7 +131,7 @@ func (app *App) retryHistoryEnd(ctx context.Context, j backfillmeta.Job) {
 	transport.SetRates(rates)
 	deliv := app.delivery()
 	_ = history.RetryHistoryEnd(attempt, history.Options{
-		ReviewUploads: true, ReviewGeneration: app.historyFixture(), ReviewAllowed: allowed, StateDir: app.stateDir, Account: j.Account, Profile: j.Profile, AuthURL: cfg.AuthURL,
+		ReviewUploads: true, ReviewGeneration: generation, ReviewAllowed: allowed, StateDir: app.stateDir, Account: j.Account, Profile: j.Profile, AuthURL: cfg.AuthURL,
 		Sources: historySources(app.agents, nil), ConsentFor: historyConsent(app.dir, j.Profile), Transport: transport,
 		EndpointFor: func(project string) string { return deliv.Endpoint(cfg, project) },
 		UserIDFor: func(t routing.Project, endpoint string) string {

@@ -1,3 +1,5 @@
+//go:build historyupload_qa
+
 package history
 
 import (
@@ -28,7 +30,7 @@ CREATE INDEX IF NOT EXISTS upload_v2_lookup ON upload_v2_stage(enrollment,checke
 CREATE TEMP TABLE IF NOT EXISTS upload_v2_groups (
  enrollment TEXT NOT NULL,source TEXT NOT NULL,root TEXT NOT NULL,
  activity INTEGER NOT NULL, resume INTEGER NOT NULL, ready INTEGER NOT NULL,
- sequence INTEGER NOT NULL DEFAULT 0,
+ sequence INTEGER NOT NULL DEFAULT 0, previous INTEGER,
  PRIMARY KEY(enrollment,source,root)
 );
 CREATE INDEX IF NOT EXISTS upload_v2_order ON upload_v2_groups(enrollment,ready,resume DESC,activity DESC,source,root);
@@ -338,20 +340,6 @@ func (p *inventory) holdings(ctx context.Context, w *routeWork) error {
 			}
 		}
 	}
-}
-
-type reviewMember struct {
-	index, total            int
-	enrollment              string
-	routes                  []routeProof
-	activity                int64
-	loss                    bool
-	digest, content, parent string
-	resume                  bool
-	transfer                *familyTransfer
-	seal                    func(context.Context) (bool, error)
-	final                   bool
-	outcome                 string
 }
 
 func (p *inventory) holdingsStopped(ctx context.Context, w *routeWork, reported int) error {

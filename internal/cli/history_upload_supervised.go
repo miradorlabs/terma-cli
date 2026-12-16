@@ -71,6 +71,9 @@ func (app *App) runHistoryUploadSupervised(cmd *cobra.Command, args historyUploa
 	if code != 0 {
 		return exitWith(code)
 	}
+	if job.NextAttemptAt.After(time.Now()) {
+		return exitWith(ExitYielded)
+	}
 	lowPriority := procinfo.SetLowPriority
 	if app.lowPriority != nil {
 		lowPriority = app.lowPriority
@@ -121,7 +124,7 @@ func (app *App) validateSupervisedJob(args historyUploadArgs, env, project, serv
 	if err != nil || !found {
 		return backfillmeta.Job{}, ExitNotSetUp
 	}
-	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning || job.NextAttemptAt.After(time.Now()) && !args.sup.ownsRetry(job.NextAttemptAt) {
+	if job.Generation != args.jobGen || job.DesiredState != backfillmeta.DesiredRunning || app.historyFixture != nil && job.NextAttemptAt.After(time.Now()) && !args.sup.ownsRetry(job.NextAttemptAt) {
 		return job, ExitYielded
 	}
 	serverKey := serverKeySignIn || lane == sendas.NoPersonLane

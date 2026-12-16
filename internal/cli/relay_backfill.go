@@ -28,6 +28,9 @@ func (app *App) relayBackfill(engine *relay.Options, logf func(string, ...any)) 
 }
 
 func (app *App) backfillJobReady(job backfillmeta.Job) error {
+	if app.historyFixture != nil && (job.Profile != config.DefaultProfile || app.checkHistoryFixture() != nil) {
+		return errors.New("invalid history fixture profile")
+	}
 	if !app.stateReady() {
 		return errTornDown
 	}

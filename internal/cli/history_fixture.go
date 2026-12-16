@@ -24,8 +24,8 @@ func (app *App) checkHistoryFixture() error {
 		app.stateDir != filepath.Join(home, "state") || app.dir != filepath.Join(home, "config") {
 		return errors.New("history fixture requires an isolated home")
 	}
-	cfg, err := app.loadProfileConfig("default")
-	if err != nil || cfg.Environment != "dev" || cfg.ProfileName != "default" || !fixtureEndpoint(cfg.AuthURL) || !fixtureEndpoint(cfg.OTLPURL) || !fixtureEndpoint(cfg.APIURL) {
+	cfg, err := app.loadConfig()
+	if err != nil || cfg.Environment != "dev" || cfg.ProfileEnvironment != "dev" || cfg.ServerKeySignIn || cfg.ProfileName != "default" || !fixtureEndpoint(cfg.AuthURL) || !fixtureEndpoint(cfg.OTLPURL) || !fixtureEndpoint(cfg.APIURL) || !fixtureEndpoint(cfg.AppURL) || !fixtureEndpoint(cfg.MCPURL) {
 		return errors.New("history fixture requires isolated services")
 	}
 
@@ -34,5 +34,5 @@ func (app *App) checkHistoryFixture() error {
 
 func fixtureEndpoint(raw string) bool {
 	u, err := url.Parse(raw)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.User == nil && net.ParseIP(u.Hostname()).IsLoopback()
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.User == nil && u.RawQuery == "" && u.Fragment == "" && net.ParseIP(u.Hostname()).IsLoopback()
 }

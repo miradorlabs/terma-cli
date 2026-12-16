@@ -1,3 +1,5 @@
+//go:build historyupload_qa
+
 package history
 
 import (
@@ -47,8 +49,8 @@ func (p *inventory) stageFrontier(ctx context.Context, eid string) error {
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO upload_v2_groups(enrollment,source,root,activity,resume,ready)
- SELECT a.enrollment,a.source,a.root,max(activity),max(a.resume OR m.run IS NOT NULL),0
+		_, err := tx.ExecContext(ctx, `INSERT INTO upload_v2_groups(enrollment,source,root,activity,resume,ready,previous)
+ SELECT a.enrollment,a.source,a.root,max(activity),max(a.resume),0,min(m.rank)
  FROM upload_v2_stage a LEFT JOIN upload_v2_members m ON m.enrollment=a.enrollment AND m.member=a.member
  WHERE a.enrollment=? GROUP BY a.enrollment,a.source,a.root`, eid)
 		return err
@@ -60,22 +62,23 @@ const resolveGroups = `UPDATE upload_v2_groups AS g SET (ready,activity,resume)=
  FROM upload_v2_stage a WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root
  ) WHERE enrollment=? AND ready=0`
 
-const numberGroups = `WITH ordered AS MATERIALIZED (
- SELECT g.rowid AS id,row_number() OVER(ORDER BY m.rank IS NULL,m.rank,g.resume DESC,g.activity DESC,g.source,g.root) AS n
- FROM upload_v2_groups g LEFT JOIN (SELECT s.rank,s.root,s.source FROM upload_v2_slots s JOIN upload_v2_runs r USING(run) WHERE r.enrollment=?1 AND r.closed=0 AND r.authority=?2) m ON m.source=g.source AND m.root=g.root
+const numberGroups = `WITH barrier AS MATERIALIZED (
+ SELECT resume,activity,source,root FROM upload_v2_groups
+ WHERE enrollment=?1 AND ready=0 ORDER BY resume DESC,activity DESC,source,root LIMIT 1
+ ), ordered AS MATERIALIZED (
+ SELECT g.rowid AS id,row_number() OVER(ORDER BY g.previous IS NULL,g.previous,g.resume DESC,g.activity DESC,g.source,g.root) AS n
+ FROM upload_v2_groups g
  WHERE g.enrollment=?1 AND g.ready=1 AND g.sequence=0 AND EXISTS(
  SELECT 1 FROM upload_v2_stage a WHERE a.enrollment=g.enrollment AND a.source=g.source AND a.root=g.root AND a.skip='')
- AND NOT EXISTS(SELECT 1 FROM upload_v2_groups b WHERE b.enrollment=g.enrollment AND b.ready=0
- AND (b.resume,b.activity,b.source<g.source OR (b.source=g.source AND b.root<g.root))>(g.resume,g.activity,0)))
- UPDATE upload_v2_groups AS g SET sequence=?3+o.n FROM ordered AS o WHERE g.rowid=o.id`
+ AND (g.previous IS NOT NULL OR NOT EXISTS(SELECT 1 FROM barrier b WHERE
+ (b.resume,b.activity,b.source<g.source OR (b.source=g.source AND b.root<g.root))>(g.resume,g.activity,0))))
+ UPDATE upload_v2_groups AS g SET sequence=?2+o.n FROM ordered AS o WHERE g.rowid=o.id`
 
 const assignSlots = `INSERT INTO upload_v2_slots(run,rank,source,root,lost)
  SELECT ?1,?2+row_number() OVER(ORDER BY g.sequence),g.source,g.root,
  NOT (min(a.eligible) AND count(*)=1 AND max(a.members)=1 AND max(a.depth)=0)
  FROM upload_v2_groups g JOIN upload_v2_stage a USING(enrollment,source,root)
- WHERE g.enrollment=?3 AND g.source=?4 AND g.sequence>?5 AND NOT EXISTS(
- SELECT 1 FROM upload_v2_members m JOIN upload_v2_slots s USING(run,rank)
- WHERE m.enrollment=g.enrollment AND s.source=g.source AND s.root=g.root)
+ WHERE g.enrollment=?3 AND g.source=?4 AND g.sequence>?5 AND g.previous IS NULL
  GROUP BY g.source,g.root`
 
 const assignMembers = `INSERT INTO upload_v2_members(run,rank,ordinal,enrollment,member,fingerprint,parent,stamp,target)
@@ -104,7 +107,7 @@ func (p *inventory) assign(ctx context.Context, tx *sql.Tx, eid, source, run str
 		if _, err := tx.ExecContext(ctx, assignMembers, p.opts.Version, TargetChunkBytes, eid, run, total); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_frontier AS f SET assigned=1 WHERE run=? AND EXISTS(SELECT 1 FROM upload_v2_slots s WHERE s.run=f.run AND s.root=f.root)`, run); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE upload_v2_frontier AS f SET assigned=1 WHERE run=? AND EXISTS(SELECT 1 FROM upload_v2_slots s WHERE s.run=f.run AND s.source=? AND s.root=f.root)`, run, source); err != nil {
 			return err
 		}
 	}
@@ -138,7 +141,7 @@ func (p *inventory) flushReady(ctx context.Context, w *routeWork, final bool) er
 		if _, err := tx.ExecContext(ctx, resolveGroups, eid); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, numberGroups, eid, ri.authority, after); err != nil {
+		if _, err := tx.ExecContext(ctx, numberGroups, eid, after); err != nil {
 			return err
 		}
 		for source, run := range ri.runs {

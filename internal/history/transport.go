@@ -266,7 +266,7 @@ func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
 			return true, err
 		}
 	}
-	if !s.gateClear(gateEpoch) || credentialStale(credAt, t.instant()) || path != t.pathFor(req) {
+	if !s.gateClear(gateEpoch) || req.review != nil && (credentialStale(credAt, t.instant()) || path != t.pathFor(req)) {
 		p.release(reserved)
 		return false, nil
 	}
@@ -274,6 +274,9 @@ func (s *sendAttempt) attempt(ctx context.Context) (bool, error) {
 		p.release(reserved)
 		s.slotOverruns++
 		return false, nil
+	}
+	if req.review == nil {
+		path = t.pathFor(req)
 	}
 	return s.post(ctx, reserved, bearer, nameProject, path, marker)
 }
