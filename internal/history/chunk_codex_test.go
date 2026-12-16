@@ -99,3 +99,55 @@ func TestNativeResultCommandEvidence(t *testing.T) {
 	}
 	t.Fatal("missing source")
 }
+
+func TestNativeResultDeclinedEchoAndKindReplay(t *testing.T) {
+	_, sources := historySources(t)
+	for _, src := range sources {
+		if src.Name() != "codex" {
+			continue
+		}
+		cwd, id := t.TempDir(), confID("replay", 1)
+		r := new(codexConfRollout)
+		r.meta(id, cwd, nil).turn(confID("turn", 1), cwd)
+		r.call("declinedecho", "exec_command", "printf qa")
+		r.add("event_msg", map[string]any{"type": "item_completed", "item": map[string]any{
+			"type": "CommandExecution", "id": "declinedecho", "status": "declined", "duration": "unknown", "exit_code": 0, "cwd": cwd, "command": []string{"qa"}, "formatted_output": "",
+		}}).result("declinedecho", "denied-echo-text")
+		r.call("kind", "request_user_input", "printf qa")
+		r.add("event_msg", map[string]any{"type": "item_completed", "item": map[string]any{
+			"type": "CommandExecution", "id": "kind", "status": "completed", "exit_code": 0, "cwd": cwd, "command": []string{"qa"}, "formatted_output": "conflicting-kind-text",
+		}}).result("kind", "conflicting-kind-text")
+		r.call("sibling", "exec_command", "printf qa").result("sibling", "permitted-sibling-text").usage(20)
+		path := filepath.Join(cwd, "history.jsonl")
+		if err := os.WriteFile(path, []byte(strings.Join(r.lines, "\n")), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var segments []agents.HistorySegment
+		err := src.ReadHistory(t.Context(), agents.HistoryFile{Path: path, SessionID: id}, agents.HistoryReadOptions{}, func(seg agents.HistorySegment) error { segments = append(segments, seg); return nil })
+		if err != nil || len(segments) != 1 {
+			t.Fatal("unexpected replay segments")
+		}
+		for _, tools := range []bool{false, true} {
+			for _, prompts := range []bool{false, true} {
+				records, wire, dropped := resultWire(t, segments[0], confFilter(), config.Policy{IncludeToolContent: tools, IncludePrompts: prompts})
+				if dropped != 0 || len(records) != 3 {
+					t.Fatal("unexpected result count")
+				}
+				for i, callID := range []string{"declinedecho", "kind", "sibling"} {
+					if uniqueValue(records[i].Attributes, "call_id").GetStringValue() != callID || !uniqueValue(records[i].Attributes, "success").GetBoolValue() {
+						t.Fatal("unexpected result identity or supplied status")
+					}
+				}
+				echo := bytes.Count(wire, []byte("denied-echo-text"))
+				kind := bytes.Count(wire, []byte("conflicting-kind-text"))
+				sibling := bytes.Count(wire, []byte("permitted-sibling-text"))
+				t.Logf("tools=%t prompts=%t declined=%d conflict=%d sibling=%d", tools, prompts, echo, kind, sibling)
+				if echo != 0 || kind != 0 || sibling != map[bool]int{true: 1}[tools] {
+					t.Fatal("unexpected wire copy count")
+				}
+			}
+		}
+		return
+	}
+	t.Fatal("missing source")
+}
