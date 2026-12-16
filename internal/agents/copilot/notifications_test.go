@@ -42,7 +42,7 @@ func TestCopilotPromptAddsTheItemsOnce(t *testing.T) {
 		t.Fatalf("%v: %q", err, outs[0])
 	}
 	c := got["additionalContext"]
-	if len(got) != 1 || !strings.Contains(c, "### ∴ Terma") || !strings.Contains(c, "with the ask_user tool") ||
+	if len(got) != 1 || !strings.Contains(c, "### **∴ Terma**") || !strings.Contains(c, "with the ask_user tool") ||
 		!strings.Contains(c, "<terma_data>\nTerma items:\n- [SCORE] Session score 71 (was 55): State the goal first") {
 		t.Errorf("printed %q", outs[0])
 	}
