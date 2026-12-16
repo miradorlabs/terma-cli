@@ -443,16 +443,19 @@ wrote no `compat.json`, or the desktop job failed: `reference/capture-args.sh`, 
 capture scenario (`Test<Harness>Profile…`, `Test<Harness>Probe…`) that fails before it records
 anything still leaves its profile of the build, failed (`scenarioOfBuild`).
 
-Slack announces releases newer than the previous latest. A partial capture with no verdict
-waits until a retry completes the capture, a check gives a verdict, or the last attempt
-fails. A release that leaves the retry window while still waiting stays on the site without
-a Slack post. Confirmed results go out immediately, even on a partial capture. If a later run
-completes an already announced capture, Slack sends one follow-up.
+Slack announces a release only after a complete first turn and a compatibility verdict.
+Every recorded check must have passed or failed. The post gives the pass count, any failed
+checks and the changes since the last complete profile. A failed check is a result worth
+reporting. An unfinished profile or missing checks keep the release pending. The same
+retry limits apply to missing checks. Running out of attempts never sends an incomplete
+post. A pending build that leaves the retry window stays on the site without a post.
+Harnesses with no first-turn profile, such as T3, stay on the site only.
 
-A desktop app's checks run its agent's builds, so they run with its
-agent's capture (`TERMA_E2E_ONLY=claude` takes `claude-desktop`'s), and its page reads those of
-the agent build it bundles. Its publish
-job and Model Reference's share a concurrency group, so they never push `compat-matrix` at once.
+Desktop checks are keyed by the agent version the app runs. The Codex app job runs
+`TestRelayCodexDesktop` and `TestRelayCodexDesktopResumedElsewhere` with its bundled binary,
+including builds never released separately. Agent captures also run their desktop checks
+(`TERMA_E2E_ONLY=claude` includes `claude-desktop`). The publish job shares a concurrency
+group with Model Reference so only one job pushes `compat-matrix` at a time.
 
 A build is tested when it comes out, which is when it can stop sending what terma expects, and
 terma's own changes are tested by CI: nothing else runs on a schedule. A harness the frequent
@@ -471,8 +474,10 @@ every model once a day; joins the Harness Reference for the harnesses that use e
 writes each model's facts, notes against the model before it in its family, and a timeline of
 what changed. A run that finds nothing new writes the same bytes, so `publish.sh publish-models`
 commits only on change; a source not read (an outage) or a probe not answered keeps what it said
-before. Each model listed for the first time is announced in Slack, its X post's text in the
-run's summary.
+before. A new model waits for limits, notes and a complete API probe before Slack posts
+the accepted and rejected parameter counts and links to the breakdown. Missing keys or
+incomplete probes leave the announcement pending in `probes.json`. The X post's text is in
+the run's summary.
 
 ```bash
 git archive origin/compat-matrix docs/models | tar -x -C /tmp/ref

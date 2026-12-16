@@ -19,6 +19,10 @@ import (
 )
 
 func fakeAnthropic(t *testing.T) *client {
+	return anthropicFixture(t, true)
+}
+
+func anthropicFixture(t *testing.T, overloaded bool) *client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
@@ -36,7 +40,7 @@ func fakeAnthropic(t *testing.T) *client {
 		case body["temperature"] != nil:
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"type":"error","error":{"type":"invalid_request_error","message":"temperature is not supported for this model (request req_011abcDEF)."}}`))
-		case body["top_k"] != nil:
+		case overloaded && body["top_k"] != nil:
 			w.WriteHeader(529)
 		case body["stream"] == true:
 			w.Header().Set("Content-Type", "text/event-stream")

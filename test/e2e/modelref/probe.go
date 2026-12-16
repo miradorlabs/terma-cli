@@ -109,6 +109,14 @@ func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, n
 			p.Tokens[text.name] = n
 		}
 	}
+	p.complete = p.Params["baseline"].Accepted && len(p.Params) > 1 && len(p.Params) == len(t.cases) &&
+		len(p.Errors) == 0 && p.Response != nil && p.Response.Model != "" && len(p.Response.UsageKeys) > 0 &&
+		(t.stream == nil || len(p.Response.StreamEvents) > 0)
+	for _, c := range corpus {
+		if p.Tokens[c.name] <= 0 {
+			p.complete = false
+		}
+	}
 	return p
 }
 
@@ -169,6 +177,7 @@ func keepUnobserved(old, p *Probes) *Probes {
 	if reflectEqual(probeView(old), probeView(p)) {
 		kept := *old
 		kept.Errors = p.Errors
+		kept.complete = p.complete
 		return &kept
 	}
 	return p

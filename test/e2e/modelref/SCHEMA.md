@@ -241,7 +241,8 @@ read before; a model's `harnesses` are derived from it.
 
 Run state, not reference data: by model id, when its probes last observed it (the plain request
 answered, or refused as the model's). `-probe daily` probes a model a day after that; a model the API
-keeps failing is due again next run. Readers have no use for it.
+keeps failing is due again next run. `pending_announcements` lists newly discovered models
+still awaiting a complete report. A model leaves this list when announced, unlisted or retired.
 
 ## recent.json
 
@@ -261,7 +262,12 @@ tokens the same (a new model of a tokenizer touches all its siblings).
 
 ## Announcements
 
-`modelref -announce <file>` writes the models listed for the first time on the run, where their
-vendor had models published before (or released on or after `-announce-since`), each with a post of
-at most 280 characters (`text`, a link counted as X counts one) and a Slack message (`slack`) with a
-button to `https://terma.ai/m/<model>`. The workflow posts the Slack messages; `text` is for X.
+`modelref -announce <file>` considers newly listed models from previously published vendors,
+plus releases covered by `-announce-since` and pending models. Each needs known context
+and output limits, generated notes and a fresh complete probe. The baseline must succeed,
+every parameter case must return a result, and the response shape, stream events where
+tested and all token counts must be present. Previously saved results can fill a page
+during an outage but cannot qualify a release for an announcement.
+
+The Slack message reports `accepted` and `rejected` parameter counts excluding the baseline
+and links to `https://terma.ai/m/<model>`. The workflow also produces a short post for X.

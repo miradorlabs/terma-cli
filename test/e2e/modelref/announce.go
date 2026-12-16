@@ -14,6 +14,8 @@ type Announcement struct {
 	Predecessor *string       `json:"predecessor"`
 	Facts       []string      `json:"facts"`
 	Highlights  []string      `json:"highlights"`
+	Accepted    int           `json:"accepted"`
+	Rejected    int           `json:"rejected"`
 	Text        string        `json:"text"`
 	Slack       *SlackMessage `json:"slack"`
 }
@@ -41,21 +43,47 @@ type SlackText struct {
 	Type string `json:"type"`
 }
 
-func announcements(res *result, site, since string) []Announcement {
+func announcements(res *result, site, since string, state *probeState) []Announcement {
 	out := []Announcement{}
+	pending := map[string]bool{}
+	for _, id := range state.Pending {
+		pending[id] = true
+	}
+	state.Pending = nil
 	for _, id := range res.new {
 		s := res.snaps[id]
 		released, _ := s.Facts[factReleasedAt].(string)
 		recentRelease := since != "" && released != "" && released >= since[:min(len(since), len(released))]
-		if !s.Listed || (!res.vendored[s.Vendor] && !recentRelease) {
+		if res.vendored[s.Vendor] || recentRelease {
+			pending[id] = true
+		}
+	}
+	for _, id := range sortedKeys(pending) {
+		s := res.snaps[id]
+		if s == nil || !s.Listed || s.Facts[factStatus] == "retired" {
 			continue
 		}
 		n := res.notes[id]
+		context, _ := s.Facts[factContextWindow].(int64)
+		output, _ := s.Facts[factMaxOutput].(int64)
+		if site == "" || n == nil || n.ID != id || context <= 0 || output <= 0 ||
+			s.API == nil || s.API.Probes == nil || !s.API.Probes.complete {
+			state.Pending = append(state.Pending, id)
+			continue
+		}
 		a := Announcement{Model: id, Vendor: s.Vendor, Name: s.Name, URL: fmt.Sprintf("%s/m/%s", site, id),
-			Facts: headline(s), Highlights: []string{}}
-		if n != nil {
-			a.Predecessor = n.Predecessor
-			a.Highlights = append(append([]string{}, n.VendorHighlights...), n.Highlights...)
+			Facts: headline(s)}
+		a.Predecessor = n.Predecessor
+		a.Highlights = append(append([]string{}, n.VendorHighlights...), n.Highlights...)
+		for name, check := range s.API.Probes.Params {
+			if name == "baseline" {
+				continue
+			}
+			if check.Accepted {
+				a.Accepted++
+			} else {
+				a.Rejected++
+			}
 		}
 		a.Text = postText(a, res.snaps)
 		a.Slack = slackMessage(a, res.snaps)
@@ -135,6 +163,7 @@ func slackMessage(a Announcement, snaps map[string]*Snapshot) *SlackMessage {
 	if len(a.Facts) > 0 {
 		summary += ": " + slackEscape(strings.Join(a.Facts, " · "))
 	}
+	summary += fmt.Sprintf("\nAPI parameter checks · %d accepted · %d rejected", a.Accepted, a.Rejected)
 	blocks := []SlackBlock{{Type: "section", Text: &SlackText{Type: "mrkdwn", Text: summary}}}
 	if len(a.Highlights) > 0 {
 		lines := []string{slackEscape(newsHead(a, snaps))}
