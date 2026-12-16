@@ -22,13 +22,13 @@ Save(s) ==
 Send(s) ==
  /\ phase[s] = "ready" /\ Admit
  /\ seals' = [seals EXCEPT ![s] = @ \cup {pending[s]}]
- /\ denied' = denied \/ owner = "idle"
+ /\ denied' = (denied \/ owner = "idle")
  /\ phase' \in {phase, [phase EXCEPT ![s] = "closed"]}
  /\ UNCHANGED <<owner, notices, intent, pending>>
 Finish(s) ==
  /\ phase[s] = "closed" /\ Admit
  /\ notices' = [notices EXCEPT ![s] = @ \cup {intent[s]}]
- /\ denied' = denied \/ owner = "idle"
+ /\ denied' = (denied \/ owner = "idle")
  /\ phase' \in {phase, [phase EXCEPT ![s] = "acked"]}
  /\ UNCHANGED <<owner, seals, intent, pending>>
 Yield ==
