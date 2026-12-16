@@ -172,7 +172,17 @@ func (h *soakHarness) scale() {
 	h.srv.heldAll = true
 	h.srv.mu.Unlock()
 	coldScan := h.run(soakCfg{Name: "a_cold_scan_cacheable", Home: home, StateDir: scanState, Sources: all[:4]})
+	if s == 1 {
+		h.check(h.srv.heldEnds(), "cold held-only notices match per-source exclusions")
+	}
+	h.srv.reset()
+	h.srv.mu.Lock()
+	h.srv.heldAll = true
+	h.srv.mu.Unlock()
 	warmScan := h.run(soakCfg{Name: "a_warm_scan_cacheable", Home: home, StateDir: scanState, Sources: all[:4]})
+	if s == 1 {
+		h.check(h.srv.heldEnds(), "warm held-only notices match per-source exclusions")
+	}
 	h.srv.reset()
 	h.report["a_scan"] = map[string]any{"cold_ms": coldScan.m.Wall.Milliseconds(), "warm_ms": warmScan.m.Wall.Milliseconds(), "cold_launch_ms": coldScan.elapsed.Milliseconds(), "warm_launch_ms": warmScan.elapsed.Milliseconds()}
 	h.check(coldScan.m.SentSessions == 0 && warmScan.m.SentSessions == 0, "scan-only runs uploaded nothing (cold %d, warm %d)", coldScan.m.SentSessions, warmScan.m.SentSessions)

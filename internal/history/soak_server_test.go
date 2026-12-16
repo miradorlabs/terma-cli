@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -31,6 +32,7 @@ type soakReq struct {
 type soakServer struct {
 	mu          sync.Mutex
 	srv         *httptest.Server
+	ends        [][]byte
 	reqs        []soakReq
 	seen        map[[32]byte]int
 	posts       int
@@ -52,6 +54,7 @@ func newSoakServer() *soakServer {
 func (s *soakServer) reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.ends = nil
 	s.reqs, s.seen = nil, map[[32]byte]int{}
 	s.posts, s.post404, s.gets = 0, 0, 0
 	s.legacyOnly, s.held, s.heldAll, s.otlpPlan, s.holdingPlan = false, nil, false, nil, nil
@@ -97,6 +100,9 @@ func (s *soakServer) handle(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(400)
 			return
 		}
+		s.mu.Lock()
+		s.ends = append(s.ends, body)
+		s.mu.Unlock()
 		w.Header().Set(reviewHeader, "2")
 		w.WriteHeader(204)
 	case r.URL.Path == otlpLogsPath || r.URL.Path == otlpTracesPath:
@@ -247,4 +253,23 @@ func soakProject(r *http.Request) string {
 		return p
 	}
 	return strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer sk-")
+}
+
+func (s *soakServer) heldEnds() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !ReviewBuild {
+		return len(s.ends) == 0
+	}
+	want := map[string]int{"claude": 3000, "codex": 3000, "copilot": 2000, "opencode": 1500}
+	for _, b := range s.ends {
+		start := 18 + int(b[17])
+		name := string(b[18:start])
+		expected, ok := want[name]
+		if !ok || binary.BigEndian.Uint32(b[start:]) != 0 || binary.BigEndian.Uint32(b[start+24:]) != uint32(expected) {
+			return false
+		}
+		delete(want, name)
+	}
+	return len(want) == 0
 }

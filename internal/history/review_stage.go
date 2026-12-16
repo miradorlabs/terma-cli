@@ -334,7 +334,7 @@ func (p *inventory) holdings(ctx context.Context, w *routeWork) error {
 		}); err != nil {
 			return err
 		}
-		if !p.opts.PlanFirst {
+		if !p.opts.PlanFirst && len(upload) > 0 {
 			if err := p.flushReady(ctx, w, false); err != nil || b.carry != nil {
 				return err
 			}
