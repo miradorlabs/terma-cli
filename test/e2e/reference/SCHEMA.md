@@ -971,8 +971,11 @@ The reference's pages, which announcements and anything else link to:
 `refgen -announce` writes new releases with a complete first-turn capture, a comparison to
 the last complete profile and at least one compatibility check. Each recorded check must
 have a pass or fail result. The release must cover the last verified release's checks
-by platform and its required desktop checks. The post includes `passed` and `checks`, the verdict, failed
-checks, highlights, links to the page and comparison, `text` (up to 280 characters) and
+by platform and the checks required by that harness. T3 requires both agent requests
+(Codex in `request` and Claude Code in `behavior.claude.request`) and a `relay.telemetry`
+result. `behavior.orchestration` records the API and both agent versions. The post includes
+`passed` and `checks`, the verdict, failed checks with their platforms and available reasons,
+highlights, links to the page and comparison, `text` (up to 280 characters) and
 `slack` (the Slack payload). A genuine failure is reported. Partial captures, skipped checks,
 exhausted retries without results, first publications and backfills stay silent. A release
 announced as partial under the earlier policy can receive a single verified follow-up

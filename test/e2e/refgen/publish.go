@@ -178,7 +178,7 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 		}
 		unfinished := slices.Contains(n.unfinished, id)
 		failed := n.failedScenario(id)
-		firstTurn := len(tonight.Capture.Command) > 0 || metaOf(id.harness).unprofiled
+		firstTurn := hasProfileRequests(tonight)
 		switch {
 		case old != nil && !old.Capture.Partial && (unfinished || failed || attempted && !firstTurn):
 		case unfinished:

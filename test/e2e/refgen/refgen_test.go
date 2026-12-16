@@ -1185,28 +1185,46 @@ func TestUntestedReleaseWaitsForChecks(t *testing.T) {
 	}
 }
 
-func TestUnprofiledBuildBecomesWhole(t *testing.T) {
+func TestT3NeedsBothAgentsAndRelayCheck(t *testing.T) {
 	dir := t.TempDir()
-	id := buildID{"t3", "0.1.9"}
-	rows := []HistoryEntry{{Harness: "t3", Version: "0.1.9", Platform: "darwin/arm64", Capability: "relay.telemetry", Result: "pass"}}
-	read := func() Snapshot {
-		var s Snapshot
-		if err := readJSON(filepath.Join(dir, "t3", "versions", "0.1.9.json"), &s); err != nil {
-			t.Fatal(err)
+	run := releasePublisher(t, dir)
+	capture := func(v, prompt string) night {
+		claude := claudeProfile(v, prompt, []string{"Bash"}, "", "").Requests[1]
+		claude.Probe = "first-turn-claude"
+		codex := e2e.ProviderRequest{Probe: "first-turn", Method: "POST", Path: "/v1/responses", Status: 200,
+			Body: marshalPlain(map[string]any{"model": "gpt", "input": "hello", "instructions": "Be brief."})}
+		return night{attempted: []buildID{{"t3", v}},
+			profiles: []e2e.Profile{{Harness: "t3", Version: v, Scenario: "TestT3Profile", Platform: "darwin/arm64",
+				Command: []string{"t3", "serve"}, Requests: []e2e.ProviderRequest{codex, claude}}},
+			history: []HistoryEntry{{Harness: "t3", Version: v, Platform: "darwin/arm64", Capability: "relay.telemetry", Result: "pass"}}}
+	}
+	run(capture("0.1.8", "Before"))
+	next := capture("0.1.9", "After")
+	for _, count := range []int{0, 1} {
+		incomplete := capture("0.1.9", "After")
+		if count == 0 {
+			incomplete.profiles = nil
+		} else {
+			incomplete.profiles[0].Requests = incomplete.profiles[0].Requests[:count]
 		}
-		return s
+		if news := run(incomplete); len(news) != 0 {
+			t.Fatalf("announced with %d agents: %+v", count, news)
+		}
+		var s Snapshot
+		if err := readJSON(filepath.Join(dir, "t3", "versions", "0.1.9.json"), &s); err != nil || !s.Capture.Partial {
+			t.Errorf("no retry with %d agents: %v %+v", count, err, s.Capture)
+		}
 	}
-	if _, err := publish(dir, night{now: time.Now(), attempted: []buildID{id}, unfinished: []buildID{id}}, options{}); err != nil {
-		t.Fatal(err)
+	missing := capture("0.1.9", "After")
+	missing.history[0].Result = "not run"
+	if news := run(missing); len(news) != 0 {
+		t.Fatalf("announced without a relay verdict: %+v", news)
 	}
-	if s := read(); !s.Capture.Partial || s.Capture.Attempts != 1 {
-		t.Fatalf("an unfinished attempt: %+v", s.Capture)
+	if news := run(next); len(news) != 1 || news[0].Previous != "0.1.8" || news[0].Passed != 1 || news[0].Changes == 0 {
+		t.Fatalf("missing Claude change or compatibility verdict: %+v", news)
 	}
-	if _, err := publish(dir, night{now: time.Now(), attempted: []buildID{id}, history: rows}, options{}); err != nil {
-		t.Fatal(err)
-	}
-	if s := read(); s.Capture.Partial || len(s.Capture.Notes) > 0 || s.Capture.Attempts != 2 || s.Support == nil {
-		t.Errorf("a finished attempt left the build: %+v", s.Capture)
+	if news := run(next); len(news) != 0 {
+		t.Fatal("duplicate announcement")
 	}
 }
 

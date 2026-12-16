@@ -437,9 +437,10 @@ and the field census); on Linux, Claude Code's and Codex's relay contracts and f
 and a desktop app's on a machine of its own. The publish job waits for all of them, so a build's
 page and changelog are published together with the available checks
 (`publish.sh publish-reference`). A capture any scenario of which failed (its profile, a files
-profile, the field census), or a job of it that did not finish (it
-wrote no `compat.json`, or the desktop job failed: `reference/capture-args.sh`, `refgen
--unfinished`), is published partial (`refgen -attempted`) and marked `partial` in the index. A
+profile, the field census), or a job of it that did not finish, is marked `partial` in the
+index. `reference/capture-args.sh` passes `-attempted` for every build. It adds `-unfinished`
+when a required platform lacks matching rows in `compat.json` or the macOS result lacks a
+matching profile. It reads both flat and nested downloads. A
 capture scenario (`Test<Harness>Profile…`, `Test<Harness>Probe…`) that fails before it records
 anything still leaves its profile of the build, failed (`scenarioOfBuild`).
 
@@ -450,7 +451,19 @@ checks and the changes since the last complete profile. A failed check is a resu
 reporting. An unfinished profile or missing checks keep the release pending. The same
 retry limits apply to missing checks. Running out of attempts never sends an incomplete
 post. A pending build that leaves the retry window stays on the site without a post.
-Harnesses with no first-turn profile, such as T3, stay on the site only.
+
+T3 runs a first turn through both Codex and Claude Code against local providers. The main
+request shows Codex. `behavior.claude` holds Claude Code's request, model, tools, prompt and
+caching. `behavior.orchestration` records T3's API and both agent versions. A comparison needs
+both turns on both releases and a relay result on the new one. To establish a baseline when
+older captures exhausted their retries, run the Harness Reference workflow with two builds
+together (for example `t3=0.1.15,0.1.16`). Clear `publish` to preview without posting.
+
+A broken test setup leaves the affected checks marked as not run and still fails the test
+job. Global mode uses the same account fixture throughout setup and advances its policy
+revision. For failed checks the post shows the platform, any recorded symptom and a link
+to the run. Only include fixed descriptions of observed symptoms in `checkFailure`. Logs
+can contain local paths, account data and session IDs.
 
 Each desktop build gets a fresh macOS runner. This keeps the test certificate and app state
 local to that build and preserves other captures if one times out. The app launches from

@@ -69,7 +69,19 @@ func newestPublished(byVersion map[string]*Snapshot) string {
 }
 
 func completeProfile(s *Snapshot) bool {
-	return !s.Capture.Partial && !s.Capture.Truncated && len(s.Capture.Command) > 0 && len(s.Request) > 0
+	return !s.Capture.Partial && !s.Capture.Truncated && hasProfileRequests(s)
+}
+
+func hasProfileRequests(s *Snapshot) bool {
+	if len(s.Capture.Command) == 0 || len(s.Request) == 0 {
+		return false
+	}
+	if agent := metaOf(s.Harness).secondAgent; agent != "" {
+		turn, _ := s.Behavior[agent].(map[string]any)
+		request, _ := turn["request"].(map[string]any)
+		return len(request) > 0
+	}
+	return true
 }
 
 func checked(s, previous *Snapshot) bool {
@@ -89,14 +101,12 @@ func checked(s, previous *Snapshot) bool {
 		}
 		ran[check{c.ID, c.Platform}] = true
 	}
-	if required := metaOf(s.Harness).desktopChecks; len(required) > 0 {
-		if agentVersion(s) == "" {
+	if agentOf(s.Harness) != s.Harness && agentVersion(s) == "" {
+		return false
+	}
+	for _, id := range metaOf(s.Harness).requiredChecks {
+		if !ran[check{id, s.Platform}] {
 			return false
-		}
-		for _, id := range required {
-			if !ran[check{id, s.Platform}] {
-				return false
-			}
 		}
 	}
 	if previous != nil && previous.Support != nil {

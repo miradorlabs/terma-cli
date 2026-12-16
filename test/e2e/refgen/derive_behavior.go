@@ -32,6 +32,18 @@ func deriveBehavior(s *Snapshot, p e2e.Profile) {
 	}) {
 		reqs := probeRequests(p, probe)
 		switch {
+		case strings.HasPrefix(probe, "first-turn-"):
+			for i := range reqs {
+				reqs[i].Probe = "first-turn"
+			}
+			var turn Snapshot
+			deriveRequestSections(&turn, e2e.Profile{Requests: reqs})
+			if len(turn.Request) > 0 {
+				beh[strings.TrimPrefix(probe, "first-turn-")] = map[string]any{
+					"model": turn.Model, "prompt": turn.Prompt, "tools": turn.Tools, "caching": turn.Caching,
+					"request": turn.Request, "side_requests": turn.SideRequests,
+				}
+			}
 		case strings.HasPrefix(probe, "retries-"):
 			retries, _ := beh["retries"].(map[string]any)
 			if retries == nil {
