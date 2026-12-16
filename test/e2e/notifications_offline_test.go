@@ -105,7 +105,7 @@ func TestClaudePromptHookPrintsAnInboxOnceOffline(t *testing.T) {
 		t.Fatalf("%v: %q", err, out)
 	}
 	c := got.HookSpecificOutput.AdditionalContext
-	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### 🔔 Terma") ||
+	if got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !strings.Contains(c, "### ∴ Terma") ||
 		!strings.Contains(c, "- [SCORE] Session score 74 (was 60): Name the file to change") ||
 		!strings.Contains(c, "- [ASK add_rule] Run the tests: run them before finishing | Proposed change: Add a rule to run the tests") || !strings.Contains(c, "AskUserQuestion") ||
 		strings.Contains(out, "systemMessage") {
