@@ -17,11 +17,11 @@ import (
 const (
 	configChangedFile = "codex-config-changed"
 	daemonRestart     = "restart Codex's background server with `codex app-server daemon restart` (running work may be interrupted)"
+	desktopReopen     = "quit and reopen the Codex desktop app"
 )
 
 func (a Agent) ConfigureRelay(_ context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
 	h := exporter{dir: a.ConfigDir}
-	already := relayexport.NativePointed(h, strings.TrimPrefix(cfg.Endpoint, "http://"))
 	before := configBytes()
 	result, err := relayexport.Native(h, cfg)
 	if err != nil {
@@ -34,7 +34,7 @@ func (a Agent) ConfigureRelay(_ context.Context, cfg agents.RelayConfig) (agents
 		}
 	}
 	_, daemon := a.daemonPredates()
-	app := !already && desktopInstalled(context.Background())
+	_, app := a.desktopPredates()
 	switch {
 	case daemon && app:
 		result.Notes = append(result.Notes, "Restart Codex so it starts sending to Terma: quit and reopen the desktop app, and run `codex app-server daemon restart` (running work may be interrupted).")
@@ -78,11 +78,13 @@ func (a Agent) RelayPointed(addr string) (bool, bool) {
 }
 
 func (a Agent) RelayProblem(string) (string, string, bool) {
-	d, ok := a.daemonPredates()
-	if !ok {
-		return "", "", false
+	if d, ok := a.daemonPredates(); ok {
+		return fmt.Sprintf("Codex's background server (pid %d) started before Codex was pointed at the relay, and its threads still export where they did", d.PID), daemonRestart, true
 	}
-	return fmt.Sprintf("Codex's background server (pid %d) started before Codex was pointed at the relay, and its threads still export where they did", d.PID), daemonRestart, true
+	if d, ok := a.desktopPredates(); ok {
+		return fmt.Sprintf("the Codex desktop app's server (pid %d) started before Codex was pointed at the relay, so its threads' telemetry does not reach Terma and they show no client, tokens or cost", d.PID), desktopReopen, true
+	}
+	return "", "", false
 }
 
 func (a Agent) configChangedPath() string {
@@ -90,7 +92,15 @@ func (a Agent) configChangedPath() string {
 }
 
 func (a Agent) daemonPredates() (daemon, bool) {
-	d, ok := runningDaemon()
+	return a.predates(runningDaemon)
+}
+
+func (a Agent) desktopPredates() (daemon, bool) {
+	return a.predates(runningDesktopServer)
+}
+
+func (a Agent) predates(running func() (daemon, bool)) (daemon, bool) {
+	d, ok := running()
 	if !ok {
 		return d, false
 	}
