@@ -383,6 +383,7 @@ func TestAnnouncements(t *testing.T) {
 		t.Fatalf("first publication announced %v (%v)", news, err)
 	}
 	second := night{now: time.Now(), profiles: []e2e.Profile{claudeProfile("1.0.1", "Be briefer.", []string{"Bash", "Monitor"}, "", "")}}
+	second.history = []HistoryEntry{{Harness: "claude", Version: "1.0.1", Capability: "relay.telemetry", Result: "pass"}}
 	news, err := publish(dir, second, opt)
 	if err != nil || len(news) != 1 {
 		t.Fatalf("announced %+v (%v)", news, err)
@@ -982,25 +983,18 @@ func TestReleaseIsAnnouncedOnceWithTermasVerdict(t *testing.T) {
 	}
 	news, err := publish(dir, night{now: time.Now(), profiles: []e2e.Profile{partial}, history: rows,
 		labels: map[string]string{"relay.telemetry": "Telemetry reaches the project"}}, opt)
-	if err != nil || len(news) != 1 {
-		t.Fatalf("announced %+v (%v)", news, err)
-	}
-	a := news[0]
-	if a.Support != "unsupported" || !a.Partial || len(a.Failed) != 1 || a.Failed[0] != "Telemetry reaches the project (linux/amd64)" {
-		t.Errorf("announcement = %+v", a)
-	}
-	if v := teamVerdict(a); !strings.Contains(v, "Broken with terma*: Telemetry reaches the project (linux/amd64)") || !strings.Contains(v, "tried again") {
-		t.Errorf("verdict = %q", v)
+	if err != nil || len(news) != 0 {
+		t.Fatalf("partial capture announced %+v (%v)", news, err)
 	}
 	var idx HarnessIndex
 	if err := readJSON(filepath.Join(dir, "claude", "index.json"), &idx); err != nil || !idx.Versions[0].Partial {
 		t.Fatalf("index = %+v (%v)", idx.Versions, err)
 	}
 	whole := night{now: time.Now(), profiles: []e2e.Profile{claudeProfile("1.0.1", "Be briefer.", []string{"Bash"}, "", "")}}
-	news, _ = publish(dir, whole, opt)
-	if len(news) != 1 || !news[0].Completed || news[0].Partial || news[0].Text != "" ||
-		!strings.Contains(string(marshalPlain(news[0].Slack)), "*Claude Code 1.0.1* is captured whole now") {
-		t.Errorf("the whole capture: %+v", news)
+	news, err = publish(dir, whole, opt)
+	if err != nil || len(news) != 1 || news[0].Support != "unsupported" || news[0].Text == "" ||
+		!strings.Contains(teamVerdict(news[0]), "Telemetry reaches the project (linux/amd64)") {
+		t.Fatalf("whole release %+v (%v)", news, err)
 	}
 	if news, _ = publish(dir, whole, opt); len(news) != 0 {
 		t.Errorf("a whole build announced again: %+v", news)
@@ -1170,20 +1164,23 @@ func TestProbeFieldsAreSurfaceShapes(t *testing.T) {
 	}
 }
 
-func TestReleaseWithoutProfileIsAnnounced(t *testing.T) {
+func TestUntestedReleaseWaitsForChecks(t *testing.T) {
 	dir := t.TempDir()
-	opt := options{site: "https://terma.ai"}
-	first := night{now: time.Now(), attempted: []buildID{{"t3", "0.1.8"}}}
-	if _, err := publish(dir, first, opt); err != nil {
-		t.Fatal(err)
+	run := releasePublisher(t, dir)
+	run(night{profiles: []e2e.Profile{claudeProfile("1.0.0", "Before", nil, "", "")}})
+	if news := run(night{profiles: []e2e.Profile{claudeProfile("1.0.1", "After", nil, "", "")}}); len(news) != 0 {
+		t.Fatalf("untested release announced %+v", news)
 	}
-	news, err := publish(dir, night{now: time.Now(), attempted: []buildID{{"t3", "0.1.9"}},
-		history: []HistoryEntry{{Harness: "t3", Version: "0.1.9", Capability: "relay.telemetry", Result: "skip"}}}, opt)
-	if err != nil || len(news) != 1 || news[0].Version != "0.1.9" || news[0].Support != "untested" || news[0].Partial {
-		t.Fatalf("announced %+v (%v)", news, err)
+	var idx HarnessIndex
+	if err := readJSON(filepath.Join(dir, "claude", "index.json"), &idx); err != nil || len(idx.Versions) == 0 || !idx.Versions[0].NeedsChecks {
+		t.Fatalf("no retry scheduled for missing checks: %v %+v", err, idx.Versions)
 	}
-	if v := teamVerdict(news[0]); !strings.Contains(v, "Not tested with terma") {
-		t.Errorf("verdict = %q", v)
+	checks := night{history: []HistoryEntry{{Harness: "claude", Version: "1.0.1", Capability: "relay.telemetry", Result: "pass"}}}
+	if news := run(checks); len(news) != 1 || news[0].Support != "supported" || len(news[0].Highlights) == 0 {
+		t.Fatalf("delayed verdict lost the breakdown %+v", news)
+	}
+	if news := run(checks); len(news) > 0 {
+		t.Fatalf("duplicate %+v", news)
 	}
 }
 
@@ -1214,7 +1211,7 @@ func TestUnprofiledBuildBecomesWhole(t *testing.T) {
 
 func TestAnnouncementWithoutChanges(t *testing.T) {
 	a := Announcement{Name: "Codex CLI", Version: "0.167.1", Previous: "0.167.0", URL: "https://terma.ai/h/codex/0.167.1", Support: "supported"}
-	if got := string(marshalPlain(slackMessage(a))); strings.Contains(got, "since") {
+	if got := string(marshalPlain(slackMessage(a))); !strings.Contains(got, "0 changes since 0.167.0") {
 		t.Errorf("slack message of an unchanged release: %s", got)
 	}
 	if got := postText(a); strings.Contains(got, "since") {

@@ -6,9 +6,8 @@ name: Harness Reference new builds
 # each of them once, fully: everything the e2e suite does with a build, on macOS (its profile
 # and probes, its files profile, every contract of terma's and the field census), its Linux
 # files profile and relay contracts, and a desktop app's on a machine of its own. The build's
-# page and changelog are published together. Inconclusive captures wait for retries before Slack (refgen,
-# publish.sh publish-reference). This is when a build is tested: nothing runs on a schedule
-# besides; live.yml is a full run by hand that publishes nothing.
+# page and changelog are published together. Only complete, tested releases reach Slack.
+# live.yml is a full run by hand that publishes nothing.
 
 on:
   schedule:
@@ -285,7 +284,7 @@ jobs:
   publish:
     needs: [detect, capture, capture-linux, capture-desktop]
     # Publish partial captures too so the next check can apply the retry interval and limit.
-    # refgen defers Slack while a partial release has no verdict and retries remain.
+    # refgen withholds Slack until both the profile and checks are complete.
     if: ${{ !cancelled() && needs.detect.outputs.builds != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -359,11 +358,7 @@ jobs:
         env:
           BUILDS: ${{ needs.detect.outputs.builds }}
         run: TERMA_REFERENCE_BUILDS="$(paste -sd' ' - <<<"$BUILDS")" test/e2e/compatgen/publish.sh publish-reference
-      # Each version newer than any captured before, once, after it is published: never a
-      # backfill. One announced while its capture was partial is told of once more, when a retry
-      # captures it whole. SLACK_RELEASES_WEBHOOK_URL picks a channel of its own; without it,
-      # the digest's. Each says whether terma works with the build. A dry run shows them in its
-      # summary instead.
+      # Only releases with a complete comparison and verdict. Dry runs use the summary.
       - name: Announce new versions
         if: success()
         continue-on-error: true

@@ -101,8 +101,9 @@ or in part, `attempted_at` when a run last set out to capture it, whatever it to
 `attempts` how many runs have. By default the frequent check retries partial builds six hours
 apart, up to four attempts. It considers the newest five published builds for CLI harnesses
 and only the latest feed release for desktop apps. The snapshot's `capture.announcement_pending`
-marks a release waiting for its first verdict while retries remain. It clears when the release
-is announced or leaves that window. `capture.announced_at` records the first announcement.
+marks a release awaiting a complete profile, comparison or verdict. It clears when the release
+is announced or leaves that window. The version index sets `needs_checks` when the profile
+is complete but the checks are missing or incomplete. It uses the same retry limits as `partial`. `capture.announced_at` records the first announcement.
 `previous` is the build the diff compares it with, null for the first
 tracked.
 `undocumented` counts changes the vendor's changelog for the version does not mention (null
@@ -964,14 +965,14 @@ The reference's pages, which announcements and anything else link to:
 
 ## Announcements
 
-`refgen -announce` writes a file for the workflow to post. First publications and backfills
-stay silent. A new release with a partial capture and `untested` support waits for a complete
-capture, a verdict or the final attempt. `final_attempt` gives the number of attempts when
-retries are exhausted. A release announced while partial gets one Slack follow-up
-(`completed`) when its capture finishes. Each announcement has the version, the one before, its page and
-comparison links, counts, highlights, its signing verdict, `text` (a post of at most 280
-characters, a link counted as 23) and `slack` (a Slack message with buttons to the page and
-the comparison).
+`refgen -announce` writes new releases with a complete first-turn capture, a comparison to
+the last complete profile and at least one compatibility check. Each recorded check must
+have a pass or fail result. The post includes `passed` and `checks`, the verdict, failed
+checks, highlights, links to the page and comparison, `text` (up to 280 characters) and
+`slack` (the Slack payload). A genuine failure is reported. Partial captures, skipped checks,
+exhausted retries without results, first publications and backfills stay silent. A release
+announced as partial under the earlier policy can receive a single verified follow-up
+(`completed`) with the same breakdown.
 
 ## recent.json
 

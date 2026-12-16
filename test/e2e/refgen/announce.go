@@ -27,7 +27,8 @@ type Announcement struct {
 	Failed       []string      `json:"failed,omitempty"`
 	Partial      bool          `json:"partial,omitempty"`
 	Completed    bool          `json:"completed,omitempty"`
-	FinalAttempt int           `json:"final_attempt,omitempty"`
+	Checks       int           `json:"checks"`
+	Passed       int           `json:"passed"`
 	Text         string        `json:"text"`
 	Slack        *SlackMessage `json:"slack"`
 }
@@ -67,11 +68,25 @@ func newestPublished(byVersion map[string]*Snapshot) string {
 	return newest
 }
 
-func referenceLimit(name string, fallback int) int {
-	if n, err := strconv.Atoi(os.Getenv(name)); err == nil && n >= 0 {
-		return n
+func completeProfile(s *Snapshot) bool {
+	return !s.Capture.Partial && !s.Capture.Truncated && len(s.Capture.Command) > 0 && len(s.Request) > 0
+}
+
+func checked(s *Snapshot) bool {
+	if s.Support == nil || len(s.Support.Capabilities) == 0 {
+		return false
 	}
-	return fallback
+	switch s.Support.Status {
+	case "supported", "degraded", "unsupported":
+	default:
+		return false
+	}
+	for _, c := range s.Support.Capabilities {
+		if c.Result != "pass" && c.Result != "fail" {
+			return false
+		}
+	}
+	return true
 }
 
 func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
@@ -79,49 +94,57 @@ func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map
 	if before == "" || site == "" {
 		return nil
 	}
-	maxAttempts := referenceLimit("TERMA_REFERENCE_MAX_ATTEMPTS", 4)
-	window := referenceLimit("TERMA_REFERENCE_MAX", 5)
+	window, err := strconv.Atoi(os.Getenv("TERMA_REFERENCE_MAX"))
+	if err != nil || window < 0 {
+		window = 5
+	}
 	if metaOf(entry.ID).feed != "" {
 		window = 1
 	}
 	var out []Announcement
+	var last *Snapshot
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
 		s := byVersion[e.Version]
+		previous := last
+		profile := completeProfile(s)
+		if profile {
+			last = s
+		}
 		c := &s.Capture
-		release := versionLess(before, e.Version) || c.PendingPost
-		completed := !release && partialBefore(e.Version) && !c.Partial && c.AnnouncedAt != nil
-		if !release && !completed {
+		release := versionLess(before, e.Version)
+		recovered := partialBefore(e.Version) && !c.Partial && c.AnnouncedAt != nil
+		if !release && !recovered && !c.PendingPost {
 			continue
 		}
-		if release {
-			c.PendingPost = false
-			if c.Partial && e.Support == "untested" {
-				if i >= window {
-					continue
-				}
-				if c.Attempts < maxAttempts {
-					c.PendingPost = true
-					continue
-				}
+		c.PendingPost = false
+		if !release && i >= window {
+			continue
+		}
+		verified := checked(s)
+		if previous == nil || !profile || !verified {
+			c.PendingPost = i < window
+			entries[i].NeedsChecks = c.PendingPost && profile && !verified
+			continue
+		}
+		d := diffs[previous.Version+".."+e.Version]
+		if d == nil {
+			d = refdiff.New(previous, s, nil, now)
+		}
+		a := Announcement{Harness: entry.ID, Name: entry.Name, Version: e.Version, Previous: previous.Version,
+			Changes: d.Summary.Changes, Impact: ImpactN(d.Summary.Impact), Undocumented: d.Summary.Undocumented,
+			Highlights: refdiff.Highlights(d, 5), Signing: e.Signing,
+			URL: fmt.Sprintf("%s/h/%s/%s", site, entry.ID, e.Version), Support: e.Support, Failed: failedChecks(s),
+			CompareURL: fmt.Sprintf("%s/harnesses/%s/compare/%s...%s", site, entry.ID, previous.Version, e.Version),
+			Completed:  c.AnnouncedAt != nil}
+		a.Checks = len(s.Support.Capabilities)
+		for _, check := range s.Support.Capabilities {
+			if check.Result == "pass" {
+				a.Passed++
 			}
+		}
+		if !a.Completed {
 			c.AnnouncedAt = &now
-		}
-		a := Announcement{Harness: entry.ID, Name: entry.Name, Version: e.Version, Changes: e.Changes, Impact: ImpactN(e.Impact),
-			Undocumented: e.Undocumented, Highlights: []string{}, Signing: e.Signing,
-			URL: fmt.Sprintf("%s/h/%s/%s", site, entry.ID, e.Version), Support: e.Support, Failed: failedChecks(s), Partial: s.Capture.Partial,
-			Completed: completed}
-		if c.Partial && c.Attempts >= maxAttempts {
-			a.FinalAttempt = c.Attempts
-		}
-		if e.Previous != nil {
-			a.Previous = *e.Previous
-			a.CompareURL = fmt.Sprintf("%s/harnesses/%s/compare/%s...%s", site, entry.ID, *e.Previous, e.Version)
-			if d := diffs[*e.Previous+".."+e.Version]; d != nil {
-				a.Highlights = refdiff.Highlights(d, 5)
-			}
-		}
-		if !completed {
 			a.Text = postText(a)
 		}
 		a.Slack = slackMessage(a)
@@ -175,10 +198,8 @@ func teamVerdict(a Announcement) string {
 	if len(a.Failed) > 0 {
 		v += ": " + slackEscape(strings.Join(a.Failed, "; "))
 	}
-	if n := a.FinalAttempt; n > 0 {
-		v += fmt.Sprintf("\nCapture incomplete after %d %s. Automatic retries have stopped.", n, plural(n, "attempt", "attempts"))
-	} else if a.Partial {
-		v += "\n:hourglass: Capture incomplete. It will be tried again in a few hours."
+	if a.Checks > 0 {
+		v += fmt.Sprintf("\n%d of %d compatibility checks passed", a.Passed, a.Checks)
 	}
 	return v
 }
@@ -212,13 +233,11 @@ func slackMessage(a Announcement) *SlackMessage {
 	button := func(label, url string) SlackButton {
 		return SlackButton{Type: "button", Text: SlackText{Type: "plain_text", Text: label}, URL: url}
 	}
-	if a.Completed {
-		return &SlackMessage{Text: fmt.Sprintf("%s %s is captured whole now (%s with terma): %s", a.Name, a.Version, verdictWord(a.Support), a.URL),
-			Blocks: []SlackBlock{section(fmt.Sprintf("*%s %s* is captured whole now", a.Name, a.Version)), section(teamVerdict(a)),
-				{Type: "actions", Elements: []SlackButton{button("View changelog", a.URL)}}}}
-	}
 	summary := fmt.Sprintf("*%s %s* is out", a.Name, a.Version)
-	if a.Previous != "" && a.Changes > 0 {
+	if a.Completed {
+		summary = fmt.Sprintf("*%s %s* checks complete", a.Name, a.Version)
+	}
+	if a.Previous != "" {
 		summary += fmt.Sprintf(": %d %s since %s", a.Changes, plural(a.Changes, "change", "changes"), a.Previous)
 	}
 	var counts []string
@@ -249,7 +268,11 @@ func slackMessage(a Announcement) *SlackMessage {
 		buttons = append(buttons, button("Compare with "+a.Previous, a.CompareURL))
 	}
 	blocks = append(blocks, SlackBlock{Type: "actions", Elements: buttons})
-	return &SlackMessage{Text: fmt.Sprintf("%s %s is out (%s with terma): %s", a.Name, a.Version, verdictWord(a.Support), a.URL), Blocks: blocks}
+	title := fmt.Sprintf("%s %s is out", a.Name, a.Version)
+	if a.Completed {
+		title = fmt.Sprintf("%s %s checks complete", a.Name, a.Version)
+	}
+	return &SlackMessage{Text: fmt.Sprintf("%s (%s with terma): %s", title, verdictWord(a.Support), a.URL), Blocks: blocks}
 }
 
 func slackEscape(s string) string {
