@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -195,7 +196,10 @@ func (p *codexHistoryParser) recordCommit(args, out string, ts time.Time) {
 		Cmd     string `json:"cmd"`
 		Workdir string `json:"workdir"`
 	}
-	if json.Unmarshal([]byte(args), &input) == nil && (input.Workdir == "" || sameCodexCwd(input.Workdir, p.cwd)) {
+	if json.Unmarshal([]byte(args), &input) != nil || strings.TrimSpace(input.Workdir) != input.Workdir || strings.Contains("/"+filepath.ToSlash(input.Workdir)+"/", "/../") {
+		return
+	}
+	if sameCodexCwd(codexNormalizeCwd(input.Workdir, p.cwd), p.cwd) {
 		p.addCommit(input.Cmd, body, ts)
 	}
 }

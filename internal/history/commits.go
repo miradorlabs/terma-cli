@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -26,6 +27,7 @@ const maxCommitLookups = 256
 type commitBudget struct {
 	attempts atomic.Int32
 	elapsed  atomic.Int64
+	timedOut sync.Map
 }
 
 type commitSession struct {
@@ -60,7 +62,7 @@ func (b *commitSession) rememberEdits(cwd string, owner session.Key, paths []str
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(cwd, path)
 		}
-		if rel := gitx.Relativize(b.root, path); rel != "" {
+		if rel := hookrun.EditedPath(b.root, path); rel != "" {
 			b.owners[session.Normalize(rel)] = owner
 		}
 	}
@@ -78,7 +80,11 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		b.root = r.Root
 		b.owners = make(map[string]session.Key)
 	}
+	_, toolContent := target.Project.Policy.Content()
 	for _, call := range seg.Git {
+		if _, slow := b.timedOut.Load(r.Root); slow {
+			return
+		}
 		if ctx.Err() != nil || b.attempts.Load() >= maxCommitLookups || time.Duration(b.elapsed.Load()) >= 5*time.Second {
 			return
 		}
@@ -95,7 +101,12 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		}
 		start := time.Now()
 		head, ok := gitx.HistoryCommit(ctx, r.Root, r.GitDir, summary.short)
-		b.elapsed.Add(int64(time.Since(start)))
+		elapsed := time.Since(start)
+		b.elapsed.Add(int64(elapsed))
+		if !ok && elapsed >= gitx.HistoryCommitTimeout {
+			b.timedOut.Store(r.Root, true)
+			return
+		}
 		if !ok || !summary.matches(head) || gitx.RepositoryFS(r.GitDir) != r.Repository.Origin {
 			clear(b.owners)
 			continue
@@ -116,7 +127,7 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		} else {
 			seg.SupplementalLogs.ResourceLogs = append(seg.SupplementalLogs.ResourceLogs, logs.ResourceLogs...)
 		}
-		if call.SetID != nil && target.Project.Policy.IncludeToolContent {
+		if call.SetID != nil && toolContent {
 			call.SetID(head.SHA)
 		}
 	}

@@ -1,6 +1,8 @@
 package history
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -25,8 +27,12 @@ func TestHistoryCommitUpload(t *testing.T) {
 		if name != "claude" && name != "codex" {
 			continue
 		}
-		for _, enabled := range []bool{true, false} {
-			t.Run(name+map[bool]string{true: "-on", false: "-off"}[enabled], func(t *testing.T) {
+		cases := []string{"on", "off", "no-content"}
+		if name == "codex" {
+			cases = append(cases, "response")
+		}
+		for _, mode := range cases {
+			t.Run(name+"-"+mode, func(t *testing.T) {
 				e := newConfEnv(t, src, conformanceDrivers()[name])
 				root := e.repoA
 				id := confUUID(name, "commit", 1)
@@ -45,17 +51,31 @@ func TestHistoryCommitUpload(t *testing.T) {
 						claudeConfAssistant(id, root, "2026-11-27T10:00:03Z", "r2", "end_turn", 23, claudeConfText("Done"))))
 				} else {
 					r := newCodexConfRollout(e).meta(id, root, nil).turn("turn", root).user("Make a commit")
-					for _, test := range []struct {
-						id, cwd, status string
-						exit            int
-					}{{"ok", root, "completed", 0}, {"failed", root, "failed", 7}, {"elsewhere", e.repoB, "completed", 0}} {
-						r.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "turn", "item": map[string]any{"id": test.id, "type": "CommandExecution", "status": test.status, "exit_code": test.exit, "source": "unified_exec_startup", "cwd": test.cwd, "command": []string{"/bin/bash", "-lc", cmd}, "aggregated_output": output}})
+					if mode == "response" {
+						for _, test := range []struct {
+							id, cwd string
+							exit    int
+						}{
+							{"ok", ".", 0}, {"failed", ".", 7}, {"elsewhere", e.repoB, 0}, {"ambiguous", "link/..", 0},
+						} {
+							args, _ := json.Marshal(map[string]string{"cmd": cmd, "workdir": test.cwd})
+							r.add("response_item", map[string]any{"type": "function_call", "name": "exec_command", "arguments": string(args), "call_id": test.id}).
+								result(test.id, fmt.Sprintf("Wall time: 0.004 seconds\nProcess exited with code %d\nOutput:\n%s", test.exit, output))
+						}
+					} else {
+						for _, test := range []struct {
+							id, cwd, status string
+							exit            int
+						}{{"ok", root, "completed", 0}, {"failed", root, "failed", 7}, {"elsewhere", e.repoB, "completed", 0}} {
+							r.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "turn", "item": map[string]any{"id": test.id, "type": "CommandExecution", "status": test.status, "exit_code": test.exit, "source": "unified_exec_startup", "cwd": test.cwd, "command": []string{"/bin/bash", "-lc", cmd}, "aggregated_output": output}})
+						}
 					}
 					r.reply("Done").done("turn").write(e, id)
 				}
 				srv, received := captureServer(t)
 				st := twoOrgState(e.now, false)
-				st.Projects[0].Policy.GitHooks = enabled
+				st.Projects[0].Policy.GitHooks = mode != "off"
+				st.Projects[0].Policy.IncludeToolContent = mode != "no-content"
 				opts := uploadOpts(e.stateDir, st, srv, e.now, src)
 				opts.ConsentFor, opts.Filter = selectedAgents(name), confFilter()
 				sum, err := Upload(t.Context(), opts)
@@ -63,8 +83,12 @@ func TestHistoryCommitUpload(t *testing.T) {
 					t.Fatalf("upload %+v err=%v", sum, err)
 				}
 				got := received()["project-a"]
+				if mode == "no-content" {
+					checkSent(t, got, []string{sha, semconv.TermaCommitFileStatsKey}, []string{"git_commit_id", semconv.TermaRepositoryRootKey})
+					return
+				}
 				checkSent(t, got, []string{"Gold wren", sha[:7]}, nil)
-				if !enabled {
+				if mode == "off" {
 					checkSent(t, got, nil, []string{sha, semconv.TermaCommitFileStatsKey, "git_commit_id"})
 					return
 				}

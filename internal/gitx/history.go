@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 )
 
+const HistoryCommitTimeout = 500 * time.Millisecond
+
 type boundedOutput struct{ buf bytes.Buffer }
 
 func (b *boundedOutput) Write(p []byte) (int, error) {
@@ -39,7 +41,7 @@ func HistoryCommit(ctx context.Context, root, gitDir, short string) (Commit, boo
 	if len(short) < 7 || len(short) > 64 || strings.Trim(short, "0123456789abcdef") != "" {
 		return Commit{}, false
 	}
-	ctx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(ctx, HistoryCommitTimeout)
 	defer cancel()
 	ids, ok := readCommitGit(ctx, root, gitDir, "rev-parse", "--disambiguate="+short)
 	sha := strings.TrimSuffix(ids, "\n")

@@ -32,6 +32,11 @@ func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status stri
 	if json.Unmarshal(raw, &pl) == nil {
 		if status == "completed" && len(pl.Item.Changes) > 0 {
 			paths := slices.Sorted(maps.Keys(pl.Item.Changes))
+			for _, path := range paths {
+				if dest := pl.Item.Changes[path].Move; dest != "" {
+					paths = append(paths, dest)
+				}
+			}
 			p.segGit = append(p.segGit, agents.HistoryGit{Tool: codexTool, Edits: paths, At: ts})
 		}
 		if call.Name == "apply_patch" {

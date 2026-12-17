@@ -28,7 +28,7 @@ func commitTarget(t *testing.T, root string) RouteTarget {
 	}
 	target := RouteTarget{Location: loc, Checkout: co}
 	target.Project.ProjectID = hookruntest.ProjectID
-	target.Project.Policy = hookruntest.Admitting(root)
+	target.Project.Policy = hookruntest.Admitting(co.Root)
 	target.Project.Policy.GitHooks = true
 	return target
 }
@@ -73,6 +73,21 @@ func TestHistoryCommitEqualsPostCommit(t *testing.T) {
 	b.enrich(t.Context(), &seg, target, time.Time{})
 	if !proto.Equal(want, seg.SupplementalLogs) {
 		t.Fatalf("hook %v\nhistory %v", want, seg.SupplementalLogs)
+	}
+}
+
+func TestHistoryCommitSymlink(t *testing.T) {
+	root := hookruntest.InitRepo(t)
+	link := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(root, link); err != nil {
+		t.Skip(err)
+	}
+	target := commitTarget(t, link)
+	b := commitSession{commitBudget: &commitBudget{}}
+	seg := agents.HistorySegment{SessionID: "s", Cwd: link, Git: []agents.HistoryGit{{Tool: "codex", At: time.Now(), Edits: []string{"a", filepath.Join(link, "b")}}}}
+	b.enrich(t.Context(), &seg, target, time.Time{})
+	if b.owners["a"].ID != "s" || b.owners["b"].ID != "s" {
+		t.Fatalf("missing owners %v", b.owners)
 	}
 }
 
@@ -175,15 +190,32 @@ func TestHistoryCommitTimeout(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell fixture")
 	}
+	root := hookruntest.InitRepo(t)
+	target := commitTarget(t, root)
+	other := hookruntest.InitRepo(t)
+	healthy := commitTarget(t, other)
+	hookruntest.WriteFile(t, other, "note", "note\n")
+	commitGit(t, other, "add", "note")
+	out := commitGit(t, other, "commit", "-m", "Gold wren")
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\nexec /bin/sleep 10\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
+	path := os.Getenv("PATH")
 	t.Setenv("PATH", dir)
+	b := commitSession{commitBudget: &commitBudget{}}
+	call := agents.HistoryGit{Tool: "codex", At: time.Now(), Command: "git commit", Output: out}
+	seg := agents.HistorySegment{SessionID: "s", Cwd: root, Git: []agents.HistoryGit{call, call}}
 	start := time.Now()
-	_, ok := gitx.HistoryCommit(t.Context(), dir, dir, "123abcd")
-	if d := time.Since(start); ok || d < 400*time.Millisecond || d > 3*time.Second {
-		t.Fatalf("lookup ok=%v duration=%s", ok, d)
+	b.enrich(t.Context(), &seg, target, time.Time{})
+	if d := time.Since(start); seg.SupplementalLogs != nil || d < 400*time.Millisecond || d > 3*time.Second || b.attempts.Load() != 1 {
+		t.Fatalf("attempts=%d duration=%s", b.attempts.Load(), d)
+	}
+	t.Setenv("PATH", path)
+	seg.Cwd, seg.Git = other, []agents.HistoryGit{call}
+	b.enrich(t.Context(), &seg, healthy, time.Time{})
+	if seg.SupplementalLogs == nil {
+		t.Fatal("healthy repository skipped")
 	}
 }
 
