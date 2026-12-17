@@ -23,6 +23,7 @@ func (Agent) Events() map[string]agents.Handler {
 		"gemini-session-start": sessionStart,
 		"gemini-prompt":        prompt,
 		"gemini-after-tool":    afterTool,
+		"gemini-after-agent":   afterAgent,
 		"gemini-session-end":   sessionEnd,
 	}
 }

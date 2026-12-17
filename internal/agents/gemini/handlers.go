@@ -10,12 +10,14 @@ import (
 )
 
 type geminiHookInput struct {
-	SessionID    string          `json:"session_id"`
-	Cwd          string          `json:"cwd"`
-	ToolName     string          `json:"tool_name"`
-	ToolInput    json.RawMessage `json:"tool_input"`
-	ToolResponse json.RawMessage `json:"tool_response"`
-	Prompt       string          `json:"prompt"`
+	SessionID      string          `json:"session_id"`
+	Cwd            string          `json:"cwd"`
+	ToolName       string          `json:"tool_name"`
+	ToolInput      json.RawMessage `json:"tool_input"`
+	ToolResponse   json.RawMessage `json:"tool_response"`
+	Prompt         string          `json:"prompt"`
+	PromptResponse string          `json:"prompt_response"`
+	StopHookActive bool            `json:"stop_hook_active"`
 }
 
 const geminiTool = "gemini"
@@ -53,6 +55,13 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 func prompt(_ context.Context, env hookrun.Env) error {
 	if in, ok := readGeminiInput(env); ok {
 		coachPrompt(env, in)
+	}
+	return nil
+}
+
+func afterAgent(_ context.Context, env hookrun.Env) error {
+	if in, ok := readGeminiInput(env); ok {
+		coachAfterAgent(env, in)
 	}
 	return nil
 }

@@ -40,6 +40,7 @@ var geminiHookEvents = []struct{ gemini, terma string }{
 	{"SessionStart", "gemini-session-start"},
 	{"BeforeAgent", "gemini-prompt"},
 	{"AfterTool", "gemini-after-tool"},
+	{"AfterAgent", "gemini-after-agent"},
 	{"SessionEnd", "gemini-session-end"},
 }
 

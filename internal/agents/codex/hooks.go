@@ -23,6 +23,7 @@ var codexHooks = []struct {
 	{"PreToolUse", "codex-pre-tool-use", false, 10, codexShellTool},
 	{"PostToolUse", "codex-post-tool-use", true, 10, ""},
 	{"Stop", "codex-stop", false, 3, ""},
+	{"Interrupt", "codex-interrupt", true, 10, ""},
 	{"SessionEnd", "codex-session-end", false, 3, ""},
 	{"SubagentStart", "codex-subagent-start", true, 10, ""},
 	{"SubagentStop", "codex-subagent-stop", false, 3, ""},

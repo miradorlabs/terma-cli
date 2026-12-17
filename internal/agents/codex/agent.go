@@ -38,6 +38,7 @@ func (Agent) Events() map[string]agents.Handler {
 		"codex-stop":               stop,
 		"codex-subagent-start":     subagentStart,
 		"codex-subagent-stop":      subagentStop,
+		"codex-interrupt":          interrupt,
 	}
 }
 

@@ -1,10 +1,14 @@
 package codex
 
 import (
+	"cmp"
+	"context"
 	"encoding/json"
+	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
@@ -33,9 +37,58 @@ func coachPrompt(env hookrun.Env, in *codexHookInput) string {
 	return s.Prompt(coachProfile, in.Prompt)
 }
 
-func coachObserve(env hookrun.Env, in *codexHookInput) {
-	if s, ok := openCoach(env, in); ok && in.ToolName != "" {
-		s.Observe(coach.CallFrom(in.ToolName, in.ToolInput, in.ToolResponse, in.ToolName == codexPatchTool))
+func coachCall(in *codexHookInput, cwd string) coach.Call {
+	c := coach.CallFrom(in.ToolName, in.ToolInput, in.ToolResponse, in.ToolName == codexPatchTool)
+	c.ID = in.ToolUseID
+	if c.Edit {
+		c.Command = ""
+		c.Files, _ = codexEditedPaths(in, cwd)
+		if len(c.Files) == 1 {
+			path := c.Files[0]
+			if !filepath.IsAbs(path) && cwd != "" {
+				path = filepath.Join(cwd, path)
+			}
+			c.Shape, c.Result = path, coach.FileDigest(path)
+		}
+	}
+	return c
+}
+
+func coachAfterTool(env hookrun.Env, in *codexHookInput) error {
+	s, ok := openCoach(env, in)
+	if !ok || in.ToolName == "" {
+		return nil
+	}
+	return emitCoach(env, "PostToolUse", s.Tool(coachProfile, nil, []coach.Call{coachCall(in, cmp.Or(in.Cwd, env.Cwd))}, false))
+}
+
+func coachStop(env hookrun.Env, in *codexHookInput) error {
+	s, ok := openCoach(env, in)
+	if !ok {
+		return nil
+	}
+	reason := s.Stop(in.LastMessage, in.StopHookActive, nil)
+	if reason == "" || env.Stdout == nil {
+		return nil
+	}
+	return json.NewEncoder(env.Stdout).Encode(blockOutput{Decision: "block", Reason: reason})
+}
+
+func interrupt(_ context.Context, env hookrun.Env) error {
+	in, err := readCodexHookInput(env.Stdin)
+	if err != nil {
+		env.Logf("%v", err)
+		return nil
+	}
+	if s, ok := openCoach(env, in); ok {
+		s.Interrupted()
+	}
+	return nil
+}
+
+func recordCoachCommand(env hookrun.Env, in *codexHookInput) {
+	if c, ok := notifications.ParseCommand(in.Prompt); ok && !session.ValidID(in.AgentID) {
+		coach.RecordCommand(env.StateDir, name, in.SessionID, c.Verb, env.Time())
 	}
 }
 

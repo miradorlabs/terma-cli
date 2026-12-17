@@ -29,7 +29,7 @@ func codexCoachRun(t *testing.T, stateDir string, h func(context.Context, hookru
 	return got.HookSpecificOutput.HookEventName + "|" + got.HookSpecificOutput.AdditionalContext
 }
 
-func TestCodexCoachStartsAndNudgesAtTheNextPrompt(t *testing.T) {
+func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	dir := t.TempDir()
 	hookruntest.CoachOn(t, dir)
 	got := codexCoachRun(t, dir, sessionStart, `{"session_id":"s1","hook_event_name":"SessionStart","source":"compact"}`)
@@ -37,11 +37,10 @@ func TestCodexCoachStartsAndNudgesAtTheNextPrompt(t *testing.T) {
 		t.Fatalf("start = %q", got)
 	}
 	for _, cmd := range []string{"go test ./a", "go test ./b", "go test ./c"} {
-		codexCoachRun(t, dir, postToolUse, `{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"`+cmd+`"},"tool_response":{"exit_code":1,"output":"x"}}`)
+		got = codexCoachRun(t, dir, postToolUse, `{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"`+cmd+`"},"tool_response":{"exit_code":1,"output":"x"}}`)
 	}
-	got = codexCoachRun(t, dir, userPromptSubmit, `{"session_id":"s1","prompt":"try again"}`)
-	if !strings.HasPrefix(got, "UserPromptSubmit|Terma coach: `Bash` has failed 3 times") {
-		t.Fatalf("prompt = %q", got)
+	if !strings.Contains(got, "PostToolUse|") || !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") {
+		t.Fatalf("third failure = %q", got)
 	}
 }
 
