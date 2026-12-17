@@ -45,6 +45,14 @@ type = "command"
 command = "[ -x \"$HOME/.local/bin/terma\" ] && \"$HOME/.local/bin/terma\" hook --user codex-stop || true"
 timeout = 3
 
+[[hooks.Interrupt]]
+
+[[hooks.Interrupt.hooks]]
+type = "command"
+command = "[ -x \"$HOME/.local/bin/terma\" ] && \"$HOME/.local/bin/terma\" hook --user codex-interrupt || true"
+timeout = 10
+async = true
+
 [[hooks.SessionEnd]]
 
 [[hooks.SessionEnd.hooks]]

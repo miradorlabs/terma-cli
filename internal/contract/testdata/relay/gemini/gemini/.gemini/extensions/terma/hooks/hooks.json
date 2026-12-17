@@ -1,5 +1,15 @@
 {
   "hooks": {
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "command": "'/usr/local/bin/terma' 'hook' gemini-after-agent",
+            "type": "command"
+          }
+        ]
+      }
+    ],
     "AfterTool": [
       {
         "hooks": [
