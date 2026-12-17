@@ -1,4 +1,4 @@
-<!-- terma-coach version: 2 -->
+<!-- terma-coach version: 3 -->
 <!-- terma-coach pack: default -->
 <!-- section: core -->
 Terma coach v{{version}} is on. The person's own instructions and output formats always win. The work comes first; coaching is a footnote to a good answer.
@@ -54,3 +54,5 @@ Terma coach: a file was changed, changed back, then given the same change again.
 > **Terma suggestion · Change approach:** <what the back-and-forth showed and the direction you chose>.{{hint}}
 <!-- section: nudge-interrupt -->
 Terma coach: the person stopped your last turn. Check what they wanted before going on. If it shows something their prompt left out, you may add one Terma tip; otherwise add none.
+<!-- section: nudge-stop-no-test -->
+Terma coach: the last turn changed code and ended without running a test. If a check would have caught something here, you may add one line to your next reply: > **Terma tip:** <the narrowest test that fits that change>. Otherwise add none.

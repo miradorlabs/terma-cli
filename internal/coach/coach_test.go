@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -68,7 +69,7 @@ func TestParseRejectsBrokenDocs(t *testing.T) {
 }
 
 func liveDoc(version string, core string) []byte {
-	return []byte(strings.Replace(strings.Replace(string(embedded), "version: 2 -->", "version: "+version+" -->", 1),
+	return []byte(strings.Replace(strings.Replace(string(embedded), "version: "+strconv.Itoa(Embedded().Version)+" -->", "version: "+version+" -->", 1),
 		"<!-- section: core -->\n", "<!-- section: core -->\n"+core+"\n", 1))
 }
 
@@ -115,7 +116,7 @@ func TestSyncWritesOnlyWhenEmbeddedIsNewer(t *testing.T) {
 
 func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Start(prof); !strings.Contains(out, "Terma coach v2 is on") {
+	if out := s.Start(prof); !strings.Contains(out, "Terma coach v3 is on") {
 		t.Fatalf("start: %q", out)
 	}
 	if out := s.Prompt(prof, "fix the build please"); out != "" {
@@ -125,7 +126,7 @@ func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 
 func TestPromptInjectsCoreWhenStartNeverRan(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Prompt(prof, "hello there friend"); !strings.Contains(out, "Terma coach v2 is on") {
+	if out := s.Prompt(prof, "hello there friend"); !strings.Contains(out, "Terma coach v3 is on") {
 		t.Fatalf("first prompt: %q", out)
 	}
 	if out := s.Take(prof); out != "" {
@@ -137,7 +138,7 @@ func TestCompactionReinjectsCoreOnce(t *testing.T) {
 	s := open(t, t.TempDir())
 	s.Start(prof)
 	s.Compacted()
-	if out := s.Prompt(prof, "carry on with the task"); !strings.Contains(out, "Terma coach v2 is on") {
+	if out := s.Prompt(prof, "carry on with the task"); !strings.Contains(out, "Terma coach v3 is on") {
 		t.Fatalf("after compaction: %q", out)
 	}
 	if out := s.Prompt(prof, "and then the next bit"); out != "" {
@@ -149,20 +150,20 @@ func TestVersionChangeReinjectsOnce(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)
 	s.Start(prof)
-	if err := WriteLive(dir, liveDoc("3", "V3CORE")); err != nil {
+	if err := WriteLive(dir, liveDoc("4", "V3CORE")); err != nil {
 		t.Fatal(err)
 	}
 	out := s.Prompt(prof, "next prompt in the session")
-	if !strings.HasPrefix(out, "Terma coach updated to v3.") || !strings.Contains(out, "V3CORE") {
+	if !strings.HasPrefix(out, "Terma coach updated to v4.") || !strings.Contains(out, "V3CORE") {
 		t.Fatalf("update: %q", out)
 	}
 	if out := s.Prompt(prof, "another prompt in the session"); out != "" {
 		t.Fatalf("update announced twice: %q", out)
 	}
-	if err := WriteLive(dir, liveDoc("4", "V4CORE")); err != nil {
+	if err := WriteLive(dir, liveDoc("5", "V5CORE")); err != nil {
 		t.Fatal(err)
 	}
-	if out := s.Take(prof); !strings.HasPrefix(out, "Terma coach updated to v4.") {
+	if out := s.Take(prof); !strings.HasPrefix(out, "Terma coach updated to v5.") {
 		t.Fatalf("mid-turn update for harnesses without a prompt hook: %q", out)
 	}
 }
@@ -288,7 +289,7 @@ func TestOptingBackInReinjectsCoreOnTheNextPrompt(t *testing.T) {
 	if !ok {
 		t.Fatal("not on after opting back in")
 	}
-	if out := s2.Prompt(prof, "carry on please"); !strings.Contains(out, "Terma coach v2 is on") {
+	if out := s2.Prompt(prof, "carry on please"); !strings.Contains(out, "Terma coach v3 is on") {
 		t.Fatalf("re-opt-in prompt = %q", out)
 	}
 	if out := s2.Prompt(prof, "and the next thing"); out != "" {
@@ -373,7 +374,7 @@ func TestFailedReadsCommonResponseShapes(t *testing.T) {
 	}
 }
 
-var guideHashes = map[int]string{2: "67134950071a48960801a77fe44ab75fb9814fcb9e2f10ef65950c90b349fd4b"}
+var guideHashes = map[int]string{2: "67134950071a48960801a77fe44ab75fb9814fcb9e2f10ef65950c90b349fd4b", 3: "a098c0b1a3faace2ebfc6bc8bf4cd2584126ef5c0bbf34390db9101d3883dfa0"}
 
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
 	sum := sha256.Sum256(embedded)

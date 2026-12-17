@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,21 +15,21 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-//go:embed habits/*.json
+//go:embed habits
 var habitFiles embed.FS
 
 const (
-	followFile   = "following"
-	SignalNoTest = "stop_no_test"
+	followFile      = "following"
+	followConfName  = "follow.json"
+	packsDir        = "packs"
+	maxPackSize     = 64 << 10
+	creditDoesMatch = 24
 )
 
 var handleName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,38}$`)
 
 type Habit struct {
 	ID   string `json:"id"`
-	When string `json:"when"`
-	// Does is a verb phrase: what the person normally does, e.g. "runs the
-	// narrowest test for the change before saying done".
 	Does string `json:"does"`
 }
 
@@ -39,11 +40,69 @@ type HabitProfile struct {
 	Habits  []Habit `json:"habits"`
 }
 
+type FollowConfig struct {
+	Defaults  []string `json:"defaults"`
+	MaxHabits int      `json:"max_habits"`
+	MaxChars  int      `json:"max_chars"`
+}
+
+type habitSource struct {
+	packs fs.FS
+	conf  FollowConfig
+}
+
+var habits = mustHabitSource(habitFiles, "habits")
+
+func mustHabitSource(fsys fs.FS, dir string) habitSource {
+	sub, err := fs.Sub(fsys, dir)
+	if err != nil {
+		panic("habit packs: " + err.Error())
+	}
+	src, err := newHabitSource(sub)
+	if err != nil {
+		panic("habit packs: " + err.Error())
+	}
+	return src
+}
+
+func newHabitSource(fsys fs.FS) (habitSource, error) {
+	data, err := fs.ReadFile(fsys, followConfName)
+	if err != nil {
+		return habitSource{}, err
+	}
+	var conf FollowConfig
+	if err := json.Unmarshal(data, &conf); err != nil {
+		return habitSource{}, err
+	}
+	if conf.MaxHabits < 0 || conf.MaxChars < 0 {
+		return habitSource{}, errors.New("follow budget is negative")
+	}
+	packs, err := fs.Sub(fsys, packsDir)
+	if err != nil {
+		return habitSource{}, err
+	}
+	return habitSource{packs: packs, conf: conf}, nil
+}
+
+func UsePacks(fsys fs.FS) (restore func(), err error) {
+	src, err := newHabitSource(fsys)
+	if err != nil {
+		return func() {}, err
+	}
+	saved := habits
+	habits = src
+	return func() { habits = saved }, nil
+}
+
 func Available() []string {
-	entries, _ := habitFiles.ReadDir("habits")
+	entries, _ := fs.ReadDir(habits.packs, ".")
 	var out []string
 	for _, e := range entries {
-		out = append(out, strings.TrimSuffix(e.Name(), ".json"))
+		if h, ok := strings.CutSuffix(e.Name(), ".json"); ok && !e.IsDir() {
+			if _, ok := profileOf(h); ok {
+				out = append(out, h)
+			}
+		}
 	}
 	return out
 }
@@ -52,24 +111,19 @@ func profileOf(handle string) (HabitProfile, bool) {
 	if !handleName.MatchString(handle) {
 		return HabitProfile{}, false
 	}
-	data, err := habitFiles.ReadFile("habits/" + handle + ".json")
-	if err != nil {
+	data, err := fs.ReadFile(habits.packs, handle+".json")
+	if err != nil || len(data) > maxPackSize {
 		return HabitProfile{}, false
 	}
 	var p HabitProfile
 	if json.Unmarshal(data, &p) != nil || p.Handle != handle || p.Version < 1 {
 		return HabitProfile{}, false
 	}
-	return p, true
+	p.Habits = slices.DeleteFunc(p.Habits, func(h Habit) bool { return strings.TrimSpace(h.ID) == "" || strings.TrimSpace(h.Does) == "" })
+	return p, len(p.Habits) > 0
 }
 
 func followPath(stateDir string) string { return filepath.Join(stateDir, DirName, followFile) }
-
-// DefaultFollows are followed by everyone who has not unfollowed them. The
-// follow file stores explicit follows as "handle" lines and opt-outs from a
-// default as "-handle" lines, so a machine that never touched follows follows
-// every default. Lines naming a handle with no habits here are ignored.
-var DefaultFollows = []string{"theo"}
 
 type followState struct {
 	follows  []string
@@ -87,15 +141,15 @@ func readFollowState(stateDir string) followState {
 	}
 	for _, f := range strings.Fields(string(data)) {
 		h, out := strings.CutPrefix(f, "-")
-		if _, ok := profileOf(h); !ok {
+		if !handleName.MatchString(h) {
 			continue
 		}
+		list := &st.follows
 		if out {
-			if !slices.Contains(st.optedOut, h) {
-				st.optedOut = append(st.optedOut, h)
-			}
-		} else if !slices.Contains(st.follows, h) {
-			st.follows = append(st.follows, h)
+			list = &st.optedOut
+		}
+		if !slices.Contains(*list, h) {
+			*list = append(*list, h)
 		}
 	}
 	return st
@@ -103,21 +157,22 @@ func readFollowState(stateDir string) followState {
 
 func (st followState) following() []string {
 	var out []string
-	for _, h := range DefaultFollows {
-		if _, ok := profileOf(h); ok && !slices.Contains(st.optedOut, h) && !slices.Contains(out, h) {
+	add := func(h string) {
+		if _, ok := profileOf(h); ok && !slices.Contains(out, h) {
 			out = append(out, h)
 		}
 	}
-	for _, h := range st.follows {
-		if !slices.Contains(out, h) {
-			out = append(out, h)
+	for _, h := range habits.conf.Defaults {
+		if !slices.Contains(st.optedOut, h) {
+			add(h)
 		}
+	}
+	for _, h := range st.follows {
+		add(h)
 	}
 	return out
 }
 
-// Following lists the handles whose habits the coach uses: the defaults the
-// person has not unfollowed, then their explicit follows.
 func Following(stateDir string) []string {
 	return readFollowState(stateDir).following()
 }
@@ -129,11 +184,14 @@ func CleanHandle(handle string) string {
 func Follow(stateDir, handle string) error {
 	h := CleanHandle(handle)
 	if _, ok := profileOf(h); !ok {
-		return errors.New("no habits for @" + h + " on this machine; you can follow @" + strings.Join(Available(), ", @"))
+		if avail := Available(); len(avail) > 0 {
+			return errors.New("no habits for @" + h + " on this machine; you can follow @" + strings.Join(avail, ", @"))
+		}
+		return errors.New("no habits for @" + h + " on this machine")
 	}
 	st := readFollowState(stateDir)
 	st.optedOut = slices.DeleteFunc(st.optedOut, func(s string) bool { return s == h })
-	if !slices.Contains(DefaultFollows, h) && !slices.Contains(st.follows, h) {
+	if !slices.Contains(habits.conf.Defaults, h) && !slices.Contains(st.follows, h) {
 		st.follows = append(st.follows, h)
 	}
 	return writeFollowState(stateDir, st)
@@ -143,7 +201,7 @@ func Unfollow(stateDir, handle string) error {
 	h := CleanHandle(handle)
 	st := readFollowState(stateDir)
 	st.follows = slices.DeleteFunc(st.follows, func(s string) bool { return s == h })
-	if slices.Contains(DefaultFollows, h) && !slices.Contains(st.optedOut, h) {
+	if slices.Contains(habits.conf.Defaults, h) && !slices.Contains(st.optedOut, h) {
 		st.optedOut = append(st.optedOut, h)
 	}
 	return writeFollowState(stateDir, st)
@@ -171,56 +229,115 @@ func writeFollowState(stateDir string, st followState) error {
 }
 
 func (d Doc) withFollows(stateDir string) Doc {
+	var ids []string
 	for _, h := range Following(stateDir) {
 		if p, ok := profileOf(h); ok {
 			d.follows = append(d.follows, p)
-			d.ID += "+" + p.Handle + "@" + strconv.Itoa(p.Version)
+			ids = append(ids, p.Handle+"@"+strconv.Itoa(p.Version))
 		}
+	}
+	d.budget = habits.conf
+	if len(ids) > 0 {
+		d.ID += "+follows-" + hash(ids...)
 	}
 	return d
 }
 
 func normally(handle string, h Habit) string { return "@" + handle + " normally " + h.Does }
 
-// CreditMark is how a Terma line credits a followed developer: it opens the
-// habit with the person and what they do, so it needs no tag at the end.
-func CreditMark(handle string) string { return "@" + handle + " normally " }
-
-func (d Doc) followsText() string {
-	var b strings.Builder
-	for _, p := range d.follows {
-		b.WriteString("\nHabits from @" + p.Handle + " (you follow them):")
-		for _, h := range p.Habits {
-			b.WriteString(" " + normally(p.Handle, h) + ";")
-		}
-		b.WriteString(" Terma hints will say when one fits; then open the suggestion with the person and what they do (\"" + CreditMark(p.Handle) + "…\") in that same Terma line, never as an extra line.")
-	}
-	return b.String()
-}
-
 type habitRef struct {
 	Author string
 	Habit  Habit
 }
 
-func (d Doc) habitFor(signal string, used map[string]bool) (habitRef, bool) {
-	for _, p := range d.follows {
-		for _, h := range p.Habits {
-			if h.When == signal && !used[p.Handle+":"+h.ID] {
-				return habitRef{Author: p.Handle, Habit: h}, true
+func (d Doc) pickHabits(seed string) []habitRef {
+	var all []habitRef
+	seen := map[string]bool{}
+	for round := 0; ; round++ {
+		more := false
+		for _, p := range d.follows {
+			if round >= len(p.Habits) {
+				continue
+			}
+			more = true
+			h := p.Habits[round]
+			if key := normalize(h.Does); !seen[key] {
+				seen[key] = true
+				all = append(all, habitRef{Author: p.Handle, Habit: h})
+			}
+		}
+		if !more {
+			break
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	sum := hash("habits", seed)
+	n, _ := strconv.ParseUint(sum[:8], 16, 64)
+	start := int(n % uint64(len(all)))
+	var out []habitRef
+	chars := 0
+	for i := range all {
+		r := all[(start+i)%len(all)]
+		size := len(normally(r.Author, r.Habit))
+		if len(out) >= d.budget.MaxHabits || chars+size > d.budget.MaxChars {
+			break
+		}
+		out = append(out, r)
+		chars += size
+	}
+	return out
+}
+
+func (d Doc) followsText(seed string) string {
+	picks := d.pickHabits(seed)
+	if len(picks) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\nHabits from people you follow:")
+	for _, r := range picks {
+		b.WriteString(" " + normally(r.Author, r.Habit) + ";")
+	}
+	b.WriteString(" Use one only when it clearly fits what just happened in this session; most turns it won't. Never force one. When one fits, open the suggestion with the person and what they do (\"@<handle> normally …\") inside that same Terma line, never as an extra line.")
+	return b.String()
+}
+
+const habitClause = " If one of the followed habits genuinely fits, you may open the suggestion with it (\"@<handle> normally …\"); otherwise don't mention it."
+
+var creditLine = regexp.MustCompile(`@([a-z0-9][a-z0-9_-]{0,38}) normally ([^\n]*)`)
+
+type credit struct {
+	Author string
+	Habit  string
+	Line   string
+}
+
+func (d Doc) credits(lines string) []credit {
+	var out []credit
+	for _, line := range strings.Split(lines, "\n") {
+		for _, m := range creditLine.FindAllStringSubmatch(line, -1) {
+			for _, p := range d.follows {
+				if p.Handle == m[1] {
+					out = append(out, credit{Author: p.Handle, Habit: matchHabit(p, m[2]), Line: line})
+				}
 			}
 		}
 	}
-	return habitRef{}, false
+	return out
 }
 
-func habitLine(n pending, h habitRef) string {
-	said := normally(h.Author, h.Habit)
-	switch n.Kind {
-	case kindNoTest:
-		return "Terma coach: this turn changed code and ended without running a test. A habit fits: " + said + ". If it would have helped here, add one line: > **Terma tip:** " + said + " — <the test that fits this change>."
-	case kindInterrupt:
-		return "If you add a Terma tip for this, make it this habit: " + said + ". Write it as > **Terma tip:** " + said + " — <how it applies here>, as the only Terma line."
+func matchHabit(p HabitProfile, said string) string {
+	s := normalize(said)
+	for _, h := range p.Habits {
+		does := normalize(h.Does)
+		if len(does) > creditDoesMatch {
+			does = does[:creditDoesMatch]
+		}
+		if strings.HasPrefix(s, does) {
+			return h.ID
+		}
 	}
-	return "For the suggestion in that same line, use this habit: " + said + ". Open the suggestion with \"" + said + "\", then say why it is worth trying here; do not add a second Terma line."
+	return ""
 }

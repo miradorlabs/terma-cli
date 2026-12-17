@@ -22,14 +22,14 @@ func TestOMPCoachReinjectsAfterCompaction(t *testing.T) {
 		}
 		return out.String()
 	}
-	if got := run(promptNotifications); !strings.Contains(got, "Terma coach v2 is on") {
+	if got := run(promptNotifications); !strings.Contains(got, "Terma coach v3 is on") {
 		t.Fatalf("first = %q", got)
 	}
 	if got := run(promptNotifications); got != "" {
 		t.Fatalf("second = %q", got)
 	}
 	run(compaction)
-	if got := run(promptNotifications); !strings.Contains(got, "Terma coach v2 is on") {
+	if got := run(promptNotifications); !strings.Contains(got, "Terma coach v3 is on") {
 		t.Fatalf("after compaction = %q", got)
 	}
 }

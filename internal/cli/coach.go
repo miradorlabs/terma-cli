@@ -131,7 +131,7 @@ func (app *App) newFollowCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:    "follow [handle]",
 		Hidden: true,
-		Short:  "Add a developer's habits to the Terma coach's suggestions, or list who you follow (@theo by default)",
+		Short:  "Add a developer's habits to the Terma coach's suggestions, or list who you follow",
 		Args:   cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !app.stateReady() {
@@ -147,10 +147,17 @@ func (app *App) newFollowCommand() *cobra.Command {
 			}
 			following := coach.Following(app.stateDir)
 			if len(following) == 0 {
-				fmt.Fprintf(out, "You follow no one. You can follow @%s.\n", strings.Join(coach.Available(), ", @"))
+				if avail := coach.Available(); len(avail) > 0 {
+					fmt.Fprintf(out, "You follow no one. You can follow @%s.\n", strings.Join(avail, ", @"))
+				} else {
+					fmt.Fprintln(out, "You follow no one.")
+				}
 				return nil
 			}
-			fmt.Fprintf(out, "You follow @%s.\n", strings.Join(following, ", @"))
+			fmt.Fprintf(out, "You follow %d:\n", len(following))
+			for _, h := range following {
+				fmt.Fprintf(out, "  @%s\n", h)
+			}
 			return nil
 		},
 	}

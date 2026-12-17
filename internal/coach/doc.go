@@ -42,6 +42,7 @@ var (
 
 type Doc struct {
 	follows  []HabitProfile
+	budget   FollowConfig
 	ID       string
 	Version  int
 	sections map[string]string

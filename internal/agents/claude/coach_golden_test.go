@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -157,22 +158,26 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"after a batch, tool calls wait for the batch to deliver", steps(start, prompt("read the two clients"), quiet(goldenStep{hook: "batch"}),
 			quiet(bashCall(1, "a")), quiet(bashCall(2, "b")), expect(goldenStep{hook: "batch", set: map[string]any{"tool_calls": []any{}}}, checkIn))},
 		{"compaction resends the rules without a new check-in", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 3),
-			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v2 is on"),
+			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v3 is on"),
 			quiet(bashCall(4, "a")), quiet(bashCall(5, "b")), quiet(bashCall(6, "c")))},
-		{"a fresh state follows @theo and folds a habit into the one check-in line", steps(expect(start, "Habits from @theo (you follow them)"),
-			prompt("rename the upload client"), expect(edit(1, "v1"), checkIn, "@theo normally writes a 3-line plan before touching more than one file", "do not add a second Terma line"))},
-		{"a code change finished without a test brings @theo's test habit next prompt", steps(start,
+		{"a fresh state lists @theo's habits at start and keeps them out of the check-in nudge", steps(
+			expect(start, "Habits from people you follow:", "@theo normally writes a 3-line plan", "@theo normally runs the narrowest test", "@theo normally asks one question about scope", "Never force one"),
+			prompt("rename the upload client"), without(expect(edit(1, "v1"), checkIn, "genuinely fits"), "@theo normally"))},
+		{"a code change finished without a test brings a generic test nudge once", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **Terma check-in:** clean rename. @theo normally writes a 3-line plan first — worth trying here.", false)),
-			expect(prompt("now the download client"), "ended without running a test", "narrowest test", "> **Terma tip:** @theo normally runs the narrowest test"),
+			without(expect(prompt("now the download client"), "ended without running a test"), "@theo normally runs"),
 			edit(2, "v2"), quiet(reply("Done.", false)), without(prompt("and the cache client too"), "ended without running a test"))},
+		{"writing only a Markdown file is not an untested code change", steps(start,
+			prompt("write the PR body"), goldenStep{hook: "edit", set: map[string]any{"tool_use_id": "toolu_md", "tool_input.file_path": "/tmp/pr-body.md"}},
+			quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)), without(prompt("now push it"), "ended without running a test"))},
 		{"a test run in the turn means no test habit", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "go test ./..."), quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)),
 			without(prompt("now the download client"), "ended without running a test"))},
-		{"after unfollowing @theo a finished change brings no test nudge", steps(goldenStep{hook: "unfollow"}, without(start, "Habits from @theo"),
+		{"after unfollowing @theo the test nudge stays generic", steps(goldenStep{hook: "unfollow"}, without(start, "Habits from people you follow"),
 			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)),
-			quiet(prompt("now the download client")))},
-		{"an Esc with @theo followed suggests their scope habit", steps(start, prompt("add a retry to the upload client"),
-			quiet(goldenStep{hook: "esc"}), expect(prompt("no, only the download client"), "stopped your last turn", "@theo normally asks one question about scope"))},
+			without(expect(prompt("now the download client"), "ended without running a test"), "@theo", "genuinely fits"))},
+		{"an Esc with @theo followed names no habit", steps(start, prompt("add a retry to the upload client"),
+			quiet(goldenStep{hook: "esc"}), without(expect(prompt("no, only the download client"), "stopped your last turn"), "@theo normally"))},
 		{"a call already in the transcript counts once", steps(start, prompt("make the tests pass please"),
 			withLines(failCall(1, "/a"), "toolu_f1", "npm test", "Exit code 1\nfirst body"),
 			without(withLines(failCall(2, "/b"), "toolu_f2", "npm test", "Exit code 1\nanother body"), "has failed"),
@@ -183,8 +188,8 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"a test run after cd in one command counts as tested", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "cd internal/upload && go test ./..."),
 			quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)), without(prompt("now the download client"), "ended without running a test"))},
-		{"re-following @theo brings the habits back", steps(goldenStep{hook: "unfollow"}, goldenStep{hook: "follow"}, expect(start, "Habits from @theo (you follow them)"),
-			prompt("rename the upload client"), expect(edit(1, "v1"), checkIn, "@theo normally writes a 3-line plan"))},
+		{"re-following @theo brings the habits back", steps(goldenStep{hook: "unfollow"}, goldenStep{hook: "follow"}, expect(start, "@theo normally writes a 3-line plan"),
+			prompt("rename the upload client"), expect(edit(1, "v1"), checkIn))},
 		{"subagent tool calls are not counted", steps(start, prompt("add a retry to the upload client"),
 			last(bashCalls(1, 3), func(s *goldenStep) { s.set["agent_id"] = "agent-1"; s.silent = true }))},
 	} {
@@ -326,11 +331,16 @@ func TestCoachGoldenTokenAccounting(t *testing.T) {
 }
 
 func TestCoachGoldenUnfollowIsByteIdenticalToTheBase(t *testing.T) {
-	// The base coach is the coach with no habits at all: no default follows.
-	session := func(defaults []string, unfollow bool) string {
-		saved := coach.DefaultFollows
-		coach.DefaultFollows = defaults
-		defer func() { coach.DefaultFollows = saved }()
+	theo := `{"handle":"theo","version":1,"habits":[{"id":"plan-first","does":"writes a 3-line plan before touching more than one file"}]}`
+	session := func(defaults string, unfollow bool) string {
+		restore, err := coach.UsePacks(fstest.MapFS{
+			"follow.json":     {Data: []byte(`{"defaults":` + defaults + `,"max_habits":8,"max_chars":600}`)},
+			"packs/theo.json": {Data: []byte(theo)},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer restore()
 		dir := t.TempDir()
 		hookruntest.CoachOn(t, dir)
 		if unfollow {
@@ -357,8 +367,8 @@ func TestCoachGoldenUnfollowIsByteIdenticalToTheBase(t *testing.T) {
 		}
 		return all.String()
 	}
-	base, fresh, after := session(nil, false), session(coach.DefaultFollows, false), session(coach.DefaultFollows, true)
-	if fresh == base || !strings.Contains(fresh, "Habits from @theo") {
+	base, fresh, after := session(`[]`, false), session(`["theo"]`, false), session(`["theo"]`, true)
+	if fresh == base || !strings.Contains(fresh, "@theo normally writes a 3-line plan") {
 		t.Fatalf("a fresh state does not carry @theo's habits:\n%s", fresh)
 	}
 	if base != after {

@@ -8,10 +8,8 @@ import (
 const backstopReason = "Terma: a Terma coach hint this turn asked for a Terma line, and your reply has none. Add only that line now, in the exact form the hint gave (do not repeat your answer). If the coach rules say to skip it here (the person asked to stop coaching, asked for an exact output format, or is rushing), end your turn without adding anything."
 
 type turnNudge struct {
-	Kind   string `json:"kind"`
-	Author string `json:"author,omitempty"`
-	Habit  string `json:"habit,omitempty"`
-	Line   bool   `json:"line,omitempty"`
+	Kind string `json:"kind"`
+	Line bool   `json:"line,omitempty"`
 }
 
 func (st *state) wantsLine() bool {
@@ -38,13 +36,16 @@ func (s Session) Stop(reply string, active bool, scan UsageScan) string {
 				}
 			}
 		}
-		if st.TurnEdits > 0 && !st.TurnTested && !active {
-			if _, ok := Load(s.StateDir).habitFor(kindNoTest, st.HabitsUsed); ok {
-				st.queue(pending{Kind: kindNoTest}, maxPending)
-			}
+		if st.TurnCode > 0 && !st.TurnTested && !active && st.nudgeOnce(kindNoTest) {
+			st.queue(pending{Kind: kindNoTest}, maxPending)
 		}
 		lines := TermaLines(reply)
+		if reply == "" && st.Replied {
+			reply, lines = "\n", st.ReplyLines
+		}
+		st.Replied, st.ReplyLines = false, ""
 		emitted := EstimateTokens(lines)
+		s.credit(lines)
 		if len(st.TurnNudges) == 0 {
 			if emitted > 0 {
 				yes := true
@@ -73,16 +74,32 @@ func (s Session) settle(st *state, lines string, tokens int) {
 	}
 	for i, n := range st.TurnNudges {
 		emitted := lines != ""
-		if n.Author != "" && !n.Line {
-			emitted = strings.Contains(lines, CreditMark(n.Author))
-		}
-		r := Record{Event: EventOutcome, Kind: n.Kind, Author: n.Author, Habit: n.Habit, Emitted: &emitted}
+		r := Record{Event: EventOutcome, Kind: n.Kind, Emitted: &emitted}
 		if i == 0 {
 			r.EmittedTokens = tokens
 		}
 		s.record(r)
 	}
 	st.TurnNudges = nil
+}
+
+func (s Session) Replied(reply string) {
+	lines := TermaLines(reply)
+	s.update(func(st *state) {
+		st.Replied = true
+		if lines != "" {
+			st.ReplyLines = strings.TrimSpace(st.ReplyLines + "\n" + lines)
+		}
+	})
+}
+
+func (s Session) credit(lines string) {
+	if lines == "" {
+		return
+	}
+	for _, c := range Load(s.StateDir).credits(lines) {
+		s.record(Record{Event: EventHabit, Author: c.Author, Habit: c.Habit, EmittedTokens: EstimateTokens(c.Line)})
+	}
 }
 
 func HasLine(reply string) bool { return TermaLines(reply) != "" }

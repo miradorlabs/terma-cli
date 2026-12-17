@@ -46,7 +46,7 @@ func TestClaudeSessionStartInjectsCoachCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := coachContext(t, out, "SessionStart")
-	if !strings.Contains(got, "Terma coach v2 is on") || !strings.Contains(got, "CLAUDE.md or AGENTS.md") {
+	if !strings.Contains(got, "Terma coach v3 is on") || !strings.Contains(got, "CLAUDE.md or AGENTS.md") {
 		t.Fatalf("context = %q", got)
 	}
 }
@@ -102,7 +102,7 @@ func TestClaudePromptNudgesAfterRepeatedTranscriptFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := coachContext(t, out, "UserPromptSubmit")
-	if !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(got, "Terma coach v2 is on") {
+	if !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(got, "Terma coach v3 is on") {
 		t.Fatalf("context = %q", got)
 	}
 	env.Stdin = bytes.NewReader([]byte(`{"session_id":"sess-1","transcript_path":"` + tr + `","prompt":"and more"}`))

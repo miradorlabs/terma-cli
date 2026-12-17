@@ -2,11 +2,7 @@ package claude
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -40,27 +36,9 @@ func liveCall(tool, id string, input, response json.RawMessage) coach.Call {
 	c := coach.CallFrom(tool, input, response, coachEditTools[tool])
 	c.ID = id
 	if c.Edit {
-		c.Result = fileDigest(c.Shape)
+		c.Result = coach.FileDigest(c.Shape)
 	}
 	return c
-}
-
-const maxDigestSize = 4 << 20
-
-func fileDigest(path string) string {
-	if !filepath.IsAbs(path) {
-		return ""
-	}
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxDigestSize {
-		return ""
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:12])
 }
 
 func coachStart(env hookrun.Env, in *claudeHookInput) error {

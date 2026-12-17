@@ -15,7 +15,7 @@ const (
 	kindRevert    = "revert"
 	kindInterrupt = "interrupt"
 	kindSelf      = "self"
-	kindNoTest    = SignalNoTest
+	kindNoTest    = "stop_no_test"
 )
 
 const (
@@ -38,7 +38,11 @@ var kinds = map[string]kind{
 	kindNoTest:    {nil, false},
 }
 
-func nudgeSection(k string) string { return "nudge-" + k }
+var habitKinds = map[string]bool{
+	kindFail: true, kindLoop: true, kindBigTurn: true, kindRevert: true, kindInterrupt: true, kindNoTest: true,
+}
+
+func nudgeSection(k string) string { return "nudge-" + strings.ReplaceAll(k, "_", "-") }
 
 func nudgeText(d Doc, p Profile, n pending, hint bool) string {
 	text := d.Section(nudgeSection(n.Kind))
@@ -49,7 +53,11 @@ func nudgeText(d Doc, p Profile, n pending, hint bool) string {
 	if hint {
 		h = "\n> " + MuteHint
 	}
-	return fill(d, p, strings.NewReplacer("{{tool}}", n.Tool, "{{count}}", strconv.Itoa(n.Count), "{{hint}}", h).Replace(text))
+	text = strings.NewReplacer("{{tool}}", n.Tool, "{{count}}", strconv.Itoa(n.Count), "{{hint}}", h).Replace(text)
+	if len(d.follows) > 0 && habitKinds[n.Kind] {
+		text += habitClause
+	}
+	return fill(d, p, text)
 }
 
 func CommandShape(command string) string {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, false, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "on, guide v2") {
+	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)) {
 		t.Fatalf("opted in = %q", got)
 	}
 	if got := coachSummary(dir, now, func(k string) string {

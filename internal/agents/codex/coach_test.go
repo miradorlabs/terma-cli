@@ -33,7 +33,7 @@ func TestCodexCoachStartsAndNudgesAtTheNextPrompt(t *testing.T) {
 	dir := t.TempDir()
 	hookruntest.CoachOn(t, dir)
 	got := codexCoachRun(t, dir, sessionStart, `{"session_id":"s1","hook_event_name":"SessionStart","source":"compact"}`)
-	if !strings.HasPrefix(got, "SessionStart|Terma coach v2 is on") || !strings.Contains(got, "AGENTS.md") {
+	if !strings.HasPrefix(got, "SessionStart|Terma coach v3 is on") || !strings.Contains(got, "AGENTS.md") {
 		t.Fatalf("start = %q", got)
 	}
 	for _, cmd := range []string{"go test ./a", "go test ./b", "go test ./c"} {

@@ -23,6 +23,9 @@ func (s Session) observe(st *state, calls []Call) {
 		st.TurnCalls++
 		if c.Edit {
 			st.TurnEdits++
+			if codeEdit(c) {
+				st.TurnCode++
+			}
 			s.revert(st, c)
 		}
 		if RunsTests(c.Command) {

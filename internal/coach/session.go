@@ -50,6 +50,7 @@ type Call struct {
 	Edit    bool
 	Result  string
 	Command string
+	Files   []string
 }
 
 type Session struct {
@@ -90,9 +91,11 @@ type state struct {
 	Prompts    []string            `json:"prompts,omitempty"`
 	TurnCalls  int                 `json:"turn_calls,omitempty"`
 	TurnEdits  int                 `json:"turn_edits,omitempty"`
+	TurnCode   int                 `json:"turn_code,omitempty"`
+	Replied    bool                `json:"replied,omitempty"`
+	ReplyLines string              `json:"reply_lines,omitempty"`
 	TurnNudges []turnNudge         `json:"turn_nudges,omitempty"`
 	TurnTested bool                `json:"turn_tested,omitempty"`
-	HabitsUsed map[string]bool     `json:"habits_used,omitempty"`
 	Hinted     bool                `json:"hinted,omitempty"`
 	Blocked    bool                `json:"blocked,omitempty"`
 	Seen       []string            `json:"seen,omitempty"`
@@ -162,7 +165,7 @@ func (s Session) Start(p Profile) string {
 	s.update(func(st *state) {
 		d := Load(s.StateDir)
 		st.Version, st.Pack, st.Compacted, st.OptedIn = d.Version, d.ID, false, s.OptedIn
-		out = s.deliver(st, d, p, render(d, p, SectionCore))
+		out = s.deliver(st, d, p, s.renderCore(d, p))
 	})
 	return out
 }
@@ -176,7 +179,7 @@ func (s Session) Resume(p Profile) string {
 	s.update(func(st *state) {
 		d := Load(s.StateDir)
 		st.Version, st.Pack, st.Compacted, st.OptedIn, st.Sections = d.Version, d.ID, false, s.OptedIn, nil
-		out = s.deliver(st, d, p, render(d, p, SectionCore))
+		out = s.deliver(st, d, p, s.renderCore(d, p))
 	})
 	return out
 }
@@ -248,7 +251,8 @@ func (s Session) Turn(prompt string) {
 
 func (s Session) turn(st *state, prompt string) {
 	s.settle(st, "", 0)
-	st.TurnCalls, st.TurnEdits, st.Blocked, st.TurnTested = 0, 0, false, false
+	st.TurnCalls, st.TurnEdits, st.TurnCode, st.Blocked, st.TurnTested = 0, 0, 0, false, false
+	st.Replied, st.ReplyLines = false, ""
 	norm := normalize(prompt)
 	if len(norm) < minRepeatPrompt {
 		return
@@ -286,12 +290,12 @@ func (s Session) core(st *state, d Doc, p Profile) string {
 	case st.Version == 0 || st.Compacted || !st.OptedIn.Equal(s.OptedIn):
 	case st.Version != d.Version || st.Pack != d.ID:
 		st.Version, st.Pack = d.Version, d.ID
-		return "Terma coach updated to v" + strconv.Itoa(d.Version) + ".\n" + render(d, p, SectionCore)
+		return "Terma coach updated to v" + strconv.Itoa(d.Version) + ".\n" + s.renderCore(d, p)
 	default:
 		return ""
 	}
 	st.Version, st.Pack, st.Compacted, st.OptedIn = d.Version, d.ID, false, s.OptedIn
-	return render(d, p, SectionCore)
+	return s.renderCore(d, p)
 }
 
 func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
@@ -308,26 +312,10 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		if !ok {
 			continue
 		}
-		var text []string
-		if n.Kind != kindNoTest {
-			text = append(text, nudgeText(d, p, n, k.line && !st.Hinted))
-		}
-		tn := turnNudge{Kind: n.Kind, Line: k.line}
-		if h, ok := d.habitFor(n.Kind, st.HabitsUsed); ok {
-			if st.HabitsUsed == nil {
-				st.HabitsUsed = map[string]bool{}
-			}
-			st.HabitsUsed[h.Author+":"+h.Habit.ID] = true
-			tn.Author, tn.Habit = h.Author, h.Habit.ID
-			text = append(text, habitLine(n, h))
-		} else if n.Kind == kindNoTest {
-			continue
-		}
+		text := []string{nudgeText(d, p, n, k.line && !st.Hinted)}
 		if k.line {
 			st.Hinted = true
-		}
-		if tn.Line || tn.Author != "" {
-			st.TurnNudges = append(st.TurnNudges, tn)
+			st.TurnNudges = append(st.TurnNudges, turnNudge{Kind: n.Kind, Line: true})
 		}
 		for _, sec := range k.sections {
 			if !st.Sections[sec] {
@@ -336,7 +324,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 			}
 		}
 		parts = append(parts, text...)
-		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Author: tn.Author, Habit: tn.Habit,
+		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version,
 			InjectedTokens: EstimateTokens(strings.Join(text, "\n\n"))})
 	}
 	st.Pending = nil
@@ -344,11 +332,11 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 }
 
 func render(d Doc, p Profile, section string) string {
-	text := d.Section(section)
-	if section == SectionCore {
-		text += d.followsText()
-	}
-	return fill(d, p, text)
+	return fill(d, p, d.Section(section))
+}
+
+func (s Session) renderCore(d Doc, p Profile) string {
+	return fill(d, p, d.Section(SectionCore)+d.followsText(s.ID))
 }
 
 func fill(d Doc, p Profile, text string) string {
