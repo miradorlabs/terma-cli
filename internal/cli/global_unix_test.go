@@ -359,3 +359,56 @@ func TestSetupHarnessFlagLeavesOtherAgentsAlone(t *testing.T) {
 		t.Fatalf("Claude hooks missing:\n%s", claude)
 	}
 }
+
+func TestSetupInstallsTheCoachOnEachSelectedAgent(t *testing.T) {
+	for _, name := range testApp.availableAgentNames() {
+		t.Run(name, func(t *testing.T) {
+			globalSandbox(t)
+			home := os.Getenv("HOME")
+			skip := func(p string) bool { return strings.Contains(strings.TrimPrefix(p, home), "terma") }
+			before := treeSnapshot(t, home, skip)
+			out, err := runTerma(t, "setup", "-y", "--no-browser", "--harness", name)
+			if err != nil {
+				t.Fatalf("setup: %v\n%s", err, out)
+			}
+			a, _ := testApp.agents.Lookup(name)
+			wired := false
+			if h, ok := a.(agents.UserHooks); ok {
+				paths, _ := agents.UserHooksPaths(h)
+				for _, p := range paths {
+					data, _ := os.ReadFile(p)
+					wired = wired || strings.Contains(string(data), "hook")
+				}
+			}
+			if p, ok := a.(agents.HookPlugin); ok {
+				wired = wired || p.HookPluginInstalled()
+			}
+			if _, limited := a.(agents.CoachLimited); limited {
+				if !strings.Contains(out, "no Terma coach") {
+					t.Fatalf("setup did not say %s has no coach:\n%s", name, out)
+				}
+				return
+			}
+			if !wired {
+				t.Fatalf("setup wrote no coach wiring for %s:\n%s", name, out)
+			}
+			after := treeSnapshot(t, home, skip)
+			for _, other := range testApp.availableAgentNames() {
+				if other == name {
+					continue
+				}
+				o, _ := testApp.agents.Lookup(other)
+				h, ok := o.(agents.UserHooks)
+				if !ok {
+					continue
+				}
+				paths, _ := agents.UserHooksPaths(h)
+				for _, p := range paths {
+					if before[p] != after[p] {
+						t.Errorf("setup --harness %s changed %s's %s", name, other, p)
+					}
+				}
+			}
+		})
+	}
+}

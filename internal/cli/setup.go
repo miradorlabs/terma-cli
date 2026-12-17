@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"io"
 	"os"
 	"strings"
@@ -270,6 +271,11 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			}
 			if err != nil {
 				return err
+			}
+			for _, name := range names {
+				if a, ok := app.agents.Find[agents.CoachLimited](name); ok {
+					ui.Caution(a.DisplayName(), "no Terma coach: "+a.CoachUnsupported())
+				}
 			}
 			return app.setupStatusLine(stopFirst{sp, cmd.ErrOrStderr()}, ui, names, scoped)
 		},

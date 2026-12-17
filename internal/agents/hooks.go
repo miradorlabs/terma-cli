@@ -125,3 +125,8 @@ type OffSwitched interface {
 type VersionReporter interface {
 	DetectedVersion(ctx context.Context) string
 }
+
+type CoachLimited interface {
+	Agent
+	CoachUnsupported() string
+}
