@@ -1,0 +1,369 @@
+{
+  "schema_version": 1,
+  "harness": "claude-desktop",
+  "from": "19.39161.0",
+  "to": "19.39161.1",
+  "generated_at": "2026-12-17T19:18:16.117276239Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 17,
+    "categories": {
+      "binary": 3,
+      "cli": 1,
+      "config": 5,
+      "prompt": 3,
+      "request": 1,
+      "side_requests": 1,
+      "tools": 3
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 8,
+      "notable": 9
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "prompt.context.2.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "2",
+        "text"
+      ],
+      "title": "Injected context changed (+53 −53 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"5e5f\">\n+<pasted_content id=\"0e74\">\n <prompt>\n-</pasted_content id=\"5e5f\">\n+</pasted_content id=\"0e74\">\n \n",
+      "stats": {
+        "added_chars": 53,
+        "removed_chars": 53
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.context.3.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "3",
+        "text"
+      ],
+      "title": "Injected context changed (+638 −181 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -195,7 +195,7 @@\n Triggers on: \"chart\", \"graph\", \"plot\", \"data viz\", \"visualization\", \"dashboard\", \"analytics\", \"visualize data\", \"categorical colors\", \"sequential / diverging palette\", \"stat tile\", \"sparkline\", \"heatmap\", \"legend\", \"axis\", \"tooltip\", \"chart colors\", \"color by series\".\n - update-config: Use this skill to configure the Claude Code harness via settings.json.\n Automated behaviors (\"from now on when X\", \"each time X\", \"whenever X\", \"before/after X\") require hooks configured in settings.json - the harness executes these, not Claude, so memory/preferences cannot fulfill them.\n-Also use for: permissions (\"allow X\", \"add permission\", \"move permission to\"), env vars (\"set X=Y\"), hook troubleshooting, or any changes to settings.json/settings.local.json files.\n+Also use for: permissions (\"allow X\", \"add permission\", \"move permission to\"), auto mode (\"what does auto mode approve\", \"where do I manage approvals\"), env vars (\"set X=Y\"), hook troubleshooting, or any changes to settings.json/settings.local.json files.\n Examples: \"allow npm commands\", \"add bq permission to global settings\", \"move permission to user settings\", \"set DEBUG=true\", \"when claude stops show X\".\n For simple settings like theme/model, suggest the /config command.\n - keybindings-help: Use when the user wants to customize keyboard shortcuts, rebind keys, add chord bindings, or modify ~/.claude/keybindings.json. Examples: \"rebind ctrl+s\", \"add a chord shortcut\", \"change the submit key\", \"customize keybindings\".\n@@ -205,6 +205,7 @@\n The choice stays until you pass --max-findings default.\n On Fable and on Opus 5.5 or later, at every level but max, nits and bugs that predate the change are left out unless you pass --include-nits or --include-pre-existing.\n - Use the max level only when the user, or instructions such as CLAUDE.md or a skill, explicitly ask for it, never on your own judgment: it is the costliest level and starts many reviewer subagents.\n+Pass --stack when asked to review a whole stack of branches.\n - simplify: Review the changed code for reuse, simplification, efficiency, and altitude cleanups, then apply the fixes. Quality only — it does not hunt for bugs; use /code-review for that.\n - fewer-permission-prompts: Scan your transcripts for common read-only Bash and MCP tool calls, then add a prioritized allowlist to project .claude/settings.json to reduce permission prompts.\n - loop: Run a prompt or slash command on a recurring interval (e.g.\n@@ -225,6 +226,10 @@\n - security-review: Complete a security review of the pending changes on the current branch\n \n While auto mode is active:\n+\n+If you ask the user in your message to approve an action, end with that question in a paragraph of its own, so they can see exactly what they would be approving.\n+Name each action and its target in plain words, without links (for example: Want me to send this draft to Dana by email?).\n+This changes how you ask, not how often.\n \n Stop only the programs that you started, by their task or process id, unless the user asks you to stop another.\n \n",
+      "stats": {
+        "added_chars": 638,
+        "removed_chars": 181
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.system.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "0",
+        "text"
+      ],
+      "title": "System prompt changed",
+      "impact": "notable",
+      "before": "x-anthropic-billing-header: cc_version=2.1.351.de7; cc_entrypoint=claude-desktop-3p;",
+      "after": "x-anthropic-billing-header: cc_version=2.1.352.7aa; cc_entrypoint=claude-desktop-3p;",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.Read.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "Read",
+        "description"
+      ],
+      "title": "Read tool description changed (+157 −36 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,7 +1,7 @@\n Reads a file from the local filesystem.\n \n - `file_path` must be an absolute path.\n-- Reads up to 2000 lines by default.\n+- By default, returns up to 25,000 tokens a call, however many lines that is. A longer file comes as its first page, or as an error that says how to read it.\n - When you already know which part of the file you need, only read that part. This can be important for larger files.\n - Results are returned using cat -n format, with line numbers starting at 1\n - Reads images (PNG, JPG, …) and presents them visually. Reads PDFs via the `pages` parameter (e.g. \"1-5\", max 20 pages/request; not needed up to 10 pages). Reads Jupyter notebooks (.ipynb) as cells with outputs.\n",
+      "stats": {
+        "added_chars": 157,
+        "removed_chars": 36
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.ReportFindings.input_schema.properties.findings.items.properties.branch",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "ReportFindings",
+        "input_schema",
+        "properties",
+        "findings",
+        "items",
+        "properties",
+        "branch"
+      ],
+      "title": "ReportFindings tool parameter findings: items.properties.branch added",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Set ONLY when the review instructions ask for it",
+        "type": "string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.ScheduleWakeup.input_schema.properties.prompt.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "ScheduleWakeup",
+        "input_schema",
+        "properties",
+        "prompt",
+        "description"
+      ],
+      "title": "ScheduleWakeup tool parameter prompt: description changed (+137 −352 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,4 +1,1 @@\n-The /loop input to fire on wake-up.\n-Pass the same /loop input verbatim each turn so the next firing re-enters the skill and continues the loop.\n-For autonomous /loop (no user prompt), pass the literal sentinel `<<autonomous-loop-dynamic>>` instead (the dynamic-pacing variant, not the CronCreate-mode `<<autonomous-loop>>`).\n-Required unless `stop` is true.\n+The /loop input to fire on wake-up, exactly as /loop's instructions or the latest loop reminder gives it. Required unless `stop` is true.\n",
+      "stats": {
+        "added_chars": 137,
+        "removed_chars": 352
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "request.headers.user-agent",
+      "category": "request",
+      "op": "changed",
+      "path": [
+        "request",
+        "headers",
+        "user-agent"
+      ],
+      "title": "Header user-agent: claude-cli/2.1.351 (external, claude-desktop-3p, agent-sd… → claude-cli/2.1.352 (external, claude-desktop-3p, agent-sd…",
+      "impact": "informational",
+      "before": "claude-cli/2.1.351 (external, claude-desktop-3p, agent-sdk/0.3.351)",
+      "after": "claude-cli/2.1.352 (external, claude-desktop-3p, agent-sdk/0.3.352)",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /v1/messages claude-opus-5-5.system.0.text",
+      "category": "side_requests",
+      "op": "changed",
+      "path": [
+        "side_requests",
+        "POST /v1/messages claude-opus-5-5",
+        "system",
+        "0",
+        "text"
+      ],
+      "title": "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+      "impact": "notable",
+      "before": "x-anthropic-billing-header: cc_version=2.1.351.22a; cc_entrypoint=claude-desktop-3p;",
+      "after": "x-anthropic-billing-header: cc_version=2.1.352.9e5; cc_entrypoint=claude-desktop-3p;",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CLAUDE_AGENT_SDK_VERSION",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CLAUDE_AGENT_SDK_VERSION"
+      ],
+      "title": "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.351 → 0.3.352",
+      "impact": "notable",
+      "before": "0.3.351",
+      "after": "0.3.352",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.AllocUnsupportedTargetBufferTooSmallSysLexerMissingResolveDirInvalidResolveDirParseErrorAlreadyLoggedSecurityScannerConfiguredapplication",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "AllocUnsupportedTargetBufferTooSmallSysLexerMissingResolveDirInvalidResolveDirParseErrorAlreadyLoggedSecurityScannerConfiguredapplication"
+      ],
+      "title": "New environment variable: AllocUnsupportedTargetBufferTooSmallSysLexerMissingResolveDirInvalidResolveDirParseErrorAlreadyLoggedSecurityScannerConfiguredapplication",
+      "impact": "informational",
+      "before": null,
+      "after": "AllocUnsupportedTargetBufferTooSmallSysLexerMissingResolveDirInvalidResolveDirParseErrorAlreadyLoggedSecurityScannerConfiguredapplication",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.MCP_SDK_GENERATION",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "MCP_SDK_GENERATION"
+      ],
+      "title": "New environment variable: MCP_SDK_GENERATION",
+      "impact": "informational",
+      "before": null,
+      "after": "MCP_SDK_GENERATION",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.NODE_ENVdefault",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "NODE_ENVdefault"
+      ],
+      "title": "New environment variable: NODE_ENVdefault",
+      "impact": "informational",
+      "before": null,
+      "after": "NODE_ENVdefault",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_dateserving_off",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_dateserving_off"
+      ],
+      "title": "New environment variable: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_dateserving_off",
+      "impact": "informational",
+      "before": null,
+      "after": "NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_dateserving_off",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.NODE_ENVdefaultdevelopmentnode",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "NODE_ENVdefaultdevelopmentnode"
+      ],
+      "title": "Environment variable no longer read: NODE_ENVdefaultdevelopmentnode",
+      "impact": "informational",
+      "before": "NODE_ENVdefaultdevelopmentnode",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.download",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "download"
+      ],
+      "title": "Binary agent.download: https://downloads.claude.ai/claude-code-releases/2.1.351/… → https://downloads.claude.ai/claude-code-releases/2.1.352/…",
+      "impact": "informational",
+      "before": "https://downloads.claude.ai/claude-code-releases/2.1.351/darwin-arm64/claude.app.tar.zst",
+      "after": "https://downloads.claude.ai/claude-code-releases/2.1.352/darwin-arm64/claude.app.tar.zst",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.sdk",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "sdk"
+      ],
+      "title": "Binary agent.sdk: @anthropic-ai/claude-agent-sdk 0.3.351 → @anthropic-ai/claude-agent-sdk 0.3.352",
+      "impact": "informational",
+      "before": "@anthropic-ai/claude-agent-sdk 0.3.351",
+      "after": "@anthropic-ai/claude-agent-sdk 0.3.352",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.version",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "version"
+      ],
+      "title": "Runs its agent's build 2.1.352 (was 2.1.351)",
+      "impact": "notable",
+      "before": "2.1.351",
+      "after": "2.1.352",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}
