@@ -14,6 +14,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func TestHistoryClaudeLiveOutput(t *testing.T) {
@@ -279,6 +280,15 @@ func TestHistoryClaudeEditErrorKeepsDecision(t *testing.T) {
 			if tc.decision == "" {
 				if len(segs) != 0 {
 					t.Fatal("validation failure emitted a call or result")
+				}
+				next := append(lines, `{"type":"assistant","uuid":"b","message":{"usage":{"input_tokens":1}}}`)
+				segments := readClaudeHistoryLines(t, "sess", next)
+				if len(segments) != 1 || len(segmentRecords(segments[0])) != 1 {
+					t.Fatal("expected only the next API request")
+				}
+				want := len(`{"old_string":"ABSENT_119"}`) + len(fmt.Sprintf("%q", block))
+				if got := kvInt(segmentRecords(segments[0])[0].Attributes, semconv.TermaContextBreakdownToolsBytesKey); got != int64(want) {
+					t.Errorf("Edit context bytes=%d want %d", got, want)
 				}
 				return
 			}

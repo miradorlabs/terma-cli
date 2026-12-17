@@ -13,7 +13,7 @@ import (
 
 func TestHistoryClaudeMCPParametersAndResources(t *testing.T) {
 	segs := readClaudeHistoryLines(t, "sess", []string{
-		`{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","id":"m","name":"mcp__orchard__plume"}]}}`,
+		`{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","id":"m","name":"mcp__red__orchard__plume"}]}}`,
 		`{"type":"user","permissionDecision":{"decision":"accept"},"toolUseResult":"ok","message":{"content":[{"type":"tool_result","tool_use_id":"m","content":"ok"}]}}`,
 	})
 	if len(segs) != 1 || len(segmentRecords(segs[0])) != 2 {
@@ -29,7 +29,7 @@ func TestHistoryClaudeMCPParametersAndResources(t *testing.T) {
 		filter.FilterLogs(logs, !tools, tools)
 		want := ""
 		if tools {
-			want = `{"mcp_server_name":"orchard","mcp_tool_name":"plume"}`
+			want = `{"mcp_server_name":"red","mcp_tool_name":"orchard__plume"}`
 		}
 		for _, lr := range logs.ResourceLogs[0].ScopeLogs[0].LogRecords {
 			if got := kvStr(lr.Attributes, "tool_parameters"); got != want {

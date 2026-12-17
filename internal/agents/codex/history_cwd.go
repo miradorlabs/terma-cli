@@ -56,6 +56,44 @@ func sameCodexCwd(a, b string) bool {
 	return a != "" && b != "" && (a == b || filepath.Clean(a) == filepath.Clean(b))
 }
 
+func (p *codexHistoryParser) acceptItemCwd(raw string) bool {
+	if strings.HasPrefix(raw, "file://") {
+		u, err := url.Parse(raw)
+		if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+			(runtime.GOOS != "windows" && u.Host != "" && !strings.EqualFold(u.Host, "localhost")) {
+			return false
+		}
+	}
+	path := codexNormalizeCwd(raw, "")
+	if ambiguousCodexCwd(raw) || ambiguousCodexCwd(path) {
+		return false
+	}
+	if sameCodexCwd(path, p.cwd) {
+		return true
+	}
+	if !filepath.IsAbs(path) || !belowCodexCwd(p.cwd, path) {
+		return false
+	}
+	if p.disableScanCache != nil {
+		p.disableScanCache()
+	}
+	base, err := filepath.EvalSymlinks(p.cwd)
+	if err != nil {
+		return false
+	}
+	dir, err := filepath.EvalSymlinks(path)
+	if err != nil || !belowCodexCwd(base, dir) {
+		return false
+	}
+	checkout, err := compareCodexCheckouts(base, dir)
+	return err == nil && checkout == sameCheckout
+}
+
+func belowCodexCwd(base, path string) bool {
+	rel, err := filepath.Rel(base, path)
+	return err == nil && rel != "." && filepath.IsLocal(rel)
+}
+
 func (p *codexHistoryParser) gitFor(cwd string) (string, string) {
 	if sameCodexCwd(cwd, p.metaCwd) || p.checkout == sameCheckout && sameCodexCwd(cwd, p.cwd) {
 		return p.metaRepoURL, p.metaBranch

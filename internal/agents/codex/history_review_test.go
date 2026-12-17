@@ -2,6 +2,8 @@ package codex
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,6 +35,64 @@ func TestHistoryCodexForeignItemCwd(t *testing.T) {
 	if strings.Contains(wire, "FOREIGN") || !strings.Contains(wire, "LOCAL") {
 		t.Error("foreign result admitted or local result lost")
 	}
+}
+
+func TestHistoryCodexSubdirectoryCommand(t *testing.T) {
+	repo := initCodexOriginRepo(t, "orchard", "https://example.com/orchard.git")
+	sub := filepath.Join(repo, "seeds")
+	if err := os.Mkdir(sub, 0700); err != nil {
+		t.Fatal(err)
+	}
+	command := fmt.Sprintf(`{"type":"event_msg","payload":{"type":"item_completed","turn_id":"now","item":{"type":"CommandExecution","id":"inner","cwd":%s,"source":"unified_exec_startup","command":["cat","seed.txt"],"exit_code":0,"aggregated_output":"TOY_SUBDIR_RESULT"}}}`, jsonText(fileURL(sub)))
+	for _, multi := range []bool{false, true} {
+		lines := []string{
+			`{"type":"turn_context","payload":{"turn_id":"now","cwd":` + jsonText(repo) + `}}`,
+			command,
+		}
+		if multi {
+			lines = append([]string{`{"type":"turn_context","payload":{"turn_id":"old","cwd":` + jsonText(t.TempDir()) + `}}`}, lines...)
+		}
+		file := agents.HistoryFile{SessionID: "sess-orphan", Path: writeCodexRollout(t, t.TempDir(), "rollout-subdir.jsonl", strings.Join(lines, "\n"), 0600)}
+		for _, scan := range []bool{true, false} {
+			got := readCodexShapes(t, file, false, scan)
+			if len(got) != 1 || got[0].Cwd != repo || got[0].RecordCount != 2 {
+				t.Errorf("multi=%t scan=%t expected start and command, got %+v", multi, scan, got)
+			}
+		}
+		if _, wire := readCodexLines(t, lines); !strings.Contains(wire, "TOY_SUBDIR_RESULT") {
+			t.Errorf("multi=%t lost subdirectory output", multi)
+		}
+	}
+}
+
+func TestHistoryCodexSubdirectoryRequiresSameCheckout(t *testing.T) {
+	repo := initCodexOriginRepo(t, "orchard", "https://example.com/orchard.git")
+	base := filepath.Join(repo, "seeds")
+	nested := filepath.Join(base, "foreign")
+	if err := os.MkdirAll(filepath.Join(nested, ".git"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p := newCodexHistoryParser("sess", false, true, nil)
+	p.cwd = base
+	cacheable := true
+	p.disableScanCache = func() { cacheable = false }
+	if p.acceptItemCwd(fileURL(nested)) || cacheable {
+		t.Fatal("nested checkout admitted or filesystem-dependent scan cached")
+	}
+	for _, path := range []string{filepath.Join(base, "missing"), fileURL(base) + "/%2e%2e/seeds", filepath.Join(repo, "seeds-other"), fileURL(base) + "?ambiguous", fileURL(base) + "#ambiguous"} {
+		if p.acceptItemCwd(path) {
+			t.Errorf("admitted %q", path)
+		}
+	}
+	t.Run("symlink outside turn directory in same checkout", func(t *testing.T) {
+		link := filepath.Join(base, "escape")
+		if err := os.Symlink(repo, link); err != nil {
+			t.Skip(err)
+		}
+		if p.acceptItemCwd(fileURL(link)) {
+			t.Fatal("admitted symlink outside turn directory")
+		}
+	})
 }
 
 func TestHistoryCodexDirectPatchTimingAndError(t *testing.T) {
