@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -221,20 +222,23 @@ func (r claudeToolResult) span(lr *logspb.LogRecord, sid, agentID, id string, to
 	if agentID != "" {
 		span.Attributes = append(span.Attributes, strKV("agent_id", agentID))
 	}
-	if key, text := r.output(tool.Name, block); key != "" {
+	key, text := r.output(tool.Name, block)
+	if key != "" {
 		span.Events = []*tracepb.Span_Event{{Name: "tool.output", TimeUnixNano: end, Attributes: claudeOutputAttrs(tool.Name, key, text)}}
-		if tool.Name == "Bash" {
-			var input struct {
-				Command    string          `json:"command"`
-				Background json.RawMessage `json:"run_in_background"`
-			}
-			if json.Unmarshal([]byte(tool.InputJSON), &input) == nil && input.Command != "" {
+	}
+	if tool.Name == "Bash" {
+		var input struct {
+			Command    string `json:"command"`
+			Background bool   `json:"run_in_background"`
+		}
+		if json.Unmarshal([]byte(tool.InputJSON), &input) == nil && input.Command != "" {
+			if key != "" {
 				span.Attributes = append(span.Attributes, strKV("full_command", input.Command))
-				if (len(input.Background) == 0 || string(input.Background) == "false") && strings.HasPrefix(text, "[") && strings.Contains(input.Command, "commit") {
-					commit = &agents.HistoryGit{Tool: claudeTool, Command: input.Command, Output: text, SetID: func(sha string) {
-						lr.Attributes = append(lr.Attributes, strKV("tool_parameters", `{"git_commit_id":"`+sha+`"}`))
-					}}
-				}
+			}
+			if !input.Background && strings.Contains(input.Command, "commit") {
+				commit = &agents.HistoryGit{Tool: claudeTool, Command: input.Command, Output: text, SetID: func(sha string) {
+					lr.Attributes = append(lr.Attributes, strKV("tool_parameters", `{"git_commit_id":"`+sha+`"}`))
+				}}
 			}
 		}
 	}
@@ -349,13 +353,15 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 	var commit *agents.HistoryGit
 	if !p.scanOnly {
 		trRec = p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, failed, size, skillName, ts)
-		if resultBytes > 0 {
+		if resultBytes > 0 || !failed && tool.Name == "Bash" && strings.Contains(tool.InputJSON, "commit") {
 			span, commit = rec.ToolUseResult.span(trRec, sid, tAgent, blk.ToolUseID, tool, block)
 		}
 		if !failed && (tool.Name == "Edit" || tool.Name == "Write" || tool.Name == "MultiEdit" || tool.Name == "NotebookEdit") {
 			var in claudeHookInput
 			if json.Unmarshal([]byte(tool.InputJSON), &in.ToolInput) == nil {
-				commit = &agents.HistoryGit{Edits: editedPaths(&in), Tool: claudeTool, CallID: blk.ToolUseID, Name: tool.Name}
+				if edits := slices.DeleteFunc(editedPaths(&in), func(s string) bool { return s == "" }); len(edits) > 0 {
+					commit = &agents.HistoryGit{Edits: edits, Tool: claudeTool, CallID: blk.ToolUseID, Name: tool.Name}
+				}
 			}
 		}
 		if sid != p.sessionID {
