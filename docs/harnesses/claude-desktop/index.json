@@ -6,25 +6,69 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "19.28495.1",
+    "latest": "19.39161.0",
     "support": "supported",
-    "versions_tracked": 22,
+    "versions_tracked": 23,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "19.28495.0",
-      "to": "19.28495.1",
-      "at": "2026-12-15T17:35:31.731131676Z",
-      "released_at": "2026-12-15T16:58:19.809Z",
-      "changes": 14,
+      "from": "19.28495.1",
+      "to": "19.39161.0",
+      "at": "2026-12-17T17:02:41.384214879Z",
+      "released_at": "2026-12-17T07:13:59.175Z",
+      "changes": 32,
       "categories": {
+        "binary": 3,
+        "cli": 8,
+        "config": 1,
         "model": 4,
         "network": 8,
-        "prompt": 1,
-        "storage": 1
+        "prompt": 3,
+        "request": 1,
+        "side_requests": 1,
+        "storage": 1,
+        "tools": 2
       }
     }
   },
   "versions": [
+    {
+      "version": "19.39161.0",
+      "released_at": "2026-12-17T07:13:59.175Z",
+      "captured_at": "2026-12-17T17:02:41.384214879Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.28495.1",
+      "changes": 32,
+      "categories": {
+        "binary": 3,
+        "cli": 8,
+        "config": 1,
+        "model": 4,
+        "network": 8,
+        "prompt": 3,
+        "request": 1,
+        "side_requests": 1,
+        "storage": 1,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 8,
+        "notable": 24
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.auto_mode.environment.Archiving takes finished side sessions along and gives up the worktree with its Git-ignored files (.env). delete_scheduled_task stops and archives its runs.: none → Archiving takes finished side sessions along and gives up…",
+        "Model parameter safeguards.0.classifier_context.auto_mode.environment.Asking to free disk space names clean_up_worktrees, which deletes Git-ignored files (.env) for good.: none → Asking to free disk space names clean_up_worktrees, which…",
+        "Model parameter safeguards.0.classifier_context.auto_mode.soft_deny.Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.: Even when the user names it, block bind_pr on a pull requ… → none"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-17T17:02:41.384214879Z",
+      "attempts": 1
+    },
     {
       "version": "19.28495.1",
       "released_at": "2026-12-15T16:58:19.809Z",
@@ -34,10 +78,10 @@
       ],
       "support": "supported",
       "previous": "19.28495.0",
-      "changes": 14,
+      "changes": 13,
       "categories": {
         "model": 4,
-        "network": 8,
+        "network": 7,
         "prompt": 1,
         "storage": 1
       },
@@ -45,7 +89,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 1,
-        "notable": 13
+        "notable": 12
       },
       "undocumented": null,
       "highlights": [

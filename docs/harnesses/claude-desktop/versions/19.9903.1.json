@@ -7489,7 +7489,8 @@
         },
         "unobserved": [
           "tengu_auto_mode_git_reuse_shadow",
-          "tengu_context_usage_estimated"
+          "tengu_context_usage_estimated",
+          "tengu_shutdown_signal"
         ]
       },
       "POST claude.ai/api/event_logging/v2/batch": {

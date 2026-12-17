@@ -3,6 +3,268 @@
   "harness": "claude-desktop",
   "steps": [
     {
+      "version": "19.39161.0",
+      "previous": "19.28495.1",
+      "changes": [
+        {
+          "id": "model.params.safeguards.0.classifier_context.auto_mode.environment.Archiving takes finished side sessions along and gives up the worktree with its Git-ignored files (.env). delete_scheduled_task stops and archives its runs.",
+          "category": "model",
+          "op": "added",
+          "title": "Model parameter safeguards.0.classifier_context.auto_mode.environment.Archiving takes finished side sessions along and gives up the worktree with its Git-ignored files (.env). delete_scheduled_task stops and archives its runs.: none → Archiving takes finished side sessions along and gives up…",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.auto_mode.environment.Asking to free disk space names clean_up_worktrees, which deletes Git-ignored files (.env) for good.",
+          "category": "model",
+          "op": "added",
+          "title": "Model parameter safeguards.0.classifier_context.auto_mode.environment.Asking to free disk space names clean_up_worktrees, which deletes Git-ignored files (.env) for good.: none → Asking to free disk space names clean_up_worktrees, which…",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.auto_mode.soft_deny.Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter safeguards.0.classifier_context.auto_mode.soft_deny.Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.: Even when the user names it, block bind_pr on a pull requ… → none",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.text_provenance.instructions",
+          "category": "model",
+          "op": "added",
+          "title": "Model parameter safeguards.0.classifier_context.text_provenance.instructions: none → []",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+53 −53 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.3.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+167 −0 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "tools.Bash.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "Bash tool description changed (+296 −295 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "tools.Workflow.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "Workflow tool description changed (+95 −0 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: claude-cli/2.1.347 (external, claude-desktop-3p, agent-sd… → claude-cli/2.1.351 (external, claude-desktop-3p, agent-sd…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5.system.0.text",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude.options.--allow-account-switch.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`claude --allow-account-switch`: description changed (+136 −138 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+293 −295 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.mcp --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `mcp --help` changed (+79 −79 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env.CLAUDE_CODE_EXIT_CAUSE_ON_STDERR",
+          "category": "cli",
+          "op": "added",
+          "title": "The app now sets its agent's CLAUDE_CODE_EXIT_CAUSE_ON_STDERR",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env.CLAUDE_CODE_FIZZY_GROVE",
+          "category": "cli",
+          "op": "added",
+          "title": "The app now sets its agent's CLAUDE_CODE_FIZZY_GROVE",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CLAUDE_AGENT_SDK_VERSION",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.347 → 0.3.351",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CLAUDE_CODE_EXIT_CAUSE_ON_STDERR",
+          "category": "cli",
+          "op": "added",
+          "title": "The app's agent's CLAUDE_CODE_EXIT_CAUSE_ON_STDERR: none → 1",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CLAUDE_CODE_FIZZY_GROVE",
+          "category": "cli",
+          "op": "added",
+          "title": "The app's agent's CLAUDE_CODE_FIZZY_GROVE: none → 1",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_GIT_BASH_PATH",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_GIT_BASH_PATH",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "network.egress.GET api.anthropic.com/api/directory/plugins",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: GET api.anthropic.com/api/directory/plugins",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.347/darwin-arm64/claude.app.tar.zst",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: GET downloads.claude.ai/claude-code-releases/2.1.347/darwin-arm64/claude.app.tar.zst",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.351/darwin-arm64/claude.app.tar.zst",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: GET downloads.claude.ai/claude-code-releases/2.1.351/darwin-arm64/claude.app.tar.zst",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_autoupdate_pass",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_plugin_autoupdate_pass",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_directory_catalog_load",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_plugin_directory_catalog_load",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_directory_search",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_plugin_directory_search",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_startup_perf",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: tengu_startup_perf",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_tls_root_page_private",
+          "category": "network",
+          "op": "added",
+          "title": "New vendor telemetry event: desktop_tls_root_page_private",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "storage.cache",
+          "category": "storage",
+          "op": "removed",
+          "title": "On-disk cache removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.download",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.download: https://downloads.claude.ai/claude-code-releases/2.1.347/… → https://downloads.claude.ai/claude-code-releases/2.1.351/…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.sdk",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.sdk: @anthropic-ai/claude-agent-sdk 0.3.347 → @anthropic-ai/claude-agent-sdk 0.3.351",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.version",
+          "category": "binary",
+          "op": "changed",
+          "title": "Runs its agent's build 2.1.351 (was 2.1.347)",
+          "impact": "notable",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "19.28495.1",
       "previous": "19.28495.0",
       "changes": [
@@ -99,14 +361,6 @@
           "category": "network",
           "op": "added",
           "title": "New vendor telemetry event: tengu_plugin_directory_search",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_fixed_path_missed",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: desktop_ccd_fixed_path_missed",
           "impact": "notable",
           "documented": null
         },

@@ -3,14 +3,14 @@
   "harness": "claude-desktop",
   "from": "19.28495.0",
   "to": "19.28495.1",
-  "generated_at": "2026-12-15T17:35:31.731131676Z",
+  "generated_at": "2026-12-17T17:02:41.384214879Z",
   "source": null,
   "changelog": null,
   "summary": {
-    "changes": 14,
+    "changes": 13,
     "categories": {
       "model": 4,
-      "network": 8,
+      "network": 7,
       "prompt": 1,
       "storage": 1
     },
@@ -18,7 +18,7 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 1,
-      "notable": 13
+      "notable": 12
     },
     "undocumented": null
   },
@@ -546,38 +546,6 @@
           "user_type"
         ]
       },
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_fixed_path_missed",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST claude.ai/api/event_logging/v2/batch",
-        "events",
-        "desktop_ccd_fixed_path_missed"
-      ],
-      "title": "Vendor telemetry event no longer sent: desktop_ccd_fixed_path_missed",
-      "impact": "notable",
-      "before": {
-        "count": 1,
-        "fields": [
-          "auth",
-          "auth.account_uuid",
-          "auth.organization_uuid",
-          "event_name",
-          "metadata",
-          "timestamp",
-          "user_properties",
-          "user_properties.user_id"
-        ]
-      },
-      "after": null,
       "text_diff": null,
       "terma": null,
       "source": null,

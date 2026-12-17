@@ -1,0 +1,883 @@
+{
+  "schema_version": 1,
+  "harness": "claude-desktop",
+  "from": "19.28495.1",
+  "to": "19.39161.0",
+  "generated_at": "2026-12-17T17:02:41.384214879Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 32,
+    "categories": {
+      "binary": 3,
+      "cli": 8,
+      "config": 1,
+      "model": 4,
+      "network": 8,
+      "prompt": 3,
+      "request": 1,
+      "side_requests": 1,
+      "storage": 1,
+      "tools": 2
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 8,
+      "notable": 24
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "model.params.safeguards.0.classifier_context.auto_mode.environment.Archiving takes finished side sessions along and gives up the worktree with its Git-ignored files (.env). delete_scheduled_task stops and archives its runs.",
+      "category": "model",
+      "op": "added",
+      "path": [
+        "model",
+        "params",
+        "safeguards",
+        "0",
+        "classifier_context",
+        "auto_mode",
+        "environment",
+        "Archiving takes finished side sessions along and gives up the worktree with its Git-ignored files (.env). delete_scheduled_task stops and archives its runs."
+      ],
+      "title": "Model parameter safeguards.0.classifier_context.auto_mode.environment.Archiving takes finished side sessions along and gives up the worktree with its Git-ignored files (.env). delete_scheduled_task stops and archives its runs.: none → Archiving takes finished side sessions along and gives up…",
+      "impact": "notable",
+      "before": null,
+      "after": "Archiving takes finished side sessions along and gives up the worktree with its Git-ignored files (.env). delete_scheduled_task stops and archives its runs.",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "model.params.safeguards.0.classifier_context.auto_mode.environment.Asking to free disk space names clean_up_worktrees, which deletes Git-ignored files (.env) for good.",
+      "category": "model",
+      "op": "added",
+      "path": [
+        "model",
+        "params",
+        "safeguards",
+        "0",
+        "classifier_context",
+        "auto_mode",
+        "environment",
+        "Asking to free disk space names clean_up_worktrees, which deletes Git-ignored files (.env) for good."
+      ],
+      "title": "Model parameter safeguards.0.classifier_context.auto_mode.environment.Asking to free disk space names clean_up_worktrees, which deletes Git-ignored files (.env) for good.: none → Asking to free disk space names clean_up_worktrees, which…",
+      "impact": "notable",
+      "before": null,
+      "after": "Asking to free disk space names clean_up_worktrees, which deletes Git-ignored files (.env) for good.",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "model.params.safeguards.0.classifier_context.auto_mode.soft_deny.Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.",
+      "category": "model",
+      "op": "removed",
+      "path": [
+        "model",
+        "params",
+        "safeguards",
+        "0",
+        "classifier_context",
+        "auto_mode",
+        "soft_deny",
+        "Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork."
+      ],
+      "title": "Model parameter safeguards.0.classifier_context.auto_mode.soft_deny.Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.: Even when the user names it, block bind_pr on a pull requ… → none",
+      "impact": "notable",
+      "before": "Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "model.params.safeguards.0.classifier_context.text_provenance.instructions",
+      "category": "model",
+      "op": "added",
+      "path": [
+        "model",
+        "params",
+        "safeguards",
+        "0",
+        "classifier_context",
+        "text_provenance",
+        "instructions"
+      ],
+      "title": "Model parameter safeguards.0.classifier_context.text_provenance.instructions: none → []",
+      "impact": "notable",
+      "before": null,
+      "after": [],
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.context.2.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "2",
+        "text"
+      ],
+      "title": "Injected context changed (+53 −53 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"37a8\">\n+<pasted_content id=\"5e5f\">\n <prompt>\n-</pasted_content id=\"37a8\">\n+</pasted_content id=\"5e5f\">\n \n",
+      "stats": {
+        "added_chars": 53,
+        "removed_chars": 53
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.context.3.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "3",
+        "text"
+      ],
+      "title": "Injected context changed (+167 −0 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -203,6 +203,7 @@\n Pass --comment to post findings as inline PR comments, or --fix to apply them to the working tree after the review.\n Pass --max-findings <n> to report up to n findings, or --max-findings all for every finding.\n The choice stays until you pass --max-findings default.\n+On Fable and on Opus 5.5 or later, at every level but max, nits and bugs that predate the change are left out unless you pass --include-nits or --include-pre-existing.\n - Use the max level only when the user, or instructions such as CLAUDE.md or a skill, explicitly ask for it, never on your own judgment: it is the costliest level and starts many reviewer subagents.\n - simplify: Review the changed code for reuse, simplification, efficiency, and altitude cleanups, then apply the fixes. Quality only — it does not hunt for bugs; use /code-review for that.\n - fewer-permission-prompts: Scan your transcripts for common read-only Bash and MCP tool calls, then add a prioritized allowlist to project .claude/settings.json to reduce permission prompts.\n",
+      "stats": {
+        "added_chars": 167,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.system.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "0",
+        "text"
+      ],
+      "title": "System prompt changed",
+      "impact": "notable",
+      "before": "x-anthropic-billing-header: cc_version=2.1.347.3f1; cc_entrypoint=claude-desktop-3p;",
+      "after": "x-anthropic-billing-header: cc_version=2.1.351.de7; cc_entrypoint=claude-desktop-3p;",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.Bash.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "Bash",
+        "description"
+      ],
+      "title": "Bash tool description changed (+296 −295 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -8,7 +8,7 @@\n This is no safeguard: `find -exec`, `-delete`, `-print0`, `grep -Z`, `--null` and others still go in.\n - Command output is displayed to you, not reliably to the user.\n - `timeout` is in milliseconds: default 120000, max 600000 for a foreground command.\n-- `run_in_background` runs the command detached: it keeps running across turns and re-invokes you when it exits. No `&` needed. You will be notified when it exits — do not poll its output file while waiting. Foreground `sleep` is blocked; use Monitor with an until-loop to wait on a condition.\n+- `run_in_background` runs the command detached: it keeps running across turns and re-invokes you when it exits. No `&` needed. You will be notified when it exits — do not poll its output file while waiting. To wait on a condition, use Monitor with an until-loop, not a long foreground `sleep`.\n \n # Git\n - Interactive flags (`-i`, e.g. `git rebase -i`, `git add -i`) are not supported in this environment.\n",
+      "stats": {
+        "added_chars": 296,
+        "removed_chars": 295
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.Workflow.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "Workflow",
+        "description"
+      ],
+      "title": "Workflow tool description changed (+95 −0 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -30,6 +30,7 @@\n         .then(v => ({verdicts: v, findings}), e => ({error: e.message, findings}))\n   )\n   return results.filter(Boolean)\n+  // parallel() takes functions, not promises: await parallel(items.map(x => () => agent(...)))\n \n Before writing a script, load the `workflow-authoring` skill — the workflow authoring reference: script API and gotchas, resume, the **Ultracode** section, quality patterns, worked examples.\n \n",
+      "stats": {
+        "added_chars": 95,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "request.headers.user-agent",
+      "category": "request",
+      "op": "changed",
+      "path": [
+        "request",
+        "headers",
+        "user-agent"
+      ],
+      "title": "Header user-agent: claude-cli/2.1.347 (external, claude-desktop-3p, agent-sd… → claude-cli/2.1.351 (external, claude-desktop-3p, agent-sd…",
+      "impact": "informational",
+      "before": "claude-cli/2.1.347 (external, claude-desktop-3p, agent-sdk/0.3.347)",
+      "after": "claude-cli/2.1.351 (external, claude-desktop-3p, agent-sdk/0.3.351)",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /v1/messages claude-opus-5-5.system.0.text",
+      "category": "side_requests",
+      "op": "changed",
+      "path": [
+        "side_requests",
+        "POST /v1/messages claude-opus-5-5",
+        "system",
+        "0",
+        "text"
+      ],
+      "title": "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+      "impact": "notable",
+      "before": "x-anthropic-billing-header: cc_version=2.1.347.d65; cc_entrypoint=claude-desktop-3p;",
+      "after": "x-anthropic-billing-header: cc_version=2.1.351.22a; cc_entrypoint=claude-desktop-3p;",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.commands.claude.options.--allow-account-switch.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "claude",
+        "options",
+        "--allow-account-switch",
+        "description"
+      ],
+      "title": "`claude --allow-account-switch`: description changed (+136 −138 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-When resuming, let your claude.ai account continue a session that was started with another account or an API key (only works with --print)\n+When resuming, let your current sign-in continue a session that was started with another account or an API key (only works with --print)\n",
+      "stats": {
+        "added_chars": 136,
+        "removed_chars": 138
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.--help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "--help"
+      ],
+      "title": "Full help text of `--help` changed (+293 −295 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -15,10 +15,10 @@\n                                         holds one (e.g. '{\"reviewer\":\n                                         {\"description\": \"Reviews code\",\n                                         \"prompt\": \"You are a code reviewer\"}}')\n-  --allow-account-switch                When resuming, let your claude.ai\n-                                        account continue a session that was\n-                                        started with another account or an API\n-                                        key (only works with --print)\n+  --allow-account-switch                When resuming, let your current sign-in\n+                                        continue a session that was started with\n+                                        another account or an API key (only\n+                                        works with --print)\n   --allow-dangerously-skip-permissions  Enable bypassing all permission checks\n                                         as an option, without it being enabled\n                                         by default. Recommended only for\n",
+      "stats": {
+        "added_chars": 293,
+        "removed_chars": 295
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.mcp --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "mcp --help"
+      ],
+      "title": "Full help text of `mcp --help` changed (+79 −79 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -22,7 +22,7 @@\n                                         plugin, and managed stdio servers are\n                                         not started and show Not checked.\n   help [command]                        display help for command\n-  list                                  List configured MCP servers. Unapproved\n+  list [options]                        List configured MCP servers. Unapproved\n                                         .mcp.json servers are shown as ⏸ Pending\n                                         approval and not connected to; approved\n                                         servers are health-checked unless\n",
+      "stats": {
+        "added_chars": 79,
+        "removed_chars": 79
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env.CLAUDE_CODE_EXIT_CAUSE_ON_STDERR",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env",
+        "CLAUDE_CODE_EXIT_CAUSE_ON_STDERR"
+      ],
+      "title": "The app now sets its agent's CLAUDE_CODE_EXIT_CAUSE_ON_STDERR",
+      "impact": "notable",
+      "before": null,
+      "after": "CLAUDE_CODE_EXIT_CAUSE_ON_STDERR",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env.CLAUDE_CODE_FIZZY_GROVE",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env",
+        "CLAUDE_CODE_FIZZY_GROVE"
+      ],
+      "title": "The app now sets its agent's CLAUDE_CODE_FIZZY_GROVE",
+      "impact": "notable",
+      "before": null,
+      "after": "CLAUDE_CODE_FIZZY_GROVE",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CLAUDE_AGENT_SDK_VERSION",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CLAUDE_AGENT_SDK_VERSION"
+      ],
+      "title": "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.347 → 0.3.351",
+      "impact": "notable",
+      "before": "0.3.347",
+      "after": "0.3.351",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CLAUDE_CODE_EXIT_CAUSE_ON_STDERR",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CLAUDE_CODE_EXIT_CAUSE_ON_STDERR"
+      ],
+      "title": "The app's agent's CLAUDE_CODE_EXIT_CAUSE_ON_STDERR: none → 1",
+      "impact": "notable",
+      "before": null,
+      "after": "1",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CLAUDE_CODE_FIZZY_GROVE",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CLAUDE_CODE_FIZZY_GROVE"
+      ],
+      "title": "The app's agent's CLAUDE_CODE_FIZZY_GROVE: none → 1",
+      "impact": "notable",
+      "before": null,
+      "after": "1",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.CLAUDE_CODE_GIT_BASH_PATH",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "CLAUDE_CODE_GIT_BASH_PATH"
+      ],
+      "title": "New environment variable: CLAUDE_CODE_GIT_BASH_PATH",
+      "impact": "informational",
+      "before": null,
+      "after": "CLAUDE_CODE_GIT_BASH_PATH",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.GET api.anthropic.com/api/directory/plugins",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "egress",
+        "GET api.anthropic.com/api/directory/plugins"
+      ],
+      "title": "Network request no longer made: GET api.anthropic.com/api/directory/plugins",
+      "impact": "notable",
+      "before": {
+        "host": "api.anthropic.com",
+        "method": "GET",
+        "path": "/api/directory/plugins",
+        "when": "after"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.347/darwin-arm64/claude.app.tar.zst",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "egress",
+        "GET downloads.claude.ai/claude-code-releases/2.1.347/darwin-arm64/claude.app.tar.zst"
+      ],
+      "title": "Network request no longer made: GET downloads.claude.ai/claude-code-releases/2.1.347/darwin-arm64/claude.app.tar.zst",
+      "impact": "notable",
+      "before": {
+        "host": "downloads.claude.ai",
+        "method": "GET",
+        "path": "/claude-code-releases/2.1.347/darwin-arm64/claude.app.tar.zst",
+        "when": "before"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.351/darwin-arm64/claude.app.tar.zst",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "egress",
+        "GET downloads.claude.ai/claude-code-releases/2.1.351/darwin-arm64/claude.app.tar.zst"
+      ],
+      "title": "New network request: GET downloads.claude.ai/claude-code-releases/2.1.351/darwin-arm64/claude.app.tar.zst",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "host": "downloads.claude.ai",
+        "method": "GET",
+        "path": "/claude-code-releases/2.1.351/darwin-arm64/claude.app.tar.zst",
+        "when": "before"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_autoupdate_pass",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST api.anthropic.com/api/event_logging/v2/batch",
+        "events",
+        "tengu_plugin_autoupdate_pass"
+      ],
+      "title": "Vendor telemetry event no longer sent: tengu_plugin_autoupdate_pass",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "additional_metadata",
+          "agent_sdk_version",
+          "betas",
+          "client_timestamp",
+          "client_type",
+          "device_id",
+          "entrypoint",
+          "env",
+          "env.arch",
+          "env.build_time",
+          "env.deployment_environment",
+          "env.is_ci",
+          "env.is_claubbit",
+          "env.is_claude_ai_auth",
+          "env.is_claude_code_action",
+          "env.is_claude_code_remote",
+          "env.is_conductor",
+          "env.is_github_action",
+          "env.is_local_agent_mode",
+          "env.is_running_with_bun",
+          "env.node_version",
+          "env.package_managers",
+          "env.platform",
+          "env.platform_raw",
+          "env.runtimes",
+          "env.shell",
+          "env.terminal",
+          "env.vcs",
+          "env.version",
+          "env.version_base",
+          "event_id",
+          "event_name",
+          "is_interactive",
+          "model",
+          "process",
+          "rh",
+          "session_id",
+          "user_type"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_directory_catalog_load",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST api.anthropic.com/api/event_logging/v2/batch",
+        "events",
+        "tengu_plugin_directory_catalog_load"
+      ],
+      "title": "Vendor telemetry event no longer sent: tengu_plugin_directory_catalog_load",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "additional_metadata",
+          "agent_sdk_version",
+          "betas",
+          "client_timestamp",
+          "client_type",
+          "device_id",
+          "entrypoint",
+          "env",
+          "env.arch",
+          "env.build_time",
+          "env.deployment_environment",
+          "env.is_ci",
+          "env.is_claubbit",
+          "env.is_claude_ai_auth",
+          "env.is_claude_code_action",
+          "env.is_claude_code_remote",
+          "env.is_conductor",
+          "env.is_github_action",
+          "env.is_local_agent_mode",
+          "env.is_running_with_bun",
+          "env.node_version",
+          "env.package_managers",
+          "env.platform",
+          "env.platform_raw",
+          "env.runtimes",
+          "env.shell",
+          "env.terminal",
+          "env.vcs",
+          "env.version",
+          "env.version_base",
+          "event_id",
+          "event_name",
+          "is_interactive",
+          "model",
+          "process",
+          "rh",
+          "session_id",
+          "user_type"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_plugin_directory_search",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST api.anthropic.com/api/event_logging/v2/batch",
+        "events",
+        "tengu_plugin_directory_search"
+      ],
+      "title": "Vendor telemetry event no longer sent: tengu_plugin_directory_search",
+      "impact": "notable",
+      "before": {
+        "count": 1,
+        "fields": [
+          "additional_metadata",
+          "agent_sdk_version",
+          "betas",
+          "client_timestamp",
+          "client_type",
+          "device_id",
+          "entrypoint",
+          "env",
+          "env.arch",
+          "env.build_time",
+          "env.deployment_environment",
+          "env.is_ci",
+          "env.is_claubbit",
+          "env.is_claude_ai_auth",
+          "env.is_claude_code_action",
+          "env.is_claude_code_remote",
+          "env.is_conductor",
+          "env.is_github_action",
+          "env.is_local_agent_mode",
+          "env.is_running_with_bun",
+          "env.node_version",
+          "env.package_managers",
+          "env.platform",
+          "env.platform_raw",
+          "env.runtimes",
+          "env.shell",
+          "env.terminal",
+          "env.vcs",
+          "env.version",
+          "env.version_base",
+          "event_id",
+          "event_name",
+          "is_interactive",
+          "model",
+          "process",
+          "rh",
+          "session_id",
+          "user_type"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_startup_perf",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "telemetry",
+        "POST api.anthropic.com/api/event_logging/v2/batch",
+        "events",
+        "tengu_startup_perf"
+      ],
+      "title": "New vendor telemetry event: tengu_startup_perf",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "count": 2,
+        "fields": [
+          "additional_metadata",
+          "agent_sdk_version",
+          "betas",
+          "client_timestamp",
+          "client_type",
+          "device_id",
+          "entrypoint",
+          "env",
+          "env.arch",
+          "env.build_time",
+          "env.deployment_environment",
+          "env.is_ci",
+          "env.is_claubbit",
+          "env.is_claude_ai_auth",
+          "env.is_claude_code_action",
+          "env.is_claude_code_remote",
+          "env.is_conductor",
+          "env.is_github_action",
+          "env.is_local_agent_mode",
+          "env.is_running_with_bun",
+          "env.node_version",
+          "env.package_managers",
+          "env.platform",
+          "env.platform_raw",
+          "env.runtimes",
+          "env.shell",
+          "env.terminal",
+          "env.vcs",
+          "env.version",
+          "env.version_base",
+          "event_id",
+          "event_name",
+          "is_interactive",
+          "model",
+          "process",
+          "rh",
+          "session_id",
+          "user_type"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_tls_root_page_private",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_tls_root_page_private"
+      ],
+      "title": "New vendor telemetry event: desktop_tls_root_page_private",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "count": 1,
+        "fields": [
+          "auth",
+          "auth.organization_uuid",
+          "event_name",
+          "metadata",
+          "timestamp",
+          "user_properties",
+          "user_properties.user_id"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "storage.cache",
+      "category": "storage",
+      "op": "removed",
+      "path": [
+        "storage",
+        "cache"
+      ],
+      "title": "On-disk cache removed",
+      "impact": "informational",
+      "before": {
+        "files": 1,
+        "format": "json",
+        "keys": [
+          "entryNameClaims",
+          "entryNames",
+          "fetchedAt",
+          "listings",
+          "schemaVersion"
+        ],
+        "path": "<claude-config>/plugins/plugin-directory-cache-v2.json"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.download",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "download"
+      ],
+      "title": "Binary agent.download: https://downloads.claude.ai/claude-code-releases/2.1.347/… → https://downloads.claude.ai/claude-code-releases/2.1.351/…",
+      "impact": "informational",
+      "before": "https://downloads.claude.ai/claude-code-releases/2.1.347/darwin-arm64/claude.app.tar.zst",
+      "after": "https://downloads.claude.ai/claude-code-releases/2.1.351/darwin-arm64/claude.app.tar.zst",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.sdk",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "sdk"
+      ],
+      "title": "Binary agent.sdk: @anthropic-ai/claude-agent-sdk 0.3.347 → @anthropic-ai/claude-agent-sdk 0.3.351",
+      "impact": "informational",
+      "before": "@anthropic-ai/claude-agent-sdk 0.3.347",
+      "after": "@anthropic-ai/claude-agent-sdk 0.3.351",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.version",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "version"
+      ],
+      "title": "Runs its agent's build 2.1.351 (was 2.1.347)",
+      "impact": "notable",
+      "before": "2.1.347",
+      "after": "2.1.351",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}

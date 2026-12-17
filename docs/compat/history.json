@@ -489,10 +489,10 @@
     "platform": "darwin/arm64",
     "capability": "relay.desktop",
     "result": "pass",
-    "last_run": "2026-12-17T11:48:15.111992Z",
+    "last_run": "2026-12-17T17:02:02.528967Z",
     "first_passed": "2026-12-16T23:02:55.776237Z",
     "terma": "terma version dev",
-    "test": "TestRelayClaudeDesktop/v2.1.351"
+    "test": "TestRelayClaudeDesktop/v19.39161.0"
   },
   {
     "harness": "claude-desktop",

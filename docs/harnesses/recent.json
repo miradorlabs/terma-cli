@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T16:08:26.142454329Z",
+  "generated_at": "2026-12-17T17:02:41.384214879Z",
   "versions": [
     {
       "harness": "claude",
@@ -36,6 +36,46 @@
       "signing": "valid",
       "needs_checks": true,
       "attempted_at": "2026-12-17T16:08:26.142454329Z",
+      "attempts": 1
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.39161.0",
+      "released_at": "2026-12-17T07:13:59.175Z",
+      "captured_at": "2026-12-17T17:02:41.384214879Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.28495.1",
+      "changes": 32,
+      "categories": {
+        "binary": 3,
+        "cli": 8,
+        "config": 1,
+        "model": 4,
+        "network": 8,
+        "prompt": 3,
+        "request": 1,
+        "side_requests": 1,
+        "storage": 1,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 8,
+        "notable": 24
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.auto_mode.environment.Archiving takes finished side sessions along and gives up the worktree with its Git-ignored files (.env). delete_scheduled_task stops and archives its runs.: none → Archiving takes finished side sessions along and gives up…",
+        "Model parameter safeguards.0.classifier_context.auto_mode.environment.Asking to free disk space names clean_up_worktrees, which deletes Git-ignored files (.env) for good.: none → Asking to free disk space names clean_up_worktrees, which…",
+        "Model parameter safeguards.0.classifier_context.auto_mode.soft_deny.Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.: Even when the user names it, block bind_pr on a pull requ… → none"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-17T17:02:41.384214879Z",
       "attempts": 1
     },
     {
@@ -389,10 +429,10 @@
       ],
       "support": "supported",
       "previous": "19.28495.0",
-      "changes": 14,
+      "changes": 13,
       "categories": {
         "model": 4,
-        "network": 8,
+        "network": 7,
         "prompt": 1,
         "storage": 1
       },
@@ -400,7 +440,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 1,
-        "notable": 13
+        "notable": 12
       },
       "undocumented": null,
       "highlights": [
@@ -6257,38 +6297,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.292",
-      "released_at": "2026-10-06T17:10:31.715Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.291",
-      "changes": 9,
-      "categories": {
-        "config": 5,
-        "hooks": 1,
-        "tools": 3
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 6,
-        "notable": 3
-      },
-      "undocumented": 7,
-      "highlights": [
-        "Agent tool parameter effort added",
-        "Bash tool description changed (+279 −280 chars)",
-        "Bash tool parameter run_in_background: description changed (+181 −182 chars)"
-      ],
-      "signing": "valid"
     }
   ]
 }

@@ -7365,7 +7365,10 @@
               "user_type"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "tengu_shutdown_signal"
+        ]
       },
       "POST claude.ai/api/event_logging/v2/batch": {
         "events": {
@@ -7836,7 +7839,10 @@
               "properties"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "desktop_ccd_fixed_path_missed"
+        ]
       }
     }
   },
