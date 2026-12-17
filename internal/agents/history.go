@@ -49,7 +49,17 @@ type HistoryReadOptions struct {
 	AdmitPath           func(cwd, target string, isDir bool) bool
 }
 
+type HistoryGit struct {
+	Edits   []string
+	Tool    string
+	Command string
+	Output  string
+	At      time.Time
+	SetID   func(string)
+}
+
 type HistorySegment struct {
+	Git                []HistoryGit
 	SourceSystem       string
 	SessionID          string
 	Cwd                string

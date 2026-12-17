@@ -308,6 +308,8 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		return nil
 	}
 	p.command = nil
+	commits := p.segGit
+	p.segGit = nil
 	nativeRecs := p.segNative
 	suppRecs := p.segSupplements
 	count := p.segCount
@@ -318,6 +320,7 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 	}
 
 	seg := agents.HistorySegment{
+		Git:          commits,
 		SourceSystem: codexSourceSystem,
 		SessionID:    p.sessionID,
 		Cwd:          cwd,

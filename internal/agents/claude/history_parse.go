@@ -101,6 +101,7 @@ type claudeHistoryParser struct {
 	segCount       int
 	suppCount      int
 	segRecords     []*logspb.LogRecord
+	segGit         []agents.HistoryGit
 	segSpans       []*tracepb.Span
 	segResultBytes int
 	suppRecords    []*logspb.LogRecord

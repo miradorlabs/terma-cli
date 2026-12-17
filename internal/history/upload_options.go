@@ -61,6 +61,7 @@ type Options struct {
 	StatusOutcome    func(Summary, error, backfillmeta.Status) (done, issues bool)
 	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
 
+	commits       *commitBudget
 	onFullUpload  func()
 	blockedLegacy map[string]error
 	store         *Store

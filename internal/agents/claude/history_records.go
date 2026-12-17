@@ -82,10 +82,10 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 }
 
 func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.LogRecord) error {
-	return p.appendRecord(cwd, branch, lr, nil, 0, false)
+	return p.appendRecord(cwd, branch, lr, nil, 0, false, nil)
 }
 
-func (p *claudeHistoryParser) appendRecord(cwd, branch string, lr *logspb.LogRecord, span *tracepb.Span, resultBytes int, hasSpan bool) error {
+func (p *claudeHistoryParser) appendRecord(cwd, branch string, lr *logspb.LogRecord, span *tracepb.Span, resultBytes int, hasSpan bool, commit *agents.HistoryGit) error {
 	if p.segStarted && (cwd != p.segCwd || (branch != "" && p.segBranch != "" && branch != p.segBranch)) {
 		if err := p.flushSegment(); err != nil {
 			return err
@@ -96,6 +96,9 @@ func (p *claudeHistoryParser) appendRecord(cwd, branch string, lr *logspb.LogRec
 	p.segBranch = cmp.Or(p.segBranch, branch)
 	if !p.scanOnly {
 		p.segRecords = append(p.segRecords, lr)
+		if commit != nil {
+			p.segGit = append(p.segGit, *commit)
+		}
 	}
 	p.segCount++
 	if hasSpan {
@@ -128,6 +131,8 @@ func (p *claudeHistoryParser) flushSegment() error {
 		p.segBranch = ""
 		return nil
 	}
+	commits := p.segGit
+	p.segGit = nil
 	recs := p.segRecords
 	spans := p.segSpans
 	p.segSpans = nil
@@ -162,6 +167,7 @@ func (p *claudeHistoryParser) flushSegment() error {
 		}}}
 	}
 	return p.emit(agents.HistorySegment{
+		Git:              commits,
 		NativeTraces:     traces,
 		SourceSystem:     claudeSourceSystem,
 		SessionID:        p.sessionID,

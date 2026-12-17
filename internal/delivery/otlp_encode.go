@@ -8,6 +8,9 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+	"google.golang.org/protobuf/encoding/protojson"
+
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
@@ -178,6 +181,16 @@ func appendOTLPArray[T any](dst []byte, items []T, keyBuf *[]string) ([]byte, er
 		}
 	}
 	return append(dst, `]}}`...), nil
+}
+
+func HookLogs(event spool.Event, projectID string) (*logspb.LogsData, error) {
+	sender := otlpSender{ProjectID: projectID}
+	body, err := sender.encodeLogs([]spool.Event{event})
+	if err != nil {
+		return nil, err
+	}
+	logs := new(logspb.LogsData)
+	return logs, protojson.Unmarshal(body, logs)
 }
 
 func (o *otlpSender) encodeLogs(events []spool.Event) ([]byte, error) {

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
 func codexCommandText(argv []string) string {
@@ -113,7 +115,7 @@ type codexCommand struct {
 	} `json:"duration"`
 }
 
-func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, ts time.Time) error {
+func (p *codexHistoryParser) emitCommand(id, status, cwd string, item codexCommand, ts time.Time) error {
 	argsJSON, _ := json.Marshal(map[string]string{"cmd": codexCommandText(item.Command)})
 	body := cmp.Or(item.FormattedOutput, item.AggregatedOutput)
 	success := status == "completed"
@@ -141,6 +143,9 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, t
 	}
 	const shortHeader = len("Wall time: 0.0000 seconds\nProcess exited with code 0\nOutput:\n")
 	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-len(header))
+	if status == "completed" && item.ExitCode != nil && *item.ExitCode == 0 && (cwd == "" || sameCodexCwd(codexNormalizeCwd(cwd, ""), p.cwd)) {
+		p.addCommit(codexCommandText(item.Command), body, ts)
+	}
 	if err := p.emitToolResult(id, "exec_command", string(argsJSON), header+body, limit, success, durMs, p.traceBytes, ts); err != nil {
 		return err
 	}
@@ -179,4 +184,24 @@ func (p *codexHistoryParser) emitMCP(raw json.RawMessage, id, status string, ms 
 	p.bytes.AddTools("", int64(len(item.Arguments)))
 	p.bytes.AddToolResult("", item.Tool, int64(len(body)))
 	return p.emitToolResult(id, item.Tool, string(item.Arguments), out, codexContentLimit, status == "completed", ms, p.traceBytes, ts, cStrKV("mcp_server", item.Server), cStrKV("tool_namespace", "mcp__"+item.Server))
+}
+
+func (p *codexHistoryParser) recordCommit(args, out string, ts time.Time) {
+	header, body, ok := strings.Cut(out, "\nOutput:\n")
+	if !ok || len(header) > 512 || !strings.Contains("\n"+header+"\n", "\nProcess exited with code 0\n") && !strings.HasPrefix(header+"\n", "Exit code: 0\n") {
+		return
+	}
+	var input struct {
+		Cmd     string `json:"cmd"`
+		Workdir string `json:"workdir"`
+	}
+	if json.Unmarshal([]byte(args), &input) == nil && (input.Workdir == "" || sameCodexCwd(input.Workdir, p.cwd)) {
+		p.addCommit(input.Cmd, body, ts)
+	}
+}
+
+func (p *codexHistoryParser) addCommit(cmd, body string, ts time.Time) {
+	if strings.HasPrefix(body, "[") && strings.Contains(cmd, "commit") {
+		p.segGit = append(p.segGit, agents.HistoryGit{Tool: codexTool, Command: cmd, Output: body, At: ts})
+	}
 }

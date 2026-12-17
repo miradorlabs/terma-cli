@@ -74,6 +74,7 @@ type codexHistoryParser struct {
 	segHasStart    bool
 	segCount       int
 	segNative      []*logspb.LogRecord
+	segGit         []agents.HistoryGit
 	segSupplements []*logspb.LogRecord
 	multiCwd       bool
 	emittedAny     bool
@@ -303,7 +304,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			case "McpToolCall":
 				return p.emitMCP(raw, item.ID, item.Status, ms, ts)
 			}
-			return p.emitCommand(item.ID, item.Status, item.codexCommand, ts)
+			return p.emitCommand(item.ID, item.Status, item.Cwd, item.codexCommand, ts)
 		}
 	}
 	return nil
@@ -425,6 +426,9 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		p.bytes.AddToolResult("", call.Name, int64(len(out)))
 		p.completeCommand(pl.CallID, out)
 		success := codexToolSuccess(call.Name, pl.Output, out)
+		if success && call.Name == "exec_command" {
+			p.recordCommit(call.Arguments, out, ts)
+		}
 		durMs := int64(-1)
 		if !call.At.IsZero() && !ts.IsZero() && !ts.Before(call.At) {
 			durMs = ts.Sub(call.At).Milliseconds()
