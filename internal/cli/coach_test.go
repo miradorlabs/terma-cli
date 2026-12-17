@@ -48,7 +48,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, false, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "on, guide v1") {
+	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "on, guide v2") {
 		t.Fatalf("opted in = %q", got)
 	}
 	if got := coachSummary(dir, now, func(k string) string {

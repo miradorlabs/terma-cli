@@ -20,8 +20,8 @@ import (
 const (
 	FailThreshold    = 3
 	LoopThreshold    = 3
-	BigTurnCalls     = 12
-	BigTurnEdits     = 4
+	BigTurnCalls     = 3
+	BigTurnEdits     = 1
 	Retention        = 48 * time.Hour
 	sessionsDir      = "sessions"
 	lockWait         = 300 * time.Millisecond
@@ -29,6 +29,7 @@ const (
 	maxPrompts       = 8
 	minRepeatPrompt  = 12
 	maxPending       = 4
+	maxSeen          = 64
 	pruneScanEntries = 500
 )
 
@@ -40,11 +41,14 @@ type Profile struct {
 }
 
 type Call struct {
+	ID     string
 	Tool   string
 	Shape  string
 	Input  string
 	Failed bool
+	Error  string
 	Edit   bool
+	Result string
 }
 
 type Session struct {
@@ -67,26 +71,40 @@ func Open(stateDir string, getenv func(string) string, harness, id string, now t
 }
 
 type pending struct {
-	Kind  string `json:"kind"`
-	Tool  string `json:"tool,omitempty"`
-	Count int    `json:"count,omitempty"`
+	Kind    string `json:"kind"`
+	Tool    string `json:"tool,omitempty"`
+	Count   int    `json:"count,omitempty"`
+	Pattern string `json:"pattern,omitempty"`
 }
 
 type state struct {
-	Version   int             `json:"version"`
-	Compacted bool            `json:"compacted,omitempty"`
-	OptedIn   time.Time       `json:"opted_in,omitzero"`
-	Sections  map[string]bool `json:"sections,omitempty"`
-	Fails     map[string]int  `json:"fails,omitempty"`
-	Last      string          `json:"last,omitempty"`
-	Repeat    int             `json:"repeat,omitempty"`
-	Prompts   []string        `json:"prompts,omitempty"`
-	TurnCalls int             `json:"turn_calls,omitempty"`
-	TurnEdits int             `json:"turn_edits,omitempty"`
-	Nudged    map[string]bool `json:"nudged,omitempty"`
-	Pending   []pending       `json:"pending,omitempty"`
-	Offset    int64           `json:"offset,omitempty"`
-	Updated   time.Time       `json:"updated"`
+	Version    int                 `json:"version"`
+	Pack       string              `json:"pack,omitempty"`
+	Compacted  bool                `json:"compacted,omitempty"`
+	OptedIn    time.Time           `json:"opted_in,omitzero"`
+	Sections   map[string]bool     `json:"sections,omitempty"`
+	Fails      map[string]int      `json:"fails,omitempty"`
+	Last       string              `json:"last,omitempty"`
+	Repeat     int                 `json:"repeat,omitempty"`
+	Prompts    []string            `json:"prompts,omitempty"`
+	TurnCalls  int                 `json:"turn_calls,omitempty"`
+	TurnEdits  int                 `json:"turn_edits,omitempty"`
+	TurnNudges []turnNudge         `json:"turn_nudges,omitempty"`
+	TurnTested bool                `json:"turn_tested,omitempty"`
+	HabitsUsed map[string]bool     `json:"habits_used,omitempty"`
+	Hinted     bool                `json:"hinted,omitempty"`
+	Blocked    bool                `json:"blocked,omitempty"`
+	Seen       []string            `json:"seen,omitempty"`
+	Calls      int                 `json:"calls,omitempty"`
+	KindAt     map[string]int      `json:"kind_at,omitempty"`
+	Edits      map[string][]string `json:"edits,omitempty"`
+	Batched    bool                `json:"batched,omitempty"`
+	UsageAt    int64               `json:"usage_at,omitempty"`
+	UsageLast  string              `json:"usage_last,omitempty"`
+	Nudged     map[string]bool     `json:"nudged,omitempty"`
+	Pending    []pending           `json:"pending,omitempty"`
+	Offset     int64               `json:"offset,omitempty"`
+	Updated    time.Time           `json:"updated"`
 }
 
 func (s Session) path() string {
@@ -138,7 +156,7 @@ func (s Session) Start(p Profile) string {
 	var out string
 	s.update(func(st *state) {
 		d := Load(s.StateDir)
-		st.Version, st.Compacted, st.OptedIn = d.Version, false, s.OptedIn
+		st.Version, st.Pack, st.Compacted, st.OptedIn = d.Version, d.ID, false, s.OptedIn
 		out = s.deliver(st, d, p, render(d, p, SectionCore))
 	})
 	return out
@@ -146,6 +164,42 @@ func (s Session) Start(p Profile) string {
 
 func (s Session) Compacted() {
 	s.update(func(st *state) { st.Compacted = true })
+}
+
+func (s Session) Resume(p Profile) string {
+	var out string
+	s.update(func(st *state) {
+		d := Load(s.StateDir)
+		st.Version, st.Pack, st.Compacted, st.OptedIn, st.Sections = d.Version, d.ID, false, s.OptedIn, nil
+		out = s.deliver(st, d, p, render(d, p, SectionCore))
+	})
+	return out
+}
+
+func (s Session) Tool(p Profile, scan func(offset int64) (int64, []Call), calls []Call, batch bool) string {
+	var out string
+	s.update(func(st *state) {
+		if scan != nil {
+			next, scanned := scan(st.Offset)
+			st.Offset = next
+			s.observe(st, scanned)
+		}
+		s.observe(st, calls)
+		st.Batched = st.Batched || batch
+		if batch || !st.Batched {
+			d := Load(s.StateDir)
+			out = s.deliver(st, d, p, s.core(st, d, p))
+		}
+	})
+	return out
+}
+
+func (s Session) Interrupted() {
+	s.update(func(st *state) {
+		if st.nudgeOnce("interrupt") {
+			st.queue(pending{Kind: kindInterrupt}, maxPending)
+		}
+	})
 }
 
 func (s Session) Take(p Profile) string {
@@ -160,7 +214,7 @@ func (s Session) Take(p Profile) string {
 func (s Session) Prompt(p Profile, prompt string) string {
 	var out string
 	s.update(func(st *state) {
-		st.turn(prompt)
+		s.turn(st, prompt)
 		d := Load(s.StateDir)
 		out = s.deliver(st, d, p, s.core(st, d, p))
 	})
@@ -168,18 +222,13 @@ func (s Session) Prompt(p Profile, prompt string) string {
 }
 
 func (s Session) Turn(prompt string) {
-	s.update(func(st *state) { st.turn(prompt) })
+	s.update(func(st *state) { s.turn(st, prompt) })
 }
 
-func (st *state) turn(prompt string) {
-	st.TurnCalls, st.TurnEdits = 0, 0
+func (s Session) turn(st *state, prompt string) {
+	s.settle(st, "", 0)
+	st.TurnCalls, st.TurnEdits, st.Blocked, st.TurnTested = 0, 0, false, false
 	norm := normalize(prompt)
-	if offPhrase(norm) {
-		st.queue(pending{Kind: kindOff}, maxPending)
-	}
-	if correction(norm) && st.nudgeOnce("correction") {
-		st.queue(pending{Kind: kindCorrect}, maxPending)
-	}
 	if len(norm) < minRepeatPrompt {
 		return
 	}
@@ -200,27 +249,27 @@ func (s Session) Observe(calls ...Call) {
 	if len(calls) == 0 {
 		return
 	}
-	s.update(func(st *state) { st.observe(calls) })
+	s.update(func(st *state) { s.observe(st, calls) })
 }
 
 func (s Session) ObserveScan(scan func(offset int64) (int64, []Call)) {
 	s.update(func(st *state) {
 		next, calls := scan(st.Offset)
 		st.Offset = next
-		st.observe(calls)
+		s.observe(st, calls)
 	})
 }
 
 func (s Session) core(st *state, d Doc, p Profile) string {
 	switch {
 	case st.Version == 0 || st.Compacted || !st.OptedIn.Equal(s.OptedIn):
-	case st.Version != d.Version:
-		st.Version = d.Version
+	case st.Version != d.Version || st.Pack != d.ID:
+		st.Version, st.Pack = d.Version, d.ID
 		return "Terma coach updated to v" + strconv.Itoa(d.Version) + ".\n" + render(d, p, SectionCore)
 	default:
 		return ""
 	}
-	st.Version, st.Compacted, st.OptedIn = d.Version, false, s.OptedIn
+	st.Version, st.Pack, st.Compacted, st.OptedIn = d.Version, d.ID, false, s.OptedIn
 	return render(d, p, SectionCore)
 }
 
@@ -228,6 +277,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	parts := []string{}
 	if core != "" {
 		parts = append(parts, core)
+		s.record(Record{Event: EventInject, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version})
 	}
 	if st.Sections == nil {
 		st.Sections = map[string]bool{}
@@ -237,80 +287,55 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		if !ok {
 			continue
 		}
-		if line := k.nudge(n); line != "" {
-			parts = append(parts, line)
+		var text []string
+		if n.Kind != kindNoTest {
+			text = append(text, nudgeText(d, p, n, k.line && !st.Hinted))
+		}
+		tn := turnNudge{Kind: n.Kind, Line: k.line}
+		if h, ok := d.habitFor(n.Kind, st.HabitsUsed); ok {
+			if st.HabitsUsed == nil {
+				st.HabitsUsed = map[string]bool{}
+			}
+			st.HabitsUsed[h.Author+":"+h.Habit.ID] = true
+			tn.Author, tn.Habit = h.Author, h.Habit.ID
+			text = append(text, habitLine(n, h))
+		} else if n.Kind == kindNoTest {
+			continue
+		}
+		if k.line {
+			st.Hinted = true
+		}
+		if tn.Line || tn.Author != "" {
+			st.TurnNudges = append(st.TurnNudges, tn)
 		}
 		for _, sec := range k.sections {
 			if !st.Sections[sec] {
 				st.Sections[sec] = true
-				parts = append(parts, render(d, p, sec))
+				text = append(text, render(d, p, sec))
 			}
 		}
+		parts = append(parts, text...)
+		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Author: tn.Author, Habit: tn.Habit,
+			InjectedTokens: EstimateTokens(strings.Join(text, "\n\n"))})
 	}
 	st.Pending = nil
 	return strings.Join(parts, "\n\n")
 }
 
 func render(d Doc, p Profile, section string) string {
+	text := d.Section(section)
+	if section == SectionCore {
+		text += d.followsText()
+	}
+	return fill(d, p, text)
+}
+
+func fill(d Doc, p Profile, text string) string {
 	files := p.RulesFile
 	if files == "" {
 		files = "the project's agent rules file"
 	}
-	return strings.NewReplacer("{{rules_file}}", files, "{{version}}", strconv.Itoa(d.Version)).Replace(d.Section(section))
-}
-
-func (st *state) observe(calls []Call) {
-	if st.Fails == nil {
-		st.Fails = map[string]int{}
-	}
-	for _, c := range calls {
-		tool := toolLabel(c.Tool)
-		if tool == "" {
-			continue
-		}
-		st.TurnCalls++
-		if c.Edit {
-			st.TurnEdits++
-		}
-		if c.Failed {
-			f := hash("fail", tool, c.Shape)
-			if _, ok := st.Fails[f]; ok || len(st.Fails) < maxKeys {
-				st.Fails[f]++
-			}
-			if st.Fails[f] >= FailThreshold && st.nudgeOnce("f"+f) {
-				st.queue(pending{Kind: kindFail, Tool: tool, Count: st.Fails[f]}, maxPending)
-			}
-		}
-		in := hash("call", tool, c.Input)
-		if in == st.Last {
-			st.Repeat++
-		} else {
-			st.Last, st.Repeat = in, 1
-		}
-		if st.Repeat >= LoopThreshold && st.nudgeOnce("l"+in) {
-			st.queue(pending{Kind: kindLoop, Tool: tool, Count: st.Repeat}, maxPending)
-		}
-		if (st.TurnCalls >= BigTurnCalls || st.TurnEdits >= BigTurnEdits) && st.nudgeOnce("bigturn") {
-			st.queue(pending{Kind: kindBigTurn, Count: st.TurnCalls}, maxPending)
-		}
-	}
-}
-
-func (st *state) nudgeOnce(key string) bool {
-	if st.Nudged == nil {
-		st.Nudged = map[string]bool{}
-	}
-	if st.Nudged[key] || len(st.Nudged) >= maxKeys {
-		return false
-	}
-	st.Nudged[key] = true
-	return true
-}
-
-func (st *state) queue(n pending, limit int) {
-	if len(st.Pending) < limit {
-		st.Pending = append(st.Pending, n)
-	}
+	return strings.NewReplacer("{{rules_file}}", files, "{{version}}", strconv.Itoa(d.Version), "{{mute_hint}}", MuteHint).Replace(text)
 }
 
 func hash(parts ...string) string {

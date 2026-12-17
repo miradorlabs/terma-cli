@@ -29,7 +29,7 @@ func agyCoachRun(t *testing.T, dir string, h func(context.Context, hookrun.Env) 
 func TestAntigravityCoachInjectsAtInvocationZeroAndNudgesMidTurn(t *testing.T) {
 	dir := t.TempDir()
 	hookruntest.CoachOn(t, dir)
-	if got := agyCoachRun(t, dir, preInvocation, `{"conversationId":"c1","invocationNum":0,"lastUserInput":"hi"}`); !strings.Contains(got, "Terma coach v1 is on") {
+	if got := agyCoachRun(t, dir, preInvocation, `{"conversationId":"c1","invocationNum":0,"lastUserInput":"hi"}`); !strings.Contains(got, "Terma coach v2 is on") {
 		t.Fatalf("invocation 0 = %q", got)
 	}
 	for _, c := range []string{"a", "b", "c"} {

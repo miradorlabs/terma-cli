@@ -72,11 +72,12 @@ func TestEventNamesAreStable(t *testing.T) {
 		"grok-post-tool-use", "grok-session-end", "grok-session-start", "grok-stop", "grok-subagent-start",
 		"grok-user-prompt-submit",
 		"hermes-file-edit", "hermes-prompt", "hermes-session-end", "hermes-session-start", "hermes-tool-reach",
+		"interrupt",
 		"muse-drain", "muse-interrupt", "muse-post-tool-batch", "muse-post-tool-use", "muse-session-end", "muse-session-start", "muse-stop",
 		"omp-command", "omp-compaction", "omp-context", "omp-file-edit", "omp-notify", "omp-prompt", "omp-session-end", "omp-session-start", "omp-skill", "omp-title", "omp-tool-reach",
 		"opencode-file-edit", "opencode-idle", "opencode-notify", "opencode-prompt", "opencode-session-end", "opencode-session-start", "opencode-tool-reach",
 		"pi-file-edit", "pi-prompt", "pi-session-end", "pi-session-start", "pi-tool-reach",
-		"post-tool-use", "pre-tool-use", "session-end", "session-start", "stop", "stop-failure", "subagent-start", "subagent-stop",
+		"post-tool-batch", "post-tool-use", "post-tool-use-failure", "pre-tool-use", "session-end", "session-start", "stop", "stop-failure", "subagent-start", "subagent-stop",
 		"user-prompt-submit",
 	}
 	got := slices.Sorted(maps.Keys(reg.Handlers()))

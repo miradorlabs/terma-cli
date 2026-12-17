@@ -1,0 +1,10 @@
+{
+  "handle": "sam",
+  "version": 1,
+  "about": "a demo developer profile",
+  "habits": [
+    {"id": "plan-first", "when": "bigturn", "tip": "writes a three-line plan before touching more than one file"},
+    {"id": "narrow-test", "when": "stop_no_test", "tip": "runs the narrowest test for the change before saying done"},
+    {"id": "ask-scope", "when": "interrupt", "tip": "asks one question about scope before starting again"}
+  ]
+}

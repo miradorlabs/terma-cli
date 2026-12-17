@@ -1,0 +1,103 @@
+package coach
+
+import "strings"
+
+const backstopReason = "Terma: a Terma coach hint this turn asked for a Terma line, and your reply has none. Add only that line now, in the exact form the hint gave (do not repeat your answer). If the coach rules say to skip it here (the person asked to stop coaching, asked for an exact output format, or is rushing), end your turn without adding anything."
+
+type turnNudge struct {
+	Kind   string `json:"kind"`
+	Author string `json:"author,omitempty"`
+	Habit  string `json:"habit,omitempty"`
+	Line   bool   `json:"line,omitempty"`
+}
+
+func (st *state) wantsLine() bool {
+	for _, n := range st.TurnNudges {
+		if n.Line {
+			return true
+		}
+	}
+	return false
+}
+
+type UsageScan func(offset int64, last string) (int64, string, Usage)
+
+func (s Session) Stop(reply string, active bool, scan UsageScan) string {
+	var out string
+	s.update(func(st *state) {
+		if scan != nil {
+			next, last, u := scan(st.UsageAt, st.UsageLast)
+			st.UsageAt, st.UsageLast = next, last
+			if u.Calls > 0 {
+				s.record(Record{Event: EventUsage, Usage: &u})
+				if active && st.Blocked {
+					s.record(Record{Event: EventBackstop, BackstopTurn: &u})
+				}
+			}
+		}
+		if st.TurnEdits > 0 && !st.TurnTested && !active {
+			if _, ok := Load(s.StateDir).habitFor(kindNoTest, st.HabitsUsed); ok {
+				st.queue(pending{Kind: kindNoTest}, maxPending)
+			}
+		}
+		lines := TermaLines(reply)
+		emitted := EstimateTokens(lines)
+		if len(st.TurnNudges) == 0 {
+			if emitted > 0 {
+				yes := true
+				st.Hinted = true
+				s.record(Record{Event: EventOutcome, Kind: kindSelf, Emitted: &yes, EmittedTokens: emitted})
+			}
+			return
+		}
+		switch {
+		case emitted > 0 || !st.wantsLine():
+			s.settle(st, lines, emitted)
+		case !active && !st.Blocked && reply != "":
+			st.Blocked = true
+			out = backstopReason
+			s.record(Record{Event: EventInject, Kind: "backstop", InjectedTokens: EstimateTokens(out)})
+		default:
+			s.settle(st, "", 0)
+		}
+	})
+	return out
+}
+
+func (s Session) settle(st *state, lines string, tokens int) {
+	if lines != "" {
+		st.Hinted = true
+	}
+	for i, n := range st.TurnNudges {
+		emitted := lines != ""
+		if n.Author != "" && !n.Line {
+			emitted = strings.Contains(lines, "from @"+n.Author)
+		}
+		r := Record{Event: EventOutcome, Kind: n.Kind, Author: n.Author, Habit: n.Habit, Emitted: &emitted}
+		if i == 0 {
+			r.EmittedTokens = tokens
+		}
+		s.record(r)
+	}
+	st.TurnNudges = nil
+}
+
+func HasLine(reply string) bool { return TermaLines(reply) != "" }
+
+func TermaLines(reply string) string {
+	var keep []string
+	in := false
+	for _, l := range strings.Split(reply, "\n") {
+		t := strings.TrimSpace(l)
+		switch {
+		case strings.HasPrefix(t, LinePrefix):
+			in = true
+			keep = append(keep, t)
+		case in && strings.HasPrefix(t, ">"):
+			keep = append(keep, t)
+		default:
+			in = false
+		}
+	}
+	return strings.Join(keep, "\n")
+}

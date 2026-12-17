@@ -79,6 +79,17 @@ terma teardown             # undo setup on this machine (--sign-out also revokes
 terma route explain [path] # check locally whether a repo/path is collected and why
 ```
 
+## Coach (experimental)
+
+Type `terma on` in Claude Code to turn the coach on. It watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it.
+
+```bash
+terma follow sam     # add the demo developer @sam's habits to the coach's suggestions
+terma follow         # list who you follow
+terma unfollow sam   # back to the base coach
+terma stats          # nudges, how often the line was written, snoozes, helped rate, ~token cost
+```
+
 ## On your machine
 
 - **Data boundaries:** Policy filtering runs locally before export. Only repositories matched by your project's collection policy leave the machine; uncollected repos and directories outside git are dropped locally (unless your policy collects everything).

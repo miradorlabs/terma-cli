@@ -21,14 +21,15 @@ const (
 	SectionLoops        = "loops"
 	SectionPromptHabits = "prompt-habits"
 	SectionCheckIns     = "check-ins"
-	SectionOffSwitch    = "off-switch"
 )
 
-var Sections = []string{SectionCore, SectionToolFailures, SectionLoops, SectionPromptHabits, SectionCheckIns, SectionOffSwitch}
+var Sections = []string{SectionCore, SectionToolFailures, SectionLoops, SectionPromptHabits, SectionCheckIns}
 
 const (
 	DirName    = "coach"
 	liveFile   = "coach.md"
+	packDir    = "pack"
+	DefaultID  = "default"
 	maxDocSize = 64 << 10
 	CoreLimit  = 4000
 )
@@ -36,9 +37,12 @@ const (
 var (
 	versionLine = regexp.MustCompile(`^<!-- terma-coach version: ([0-9]{1,9}) -->$`)
 	sectionLine = regexp.MustCompile(`^<!-- section: ([a-z-]{1,32}) -->$`)
+	packLine    = regexp.MustCompile(`^<!-- terma-coach pack: ([a-z0-9][a-z0-9._-]{0,63}) -->$`)
 )
 
 type Doc struct {
+	follows  []HabitProfile
+	ID       string
 	Version  int
 	sections map[string]string
 }
@@ -58,7 +62,7 @@ func Parse(data []byte) (Doc, error) {
 	if err != nil || v < 1 {
 		return Doc{}, errors.New("coach doc has a bad version")
 	}
-	d := Doc{Version: v, sections: map[string]string{}}
+	d := Doc{ID: DefaultID, Version: v, sections: map[string]string{}}
 	cur := ""
 	var buf []string
 	flush := func() {
@@ -68,6 +72,10 @@ func Parse(data []byte) (Doc, error) {
 		buf = buf[:0]
 	}
 	for _, l := range lines[1:] {
+		if p := packLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && cur == "" {
+			d.ID = p[1]
+			continue
+		}
 		if s := sectionLine.FindStringSubmatch(strings.TrimSpace(l)); s != nil {
 			flush()
 			cur = s[1]
@@ -97,15 +105,52 @@ func Embedded() Doc {
 
 func LivePath(stateDir string) string { return filepath.Join(stateDir, DirName, liveFile) }
 
+func PackPath(stateDir string) string { return filepath.Join(stateDir, DirName, packDir, liveFile) }
+
 func Load(stateDir string) Doc {
+	return loadBase(stateDir).withFollows(stateDir)
+}
+
+func loadBase(stateDir string) Doc {
 	if stateDir != "" {
-		if data, err := readBounded(LivePath(stateDir)); err == nil {
-			if d, err := Parse(data); err == nil {
-				return d
+		for _, path := range []string{PackPath(stateDir), LivePath(stateDir)} {
+			if data, err := readBounded(path); err == nil {
+				if d, err := Parse(data); err == nil {
+					return d
+				}
 			}
 		}
 	}
 	return Embedded()
+}
+
+func UsePack(stateDir, src string) (Doc, error) {
+	if stateDir == "" {
+		return Doc{}, errors.New("no state directory")
+	}
+	if info, err := os.Stat(src); err == nil && info.IsDir() {
+		src = filepath.Join(src, liveFile)
+	}
+	data, err := readBounded(src)
+	if err != nil {
+		return Doc{}, err
+	}
+	d, err := Parse(data)
+	if err != nil {
+		return Doc{}, err
+	}
+	path := PackPath(stateDir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return Doc{}, err
+	}
+	return d, config.WriteFileAtomic(path, data, 0o600)
+}
+
+func ResetPack(stateDir string) error {
+	if stateDir == "" {
+		return nil
+	}
+	return os.RemoveAll(filepath.Dir(PackPath(stateDir)))
 }
 
 func readBounded(path string) ([]byte, error) {

@@ -14,7 +14,10 @@ var claudeHooks = []struct {
 }{
 	{"SessionStart", "", "session-start"},
 	{"SessionEnd", "", "session-end"},
-	{"PostToolUse", "Edit|Write|MultiEdit|NotebookEdit|Agent|Task", "post-tool-use"},
+	{"PostToolUse", "Edit|Write|MultiEdit|NotebookEdit|Agent|Task|Bash", "post-tool-use"},
+	{"PostToolUseFailure", "", "post-tool-use-failure"},
+	{"PostToolBatch", "", "post-tool-batch"},
+	{"Interrupt", "user", "interrupt"},
 	{"Stop", "", "stop"},
 	{"StopFailure", "", "stop-failure"},
 	{"UserPromptSubmit", "", "user-prompt-submit"},

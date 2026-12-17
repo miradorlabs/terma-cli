@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 )
@@ -29,6 +30,28 @@ type coachBlock struct {
 	Input     json.RawMessage `json:"input"`
 	ToolUseID string          `json:"tool_use_id"`
 	IsError   bool            `json:"is_error"`
+	Content   json.RawMessage `json:"content"`
+}
+
+func resultText(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &parts) != nil {
+		return ""
+	}
+	var out []string
+	for _, p := range parts {
+		if p.Type == "text" {
+			out = append(out, p.Text)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 type coachUse struct {
@@ -103,6 +126,9 @@ func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {
 			case "tool_result":
 				if u, ok := open[b.ToolUseID]; ok {
 					u.call.Failed = b.IsError
+					if b.IsError {
+						u.call.Error = resultText(b.Content)
+					}
 					calls = append(calls, u.call)
 					delete(open, b.ToolUseID)
 					resolvedEnd = base + pos
@@ -130,5 +156,64 @@ func coachCall(b coachBlock) coach.Call {
 	if in.Command != "" {
 		shape = coach.CommandShape(in.Command)
 	}
-	return coach.Call{Tool: b.Name, Shape: shape, Input: string(b.Input), Edit: coachEditTools[b.Name]}
+	return coach.Call{ID: b.ID, Tool: b.Name, Shape: shape, Input: coach.CanonicalInput(b.Input), Edit: coachEditTools[b.Name]}
+}
+
+type coachUsageLine struct {
+	Type    string `json:"type"`
+	Message struct {
+		ID    string `json:"id"`
+		Usage struct {
+			Input         int `json:"input_tokens"`
+			Output        int `json:"output_tokens"`
+			CacheRead     int `json:"cache_read_input_tokens"`
+			CacheCreation int `json:"cache_creation_input_tokens"`
+		} `json:"usage"`
+	} `json:"message"`
+}
+
+func scanCoachUsage(path string, offset int64, last string) (int64, string, coach.Usage) {
+	var u coach.Usage
+	f, err := os.Open(path)
+	if err != nil {
+		return offset, last, u
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return offset, last, u
+	}
+	size := info.Size()
+	if offset > size || offset < 0 {
+		offset = 0
+	}
+	if size-offset > coachScanJump {
+		offset = size - coachScanMax
+	}
+	buf := make([]byte, min(size-offset, coachScanMax))
+	n, err := f.ReadAt(buf, offset)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return offset, last, u
+	}
+	buf = buf[:n]
+	pos := 0
+	for {
+		i := bytes.IndexByte(buf[pos:], '\n')
+		if i < 0 {
+			break
+		}
+		line := buf[pos : pos+i]
+		pos += i + 1
+		if !bytes.Contains(line, []byte(`"usage"`)) {
+			continue
+		}
+		var l coachUsageLine
+		if json.Unmarshal(line, &l) != nil || l.Type != "assistant" || l.Message.ID == "" || l.Message.ID == last {
+			continue
+		}
+		last = l.Message.ID
+		mu := l.Message.Usage
+		u.Add(coach.Usage{Calls: 1, Input: mu.Input, Output: mu.Output, CacheRead: mu.CacheRead, CacheCreation: mu.CacheCreation})
+	}
+	return offset + int64(pos), last, u
 }

@@ -38,15 +38,18 @@ type grokHook struct {
 }
 
 var grokPayloadFor = map[string]string{
-	"session-start":      "session_start",
-	"user-prompt-submit": "user_prompt_submit",
-	"pre-tool-use":       "post_tool_use",
-	"post-tool-use":      "post_tool_use",
-	"subagent-start":     "subagent_start",
-	"subagent-stop":      "subagent_stop",
-	"stop":               "stop",
-	"stop-failure":       "stop",
-	"session-end":        "session_end",
+	"session-start":         "session_start",
+	"user-prompt-submit":    "user_prompt_submit",
+	"pre-tool-use":          "post_tool_use",
+	"post-tool-use":         "post_tool_use",
+	"post-tool-use-failure": "post_tool_use",
+	"post-tool-batch":       "post_tool_use",
+	"interrupt":             "stop",
+	"subagent-start":        "subagent_start",
+	"subagent-stop":         "subagent_stop",
+	"stop":                  "stop",
+	"stop-failure":          "stop",
+	"session-end":           "session_end",
 
 	"cursor-session-start":         "session_start",
 	"cursor-before-submit-prompt":  "user_prompt_submit",

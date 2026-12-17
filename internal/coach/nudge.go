@@ -1,66 +1,55 @@
 package coach
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 const (
-	kindFail    = "fail"
-	kindLoop    = "loop"
-	kindPrompt  = "prompt"
-	kindBigTurn = "bigturn"
-	kindOff     = "off"
-	kindCorrect = "correction"
+	kindFail      = "fail"
+	kindLoop      = "loop"
+	kindPrompt    = "prompt"
+	kindBigTurn   = "bigturn"
+	kindRevert    = "revert"
+	kindInterrupt = "interrupt"
+	kindSelf      = "self"
+	kindNoTest    = SignalNoTest
+)
+
+const (
+	MuteHint   = notifications.MuteHint
+	LinePrefix = "> **Terma"
 )
 
 type kind struct {
 	sections []string
-	nudge    func(pending) string
+	line     bool
 }
 
 var kinds = map[string]kind{
-	kindFail: {[]string{SectionToolFailures}, func(n pending) string {
-		return fmt.Sprintf("Terma coach: `%s` has failed %d times this session for what looks like the same reason. Name the cause before trying again, and consider the Fix repeated tool failures habit.", n.Tool, n.Count)
-	}},
-	kindLoop: {[]string{SectionLoops}, func(n pending) string {
-		return fmt.Sprintf("Terma coach: the same `%s` call has run %d times in a row. Say what you learned and change approach before running it again.", n.Tool, n.Count)
-	}},
-	kindPrompt: {[]string{SectionLoops}, func(pending) string {
-		return "Terma coach: the person sent nearly the same request again this session; the last answer may have missed what they wanted."
-	}},
-	kindBigTurn: {[]string{SectionCheckIns, SectionPromptHabits}, func(n pending) string {
-		return fmt.Sprintf("Terma coach: a big task is under way or just finished (%d tool calls in one turn). If you have not checked in for it yet, end with a Terma check-in once it is finished and checked.", n.Count)
-	}},
-	kindOff: {[]string{SectionOffSwitch}, func(pending) string { return "" }},
-	kindCorrect: {[]string{SectionPromptHabits}, func(pending) string {
-		return "Terma coach: the last prompt looks like a correction: if it shows something the person knew but left out of an earlier prompt, add one Terma tip with better wording."
-	}},
+	kindFail:      {[]string{SectionToolFailures}, true},
+	kindLoop:      {[]string{SectionLoops}, true},
+	kindPrompt:    {[]string{SectionLoops}, false},
+	kindBigTurn:   {[]string{SectionCheckIns, SectionPromptHabits}, true},
+	kindRevert:    {[]string{SectionLoops}, true},
+	kindInterrupt: {[]string{SectionPromptHabits}, false},
+	kindNoTest:    {nil, false},
 }
 
-var correctionPhrases = []string{
-	"as i said", "like i said", "as i mentioned", "i already said", "i already tried", "i already told you", "i told you",
-	"no, the other", "no the other", "no, not that", "not that file", "wrong file", "that's not what i asked", "that is not what i asked",
-}
+func nudgeSection(k string) string { return "nudge-" + k }
 
-func correction(norm string) bool {
-	for _, p := range correctionPhrases {
-		if strings.Contains(norm, p) {
-			return true
-		}
+func nudgeText(d Doc, p Profile, n pending, hint bool) string {
+	text := d.Section(nudgeSection(n.Kind))
+	if text == "" {
+		text = Embedded().Section(nudgeSection(n.Kind))
 	}
-	return false
-}
-
-var offPhrases = []string{"stop coaching", "coach off", "no tips", "no more tips", "stop the tips", "turn off the coach", "disable the coach"}
-
-func offPhrase(norm string) bool {
-	for _, p := range offPhrases {
-		if strings.Contains(norm, p) {
-			return true
-		}
+	h := ""
+	if hint {
+		h = "\n> " + MuteHint
 	}
-	return false
+	return fill(d, p, strings.NewReplacer("{{tool}}", n.Tool, "{{count}}", strconv.Itoa(n.Count), "{{hint}}", h).Replace(text))
 }
 
 func CommandShape(command string) string {

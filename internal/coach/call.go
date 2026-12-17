@@ -2,11 +2,24 @@ package coach
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 )
 
 func CallFrom(tool string, input, response json.RawMessage, edit bool) Call {
-	return Call{Tool: tool, Shape: InputShape(input), Input: string(input), Failed: Failed(response), Edit: edit}
+	return Call{Tool: tool, Shape: InputShape(input), Input: CanonicalInput(input), Failed: Failed(response), Edit: edit}
+}
+
+func CanonicalInput(input json.RawMessage) string {
+	var v any
+	if json.Unmarshal(input, &v) != nil {
+		return string(input)
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return string(input)
+	}
+	return string(out)
 }
 
 var (
@@ -84,4 +97,26 @@ func Failed(response json.RawMessage) bool {
 		return t != "" && t != "null" && t != `""` && t != "false" && t != "{}"
 	}
 	return false
+}
+
+var (
+	errTimestamp = regexp.MustCompile(`\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(z|[+-]\d{2}:?\d{2})?|\b\d{1,2}:\d{2}(:\d{2})?\b`)
+	errPath      = regexp.MustCompile(`(?:[a-z]:\\|~?/|\./|\.\./)[^\s:'"()\[\]]+`)
+	errHex       = regexp.MustCompile(`\b(?:0x)?[0-9a-f]{7,}\b`)
+	errNumber    = regexp.MustCompile(`\d+(\.\d+)?`)
+)
+
+const maxErrorKey = 512
+
+func NormalizeError(text string) string {
+	t := strings.ToLower(text)
+	t = errTimestamp.ReplaceAllString(t, "<t>")
+	t = errPath.ReplaceAllString(t, "<p>")
+	t = errHex.ReplaceAllString(t, "<h>")
+	t = errNumber.ReplaceAllString(t, "<n>")
+	t = spaces.ReplaceAllString(strings.TrimSpace(t), " ")
+	if len(t) > maxErrorKey {
+		t = t[:maxErrorKey]
+	}
+	return t
 }

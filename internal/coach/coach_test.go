@@ -68,7 +68,7 @@ func TestParseRejectsBrokenDocs(t *testing.T) {
 }
 
 func liveDoc(version string, core string) []byte {
-	return []byte(strings.Replace(strings.Replace(string(embedded), "version: 1 -->", "version: "+version+" -->", 1),
+	return []byte(strings.Replace(strings.Replace(string(embedded), "version: 2 -->", "version: "+version+" -->", 1),
 		"<!-- section: core -->\n", "<!-- section: core -->\n"+core+"\n", 1))
 }
 
@@ -115,7 +115,7 @@ func TestSyncWritesOnlyWhenEmbeddedIsNewer(t *testing.T) {
 
 func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Start(prof); !strings.Contains(out, "Terma coach v1 is on") {
+	if out := s.Start(prof); !strings.Contains(out, "Terma coach v2 is on") {
 		t.Fatalf("start: %q", out)
 	}
 	if out := s.Prompt(prof, "fix the build please"); out != "" {
@@ -125,7 +125,7 @@ func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 
 func TestPromptInjectsCoreWhenStartNeverRan(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Prompt(prof, "hello there friend"); !strings.Contains(out, "Terma coach v1 is on") {
+	if out := s.Prompt(prof, "hello there friend"); !strings.Contains(out, "Terma coach v2 is on") {
 		t.Fatalf("first prompt: %q", out)
 	}
 	if out := s.Take(prof); out != "" {
@@ -137,7 +137,7 @@ func TestCompactionReinjectsCoreOnce(t *testing.T) {
 	s := open(t, t.TempDir())
 	s.Start(prof)
 	s.Compacted()
-	if out := s.Prompt(prof, "carry on with the task"); !strings.Contains(out, "Terma coach v1 is on") {
+	if out := s.Prompt(prof, "carry on with the task"); !strings.Contains(out, "Terma coach v2 is on") {
 		t.Fatalf("after compaction: %q", out)
 	}
 	if out := s.Prompt(prof, "and then the next bit"); out != "" {
@@ -149,20 +149,20 @@ func TestVersionChangeReinjectsOnce(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)
 	s.Start(prof)
-	if err := WriteLive(dir, liveDoc("2", "V2CORE")); err != nil {
+	if err := WriteLive(dir, liveDoc("3", "V3CORE")); err != nil {
 		t.Fatal(err)
 	}
 	out := s.Prompt(prof, "next prompt in the session")
-	if !strings.HasPrefix(out, "Terma coach updated to v2.") || !strings.Contains(out, "V2CORE") {
+	if !strings.HasPrefix(out, "Terma coach updated to v3.") || !strings.Contains(out, "V3CORE") {
 		t.Fatalf("update: %q", out)
 	}
 	if out := s.Prompt(prof, "another prompt in the session"); out != "" {
 		t.Fatalf("update announced twice: %q", out)
 	}
-	if err := WriteLive(dir, liveDoc("3", "V3CORE")); err != nil {
+	if err := WriteLive(dir, liveDoc("4", "V4CORE")); err != nil {
 		t.Fatal(err)
 	}
-	if out := s.Take(prof); !strings.HasPrefix(out, "Terma coach updated to v3.") {
+	if out := s.Take(prof); !strings.HasPrefix(out, "Terma coach updated to v4.") {
 		t.Fatalf("mid-turn update for harnesses without a prompt hook: %q", out)
 	}
 }
@@ -172,7 +172,7 @@ func TestRepeatedFailuresNudgeOncePerPattern(t *testing.T) {
 	s.Start(prof)
 	fail := Call{Tool: "Bash", Shape: "go test", Input: "go test ./a", Failed: true}
 	s.Observe(fail, Call{Tool: "Read", Input: "x"}, fail)
-	if out := s.Take(prof); out != "" {
+	if out := s.Take(prof); strings.Contains(out, "has failed") {
 		t.Fatalf("nudged below threshold: %q", out)
 	}
 	s.Observe(Call{Tool: "Bash", Shape: "go test", Input: "go test ./b", Failed: true})
@@ -236,14 +236,6 @@ func TestBigTurnInjectsCheckInsOncePerSession(t *testing.T) {
 	}
 }
 
-func TestOffPhraseInjectsOffSwitchSection(t *testing.T) {
-	s := open(t, t.TempDir())
-	s.Start(prof)
-	if out := s.Prompt(prof, "OK, stop coaching me now"); !strings.Contains(out, "off switch") {
-		t.Fatalf("off phrase: %q", out)
-	}
-}
-
 func TestCoachFollowsTheNotificationsOptIn(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Unix(1_800_000_000, 0)
@@ -296,7 +288,7 @@ func TestOptingBackInReinjectsCoreOnTheNextPrompt(t *testing.T) {
 	if !ok {
 		t.Fatal("not on after opting back in")
 	}
-	if out := s2.Prompt(prof, "carry on please"); !strings.Contains(out, "Terma coach v1 is on") {
+	if out := s2.Prompt(prof, "carry on please"); !strings.Contains(out, "Terma coach v2 is on") {
 		t.Fatalf("re-opt-in prompt = %q", out)
 	}
 	if out := s2.Prompt(prof, "and the next thing"); out != "" {
@@ -381,45 +373,11 @@ func TestFailedReadsCommonResponseShapes(t *testing.T) {
 	}
 }
 
-var guideHashes = map[int]string{1: "c661d3c2290010a1227bf8f4e9047a30563a5eff4d7a592414d61e7f59a5d944"}
+var guideHashes = map[int]string{2: "67134950071a48960801a77fe44ab75fb9814fcb9e2f10ef65950c90b349fd4b"}
 
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
 	sum := sha256.Sum256(embedded)
 	if got := hex.EncodeToString(sum[:]); guideHashes[Embedded().Version] != got {
 		t.Fatalf("coach.md changed (sha256 %s) without a version bump: raise the version line so Sync reaches running machines, then add the new version and hash to guideHashes", got)
-	}
-}
-
-func TestCorrectionPromptInjectsPromptHabitsOnce(t *testing.T) {
-	dir := t.TempDir()
-	s := open(t, dir)
-	s.Start(prof)
-	if out := s.Prompt(prof, "Fix the retry logic in the webhook"); out != "" {
-		t.Fatalf("plain prompt = %q", out)
-	}
-	out := s.Prompt(prof, "No, the other file. As I said, it's retry.go")
-	if !strings.Contains(out, "looks like a correction") || !strings.Contains(out, "prompt habits") {
-		t.Fatalf("correction = %q", out)
-	}
-	if out := s.Prompt(prof, "I told you, WRONG FILE again"); out != "" {
-		t.Fatalf("second correction = %q", out)
-	}
-	data, err := os.ReadFile(s.path())
-	if err != nil || strings.Contains(string(data), "retry") || strings.Contains(string(data), "webhook") {
-		t.Fatalf("state holds prompt text: %s %v", data, err)
-	}
-}
-
-func TestCorrectionPhrases(t *testing.T) {
-	for in, want := range map[string]bool{
-		"like i said, use the staging db": true,
-		"i already tried that":            true,
-		"not that file":                   true,
-		"no, that's fine, ship it":        false,
-		"please add tests":                false,
-	} {
-		if got := correction(normalize(in)); got != want {
-			t.Errorf("correction(%q) = %v", in, got)
-		}
 	}
 }

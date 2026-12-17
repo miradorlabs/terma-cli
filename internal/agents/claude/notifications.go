@@ -38,6 +38,7 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	if msg, ok := env.NotificationCommand(in.Prompt); ok {
+		recordCoachCommand(env, in)
 		if env.Stdout == nil {
 			return nil
 		}
