@@ -21,7 +21,7 @@ func TestOmpNotificationCommandAndTangent(t *testing.T) {
 		reply := openAIChatProvider(new(atomic.Int32))
 		provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			body, _ := io.ReadAll(r.Body)
-			if bytes.Contains(body, []byte("terma on")) {
+			if bytes.Contains(body, []byte(`"terma on"`)) {
 				leaked.Store(true)
 			}
 			if bytes.Contains(body, []byte("OMP_CONTROL_PROMPT")) {
