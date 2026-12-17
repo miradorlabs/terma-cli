@@ -465,8 +465,8 @@
       "name": "Claude Desktop (Code)",
       "role": "side_request",
       "first": "4.16336.0",
-      "last": "19.28495.1",
-      "builds": 22,
+      "last": "19.39161.0",
+      "builds": 23,
       "current": true
     }
   ]
