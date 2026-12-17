@@ -228,22 +228,28 @@ func TestHistoryCodexPreviewPerInnerCommand(t *testing.T) {
 func TestHistoryCodexPrintedZeroTimeCannotExtendPreview(t *testing.T) {
 	body := strings.Repeat("x", 16278) + "!"
 	for _, tc := range []struct {
-		nanos         int
+		nanos, tokens int
 		printed, want string
 	}{
-		{380724079, "0", "10.3807"},
-		{280687499, "10.280900671", "10.2809"},
+		{380724079, 4070, "0", "10.3807"},
+		{380724079, 0, "10.3807", "10.3807"},
+		{280687499, 4070, "10.280900671", "10.2809"},
 	} {
 		cmd := strings.Replace(shortCommand("inner", body), `"secs":0,"nanos":125000000`, fmt.Sprintf(`"secs":10,"nanos":%d`, tc.nanos), 1)
-		printed := fmt.Sprintf(`{"chunk_id":"944383","wall_time_seconds":%s,"exit_code":0,"original_token_count":4070,"output":%s}`, tc.printed, jsonText(body))
+		printed := fmt.Sprintf(`{"chunk_id":"944383","wall_time_seconds":%s,"exit_code":0,"original_token_count":%d,"output":%s}`, tc.printed, tc.tokens, jsonText(body))
 		results := codexLiveResults(t,
 			`{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"outer","name":"exec","input":"text(result)"}}`,
 			cmd,
 			fmt.Sprintf(`{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"outer","output":[{"text":"Script completed\nWall time 10.6 seconds\nOutput:\n"},{"text":%s}]}}`, jsonText(printed)))
 		header := "Chunk ID: 944383\nWall time: " + tc.want + " seconds\nProcess exited with code 0\nOriginal token count: 4070\nOutput:\n"
+		kept := 16278
+		if tc.tokens == 0 {
+			header = "Wall time: " + tc.want + " seconds\nProcess exited with code 0\nOutput:\n"
+			kept = 16276
+		}
 		got := cxStr(results["inner"], "output")
-		if got != header+body[:16278]+"\n[... telemetry preview truncated ...]" || !cxBoolTrue(results["inner"], "output_truncated") {
-			t.Fatalf("printed %s: expected a flagged cut after 16278 bytes, got %d bytes with header %.48q", tc.printed, len(got), got)
+		if got != header+body[:kept]+"\n[... telemetry preview truncated ...]" || !cxBoolTrue(results["inner"], "output_truncated") {
+			t.Fatalf("printed %s seconds, %d tokens: expected a flagged cut after %d bytes, got %d bytes with header %.48q", tc.printed, tc.tokens, kept, len(got), got)
 		}
 	}
 }
