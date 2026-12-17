@@ -3,6 +3,340 @@
   "harness": "codex-desktop",
   "steps": [
     {
+      "version": "26.1215.22330",
+      "previous": "26.1212.42035",
+      "changes": [
+        {
+          "id": "prompt.context.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+1798 −1861 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.1.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+0 −453 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.3.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+180 −180 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: Codex Desktop/0.178.0-alpha.5 (Mac OS <os-release>; arm64… → Codex Desktop/0.179.0-alpha.5.1 (Mac OS <os-release>; arm…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /responses gpt-6-luna.system.3",
+          "category": "side_requests",
+          "op": "removed",
+          "title": "Side request POST /responses gpt-6-luna system.3 removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /responses gpt-6-luna.system.4",
+          "category": "side_requests",
+          "op": "removed",
+          "title": "Side request POST /responses gpt-6-luna system.4 removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /responses gpt-6-luna.system.5",
+          "category": "side_requests",
+          "op": "removed",
+          "title": "Side request POST /responses gpt-6-luna system.5 removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /responses gpt-6-luna.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /responses gpt-6-luna tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop app-server.options.--log-dir",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop app-server --log-dir`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--no-subagents",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --no-subagents`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--subagents",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --subagents`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop update.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `codex-desktop update` changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.app-server --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server --help` changed (+319 −249 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.app-server -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server -h` changed (+247 −177 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.exec --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec --help` changed (+456 −0 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.exec -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec -h` changed (+168 −0 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.update --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `update --help` changed (+175 −34 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env.CODEX_MCP_PARENT_BINDING",
+          "category": "cli",
+          "op": "added",
+          "title": "The app now sets its agent's CODEX_MCP_PARENT_BINDING",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env.CODEX_MCP_PARENT_PID",
+          "category": "cli",
+          "op": "added",
+          "title": "The app now sets its agent's CODEX_MCP_PARENT_PID",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
+          "category": "cli",
+          "op": "added",
+          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → [{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_na…",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
+          "category": "cli",
+          "op": "added",
+          "title": "The app's agent's CODEX_MCP_PARENT_PID: none → 2647",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6222895181953572168,16168871875372630308,524288 --field-trial-handle=1718379636,r,6664955080305236983,10994388887950610071,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,15258866125781039785,7715429125222063211,4 --trace-process-track-uuid=3190708992871164437",
+          "category": "cli",
+          "op": "added",
+          "title": "The processes between the app and its agent added",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-sandbox --service-worker-schemes=codex-sandbox --secure-schemes=app,codex-sandbox --fetch-schemes=app,codex-sandbox --cors-schemes=codex-sandbox --streaming-schemes=app,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,2067767777413364591,9397346254355574673,524288 --field-trial-handle=1718379636,r,18266898849948503563,3753485384943768298,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14047963574854401000,5583932305160198327,4 --trace-process-track-uuid=3190708993808206286",
+          "category": "cli",
+          "op": "removed",
+          "title": "The processes between the app and its agent removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.features.guardianv2.async_elastic_budgeting.description",
+          "category": "config",
+          "op": "changed",
+          "title": "features.guardianv2.async_elastic_budgeting description changed (+93 −74 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.tui.close_command_center_on_chat_switch",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.close_command_center_on_chat_switch",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.tui.keymap.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.tui.keymap.global.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.keymap.global: {\"change_host\":null,\"choose_cloud_environment\":null,\"clea… → {\"change_host\":null,\"choose_cloud_environment\":null,\"clea…",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.tui.keymap.global.hide_all_sidebars",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.keymap.global.hide_all_sidebars",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.tui.recap_2026_seen",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.recap_2026_seen",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.REX_BLOCK",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: REX_BLOCK",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.REX_SERVER",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: REX_SERVER",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.RUST_LOG",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: RUST_LOG",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT chatgpt.com.error",
+          "category": "network",
+          "op": "changed",
+          "title": "Network request CONNECT chatgpt.com error changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.POST update.googleapis.com/service/update2/json",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: POST update.googleapis.com/service/update2/json",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT clients2.google.com",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: CONNECT clients2.google.com",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "storage.goals.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk goals format changed: \"sqlite\" → \"\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.goals.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk goals path changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.memories.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk memories format changed: \"sqlite\" → \"\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.memories.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk memories path changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.version",
+          "category": "binary",
+          "op": "changed",
+          "title": "Runs its agent's build 0.179.0-alpha.5.1 (was 0.178.0-alpha.5)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "binary.app.build",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary app.build: 42895 → 43690",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "26.1212.42035",
       "previous": "26.1212.41730",
       "changes": []

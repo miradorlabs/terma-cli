@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-17T17:02:40Z",
+  "generated_at": "2026-12-17T17:46:45Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -13002,6 +13002,28 @@
       "first_passed": "2026-12-15T22:36:38.84707Z",
       "terma": "terma version dev",
       "test": "TestRelayCodexDesktopResumedElsewhere/v0.178.0"
+    },
+    {
+      "harness": "codex-desktop",
+      "version": "0.179.0-alpha.5.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.desktop",
+      "result": "pass",
+      "last_run": "2026-12-17T17:45:44.78215Z",
+      "first_passed": "2026-12-17T17:45:44.78215Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodexDesktop/v26.1215.22330"
+    },
+    {
+      "harness": "codex-desktop",
+      "version": "0.179.0-alpha.5.1",
+      "platform": "darwin/arm64",
+      "capability": "relay.resumed_elsewhere",
+      "result": "pass",
+      "last_run": "2026-12-17T17:45:59.699068Z",
+      "first_passed": "2026-12-17T17:45:59.699068Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCodexDesktopResumedElsewhere/v26.1215.22330"
     },
     {
       "harness": "codex",

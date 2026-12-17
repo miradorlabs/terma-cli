@@ -3,8 +3,8 @@
   "harness": "codex-desktop",
   "window": {
     "oldest": "26.1029.70936",
-    "newest": "26.1212.42035",
-    "builds": 25
+    "newest": "26.1215.22330",
+    "builds": 26
   },
   "items": {
     "cli.commands.codex-desktop agents": {
@@ -292,6 +292,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop app-server.options.--log-dir": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop app-server.options.--print-startup-config": {
       "kind": "option",
@@ -2020,6 +2031,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec.options.--no-subagents": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec.options.--oss": {
       "kind": "option",
       "ranges": [
@@ -2118,6 +2140,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop exec.options.--subagents": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop exec.options.--thread-source": {
       "kind": "option",
@@ -5551,6 +5584,28 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.REX_BLOCK": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.REX_SERVER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.RUNFILES_MANIFEST_ONLY": {
       "kind": "env_var",
       "ranges": [
@@ -5561,6 +5616,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.RUST_LOG": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.SBX_DEBUG": {
       "kind": "env_var",
@@ -20709,6 +20775,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.tui.close_command_center_on_chat_switch": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.tui.collapse_turn_details": {
       "kind": "setting",
       "ranges": [
@@ -21770,6 +21847,17 @@
       "ranges": [
         {
           "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tui.keymap.global.hide_all_sidebars": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
           "until": null,
           "removed": null
         }
@@ -23271,6 +23359,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tui.recap_2026_seen": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1215.22330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tui.rendering": {
       "kind": "setting",

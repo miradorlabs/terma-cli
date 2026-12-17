@@ -1,0 +1,1381 @@
+{
+  "schema_version": 1,
+  "harness": "codex-desktop",
+  "from": "26.1212.42035",
+  "to": "26.1215.22330",
+  "generated_at": "2026-12-17T17:46:47.052490238Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 41,
+    "categories": {
+      "binary": 2,
+      "cli": 15,
+      "config": 9,
+      "network": 3,
+      "prompt": 3,
+      "request": 1,
+      "side_requests": 4,
+      "storage": 4
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 22,
+      "notable": 19
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "prompt.context.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "0",
+        "text"
+      ],
+      "title": "Injected context changed (+1798 −1861 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,7 +1,5 @@\n <environment_context>\n   <cwd><home>/Documents/Codex/<date>/say-hello-terma-profile</cwd>\n   <shell>zsh</shell>\n-  <current_date><date></current_date>\n-  <timezone>GMT</timezone>\n-  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/16/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/16/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/16/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/16/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/16/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/16/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n+  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/17/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/17/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n </environment_context>\n",
+      "stats": {
+        "added_chars": 1798,
+        "removed_chars": 1861
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.system.1.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "1",
+        "text"
+      ],
+      "title": "System prompt changed (+0 −453 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -24,12 +24,6 @@\n If you need clarification or approval, ask directly for the missing information or decision and explain any relevant consequence of the action.\n - When writing code to perform non-coding tasks--such as writing and running python to build slide artifacts--avoid mentioning or citing these intermediate code items. Just focus on outputs.\n - However, if the user asks for detail or it would help the user debug, you can still decide to dive into technical details.\n-\n-### Git\n-- When creating a worktree, use git worktree add under \"<codex-home>/worktrees\" using <name>/<repo>, then link the checkout to this chat.\n-Pass its path to attach_worktree from attachment_management or a Desktop attach_worktree that supports Git-created checkouts.\n-If neither supports this checkout and create_attachment is available, call create_attachment with attachment_type \"worktree\" and path.\n-If no tool can link the checkout, report its path.\n </app-context>\n \n In Persistent mode, when the requested result is ready and only follow-up monitoring remains, share the usable result in chat.\n",
+      "stats": {
+        "added_chars": 0,
+        "removed_chars": 453
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.system.3.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "3",
+        "text"
+      ],
+      "title": "System prompt changed (+180 −180 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -16,5 +16,5 @@\n # request_permissions Tool\n \n The built-in `request_permissions` tool is available in this session. Invoke it when you need to request additional `network` or `file_system` permissions before later shell-like commands need them. Request only the specific permissions required for the task.\n- The writable roots are `<codex-home>/visualizations/2026/12/16/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n+ The writable roots are `<codex-home>/visualizations/2026/12/17/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n </permissions instructions>\n",
+      "stats": {
+        "added_chars": 180,
+        "removed_chars": 180
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "request.headers.user-agent",
+      "category": "request",
+      "op": "changed",
+      "path": [
+        "request",
+        "headers",
+        "user-agent"
+      ],
+      "title": "Header user-agent: Codex Desktop/0.178.0-alpha.5 (Mac OS <os-release>; arm64… → Codex Desktop/0.179.0-alpha.5.1 (Mac OS <os-release>; arm…",
+      "impact": "informational",
+      "before": "Codex Desktop/0.178.0-alpha.5 (Mac OS <os-release>; arm64) unknown (Codex Desktop; <version>)",
+      "after": "Codex Desktop/0.179.0-alpha.5.1 (Mac OS <os-release>; arm64) unknown (Codex Desktop; <version>)",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /responses gpt-6-luna.system.3",
+      "category": "side_requests",
+      "op": "removed",
+      "path": [
+        "side_requests",
+        "POST /responses gpt-6-luna",
+        "system",
+        "3"
+      ],
+      "title": "Side request POST /responses gpt-6-luna system.3 removed",
+      "impact": "notable",
+      "before": {
+        "chars": 121,
+        "sha256": "374c6374cbf85f43611da0108e8bab3fa51cf8885466f0db475e556d22e51c95",
+        "text": "<tools>\nDeferred tool namespaces:\n- goals: Tools in the goals namespace.\n- message_user: Ask the user questions.\n</tools>"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /responses gpt-6-luna.system.4",
+      "category": "side_requests",
+      "op": "removed",
+      "path": [
+        "side_requests",
+        "POST /responses gpt-6-luna",
+        "system",
+        "4"
+      ],
+      "title": "Side request POST /responses gpt-6-luna system.4 removed",
+      "impact": "notable",
+      "before": {
+        "chars": 2400,
+        "sha256": "3edd51083129388f52e881435e93e4b981e00c5ee3d62ab5d32e22c428fd504b",
+        "text": "<multi_agent_role>You are `/root`, the primary agent in a team of agents collaborating to fulfill the user's goals.\n\nAt the start of your turn, you are the active agent.\nYou can spawn sub-agents to handle subtasks, and those sub-agents can spawn their own sub-agents.\nAll agents in the team, including the agents that you can assign tasks to, are equally intelligent and capable, and have access to the same set of tools.\n\nYou can use `spawn_agent` to create a new agent, `followup_task` to give an existing agent a new task and trigger a turn, and `send_message` to pass a message to a running agent without triggering a turn.\n`send_message` calls may be read by a human, so ensure they are legible. Always put proper spaces between words and/or numbers.\nChild agents can also spawn their own sub-agents.\nYou can decide how much context you want to propagate to your sub-agents with the `fork_turns` parameter.\n\nYou will receive messages in the analysis channel in the form:\n```\nMessage Type: MESSAGE | FINAL_ANSWER\nTask name: <recipient>\nSender: <author>\nPayload:\n<payload text>\n```\nThey may be addressed as to=/root\n\nNote that collaboration tools cannot be called from inside `functions.exec`. Call `spawn_agent`, `send_message`, `followup_task`, `wait_agent`, `interrupt_agent`, and `list_agents` only as direct tool calls using the recipient shown in their tool definitions, such as `to=functions.collaboration.spawn_agent`, since they are intentionally absent from the `functions.exec` `tools.*` namespace. Available tools in `functions.exec` are explicitly described with a `tools` namespace in the developer message.\n\nAll agents share the same directory. In detail:\n- All agents have access to the same container and filesystem as you.\n- All agents use the same current working directory.\n- As a result, edits made by one agent are immediately visible to all other agents.\n\nWhen calling `wait_agent`, prefer longer waits (minutes) to avoid busy polling.\n\nThere are 4 available concurrency slots, meaning that up to 4 agents can be active at once, including you.\n\nFull-history forks (`fork_turns` omitted or `\"all\"`) inherit the parent model and reasoning effort and do not accept overrides. Only set `model` or `reasoning_effort` when explicitly requested by the user, applicable `AGENTS.md` instructions, or skill instructions; when doing so, set `fork_turns` to `\"none\"`.</multi_agent_role>"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /responses gpt-6-luna.system.5",
+      "category": "side_requests",
+      "op": "removed",
+      "path": [
+        "side_requests",
+        "POST /responses gpt-6-luna",
+        "system",
+        "5"
+      ],
+      "title": "Side request POST /responses gpt-6-luna system.5 removed",
+      "impact": "notable",
+      "before": {
+        "chars": 271,
+        "sha256": "6ded806e3cdbb35599ecaf8742574bc5274908472b1729090010c404c2151e8e",
+        "text": "<multi_agent_mode>Any earlier instruction enabling proactive multi-agent delegation no longer applies. Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.</multi_agent_mode>"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /responses gpt-6-luna.tools",
+      "category": "side_requests",
+      "op": "changed",
+      "path": [
+        "side_requests",
+        "POST /responses gpt-6-luna",
+        "tools"
+      ],
+      "title": "Side request POST /responses gpt-6-luna tools changed",
+      "impact": "notable",
+      "before": 11,
+      "after": 2,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.commands.codex-desktop app-server.options.--log-dir",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "commands",
+        "codex-desktop app-server",
+        "options",
+        "--log-dir"
+      ],
+      "title": "New flag `codex-desktop app-server --log-dir`",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Directory for this server's SQLite logs",
+        "names": [
+          "--log-dir"
+        ],
+        "value": "<DIR>"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.commands.codex-desktop exec.options.--no-subagents",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "commands",
+        "codex-desktop exec",
+        "options",
+        "--no-subagents"
+      ],
+      "title": "New flag `codex-desktop exec --no-subagents`",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Disable subagent tools by default for a new local thread.\nThe thread can retain this choice on resume and fork. Enabling features.multi_agent_v2 takes precedence over this preference.",
+        "names": [
+          "--no-subagents"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.commands.codex-desktop exec.options.--subagents",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "commands",
+        "codex-desktop exec",
+        "options",
+        "--subagents"
+      ],
+      "title": "New flag `codex-desktop exec --subagents`",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Enable subagent tools by default for a new local thread.\nWith models that use the legacy tool selection, features.multi_agent=false can keep the tools disabled.",
+        "names": [
+          "--subagents"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.commands.codex-desktop update.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "codex-desktop update",
+        "description"
+      ],
+      "title": "Description of `codex-desktop update` changed",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Update Codex to the latest version\n+Update Codex to the latest version. If automatic updates are enabled, this also updates the managed background server. Restarting the server may interrupt active or queued work.\n",
+      "stats": {
+        "added_chars": 177,
+        "removed_chars": 34
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.app-server --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "app-server --help"
+      ],
+      "title": "Full help text of `app-server --help` changed (+319 −249 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -16,18 +16,21 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n-      --startup-sign-out\n-          Sign out using the managed auth path before loading fresh startup requirements\n+      --log-dir <DIR>\n+          Directory for this server's SQLite logs\n \n       --enable <FEATURE>\n           Enable a feature (repeatable)\n \n-      --startup-oauth\n-          Serve startup requirements and configuration-server OAuth requests over standard input and\n-          output\n+      --startup-sign-out\n+          Sign out using the managed auth path before loading fresh startup requirements\n \n       --disable <FEATURE>\n           Disable a feature (repeatable)\n+\n+      --startup-oauth\n+          Serve startup requirements and configuration-server OAuth requests over standard input and\n+          output\n \n       --print-startup-config\n           Validate configuration and print requirements as JSON without starting the app server\n",
+      "stats": {
+        "added_chars": 319,
+        "removed_chars": 249
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.app-server -h",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "app-server -h"
+      ],
+      "title": "Full help text of `app-server -h` changed (+247 −177 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -12,15 +12,17 @@\n Options:\n   -c, --config <key=value>\n           Deprecated. Override a legacy configuration key\n-      --startup-sign-out\n-          Sign out using the managed auth path before loading fresh startup requirements\n+      --log-dir <DIR>\n+          Directory for this server's SQLite logs\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+      --startup-sign-out\n+          Sign out using the managed auth path before loading fresh startup requirements\n+      --disable <FEATURE>\n+          Disable a feature (repeatable)\n       --startup-oauth\n           Serve startup requirements and configuration-server OAuth requests over standard input and\n           output\n-      --disable <FEATURE>\n-          Disable a feature (repeatable)\n       --print-startup-config\n           Validate configuration and print requirements as JSON without starting the app server\n       --startup-client-info <STARTUP_CLIENT_INFO>\n",
+      "stats": {
+        "added_chars": 247,
+        "removed_chars": 177
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.exec --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "exec --help"
+      ],
+      "title": "Full help text of `exec --help` changed (+456 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -22,8 +22,20 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n+      --subagents\n+          Enable subagent tools by default for a new local thread.\n+          \n+          With models that use the legacy tool selection, features.multi_agent=false can keep the\n+          tools disabled.\n+\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+\n+      --no-subagents\n+          Disable subagent tools by default for a new local thread.\n+          \n+          The thread can retain this choice on resume and fork. Enabling features.multi_agent_v2\n+          takes precedence over this preference.\n \n       --disable <FEATURE>\n           Disable a feature (repeatable)\n",
+      "stats": {
+        "added_chars": 456,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.exec -h",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "exec -h"
+      ],
+      "title": "Full help text of `exec -h` changed (+168 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -17,8 +17,12 @@\n Options:\n   -c, --config <key=value>\n           Deprecated. Override a legacy configuration key\n+      --subagents\n+          Enable subagent tools by default for a new local thread\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+      --no-subagents\n+          Disable subagent tools by default for a new local thread\n       --disable <FEATURE>\n           Disable a feature (repeatable)\n       --cloud\n",
+      "stats": {
+        "added_chars": 168,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.update --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "update --help"
+      ],
+      "title": "Full help text of `update --help` changed (+175 −34 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,4 +1,7 @@\n-Update Codex to the latest version\n+Update Codex to the latest version.\n+\n+If automatic updates are enabled, this also updates the managed background server. Restarting the\n+server may interrupt active or queued work.\n \n Usage: codex update [OPTIONS]\n \n",
+      "stats": {
+        "added_chars": 175,
+        "removed_chars": 34
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env.CODEX_MCP_PARENT_BINDING",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env",
+        "CODEX_MCP_PARENT_BINDING"
+      ],
+      "title": "The app now sets its agent's CODEX_MCP_PARENT_BINDING",
+      "impact": "notable",
+      "before": null,
+      "after": "CODEX_MCP_PARENT_BINDING",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env.CODEX_MCP_PARENT_PID",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env",
+        "CODEX_MCP_PARENT_PID"
+      ],
+      "title": "The app now sets its agent's CODEX_MCP_PARENT_PID",
+      "impact": "notable",
+      "before": null,
+      "after": "CODEX_MCP_PARENT_PID",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CODEX_MCP_PARENT_BINDING"
+      ],
+      "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → [{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_na…",
+      "impact": "notable",
+      "before": null,
+      "after": "[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":2608}]",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CODEX_MCP_PARENT_PID"
+      ],
+      "title": "The app's agent's CODEX_MCP_PARENT_PID: none → 2647",
+      "impact": "notable",
+      "before": null,
+      "after": "2647",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6222895181953572168,16168871875372630308,524288 --field-trial-handle=1718379636,r,6664955080305236983,10994388887950610071,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,15258866125781039785,7715429125222063211,4 --trace-process-track-uuid=3190708992871164437",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "parents",
+        "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6222895181953572168,16168871875372630308,524288 --field-trial-handle=1718379636,r,6664955080305236983,10994388887950610071,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,15258866125781039785,7715429125222063211,4 --trace-process-track-uuid=3190708992871164437"
+      ],
+      "title": "The processes between the app and its agent added",
+      "impact": "notable",
+      "before": null,
+      "after": "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6222895181953572168,16168871875372630308,524288 --field-trial-handle=1718379636,r,6664955080305236983,10994388887950610071,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,15258866125781039785,7715429125222063211,4 --trace-process-track-uuid=3190708992871164437",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-sandbox --service-worker-schemes=codex-sandbox --secure-schemes=app,codex-sandbox --fetch-schemes=app,codex-sandbox --cors-schemes=codex-sandbox --streaming-schemes=app,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,2067767777413364591,9397346254355574673,524288 --field-trial-handle=1718379636,r,18266898849948503563,3753485384943768298,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14047963574854401000,5583932305160198327,4 --trace-process-track-uuid=3190708993808206286",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "launch",
+        "parents",
+        "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-sandbox --service-worker-schemes=codex-sandbox --secure-schemes=app,codex-sandbox --fetch-schemes=app,codex-sandbox --cors-schemes=codex-sandbox --streaming-schemes=app,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,2067767777413364591,9397346254355574673,524288 --field-trial-handle=1718379636,r,18266898849948503563,3753485384943768298,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14047963574854401000,5583932305160198327,4 --trace-process-track-uuid=3190708993808206286"
+      ],
+      "title": "The processes between the app and its agent removed",
+      "impact": "notable",
+      "before": "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-sandbox --service-worker-schemes=codex-sandbox --secure-schemes=app,codex-sandbox --fetch-schemes=app,codex-sandbox --cors-schemes=codex-sandbox --streaming-schemes=app,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,2067767777413364591,9397346254355574673,524288 --field-trial-handle=1718379636,r,18266898849948503563,3753485384943768298,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14047963574854401000,5583932305160198327,4 --trace-process-track-uuid=3190708993808206286",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.features.guardianv2.async_elastic_budgeting.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "features.guardianv2.async_elastic_budgeting",
+        "description"
+      ],
+      "title": "features.guardianv2.async_elastic_budgeting description changed (+93 −74 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Use the shared elastic limits for asynchronous scoring. Defaults to false.\n+Asynchronous scoring follows synchronous budgeting by default. Set false to use fixed limits.\n",
+      "stats": {
+        "added_chars": 93,
+        "removed_chars": 74
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.tui.close_command_center_on_chat_switch",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "tui.close_command_center_on_chat_switch"
+      ],
+      "title": "New setting: tui.close_command_center_on_chat_switch",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "default": false,
+        "description": "Close the Command Center sidebar after you switch chats in `/agents`. Defaults to `false`.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.tui.keymap.default",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "tui.keymap",
+        "default"
+      ],
+      "title": "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+      "impact": "notable",
+      "before": {
+        "agents": {
+          "archive": null,
+          "delete": null,
+          "fork": null,
+          "hide": null,
+          "new_task": null,
+          "new_worktree": null,
+          "next_group": null,
+          "previous_group": null,
+          "rename": null,
+          "resume": null,
+          "search": null,
+          "stop": null,
+          "toggle_grouping": null,
+          "toggle_pin": null
+        },
+        "approval": {
+          "approve": null,
+          "approve_for_prefix": null,
+          "approve_for_session": null,
+          "cancel": null,
+          "decline": null,
+          "deny": null,
+          "open_fullscreen": null,
+          "open_thread": null
+        },
+        "chat": {
+          "decrease_reasoning_effort": null,
+          "edit_queued_message": null,
+          "increase_reasoning_effort": null,
+          "interrupt_turn": null,
+          "next_permission_mode": null,
+          "open_presets": null,
+          "previous_permission_mode": null,
+          "prompt_stack_back": null,
+          "scroll_down": null,
+          "scroll_up": null,
+          "skip_question": null,
+          "toggle_voice": null,
+          "toggle_voice_mute": null
+        },
+        "composer": {
+          "history_search_next": null,
+          "history_search_previous": null,
+          "queue": null,
+          "redo": null,
+          "submit": null,
+          "toggle_shortcuts": null,
+          "undo": null
+        },
+        "editor": {
+          "delete_backward": null,
+          "delete_backward_word": null,
+          "delete_forward": null,
+          "delete_forward_word": null,
+          "insert_newline": null,
+          "kill_line_end": null,
+          "kill_line_start": null,
+          "kill_whole_line": null,
+          "move_down": null,
+          "move_left": null,
+          "move_line_end": null,
+          "move_line_start": null,
+          "move_right": null,
+          "move_up": null,
+          "move_word_left": null,
+          "move_word_right": null,
+          "yank": null
+        },
+        "global": {
+          "change_host": null,
+          "choose_cloud_environment": null,
+          "clear_terminal": null,
+          "close_sidebar_tab": null,
+          "copy": null,
+          "equalize_pane_widths": null,
+          "find_transcript": null,
+          "focus_activity": null,
+          "focus_main_composer": null,
+          "focus_pane_left": null,
+          "focus_pane_right": null,
+          "focus_sidebar_content": null,
+          "focus_sidebar_tabs": null,
+          "hide_pane": null,
+          "leader": null,
+          "maximize_pane_width": null,
+          "minimize_pane_width": null,
+          "move_divider_left": null,
+          "move_divider_right": null,
+          "open_agents": null,
+          "open_external_editor": null,
+          "open_transcript": null,
+          "queue": null,
+          "resize_panes": null,
+          "select_transcript": null,
+          "sidebar_down": null,
+          "sidebar_up": null,
+          "submit": null,
+          "toggle_fast_mode": null,
+          "toggle_pane_zoom": null,
+          "toggle_raw_output": null,
+          "toggle_shortcuts": null,
+          "toggle_side_conversation": null,
+          "toggle_vim_mode": null
+        },
+        "list": {
+          "accept": null,
+          "cancel": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "move_down": null,
+          "move_left": null,
+          "move_right": null,
+          "move_up": null,
+          "page_down": null,
+          "page_up": null
+        },
+        "pager": {
+          "close": null,
+          "close_transcript": null,
+          "find": null,
+          "half_page_down": null,
+          "half_page_up": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "mark_markdown": null,
+          "page_down": null,
+          "page_up": null,
+          "scroll_down": null,
+          "scroll_up": null
+        },
+        "vim_normal": {
+          "append_after_cursor": null,
+          "append_line_end": null,
+          "cancel_operator": null,
+          "change_to_line_end": null,
+          "delete_char": null,
+          "delete_char_backward": null,
+          "delete_to_line_end": null,
+          "enter_insert": null,
+          "enter_replace_mode": null,
+          "find_backward": null,
+          "find_forward": null,
+          "insert_line_start": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "move_down": null,
+          "move_left": null,
+          "move_line_end": null,
+          "move_line_start": null,
+          "move_right": null,
+          "move_up": null,
+          "move_word_backward": null,
+          "move_word_end": null,
+          "move_word_forward": null,
+          "open_line_above": null,
+          "open_line_below": null,
+          "paste_after": null,
+          "paste_before": null,
+          "redo": null,
+          "repeat_last_change": null,
+          "replace_char": null,
+          "start_change_operator": null,
+          "start_delete_operator": null,
+          "start_yank_operator": null,
+          "substitute_char": null,
+          "substitute_line": null,
+          "till_backward": null,
+          "till_forward": null,
+          "undo": null,
+          "yank_line": null
+        },
+        "vim_operator": {
+          "cancel": null,
+          "delete_line": null,
+          "motion_down": null,
+          "motion_find_backward": null,
+          "motion_find_forward": null,
+          "motion_jump_bottom": null,
+          "motion_jump_top": null,
+          "motion_left": null,
+          "motion_line_end": null,
+          "motion_line_start": null,
+          "motion_right": null,
+          "motion_till_backward": null,
+          "motion_till_forward": null,
+          "motion_up": null,
+          "motion_word_backward": null,
+          "motion_word_end": null,
+          "motion_word_forward": null,
+          "select_around_text_object": null,
+          "select_inner_text_object": null,
+          "yank_line": null
+        },
+        "vim_search": {
+          "backward": null,
+          "forward": null,
+          "next": null,
+          "previous": null
+        },
+        "vim_text_object": {
+          "backtick": null,
+          "big_word": null,
+          "braces": null,
+          "brackets": null,
+          "cancel": null,
+          "double_quote": null,
+          "parentheses": null,
+          "single_quote": null,
+          "word": null
+        }
+      },
+      "after": {
+        "agents": {
+          "archive": null,
+          "delete": null,
+          "fork": null,
+          "hide": null,
+          "new_task": null,
+          "new_worktree": null,
+          "next_group": null,
+          "previous_group": null,
+          "rename": null,
+          "resume": null,
+          "search": null,
+          "stop": null,
+          "toggle_grouping": null,
+          "toggle_pin": null
+        },
+        "approval": {
+          "approve": null,
+          "approve_for_prefix": null,
+          "approve_for_session": null,
+          "cancel": null,
+          "decline": null,
+          "deny": null,
+          "open_fullscreen": null,
+          "open_thread": null
+        },
+        "chat": {
+          "decrease_reasoning_effort": null,
+          "edit_queued_message": null,
+          "increase_reasoning_effort": null,
+          "interrupt_turn": null,
+          "next_permission_mode": null,
+          "open_presets": null,
+          "previous_permission_mode": null,
+          "prompt_stack_back": null,
+          "scroll_down": null,
+          "scroll_up": null,
+          "skip_question": null,
+          "toggle_voice": null,
+          "toggle_voice_mute": null
+        },
+        "composer": {
+          "history_search_next": null,
+          "history_search_previous": null,
+          "queue": null,
+          "redo": null,
+          "submit": null,
+          "toggle_shortcuts": null,
+          "undo": null
+        },
+        "editor": {
+          "delete_backward": null,
+          "delete_backward_word": null,
+          "delete_forward": null,
+          "delete_forward_word": null,
+          "insert_newline": null,
+          "kill_line_end": null,
+          "kill_line_start": null,
+          "kill_whole_line": null,
+          "move_down": null,
+          "move_left": null,
+          "move_line_end": null,
+          "move_line_start": null,
+          "move_right": null,
+          "move_up": null,
+          "move_word_left": null,
+          "move_word_right": null,
+          "yank": null
+        },
+        "global": {
+          "change_host": null,
+          "choose_cloud_environment": null,
+          "clear_terminal": null,
+          "close_sidebar_tab": null,
+          "copy": null,
+          "equalize_pane_widths": null,
+          "find_transcript": null,
+          "focus_activity": null,
+          "focus_main_composer": null,
+          "focus_pane_left": null,
+          "focus_pane_right": null,
+          "focus_sidebar_content": null,
+          "focus_sidebar_tabs": null,
+          "hide_all_sidebars": null,
+          "hide_pane": null,
+          "leader": null,
+          "maximize_pane_width": null,
+          "minimize_pane_width": null,
+          "move_divider_left": null,
+          "move_divider_right": null,
+          "open_agents": null,
+          "open_external_editor": null,
+          "open_transcript": null,
+          "queue": null,
+          "resize_panes": null,
+          "select_transcript": null,
+          "sidebar_down": null,
+          "sidebar_up": null,
+          "submit": null,
+          "toggle_fast_mode": null,
+          "toggle_pane_zoom": null,
+          "toggle_raw_output": null,
+          "toggle_shortcuts": null,
+          "toggle_side_conversation": null,
+          "toggle_vim_mode": null
+        },
+        "list": {
+          "accept": null,
+          "cancel": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "move_down": null,
+          "move_left": null,
+          "move_right": null,
+          "move_up": null,
+          "page_down": null,
+          "page_up": null
+        },
+        "pager": {
+          "close": null,
+          "close_transcript": null,
+          "find": null,
+          "half_page_down": null,
+          "half_page_up": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "mark_markdown": null,
+          "page_down": null,
+          "page_up": null,
+          "scroll_down": null,
+          "scroll_up": null
+        },
+        "vim_normal": {
+          "append_after_cursor": null,
+          "append_line_end": null,
+          "cancel_operator": null,
+          "change_to_line_end": null,
+          "delete_char": null,
+          "delete_char_backward": null,
+          "delete_to_line_end": null,
+          "enter_insert": null,
+          "enter_replace_mode": null,
+          "find_backward": null,
+          "find_forward": null,
+          "insert_line_start": null,
+          "jump_bottom": null,
+          "jump_top": null,
+          "move_down": null,
+          "move_left": null,
+          "move_line_end": null,
+          "move_line_start": null,
+          "move_right": null,
+          "move_up": null,
+          "move_word_backward": null,
+          "move_word_end": null,
+          "move_word_forward": null,
+          "open_line_above": null,
+          "open_line_below": null,
+          "paste_after": null,
+          "paste_before": null,
+          "redo": null,
+          "repeat_last_change": null,
+          "replace_char": null,
+          "start_change_operator": null,
+          "start_delete_operator": null,
+          "start_yank_operator": null,
+          "substitute_char": null,
+          "substitute_line": null,
+          "till_backward": null,
+          "till_forward": null,
+          "undo": null,
+          "yank_line": null
+        },
+        "vim_operator": {
+          "cancel": null,
+          "delete_line": null,
+          "motion_down": null,
+          "motion_find_backward": null,
+          "motion_find_forward": null,
+          "motion_jump_bottom": null,
+          "motion_jump_top": null,
+          "motion_left": null,
+          "motion_line_end": null,
+          "motion_line_start": null,
+          "motion_right": null,
+          "motion_till_backward": null,
+          "motion_till_forward": null,
+          "motion_up": null,
+          "motion_word_backward": null,
+          "motion_word_end": null,
+          "motion_word_forward": null,
+          "select_around_text_object": null,
+          "select_inner_text_object": null,
+          "yank_line": null
+        },
+        "vim_search": {
+          "backward": null,
+          "forward": null,
+          "next": null,
+          "previous": null
+        },
+        "vim_text_object": {
+          "backtick": null,
+          "big_word": null,
+          "braces": null,
+          "brackets": null,
+          "cancel": null,
+          "double_quote": null,
+          "parentheses": null,
+          "single_quote": null,
+          "word": null
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.tui.keymap.global.default",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "tui.keymap.global",
+        "default"
+      ],
+      "title": "Default of tui.keymap.global: {\"change_host\":null,\"choose_cloud_environment\":null,\"clea… → {\"change_host\":null,\"choose_cloud_environment\":null,\"clea…",
+      "impact": "notable",
+      "before": {
+        "change_host": null,
+        "choose_cloud_environment": null,
+        "clear_terminal": null,
+        "close_sidebar_tab": null,
+        "copy": null,
+        "equalize_pane_widths": null,
+        "find_transcript": null,
+        "focus_activity": null,
+        "focus_main_composer": null,
+        "focus_pane_left": null,
+        "focus_pane_right": null,
+        "focus_sidebar_content": null,
+        "focus_sidebar_tabs": null,
+        "hide_pane": null,
+        "leader": null,
+        "maximize_pane_width": null,
+        "minimize_pane_width": null,
+        "move_divider_left": null,
+        "move_divider_right": null,
+        "open_agents": null,
+        "open_external_editor": null,
+        "open_transcript": null,
+        "queue": null,
+        "resize_panes": null,
+        "select_transcript": null,
+        "sidebar_down": null,
+        "sidebar_up": null,
+        "submit": null,
+        "toggle_fast_mode": null,
+        "toggle_pane_zoom": null,
+        "toggle_raw_output": null,
+        "toggle_shortcuts": null,
+        "toggle_side_conversation": null,
+        "toggle_vim_mode": null
+      },
+      "after": {
+        "change_host": null,
+        "choose_cloud_environment": null,
+        "clear_terminal": null,
+        "close_sidebar_tab": null,
+        "copy": null,
+        "equalize_pane_widths": null,
+        "find_transcript": null,
+        "focus_activity": null,
+        "focus_main_composer": null,
+        "focus_pane_left": null,
+        "focus_pane_right": null,
+        "focus_sidebar_content": null,
+        "focus_sidebar_tabs": null,
+        "hide_all_sidebars": null,
+        "hide_pane": null,
+        "leader": null,
+        "maximize_pane_width": null,
+        "minimize_pane_width": null,
+        "move_divider_left": null,
+        "move_divider_right": null,
+        "open_agents": null,
+        "open_external_editor": null,
+        "open_transcript": null,
+        "queue": null,
+        "resize_panes": null,
+        "select_transcript": null,
+        "sidebar_down": null,
+        "sidebar_up": null,
+        "submit": null,
+        "toggle_fast_mode": null,
+        "toggle_pane_zoom": null,
+        "toggle_raw_output": null,
+        "toggle_shortcuts": null,
+        "toggle_side_conversation": null,
+        "toggle_vim_mode": null
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.tui.keymap.global.hide_all_sidebars",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "tui.keymap.global.hide_all_sidebars"
+      ],
+      "title": "New setting: tui.keymap.global.hide_all_sidebars",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Hide Command Center and the sidebar with a key chord (default `leader o`).",
+        "type": "array|string"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.tui.recap_2026_seen",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "tui.recap_2026_seen"
+      ],
+      "title": "New setting: tui.recap_2026_seen",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "default": false,
+        "description": "The 2026 recap has been watched or explicitly dismissed on this device.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.REX_BLOCK",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "REX_BLOCK"
+      ],
+      "title": "New environment variable: REX_BLOCK",
+      "impact": "informational",
+      "before": null,
+      "after": "REX_BLOCK",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.REX_SERVER",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "REX_SERVER"
+      ],
+      "title": "New environment variable: REX_SERVER",
+      "impact": "informational",
+      "before": null,
+      "after": "REX_SERVER",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars.RUST_LOG",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "RUST_LOG"
+      ],
+      "title": "New environment variable: RUST_LOG",
+      "impact": "informational",
+      "before": null,
+      "after": "RUST_LOG",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.CONNECT chatgpt.com.error",
+      "category": "network",
+      "op": "changed",
+      "path": [
+        "network",
+        "egress",
+        "CONNECT chatgpt.com",
+        "error"
+      ],
+      "title": "Network request CONNECT chatgpt.com error changed",
+      "impact": "notable",
+      "before": "tls: EOF",
+      "after": "tls: read tcp <local>-><local>: read: connection reset by peer",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.POST update.googleapis.com/service/update2/json",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "egress",
+        "POST update.googleapis.com/service/update2/json"
+      ],
+      "title": "Network request no longer made: POST update.googleapis.com/service/update2/json",
+      "impact": "notable",
+      "before": {
+        "body_keys": [
+          "request"
+        ],
+        "host": "update.googleapis.com",
+        "method": "POST",
+        "path": "/service/update2/json",
+        "when": "before"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.CONNECT clients2.google.com",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "egress",
+        "CONNECT clients2.google.com"
+      ],
+      "title": "New network request: CONNECT clients2.google.com",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "error": "tls: EOF",
+        "host": "clients2.google.com",
+        "method": "CONNECT",
+        "path": "",
+        "when": "before"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "storage.goals.format",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "goals",
+        "format"
+      ],
+      "title": "On-disk goals format changed: \"sqlite\" → \"\"",
+      "impact": "informational",
+      "before": "sqlite",
+      "after": "",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "storage.goals.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "goals",
+        "path"
+      ],
+      "title": "On-disk goals path changed",
+      "impact": "informational",
+      "before": "<codex-home>/goals_1.sqlite",
+      "after": "<codex-home>/goals_1.sqlite-shm",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "storage.memories.format",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "memories",
+        "format"
+      ],
+      "title": "On-disk memories format changed: \"sqlite\" → \"\"",
+      "impact": "informational",
+      "before": "sqlite",
+      "after": "",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "storage.memories.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "memories",
+        "path"
+      ],
+      "title": "On-disk memories path changed",
+      "impact": "informational",
+      "before": "<codex-home>/memories_1.sqlite",
+      "after": "<codex-home>/memories_1.sqlite-shm",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.version",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "version"
+      ],
+      "title": "Runs its agent's build 0.179.0-alpha.5.1 (was 0.178.0-alpha.5)",
+      "impact": "notable",
+      "before": "0.178.0-alpha.5",
+      "after": "0.179.0-alpha.5.1",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.app.build",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "app",
+        "build"
+      ],
+      "title": "Binary app.build: 42895 → 43690",
+      "impact": "informational",
+      "before": "42895",
+      "after": "43690",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}

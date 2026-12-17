@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T17:02:41.384214879Z",
+  "generated_at": "2026-12-17T17:46:47.052490238Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1215.22330",
+      "released_at": "2026-12-17T17:29:11Z",
+      "captured_at": "2026-12-17T17:46:47.052490238Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "26.1212.42035",
+      "changes": 41,
+      "categories": {
+        "binary": 2,
+        "cli": 15,
+        "config": 9,
+        "network": 3,
+        "prompt": 3,
+        "request": 1,
+        "side_requests": 4,
+        "storage": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 22,
+        "notable": 19
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+1798 −1861 chars)",
+        "System prompt changed (+0 −453 chars)",
+        "System prompt changed (+180 −180 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-17T17:46:47.052490238Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6263,29 +6301,6 @@
       ],
       "support": "supported",
       "previous": "0.62.0",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
-    },
-    {
-      "harness": "opencode",
-      "name": "OpenCode",
-      "version": "1.18.35",
-      "released_at": "2026-10-06T20:21:30.784Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "1.18.34",
       "changes": 0,
       "categories": {},
       "impact": {
