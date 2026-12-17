@@ -15,22 +15,51 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 )
 
+const emptyBashResult = "(Bash completed with no output)"
+
 type claudeToolResult struct {
-	scanOnly bool
-	present  bool
-	size     int
-	raw      json.RawMessage
+	scanOnly  bool
+	present   bool
+	emptySpan bool
+	size      int
+	raw       json.RawMessage
 }
 
 func (r *claudeToolResult) UnmarshalJSON(b []byte) error {
-	r.size, r.raw, r.present = 0, nil, true
+	*r = claudeToolResult{scanOnly: r.scanOnly, present: true}
 	if !bytes.Equal(b, []byte("null")) {
 		r.size = len(b)
-		if !r.scanOnly {
+		r.emptySpan = unsupportedResult(b)
+		if !r.scanOnly && !r.emptySpan {
 			return r.raw.UnmarshalJSON(b)
 		}
 	}
 	return nil
+}
+
+func unsupportedResult(b []byte) bool {
+	switch b[0] {
+	case '{':
+		var kind struct {
+			Type    string `json:"type"`
+			IsImage bool   `json:"isImage"`
+		}
+		return json.Unmarshal(b, &kind) == nil && (kind.IsImage || kind.Type == "image")
+	case '[':
+		var parts []struct {
+			Type string             `json:"type"`
+			Text *claudeContentSize `json:"text"`
+		}
+		if json.Unmarshal(b, &parts) != nil || len(parts) == 0 {
+			return true
+		}
+		for _, part := range parts {
+			if part.Type != "text" || part.Text == nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (r claudeToolResult) outputSpanBytes(name, agentID string, blockSize int) int {
@@ -56,6 +85,9 @@ func (r claudeToolResult) output(name string, block *string) (string, string) {
 	}
 	if name == "Bash" && !r.present && block != nil && *block != "" && len(*block) <= 30_000 &&
 		!strings.ContainsAny(*block, "<>\r\n") && !strings.HasPrefix(*block, "Command running in background") {
+		if *block == emptyBashResult {
+			return "output", ""
+		}
 		return "output", *block
 	}
 	if name == "Read" && r.size == 0 && block != nil {
@@ -215,8 +247,8 @@ func (b claudeResultBlock) decoded(name string) (*string, int) {
 			return nil, -1
 		}
 		value = &text
-		if name == "Bash" && text == "(Bash completed with no output)" {
-			return nil, 0
+		if name == "Bash" && text == emptyBashResult {
+			return value, 0
 		}
 	case b.Content[0] == '[':
 		text = compactRawJSON(b.Content)
@@ -248,7 +280,8 @@ func (p *claudeHistoryParser) emitResults(rec *claudeTranscriptLine, sid, agentI
 			continue
 		}
 		var content claudeResultBlock
-		if !p.scanOnly {
+		tAgent := cmp.Or(agentID, tool.AgentID)
+		if !p.scanOnly || rec.ToolUseResult.size == 0 && rec.ToolUseResult.outputSpanBytes(tool.Name, tAgent, int(blk.Content)) > 0 {
 			if contents == nil {
 				_ = json.Unmarshal(rec.Message.v.Content, &contents)
 			}
@@ -256,7 +289,7 @@ func (p *claudeHistoryParser) emitResults(rec *claudeTranscriptLine, sid, agentI
 				content = contents[i]
 			}
 		}
-		if err := p.emitMatchedResult(rec, sid, cmp.Or(agentID, tool.AgentID), ts, tool, blk, content, results == 1); err != nil {
+		if err := p.emitMatchedResult(rec, sid, tAgent, ts, tool, blk, content, results == 1); err != nil {
 			return err
 		}
 	}
@@ -270,7 +303,7 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 		p.bytes.AddToolResult(tAgent, tool.Name, int64(blk.Content))
 	}
 	promptID := cmp.Or(p.promptID, tool.PromptID)
-	failed := blk.IsError || rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
+	failed := blk.IsError || rec.PermissionDecision != nil && (rec.PermissionDecision.Decision == "deny" || rec.PermissionDecision.Decision == "reject")
 	var skillName string
 	if !failed {
 		var err error
@@ -295,7 +328,7 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 	var block *string
 	var resultBytes int
 	if !failed {
-		if !p.scanOnly {
+		if len(content.Content) > 0 {
 			block, size = content.decoded(tool.Name)
 		}
 		if single {
@@ -310,5 +343,13 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 			span = rec.ToolUseResult.span(trRec, sid, tAgent, blk.ToolUseID, tool, block)
 		}
 	}
-	return p.appendRecord(rec.Cwd, rec.GitBranch, trRec, span, resultBytes)
+	hasSpan := resultBytes > 0
+	if rec.ToolUseResult.emptySpan {
+		resultBytes = 0
+	} else if hasSpan && rec.ToolUseResult.size == 0 {
+		if _, text := rec.ToolUseResult.output(tool.Name, block); text == "" {
+			resultBytes = 0
+		}
+	}
+	return p.appendRecord(rec.Cwd, rec.GitBranch, trRec, span, resultBytes, hasSpan)
 }

@@ -215,6 +215,14 @@ func TestHistoryClaudeUnsupportedOutput(t *testing.T) {
 }
 
 func TestHistoryClaudeDeniedResult(t *testing.T) {
+	for _, decision := range []string{"deny", "reject"} {
+		t.Run(decision, func(t *testing.T) {
+			testHistoryClaudeDeniedResult(t, decision)
+		})
+	}
+}
+
+func testHistoryClaudeDeniedResult(t *testing.T, decision string) {
 	const lines = `{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","name":"Bash","id":"denied"}]}}
 {"type":"user","permissionDecision":{"decision":"deny"},"toolUseResult":{"stdout":"UNSENT"},"message":{"content":[{"type":"tool_result","tool_use_id":"denied","content":"UNSENT"}]}}`
 	var results int
@@ -232,7 +240,7 @@ func TestHistoryClaudeDeniedResult(t *testing.T) {
 		}
 		return nil
 	})
-	for line := range strings.SplitSeq(lines, "\n") {
+	for line := range strings.SplitSeq(strings.Replace(lines, `"deny"`, fmt.Sprintf("%q", decision), 1), "\n") {
 		if err := p.handleLine([]byte(line), ""); err != nil {
 			t.Fatal(err)
 		}
@@ -329,7 +337,11 @@ func TestHistoryClaudeChildBash(t *testing.T) {
 				}
 			}
 		}
-		if tc.want == "" && len(outputs) != 0 || tc.want != "" && !slices.Equal(outputs, []string{tc.want}) {
+		var want []string
+		if tc.want != "" || tc.block == "(Bash completed with no output)" {
+			want = []string{tc.want}
+		}
+		if !slices.Equal(outputs, want) {
 			t.Errorf("block bytes=%d got %d parts, want %d bytes", len(tc.block), len(outputs), len(tc.want))
 		}
 	}

@@ -139,7 +139,7 @@ func TestHistoryCodexDirectPatch(t *testing.T) {
 		`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":"direct","status":"failed","changes":{"old.txt":{"type":"delete","content":"UNSENT"}},"stderr":"patch failed"}}}`,
 		`{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"direct","output":"duplicate"}}`)
 	a := result["direct"]
-	if len(result) != 1 || cxBoolTrue(a, "success") || cxStr(a, "arguments") != patch || cxStr(a, "output") != "Exit code: 1\nWall time: 0 seconds\nOutput:\npatch failed" {
+	if len(result) != 1 || cxBoolTrue(a, "success") || cxStr(a, "arguments") != patch || cxStr(a, "output") != "patch failed" {
 		t.Fatal("expected one failed patch without deleted contents")
 	}
 }

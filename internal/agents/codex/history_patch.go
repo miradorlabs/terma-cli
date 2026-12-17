@@ -3,7 +3,6 @@ package codex
 import (
 	"cmp"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -28,28 +27,34 @@ func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status stri
 		} `json:"item"`
 	}
 	var args string
+	var synthesized bool
+	durationMs := int64(-1)
 	if json.Unmarshal(raw, &pl) == nil {
 		if call.Name == "apply_patch" {
 			args = call.Arguments
+			if !call.At.IsZero() && !ts.Before(call.At) {
+				durationMs = ts.Sub(call.At).Milliseconds()
+			}
 		}
 		if args == "" {
-			args = p.patchArguments(pl.Item.Changes)
+			args, synthesized = p.patchArguments(pl.Item.Changes)
 		}
 	}
-	code := 0
-	if status != "completed" {
-		code = 1
-	}
-	body := cmp.Or(pl.Item.Stdout, pl.Item.Stderr)
-	if call.Name != "apply_patch" || call.Arguments == "" {
+	if synthesized {
 		p.bytes.AddTools("", int64(len(args)))
 	}
+	success := status == "completed"
+	body := cmp.Or(pl.Item.Stderr, pl.Item.Stdout)
+	out := body
+	if success {
+		body = cmp.Or(pl.Item.Stdout, pl.Item.Stderr)
+		out = "Exit code: 0\nWall time: 0 seconds\nOutput:\n" + body
+	}
 	p.bytes.AddToolResult("", "apply_patch", int64(len(body)))
-	out := fmt.Sprintf("Exit code: %d\nWall time: 0 seconds\nOutput:\n%s", code, body)
-	return p.emitToolResult(id, "apply_patch", args, out, codexContentLimit, code == 0, -1, p.traceBytes, ts)
+	return p.emitToolResult(id, "apply_patch", args, out, codexContentLimit, success, durationMs, p.traceBytes, ts)
 }
 
-func (p *codexHistoryParser) patchArguments(changes map[string]codexFileChange) string {
+func (p *codexHistoryParser) patchArguments(changes map[string]codexFileChange) (string, bool) {
 	var lines []string
 	for _, file := range slices.Sorted(maps.Keys(changes)) {
 		change := changes[file]
@@ -70,18 +75,22 @@ func (p *codexHistoryParser) patchArguments(changes map[string]codexFileChange) 
 		}
 	}
 	if len(lines) == 0 {
-		return ""
+		return "", false
 	}
 	if len(p.pendingCalls) == 1 {
-		for _, call := range p.pendingCalls {
+		for id, call := range p.pendingCalls {
 			if call.Name == "exec" {
-				if patch := literalPatch(call.Arguments, lines); patch != "" {
-					return patch
+				if call.Patch == nil {
+					call.Patch = literalPatch(call.Arguments)
+					p.pendingCalls[id] = call
+				}
+				if call.Patch.text != "" && slices.Equal(call.Patch.headers, slices.Sorted(slices.Values(lines))) {
+					return call.Patch.text, false
 				}
 			}
 		}
 	}
-	return "*** Begin Patch\n" + strings.Join(lines, "\n") + "\n*** End Patch"
+	return "*** Begin Patch\n" + strings.Join(lines, "\n") + "\n*** End Patch", true
 }
 
 func patchPath(cwd, file string) string {
@@ -101,10 +110,16 @@ func patchPath(cwd, file string) string {
 	return filepath.ToSlash(file)
 }
 
-func literalPatch(script string, headers []string) string {
+type codexPatchLiteral struct {
+	text    string
+	headers []string
+}
+
+func literalPatch(script string) *codexPatchLiteral {
+	candidate := &codexPatchLiteral{}
 	_, arg, ok := strings.Cut(script, "tools.apply_patch(")
 	if !ok || strings.Contains(arg, "tools.apply_patch(") {
-		return ""
+		return candidate
 	}
 	arg = strings.TrimSpace(arg)
 	var patch string
@@ -112,13 +127,16 @@ func literalPatch(script string, headers []string) string {
 		var tail string
 		patch, tail, ok = strings.Cut(arg[1:], "`")
 		if !ok || !strings.HasPrefix(strings.TrimSpace(tail), ")") || strings.Contains(patch, "${") || strings.Contains(patch, "\\") {
-			return ""
+			return candidate
 		}
-	} else if json.NewDecoder(strings.NewReader(arg)).Decode(&patch) != nil {
-		return ""
+	} else {
+		dec := json.NewDecoder(strings.NewReader(arg))
+		if dec.Decode(&patch) != nil || !strings.HasPrefix(strings.TrimSpace(arg[dec.InputOffset():]), ")") {
+			return candidate
+		}
 	}
 	if !strings.HasPrefix(patch, "*** Begin Patch\n") || !strings.HasSuffix(strings.TrimSpace(patch), "*** End Patch") {
-		return ""
+		return candidate
 	}
 	var got []string
 	for line := range strings.SplitSeq(patch, "\n") {
@@ -127,8 +145,6 @@ func literalPatch(script string, headers []string) string {
 		}
 	}
 	slices.Sort(got)
-	if slices.Equal(got, slices.Sorted(slices.Values(headers))) {
-		return patch
-	}
-	return ""
+	candidate.text, candidate.headers = patch, got
+	return candidate
 }

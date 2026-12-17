@@ -6,11 +6,12 @@ func (p *codexHistoryParser) acceptCommand(id, turn, cwd string) bool {
 	if turn != "" && turn != p.turnID {
 		return false
 	}
+	if cwd != "" && !sameCodexCwd(codexNormalizeCwd(cwd, ""), p.cwd) {
+		p.closeCall(id)
+		return false
+	}
 	if !p.multiCwd {
 		return true
-	}
-	if cwd != "" && !sameCodexCwd(codexNormalizeCwd(cwd, ""), p.cwd) {
-		return false
 	}
 	_, pending := p.pendingCalls[id]
 	return pending || turn != "" && !p.turnMoved

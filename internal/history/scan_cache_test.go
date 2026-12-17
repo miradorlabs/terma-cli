@@ -364,3 +364,33 @@ func mutableFiles(t *testing.T, e *confEnv) []string {
 	}
 	return out
 }
+
+func TestScanCacheReplansCodexFileChangeFromVersionFive(t *testing.T) {
+	r := newCacheRig(t)
+	src := codexRoutingEnv(t).src
+	file := r.src.files[0]
+	file.SourceSystem = "codex"
+	file.SessionID = confUUID("codex", "cached-patch", 1)
+	body := fmt.Sprintf(`{"type":"session_meta","payload":{"id":%q,"cwd":%q}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":"patch","status":"completed","changes":{"note.txt":{"type":"add"}}}}}
+`, file.SessionID, r.repo)
+	writeAged(t, file.Path, body, file.ModTime)
+	files := []agents.HistoryFile{file}
+	r.scan(src, r.resolver, files)
+	s, err := OpenStoreForUpload(r.stateDir, "acc1", "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.db.Exec("UPDATE scan_cache SET parser_version=5, segments_json='[]' WHERE source_system='codex' AND session_id=?", file.SessionID)
+	_ = s.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		t.Fatalf("cached %d rows: %v", n, err)
+	}
+	scans := r.scan(src, r.newResolver(true), files)
+	if segs := scans[0].segs; len(segs) != 1 || !segs[0].ok || segs[0].records != 2 {
+		t.Fatalf("missing patch plan: %s", routedRecords(scans))
+	}
+}
