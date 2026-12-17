@@ -19623,7 +19623,7 @@
         "read": false
       },
       "CLAUDE_CODE_PROPAGATE_TRACEPARENT": {
-        "description": "Set to `1` to propagate W3C trace context when `ANTHROPIC_BASE_URL` points at a custom proxy. Propagation covers the `traceparent` header on model and HTTP MCP requests and the `TRACEPARENT` environment variable for Bash, PowerShell, and hook subprocesses. By default, propagation is enabled only when connected directly to the Anthropic API. Added in v2.1.152. See Traces (beta)",
+        "description": "Set to `1` to propagate W3C trace context when `ANTHROPIC_BASE_URL` points at a custom proxy. While tracing is active, Claude Code then adds the `traceparent` header to model requests from your conversation and subagents and to `http` and `sse` MCP requests. Under the same conditions, it sets the `TRACEPARENT` environment variable for some local commands, such as Bash, PowerShell, and hook commands. See Traces (beta)",
         "read": false
       },
       "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST": {
@@ -20347,7 +20347,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-17T11:53:51.908632358Z",
+    "fetched_at": "2026-12-17T14:25:41.860983168Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

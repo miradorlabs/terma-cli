@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T11:53:51.908632358Z",
+  "generated_at": "2026-12-17T14:25:41.860983168Z",
   "versions": [
     {
       "harness": "claude",
@@ -14,20 +14,16 @@
       ],
       "support": "supported",
       "previous": "2.1.350",
-      "changes": 1,
-      "categories": {
-        "filesystem": 1
-      },
+      "changes": 0,
+      "categories": {},
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 1,
+        "informational": 0,
         "notable": 0
       },
-      "undocumented": 1,
-      "highlights": [
-        "Command no longer run: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (darwin/arm64)"
-      ],
+      "undocumented": 0,
+      "highlights": [],
       "signing": "valid",
       "needs_checks": true,
       "attempted_at": "2026-12-17T11:53:51.908632358Z",
@@ -38,31 +34,27 @@
       "name": "Claude Code",
       "version": "2.1.350",
       "released_at": "2026-12-16T19:16:30.877Z",
-      "captured_at": "2026-12-17T08:08:41.003774337Z",
+      "captured_at": "2026-12-17T14:25:41.860983168Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.349",
-      "changes": 1,
-      "categories": {
-        "filesystem": 1
-      },
+      "changes": 0,
+      "categories": {},
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 1
+        "notable": 0
       },
-      "undocumented": 1,
-      "highlights": [
-        "New command at turn: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (darwin/arm64)"
-      ],
+      "undocumented": 0,
+      "highlights": [],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-17T08:08:41.003774337Z",
-      "attempts": 3
+      "attempted_at": "2026-12-17T14:25:41.860983168Z",
+      "attempts": 4
     },
     {
       "harness": "claude",
