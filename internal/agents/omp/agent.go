@@ -46,6 +46,9 @@ func (Agent) Events() map[string]agents.Handler {
 	events["omp-context"] = contextObservation
 	events["omp-compaction"] = compaction
 	events["omp-skill"] = skillLoaded
+	events[eventCoachTool] = coachTool
+	events[eventCoachStop] = coachStop
+	events[eventCoachInterrupt] = coachInterrupt
 	return events
 }
 

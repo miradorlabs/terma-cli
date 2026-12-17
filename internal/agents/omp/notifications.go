@@ -42,7 +42,8 @@ func promptNotifications(ctx context.Context, env hookrun.Env) error {
 }
 
 type ompCommandInput struct {
-	Text string `json:"text"`
+	Text      string `json:"text"`
+	SessionID string `json:"session_id"`
 }
 
 func promptCommand(_ context.Context, env hookrun.Env) error {
@@ -52,7 +53,11 @@ func promptCommand(_ context.Context, env hookrun.Env) error {
 		return nil
 	}
 	msg, ok := env.NotificationCommand(in.Text)
-	if !ok || env.Stdout == nil {
+	if !ok {
+		return nil
+	}
+	recordCoachCommand(env, in.SessionID, in.Text)
+	if env.Stdout == nil {
 		return nil
 	}
 	_, err = io.WriteString(env.Stdout, msg)

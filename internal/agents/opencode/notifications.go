@@ -24,6 +24,7 @@ func notify(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	if msg, ok := env.NotificationCommand(in.Prompt); ok {
+		recordCoachCommand(env, in.SessionID, in.Prompt)
 		if env.Stdout == nil {
 			return nil
 		}

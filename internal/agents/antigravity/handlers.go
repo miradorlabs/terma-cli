@@ -39,11 +39,12 @@ type antigravityHookInput struct {
 		Name string          `json:"name"`
 		Args json.RawMessage `json:"args"`
 	} `json:"toolCall"`
-	InvocationNum     json.RawMessage `json:"invocationNum"`
-	InitialNumSteps   json.RawMessage `json:"initialNumSteps"`
-	ExecutionNum      json.RawMessage `json:"executionNum"`
-	TerminationReason string          `json:"terminationReason"`
-	FullyIdle         *bool           `json:"fullyIdle"`
+	InvocationNum      json.RawMessage `json:"invocationNum"`
+	InitialNumSteps    json.RawMessage `json:"initialNumSteps"`
+	ExecutionNum       json.RawMessage `json:"executionNum"`
+	TerminationReason  string          `json:"terminationReason"`
+	FullyIdle          *bool           `json:"fullyIdle"`
+	ContinuationActive *bool           `json:"continuationActive"`
 }
 
 const antigravityTool = "antigravity"
@@ -105,6 +106,9 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 	first := (!invocationKnown || invocation == 0) && (!stepsKnown || steps <= 1)
 	if !acp && invocationKnown && invocation == 0 {
 		inject = antigravityCommand(env, in.LastUserInput)
+		if inject != "" {
+			recordAntigravityCommand(env, in)
+		}
 	}
 	if inject == "" {
 		coached = coachInvocation(env, in, !acp && invocationKnown && invocation == 0)
@@ -333,10 +337,14 @@ func stop(ctx context.Context, env hookrun.Env) error {
 }
 
 func antigravityObserve(ctx context.Context, env hookrun.Env, hook string) error {
-	defer antigravityAck(env)
+	reason := ""
+	defer func() { antigravityStopOutput(env, reason) }()
 	in, ok := antigravityInput(env)
 	if !ok {
 		return nil
+	}
+	if hook == "Stop" {
+		reason = coachStop(env, in)
 	}
 	env.Cwd = in.cwd(env.Cwd)
 	r, err := env.Repo(ctx)

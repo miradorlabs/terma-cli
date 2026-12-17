@@ -70,7 +70,7 @@ console.log(JSON.stringify([a, b === undefined ? "undefined" : b, c, d === undef
 	if got, want := strings.TrimSpace(string(out)), `[{"handled":true},"undefined",{"handled":true},"undefined",["info:Terma coach is off.","info:Terma coach is off."]]`; got != want {
 		t.Errorf("input returned %s, want %s", got, want)
 	}
-	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\"}\nomp-command {\"text\":\"terma on\"}\n" {
+	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \",\"session_id\":\"s1\"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\",\"session_id\":\"s1\"}\nomp-command {\"text\":\"terma on\",\"session_id\":\"s1\"}\n" {
 		t.Errorf("hook calls = %q, want one omp-command for the phrase only", got)
 	}
 }

@@ -47,17 +47,24 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-function fakeTerma(dir, { fail = [], slow = [], delayed = {}, note = "" } = {}) {
+function fakeTerma(dir, { fail = [], slow = [], delayed = {}, note = "", replies = {} } = {}) {
   const log = join(dir, "hooks.log")
   const path = join(dir, "terma")
   const noteFile = join(dir, "note.txt")
   writeFileSync(noteFile, note)
+  const replying = Object.entries(replies)
+    .map(([e, text]) => {
+      const file = join(dir, e + ".reply")
+      writeFileSync(file, text)
+      return `[ "$2" = "${e}" ] && cat '${file}'`
+    })
+    .join("\n")
   const failing = fail.map((e) => `[ "$2" = "${e}" ] && exit 1`).join("\n")
   const hanging = slow.map((id) => `case "$input" in *'"${id}"'*) exec sleep 30;; esac`).join("\n")
   const waiting = Object.entries(delayed)
     .map(([e, secs]) => `[ "$2" = "${e}" ] && sleep ${secs} && : > '${join(dir, e + ".done")}'`)
     .join("\n")
-  writeFileSync(path, `#!/bin/sh\ninput=$(cat)\nif [ "$2" = "opencode-notify" ]; then printf '%s\\n' "$input" >> '${join(dir, "notify.log")}';\n${waiting}\ncat '${noteFile}'; exit 0; fi\nprintf '%s\\t%s\\n' "$2" "$input" >> '${log}'\n${hanging}\n${waiting}\n${failing}\nexit 0\n`)
+  writeFileSync(path, `#!/bin/sh\ninput=$(cat)\nif [ "$2" = "opencode-notify" ]; then printf '%s\\n' "$input" >> '${join(dir, "notify.log")}';\n${waiting}\ncat '${noteFile}'; exit 0; fi\nprintf '%s\\t%s\\n' "$2" "$input" >> '${log}'\n${hanging}\n${waiting}\n${failing}\n${replying}\nexit 0\n`)
   chmodSync(path, 0o700)
   return {
     argv: [path, "hook"],
@@ -3039,4 +3046,54 @@ test("one scenario through both entries gives the same wire and the same hook ca
     delete t.end
   }
   expect(two).toEqual(one)
+})
+
+describe("coach", () => {
+  const until = async (ok) => {
+    for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 25))
+    return ok()
+  }
+
+  test("a tool result carries the coach's text, and idle continues the turn once", async () => {
+    const prompts = []
+    const client = {
+      app: { log: async () => {} },
+      session: {
+        messages: async () => ({ data: [{ info: { role: "user" }, parts: [{ type: "text", text: "add a retry" }] }, { info: { role: "assistant" }, parts: [{ type: "text", text: "Done." }] }] }),
+        prompt: async (req) => void prompts.push(req),
+      },
+    }
+    const { r, hooks } = await start({}, { terma: { replies: { "opencode-tool": "Terma coach: check in", "opencode-stop": "Terma: add the line" } }, client })
+    await hooks.event(sessionCreated("ses_k"))
+    await hooks["chat.message"]({ sessionID: "ses_k" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "add a retry" }] })
+    await hooks["tool.execute.before"]({ tool: "bash", sessionID: "ses_k", callID: "c1" }, { args: { command: "go test ./..." } })
+    const out = { title: "t", output: "ok", metadata: { exit: 2 } }
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_k", callID: "c1" }, out)
+    expect(out.output).toBe("ok\n\nTerma coach: check in")
+    const call = r.terma.calls().find((c) => c.event === "opencode-tool")
+    expect(call.payload).toMatchObject({ session_id: "ses_k", tool: "bash", call_id: "c1", args: { command: "go test ./..." }, failed: true })
+    await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
+    expect(await until(() => prompts.length === 1)).toBe(true)
+    expect(prompts[0]).toEqual({ path: { id: "ses_k" }, body: { parts: [{ type: "text", text: "Terma: add the line", synthetic: true }] } })
+    await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
+    expect(await until(() => r.terma.calls().filter((c) => c.event === "opencode-stop").length === 2)).toBe(true)
+    const stops = r.terma.calls().filter((c) => c.event === "opencode-stop")
+    expect(stops.map((c) => [c.payload.reply, c.payload.active])).toEqual([["Done.", false], ["Done.", true]])
+    await hooks.dispose()
+  })
+
+  test("an aborted reply is an interrupt; a subagent is not coached", async () => {
+    const { r, hooks } = await start({})
+    await hooks.event(sessionCreated("ses_i"))
+    await hooks["chat.message"]({ sessionID: "ses_i" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "go" }] })
+    await hooks.event(ev("session.error", { sessionID: "ses_i", error: { name: "MessageAbortedError", data: {} } }))
+    await hooks.event(ev("session.error", { sessionID: "ses_i", error: { name: "APIError", data: {} } }))
+    expect(await until(() => r.terma.calls().some((c) => c.event === "opencode-interrupt"))).toBe(true)
+    await hooks.event(sessionCreated("ses_child", { parentID: "ses_i" }))
+    const out = { title: "t", output: "ok", metadata: {} }
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_child", callID: "c9" }, out)
+    expect(r.terma.calls().filter((c) => c.event === "opencode-interrupt").length).toBe(1)
+    expect(r.terma.calls().some((c) => c.event === "opencode-tool")).toBe(false)
+    await hooks.dispose()
+  })
 })
