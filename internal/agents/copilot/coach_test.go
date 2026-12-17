@@ -29,16 +29,17 @@ func copilotCoachRun(t *testing.T, dir string, h func(context.Context, hookrun.E
 	return got.AdditionalContext
 }
 
-func TestCopilotCoachStartsAndNudgesAtTheNextPrompt(t *testing.T) {
+func TestCopilotCoachStartsAndNudgesAfterTheFailingCall(t *testing.T) {
 	dir := t.TempDir()
 	hookruntest.CoachOn(t, dir)
 	if got := copilotCoachRun(t, dir, sessionStart, `{"session_id":"p1"}`); !strings.Contains(got, "copilot-instructions.md") {
 		t.Fatalf("start = %q", got)
 	}
+	var got string
 	for _, c := range []string{"a", "b", "c"} {
-		copilotCoachRun(t, dir, postToolUse, `{"session_id":"p1","tool_name":"bash","tool_input":{"command":"make test `+c+`"},"tool_result":{"result_type":"failure"}}`)
+		got = copilotCoachRun(t, dir, postToolUse, `{"session_id":"p1","tool_name":"bash","tool_input":{"command":"make test `+c+`"},"tool_result":{"result_type":"failure"}}`)
 	}
-	if got := copilotCoachRun(t, dir, prompt, `{"session_id":"p1","prompt":"again"}`); !strings.Contains(got, "`bash` has failed 3 times") {
-		t.Fatalf("prompt = %q", got)
+	if !strings.Contains(got, "`bash` has failed 3 times") {
+		t.Fatalf("third failure = %q", got)
 	}
 }

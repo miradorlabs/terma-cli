@@ -46,6 +46,7 @@ type cursorHookInput struct {
 	ModifiedFiles        []string        `json:"modified_files"`
 	ToolName             string          `json:"tool_name"`
 	Prompt               string          `json:"prompt"`
+	Text                 string          `json:"text"`
 	ToolInput            json.RawMessage `json:"tool_input"`
 	ToolUseID            string          `json:"tool_use_id"`
 	Duration             json.RawMessage `json:"duration"`

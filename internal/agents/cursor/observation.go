@@ -28,6 +28,9 @@ func cursorObserve(ctx context.Context, env hookrun.Env, hook string) error {
 		env.Logf("%v", err)
 		return nil
 	}
+	if hook == "beforeSubmitPrompt" && coachCommand(env, in) {
+		return nil
+	}
 	coachHook(env, in, hook)
 	env.Cwd = in.cwd(env.Cwd)
 	r, err := env.Repo(ctx)

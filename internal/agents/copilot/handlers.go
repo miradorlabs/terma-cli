@@ -15,15 +15,20 @@ import (
 )
 
 type hookInput struct {
-	SessionID  string          `json:"session_id"`
-	Cwd        string          `json:"cwd"`
-	Prompt     string          `json:"prompt"`
-	ToolName   string          `json:"tool_name"`
-	ToolInput  json.RawMessage `json:"tool_input"`
-	ToolResult struct {
+	SessionID      string          `json:"session_id"`
+	Cwd            string          `json:"cwd"`
+	Prompt         string          `json:"prompt"`
+	ToolName       string          `json:"tool_name"`
+	ToolInput      json.RawMessage `json:"tool_input"`
+	TranscriptPath string          `json:"transcript_path"`
+	TranscriptAlt  string          `json:"transcriptPath"`
+	StopHookActive bool            `json:"stop_hook_active"`
+	ToolResult     struct {
 		ResultType string `json:"result_type"`
 	} `json:"tool_result"`
 }
+
+func (in *hookInput) transcript() string { return cmp.Or(in.TranscriptPath, in.TranscriptAlt) }
 
 var editTools = map[string]bool{
 	"Edit": true, "Write": true, "MultiEdit": true, "NotebookEdit": true,
@@ -66,6 +71,7 @@ func prompt(ctx context.Context, env hookrun.Env) error {
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	if msg, ok := env.NotificationCommand(in.Prompt); ok {
+		recordCoachCommand(env, in)
 		return commandNote(env, msg)
 	}
 	promptSkills(ctx, env, in)
@@ -99,7 +105,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	coachObserve(env, in)
+	coachTool(env, in, false)
 	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
 		return nil
 	}
@@ -168,11 +174,19 @@ func editedPaths(raw json.RawMessage) []string {
 	return out
 }
 
+func postToolUseFailure(_ context.Context, env hookrun.Env) error {
+	if in, ok := readInput(env); ok {
+		coachTool(env, in, true)
+	}
+	return nil
+}
+
 func stop(ctx context.Context, env hookrun.Env) error {
 	in, ok := readInput(env)
 	if !ok {
 		return nil
 	}
+	coachStop(env, in)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {

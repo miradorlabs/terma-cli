@@ -6,6 +6,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 var coachProfile = coach.Profile{Harness: cursorTool, RulesFile: "the project's AGENTS.md (or a .cursor/rules file)"}
@@ -14,6 +15,15 @@ var coachEditTools = map[string]bool{"Write": true, "StrReplace": true, "Edit": 
 
 type coachOutput struct {
 	AdditionalContext string `json:"additional_context"`
+}
+
+type stopOutput struct {
+	FollowupMessage string `json:"followup_message"`
+}
+
+type promptBlock struct {
+	Continue    bool   `json:"continue"`
+	UserMessage string `json:"user_message"`
 }
 
 func openCoach(env hookrun.Env, in *cursorHookInput) (coach.Session, bool) {
@@ -30,13 +40,19 @@ func coachStart(env hookrun.Env, in *cursorHookInput) {
 	emitCoach(env, text)
 }
 
+func coachCall(in *cursorHookInput, failed bool) coach.Call {
+	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, coachEditTools[in.ToolName])
+	c.ID, c.Input = in.ToolUseID, string(in.ToolInput)
+	c.Failed = failed && strings.TrimSpace(string(in.IsInterrupt)) != "true"
+	return c
+}
+
 func coachTool(env hookrun.Env, in *cursorHookInput, failed bool) {
 	s, ok := openCoach(env, in)
 	if !ok || in.ToolName == "" {
 		return
 	}
-	interrupted := strings.TrimSpace(string(in.IsInterrupt)) == "true"
-	s.Observe(coach.Call{Tool: in.ToolName, Shape: coach.InputShape(in.ToolInput), Input: string(in.ToolInput), Failed: failed && !interrupted, Edit: coachEditTools[in.ToolName]})
+	s.Observe(coachCall(in, failed))
 	emitCoach(env, s.Take(coachProfile))
 }
 
@@ -48,9 +64,39 @@ func coachHook(env hookrun.Env, in *cursorHookInput, hook string) {
 	switch hook {
 	case "beforeSubmitPrompt":
 		s.Turn(in.Prompt)
+	case "afterAgentResponse":
+		s.Replied(in.Text)
 	case "preCompact":
 		s.Compacted()
+	case "stop":
+		coachStop(env, s, in)
 	}
+}
+
+func coachStop(env hookrun.Env, s coach.Session, in *cursorHookInput) {
+	if in.Status == "aborted" {
+		s.Interrupted()
+		return
+	}
+	loops, _, _ := hookrun.JSONNumber(in.LoopCount, true)
+	reason := s.Stop("", loops > 0, nil)
+	if reason != "" && env.Stdout != nil {
+		_ = json.NewEncoder(env.Stdout).Encode(stopOutput{FollowupMessage: reason})
+	}
+}
+
+func coachCommand(env hookrun.Env, in *cursorHookInput) bool {
+	msg, ok := env.NotificationCommand(in.Prompt)
+	if !ok {
+		return false
+	}
+	if c, ok := notifications.ParseCommand(in.Prompt); ok {
+		coach.RecordCommand(env.StateDir, cursorTool, in.id(), c.Verb, env.Time())
+	}
+	if env.Stdout != nil {
+		_ = json.NewEncoder(env.Stdout).Encode(promptBlock{Continue: false, UserMessage: msg})
+	}
+	return true
 }
 
 func emitCoach(env hookrun.Env, text string) {

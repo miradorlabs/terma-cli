@@ -3,6 +3,7 @@ package grok
 import (
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md"}
@@ -28,7 +29,26 @@ func coachAfterTool(env hookrun.Env, in *grokHookInput) string {
 		return ""
 	}
 	if in.ToolName != "" {
-		s.Observe(coach.CallFrom(in.ToolName, in.ToolInput, in.ToolResponse, coachEditTools[in.ToolName]))
+		c := coach.CallFrom(in.ToolName, in.ToolInput, in.ToolResponse, coachEditTools[in.ToolName])
+		c.ID = in.ToolUseID
+		s.Observe(c)
 	}
 	return s.Take(coachProfile)
+}
+
+func coachStop(env hookrun.Env, in *grokHookInput) error {
+	s, ok := openCoach(env, in)
+	if !ok || in.SubagentID != "" {
+		return nil
+	}
+	if reason := s.Stop(in.LastAssistantMessage, in.StopHookActive, nil); reason != "" {
+		return blockPrompt(env, reason)
+	}
+	return nil
+}
+
+func recordCoachCommand(env hookrun.Env, in *grokHookInput) {
+	if c, ok := notifications.ParseCommand(in.Prompt); ok {
+		coach.RecordCommand(env.StateDir, name, in.SessionID, c.Verb, env.Time())
+	}
 }
