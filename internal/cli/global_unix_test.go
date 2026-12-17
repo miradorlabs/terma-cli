@@ -5,6 +5,7 @@ package cli
 import (
 	"context"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -372,25 +373,25 @@ func TestSetupInstallsTheCoachOnEachSelectedAgent(t *testing.T) {
 				t.Fatalf("setup: %v\n%s", err, out)
 			}
 			a, _ := testApp.agents.Lookup(name)
-			wired := false
-			if h, ok := a.(agents.UserHooks); ok {
-				paths, _ := agents.UserHooksPaths(h)
-				for _, p := range paths {
-					data, _ := os.ReadFile(p)
-					wired = wired || strings.Contains(string(data), "hook")
-				}
-			}
-			if p, ok := a.(agents.HookPlugin); ok {
-				wired = wired || p.HookPluginInstalled()
-			}
 			if _, limited := a.(agents.CoachLimited); limited {
 				if !strings.Contains(out, "no Terma coach") {
 					t.Fatalf("setup did not say %s has no coach:\n%s", name, out)
 				}
 				return
 			}
-			if !wired {
-				t.Fatalf("setup wrote no coach wiring for %s:\n%s", name, out)
+			event, ok := coachStopEvent[name]
+			if !ok {
+				t.Fatalf("no coach stop event listed for %s", name)
+			}
+			roots := []string{home, os.Getenv("CODEX_HOME"), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("CLAUDE_CONFIG_DIR")}
+			if h, ok := a.(agents.UserHooks); ok {
+				paths, _ := agents.UserHooksPaths(h)
+				for _, p := range paths {
+					roots = append(roots, filepath.Dir(p))
+				}
+			}
+			if !treeContains(t, event, roots...) {
+				t.Fatalf("setup wrote no %s hook for %s:\n%s", event, name, out)
 			}
 			after := treeSnapshot(t, home, skip)
 			for _, other := range testApp.availableAgentNames() {
@@ -411,4 +412,34 @@ func TestSetupInstallsTheCoachOnEachSelectedAgent(t *testing.T) {
 			}
 		})
 	}
+}
+
+var coachStopEvent = map[string]string{
+	"claude":      `"Stop"`,
+	"codex":       "codex-stop",
+	"copilot":     "copilot-stop",
+	"cursor":      "cursor-stop",
+	"gemini":      "gemini-after-agent",
+	"grok":        "grok-stop",
+	"agy":         "antigravity-stop",
+	"antigravity": "antigravity-stop",
+	"omp":         "omp-stop",
+	"opencode":    "opencode-stop",
+	"pi":          `"coach-stop"`,
+}
+
+func treeContains(t *testing.T, needle string, roots ...string) bool {
+	t.Helper()
+	found := false
+	for _, root := range roots {
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || found {
+				return nil
+			}
+			data, _ := os.ReadFile(p)
+			found = strings.Contains(string(data), needle)
+			return nil
+		})
+	}
+	return found
 }

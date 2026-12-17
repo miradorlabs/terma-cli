@@ -74,7 +74,7 @@ func (r Refresher) Machine() (changed []string, readOnly []*config.ReadOnlyError
 		note(a.Name(), path, ok, err)
 	}
 	for _, a := range r.Agents.With[agents.UserHooks]() {
-		if refreshed[a.Name()] || !r.Agents.IsSupported(a.Name()) {
+		if refreshed[a.Name()] || !r.Agents.IsSelectable(a.Name()) {
 			continue
 		}
 		path, ok, err := r.refreshUserHooks(a)

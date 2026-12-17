@@ -108,7 +108,7 @@ func (m Machine) applyUserHooks(selected []string, install bool) (changed, notes
 	}
 	covered := m.userHookAgents(selected)
 	for _, a := range m.Agents.With[agents.UserHooks]() {
-		if !m.Agents.IsSupported(a.Name()) || m.Only && !slices.Contains(covered, a.Name()) {
+		if !m.Agents.IsSelectable(a.Name()) || m.Only && !slices.Contains(covered, a.Name()) {
 			continue
 		}
 		want := install && slices.Contains(covered, a.Name()) && !m.ManagedDeployed(a.Name())

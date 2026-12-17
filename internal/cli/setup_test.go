@@ -143,25 +143,25 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 		chosen[name] = true
 	}
 	form := testApp.harnessSelectionForm(chosen)
-	wantOrder := []string{"claude", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok", "muse", "cursor", "hermes", "gemini", "dsh"}
+	wantOrder := []string{"claude", "cursor", "codex", "copilot", "opencode", "omp", "pi", "gemini", "antigravity", "grok", "muse", "hermes", "dsh"}
 	if !testApp.agents.IsSupported("antigravity") {
-		wantOrder = []string{"claude", "codex", "copilot", "omp", "cursor", "opencode", "pi", "hermes", "gemini", "dsh", "antigravity", "grok", "muse"}
+		wantOrder = []string{"claude", "cursor", "codex", "copilot", "omp", "gemini", "opencode", "pi", "hermes", "dsh", "antigravity", "grok", "muse"}
 	}
 	if len(form.Items) != len(wantOrder) {
 		t.Fatalf("picker has %d items, want %d", len(form.Items), len(wantOrder))
 	}
-	leading := []string{"Claude Code & Desktop", "Codex TUI & Desktop", "Copilot (beta)", "OMP 18.18.2+ (beta)"}
+	leading := []string{"Claude Code & Desktop", "Cursor", "Codex TUI & Desktop", "Copilot (beta)", "OMP 18.18.2+ (beta)", "Gemini CLI"}
 	if testApp.agents.IsSupported("antigravity") {
-		leading = []string{"Claude Code & Desktop", "Codex TUI & Desktop", "Copilot (beta)", "OpenCode (beta)", "OMP 18.18.2+ (beta)", "Pi 1.5.0+ (beta)", "Antigravity 1.2.4+ (beta)", "Grok Build (beta)", "Muse Code 1.4.25+ (beta)"}
+		leading = []string{"Claude Code & Desktop", "Cursor", "Codex TUI & Desktop", "Copilot (beta)", "OpenCode (beta)", "OMP 18.18.2+ (beta)", "Pi 1.5.0+ (beta)", "Gemini CLI", "Antigravity 1.2.4+ (beta)", "Grok Build (beta)", "Muse Code 1.4.25+ (beta)"}
 	}
 	for i, label := range leading {
-		if item := form.Items[i]; item.Label != label || item.Disabled || !testApp.agents.IsSupported(wantOrder[i]) {
+		if item := form.Items[i]; item.Label != label || item.Disabled || !testApp.agents.IsSelectable(wantOrder[i]) {
 			t.Errorf("picker row %d = %+v, want %q supported and selectable", i, item, label)
 		}
 	}
 	for i, name := range wantOrder {
 		display := name
-		if a, ok := testApp.agents.Lookup(name); ok && !testApp.agents.IsSupported(name) {
+		if a, ok := testApp.agents.Lookup(name); ok && !testApp.agents.IsSelectable(name) {
 			display = a.DisplayName()
 		} else if s, _, ok := testApp.agents.Surface(name); ok {
 			display = s.DisplayName
@@ -170,7 +170,7 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 			t.Errorf("picker row %d = %q, want %q", i, form.Items[i].Label, display)
 		}
 		item := form.Items[i]
-		available := testApp.agents.IsSupported(name)
+		available := testApp.agents.IsSelectable(name)
 		if available {
 			if item.Disabled || !item.Selected || item.Detail != "detected" {
 				t.Errorf("%s should be selectable, ticked and marked detected: %+v", name, item)
@@ -215,7 +215,7 @@ func TestHarnessSelectionAntigravityOnWindows(t *testing.T) {
 }
 
 func TestHarnessSelectionFlags(t *testing.T) {
-	for _, name := range []string{"cursor", "hermes"} {
+	for _, name := range []string{"hermes", "dsh"} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: "claude," + name}); err == nil || !strings.Contains(err.Error(), "Coming Soon") {
 				t.Fatalf("setup error = %v", err)

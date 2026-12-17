@@ -28,6 +28,8 @@ func (Agent) Events() map[string]agents.Handler {
 	}
 }
 
+func (Agent) CoachOnly() {}
+
 func (Agent) FlushAfter() []string { return []string{"gemini-session-end"} }
 
 func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
