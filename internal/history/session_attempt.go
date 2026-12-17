@@ -98,7 +98,7 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 		MaxRecordTime: e.resumeMax,
 		AdmitPath:     e.resolver.admitPath(b.project.EnrollmentID),
 	}
-	commits := commitSession{commitBudget: q.opts.commits}
+	commits := commitSession{timedOut: q.opts.slowCheckouts}
 	streamErr := e.sp.source.ReadHistory(ctx, e.sp.file, readOpts, func(seg agents.HistorySegment) error {
 		if q.opts.PlanFirst {
 			if err := ctx.Err(); err != nil {

@@ -29,7 +29,7 @@ func TestHistoryCommitUpload(t *testing.T) {
 		if name != "claude" && name != "codex" {
 			continue
 		}
-		cases := []string{"on", "off", "no-content", "human", "wrong-file", "changed-origin", "all", "same-checkout"}
+		cases := []string{"on", "off", "no-content", "human", "wrong-file", "changed-origin", "all", "attached", "quoted", "same-checkout"}
 		if name == "claude" {
 			cases = append(cases, "config-edit", "heredoc", "add-heredoc")
 		}
@@ -65,6 +65,10 @@ func TestHistoryCommitUpload(t *testing.T) {
 					if err := os.Chtimes(filepath.Join(root, ".git", "config"), e.now, e.now); err != nil {
 						t.Fatal(err)
 					}
+				case "quoted":
+					cmd = "git -C \"" + root + "\" commit -m 'Gold wren'"
+				case "attached":
+					cmd = "git commit -am'Gold wren'"
 				case "same-checkout":
 					cmd = "git -C " + root + " commit -m 'Gold wren'"
 				case "all":
@@ -161,8 +165,25 @@ func TestHistoryCommitUpload(t *testing.T) {
 						t.Fatalf("commit routed to %q, want current remote %q", remote, confRemoteB)
 					}
 				}
-				if mode == "all" {
+				if mode == "all" || mode == "attached" {
 					checkSent(t, got, []string{semconv.TermaFilesTouchedEvent, semconv.TermaCheckoutIDKey}, nil)
+					for _, rec := range capture.records() {
+						switch rec.log.GetEventName() {
+						case semconv.TermaCommitEvent:
+							if branch, _ := confAttr(rec.attrs, semconv.VCSRefHeadNameKey); branch != "main" {
+								t.Errorf("wrong branch %q", branch)
+							}
+							for _, key := range []string{semconv.VCSRefHeadNameKey, semconv.VCSRefHeadTypeKey, semconv.TermaRepositoryWorktreeLinkedKey} {
+								if value, found := confAttr(rec.res, key); found {
+									t.Errorf("commit resource has %s=%s", key, value)
+								}
+							}
+						case semconv.TermaFilesTouchedEvent:
+							if _, ok := confAttr(rec.res, semconv.TermaRepositoryWorktreeLinkedKey); !ok {
+								t.Error("touch lost worktree flag")
+							}
+						}
+					}
 				}
 				if strings.Count(got, semconv.TermaCommitFileStatsReportedKey) != 1 || strings.Contains(got, "git_commit_id") != (name == "claude") {
 					t.Errorf("wrong commit record count or structured result ID")

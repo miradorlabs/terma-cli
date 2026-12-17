@@ -1,11 +1,11 @@
 package history
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -67,7 +67,7 @@ func TestHistoryCommitEqualsPostCommit(t *testing.T) {
 	}
 	commitGit(t, root, "switch", "-c", "today")
 	commitGit(t, root, "commit", "--allow-empty", "-m", "Later")
-	b := commitSession{commitBudget: &commitBudget{}}
+	b := commitSession{timedOut: &sync.Map{}}
 	seg := agents.HistorySegment{SessionID: id, Cwd: root, Git: []agents.HistoryGit{{Tool: "codex", At: at, Edits: paths}}}
 	b.enrich(t.Context(), &seg, target, time.Time{})
 	seg.Git = []agents.HistoryGit{{Tool: "codex", At: at, Command: "git commit -m 'Gold wren'", Output: output}}
@@ -88,7 +88,7 @@ func TestHistoryCommitSymlink(t *testing.T) {
 		t.Skip(err)
 	}
 	target := commitTarget(t, link)
-	b := commitSession{commitBudget: &commitBudget{}}
+	b := commitSession{timedOut: &sync.Map{}}
 	seg := agents.HistorySegment{SessionID: "s", Cwd: link, Git: []agents.HistoryGit{{Tool: "codex", At: time.Now(), Edits: []string{"a", filepath.Join(link, "b")}}}}
 	b.enrich(t.Context(), &seg, target, time.Time{})
 	if b.edits["a"].Tool != "codex" || b.edits["b"].Tool != "codex" {
@@ -137,7 +137,7 @@ func TestHistoryCommitFallback(t *testing.T) {
 			call := agents.HistoryGit{Tool: "claude-code", At: at, Command: "git commit", Output: out, SetID: func(string) { t.Error("unexpected full ID") }}
 			test.change(&r, &call)
 			seg := agents.HistorySegment{SessionID: "session-1", Cwd: root, Git: []agents.HistoryGit{{Tool: call.Tool, At: at, Edits: []string{"file"}}, call}}
-			b := commitSession{commitBudget: &commitBudget{}}
+			b := commitSession{timedOut: &sync.Map{}}
 			b.enrich(t.Context(), &seg, r, at)
 			if seg.SupplementalLogs != nil {
 				t.Fatal("unexpected commit")
@@ -152,17 +152,15 @@ func TestHistoryCommitLimit(t *testing.T) {
 	hookruntest.WriteFile(t, root, "file", "bird\n")
 	commitGit(t, root, "add", "file")
 	out := commitGit(t, root, "commit", "-m", "flock")
-	budget := &commitBudget{}
-	budget.attempts.Store(maxCommitLookups - 1)
+	b := commitSession{timedOut: &sync.Map{}, attempts: 63}
 	for i := range 2 {
-		b := commitSession{commitBudget: budget}
-		seg := agents.HistorySegment{SessionID: fmt.Sprint(i), Cwd: root, Git: []agents.HistoryGit{{Tool: "codex", At: time.Now(), Edits: []string{"file"}}, {Tool: "codex", Command: "git commit", Output: out, At: time.Now()}}}
+		seg := agents.HistorySegment{SessionID: "same", Cwd: root, Git: []agents.HistoryGit{{Tool: "codex", At: time.Now(), Edits: []string{"file"}}, {Tool: "codex", Command: "git commit", Output: out, At: time.Now()}}}
 		b.enrich(t.Context(), &seg, target, time.Time{})
 		if (seg.SupplementalLogs != nil) != (i == 0) {
-			t.Fatalf("limit failed on session %d", i)
+			t.Fatalf("limit failed on segment %d", i)
 		}
 	}
-	if budget.attempts.Load() != maxCommitLookups {
+	if b.attempts != 64 {
 		t.Fatal("looked up too many commits")
 	}
 }
@@ -208,14 +206,20 @@ func TestHistoryCommitTimeout(t *testing.T) {
 	}
 	path := os.Getenv("PATH")
 	t.Setenv("PATH", dir)
-	b := commitSession{commitBudget: &commitBudget{}}
+	b := commitSession{timedOut: &sync.Map{}}
 	call := agents.HistoryGit{Tool: "codex", At: time.Now(), Command: "git commit", Output: out}
 	edit := agents.HistoryGit{Tool: "codex", At: call.At, Edits: []string{"note"}}
 	seg := agents.HistorySegment{SessionID: "s", Cwd: root, Git: []agents.HistoryGit{edit, call, call}}
 	start := time.Now()
 	b.enrich(t.Context(), &seg, target, time.Time{})
-	if d := time.Since(start); seg.SupplementalLogs != nil || d < 400*time.Millisecond || d > 3*time.Second || b.attempts.Load() != 1 {
-		t.Fatalf("attempts=%d duration=%s", b.attempts.Load(), d)
+	if d := time.Since(start); seg.SupplementalLogs != nil || d < 400*time.Millisecond || d > 3*time.Second || b.attempts != 1 {
+		t.Fatalf("attempts=%d duration=%s", b.attempts, d)
+	}
+	seg.SessionID = "other"
+	next := commitSession{timedOut: b.timedOut}
+	next.enrich(t.Context(), &seg, target, time.Time{})
+	if next.attempts != 0 {
+		t.Error("timed out checkout retried in another session")
 	}
 	t.Setenv("PATH", path)
 	seg.Cwd, seg.Git = other, []agents.HistoryGit{edit, call}
@@ -310,10 +314,54 @@ func TestHistoryCommitAmend(t *testing.T) {
 		{Tool: "codex", At: at, Edits: []string{"nest.txt"}},
 		{Tool: "codex", At: at, Command: "git commit --amend -m Second", Output: second},
 	}}
-	b := commitSession{commitBudget: &commitBudget{}}
+	b := commitSession{timedOut: &sync.Map{}}
 	b.enrich(t.Context(), &seg, target, time.Time{})
 	got := seg.SupplementalLogs.GetResourceLogs()
 	if len(got) != 2 || !strings.Contains(got[0].String(), firstID) || !strings.Contains(got[1].String(), secondID) || !strings.Contains(got[1].String(), "note.txt") || !strings.Contains(got[1].String(), "nest.txt") {
 		t.Fatalf("missing amendment: %v\n%s", got, second)
+	}
+}
+
+func TestHistoryCommitCheckpointReplay(t *testing.T) {
+	root := hookruntest.InitRepo(t)
+	target := commitTarget(t, root)
+	hookruntest.WriteFile(t, root, "note", "Finch\n")
+	commitGit(t, root, "add", "note")
+	out := commitGit(t, root, "commit", "-m", "Bird")
+	now := time.Now()
+	slow := &sync.Map{}
+	build := func(id string, prior int) Chunk {
+		seg := makeNativeSegment("claude", id, root, "hello", now)
+		seg.Git = []agents.HistoryGit{{Tool: "claude-code", At: now, Edits: []string{"note"}}, {Tool: "claude-code", At: now, Command: "git commit", Output: out}}
+		b := commitSession{timedOut: slow}
+		for range prior {
+			b.enrich(t.Context(), &seg, target, time.Time{})
+			seg.SupplementalLogs = nil
+		}
+		b.enrich(t.Context(), &seg, target, time.Time{})
+		logs := seg.NativeLogs
+		logs.ResourceLogs = append(logs.ResourceLogs, seg.SupplementalLogs.GetResourceLogs()...)
+		body, err := proto.Marshal(logs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("session=%s, resources=%d, bytes=%d", id, len(logs.ResourceLogs), len(body))
+		return Chunk{Path: otlpLogsPath, Body: body}
+	}
+	ck := newChunkCheckpointer(checkpointState{})
+	first := build("session", 0)
+	if !strings.Contains(string(first.Body), semconv.TermaCommitFileStatsKey) {
+		t.Fatal("missing commit")
+	}
+	if _, err := ck.observe(first); err != nil {
+		t.Fatal(err)
+	}
+	acked, hash := ck.acked()
+	if strings.Contains(string(build("other", maxCommitLookups).Body), semconv.TermaCommitFileStatsKey) {
+		t.Fatal("exceeded session limit")
+	}
+	retry := newChunkCheckpointer(checkpointState{acked: acked, hash: hash})
+	if skip, err := retry.observe(build("session", 0)); err != nil || !skip {
+		t.Fatalf("acknowledged prefix must match: skip=%v err=%v", skip, err)
 	}
 }

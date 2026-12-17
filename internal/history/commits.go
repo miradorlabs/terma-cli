@@ -4,10 +4,10 @@ import (
 	"context"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -24,18 +24,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-const maxCommitLookups = 256
-
-type commitBudget struct {
-	attempts atomic.Int32
-	elapsed  atomic.Int64
-	timedOut sync.Map
-}
+const maxCommitLookups = 64
 
 type commitSession struct {
-	*commitBudget
-	edits map[string]agents.HistoryGit
-	root  string
+	timedOut *sync.Map
+	attempts int
+	edits    map[string]agents.HistoryGit
+	root     string
 }
 
 func commitRepo(seg *agents.HistorySegment, target RouteTarget) *hookrun.Repo {
@@ -56,24 +51,21 @@ func commitRepo(seg *agents.HistorySegment, target RouteTarget) *hookrun.Repo {
 	return &hookrun.Repo{Root: root, GitDir: gitDir, Remote: co.Remote, Repository: repo}
 }
 
-func (b *commitSession) rememberEdits(cwd string, call agents.HistoryGit) {
+func (b *commitSession) rememberEdits(r *hookrun.Repo, cwd string, call agents.HistoryGit) {
 	paths := call.Edits
 	call.Edits = nil
 	for _, path := range paths {
 		if path == "" || len(path) > 4096 || len(b.edits) >= 4096 {
 			continue
 		}
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(cwd, path)
-		}
-		if rel := hookrun.EditedPath(b.root, path); rel != "" {
+		if rel := r.AdmittedEdit(cwd, path); rel != "" {
 			b.edits[session.Normalize(rel)] = call
 		}
 	}
 }
 
 func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, target RouteTarget, until time.Time) {
-	if b.commitBudget == nil || len(seg.Git) == 0 || !target.Project.Policy.GitHooks {
+	if b.timedOut == nil || len(seg.Git) == 0 || !target.Project.Policy.GitHooks {
 		return
 	}
 	r := commitRepo(seg, target)
@@ -89,25 +81,30 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		if _, slow := b.timedOut.Load(r.Root); slow {
 			return
 		}
-		if ctx.Err() != nil || b.attempts.Load() >= maxCommitLookups || time.Duration(b.elapsed.Load()) >= 5*time.Second {
+		if ctx.Err() != nil || b.attempts >= maxCommitLookups {
 			return
 		}
 		if call.At.IsZero() || !until.IsZero() && call.At.After(until) {
 			continue
 		}
 		if call.Edits != nil {
-			b.rememberEdits(seg.Cwd, call)
+			b.rememberEdits(r, seg.Cwd, call)
 			continue
 		}
 		summary, ok := parseCommit(call.Command, call.Output, r.Root, seg.Cwd)
-		if !ok || len(b.edits) == 0 || b.attempts.Add(1) > maxCommitLookups {
+		if !ok {
+			if possibleCommit.MatchString(call.Command) {
+				clear(b.edits)
+			}
 			continue
 		}
+		if len(b.edits) == 0 {
+			continue
+		}
+		b.attempts++
 		start := time.Now()
 		head, ok := gitx.HistoryCommit(ctx, r.Root, r.GitDir, summary.short)
-		elapsed := time.Since(start)
-		b.elapsed.Add(int64(elapsed))
-		if !ok && elapsed >= gitx.HistoryCommitTimeout {
+		if !ok && time.Since(start) >= gitx.HistoryCommitTimeout {
 			b.timedOut.Store(r.Root, true)
 			return
 		}
@@ -116,15 +113,22 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 			continue
 		}
 		head.Branch = summary.branch
-		owners, touches := b.consumeEdits(head, call.Tool, seg.SessionID, summary.stageAll && toolContent)
+		owners, touches := b.consumeEdits(head, call, seg.SessionID, summary.stageAll && toolContent)
 		if len(owners) == 0 {
 			continue
 		}
 		event := hookrun.CommitEvent(r, head, []trailer.Trailer{{Tool: call.Tool, SessionID: seg.SessionID}}, owners)
 		event.Time = call.At
-		logs, err := delivery.HookLogs(target.Project.ProjectID, append(touches, event)...)
+		logs, err := delivery.HookLogs(target.Project.ProjectID, event)
 		if err != nil {
 			continue
+		}
+		if len(touches) > 0 {
+			files, err := delivery.HookLogs(target.Project.ProjectID, touches...)
+			if err != nil {
+				continue
+			}
+			logs.ResourceLogs = append(files.ResourceLogs, logs.ResourceLogs...)
 		}
 		if seg.SupplementalLogs == nil {
 			seg.SupplementalLogs = logs
@@ -137,18 +141,18 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 	}
 }
 
-func (b *commitSession) consumeEdits(head gitx.Commit, tool, sid string, reportTouches bool) (map[string]session.Key, []spool.Event) {
+func (b *commitSession) consumeEdits(head gitx.Commit, call agents.HistoryGit, sid string, reportTouches bool) (map[string]session.Key, []spool.Event) {
 	owners := map[string]session.Key{}
 	var touches []spool.Event
 	for _, f := range head.Files {
 		for _, name := range []string{f.Path, f.OldPath} {
 			key := session.Normalize(name)
 			edit, found := b.edits[key]
-			if !found {
+			if !found || edit.At.After(call.At) {
 				continue
 			}
 			delete(b.edits, key)
-			owners[key] = session.Key{Tool: tool, ID: sid}
+			owners[key] = session.Key{Tool: call.Tool, ID: sid}
 			if reportTouches && edit.CallID != "" && len(touches) < hookrun.MaxCommitFileStats {
 				touches = append(touches, spool.Event{Name: semconv.TermaFilesTouchedEvent, Time: edit.At, SessionID: sid, Attrs: map[string]any{
 					semconv.GenAIMainAgentNameKey: edit.Tool, semconv.GenAIToolCallIDKey: edit.CallID, semconv.GenAIToolNameKey: edit.Name,
@@ -166,15 +170,18 @@ type commitSummary struct {
 	root, stageAll        bool
 }
 
-var commitLine = regexp.MustCompile(`^\[([^[:space:]]+)( \(root-commit\))? ([0-9a-f]{7,64})\] (.+)$`)
+var possibleCommit = regexp.MustCompile(`(?s)\bgit\s+(?:-.*?)?commit\b`)
+var commitLine = regexp.MustCompile(`^\[(detached HEAD|[^[:space:]]+)( \(root-commit\))? ([0-9a-f]{7,64})\] (.+)$`)
 var commitCounts = regexp.MustCompile(`^ ([0-9]+) files? changed(?:, ([0-9]+) insertions?\(\+\))?(?:, ([0-9]+) deletions?\(-\))?$`)
 
 func parseCommit(cmd, output, root, cwd string) (commitSummary, bool) {
-	first, rest, _ := strings.Cut(output, "\n")
+	first, rest, _ := strings.Cut(strings.ReplaceAll(output, "\r\n", "\n"), "\n")
 	second, tail, _ := strings.Cut(rest, "\n")
-	if strings.HasPrefix(second, " Date: ") {
-		if _, err := time.Parse("Mon Jan 2 15:04:05 2006 -0700", second[7:]); err != nil {
-			return commitSummary{}, false
+	for strings.HasPrefix(second, " Author: ") || strings.HasPrefix(second, " Committer: ") || strings.HasPrefix(second, " Date: ") {
+		if strings.HasPrefix(second, " Date: ") {
+			if _, err := time.Parse("Mon Jan 2 15:04:05 2006 -0700", second[7:]); err != nil {
+				return commitSummary{}, false
+			}
 		}
 		second, tail, _ = strings.Cut(tail, "\n")
 	}
@@ -183,6 +190,9 @@ func parseCommit(cmd, output, root, cwd string) (commitSummary, bool) {
 		return commitSummary{}, false
 	}
 	s := commitSummary{branch: line[1], root: line[2] != "", short: line[3], title: line[4]}
+	if s.branch == "detached HEAD" {
+		s.branch = ""
+	}
 	for i, v := range []*int{&s.files, &s.added, &s.deleted} {
 		if counts[i+1] != "" {
 			n, err := strconv.Atoi(counts[i+1])
@@ -213,37 +223,97 @@ func commitCommand(command, root, cwd string) (stageAll, ok bool) {
 		return false, false
 	}
 	f, err := syntax.NewParser().Parse(strings.NewReader(command), "")
-	if err != nil || len(f.Stmts) != 1 {
+	if err != nil {
 		return false, false
 	}
-	git := func(stmt *syntax.Stmt, sub string) bool {
-		c, ok := stmt.Cmd.(*syntax.CallExpr)
-		if !ok || stmt.Background || stmt.Negated || len(stmt.Redirs) != 0 || len(c.Assigns) != 0 || len(c.Args) < 2 || c.Args[0].Lit() != "git" {
+	sameDir := func(w *syntax.Word) bool {
+		dir := w.Lit()
+		if len(w.Parts) == 1 {
+			switch q := w.Parts[0].(type) {
+			case *syntax.SglQuoted:
+				if !q.Dollar {
+					dir = q.Value
+				}
+			case *syntax.DblQuoted:
+				if !q.Dollar {
+					dir = (&syntax.Word{Parts: q.Parts}).Lit()
+				}
+			}
+		}
+		dir = strings.TrimRight(dir, "/")
+		return dir != "" && (dir == root || dir == cwd || dir == ".")
+	}
+	committed, first := false, true
+	var accept func(*syntax.Stmt, bool) bool
+	accept = func(stmt *syntax.Stmt, andNext bool) bool {
+		if stmt.Background || stmt.Negated {
 			return false
 		}
-		args := c.Args[1:]
-		if len(args) >= 3 && args[0].Lit() == "-C" {
-			dir := args[1].Lit()
-			if dir == "" || dir != root && dir != cwd && dir != "." {
+		if chain, ok := stmt.Cmd.(*syntax.BinaryCmd); ok {
+			return chain.Op == syntax.AndStmt && accept(chain.X, true) && accept(chain.Y, andNext)
+		}
+		c, ok := stmt.Cmd.(*syntax.CallExpr)
+		if !ok || len(c.Assigns) != 0 || len(c.Args) < 2 {
+			return false
+		}
+		for _, r := range stmt.Redirs {
+			if r.Op != syntax.DplOut || r.N == nil || r.N.Value != "2" || r.Word.Lit() != "1" {
 				return false
+			}
+		}
+		args := c.Args[1:]
+		cd := first && andNext && c.Args[0].Lit() == "cd"
+		first = false
+		if cd {
+			return len(args) == 1 && sameDir(args[0])
+		}
+		if c.Args[0].Lit() != "git" {
+			return false
+		}
+	options:
+		for len(args) >= 3 {
+			switch args[0].Lit() {
+			case "-C":
+				if !sameDir(args[1]) {
+					return false
+				}
+			case "-c":
+				key, _, found := strings.Cut(args[1].Lit(), "=")
+				if !found || !strings.Contains(key, ".") {
+					return false
+				}
+			default:
+				break options
 			}
 			args = args[2:]
 		}
-		if sub == "commit" && len(args) > 1 {
-			switch args[1].Lit() {
-			case "-a", "-am", "--all":
+		sub := args[0].Lit()
+		if committed {
+			return slices.Contains([]string{"status", "log", "show", "diff", "push"}, sub)
+		}
+		if sub != "commit" {
+			return sub == "add"
+		}
+		committed = true
+		for _, w := range args[1:] {
+			flag := w.Lit()
+			if flag == "--" {
+				break
+			}
+			prefix, _ := w.Parts[0].(*syntax.Lit)
+			if flag == "--all" || prefix != nil && stageAllFlag.MatchString(prefix.Value) {
 				stageAll = true
+				break
 			}
 		}
-		return args[0].Lit() == sub
+		return true
 	}
-	stmt := f.Stmts[0]
-	if chain, ok := stmt.Cmd.(*syntax.BinaryCmd); ok {
-		if stmt.Background || stmt.Negated || chain.Op != syntax.AndStmt || !git(chain.X, "add") {
+	for i, stmt := range f.Stmts {
+		if !accept(stmt, false) || i+1 < len(f.Stmts) && !stmt.Semicolon.IsValid() {
 			return false, false
 		}
-		stmt = chain.Y
 	}
-	ok = git(stmt, "commit")
-	return stageAll, ok
+	return stageAll, committed
 }
+
+var stageAllFlag = regexp.MustCompile(`^-[^mFcCtSuU-]*a`)
