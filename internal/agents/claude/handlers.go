@@ -57,6 +57,9 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
+	if err := coachStart(env, in); err != nil {
+		env.Logf("coach: %v", err)
+	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
 	if !ok {
 		return nil
@@ -111,6 +114,11 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	}
 	if !session.ValidID(in.SessionID) || claudeReadTools[in.ToolName] {
 		return nil
+	}
+	if !session.ValidID(in.AgentID) {
+		if err := coachAfterTool(env, in); err != nil {
+			env.Logf("coach: %v", err)
+		}
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	sess := session.Session{ID: in.SessionID, Tool: claudeTool, Model: in.Model}

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"io"
 	"io/fs"
 	"maps"
@@ -139,7 +140,7 @@ func runGrokHooks(t *testing.T, grok bool, owners ...string) *grokRun {
 		if !slices.Contains(run.sessions, h.Session) {
 			run.sessions = append(run.sessions, h.Session)
 		}
-		env := map[string]string{"CLAUDE_PROJECT_DIR": root}
+		env := map[string]string{"CLAUDE_PROJECT_DIR": root, coach.OffEnv: "off"}
 		if grok {
 			env["GROK_HOOK_EVENT"], env["GROK_HOOK_NAME"], env["GROK_SESSION_ID"], env["GROK_WORKSPACE_ROOT"] = h.Event, h.Name, h.Session, root
 		}

@@ -45,6 +45,7 @@ type cursorHookInput struct {
 	ToolCallCount        json.RawMessage `json:"tool_call_count"`
 	ModifiedFiles        []string        `json:"modified_files"`
 	ToolName             string          `json:"tool_name"`
+	Prompt               string          `json:"prompt"`
 	ToolInput            json.RawMessage `json:"tool_input"`
 	ToolUseID            string          `json:"tool_use_id"`
 	Duration             json.RawMessage `json:"duration"`
@@ -103,6 +104,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
+	coachStart(env, in)
 	env.Cwd = in.cwd(env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {

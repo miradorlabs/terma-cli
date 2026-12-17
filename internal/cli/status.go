@@ -2,6 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -38,6 +40,7 @@ Nothing is written and nothing is sent — run
 				}
 				fmt.Fprintf(out, "%-13s%s\n", label, r.Value)
 			}
+			fmt.Fprintf(out, "%-13s%s\n", "Coach:", coachSummary(app.stateDir, time.Now(), os.Getenv))
 			doctor.RenderSummary(out, doctor.Build(rep.Checks))
 			fmt.Fprintln(out, "Run `terma doctor` to verify hook execution and backend delivery.")
 			return nil

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
@@ -46,11 +47,12 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID)
-	if !ok || env.Stdout == nil {
-		return nil
+	coached := coachPrompt(env, in)
+	note := ""
+	if d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID); ok {
+		note = notifications.Wrap(notifications.Intro(claudeFiles, claudeAsk), d)
 	}
-	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.Wrap(notifications.Intro(claudeFiles, claudeAsk), d)}})
+	return emitCoach(env, "UserPromptSubmit", coach.Join(coached, note))
 }
 
 func harnessTurn(prompt string) bool {

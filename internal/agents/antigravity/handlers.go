@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"io"
 	"os"
 	"slices"
@@ -91,8 +92,8 @@ func antigravityAck(env hookrun.Env) {
 }
 
 func preInvocation(ctx context.Context, env hookrun.Env) error {
-	inject := ""
-	defer func() { antigravityRespond(env, inject) }()
+	inject, coached := "", ""
+	defer func() { antigravityRespond(env, coach.Join(coached, inject)) }()
 	in, ok := antigravityInput(env)
 	if !ok {
 		return nil
@@ -104,6 +105,9 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 	first := (!invocationKnown || invocation == 0) && (!stepsKnown || steps <= 1)
 	if !acp && invocationKnown && invocation == 0 {
 		inject = antigravityCommand(env, in.LastUserInput)
+	}
+	if inject == "" {
+		coached = coachInvocation(env, in, !acp && invocationKnown && invocation == 0)
 	}
 	r, err := env.Repo(ctx)
 	if err != nil {
@@ -213,6 +217,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
+	coachObserve(env, in)
 	env.Cwd = in.cwd(env.Cwd)
 	id := in.id()
 	sess := session.Session{ID: id, Tool: antigravityTool, Model: in.ModelName}

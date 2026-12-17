@@ -19,7 +19,7 @@ func TestCodexBlocksTheMutePhrase(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatalf("%v: %q", err, out.String())
 	}
-	if reason, _ := got["reason"].(string); len(got) != 2 || got["decision"] != "block" || !strings.HasPrefix(reason, "Terma notifications muted until ") || !strings.HasSuffix(reason, "Type `terma on` to resume sooner.") {
+	if reason, _ := got["reason"].(string); len(got) != 2 || got["decision"] != "block" || !strings.HasPrefix(reason, "Terma coach paused until ") || !strings.HasSuffix(reason, "Type `terma on` to resume sooner. TERMA_COACH=off is set here, so the coach stays off until it is removed.") {
 		t.Errorf("block = %v", got)
 	}
 }

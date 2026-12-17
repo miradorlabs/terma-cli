@@ -22,7 +22,7 @@ func TestGrokBlocksTheMutePhrase(t *testing.T) {
 	if err := json.Unmarshal(r.out.Bytes(), &got); err != nil {
 		t.Fatalf("%v: %q", err, r.out.String())
 	}
-	if got.Decision != "block" || got.Reason != "Terma notifications are off. If you ever want them back, type `terma on`." {
+	if got.Decision != "block" || got.Reason != "Terma coach is off. If you ever want it back, type `terma on`. TERMA_COACH=off is set here, so the coach stays off until it is removed." {
 		t.Errorf("block = %+v", got)
 	}
 }

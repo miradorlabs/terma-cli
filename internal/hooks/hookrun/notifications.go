@@ -20,7 +20,7 @@ func (e Env) notifyingProject(ctx context.Context) (string, bool) {
 }
 
 func (e Env) TakeNotifications(ctx context.Context, harness, sessionID string) (notifications.Delivery, bool) {
-	if !notifications.Enabled(e.StateDir) {
+	if !notifications.ServerNotes || !notifications.Enabled(e.StateDir) {
 		return notifications.Delivery{}, false
 	}
 	project, ok := e.notifyingProject(ctx)
@@ -41,7 +41,7 @@ func (e Env) NotificationCommand(prompt string) (string, bool) {
 	if !ok || e.StateDir == "" {
 		return "", false
 	}
-	msg, err := c.Run(e.StateDir, e.Time().Local(), notifications.EnvMuted(e.Getenv), notifications.InAgent)
+	msg, err := c.Run(e.StateDir, e.Time().Local(), notifications.CoachEnvOff(e.Getenv), notifications.InAgent)
 	if err != nil {
 		e.Logf("%v", err)
 		return "Terma could not save that setting: " + err.Error(), true

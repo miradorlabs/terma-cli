@@ -56,7 +56,7 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 		}
 		return msg
 	}
-	const off = "Terma notifications are off (experimental). Type `terma on` to turn them on."
+	const off = "Terma coach is off (experimental). Type `terma on` to turn it on."
 	if got := run(Command{Verb: "status"}, at); got != off {
 		t.Errorf("status before opting in = %q", got)
 	}
@@ -66,13 +66,13 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	if _, err := os.Stat(mutePath(dir)); !os.IsNotExist(err) {
 		t.Errorf("a snooze before opting in wrote the mute file: %v", err)
 	}
-	if got := run(Command{Verb: "on"}, at); got != "Terma notifications are on (experimental): Terma adds feedback on your session at the end of agent replies. Type `terma snooze` (until tomorrow) to pause them or `terma off` to turn them off." || !Enabled(dir) {
+	if got := run(Command{Verb: "on"}, at); got != "Terma coach is on (experimental): short coaching lines in your agent's replies, from this machine only. Type `terma snooze` (until tomorrow) to pause it or `terma off` to turn it off." || !Enabled(dir) {
 		t.Errorf("on = %q, enabled %v", got, Enabled(dir))
 	}
-	if got := run(Command{Verb: "status"}, at); got != "Terma notifications are on (experimental). To pause them, type `terma snooze` (until tomorrow), or `terma off` to turn them off." {
+	if got := run(Command{Verb: "status"}, at); got != "Terma coach is on (experimental). To pause it, type `terma snooze` (until tomorrow), or `terma off` to turn it off." {
 		t.Errorf("status = %q", got)
 	}
-	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != "Terma notifications muted until Wed Dec 9 00:00. Type `terma on` to resume sooner." {
+	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != "Terma coach paused until Wed Dec 9 00:00. Type `terma on` to resume sooner." {
 		t.Errorf("snooze = %q", got)
 	}
 	if m := ReadMute(dir); !m.Active(at.Add(11*time.Hour)) || m.Active(at.Add(12*time.Hour)) {
@@ -81,19 +81,19 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	if got := run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(time.Minute)); !strings.Contains(got, "until Tue Dec 8 13:01") {
 		t.Errorf("a second snooze = %q, %+v", got, ReadMute(dir))
 	}
-	if got := run(Command{Verb: "status"}, at.Add(2*time.Minute)); !strings.Contains(got, "muted until Tue Dec 8 13:01") {
+	if got := run(Command{Verb: "status"}, at.Add(2*time.Minute)); !strings.Contains(got, "paused until Tue Dec 8 13:01") {
 		t.Errorf("status while snoozed = %q", got)
 	}
-	if got := run(Command{Verb: "on"}, at.Add(30*time.Minute)); !strings.HasPrefix(got, "Terma notifications are on (experimental)") {
+	if got := run(Command{Verb: "on"}, at.Add(30*time.Minute)); !strings.HasPrefix(got, "Terma coach is on (experimental)") {
 		t.Errorf("on while snoozed = %q", got)
 	}
 	if m := ReadMute(dir); m.Active(at.Add(30*time.Minute)) || !m.silenced(at.Add(29*time.Minute)) {
 		t.Errorf("after on = %+v; want the snooze over and what came before it silenced", m)
 	}
-	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); got != "Terma notifications are off. If you ever want them back, type `terma on`." || Enabled(dir) {
+	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); got != "Terma coach is off. If you ever want it back, type `terma on`." || Enabled(dir) {
 		t.Errorf("off = %q, enabled %v", got, Enabled(dir))
 	}
-	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); !strings.HasPrefix(got, "Terma notifications are off.") {
+	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); !strings.HasPrefix(got, "Terma coach is off.") {
 		t.Errorf("off twice = %q", got)
 	}
 	if got := run(Command{Verb: "status"}, at.Add(time.Hour)); got != off {
@@ -102,10 +102,10 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	if got := run(Command{Verb: "snooze", Snooze: "1w"}, at.Add(time.Hour)); got != off {
 		t.Errorf("snooze after opting out = %q", got)
 	}
-	if got, _ := (Command{Verb: "status"}).Run(dir, at, true, InAgent); !strings.Contains(got, MuteEnv+"=off is set") {
+	if got, _ := (Command{Verb: "status"}).Run(dir, at, true, InAgent); !strings.Contains(got, CoachEnv+"=off is set") {
 		t.Errorf("status with the env override = %q", got)
 	}
-	if got, _ := (Command{Verb: "on"}).Run(dir, at, true, InAgent); !strings.Contains(got, "stay off until it is removed") {
+	if got, _ := (Command{Verb: "on"}).Run(dir, at, true, InAgent); !strings.Contains(got, "stays off until it is removed") {
 		t.Errorf("on with the env override = %q", got)
 	}
 }

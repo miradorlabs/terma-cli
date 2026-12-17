@@ -49,6 +49,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
+	coachStart(env, in)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {
@@ -68,7 +69,7 @@ func prompt(ctx context.Context, env hookrun.Env) error {
 		return commandNote(env, msg)
 	}
 	promptSkills(ctx, env, in)
-	return showNotifications(ctx, env, in.SessionID)
+	return showNotifications(ctx, env, in.SessionID, coachPrompt(env, in))
 }
 
 func promptSkills(ctx context.Context, env hookrun.Env, in *hookInput) {
@@ -98,6 +99,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
+	coachObserve(env, in)
 	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
 		return nil
 	}

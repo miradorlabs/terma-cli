@@ -1,0 +1,89 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/coach"
+	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
+)
+
+func TestStaleCoachSkillDirsAreOnlyTermaManagedCopies(t *testing.T) {
+	home := t.TempDir()
+	managed := filepath.Join(home, ".agents", "skills", staleCoachSkill)
+	unmanaged := filepath.Join(home, ".claude", "skills", staleCoachSkill)
+	for _, d := range []string{managed, unmanaged} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	meta, _ := json.Marshal(agents.ManagedSkillMetadata{SchemaVersion: agents.ManagedSkillMetadataVersion, SkillName: staleCoachSkill})
+	if err := os.WriteFile(filepath.Join(managed, agents.ManagedSkillMetadataFile), meta, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	found := []agents.AgentTools{
+		{Skills: []agents.Skill{{Name: staleCoachSkill, Path: "~/.agents/skills/" + staleCoachSkill, Managed: true}}},
+		{Skills: []agents.Skill{{Name: staleCoachSkill, Path: unmanaged, Managed: true}, {Name: "other", Path: managed, Managed: true}}},
+		{Skills: []agents.Skill{{Name: staleCoachSkill, Path: managed, Managed: true}}},
+	}
+	got := staleCoachSkillDirs(found, home)
+	if len(got) != 1 || got[0] != managed {
+		t.Fatalf("stale dirs = %v, want only %s", got, managed)
+	}
+}
+
+func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	none := func(string) string { return "" }
+	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "off (type `terma on`") {
+		t.Fatalf("before opt-in = %q", got)
+	}
+	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, false, notifications.InAgent); err != nil {
+		t.Fatal(err)
+	}
+	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "on, guide v1") {
+		t.Fatalf("opted in = %q", got)
+	}
+	if got := coachSummary(dir, now, func(k string) string {
+		if k == coach.OffEnv {
+			return "off"
+		}
+		return ""
+	}); !strings.HasPrefix(got, "off (TERMA_COACH") {
+		t.Fatalf("env off = %q", got)
+	}
+	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, false, notifications.InAgent); err != nil {
+		t.Fatal(err)
+	}
+	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "paused") {
+		t.Fatalf("snoozed = %q", got)
+	}
+}
+
+func TestTopLevelOnOffAndSnoozeSwitchTheCoach(t *testing.T) {
+	useConfigDir(t, t.TempDir())
+	if _, err := runTerma(t, "on"); err == nil || err.Error() != errTornDown.Error() {
+		t.Fatalf("before setup = %v; want %q", err, errTornDown)
+	}
+	if err := config.MarkStateReady(testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(notifications.MuteEnv, "")
+	t.Setenv(coach.OffEnv, "")
+	if out, err := runTerma(t, "on"); err != nil || !strings.Contains(out, "Terma coach is on") || !notifications.Enabled(testApp.stateDir) {
+		t.Fatalf("on = %q, %v", out, err)
+	}
+	if out, err := runTerma(t, "snooze"); err != nil || !strings.Contains(out, "Terma coach paused until") {
+		t.Fatalf("snooze = %q, %v", out, err)
+	}
+	if out, err := runTerma(t, "off"); err != nil || !strings.Contains(out, "Terma coach is off") || notifications.Enabled(testApp.stateDir) {
+		t.Fatalf("off = %q, %v", out, err)
+	}
+}

@@ -3,6 +3,7 @@ package omp
 import (
 	"cmp"
 	"context"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
@@ -94,6 +95,9 @@ func compaction(ctx context.Context, env hookrun.Env) error {
 	if err != nil {
 		env.Logf("%v", err)
 		return nil
+	}
+	if s, ok := coach.Open(env.StateDir, env.Getenv, coachProfile.Harness, in.SessionID, env.Time()); ok {
+		s.Compacted()
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
 	if !ok {

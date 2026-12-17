@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"io"
 	"os"
 	"path/filepath"
@@ -163,7 +164,7 @@ func replay(t *testing.T, fixture string, o replayOpts) *replayRun {
 			payload = string(o.edit(h.Event, []byte(payload)))
 		}
 		event := "grok-" + strings.ReplaceAll(h.Event, "_", "-")
-		env := map[string]string{"GROK_HOOK_EVENT": h.Event, "CLAUDE_PROJECT_DIR": root}
+		env := map[string]string{"GROK_HOOK_EVENT": h.Event, "CLAUDE_PROJECT_DIR": root, coach.OffEnv: "off"}
 		var stdout bytes.Buffer
 		dispatch.Run(context.Background(), deps, dispatch.Request{
 			Event: event, Stdin: strings.NewReader(payload), Stdout: &stdout, Stderr: io.Discard,

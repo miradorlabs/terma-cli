@@ -1,0 +1,147 @@
+package claude
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/coach"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+)
+
+func coachEnv(t *testing.T, payload map[string]string) (hookrun.Env, *bytes.Buffer) {
+	t.Helper()
+	data, _ := json.Marshal(payload)
+	out := &bytes.Buffer{}
+	dir := t.TempDir()
+	hookruntest.CoachOn(t, dir)
+	return hookrun.Env{StateDir: dir, Cwd: t.TempDir(), Getenv: func(string) string { return "" }, Now: time.Now(), Stdout: out, Stdin: bytes.NewReader(data)}, out
+}
+
+func coachContext(t *testing.T, out *bytes.Buffer, event string) string {
+	t.Helper()
+	if out.Len() == 0 {
+		return ""
+	}
+	var got promptOutput
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("%v: %q", err, out.String())
+	}
+	if got.HookSpecificOutput.HookEventName != event {
+		t.Fatalf("event = %q, want %q", got.HookSpecificOutput.HookEventName, event)
+	}
+	return got.HookSpecificOutput.AdditionalContext
+}
+
+func TestClaudeSessionStartInjectsCoachCore(t *testing.T) {
+	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "source": "compact"})
+	if err := sessionStart(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	got := coachContext(t, out, "SessionStart")
+	if !strings.Contains(got, "Terma coach v1 is on") || !strings.Contains(got, "CLAUDE.md or AGENTS.md") {
+		t.Fatalf("context = %q", got)
+	}
+}
+
+func TestClaudeCoachStaysSilentUntilOptInAndUnderTheEnvOverride(t *testing.T) {
+	env, out := coachEnv(t, map[string]string{"session_id": "sess-1"})
+	env.Getenv = func(k string) string {
+		if k == coach.OffEnv {
+			return "off"
+		}
+		return ""
+	}
+	if err := sessionStart(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("TERMA_COACH=off printed %q", out.String())
+	}
+	env.Getenv, env.StateDir = func(string) string { return "" }, t.TempDir()
+	env.Stdin = bytes.NewReader([]byte(`{"session_id":"sess-1"}`))
+	if err := sessionStart(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("coach off printed %q", out.String())
+	}
+}
+
+func writeTranscript(t *testing.T, lines ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "t.jsonl")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func toolUse(id, cmd string) string {
+	return fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":%q,"name":"Bash","input":{"command":%q}}]}}`, id, cmd)
+}
+
+func toolResult(id string, failed bool) string {
+	return fmt.Sprintf(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":%q,"is_error":%v,"content":"boom"}]}}`, id, failed)
+}
+
+func TestClaudePromptNudgesAfterRepeatedTranscriptFailures(t *testing.T) {
+	tr := writeTranscript(t,
+		toolUse("a", "go test ./x"), toolResult("a", true),
+		toolUse("b", "go test ./y"), toolResult("b", true),
+		toolUse("c", "go test ./z"), toolResult("c", true))
+	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "transcript_path": tr, "prompt": "keep going"})
+	if err := userPromptSubmit(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	got := coachContext(t, out, "UserPromptSubmit")
+	if !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(got, "Terma coach v1 is on") {
+		t.Fatalf("context = %q", got)
+	}
+	env.Stdin = bytes.NewReader([]byte(`{"session_id":"sess-1","transcript_path":"` + tr + `","prompt":"and more"}`))
+	out.Reset()
+	if err := userPromptSubmit(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("second prompt re-counted the transcript: %q", out.String())
+	}
+}
+
+func TestClaudePostToolUseDeliversPendingNudgeMidTurn(t *testing.T) {
+	tr := writeTranscript(t,
+		toolUse("a", "make lint"), toolResult("a", true),
+		toolUse("b", "make lint"), toolResult("b", true),
+		toolUse("c", "make lint"), toolResult("c", true))
+	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "transcript_path": tr, "tool_name": "Edit"})
+	if err := postToolUse(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if got := coachContext(t, out, "PostToolUse"); !strings.Contains(got, "has failed 3 times") {
+		t.Fatalf("context = %q", got)
+	}
+}
+
+func TestCoachScanHoldsBackAnInFlightCall(t *testing.T) {
+	buf := []byte(toolUse("a", "ls") + "\n" + toolResult("a", false) + "\n" + toolUse("b", "go test") + "\n")
+	next, calls := parseCoachLines(buf, 100, 0)
+	if len(calls) != 1 || calls[0].Shape != "ls" {
+		t.Fatalf("calls = %+v", calls)
+	}
+	want := int64(100 + len(toolUse("a", "ls")) + 1 + len(toolResult("a", false)) + 1)
+	if next != want {
+		t.Fatalf("next = %d, want %d (start of the unresolved call)", next, want)
+	}
+	rest := []byte(toolUse("b", "go test") + "\n" + toolResult("b", true) + "\n")
+	_, calls = parseCoachLines(rest, next, 0)
+	if len(calls) != 1 || !calls[0].Failed || calls[0].Shape != "go test" {
+		t.Fatalf("resumed calls = %+v", calls)
+	}
+}

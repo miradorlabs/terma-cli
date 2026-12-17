@@ -10,8 +10,9 @@ import (
 
 const (
 	MuteEnv     = "TERMA_NOTIFICATIONS"
+	CoachEnv    = "TERMA_COACH"
 	MuteHint    = "Not useful? Type `terma snooze` (until tomorrow) or `terma off`."
-	Welcome     = "New (experimental): Terma adds feedback on your session here. Type `terma snooze` (until tomorrow) to pause it, `terma off` to turn it off, or `terma status`."
+	Welcome     = "New (experimental): the Terma coach adds short coaching lines to your agent's replies. Type `terma snooze` (until tomorrow) to pause it, `terma off` to turn it off, or `terma status`."
 	muteFile    = "mute"
 	welcomeFile = "welcomed"
 	enabledFile = "enabled"
@@ -22,6 +23,25 @@ type optIn struct {
 }
 
 func enabledPath(stateDir string) string { return filepath.Join(Dir(stateDir), enabledFile) }
+
+var ServerNotes = false
+
+func OptedInAt(stateDir string) (time.Time, bool) {
+	var o optIn
+	if !read(enabledPath(stateDir), &o) {
+		return time.Time{}, false
+	}
+	return o.At, true
+}
+
+func Active(stateDir string, now time.Time) (time.Time, bool) {
+	at, ok := OptedInAt(stateDir)
+	if !ok {
+		return time.Time{}, false
+	}
+	m := ReadMute(stateDir)
+	return at, !m.Forever && !m.Active(now)
+}
 
 func OptIn(stateDir string, now time.Time) error {
 	return write(enabledPath(stateDir), optIn{At: now.UTC()})
@@ -61,6 +81,17 @@ func ReadMute(stateDir string) Mute {
 
 func EnvMuted(getenv func(string) string) bool {
 	return getenv != nil && strings.EqualFold(strings.TrimSpace(getenv(MuteEnv)), "off")
+}
+
+func CoachEnvOff(getenv func(string) string) bool {
+	if getenv == nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(getenv(CoachEnv))) {
+	case "off", "0", "false", "no":
+		return true
+	}
+	return false
 }
 
 type Form string
@@ -109,34 +140,34 @@ func (c Command) Run(stateDir string, now time.Time, envOff bool, f Form) (strin
 		return status(ReadMute(stateDir), enabled, now, envOff, f), nil
 	case "off":
 		if err := os.Remove(enabledPath(stateDir)); err != nil && !os.IsNotExist(err) {
-			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+			return "", fmt.Errorf("save the Terma coach setting: %w", err)
 		}
-		return "Terma notifications are off. If you ever want them back, type " + f.cmd("on") + "." + envNote(envOff), nil
+		return "Terma coach is off. If you ever want it back, type " + f.cmd("on") + "." + envNote(envOff), nil
 	case "snooze":
 		if !enabled {
 			return offNote(f), nil
 		}
 		until := snoozeUntil(c.Snooze, now)
 		if err := write(mutePath(stateDir), Mute{Until: until}); err != nil {
-			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+			return "", fmt.Errorf("save the Terma coach setting: %w", err)
 		}
-		return "Terma notifications muted until " + until.Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner." + envNote(envOff), nil
+		return "Terma coach paused until " + until.Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner." + envNote(envOff), nil
 	case "on":
 		if !enabled || ReadMute(stateDir).Active(now) {
 			if err := write(mutePath(stateDir), Mute{Until: now}); err != nil {
-				return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+				return "", fmt.Errorf("save the Terma coach setting: %w", err)
 			}
 		}
 		if err := OptIn(stateDir, now); err != nil {
-			return "", fmt.Errorf("save the Terma notifications setting: %w", err)
+			return "", fmt.Errorf("save the Terma coach setting: %w", err)
 		}
-		return "Terma notifications are on (experimental): Terma adds feedback on your session at the end of agent replies. Type " + f.cmd("snooze") + " (until tomorrow) to pause them or " + f.cmd("off") + " to turn them off." + envNote(envOff), nil
+		return "Terma coach is on (experimental): short coaching lines in your agent's replies, from this machine only. Type " + f.cmd("snooze") + " (until tomorrow) to pause it or " + f.cmd("off") + " to turn it off." + envNote(envOff), nil
 	}
 	return "", fmt.Errorf("unknown notifications command %q", c.Verb)
 }
 
 func offNote(f Form) string {
-	return "Terma notifications are off (experimental). Type " + f.cmd("on") + " to turn them on."
+	return "Terma coach is off (experimental). Type " + f.cmd("on") + " to turn it on."
 }
 
 func snoozeUntil(d string, now time.Time) time.Time {
@@ -155,16 +186,16 @@ func status(m Mute, enabled bool, now time.Time, envOff bool, f Form) string {
 	case !enabled || m.Forever:
 		return offNote(f) + envNote(envOff)
 	case envOff:
-		return "Terma notifications are off: " + MuteEnv + "=off is set. Remove it to turn them back on."
+		return "Terma coach is off: " + CoachEnv + "=off is set. Remove it to turn it back on."
 	case m.Active(now):
-		return "Terma notifications are muted until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner."
+		return "Terma coach is paused until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner."
 	}
-	return "Terma notifications are on (experimental). To pause them, type " + f.cmd("snooze") + " (until tomorrow), or " + f.cmd("off") + " to turn them off."
+	return "Terma coach is on (experimental). To pause it, type " + f.cmd("snooze") + " (until tomorrow), or " + f.cmd("off") + " to turn it off."
 }
 
 func envNote(envOff bool) string {
 	if !envOff {
 		return ""
 	}
-	return " " + MuteEnv + "=off is set here, so they stay off until it is removed."
+	return " " + CoachEnv + "=off is set here, so the coach stays off until it is removed."
 }

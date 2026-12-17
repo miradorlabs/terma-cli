@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/agentstest"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
@@ -333,5 +334,20 @@ func TestARefreshKeepsTheDataDirectoryAHookWasGiven(t *testing.T) {
 	data, _ := os.ReadFile(hooks)
 	if err != nil || !strings.Contains(string(data), "XDG_DATA_HOME='/data'") || !strings.Contains(string(data), "TERMA_STATE_DIR=") {
 		t.Fatalf("refresh changed %v, %v:\n%s", changed, err, data)
+	}
+}
+
+func TestARefreshWritesTheCoachGuideQuietly(t *testing.T) {
+	state := t.TempDir()
+	r := Refresher{StateDir: state, Agents: agents.New()}
+	changed, _, err := r.Machine()
+	if err != nil || len(changed) != 0 {
+		t.Fatalf("Machine = %v, %v", changed, err)
+	}
+	if got := coach.Load(state); got.Version != coach.Embedded().Version {
+		t.Fatalf("coach guide version %d", got.Version)
+	}
+	if _, err := os.Stat(coach.LivePath(state)); err != nil {
+		t.Fatalf("coach guide not written: %v", err)
 	}
 }

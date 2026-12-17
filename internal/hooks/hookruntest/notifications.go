@@ -1,6 +1,7 @@
 package hookruntest
 
 import (
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"path/filepath"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 const NotifyAccount = "1111111111111111"
 
 func NotifyingState(t *testing.T, stateDir, root string, now time.Time) routing.State {
+	ServerNotes(t)
 	t.Helper()
 	st, err := routing.Create(stateDir, "default", NotifyAccount, func(s *routing.State) error {
 		_, err := s.Select(routing.Project{
@@ -36,6 +38,7 @@ func NotifyingState(t *testing.T, stateDir, root string, now time.Time) routing.
 
 func SeedInbox(t *testing.T, stateDir, harness, sessionID, account string, at time.Time) {
 	t.Helper()
+	ServerNotes(t)
 	s := notifications.Session{Harness: harness, ID: sessionID}
 	owner := notifications.Owner{Account: account, Project: ProjectID}
 	if _, ok := notifications.Take(stateDir, s, owner, at); ok {
@@ -56,9 +59,23 @@ func SeedInbox(t *testing.T, stateDir, harness, sessionID, account string, at ti
 
 func Getenv(on bool) func(string) string {
 	return func(k string) string {
-		if !on && k == notifications.MuteEnv {
+		if !on && k == notifications.MuteEnv || k == coach.OffEnv {
 			return "off"
 		}
 		return ""
 	}
+}
+
+func CoachOn(t *testing.T, stateDir string) {
+	t.Helper()
+	if _, err := (notifications.Command{Verb: "on"}).Run(stateDir, time.Now(), false, notifications.InAgent); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func ServerNotes(t *testing.T) {
+	t.Helper()
+	prev := notifications.ServerNotes
+	notifications.ServerNotes = true
+	t.Cleanup(func() { notifications.ServerNotes = prev })
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
@@ -30,10 +31,18 @@ func notify(ctx context.Context, env hookrun.Env) error {
 		return err
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	d, ok := env.TakeNotifications(ctx, name, in.SessionID)
-	if !ok || env.Stdout == nil {
+	coached := ""
+	if s, ok := coach.Open(env.StateDir, env.Getenv, name, in.SessionID, env.Time()); ok {
+		coached = s.Prompt(coachProfile, in.Prompt)
+	}
+	note := ""
+	if d, ok := env.TakeNotifications(ctx, name, in.SessionID); ok {
+		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("question")), d)
+	}
+	text := coach.Join(coached, note)
+	if text == "" || env.Stdout == nil {
 		return nil
 	}
-	_, err = io.WriteString(env.Stdout, notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("question")), d))
+	_, err = io.WriteString(env.Stdout, text)
 	return err
 }

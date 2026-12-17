@@ -10,10 +10,12 @@ import (
 )
 
 type geminiHookInput struct {
-	SessionID string          `json:"session_id"`
-	Cwd       string          `json:"cwd"`
-	ToolName  string          `json:"tool_name"`
-	ToolInput json.RawMessage `json:"tool_input"`
+	SessionID    string          `json:"session_id"`
+	Cwd          string          `json:"cwd"`
+	ToolName     string          `json:"tool_name"`
+	ToolInput    json.RawMessage `json:"tool_input"`
+	ToolResponse json.RawMessage `json:"tool_response"`
+	Prompt       string          `json:"prompt"`
 }
 
 const geminiTool = "gemini"
@@ -38,6 +40,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
+	coachStart(env, in)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {
@@ -48,7 +51,9 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 }
 
 func prompt(_ context.Context, env hookrun.Env) error {
-	_, _ = readGeminiInput(env)
+	if in, ok := readGeminiInput(env); ok {
+		coachPrompt(env, in)
+	}
 	return nil
 }
 
@@ -57,6 +62,7 @@ func afterTool(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
+	coachAfterTool(env, in)
 	if !geminiEditTools[in.ToolName] {
 		return nil
 	}

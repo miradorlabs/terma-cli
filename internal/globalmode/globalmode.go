@@ -41,5 +41,8 @@ func (m Machine) apply(selected []string, install bool, said, approved, then fun
 	for _, step := range m.TrustSteps(selected) {
 		then(step)
 	}
+	if install {
+		m.syncCoach(said, then)
+	}
 	return ro, nil
 }

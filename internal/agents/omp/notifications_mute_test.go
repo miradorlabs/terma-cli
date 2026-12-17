@@ -14,8 +14,8 @@ func TestOmpCommandAnswersOnlyTheMutePhrase(t *testing.T) {
 	env, _, out := ompPromptEnv(t, true)
 	run := Agent{}.Events()["omp-command"]
 	for _, c := range [][2]string{
-		{`{"text":"terma status"}`, "Terma notifications are on (experimental). To pause them, type `terma snooze` (until tomorrow), or `terma off` to turn them off."},
-		{`{"text":"terma off"}`, "Terma notifications are off. If you ever want them back, type `terma on`."},
+		{`{"text":"terma status"}`, "Terma coach is off: TERMA_COACH=off is set."},
+		{`{"text":"terma off"}`, "Terma coach is off. If you ever want it back, type `terma on`."},
 		{`{"text":"terma off please"}`, ""},
 		{`{"text":"hello"}`, ""},
 	} {
@@ -42,7 +42,7 @@ func TestExtensionHandlesTheMutePhraseWithoutATurn(t *testing.T) {
 	dir := t.TempDir()
 	calls := filepath.Join(dir, "calls")
 	hook := filepath.Join(dir, "hook.sh")
-	script := "#!/bin/sh\necho \"$1 $(cat)\" >> " + calls + "\n[ \"$1\" = omp-command ] || exit 0\nprintf 'Terma notifications are off.\\n'\n"
+	script := "#!/bin/sh\necho \"$1 $(cat)\" >> " + calls + "\n[ \"$1\" = omp-command ] || exit 0\nprintf 'Terma coach is off.\\n'\n"
 	if err := os.WriteFile(hook, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ console.log(JSON.stringify([a, b === undefined ? "undefined" : b, c, d === undef
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}
-	if got, want := strings.TrimSpace(string(out)), `[{"handled":true},"undefined",{"handled":true},"undefined",["info:Terma notifications are off.","info:Terma notifications are off."]]`; got != want {
+	if got, want := strings.TrimSpace(string(out)), `[{"handled":true},"undefined",{"handled":true},"undefined",["info:Terma coach is off.","info:Terma coach is off."]]`; got != want {
 		t.Errorf("input returned %s, want %s", got, want)
 	}
 	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\"}\nomp-command {\"text\":\"terma on\"}\n" {

@@ -23,6 +23,7 @@ func TestNotificationsNeedASignedInRoutedProject(t *testing.T) {
 		{"server key", func(e *Env) { e.ServerKey = true }, false},
 		{"no routing state", func(e *Env) { e.Routing = NewRouting("default", nil) }, false},
 		{"expired policy", func(e *Env) { e.Now = now.Add(8 * 24 * time.Hour) }, false},
+		{"server notes disabled", func(*Env) {}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, stateDir := hookruntest.InitRepo(t), t.TempDir()
@@ -32,6 +33,9 @@ func TestNotificationsNeedASignedInRoutedProject(t *testing.T) {
 				c.edit(&env)
 			}
 			hookruntest.SeedInbox(t, stateDir, "agent", "sess-1", hookruntest.NotifyAccount, now)
+			if c.name == "server notes disabled" {
+				notifications.ServerNotes = false
+			}
 			d, ok := env.TakeNotifications(context.Background(), "agent", "sess-1")
 			if ok != c.wantTaken {
 				t.Fatalf("taken = %v (%+v), want %v", ok, d, c.wantTaken)
@@ -112,11 +116,11 @@ func TestThePhraseWorksWithoutARoutedProject(t *testing.T) {
 	stateDir := t.TempDir()
 	env := Env{StateDir: stateDir, Cwd: t.TempDir(), Routing: NewRouting("", nil), Now: time.Now()}
 	msg, ok := env.NotificationCommand("terma on")
-	if !ok || !strings.HasPrefix(msg, "Terma notifications are on (experimental)") || !notifications.Enabled(stateDir) {
+	if !ok || !strings.HasPrefix(msg, "Terma coach is on (experimental)") || !notifications.Enabled(stateDir) {
 		t.Fatalf("on = %q, %v; enabled %v", msg, ok, notifications.Enabled(stateDir))
 	}
 	msg, ok = env.NotificationCommand("terma off")
-	if !ok || msg != "Terma notifications are off. If you ever want them back, type `terma on`." || notifications.Enabled(stateDir) {
+	if !ok || msg != "Terma coach is off. If you ever want it back, type `terma on`." || notifications.Enabled(stateDir) {
 		t.Fatalf("off = %q, %v; enabled %v", msg, ok, notifications.Enabled(stateDir))
 	}
 	for _, p := range []string{"terma off now", "terminal on", "terminal off"} {

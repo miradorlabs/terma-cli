@@ -111,6 +111,9 @@ Every command is safe to run again.`,
 		app.newAgentsCommand(),
 		app.newToolsCommand(),
 		app.newNotificationsCommand(),
+		app.newOptInCommand("on", "Turn on the Terma coach in coding agents (experimental)"),
+		app.newOptInCommand("off", "Turn off the Terma coach in coding agents"),
+		app.newOptInCommand("snooze", "Pause the Terma coach until tomorrow"),
 	)
 	return root
 }

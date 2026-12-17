@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
@@ -78,6 +79,9 @@ func (r Refresher) Machine() (changed []string, readOnly []*config.ReadOnlyError
 		}
 		path, ok, err := r.refreshUserHooks(a)
 		note(a.Name(), path, ok, err)
+	}
+	if r.StateDir != "" {
+		_, _ = coach.Sync(r.StateDir)
 	}
 	return changed, readOnly, errors.Join(errs...)
 }
