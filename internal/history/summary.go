@@ -158,6 +158,7 @@ type Summary struct {
 	ProjectIssues   []ProjectIssue  `json:"project_issues,omitempty"`
 	Unreadable      []string        `json:"unreadable,omitempty"`
 
+	FinishPendingSince        time.Time      `json:"-"`
 	UnreadableRoots           int            `json:"-"`
 	RetryableDiscoveryBlocked int            `json:"-"`
 	DeferredItems             []DeferredItem `json:"-"`

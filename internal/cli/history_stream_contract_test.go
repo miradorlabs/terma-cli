@@ -1628,6 +1628,10 @@ func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
 	setupServerKey := func(t *testing.T) *historyFixture {
 		t.Helper()
 		fx := newHistoryFixture(t)
+		captureNotices(t, fx, func(string, uploadNotice) int {
+			t.Error("server-key upload reported status")
+			return 400
+		})
 		if err := os.Remove(fx.cxPath); err != nil {
 			t.Fatal(err)
 		}

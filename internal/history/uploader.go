@@ -87,7 +87,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		return t.ProjectID
 	}
 	planTotal, listed := 0, 0
+	var statusTotal *int
 	var progress *progressWriter
+	var status *uploadStatus
 	report := func(ev ProgressEvent) {
 		if ev.Overall > 0 {
 			ev.OverallTotal = planTotal
@@ -104,6 +106,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 				remaining = ev.OverallTotal - ev.Overall
 			}
 			progress.observe(&sum, remaining, false)
+		}
+		if status != nil && (ev.Kind == ProgressSessionDone || ev.Kind == ProgressSessionFailed) {
+			status.progress(ctx, opts, statusTotal)
 		}
 	}
 
@@ -124,6 +129,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 				remaining = 0
 			}
 			progress.observe(&sum, remaining, true)
+			if status != nil && status.finish(ctx, opts, &sum, err, progress, statusTotal) {
+				sum.FinishPendingSince = status.PendingSince
+			}
 			if opts.OnFinish != nil {
 				var status StatusStore
 				if store != nil {
@@ -167,6 +175,24 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			opts.OnStoreOpened(store.FenceAndClose)
 		}
 		opts.store = store
+		if opts.StatusAuth != nil && ctx.Err() == nil {
+			candidate, pending := beginUploadStatus(ctx, opts)
+			sum.FinishPendingSince = pending
+			if candidate != nil && !pending.IsZero() {
+				defer func() {
+					if ctx.Err() == nil && candidate.Finish != nil && !candidate.deliver(ctx, opts, 1) {
+						sum.FinishPendingSince = time.Time{}
+					}
+				}()
+			} else if candidate != nil {
+				start := func() { status = candidate.start(ctx, opts) }
+				if len(opts.OmittedSources) == 0 {
+					start()
+				} else {
+					opts.onFullUpload = start
+				}
+			}
+		}
 		if opts.Supervised {
 			job := backfillmeta.Job{Generation: opts.JobGeneration, FirstGeneration: opts.FirstGeneration}
 			progress = newProgressWriter(store, job, os.Getpid(), opts.Now, opts.Transport.WireBytesSent)
@@ -280,6 +306,9 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	}
 	if !opts.DryRun {
 		applyOrgBlocksToPlanned(works, orgBlocked, report, &sum)
+	}
+	if status != nil {
+		statusTotal = status.planTotal(opts, works)
 	}
 	plan := buildUploadPlan(works, !opts.DryRun)
 	planTotal = plan.Sessions

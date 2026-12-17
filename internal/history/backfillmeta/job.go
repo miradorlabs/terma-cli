@@ -39,6 +39,7 @@ type Job struct {
 	DiscoveryHome    string            `json:"discovery_home,omitempty"`
 	DiscoveryCwd     string            `json:"discovery_cwd,omitempty"`
 	DesiredState     string            `json:"desired_state"`
+	FullWindow       bool              `json:"full_window,omitempty"`
 	DesiredSince     string            `json:"desired_since,omitempty"`
 	ActiveWindow     string            `json:"active_window,omitempty"`
 	RetryFailed      bool              `json:"retry_failed,omitempty"`

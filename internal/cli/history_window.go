@@ -23,6 +23,7 @@ import (
 const historySinceAll = "all"
 
 const (
+	fullHistoryWindow   = 3650 * 24 * time.Hour
 	maxActiveWindowDays = 100 * 365
 	maxActiveWindow     = maxActiveWindowDays * 24 * time.Hour
 )
@@ -48,6 +49,10 @@ func historyErrorOf(err error) (code string, exit int) {
 		return he.code, he.exit
 	}
 	return historyErrFailed, 1
+}
+
+func fullHistorySelection(spec string, since, now time.Time) bool {
+	return since.IsZero() || strings.HasSuffix(strings.TrimSpace(spec), "d") && now.Sub(since) >= fullHistoryWindow
 }
 
 func parseHistorySince(spec string, now time.Time) (time.Time, error) {

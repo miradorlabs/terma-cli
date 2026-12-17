@@ -26,6 +26,7 @@ type Options struct {
 	OnOrgAccessLost  func(orgID, authURL string, epochs map[string]int64, at time.Time)
 	Sources          []agents.HistorySource
 	SourcesChosen    bool
+	OmittedSources   []agents.HistorySource
 	Filter           *relay.ContentFilter
 	Holdings         HoldingsChecker
 	Transport        *Transport
@@ -56,8 +57,11 @@ type Options struct {
 	AcquireLock      func() (func(), error)
 	OnStoreOpened    func(fenceAndClose func())
 	BeforeDiscover   func([]agents.HistorySource) error
+	StatusAuth       func(finish bool) (routing.State, string, error)
+	StatusOutcome    func(Summary, error, backfillmeta.Status) (done, issues bool)
 	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
 
+	onFullUpload  func()
 	blockedLegacy map[string]error
 	store         *Store
 	worktrees     map[string]worktreeOrigin

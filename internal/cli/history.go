@@ -347,6 +347,38 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			return app.acquireForegroundLock(uploadCtx, lane, cfg.ProfileName)
 		},
 	}
+	if pinned != nil && pinned.cred.RetiredAt.IsZero() && pinned.cred.CheckEnvironment(cfg.AuthURL) == nil {
+		check := &App{dir: app.dir, stateDir: app.stateDir, flags: app.flags}
+		if fullHistorySelection(args.since, since, now) || supervised && args.sup.job.FullWindow {
+			opts.StatusOutcome = uploadStatusOutcome
+			if chosen != nil {
+				for _, src := range historySources(app.agents, nil) {
+					if !chosen[src.Name()] {
+						opts.OmittedSources = append(opts.OmittedSources, src)
+					}
+				}
+			}
+		}
+		opts.StatusAuth = func(finish bool) (routing.State, string, error) {
+			if finish && supervised {
+				if err := args.sup.stillValid(); err != nil {
+					return routing.State{}, "", err
+				}
+			}
+			fresh, err := check.reloadHistoryState(cfg.ProfileName, lane, laneGen, true, expectUser)
+			if err != nil || !finish {
+				return fresh, signIn.historyToken(pinned.cred.AccessToken), err
+			}
+			current, err := auth.LoadCredential(cfg.Dir, cfg.ProfileName)
+			if err != nil {
+				return fresh, "", err
+			}
+			if current.Account() != lane || current.Generation != pinned.cred.Generation || !current.RetiredAt.IsZero() {
+				return fresh, "", auth.ErrNotLoggedIn
+			}
+			return fresh, current.AccessToken, current.CheckEnvironment(cfg.AuthURL)
+		}
+	}
 	if supervised {
 		args.sup.apply(&opts)
 		transport.Retry = args.sup.retry(history.RetryPhaseUpload)
