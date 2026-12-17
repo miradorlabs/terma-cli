@@ -3,7 +3,7 @@
   "harness": "claude",
   "version": "2.1.349",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-16T22:08:35.995529065Z",
+  "captured_at": "2026-12-17T04:29:03.403068706Z",
   "capture": {
     "command": [
       "claude",
@@ -20,25 +20,25 @@
       "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live."
     ],
     "sections": {
-      "behavior": "2026-12-16T22:08:35.995529065Z",
-      "binary": "2026-12-16T22:08:35.995529065Z",
+      "behavior": "2026-12-17T04:29:03.403068706Z",
+      "binary": "2026-12-17T04:29:03.403068706Z",
       "caching": "2026-12-16T15:54:50.700616073Z",
-      "cli": "2026-12-16T22:08:35.995529065Z",
+      "cli": "2026-12-17T04:29:03.403068706Z",
       "config": "2026-12-16T15:54:50.700616073Z",
-      "filesystem": "2026-12-16T22:08:35.995529065Z",
-      "hooks": "2026-12-16T22:08:35.995529065Z",
+      "filesystem": "2026-12-17T04:29:03.403068706Z",
+      "hooks": "2026-12-17T04:29:03.403068706Z",
       "model": "2026-12-16T15:54:50.700616073Z",
-      "network": "2026-12-16T22:08:35.995529065Z",
+      "network": "2026-12-17T04:29:03.403068706Z",
       "prompt": "2026-12-16T15:54:50.700616073Z",
       "request": "2026-12-16T15:54:50.700616073Z",
       "side_requests": "2026-12-16T15:54:50.700616073Z",
-      "storage": "2026-12-16T22:08:35.995529065Z",
+      "storage": "2026-12-17T04:29:03.403068706Z",
       "support": "2026-12-16T15:54:50.700616073Z",
       "telemetry": "2026-12-16T15:54:50.700616073Z",
       "tools": "2026-12-16T15:54:50.700616073Z"
     },
-    "attempted_at": "2026-12-16T22:08:35.995529065Z",
-    "attempts": 2,
+    "attempted_at": "2026-12-17T04:29:03.403068706Z",
+    "attempts": 3,
     "announcement_pending": true
   },
   "model": {
@@ -818,9 +818,9 @@
         "429": {
           "attempts": 4,
           "backoff_ms": [
-            2383,
-            2387,
-            2549
+            2254,
+            2011,
+            2388
           ],
           "failed": 3,
           "failed_first": 3,
@@ -832,8 +832,8 @@
         "529": {
           "attempts": 3,
           "backoff_ms": [
-            2278,
-            2162
+            2117,
+            2027
           ],
           "error": "API Error: Repeated 529 Overloaded errors. The API is at capacity — this is usually temporary. Try again in a moment. If it persists, check your inference gateway (<local>).",
           "failed": 3,
@@ -3786,7 +3786,7 @@
             "context_window_size": 1000000
           },
           "cwd": "<repo>/sub",
-          "duration_ms": 717,
+          "duration_ms": 726,
           "effort": {
             "level": "medium"
           },
@@ -3805,7 +3805,7 @@
           "tool_name": "Agent",
           "tool_response": {
             "adviceNotes": [],
-            "agentId": "a78598c6447eaf509",
+            "agentId": "afd3d4e576e1c212e",
             "agentType": "general-purpose",
             "canContinueAgent": true,
             "content": [
@@ -3832,7 +3832,7 @@
             "toolsUsed": [
               "Read"
             ],
-            "totalDurationMs": 716,
+            "totalDurationMs": 726,
             "totalTokens": 16,
             "totalToolUseCount": 1,
             "usage": {
@@ -4202,13 +4202,13 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "a650d30d00e55291c",
+          "agent_id": "af5d00bb0b902df77",
           "agent_type": "general-purpose",
           "context_window": {
             "context_window_size": 1000000
           },
           "cwd": "<repo>/sub",
-          "duration_ms": 3,
+          "duration_ms": 2,
           "effort": {
             "level": "medium"
           },
@@ -4626,7 +4626,7 @@
           "estimated_cache_write_usd": 0.0001,
           "hook_event_name": "SessionStart",
           "prompt_cache_likely_expired": false,
-          "seconds_since_last_response": 0,
+          "seconds_since_last_response": 1,
           "session_id": "<session>",
           "source": "resume",
           "transcript_path": "<claude-config>/projects/<project>/<session>.jsonl"
@@ -4713,7 +4713,7 @@
           "background_tasks": [
             {
               "description": "teammate check",
-              "id": "tssnck6be",
+              "id": "ty44mu17i",
               "status": "running",
               "type": "teammate"
             }
@@ -4912,7 +4912,7 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "a650d30d00e55291c",
+          "agent_id": "af5d00bb0b902df77",
           "agent_type": "general-purpose",
           "cwd": "<repo>/sub",
           "hook_event_name": "SubagentStart",
@@ -4987,14 +4987,14 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "a650d30d00e55291c",
-          "agent_transcript_path": "<claude-config>/projects/<project>/<session>/subagents/agent-a650d30d00e55291c.jsonl",
+          "agent_id": "af5d00bb0b902df77",
+          "agent_transcript_path": "<claude-config>/projects/<project>/<session>/subagents/agent-af5d00bb0b902df77.jsonl",
           "agent_type": "general-purpose",
           "background_tasks": [
             {
               "agent_type": "general-purpose",
               "description": "check",
-              "id": "a650d30d00e55291c",
+              "id": "af5d00bb0b902df77",
               "status": "running",
               "type": "subagent"
             }
@@ -5818,6 +5818,7 @@
         ]
       },
       "claude attach": {
+        "description": "Open a background session in this terminal. <id> is the short id that `claude --bg` prints and `claude agents` lists. Part of the session name works too",
         "helped": true,
         "usage": [
           "Usage: claude attach <id|name>"
@@ -6173,6 +6174,7 @@
         ]
       },
       "claude respawn": {
+        "description": "Restart a background session, or all of them with --all, so it runs the current Claude Code version",
         "helped": true,
         "usage": [
           "Usage: claude respawn <id>|--all"
@@ -6201,6 +6203,7 @@
         ]
       },
       "claude stop": {
+        "description": "Stop a background session. Its conversation is kept: `claude attach <id>` opens it again, `claude --resume` works once it is stopped",
         "helped": true,
         "usage": [
           "Usage: claude stop <id>"
@@ -6622,7 +6625,7 @@
             ]
           },
           "tengu_attachment_compute_duration": {
-            "count": 4,
+            "count": 5,
             "fields": [
               "additional_metadata",
               "betas",
@@ -8347,6 +8350,48 @@
               "user_type"
             ]
           },
+          "tengu_startup_perf": {
+            "count": 1,
+            "fields": [
+              "additional_metadata",
+              "betas",
+              "client_timestamp",
+              "client_type",
+              "device_id",
+              "entrypoint",
+              "env",
+              "env.arch",
+              "env.build_time",
+              "env.deployment_environment",
+              "env.is_ci",
+              "env.is_claubbit",
+              "env.is_claude_ai_auth",
+              "env.is_claude_code_action",
+              "env.is_claude_code_remote",
+              "env.is_conductor",
+              "env.is_github_action",
+              "env.is_local_agent_mode",
+              "env.is_running_with_bun",
+              "env.node_version",
+              "env.package_managers",
+              "env.platform",
+              "env.platform_raw",
+              "env.runtimes",
+              "env.shell",
+              "env.terminal",
+              "env.vcs",
+              "env.version",
+              "env.version_base",
+              "event_id",
+              "event_name",
+              "is_interactive",
+              "model",
+              "process",
+              "rh",
+              "session_id",
+              "user_type"
+            ]
+          },
           "tengu_sysprompt_block": {
             "count": 1,
             "fields": [
@@ -8757,6 +8802,10 @@
       "format": "json",
       "keys": [
         "cachedExperimentData",
+        "cachedExperimentData.tengu_snug_wilkes",
+        "cachedExperimentData.tengu_snug_wilkes.experimentId",
+        "cachedExperimentData.tengu_snug_wilkes.value",
+        "cachedExperimentData.tengu_snug_wilkes.variationId",
         "cachedExperimentFeatures",
         "cachedFeatureFlags",
         "cachedFeatureFlags.*",
@@ -14063,11 +14112,11 @@
       "dropped": {
         "dev": 31,
         "helpers": 14,
-        "hooks": 303,
+        "hooks": 300,
         "libraries": 323,
         "machine": 13,
         "path-search": 75,
-        "proc": 381,
+        "proc": 382,
         "self": 2,
         "sys": 18,
         "system": 631,
@@ -17888,7 +17937,7 @@
         "sha256": "80871fc96487042b473ff3e7340af22d12ab6507cb9690f24d1203a3646f968e",
         "subject": "Developer ID Application: Anthropic PBC (Q6L2SF6YDW)"
       },
-      "checked_at": "2026-12-16T21:57:26.35811Z",
+      "checked_at": "2026-12-17T04:18:09.284611Z",
       "format": "developer-id",
       "hardened_runtime": true,
       "identifier": "com.anthropic.claude-code",
