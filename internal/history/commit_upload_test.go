@@ -141,12 +141,21 @@ func TestHistoryCommitUpload(t *testing.T) {
 				opts.ConsentFor, opts.Filter = selectedAgents(name), confFilter()
 				sum, err := Upload(t.Context(), opts)
 				if name == "codex" && mode == "changed-origin" {
-					if err != nil || sum.SentSessions != 0 || len(capture.byProject()) != 0 {
-						t.Fatalf("uploaded despite recorded origin mismatch: %+v err=%v", sum, err)
+					rows := capture.records()
+					if err != nil || sum.SentSessions != 1 || len(rows) != 1 {
+						t.Fatalf("expected only the independent checkout result: %+v err=%v", sum, err)
+					}
+					if call, _ := confAttr(rows[0].attrs, "call_id"); call != "elsewhere" || confEventName(rows[0].log) != "codex.tool_result" {
+						t.Fatalf("uploaded despite recorded origin mismatch: %v", rows[0].log)
 					}
 					return
 				}
-				if err != nil || sum.SentSessions != 1 {
+				want := 1
+				if name == "codex" && mode != "response" {
+					want++
+					checkSent(t, capture.raw("project-b"), []string{"elsewhere", "Gold wren"}, []string{sha, semconv.TermaCommitFileStatsKey})
+				}
+				if err != nil || sum.SentSessions != want {
 					t.Fatalf("upload %+v err=%v", sum, err)
 				}
 				got := capture.raw("project-a")

@@ -32,7 +32,7 @@ func TestHistoryCommitCheckout(t *testing.T) {
 		b := commitSession{timedOut: &sync.Map{}}
 		seg := agents.HistorySegment{Cwd: root, Git: []agents.HistoryGit{{Tool: "codex", At: time.Now(), Edits: []string{path, "local/deleted"}}}}
 		b.enrich(t.Context(), &seg, target, time.Time{})
-		if len(b.edits) != 1 || b.edits["local/deleted"].Tool != "codex" {
+		if edits := b.edits[target.Checkout.Root]; len(edits) != 1 || b.pending != 1 || edits["local/deleted"].Tool != "codex" {
 			t.Errorf("%q: expected only local deletion, got %v", path, b.edits)
 		}
 	}

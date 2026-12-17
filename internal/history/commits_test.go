@@ -91,7 +91,7 @@ func TestHistoryCommitSymlink(t *testing.T) {
 	b := commitSession{timedOut: &sync.Map{}}
 	seg := agents.HistorySegment{SessionID: "s", Cwd: link, Git: []agents.HistoryGit{{Tool: "codex", At: time.Now(), Edits: []string{"a", filepath.Join(link, "b")}}}}
 	b.enrich(t.Context(), &seg, target, time.Time{})
-	if b.edits["a"].Tool != "codex" || b.edits["b"].Tool != "codex" {
+	if edits := b.edits[target.Checkout.Root]; edits["a"].Tool != "codex" || edits["b"].Tool != "codex" {
 		t.Fatalf("missing owners %v", b.edits)
 	}
 }

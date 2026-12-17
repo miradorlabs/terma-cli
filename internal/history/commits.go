@@ -29,8 +29,8 @@ const maxCommitLookups = 64
 type commitSession struct {
 	timedOut *sync.Map
 	attempts int
-	edits    map[string]agents.HistoryGit
-	root     string
+	edits    map[string]map[string]agents.HistoryGit
+	pending  int
 }
 
 func commitRepo(seg *agents.HistorySegment, target RouteTarget) *hookrun.Repo {
@@ -55,13 +55,25 @@ func (b *commitSession) rememberEdits(r *hookrun.Repo, cwd string, call agents.H
 	paths := call.Edits
 	call.Edits = nil
 	for _, path := range paths {
-		if path == "" || len(path) > 4096 || len(b.edits) >= 4096 {
+		if path == "" || len(path) > 4096 || b.pending >= 4096 {
 			continue
 		}
 		if rel := r.AdmittedEdit(cwd, path); rel != "" {
-			b.edits[session.Normalize(rel)] = call
+			if b.edits[r.Root] == nil {
+				b.edits[r.Root] = make(map[string]agents.HistoryGit)
+			}
+			key := session.Normalize(rel)
+			if _, ok := b.edits[r.Root][key]; !ok {
+				b.pending++
+			}
+			b.edits[r.Root][key] = call
 		}
 	}
+}
+
+func (b *commitSession) forgetEdits(root string) {
+	b.pending -= len(b.edits[root])
+	delete(b.edits, root)
 }
 
 func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, target RouteTarget, until time.Time) {
@@ -72,9 +84,8 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 	if r == nil {
 		return
 	}
-	if b.root != r.Root {
-		b.root = r.Root
-		b.edits = make(map[string]agents.HistoryGit)
+	if b.edits == nil {
+		b.edits = make(map[string]map[string]agents.HistoryGit)
 	}
 	_, toolContent := target.Project.Policy.Content()
 	for _, call := range seg.Git {
@@ -94,11 +105,11 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		summary, ok := parseCommit(call.Command, call.Output, r.Root, seg.Cwd)
 		if !ok {
 			if possibleCommit.MatchString(call.Command) {
-				clear(b.edits)
+				b.forgetEdits(r.Root)
 			}
 			continue
 		}
-		if len(b.edits) == 0 {
+		if len(b.edits[r.Root]) == 0 {
 			continue
 		}
 		b.attempts++
@@ -109,11 +120,11 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 			return
 		}
 		if !ok || !summary.matches(head) || gitx.RepositoryFS(r.GitDir) != r.Repository.Origin {
-			clear(b.edits)
+			b.forgetEdits(r.Root)
 			continue
 		}
 		head.Branch = summary.branch
-		owners, touches := b.consumeEdits(head, call, seg.SessionID, summary.stageAll && toolContent)
+		owners, touches := b.consumeEdits(head, call, r.Root, seg.SessionID, summary.stageAll && toolContent)
 		if len(owners) == 0 {
 			continue
 		}
@@ -141,22 +152,23 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 	}
 }
 
-func (b *commitSession) consumeEdits(head gitx.Commit, call agents.HistoryGit, sid string, reportTouches bool) (map[string]session.Key, []spool.Event) {
+func (b *commitSession) consumeEdits(head gitx.Commit, call agents.HistoryGit, root, sid string, reportTouches bool) (map[string]session.Key, []spool.Event) {
 	owners := map[string]session.Key{}
 	var touches []spool.Event
 	for _, f := range head.Files {
 		for _, name := range []string{f.Path, f.OldPath} {
 			key := session.Normalize(name)
-			edit, found := b.edits[key]
+			edit, found := b.edits[root][key]
 			if !found || edit.At.After(call.At) {
 				continue
 			}
-			delete(b.edits, key)
+			delete(b.edits[root], key)
+			b.pending--
 			owners[key] = session.Key{Tool: call.Tool, ID: sid}
 			if reportTouches && edit.CallID != "" && len(touches) < hookrun.MaxCommitFileStats {
 				touches = append(touches, spool.Event{Name: semconv.TermaFilesTouchedEvent, Time: edit.At, SessionID: sid, Attrs: map[string]any{
 					semconv.GenAIMainAgentNameKey: edit.Tool, semconv.GenAIToolCallIDKey: edit.CallID, semconv.GenAIToolNameKey: edit.Name,
-					semconv.TermaFilesPathsKey: []string{filepath.Join(b.root, name)},
+					semconv.TermaFilesPathsKey: []string{filepath.Join(root, name)},
 				}})
 			}
 		}
