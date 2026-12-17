@@ -12,10 +12,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-func (app *App) setupStatusLine(errOut io.Writer, ui *setupUI, names []string) error {
+func (app *App) setupStatusLine(errOut io.Writer, ui *setupUI, names []string, scoped bool) error {
 	lines := doctor.StatusLineAgents(app.agents)
 	for _, a := range lines {
 		if !slices.Contains(names, a.Name()) {
+			if scoped {
+				continue
+			}
 			restored, err := a.RemoveStatusLine()
 			if errors.Is(err, config.ErrStateWrite) {
 				return fmt.Errorf("restore %s status line: %w", a.DisplayName(), err)

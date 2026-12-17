@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
@@ -18,6 +19,7 @@ type Steps struct {
 	ConnectRelay  func(ctx context.Context, names []string) error
 	MachineHooks  func(ctx context.Context, names []string) error
 	CheckIn       func(ctx context.Context)
+	Scoped        bool
 }
 
 type Result struct {
@@ -37,7 +39,7 @@ func Run(ctx context.Context, cfg *config.Config, s Steps) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if err := config.UpdateProfile(cfg.Dir, cfg.ProfileName, func(p *config.Profile) { p.Harnesses = names }); err != nil {
+	if err := config.UpdateProfile(cfg.Dir, cfg.ProfileName, func(p *config.Profile) { p.Harnesses = recordedHarnesses(p.Harnesses, names, s.Scoped) }); err != nil {
 		return Result{}, err
 	}
 	call(s.Recorded, names)
@@ -81,4 +83,17 @@ func call[T any](f func(T), v T) {
 	if f != nil {
 		f(v)
 	}
+}
+
+func recordedHarnesses(prev, names []string, scoped bool) []string {
+	if !scoped {
+		return names
+	}
+	out := slices.Clone(names)
+	for _, n := range prev {
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }

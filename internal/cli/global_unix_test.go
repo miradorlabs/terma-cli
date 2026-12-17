@@ -303,3 +303,59 @@ func TestNateRestoresGlobalMode(t *testing.T) {
 		t.Errorf("machine-wide hooks survived nate:\n%s", data)
 	}
 }
+
+func treeSnapshot(t *testing.T, root string, skip func(string) bool) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil || skip(p) {
+			if d != nil && d.IsDir() && p != root {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Type().IsRegular() {
+			data, _ := os.ReadFile(p)
+			out[p] = string(data)
+		}
+		return nil
+	})
+	return out
+}
+
+func TestSetupHarnessFlagLeavesOtherAgentsAlone(t *testing.T) {
+	codexHome := globalSandbox(t)
+	if out, err := runTerma(t, "setup", "-y", "--no-browser", "--harness", "claude,codex"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	claudeDir := os.Getenv("CLAUDE_CONFIG_DIR")
+	home := os.Getenv("HOME")
+	skip := func(p string) bool {
+		return strings.HasPrefix(p, claudeDir) || strings.Contains(strings.TrimPrefix(p, home), "terma")
+	}
+	codexBefore := treeSnapshot(t, codexHome, skip)
+	homeBefore := treeSnapshot(t, home, skip)
+	if !strings.Contains(codexBefore[filepath.Join(codexHome, "hooks.json")], "hook --user") {
+		t.Fatalf("first setup wrote no Codex hooks: %v", codexBefore)
+	}
+	if out, err := runTerma(t, "setup", "-y", "--no-browser", "--harness", "claude"); err != nil {
+		t.Fatalf("setup --harness claude: %v\n%s", err, out)
+	}
+	for name, pair := range map[string][2]map[string]string{"codex": {codexBefore, treeSnapshot(t, codexHome, skip)}, "home": {homeBefore, treeSnapshot(t, home, skip)}} {
+		before, after := pair[0], pair[1]
+		for p, data := range before {
+			if after[p] != data {
+				t.Errorf("%s: setup --harness claude changed %s:\nbefore:\n%s\nafter:\n%s", name, p, data, after[p])
+			}
+		}
+		for p := range after {
+			if _, ok := before[p]; !ok {
+				t.Errorf("%s: setup --harness claude wrote %s", name, p)
+			}
+		}
+	}
+	claude, _ := os.ReadFile(filepath.Join(claudeDir, "settings.json"))
+	if !strings.Contains(string(claude), "hook --user") {
+		t.Fatalf("Claude hooks missing:\n%s", claude)
+	}
+}

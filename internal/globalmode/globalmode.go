@@ -12,6 +12,7 @@ type Machine struct {
 	Agents      *agents.Registry
 	Terma       func() (string, error)
 	ManagedRoot string
+	Only        bool
 }
 
 func (m Machine) Apply(selected []string, said, approved, then func(string)) ([]ReadOnlyHook, error) {
