@@ -157,3 +157,23 @@ func TestManagedSettings(t *testing.T) {
 		t.Fatalf("managed settings: %v, %d events\n%s", err, len(settings.Hooks), claude)
 	}
 }
+
+func TestNewHookEventsNeedARecentClaudeCode(t *testing.T) {
+	for version, want := range map[string]bool{"": true, "2.1.283": false, "2.1.334": false, "2.1.335": true, "2.2.0": true, "3.0.1": true, "garbage": false} {
+		if got := supportsNewEvents(version); got != want {
+			t.Errorf("supportsNewEvents(%q) = %v", version, got)
+		}
+	}
+	saved := claudeVersion
+	t.Cleanup(func() { claudeVersion = saved })
+	claudeVersion = func() string { return "2.1.283" }
+	plan, err := planUserHooks(t.TempDir(), func(e string) string { return "terma hook " + e }, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range plan.Changes {
+		if strings.Contains(string(c.After), `"Interrupt"`) || strings.Contains(string(c.After), `"PostToolBatch"`) || !strings.Contains(string(c.After), `"Stop"`) {
+			t.Fatalf("hooks for Claude Code 2.1.283:\n%s", c.After)
+		}
+	}
+}
