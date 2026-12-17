@@ -29,7 +29,7 @@ func TestHistoryCommitUpload(t *testing.T) {
 		if name != "claude" && name != "codex" {
 			continue
 		}
-		cases := []string{"on", "off", "no-content", "human", "wrong-file", "changed-origin", "all", "attached", "quoted", "same-checkout"}
+		cases := []string{"on", "off", "no-content", "human", "wrong-file", "changed-origin", "all", "attached", "quoted", "same-checkout", "symlink"}
 		if name == "claude" {
 			cases = append(cases, "config-edit", "heredoc", "add-heredoc")
 		}
@@ -40,6 +40,12 @@ func TestHistoryCommitUpload(t *testing.T) {
 			t.Run(name+"-"+mode, func(t *testing.T) {
 				e := newConfEnv(t, src, conformanceDrivers()[name])
 				root := e.repoA
+				if mode == "symlink" {
+					root = filepath.Join(t.TempDir(), "alias")
+					if err := os.Symlink(e.repoA, root); err != nil {
+						t.Skip(err)
+					}
+				}
 				id := confUUID(name, "commit", 1)
 				commitGit(t, root, "symbolic-ref", "HEAD", "refs/heads/main")
 				hookruntest.WriteFile(t, root, "note.txt", "Gold\n")
