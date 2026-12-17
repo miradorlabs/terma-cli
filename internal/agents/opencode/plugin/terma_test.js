@@ -256,7 +256,8 @@ const prompts = (records) => records.filter((r) => r.kind === "hook" && r.name =
 function identity(result) {
   const spans = result.spans.map((s) => JSON.stringify([s.traceId, s.spanId, s.name, s.kind, s.attributes, s.status])).sort()
   const logs = result.logs.map((l) => JSON.stringify([l.traceId, l.body, l.attributes])).sort()
-  const hooks = [...result.hooks].sort((a, b) => (a.payload.session_id < b.payload.session_id ? -1 : a.payload.session_id > b.payload.session_id ? 1 : 0))
+  const key = (c) => JSON.stringify([c.payload.session_id ?? "", c.event, c.payload])
+  const hooks = [...result.hooks].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
   return { spans, logs, hooks }
 }
 
