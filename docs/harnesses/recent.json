@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T22:24:55.096428334Z",
+  "generated_at": "2026-12-17T23:24:19.069617892Z",
   "versions": [
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.179.0",
+      "released_at": "2026-12-17T23:07:06.769Z",
+      "captured_at": "2026-12-17T23:24:19.069617892Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "0.178.0",
+      "changes": 61,
+      "categories": {
+        "cli": 9,
+        "config": 9,
+        "filesystem": 12,
+        "hooks": 1,
+        "support": 2,
+        "telemetry": 28
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 57,
+        "notable": 4
+      },
+      "undocumented": 47,
+      "highlights": [
+        "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
+        "Default of tui.keymap.global: {\"change_host\":null,\"choose_cloud_environment\":null,\"clea… → {\"change_host\":null,\"choose_cloud_environment\":null,\"clea…",
+        "Terma: Global mode: every session placed in its project now passes on darwin/arm64"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-17T23:24:19.069617892Z",
+      "attempts": 1
+    },
     {
       "harness": "gemini",
       "name": "Gemini CLI",
@@ -434,11 +471,11 @@
       ],
       "support": "degraded",
       "previous": "0.177.4",
-      "changes": 66,
+      "changes": 64,
       "categories": {
         "cli": 6,
         "config": 27,
-        "filesystem": 7,
+        "filesystem": 5,
         "request": 1,
         "support": 2,
         "telemetry": 22,
@@ -447,10 +484,10 @@
       "impact": {
         "breaking": 0,
         "degrading": 2,
-        "informational": 54,
+        "informational": 52,
         "notable": 10
       },
-      "undocumented": 50,
+      "undocumented": 48,
       "highlights": [
         "Telemetry surface no longer sent: metrics/codex.mcp.binding_catalog.raw_definition_json_bytes",
         "Telemetry surface no longer sent: traces/record_context_updates_and_set_reference_context_item",
@@ -1102,23 +1139,23 @@
       ],
       "support": "degraded",
       "previous": "0.177.0",
-      "changes": 11,
+      "changes": 232,
       "categories": {
         "cli": 2,
         "filesystem": 5,
-        "telemetry": 4
+        "telemetry": 225
       },
       "impact": {
         "breaking": 0,
-        "degrading": 4,
-        "informational": 3,
+        "degrading": 0,
+        "informational": 228,
         "notable": 4
       },
-      "undocumented": 11,
+      "undocumented": 232,
       "highlights": [
-        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.append",
-        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.bytes_removed",
-        "Telemetry surface no longer sent: metrics/codex.rollout.persistence.item_bytes_v2"
+        "New command at turn: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (linux/amd64)",
+        "New command at turn: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (linux/amd64)",
+        "New command at turn: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (linux/amd64)"
       ],
       "signing": "valid",
       "attempted_at": "2026-12-11T06:40:49.674012655Z",
@@ -1187,29 +1224,28 @@
       "name": "Codex CLI",
       "version": "0.177.0",
       "released_at": "2026-12-11T00:37:24.385Z",
-      "captured_at": "2026-12-11T01:16:45.070821051Z",
+      "captured_at": "2026-12-17T23:24:19.069617892Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "degraded",
       "previous": "0.176.1",
-      "changes": 238,
+      "changes": 9,
       "categories": {
-        "config": 9,
-        "telemetry": 229
+        "config": 9
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 236,
+        "informational": 7,
         "notable": 2
       },
-      "undocumented": 228,
+      "undocumented": 4,
       "highlights": [
         "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
         "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…",
-        "New telemetry surface: logs/codex.api_request (19 fields)"
+        "New setting: features.defer_current_time_tool"
       ],
       "signing": "valid",
       "attempted_at": "2026-12-11T01:16:45.070821051Z",
@@ -6293,40 +6329,6 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.293",
-      "released_at": "2026-10-07T17:18:04.464Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.292",
-      "changes": 13,
-      "categories": {
-        "config": 6,
-        "hooks": 1,
-        "model": 3,
-        "network": 1,
-        "prompt": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 7,
-        "notable": 6
-      },
-      "undocumented": 10,
-      "highlights": [
-        "Model alias \"haiku\": claude-haiku-4-5-20251001 → claude-haiku-5-5",
-        "Built-in price for claude-haiku-4-5-20251001 removed",
-        "Built-in price for claude-haiku-5-5 added"
-      ],
       "signing": "valid"
     }
   ]
