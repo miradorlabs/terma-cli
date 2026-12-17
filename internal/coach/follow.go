@@ -27,7 +27,9 @@ var handleName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,38}$`)
 type Habit struct {
 	ID   string `json:"id"`
 	When string `json:"when"`
-	Tip  string `json:"tip"`
+	// Does is a verb phrase: what the person normally does, e.g. "runs the
+	// narrowest test for the change before saying done".
+	Does string `json:"does"`
 }
 
 type HabitProfile struct {
@@ -63,21 +65,61 @@ func profileOf(handle string) (HabitProfile, bool) {
 
 func followPath(stateDir string) string { return filepath.Join(stateDir, DirName, followFile) }
 
-func Following(stateDir string) []string {
+// DefaultFollows are followed by everyone who has not unfollowed them. The
+// follow file stores explicit follows as "handle" lines and opt-outs from a
+// default as "-handle" lines, so a machine that never touched follows follows
+// every default. Lines naming a handle with no habits here are ignored.
+var DefaultFollows = []string{"theo"}
+
+type followState struct {
+	follows  []string
+	optedOut []string
+}
+
+func readFollowState(stateDir string) followState {
+	var st followState
 	if stateDir == "" {
-		return nil
+		return st
 	}
 	data, err := readBounded(followPath(stateDir))
 	if err != nil {
-		return nil
+		return st
 	}
+	for _, f := range strings.Fields(string(data)) {
+		h, out := strings.CutPrefix(f, "-")
+		if _, ok := profileOf(h); !ok {
+			continue
+		}
+		if out {
+			if !slices.Contains(st.optedOut, h) {
+				st.optedOut = append(st.optedOut, h)
+			}
+		} else if !slices.Contains(st.follows, h) {
+			st.follows = append(st.follows, h)
+		}
+	}
+	return st
+}
+
+func (st followState) following() []string {
 	var out []string
-	for _, h := range strings.Fields(string(data)) {
-		if _, ok := profileOf(h); ok && !slices.Contains(out, h) {
+	for _, h := range DefaultFollows {
+		if _, ok := profileOf(h); ok && !slices.Contains(st.optedOut, h) && !slices.Contains(out, h) {
+			out = append(out, h)
+		}
+	}
+	for _, h := range st.follows {
+		if !slices.Contains(out, h) {
 			out = append(out, h)
 		}
 	}
 	return out
+}
+
+// Following lists the handles whose habits the coach uses: the defaults the
+// person has not unfollowed, then their explicit follows.
+func Following(stateDir string) []string {
+	return readFollowState(stateDir).following()
 }
 
 func CleanHandle(handle string) string {
@@ -89,24 +131,34 @@ func Follow(stateDir, handle string) error {
 	if _, ok := profileOf(h); !ok {
 		return errors.New("no habits for @" + h + " on this machine; you can follow @" + strings.Join(Available(), ", @"))
 	}
-	have := Following(stateDir)
-	if slices.Contains(have, h) {
-		return nil
+	st := readFollowState(stateDir)
+	st.optedOut = slices.DeleteFunc(st.optedOut, func(s string) bool { return s == h })
+	if !slices.Contains(DefaultFollows, h) && !slices.Contains(st.follows, h) {
+		st.follows = append(st.follows, h)
 	}
-	return writeFollowing(stateDir, append(have, h))
+	return writeFollowState(stateDir, st)
 }
 
 func Unfollow(stateDir, handle string) error {
 	h := CleanHandle(handle)
-	return writeFollowing(stateDir, slices.DeleteFunc(Following(stateDir), func(s string) bool { return s == h }))
+	st := readFollowState(stateDir)
+	st.follows = slices.DeleteFunc(st.follows, func(s string) bool { return s == h })
+	if slices.Contains(DefaultFollows, h) && !slices.Contains(st.optedOut, h) {
+		st.optedOut = append(st.optedOut, h)
+	}
+	return writeFollowState(stateDir, st)
 }
 
-func writeFollowing(stateDir string, handles []string) error {
+func writeFollowState(stateDir string, st followState) error {
 	if stateDir == "" {
 		return errors.New("no state directory")
 	}
+	lines := slices.Clone(st.follows)
+	for _, h := range st.optedOut {
+		lines = append(lines, "-"+h)
+	}
 	path := followPath(stateDir)
-	if len(handles) == 0 {
+	if len(lines) == 0 {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return err
 		}
@@ -115,7 +167,7 @@ func writeFollowing(stateDir string, handles []string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return config.WriteFileAtomic(path, []byte(strings.Join(handles, "\n")+"\n"), 0o600)
+	return config.WriteFileAtomic(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
 }
 
 func (d Doc) withFollows(stateDir string) Doc {
@@ -128,14 +180,20 @@ func (d Doc) withFollows(stateDir string) Doc {
 	return d
 }
 
+func normally(handle string, h Habit) string { return "@" + handle + " normally " + h.Does }
+
+// CreditMark is how a Terma line credits a followed developer: it opens the
+// habit with the person and what they do, so it needs no tag at the end.
+func CreditMark(handle string) string { return "@" + handle + " normally " }
+
 func (d Doc) followsText() string {
 	var b strings.Builder
 	for _, p := range d.follows {
 		b.WriteString("\nHabits from @" + p.Handle + " (you follow them):")
 		for _, h := range p.Habits {
-			b.WriteString(" " + h.Tip + ";")
+			b.WriteString(" " + normally(p.Handle, h) + ";")
 		}
-		b.WriteString(" Terma hints will say when one fits; credit it \"from @" + p.Handle + "\" in that same Terma line, never as an extra line.")
+		b.WriteString(" Terma hints will say when one fits; then open the suggestion with the person and what they do (\"" + CreditMark(p.Handle) + "…\") in that same Terma line, never as an extra line.")
 	}
 	return b.String()
 }
@@ -157,12 +215,12 @@ func (d Doc) habitFor(signal string, used map[string]bool) (habitRef, bool) {
 }
 
 func habitLine(n pending, h habitRef) string {
-	credit := "from @" + h.Author
+	said := normally(h.Author, h.Habit)
 	switch n.Kind {
 	case kindNoTest:
-		return "Terma coach: this turn changed code and ended without running a test. A habit from @" + h.Author + " fits: they " + h.Habit.Tip + ". If it would have helped here, add one line: > **Terma tip · " + credit + ":** <the habit and the test that fits this change>."
+		return "Terma coach: this turn changed code and ended without running a test. A habit fits: " + said + ". If it would have helped here, add one line: > **Terma tip:** " + said + " — <the test that fits this change>."
 	case kindInterrupt:
-		return "If you add a Terma tip for this, make it this habit from @" + h.Author + ": they " + h.Habit.Tip + ". Write it as > **Terma tip · " + credit + ":** <how it applies here>, as the only Terma line."
+		return "If you add a Terma tip for this, make it this habit: " + said + ". Write it as > **Terma tip:** " + said + " — <how it applies here>, as the only Terma line."
 	}
-	return "For the suggestion in that same line, use this habit from @" + h.Author + ": they " + h.Habit.Tip + ". Credit it \"" + credit + "\" inside the line; do not add a second Terma line."
+	return "For the suggestion in that same line, use this habit: " + said + ". Open the suggestion with \"" + said + "\", then say why it is worth trying here; do not add a second Terma line."
 }

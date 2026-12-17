@@ -9,23 +9,31 @@ import (
 	"time"
 )
 
+func withoutDefaultFollows(t *testing.T) {
+	t.Helper()
+	saved := DefaultFollows
+	DefaultFollows = nil
+	t.Cleanup(func() { DefaultFollows = saved })
+}
+
 func TestFollowAddsHabitsAndUnfollowRestoresTheBase(t *testing.T) {
 	dir := t.TempDir()
+	withoutDefaultFollows(t)
 	base := render(Load(dir), prof, SectionCore)
-	if err := Follow(dir, "@Sam"); err != nil {
+	if err := Follow(dir, "@Theo"); err != nil {
 		t.Fatal(err)
 	}
 	if err := Follow(dir, "nobody"); err == nil {
 		t.Fatal("followed an unknown handle")
 	}
 	d := Load(dir)
-	if d.ID != "default+sam@1" || len(Following(dir)) != 1 {
+	if d.ID != "default+theo@1" || len(Following(dir)) != 1 {
 		t.Fatalf("pack = %q, following %v", d.ID, Following(dir))
 	}
-	if core := render(d, prof, SectionCore); !strings.HasPrefix(core, base) || !strings.Contains(core, "Habits from @sam (you follow them)") {
+	if core := render(d, prof, SectionCore); !strings.HasPrefix(core, base) || !strings.Contains(core, "Habits from @theo (you follow them)") {
 		t.Fatalf("follow did not add to the base core:\n%s", core)
 	}
-	if err := Unfollow(dir, "sam"); err != nil || render(Load(dir), prof, SectionCore) != base {
+	if err := Unfollow(dir, "theo"); err != nil || render(Load(dir), prof, SectionCore) != base {
 		t.Fatalf("unfollow: %v", err)
 	}
 	dev := t.TempDir()
@@ -42,9 +50,6 @@ func TestFollowAddsHabitsAndUnfollowRestoresTheBase(t *testing.T) {
 
 func TestNudgeRecordsCarryThePackAndOutcome(t *testing.T) {
 	dir := t.TempDir()
-	if err := Follow(dir, "sam"); err != nil {
-		t.Fatal(err)
-	}
 	s := open(t, dir)
 	s.Start(prof)
 	s.Prompt(prof, "add a retry to the upload client")
@@ -77,7 +82,7 @@ func TestNudgeRecordsCarryThePackAndOutcome(t *testing.T) {
 		t.Fatalf("stats = %+v (records %+v)", fails, recs)
 	}
 	for _, r := range recs {
-		if r.Event == EventNudge && (r.Pack != "default+sam@1" || r.PackVersion != Embedded().Version) {
+		if r.Event == EventNudge && (r.Pack != "default+theo@1" || r.PackVersion != Embedded().Version) {
 			t.Fatalf("nudge record lacks the pack: %+v", r)
 		}
 	}
@@ -106,4 +111,90 @@ func TestNudgeRecordCarriesItsOwnInjectedTokens(t *testing.T) {
 		}
 	}
 	t.Fatal("no bigturn nudge record")
+}
+
+func TestTheoIsFollowedUntilUnfollowed(t *testing.T) {
+	dir := t.TempDir()
+	withDefault := Load(dir)
+	if got := Following(dir); len(got) != 1 || got[0] != "theo" || withDefault.ID != "default+theo@1" {
+		t.Fatalf("fresh state follows %v, pack %q", got, withDefault.ID)
+	}
+	if !strings.Contains(render(withDefault, prof, SectionCore), "Habits from @theo (you follow them)") {
+		t.Fatal("fresh state lacks @theo's habits")
+	}
+	if err := Unfollow(dir, "@theo"); err != nil {
+		t.Fatal(err)
+	}
+	if got := Following(dir); len(got) != 0 || Load(dir).ID != DefaultID {
+		t.Fatalf("after unfollow: %v %q", got, Load(dir).ID)
+	}
+	if data, _ := os.ReadFile(followPath(dir)); string(data) != "-theo\n" {
+		t.Fatalf("opt-out not stored: %q", data)
+	}
+	if err := Follow(dir, "theo"); err != nil {
+		t.Fatal(err)
+	}
+	if got := Following(dir); len(got) != 1 || got[0] != "theo" {
+		t.Fatalf("after re-follow: %v", got)
+	}
+	if _, err := os.Stat(followPath(dir)); !os.IsNotExist(err) {
+		t.Fatalf("re-following a default should leave no state: %v", err)
+	}
+}
+
+func TestAtAndBareHandleResolveToTheSameFollow(t *testing.T) {
+	for _, pair := range [][2]string{{"@theo", "theo"}, {"theo", "@theo"}, {"@Theo", "theo"}} {
+		dir := t.TempDir()
+		if err := Unfollow(dir, pair[0]); err != nil || len(Following(dir)) != 0 {
+			t.Fatalf("unfollow %q: %v %v", pair[0], err, Following(dir))
+		}
+		if err := Follow(dir, pair[1]); err != nil || len(Following(dir)) != 1 || Following(dir)[0] != "theo" {
+			t.Fatalf("follow %q: %v %v", pair[1], err, Following(dir))
+		}
+	}
+}
+
+func TestStaleFollowEntriesAreIgnored(t *testing.T) {
+	for _, body := range []string{"sam\n", "-sam\n", "sam\n-sam\nnobody\n"} {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Dir(followPath(dir)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(followPath(dir), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := Following(dir); len(got) != 1 || got[0] != "theo" || Load(dir).ID != "default+theo@1" {
+			t.Fatalf("%q: following %v, pack %q", body, got, Load(dir).ID)
+		}
+		if err := Unfollow(dir, "sam"); err != nil {
+			t.Fatalf("%q: unfollow sam: %v", body, err)
+		}
+		if err := Unfollow(dir, "theo"); err != nil || len(Following(dir)) != 0 {
+			t.Fatalf("%q: unfollow theo: %v %v", body, err, Following(dir))
+		}
+	}
+}
+
+func TestALineOpeningWithTheoCountsAsTheHabitWritten(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	s.Start(prof)
+	s.Prompt(prof, "rename the upload client")
+	s.Observe(Call{Tool: "Edit", Input: "a", Edit: true})
+	if out := s.Take(prof); !strings.Contains(out, "@theo normally writes a 3-line plan") {
+		t.Fatalf("nudge = %q", out)
+	}
+	s.Stop("Done.\n\n> **Terma check-in:** clean rename. @theo normally writes a 3-line plan before touching more than one file — worth trying here.", false, nil)
+	for _, r := range ReadRecords(dir) {
+		if r.Event == EventOutcome && r.Author == "theo" && (r.Emitted == nil || !*r.Emitted) {
+			t.Fatalf("habit line not counted as written: %+v", r)
+		}
+	}
+	_, tok := Summarize(ReadRecords(dir))
+	if len(tok.Habits) != 1 || tok.Habits[0].Author != "theo" {
+		t.Fatalf("habit rows = %+v", tok.Habits)
+	}
+	if out := FormatStats(Summarize(ReadRecords(dir))); !strings.Contains(out, "@theo plan-first") {
+		t.Fatalf("stats = %s", out)
+	}
 }

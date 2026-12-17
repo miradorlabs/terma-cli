@@ -74,7 +74,7 @@ func (s Session) settle(st *state, lines string, tokens int) {
 	for i, n := range st.TurnNudges {
 		emitted := lines != ""
 		if n.Author != "" && !n.Line {
-			emitted = strings.Contains(lines, "from @"+n.Author)
+			emitted = strings.Contains(lines, CreditMark(n.Author))
 		}
 		r := Record{Event: EventOutcome, Kind: n.Kind, Author: n.Author, Habit: n.Habit, Emitted: &emitted}
 		if i == 0 {

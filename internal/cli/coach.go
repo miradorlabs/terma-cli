@@ -131,7 +131,7 @@ func (app *App) newFollowCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:    "follow [handle]",
 		Hidden: true,
-		Short:  "Add a developer's habits to the Terma coach's suggestions, or list who you follow",
+		Short:  "Add a developer's habits to the Terma coach's suggestions, or list who you follow (@theo by default)",
 		Args:   cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !app.stateReady() {
