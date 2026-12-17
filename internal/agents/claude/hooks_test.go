@@ -3,6 +3,7 @@ package claude
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -174,6 +175,34 @@ func TestNewHookEventsNeedARecentClaudeCode(t *testing.T) {
 	for _, c := range plan.Changes {
 		if strings.Contains(string(c.After), `"Interrupt"`) || strings.Contains(string(c.After), `"PostToolBatch"`) || !strings.Contains(string(c.After), `"Stop"`) {
 			t.Fatalf("hooks for Claude Code 2.1.283:\n%s", c.After)
+		}
+	}
+}
+
+func TestClaudeVersionComesFromTheInstallPathWithoutRunningIt(t *testing.T) {
+	for _, layout := range []string{"versions/2.1.283", "2.1.283/claude"} {
+		root := t.TempDir()
+		target := filepath.Join(root, filepath.FromSlash(layout))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		marker := filepath.Join(root, "ran")
+		if err := os.WriteFile(target, []byte("#!/bin/sh\ntouch "+marker+"\necho 2.1.283\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		bin := filepath.Join(root, "bin")
+		if err := os.MkdirAll(bin, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(bin, "claude")); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", bin)
+		if got := claudeVersion(); got != "2.1.283" {
+			t.Errorf("%s: claudeVersion() = %q", layout, got)
+		}
+		if _, err := os.Stat(marker); err == nil {
+			t.Errorf("%s: claudeVersion ran the binary", layout)
 		}
 	}
 }

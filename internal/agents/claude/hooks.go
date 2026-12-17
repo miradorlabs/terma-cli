@@ -1,8 +1,8 @@
 package claude
 
 import (
-	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -33,7 +33,21 @@ const newEventsVersion = "2.1.335"
 
 var newEvents = map[string]bool{"Interrupt": true, "PostToolBatch": true}
 
-var claudeVersion = func() string { return exporter{}.Detect(context.Background()).Version }
+var claudeVersion = func() string {
+	path, err := exec.LookPath("claude")
+	if err != nil {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+	for _, name := range []string{filepath.Base(path), filepath.Base(filepath.Dir(path))} {
+		if versionAtLeast(name, "0.0.0") {
+			return name
+		}
+	}
+	return ""
+}
 
 func planUserHooks(configDir string, command func(event string) string, install bool) (hookmgr.Plan, error) {
 	return planClaude(configDir, "settings.json", command, install, supportsNewEvents(claudeVersion()))
