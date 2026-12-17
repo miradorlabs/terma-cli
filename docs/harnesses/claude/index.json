@@ -16,8 +16,9 @@
       "to": "2.1.351",
       "at": "2026-12-17T05:28:28.565922927Z",
       "released_at": "2026-12-16T22:48:43.441Z",
-      "changes": 1,
+      "changes": 2,
       "categories": {
+        "filesystem": 1,
         "network": 1
       }
     }
@@ -33,19 +34,21 @@
       ],
       "support": "supported",
       "previous": "2.1.350",
-      "changes": 1,
+      "changes": 2,
       "categories": {
+        "filesystem": 1,
         "network": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
+        "informational": 1,
         "notable": 1
       },
-      "undocumented": 1,
+      "undocumented": 2,
       "highlights": [
-        "Vendor telemetry event no longer sent: tengu_attachment_compute_duration"
+        "Vendor telemetry event no longer sent: tengu_attachment_compute_duration",
+        "Command no longer run: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (darwin/arm64)"
       ],
       "signing": "valid",
       "needs_checks": true,
@@ -55,31 +58,33 @@
     {
       "version": "2.1.350",
       "released_at": "2026-12-16T19:16:30.877Z",
-      "captured_at": "2026-12-17T01:52:59.972507737Z",
+      "captured_at": "2026-12-17T08:08:41.003774337Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.349",
-      "changes": 1,
+      "changes": 2,
       "categories": {
+        "filesystem": 1,
         "network": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 1
+        "notable": 2
       },
-      "undocumented": 1,
+      "undocumented": 2,
       "highlights": [
-        "Vendor telemetry event no longer sent: tengu_startup_perf"
+        "Vendor telemetry event no longer sent: tengu_startup_perf",
+        "New command at turn: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (darwin/arm64)"
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-17T01:52:59.972507737Z",
-      "attempts": 2
+      "attempted_at": "2026-12-17T08:08:41.003774337Z",
+      "attempts": 3
     },
     {
       "version": "2.1.349",

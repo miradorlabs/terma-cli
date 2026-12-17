@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T05:28:28.565922927Z",
+  "generated_at": "2026-12-17T08:08:41.003774337Z",
   "harnesses": [
     {
       "id": "claude",
@@ -18,8 +18,9 @@
         "to": "2.1.351",
         "at": "2026-12-17T05:28:28.565922927Z",
         "released_at": "2026-12-16T22:48:43.441Z",
-        "changes": 1,
+        "changes": 2,
         "categories": {
+          "filesystem": 1,
           "network": 1
         }
       }
