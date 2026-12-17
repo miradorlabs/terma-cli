@@ -3,9 +3,12 @@
   "harness": "claude",
   "from": "2.1.350",
   "to": "2.1.351",
-  "generated_at": "2026-12-16T23:08:11.098559768Z",
+  "generated_at": "2026-12-17T01:52:59.972507737Z",
   "source": null,
-  "changelog": null,
+  "changelog": {
+    "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+    "text": "- Bug fixes and reliability improvements"
+  },
   "summary": {
     "changes": 0,
     "categories": {},
@@ -15,7 +18,7 @@
       "informational": 0,
       "notable": 0
     },
-    "undocumented": null
+    "undocumented": 0
   },
   "changes": []
 }

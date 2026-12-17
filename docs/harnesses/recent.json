@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T23:08:11.098559768Z",
+  "generated_at": "2026-12-17T01:52:59.972507737Z",
   "versions": [
     {
       "harness": "claude",
@@ -22,7 +22,7 @@
         "informational": 0,
         "notable": 0
       },
-      "undocumented": null,
+      "undocumented": 0,
       "highlights": [],
       "signing": "valid",
       "needs_checks": true,
@@ -34,7 +34,7 @@
       "name": "Claude Code",
       "version": "2.1.350",
       "released_at": "2026-12-16T19:16:30.877Z",
-      "captured_at": "2026-12-16T19:38:39.177675527Z",
+      "captured_at": "2026-12-17T01:52:59.972507737Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -53,8 +53,8 @@
       "highlights": [],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-16T19:38:39.177675527Z",
-      "attempts": 1
+      "attempted_at": "2026-12-17T01:52:59.972507737Z",
+      "attempts": 2
     },
     {
       "harness": "claude",
