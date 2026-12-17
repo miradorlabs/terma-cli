@@ -16,13 +16,15 @@ import (
 )
 
 type claudeToolResult struct {
-	scanOnly bool
-	size     int
-	raw      json.RawMessage
+	scanOnly   bool
+	unreadEdit bool
+	size       int
+	raw        json.RawMessage
 }
 
 func (r *claudeToolResult) UnmarshalJSON(b []byte) error {
 	r.size, r.raw = 0, nil
+	r.unreadEdit = bytes.Equal(b, []byte(`"Error: File has not been read yet. Read it first before writing to it."`))
 	if !bytes.Equal(b, []byte("null")) {
 		r.size = len(b)
 		if !r.scanOnly {
@@ -171,7 +173,7 @@ func (r claudeToolResult) span(lr *logspb.LogRecord, sid, agentID, id string, to
 		Name: "claude_code.tool", Kind: tracepb.Span_SPAN_KIND_INTERNAL,
 		TraceId: hash[:16], SpanId: hash[16:24],
 		StartTimeUnixNano: start, EndTimeUnixNano: end,
-		Attributes: []*commonpb.KeyValue{strKV("session.id", sid), strKV("tool_use_id", id), strKV("tool_name", tool.Name)},
+		Attributes: []*commonpb.KeyValue{strKV("session.id", sid), strKV("tool_use_id", id), strKV("tool_name", claudeResultToolName(tool.Name))},
 	}
 	if agentID != "" {
 		span.Attributes = append(span.Attributes, strKV("agent_id", agentID))
@@ -253,19 +255,11 @@ func (p *claudeHistoryParser) emitResults(rec *claudeTranscriptLine, sid, agentI
 	return nil
 }
 
-func rejectedEdit(raw []byte) bool {
-	return bytes.Contains(raw, []byte(`"<tool_use_error>`)) ||
-		bytes.Contains(raw, []byte(`"\u003ctool_use_error\u003e`))
-}
-
 func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, tAgent string, ts time.Time,
 	tool claudePendingTool, blk claudeContentBlock, content claudeResultBlock, single bool,
 ) error {
 	if !p.scanOnly {
 		p.bytes.AddToolResult(tAgent, tool.Name, int64(blk.Content))
-	}
-	if single && tool.Name == "Edit" && blk.IsError && rejectedEdit(rec.Message.v.Content) {
-		return nil
 	}
 	promptID := cmp.Or(p.promptID, tool.PromptID)
 	failed := blk.IsError || rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
@@ -287,6 +281,9 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 		}
 	}
 
+	if single && tool.Name == "Edit" && blk.IsError && rec.ToolUseResult.unreadEdit {
+		return nil
+	}
 	size := -1
 	var block *string
 	var resultBytes int

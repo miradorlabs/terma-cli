@@ -40,7 +40,12 @@ func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status stri
 	if status != "completed" {
 		code = 1
 	}
-	out := fmt.Sprintf("Exit code: %d\nWall time: 0 seconds\nOutput:\n%s", code, cmp.Or(pl.Item.Stdout, pl.Item.Stderr))
+	body := cmp.Or(pl.Item.Stdout, pl.Item.Stderr)
+	if call.Name != "apply_patch" || call.Arguments == "" {
+		p.bytes.AddTools("", int64(len(args)))
+	}
+	p.bytes.AddToolResult("", "apply_patch", int64(len(body)))
+	out := fmt.Sprintf("Exit code: %d\nWall time: 0 seconds\nOutput:\n%s", code, body)
 	return p.emitToolResult(id, "apply_patch", args, out, code == 0, -1, p.traceBytes, ts)
 }
 

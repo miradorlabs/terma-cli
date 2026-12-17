@@ -39,7 +39,7 @@ func codexLiveResults(t *testing.T, lines ...string) map[string][]*commonpb.KeyV
 	return results
 }
 
-func TestHistoryCodexLiveCommand(t *testing.T) {
+func TestHistoryCodexLiveCommandUnifiedExecStartupSucceedsAndHeaderReportsNonzeroExit(t *testing.T) {
 	const printed = `{"chunk_id":"326f74","wall_time_seconds":0.000010148,"exit_code":7,"original_token_count":4,"output":"FAILURE_FIG_27\n"}`
 	const wrapper = "Script completed\nWall time 0.0 seconds\nOutput:\n"
 	results := codexLiveResults(t,
@@ -149,6 +149,29 @@ func TestHistoryCodexLiveWrapperCut(t *testing.T) {
 		}
 		if cxStr(a, "output") != want || cxBoolTrue(a, "output_truncated") != (n > 16336) {
 			t.Errorf("incorrect wrapper preview for %d bytes", n)
+		}
+	}
+}
+
+func TestHistoryCodexPatchBytesCountedOnce(t *testing.T) {
+	const patch = "*** Begin Patch\n*** Add File: note.txt\n*** End Patch"
+	const body = "added ☃"
+	const item = `{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":"edit","status":"completed","changes":{"note.txt":{"type":"add"}},"stdout":"added ☃"}}}`
+	for _, direct := range []bool{true, false} {
+		p := newCodexHistoryParser("sess", false, false, func(agents.HistorySegment) error { return nil })
+		if direct {
+			call := fmt.Sprintf(`{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"edit","name":"apply_patch","input":%s}}`, jsonText(patch))
+			if err := p.handleLine([]byte(call), 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for range 2 {
+			if err := p.handleLine([]byte(item), 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, want := p.bytes.Snapshot("").ToolsBytes, int64(len(patch)+len(body)); got != want {
+			t.Errorf("direct=%t got %d bytes want %d", direct, got, want)
 		}
 	}
 }

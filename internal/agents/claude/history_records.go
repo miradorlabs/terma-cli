@@ -299,6 +299,13 @@ func (p *claudeHistoryParser) makeAssistantResponseRecord(c *claudePendingCall, 
 	return lr
 }
 
+func claudeResultToolName(name string) string {
+	if strings.HasPrefix(name, "mcp__") {
+		return "mcp_tool"
+	}
+	return name
+}
+
 func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID, toolUseID string, tool claudePendingTool, failed bool, size int, skillName string, ts time.Time) *logspb.LogRecord {
 	lr, attrs := p.baseRecord("tool_result", sessionID, agentID, promptID, ts)
 	attrs = append(attrs,
@@ -306,11 +313,7 @@ func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID,
 		boolKV("success", !failed),
 	)
 	if tool.Name != "" {
-		name := tool.Name
-		if strings.HasPrefix(name, "mcp__") {
-			name = "mcp_tool"
-		}
-		attrs = append(attrs, strKV("tool_name", name))
+		attrs = append(attrs, strKV("tool_name", claudeResultToolName(tool.Name)))
 	}
 	if skillName != "" {
 		attrs = append(attrs,

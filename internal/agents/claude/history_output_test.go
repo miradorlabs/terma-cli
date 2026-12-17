@@ -107,7 +107,7 @@ func TestHistoryClaudeLiveOutput(t *testing.T) {
 			if strings.HasPrefix(logName, "mcp__") {
 				logName = "mcp_tool"
 			}
-			if kvStr(a, "tool_name") != logName || kvStr(sp.Attributes, "tool_name") != tc.tool {
+			if kvStr(a, "tool_name") != logName || kvStr(sp.Attributes, "tool_name") != logName {
 				t.Error("tool name mismatch")
 			}
 			for _, k := range []string{"session.id", "agent_id", "tool_use_id"} {
@@ -128,6 +128,9 @@ func TestHistoryClaudeLiveOutput(t *testing.T) {
 				tr := proto.CloneOf(seg.NativeTraces)
 				f.FilterTraces(tr, !tools, tools)
 				wire, _ := proto.Marshal(tr)
+				if tc.tool == "Bash" && (strings.Contains(string(wire), "full_command") != tools || strings.Contains(string(wire), "echo TOOL_INPUT") != tools) {
+					t.Fatalf("full_command visibility must follow tool permission, tools=%t", tools)
+				}
 				if strings.Contains(string(wire), "UNSENT") || strings.Contains(string(wire), "tool.output") != tools || (!tools && strings.Contains(string(wire), "TOOL_INPUT")) {
 					t.Fatalf("filtered output tools=%t", tools)
 				}
@@ -167,7 +170,7 @@ func TestHistoryClaudeFileLimits(t *testing.T) {
 
 func TestHistoryClaudeRejectedEditAndMixedResults(t *testing.T) {
 	const lines = `{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","name":"Edit","id":"rejected"},{"type":"tool_use","name":"Bash","id":"a"},{"type":"tool_use","name":"Bash","id":"b"}]}}
-{"type":"user","toolUseResult":"Error: File has not been read yet.","message":{"content":[{"type":"tool_result","tool_use_id":"rejected","is_error":true,"content":"<tool_use_error>File has not been read yet.</tool_use_error>"}]}}
+{"type":"user","toolUseResult":"Error: File has not been read yet. Read it first before writing to it.","message":{"content":[{"type":"tool_result","tool_use_id":"rejected","is_error":true,"content":"<tool_use_error>File has not been read yet. Read it first before writing to it.</tool_use_error>"}]}}
 {"type":"user","toolUseResult":{"stdout":"AMBIGUOUS"},"message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"a"},{"type":"tool_result","tool_use_id":"b","content":"b"}]}}`
 	for _, scan := range []bool{true, false} {
 		n := 0
@@ -231,5 +234,34 @@ func TestHistoryClaudeDeniedResult(t *testing.T) {
 	}
 	if err := p.finish(); err != nil || results != 1 {
 		t.Fatalf("results=%d err=%v", results, err)
+	}
+}
+
+func TestHistoryClaudeEditErrorKeepsDecision(t *testing.T) {
+	for _, tc := range []struct {
+		message, decision string
+		results           int
+	}{
+		{"File has not been read yet. Read it first before writing to it.", "allow", 0},
+		{"String to replace not found in file.", "allow", 1},
+		{"User rejected tool use", "deny", 1},
+	} {
+		t.Run(tc.message, func(t *testing.T) {
+			lines := fmt.Sprintf(`{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","id":"edit","name":"Edit"}]}}
+{"type":"user","permissionDecision":{"decision":%q},"toolUseResult":"Error: %s","message":{"content":[{"type":"tool_result","tool_use_id":"edit","is_error":true,"content":"<tool_use_error>%s</tool_use_error>"}]}}`, tc.decision, tc.message, tc.message)
+			segs := readClaudeHistoryLines(t, "sess", strings.Split(lines, "\n"))
+			if len(segs) != 1 || segs[0].NativeTraces != nil {
+				t.Fatal("expected Edit error records without output")
+			}
+			logs := segmentRecords(segs[0])
+			decisions := recordsNamed(logs, "tool_decision")
+			if len(decisions) != 1 || kvStr(decisions[0].Attributes, "decision") != tc.decision {
+				t.Fatalf("missing or incorrect decision: %v", decisions)
+			}
+			results := recordsNamed(logs, "tool_result")
+			if len(results) != tc.results || len(results) == 1 && kvBoolTrue(results[0].Attributes, "success") {
+				t.Fatalf("expected %d failed results, got %v", tc.results, results)
+			}
+		})
 	}
 }
