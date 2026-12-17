@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T17:46:47.052490238Z",
+  "generated_at": "2026-12-17T18:08:33.958678071Z",
   "versions": [
     {
       "harness": "codex-desktop",
@@ -121,7 +121,7 @@
       "name": "Claude Code",
       "version": "2.1.351",
       "released_at": "2026-12-16T22:48:43.441Z",
-      "captured_at": "2026-12-17T11:53:51.908632358Z",
+      "captured_at": "2026-12-17T18:08:33.958678071Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -140,8 +140,8 @@
       "highlights": [],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-17T11:53:51.908632358Z",
-      "attempts": 3
+      "attempted_at": "2026-12-17T18:08:33.958678071Z",
+      "attempts": 4
     },
     {
       "harness": "claude",
