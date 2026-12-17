@@ -3,6 +3,33 @@
   "id": "grok-4.7",
   "steps": [
     {
+      "at": "2026-12-17T21:10:30.235002313Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+223 −219 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -124,7 +124,7 @@\n ## Where it runs\n \n * **Grok API**: get a key from the [console](https://console.x.ai/?utm_source=docs\\&utm_medium=referral\\&utm_campaign=developers-grok-4-7\\&utm_content=console-home)\n-* **US regional endpoint**: also served at `https://us.api.x.ai/v1`, which keeps inference in the United States, with token usage priced at a 10% premium; see [Regional Endpoints](/developers/advanced-api-usage/regions)\n+* **US regional endpoint**: also served at `https://us.api.grok.com/v1`, which keeps inference in the United States, with token usage priced at a 10% premium; see [Regional Endpoints](/developers/advanced-api-usage/regions)\n * **Grok Build**: the default model of the [coding agent](/build/overview), available on all plans\n * **Model gateways**: OpenRouter, Vercel, and Cloudflare\n \n",
+          "stats": {
+            "added_chars": 223,
+            "removed_chars": 219
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-17T18:51:59.198880383Z",
       "event": "changed",
       "changes": [
