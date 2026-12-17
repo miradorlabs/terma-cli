@@ -253,3 +253,22 @@ func TestHistoryCodexPrintedZeroTimeCannotExtendPreview(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoryCodexMCPPolicy(t *testing.T) {
+	segs, _ := readCodexLines(t, []string{
+		`{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"wrapper","name":"exec","input":"text(await tools.mcp__orchard__plume({}))"}}`,
+		`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"McpToolCall","id":"mcp","server":"orchard","tool":"plume","arguments":{"toy":"OPAL"},"status":"completed","result":{"content":[{"type":"text","text":"RUBY"}]}}}}`,
+	})
+	filter := relay.NewContentFilter([]shape.Capturer{Agent{}})
+	for _, tc := range []struct{ prompts, tools bool }{{true, true}, {true, false}, {false, true}} {
+		logs := proto.CloneOf(segs[0].NativeLogs)
+		filter.FilterLogs(logs, tc.prompts, tc.tools)
+		wire, _ := proto.Marshal(logs)
+		for _, word := range []string{"orchard", "plume", "OPAL", "RUBY"} {
+			want := tc.tools || word == "orchard" || word == "plume"
+			if strings.Contains(string(wire), word) != want {
+				t.Errorf("policy=%v wrong visibility for %s", tc, word)
+			}
+		}
+	}
+}

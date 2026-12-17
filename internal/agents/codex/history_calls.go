@@ -1,13 +1,12 @@
 package codex
 
-import "crypto/sha256"
+import (
+	"crypto/sha256"
+	"time"
+)
 
-func (p *codexHistoryParser) acceptCommand(id, turn, cwd string) bool {
+func (p *codexHistoryParser) acceptCommand(id, turn string) bool {
 	if turn != "" && turn != p.turnID {
-		return false
-	}
-	if cwd != "" && !p.acceptItemCwd(cwd) {
-		p.closeCall(id)
 		return false
 	}
 	if !p.multiCwd {
@@ -37,4 +36,53 @@ func (p *codexHistoryParser) closeCall(id string) bool {
 	}
 	p.closedCalls[key] = true
 	return true
+}
+
+func (p *codexHistoryParser) placeItem(id, turn, raw string, ts time.Time) (bool, error) {
+	accepted := p.acceptCommand(id, turn) && p.closeCall(id)
+	cwd, ok := p.resultCwd(raw)
+	if !accepted && ok && cwd == p.cwd {
+		return false, nil
+	}
+	if cwd != p.itemCwd {
+		p.singleLocationSince = p.itemSeq
+	}
+	p.itemSeq++
+	p.itemCwd = cwd
+	if !accepted || !ok || cwd != p.cwd && len(p.pendingCalls) > 1 {
+		p.singleLocationSince = p.itemSeq
+	}
+	if !accepted || !ok {
+		return false, nil
+	}
+	if cwd != p.cwd {
+		p.ensureSegment(ts)
+	}
+	return true, p.selectSegment(cwd)
+}
+
+func (p *codexHistoryParser) selectResponseSegment(kind, id string) error {
+	cwd := p.cwd
+	if kind == "custom_tool_call_output" || kind == "function_call_output" {
+		call := p.pendingCalls[id]
+		if call.Name == "exec" && call.StartSeq < p.itemSeq {
+			if call.StartSeq < p.singleLocationSince {
+				p.closeCall(id)
+				return nil
+			}
+			cwd = p.itemCwd
+		}
+	}
+	return p.selectSegment(cwd)
+}
+
+func (p *codexHistoryParser) selectSegment(cwd string) error {
+	if !p.segStarted || p.segCwd == cwd {
+		return nil
+	}
+	if err := p.flushSegmentWithReset(false); err != nil {
+		return err
+	}
+	p.segCwd = cwd
+	return nil
 }

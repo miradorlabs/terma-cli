@@ -106,6 +106,9 @@ func loadAllSessionIndexTitles(ctx context.Context, indexPath string) (codexInde
 }
 
 func (p *codexHistoryParser) finish() error {
+	if err := p.selectSegment(p.cwd); err != nil {
+		return err
+	}
 	if err := p.flushPendingCompaction(); err != nil {
 		return err
 	}

@@ -15,10 +15,7 @@ type codexFileChange struct {
 	Move string `json:"move_path"`
 }
 
-func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status string, call codexPendingCall, ts time.Time) error {
-	if p.scanOnly {
-		return p.emitScanRecord(ts)
-	}
+func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status string, call codexPendingCall, durationMs int64, ts time.Time) error {
 	var pl struct {
 		Item struct {
 			Changes map[string]codexFileChange `json:"changes"`
@@ -28,11 +25,10 @@ func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status stri
 	}
 	var args string
 	var synthesized bool
-	durationMs := int64(-1)
 	if json.Unmarshal(raw, &pl) == nil {
 		if call.Name == "apply_patch" {
 			args = call.Arguments
-			if !call.At.IsZero() && !ts.Before(call.At) {
+			if durationMs < 0 && !call.At.IsZero() && !ts.Before(call.At) {
 				durationMs = ts.Sub(call.At).Milliseconds()
 			}
 		}

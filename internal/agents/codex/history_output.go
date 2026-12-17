@@ -52,13 +52,12 @@ type codexCommandPreview struct {
 }
 
 func (p *codexHistoryParser) rememberCommand(body string, seconds float64, exit *int64) {
-	p.commandSeq++
 	p.command = nil
 	if exit == nil || seconds < 0 || len(p.segNative) == 0 || len(p.pendingCalls) != 1 {
 		return
 	}
 	for id, call := range p.pendingCalls {
-		if call.Name == "exec" && p.commandSeq == call.StartSeq+1 {
+		if call.Name == "exec" && p.itemSeq == call.StartSeq+1 {
 			p.command = &codexCommandPreview{wrapper: id, seconds: seconds, record: p.segNative[len(p.segNative)-1], exit: *exit, hash: sha256.Sum256([]byte(body))}
 		}
 	}
@@ -147,4 +146,37 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, t
 	}
 	p.rememberCommand(body, seconds, item.ExitCode)
 	return nil
+}
+
+func (p *codexHistoryParser) emitMCP(raw json.RawMessage, id, status string, ms int64, ts time.Time) error {
+	var pl struct {
+		Item struct {
+			Server    string
+			Tool      string
+			Arguments json.RawMessage
+			Result    struct{ Content []struct{ Type, Text string } }
+			Error     struct{ Message string }
+		}
+	}
+	if err := json.Unmarshal(raw, &pl); err != nil {
+		return err
+	}
+	item := pl.Item
+	body := item.Error.Message
+	if status == "completed" {
+		var lines []string
+		for _, block := range item.Result.Content {
+			if block.Type == "text" {
+				lines = append(lines, block.Text)
+			}
+		}
+		body = strings.Join(lines, "\n")
+	}
+	out := body
+	if ms >= 0 && body != "" {
+		out = fmt.Sprintf("Wall time: %.4f seconds\nOutput:\n%s", float64(ms)/1000, body)
+	}
+	p.bytes.AddTools("", int64(len(item.Arguments)))
+	p.bytes.AddToolResult("", item.Tool, int64(len(body)))
+	return p.emitToolResult(id, item.Tool, string(item.Arguments), out, codexContentLimit, status == "completed", ms, p.traceBytes, ts, cStrKV("mcp_server", item.Server), cStrKV("tool_namespace", "mcp__"+item.Server))
 }

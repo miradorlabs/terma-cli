@@ -61,10 +61,12 @@ type codexHistoryParser struct {
 	lastPromptText  string
 	lastEventNanos  map[string]uint64
 
-	commandSeq   int
-	command      *codexCommandPreview
-	pendingCalls map[string]codexPendingCall
-	closedCalls  map[[32]byte]bool
+	itemSeq             int
+	itemCwd             string
+	singleLocationSince int
+	command             *codexCommandPreview
+	pendingCalls        map[string]codexPendingCall
+	closedCalls         map[[32]byte]bool
 
 	segStarted     bool
 	segCwd         string
@@ -116,6 +118,11 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 	var ts time.Time
 	if !p.scanOnly {
 		ts = parseCodexTime(rec.Timestamp)
+	}
+	if rec.Type != "response_item" {
+		if err := p.selectSegment(p.cwd); err != nil {
+			return err
+		}
 	}
 	switch rec.Type {
 	case "session_meta":
@@ -270,23 +277,30 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			if text := b.String(); strings.TrimSpace(text) != "" {
 				return p.emitUserPrompt(text, ts)
 			}
-		case "FileChange":
+		case "FileChange", "CommandExecution", "McpToolCall":
 			item := pl.Item
-			if item.Status != "completed" && item.Status != "failed" && item.Status != "declined" {
+			if item.Type == "FileChange" && item.Status != "completed" && item.Status != "failed" && item.Status != "declined" {
 				return nil
 			}
-			call := p.pendingCalls[item.ID]
-			if !p.acceptCommand(item.ID, pl.TurnID, item.Cwd) || !p.closeCall(item.ID) {
+			call, direct := p.pendingCalls[item.ID]
+			if item.Type == "McpToolCall" && (direct || item.Status != "completed" && item.Status != "failed") {
 				return nil
 			}
-			return p.emitFileChange(raw, item.ID, item.Status, call, ts)
-		case "CommandExecution":
-			item := pl.Item
-			if !p.acceptCommand(item.ID, pl.TurnID, item.Cwd) || !p.closeCall(item.ID) {
-				return nil
+			if ok, err := p.placeItem(item.ID, pl.TurnID, item.Cwd, ts); err != nil || !ok {
+				return err
 			}
 			if p.scanOnly {
 				return p.emitScanRecord(ts)
+			}
+			_, ms, timed := codexItemTiming(pl.StartedAtMs, pl.CompletedAtMs)
+			if !timed {
+				ms = -1
+			}
+			switch item.Type {
+			case "FileChange":
+				return p.emitFileChange(raw, item.ID, item.Status, call, ms, ts)
+			case "McpToolCall":
+				return p.emitMCP(raw, item.ID, item.Status, ms, ts)
 			}
 			return p.emitCommand(item.ID, item.Status, item.codexCommand, ts)
 		}
@@ -318,6 +332,9 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 	}
 	if json.Unmarshal(raw, &pl) != nil {
 		return nil
+	}
+	if err := p.selectResponseSegment(pl.Type, pl.CallID); err != nil {
+		return err
 	}
 	switch pl.Type {
 	case "reasoning":
@@ -371,29 +388,19 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			}
 			return p.emitAssistantReply(msgID, text, phase, ts)
 		}
-	case "custom_tool_call":
+	case "custom_tool_call", "function_call":
 		p.awaitingContext = false
+		args := pl.Arguments
+		if pl.Type == "custom_tool_call" {
+			args = pl.Input
+		}
 		if !p.scanOnly {
-			p.bytes.AddTools("", int64(len(pl.Input)))
+			p.bytes.AddTools("", int64(len(args)))
+		} else if !contexttelemetry.MayCarryToolSkill(pl.Name) {
+			args = ""
 		}
 		if pl.CallID != "" {
-			args := ""
-			if !p.scanOnly || contexttelemetry.MayCarryToolSkill(pl.Name) {
-				args = pl.Input
-			}
-			p.pendingCalls[pl.CallID] = codexPendingCall{StartSeq: p.commandSeq, Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
-		}
-	case "function_call":
-		p.awaitingContext = false
-		if !p.scanOnly {
-			p.bytes.AddTools("", int64(len(pl.Arguments)))
-		}
-		if pl.CallID != "" {
-			args := ""
-			if !p.scanOnly || contexttelemetry.MayCarryToolSkill(pl.Name) {
-				args = pl.Arguments
-			}
-			p.pendingCalls[pl.CallID] = codexPendingCall{StartSeq: p.commandSeq, Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
+			p.pendingCalls[pl.CallID] = codexPendingCall{StartSeq: p.itemSeq, Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "custom_tool_call_output", "function_call_output":
 		call, hadCall := p.pendingCalls[pl.CallID]
@@ -420,6 +427,9 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		durMs := int64(-1)
 		if !call.At.IsZero() && !ts.IsZero() && !ts.Before(call.At) {
 			durMs = ts.Sub(call.At).Milliseconds()
+		}
+		if call.Name == "apply_patch" && strings.HasPrefix(out, "apply_patch verification failed:") {
+			success, durMs = false, 0
 		}
 		trace := call.TraceID
 		if len(trace) == 0 {

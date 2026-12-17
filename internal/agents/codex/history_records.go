@@ -173,10 +173,10 @@ func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) er
 	return p.maybeFlushSegmentChunk()
 }
 
-func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output string, limit int, success bool, durationMs int64, trace []byte, ts time.Time) error {
+func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output string, limit int, success bool, durationMs int64, trace []byte, ts time.Time, mcp ...*commonpb.KeyValue) error {
 	p.ensureSegment(ts)
 	var skillName string
-	if success {
+	if success && len(mcp) == 0 {
 		var err error
 		skillName, err = p.emitToolSkill(callID, toolName, arguments, trace, ts)
 		if err != nil {
@@ -194,6 +194,7 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 		cBoolKV("success", success),
 		cBoolKV("output_truncated", truncated),
 	)
+	attrs = append(attrs, mcp...)
 	if toolName != "" {
 		attrs = append(attrs, cStrKV("tool_name", toolName))
 	}
@@ -322,10 +323,14 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		Cwd:          cwd,
 		RecordCount:  count,
 	}
-	seg.FallbackRepoURL, seg.FallbackBranch = p.gitFor(cwd)
-	seg.UnverifiedRepo = p.checkout == unknownCheckout
-	if seg.FallbackRepoURL != "" || p.checkout == missingDestination {
-		seg.UnverifiedRepo = config.Owner(gitx.RepositoryID(p.metaRepoURL)) == ""
+	if cwd != p.cwd {
+		seg.RequiresCheckout = true
+	} else {
+		seg.FallbackRepoURL, seg.FallbackBranch = p.gitFor(cwd)
+		seg.UnverifiedRepo = p.checkout == unknownCheckout
+		if seg.FallbackRepoURL != "" || p.checkout == missingDestination {
+			seg.UnverifiedRepo = config.Owner(gitx.RepositoryID(p.metaRepoURL)) == ""
+		}
 	}
 	if len(nativeRecs) > 0 {
 		resAttrs := []*commonpb.KeyValue{

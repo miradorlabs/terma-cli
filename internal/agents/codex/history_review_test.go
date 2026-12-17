@@ -65,34 +65,14 @@ func TestHistoryCodexSubdirectoryCommand(t *testing.T) {
 	}
 }
 
-func TestHistoryCodexSubdirectoryRequiresSameCheckout(t *testing.T) {
-	repo := initCodexOriginRepo(t, "orchard", "https://example.com/orchard.git")
-	base := filepath.Join(repo, "seeds")
-	nested := filepath.Join(base, "foreign")
-	if err := os.MkdirAll(filepath.Join(nested, ".git"), 0700); err != nil {
-		t.Fatal(err)
-	}
+func TestHistoryCodexAmbiguousItemPaths(t *testing.T) {
 	p := newCodexHistoryParser("sess", false, true, nil)
-	p.cwd = base
-	cacheable := true
-	p.disableScanCache = func() { cacheable = false }
-	if p.acceptItemCwd(fileURL(nested)) || cacheable {
-		t.Fatal("nested checkout admitted or filesystem-dependent scan cached")
-	}
-	for _, path := range []string{filepath.Join(base, "missing"), fileURL(base) + "/%2e%2e/seeds", filepath.Join(repo, "seeds-other"), fileURL(base) + "?ambiguous", fileURL(base) + "#ambiguous"} {
-		if p.acceptItemCwd(path) {
+	p.cwd = t.TempDir()
+	for _, path := range []string{fileURL(p.cwd) + "/%2e%2e/seeds", fileURL(p.cwd) + "?ambiguous", fileURL(p.cwd) + "#ambiguous"} {
+		if _, ok := p.resultCwd(path); ok {
 			t.Errorf("admitted %q", path)
 		}
 	}
-	t.Run("symlink outside turn directory in same checkout", func(t *testing.T) {
-		link := filepath.Join(base, "escape")
-		if err := os.Symlink(repo, link); err != nil {
-			t.Skip(err)
-		}
-		if p.acceptItemCwd(fileURL(link)) {
-			t.Fatal("admitted symlink outside turn directory")
-		}
-	})
 }
 
 func TestHistoryCodexDirectPatchTimingAndError(t *testing.T) {
@@ -138,6 +118,62 @@ func TestHistoryCodexWrappedPatch(t *testing.T) {
 		}
 		if got := p.bytes.Snapshot("").ToolsBytes; got != int64(want) {
 			t.Errorf("%s bytes=%d want %d", tail, got, want)
+		}
+	}
+}
+
+func TestHistoryCodexPatchItemClock(t *testing.T) {
+	const call = `{"timestamp":"2026-12-17T10:00:00Z","type":"response_item","payload":{"type":"custom_tool_call","call_id":"direct","name":"apply_patch","input":"patch"}}`
+	const failed = `{"timestamp":"2026-12-17T10:00:00.010Z","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"direct","output":"apply_patch verification failed: missing"}}`
+	got := codexLiveResults(t, call, failed)["direct"]
+	if cxBoolTrue(got, "success") || cxInt(got, "duration_ms") != 0 || cxStr(got, "output") != "apply_patch verification failed: missing" {
+		t.Errorf("failed verification: %v", got)
+	}
+	for _, id := range []string{"direct", "wrapped"} {
+		item := fmt.Sprintf(`{"timestamp":"2026-12-17T10:00:00.031Z","type":"event_msg","payload":{"type":"item_completed","started_at_ms":1000,"completed_at_ms":1021,"item":{"type":"FileChange","id":%q,"status":"completed","stdout":"done"}}}`, id)
+		start := call
+		if id == "wrapped" {
+			start = strings.Replace(call, "apply_patch", "exec", 1)
+		}
+		got := codexLiveResults(t, start, item)[id]
+		if cxInt(got, "duration_ms") != 21 {
+			t.Errorf("%s duration=%d", id, cxInt(got, "duration_ms"))
+		}
+	}
+}
+
+func TestHistoryCodexWrappedMCP(t *testing.T) {
+	const start = `{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"outer","name":"exec","input":"text(await tools.mcp__orchard__plume({}))"}}`
+	const end = `{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"outer","output":"Script completed"}}`
+	for _, tc := range []struct{ status, content, text string }{
+		{"completed", `"result":{"content":[{"type":"text","text":"opal\npearl"},{"type":"text","text":"ruby"}]}`, "opal\npearl\nruby"},
+		{"failed", `"error":{"message":"MCP tool call cancelled"}`, "MCP tool call cancelled"},
+	} {
+		item := fmt.Sprintf(`{"type":"event_msg","payload":{"type":"item_completed","started_at_ms":1000,"completed_at_ms":1002,"item":{"type":"McpToolCall","id":"inner","server":"orchard","tool":"plume","arguments":{},"status":%q,%s}}}`, tc.status, tc.content)
+		results := codexLiveResults(t, start, item, end)
+		a := results["inner"]
+		if len(results) != 2 || cxStr(a, "tool_name") != "plume" || cxStr(a, "mcp_server") != "orchard" || cxStr(a, "tool_namespace") != "mcp__orchard" || cxBoolTrue(a, "success") != (tc.status == "completed") || cxStr(a, "output") != "Wall time: 0.0020 seconds\nOutput:\n"+tc.text {
+			t.Errorf("%s: %v", tc.status, a)
+		}
+	}
+}
+
+func TestHistoryCodexMixedWrapper(t *testing.T) {
+	a := initCodexOriginRepo(t, "alpha", "https://github.com/fruit/alpha.git")
+	b := initCodexOriginRepo(t, "beta", "https://github.com/fruit/beta.git")
+	meta := `{"type":"session_meta","payload":{"cwd":` + jsonText(a) + `}}`
+	const start = `{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"outer","name":"exec","input":"command"}}`
+	const end = `{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"outer","output":"WRAPPER_MARKER"}}`
+	item := func(id, cwd string) string {
+		return fmt.Sprintf(`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":%q,"cwd":%s,"command":["cat"],"aggregated_output":"inner"}}}`, id, jsonText(cwd))
+	}
+	for _, items := range [][]string{
+		{item("one", a), item("two", b)}, {item("one", b), item("two", a)}, {item("one", fileURL(a)+"?bad")}, {strings.Replace(start, "outer", "parallel", 1), item("one", b)},
+	} {
+		lines := append([]string{meta, start}, items...)
+		results := codexLiveResults(t, append(lines, end, strings.Replace(start, "outer", "next", 1), strings.Replace(end, "outer", "next", 1))...)
+		if results["outer"] != nil || results["next"] == nil {
+			t.Errorf("wrong wrapper admission for %q", items)
 		}
 	}
 }
