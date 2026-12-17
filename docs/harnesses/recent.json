@@ -1,33 +1,37 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T04:29:03.403068706Z",
+  "generated_at": "2026-12-17T05:28:28.565922927Z",
   "versions": [
     {
       "harness": "claude",
       "name": "Claude Code",
       "version": "2.1.351",
       "released_at": "2026-12-16T22:48:43.441Z",
-      "captured_at": "2026-12-16T23:08:11.098559768Z",
+      "captured_at": "2026-12-17T05:28:28.565922927Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.350",
-      "changes": 0,
-      "categories": {},
+      "changes": 1,
+      "categories": {
+        "network": 1
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 0
+        "notable": 1
       },
-      "undocumented": 0,
-      "highlights": [],
+      "undocumented": 1,
+      "highlights": [
+        "Vendor telemetry event no longer sent: tengu_attachment_compute_duration"
+      ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-16T23:08:11.098559768Z",
-      "attempts": 1
+      "attempted_at": "2026-12-17T05:28:28.565922927Z",
+      "attempts": 2
     },
     {
       "harness": "claude",
