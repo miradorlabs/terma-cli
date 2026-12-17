@@ -3,6 +3,60 @@
   "id": "claude-fable-5-1",
   "steps": [
     {
+      "at": "2026-12-17T19:10:15.838867304Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "api/probes/params/thinking.between_tools/error",
+          "category": "api",
+          "op": "changed",
+          "path": [
+            "api",
+            "probes",
+            "params",
+            "thinking.between_tools",
+            "error"
+          ],
+          "title": "API's error for thinking.between_tools changed",
+          "impact": "notable",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -1,1 +1,1 @@\n-\"thinking.type.between_tools\" is not supported for this model.\n+\"thinking.type.between_tools\" is not supported for this model. Use \"thinking.type.adaptive\" and to minimize thinking, set \"output_config.effort\" to \"low\".\n",
+          "stats": {
+            "added_chars": 154,
+            "removed_chars": 62
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "api/probes/params/thinking.disabled/error",
+          "category": "api",
+          "op": "changed",
+          "path": [
+            "api",
+            "probes",
+            "params",
+            "thinking.disabled",
+            "error"
+          ],
+          "title": "API's error for thinking.disabled changed",
+          "impact": "notable",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -1,1 +1,1 @@\n-\"thinking.type.disabled\" is not supported for this model. Use \"thinking.type.adaptive\" and \"output_config.effort\" to control thinking behavior.\n+\"thinking.type.disabled\" is not supported for this model. Use \"thinking.type.adaptive\" and to minimize thinking, set \"output_config.effort\" to \"low\".\n",
+          "stats": {
+            "added_chars": 149,
+            "removed_chars": 143
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-09T16:43:59.976929522Z",
       "event": "changed",
       "changes": [

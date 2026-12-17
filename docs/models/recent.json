@@ -1,7 +1,55 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T18:51:59.198880383Z",
+  "generated_at": "2026-12-17T19:10:15.838867304Z",
   "events": [
+    {
+      "at": "2026-12-17T19:10:15.838867304Z",
+      "model": "claude-opus-5-5",
+      "vendor": "anthropic",
+      "name": "Claude Opus 5.5",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "API's error for thinking.between_tools changed",
+        "API's error for thinking.disabled changed"
+      ]
+    },
+    {
+      "at": "2026-12-17T19:10:15.838867304Z",
+      "model": "claude-fable-5-2",
+      "vendor": "anthropic",
+      "name": "Claude Fable 5.2",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "API's error for thinking.between_tools changed",
+        "API's error for thinking.disabled changed"
+      ]
+    },
+    {
+      "at": "2026-12-17T19:10:15.838867304Z",
+      "model": "claude-fable-5-1",
+      "vendor": "anthropic",
+      "name": "Claude Fable 5.1",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "API's error for thinking.between_tools changed",
+        "API's error for thinking.disabled changed"
+      ]
+    },
+    {
+      "at": "2026-12-17T19:10:15.838867304Z",
+      "model": "claude-fable-5",
+      "vendor": "anthropic",
+      "name": "Claude Fable 5",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "API's error for thinking.between_tools changed",
+        "API's error for thinking.disabled changed"
+      ]
+    },
     {
       "at": "2026-12-16T14:24:44.742452199Z",
       "model": "gpt-6.3-astra",
@@ -2360,42 +2408,6 @@
       "model": "gpt-5.5-pro",
       "vendor": "openai",
       "name": "GPT-5.5 Pro",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.5",
-      "vendor": "openai",
-      "name": "GPT-5.5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.4-pro",
-      "vendor": "openai",
-      "name": "GPT-5.4 Pro",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.4-mini",
-      "vendor": "openai",
-      "name": "GPT-5.4 Mini",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.4",
-      "vendor": "openai",
-      "name": "GPT-5.4",
       "event": "listed",
       "changes": 0,
       "highlights": []

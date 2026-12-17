@@ -260,7 +260,7 @@
       "type": "model"
     },
     "probes": {
-      "at": "2026-11-11T14:15:45.0307666Z",
+      "at": "2026-12-17T19:10:15.838867304Z",
       "endpoint": "POST /v1/messages (anthropic-version 2026-10-21)",
       "params": {
         "baseline": {
@@ -340,7 +340,7 @@
         "thinking.between_tools": {
           "accepted": false,
           "status": 400,
-          "error": "\"thinking.type.between_tools\" is not supported for this model."
+          "error": "\"thinking.type.between_tools\" is not supported for this model. Use \"thinking.type.adaptive\" and to minimize thinking, set \"output_config.effort\" to \"low\"."
         },
         "thinking.budget_tokens": {
           "accepted": false,
@@ -350,7 +350,7 @@
         "thinking.disabled": {
           "accepted": false,
           "status": 400,
-          "error": "\"thinking.type.disabled\" is not supported for this model. Use \"thinking.type.adaptive\" and \"output_config.effort\" to control thinking behavior."
+          "error": "\"thinking.type.disabled\" is not supported for this model. Use \"thinking.type.adaptive\" and to minimize thinking, set \"output_config.effort\" to \"low\"."
         },
         "tool_choice.any": {
           "accepted": true,
