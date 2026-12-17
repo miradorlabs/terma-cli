@@ -207,9 +207,19 @@ func TestHistoryCodexPreviewPerInnerCommand(t *testing.T) {
 			t.Fatalf("wrong full header preview for %d", n)
 		}
 		multi := codexLiveResults(t, call, shortCommand("a", body), shortCommand("b", body), wrapper(printed+"\n"+printed))
+		slower := strings.Replace(shortCommand("b", body), `"secs":0`, `"secs":10`, 1)
+		firstOnly := codexLiveResults(t, call, shortCommand("a", body), slower, wrapper(printed))
 		for _, id := range []string{"a", "b"} {
 			if !cxBoolTrue(multi[id], "output_truncated") || !strings.HasSuffix(cxStr(multi[id], "output"), "Output:\n"+body[:16277]+notice) {
 				t.Fatalf("wrong short preview for %s, %d", id, n)
+			}
+			seconds, kept := "0.1250", 16277
+			if id == "b" {
+				seconds, kept = "10.1250", 16276
+			}
+			short := "Wall time: " + seconds + " seconds\nProcess exited with code 0\nOutput:\n"
+			if !cxBoolTrue(firstOnly[id], "output_truncated") || cxStr(firstOnly[id], "output") != short+body[:kept]+notice {
+				t.Fatalf("ambiguous printed header for %s, %d", id, n)
 			}
 		}
 	}

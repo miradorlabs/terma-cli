@@ -360,6 +360,7 @@ func codexOutputSuccess(raw json.RawMessage, decoded string) bool {
 }
 
 type codexPendingCall struct {
+	StartSeq  int
 	Name      string
 	Arguments string
 	Cwd       string

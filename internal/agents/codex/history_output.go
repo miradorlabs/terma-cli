@@ -50,13 +50,15 @@ type codexCommandPreview struct {
 	hash    [32]byte
 }
 
-func (p *codexHistoryParser) rememberCommand(body string, exit int64) {
-	if len(p.segNative) == 0 || len(p.pendingCalls) != 1 {
+func (p *codexHistoryParser) rememberCommand(body string, exit *int64) {
+	p.commandSeq++
+	p.command = nil
+	if exit == nil || len(p.segNative) == 0 || len(p.pendingCalls) != 1 {
 		return
 	}
 	for id, call := range p.pendingCalls {
-		if call.Name == "exec" {
-			p.command = &codexCommandPreview{wrapper: id, record: p.segNative[len(p.segNative)-1], exit: exit, hash: sha256.Sum256([]byte(body))}
+		if call.Name == "exec" && p.commandSeq == call.StartSeq+1 {
+			p.command = &codexCommandPreview{wrapper: id, record: p.segNative[len(p.segNative)-1], exit: *exit, hash: sha256.Sum256([]byte(body))}
 		}
 	}
 }
@@ -125,9 +127,8 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, t
 		success = item.Source == "unified_exec_startup" || *item.ExitCode == 0
 		header += fmt.Sprintf("Process exited with code %d\n", *item.ExitCode)
 	}
-	out := body
 	if header != "" {
-		out = header + "Output:\n" + body
+		header += "Output:\n"
 	}
 	p.bytes.AddTools("", int64(len(argsJSON)))
 	p.bytes.AddToolResult("", "exec_command", int64(len(body)))
@@ -138,12 +139,10 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, t
 		tokenDigits = 20
 	}
 	const shortHeader = len("Wall time: 0.0000 seconds\nProcess exited with code 0\nOutput:\n")
-	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-(len(out)-len(body)))
-	if err := p.emitToolResult(id, "exec_command", string(argsJSON), out, limit, success, durMs, p.traceBytes, ts); err != nil {
+	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-len(header))
+	if err := p.emitToolResult(id, "exec_command", string(argsJSON), header+body, limit, success, durMs, p.traceBytes, ts); err != nil {
 		return err
 	}
-	if item.ExitCode != nil {
-		p.rememberCommand(body, *item.ExitCode)
-	}
+	p.rememberCommand(body, item.ExitCode)
 	return nil
 }

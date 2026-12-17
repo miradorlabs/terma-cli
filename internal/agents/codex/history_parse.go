@@ -61,6 +61,7 @@ type codexHistoryParser struct {
 	lastPromptText  string
 	lastEventNanos  map[string]uint64
 
+	commandSeq   int
 	command      *codexCommandPreview
 	pendingCalls map[string]codexPendingCall
 	closedCalls  map[[32]byte]bool
@@ -380,7 +381,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			if !p.scanOnly || contexttelemetry.MayCarryToolSkill(pl.Name) {
 				args = pl.Input
 			}
-			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
+			p.pendingCalls[pl.CallID] = codexPendingCall{StartSeq: p.commandSeq, Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "function_call":
 		p.awaitingContext = false
@@ -392,7 +393,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			if !p.scanOnly || contexttelemetry.MayCarryToolSkill(pl.Name) {
 				args = pl.Arguments
 			}
-			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
+			p.pendingCalls[pl.CallID] = codexPendingCall{StartSeq: p.commandSeq, Name: pl.Name, Arguments: args, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "custom_tool_call_output", "function_call_output":
 		call, hadCall := p.pendingCalls[pl.CallID]
