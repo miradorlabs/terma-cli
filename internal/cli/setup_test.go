@@ -600,7 +600,19 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 		t.Fatalf("setup did not point both agents at the relay:\ncodex:\n%s\nclaude:\n%s", read(codexConfig), read(claudeSettings))
 	}
 
-	out, err := runTerma(t, "setup", "--harness", "claude", "--verbose")
+	prevAsk, prevForm := testApp.canAsk, testApp.runForm
+	t.Cleanup(func() { testApp.canAsk, testApp.runForm = prevAsk, prevForm })
+	testApp.canAsk = func() bool { return true }
+	testApp.runForm = func(form *prompt.Form) ([]prompt.Item, error) {
+		items := slices.Clone(form.Items)
+		for i, a := range testApp.harnessSelectionAgents() {
+			if i < len(items) {
+				items[i].Selected = a.Name() == "claude"
+			}
+		}
+		return items, nil
+	}
+	out, err := runTerma(t, "setup", "--verbose")
 	if err != nil {
 		t.Fatalf("setup without Codex: %v\n%s", err, out)
 	}

@@ -278,7 +278,7 @@ func TestAFailedServerKeySetupChangesNothing(t *testing.T) {
 	if after := machineFiles(t); after != before {
 		t.Fatalf("a failed setup changed the machine's sign-in:\n%s\nwas\n%s", after, before)
 	}
-	if file, err := config.LoadFile(testApp.dir); err != nil || !slices.Equal(file.Profiles[config.DefaultProfile].Harnesses, []string{"claude"}) {
+	if file, err := config.LoadFile(testApp.dir); err != nil || !slices.Equal(file.Profiles[config.DefaultProfile].Harnesses, []string{"claude", "codex"}) {
 		t.Fatalf("recorded agents = %v, %v", file.Profiles[config.DefaultProfile].Harnesses, err)
 	}
 }
