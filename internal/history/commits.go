@@ -2,7 +2,6 @@ package history
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -103,13 +102,6 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		summary, ok := parseCommit(call.Command, call.Output, r.Root, seg.Cwd)
 		if !ok || len(b.edits) == 0 || b.attempts.Add(1) > maxCommitLookups {
 			continue
-		}
-		if seg.FallbackRepoURL == "" {
-			info, err := os.Stat(filepath.Join(gitx.CommonDirFS(r.GitDir), "config"))
-			if err != nil || info.ModTime().After(call.At) {
-				clear(b.edits)
-				continue
-			}
 		}
 		start := time.Now()
 		head, ok := gitx.HistoryCommit(ctx, r.Root, r.GitDir, summary.short)

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
@@ -32,7 +31,7 @@ func TestHistoryCommitUpload(t *testing.T) {
 		}
 		cases := []string{"on", "off", "no-content", "human", "wrong-file", "changed-origin", "all", "same-checkout"}
 		if name == "claude" {
-			cases = append(cases, "heredoc", "add-heredoc")
+			cases = append(cases, "config-edit", "heredoc", "add-heredoc")
 		}
 		if name == "codex" {
 			cases = append(cases, "response")
@@ -43,11 +42,6 @@ func TestHistoryCommitUpload(t *testing.T) {
 				root := e.repoA
 				id := confUUID(name, "commit", 1)
 				commitGit(t, root, "symbolic-ref", "HEAD", "refs/heads/main")
-				config := filepath.Join(root, ".git", "config")
-				at := e.now.Add(-48 * time.Hour)
-				if err := os.Chtimes(config, at, at); err != nil {
-					t.Fatal(err)
-				}
 				hookruntest.WriteFile(t, root, "note.txt", "Gold\n")
 				commitGit(t, root, "add", "note.txt")
 				message := "Gold wren"
@@ -66,7 +60,9 @@ func TestHistoryCommitUpload(t *testing.T) {
 					edited = filepath.Join(root, "manual.txt")
 				case "changed-origin":
 					commitGit(t, root, "remote", "set-url", "origin", confRemoteB)
-					if err := os.Chtimes(config, e.now, e.now); err != nil {
+				case "config-edit":
+					commitGit(t, root, "config", "user.name", "New name")
+					if err := os.Chtimes(filepath.Join(root, ".git", "config"), e.now, e.now); err != nil {
 						t.Fatal(err)
 					}
 				case "same-checkout":
@@ -92,7 +88,13 @@ func TestHistoryCommitUpload(t *testing.T) {
 						claudeConfUser(id, root, "2026-11-27T10:00:02Z", claudeConfResult("tu", output), claudeConfLine{"toolUseResult": map[string]any{"stdout": output}}),
 						claudeConfAssistant(id, root, "2026-11-27T10:00:03Z", "r2", "end_turn", 23, claudeConfText("Done"))))
 				} else {
-					r := newCodexConfRollout(e).meta(id, root, nil).turn("turn", root).user("Make a commit")
+					r := newCodexConfRollout(e)
+					if mode == "changed-origin" {
+						r.add("session_meta", map[string]any{"id": id, "cwd": root, "git": map[string]string{"repository_url": confRemoteA}})
+					} else {
+						r.meta(id, root, nil)
+					}
+					r.turn("turn", root).user("Make a commit")
 					if edited != "" {
 						r.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "turn", "item": map[string]any{"type": "FileChange", "status": "completed", "id": "edit", "changes": map[string]any{edited: map[string]any{"type": "add"}}}})
 					}
@@ -117,7 +119,7 @@ func TestHistoryCommitUpload(t *testing.T) {
 					}
 					r.reply("Done").done("turn").write(e, id)
 				}
-				srv, received := captureServer(t)
+				capture := newConfCapture(t)
 				st := twoOrgState(e.now, false)
 				if mode == "changed-origin" {
 					st.Projects = st.Projects[:1]
@@ -125,23 +127,40 @@ func TestHistoryCommitUpload(t *testing.T) {
 				}
 				st.Projects[0].Policy.GitHooks = mode != "off"
 				st.Projects[0].Policy.IncludeToolContent = mode != "no-content"
-				opts := uploadOpts(e.stateDir, st, srv, e.now, src)
+				opts := uploadOpts(e.stateDir, st, capture.srv, e.now, src)
 				opts.ConsentFor, opts.Filter = selectedAgents(name), confFilter()
 				sum, err := Upload(t.Context(), opts)
+				if name == "codex" && mode == "changed-origin" {
+					if err != nil || sum.SentSessions != 0 || len(capture.byProject()) != 0 {
+						t.Fatalf("uploaded despite recorded origin mismatch: %+v err=%v", sum, err)
+					}
+					return
+				}
 				if err != nil || sum.SentSessions != 1 {
 					t.Fatalf("upload %+v err=%v", sum, err)
 				}
-				got := received()["project-a"]
+				got := capture.raw("project-a")
 				if mode == "no-content" {
 					checkSent(t, got, []string{sha, semconv.TermaCommitFileStatsKey}, []string{"git_commit_id", semconv.TermaRepositoryRootKey})
 					return
 				}
 				checkSent(t, got, []string{"Gold wren", sha[:7]}, nil)
-				if mode == "off" || mode == "human" || mode == "wrong-file" || mode == "changed-origin" {
+				if mode == "off" || mode == "human" || mode == "wrong-file" {
 					checkSent(t, got, nil, []string{sha, semconv.TermaCommitFileStatsKey, "git_commit_id"})
 					return
 				}
 				checkSent(t, got, []string{sha, semconv.TermaCommitFileStatsKey, "note.txt"}, nil)
+				if mode == "changed-origin" {
+					var remote string
+					for _, rec := range capture.records() {
+						if rec.log.GetEventName() == semconv.TermaCommitEvent {
+							remote, _ = confAttr(rec.attrs, semconv.VCSRepositoryURLFullKey)
+						}
+					}
+					if remote != gitx.NormalizeRemote(confRemoteB) {
+						t.Fatalf("commit routed to %q, want current remote %q", remote, confRemoteB)
+					}
+				}
 				if mode == "all" {
 					checkSent(t, got, []string{semconv.TermaFilesTouchedEvent, semconv.TermaCheckoutIDKey}, nil)
 				}
