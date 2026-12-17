@@ -37,7 +37,7 @@ func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status stri
 					paths = append(paths, dest)
 				}
 			}
-			p.segGit = append(p.segGit, agents.HistoryGit{Tool: codexTool, Edits: paths, At: ts})
+			p.segGit = append(p.segGit, agents.HistoryGit{Tool: codexTool, Edits: paths, At: ts, CallID: id, Name: "apply_patch"})
 		}
 		if call.Name == "apply_patch" {
 			args = call.Arguments

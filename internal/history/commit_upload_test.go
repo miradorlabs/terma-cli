@@ -3,8 +3,11 @@ package history
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
@@ -27,7 +30,10 @@ func TestHistoryCommitUpload(t *testing.T) {
 		if name != "claude" && name != "codex" {
 			continue
 		}
-		cases := []string{"on", "off", "no-content"}
+		cases := []string{"on", "off", "no-content", "human", "wrong-file", "changed-origin", "all", "same-checkout"}
+		if name == "claude" {
+			cases = append(cases, "heredoc", "add-heredoc")
+		}
 		if name == "codex" {
 			cases = append(cases, "response")
 		}
@@ -37,20 +43,59 @@ func TestHistoryCommitUpload(t *testing.T) {
 				root := e.repoA
 				id := confUUID(name, "commit", 1)
 				commitGit(t, root, "symbolic-ref", "HEAD", "refs/heads/main")
+				config := filepath.Join(root, ".git", "config")
+				at := e.now.Add(-48 * time.Hour)
+				if err := os.Chtimes(config, at, at); err != nil {
+					t.Fatal(err)
+				}
 				hookruntest.WriteFile(t, root, "note.txt", "Gold\n")
 				commitGit(t, root, "add", "note.txt")
-				output := commitGit(t, root, "-c", "user.name=Sample", "-c", "user.email=sample@example.test", "commit", "-m", "Gold wren")
+				message := "Gold wren"
+				if strings.HasSuffix(mode, "heredoc") {
+					message += "\n\nA second paragraph.\n\nTest-Trailer: Finch"
+				}
+				output := commitGit(t, root, "-c", "user.name=Sample", "-c", "user.email=sample@example.test", "commit", "-m", message)
 				sha := commitGit(t, root, "rev-parse", "HEAD")
 				commitGit(t, root, "switch", "-c", "later")
 				cmd := "git add note.txt && git commit -m 'Gold wren'"
+				edited := filepath.Join(root, "note.txt")
+				switch mode {
+				case "human":
+					edited = ""
+				case "wrong-file":
+					edited = filepath.Join(root, "manual.txt")
+				case "changed-origin":
+					commitGit(t, root, "remote", "set-url", "origin", confRemoteB)
+					if err := os.Chtimes(config, e.now, e.now); err != nil {
+						t.Fatal(err)
+					}
+				case "same-checkout":
+					cmd = "git -C " + root + " commit -m 'Gold wren'"
+				case "all":
+					cmd = "git commit -am 'Gold wren'"
+				case "heredoc", "add-heredoc":
+					cmd = "git commit -m \"$(cat <<'EOF'\n" + message + "\nEOF\n)\""
+					if mode == "add-heredoc" {
+						cmd = "git add note.txt && " + cmd
+					}
+				}
 				if name == "claude" {
+					tool := []any{map[string]any{"type": "tool_use", "id": "edit", "name": "Write", "input": map[string]any{"file_path": edited, "content": "Gold\n"}}}
+					if edited == "" {
+						tool = claudeConfToolUse("edit", "echo ready")
+					}
 					e.write(claudeConfPath(e, name, id)+".jsonl", confLines(
 						claudeConfUser(id, root, "2026-11-27T10:00:00Z", "Make a commit"),
+						claudeConfAssistant(id, root, "2026-11-27T10:00:00.100Z", "before", "tool_use", 5, tool),
+						claudeConfUser(id, root, "2026-11-27T10:00:00.200Z", claudeConfResult("edit", "Done")),
 						claudeConfAssistant(id, root, "2026-11-27T10:00:01Z", "r1", "tool_use", 11, claudeConfToolUse("tu", cmd)),
 						claudeConfUser(id, root, "2026-11-27T10:00:02Z", claudeConfResult("tu", output), claudeConfLine{"toolUseResult": map[string]any{"stdout": output}}),
 						claudeConfAssistant(id, root, "2026-11-27T10:00:03Z", "r2", "end_turn", 23, claudeConfText("Done"))))
 				} else {
 					r := newCodexConfRollout(e).meta(id, root, nil).turn("turn", root).user("Make a commit")
+					if edited != "" {
+						r.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "turn", "item": map[string]any{"type": "FileChange", "status": "completed", "id": "edit", "changes": map[string]any{edited: map[string]any{"type": "add"}}}})
+					}
 					if mode == "response" {
 						for _, test := range []struct {
 							id, cwd string
@@ -74,6 +119,10 @@ func TestHistoryCommitUpload(t *testing.T) {
 				}
 				srv, received := captureServer(t)
 				st := twoOrgState(e.now, false)
+				if mode == "changed-origin" {
+					st.Projects = st.Projects[:1]
+					st.Projects[0].Policy.Repositories = append(st.Projects[0].Policy.Repositories, "github.com/org-b/secret")
+				}
 				st.Projects[0].Policy.GitHooks = mode != "off"
 				st.Projects[0].Policy.IncludeToolContent = mode != "no-content"
 				opts := uploadOpts(e.stateDir, st, srv, e.now, src)
@@ -88,11 +137,14 @@ func TestHistoryCommitUpload(t *testing.T) {
 					return
 				}
 				checkSent(t, got, []string{"Gold wren", sha[:7]}, nil)
-				if mode == "off" {
+				if mode == "off" || mode == "human" || mode == "wrong-file" || mode == "changed-origin" {
 					checkSent(t, got, nil, []string{sha, semconv.TermaCommitFileStatsKey, "git_commit_id"})
 					return
 				}
 				checkSent(t, got, []string{sha, semconv.TermaCommitFileStatsKey, "note.txt"}, nil)
+				if mode == "all" {
+					checkSent(t, got, []string{semconv.TermaFilesTouchedEvent, semconv.TermaCheckoutIDKey}, nil)
+				}
 				if strings.Count(got, semconv.TermaCommitFileStatsReportedKey) != 1 || strings.Contains(got, "git_commit_id") != (name == "claude") {
 					t.Errorf("wrong commit record count or structured result ID")
 				}

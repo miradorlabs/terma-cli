@@ -50,12 +50,13 @@ type HistoryReadOptions struct {
 }
 
 type HistoryGit struct {
-	Edits   []string
-	Tool    string
-	Command string
-	Output  string
-	At      time.Time
-	SetID   func(string)
+	CallID, Name string
+	Edits        []string
+	Tool         string
+	Command      string
+	Output       string
+	At           time.Time
+	SetID        func(string)
 }
 
 type HistorySegment struct {

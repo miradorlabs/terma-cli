@@ -183,9 +183,9 @@ func appendOTLPArray[T any](dst []byte, items []T, keyBuf *[]string) ([]byte, er
 	return append(dst, `]}}`...), nil
 }
 
-func HookLogs(event spool.Event, projectID string) (*logspb.LogsData, error) {
+func HookLogs(projectID string, events ...spool.Event) (*logspb.LogsData, error) {
 	sender := otlpSender{ProjectID: projectID}
-	body, err := sender.encodeLogs([]spool.Event{event})
+	body, err := sender.encodeLogs(events)
 	if err != nil {
 		return nil, err
 	}

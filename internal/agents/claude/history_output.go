@@ -355,7 +355,7 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 		if !failed && (tool.Name == "Edit" || tool.Name == "Write" || tool.Name == "MultiEdit" || tool.Name == "NotebookEdit") {
 			var in claudeHookInput
 			if json.Unmarshal([]byte(tool.InputJSON), &in.ToolInput) == nil {
-				commit = &agents.HistoryGit{Edits: editedPaths(&in), Tool: claudeTool}
+				commit = &agents.HistoryGit{Edits: editedPaths(&in), Tool: claudeTool, CallID: blk.ToolUseID, Name: tool.Name}
 			}
 		}
 		if sid != p.sessionID {

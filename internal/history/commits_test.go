@@ -16,6 +16,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
@@ -60,7 +61,7 @@ func TestHistoryCommitEqualsPostCommit(t *testing.T) {
 	if len(events) != 1 {
 		t.Fatalf("got %d hook events", len(events))
 	}
-	want, err := delivery.HookLogs(events[0], target.Project.ProjectID)
+	want, err := delivery.HookLogs(target.Project.ProjectID, events[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,6 +75,10 @@ func TestHistoryCommitEqualsPostCommit(t *testing.T) {
 	if !proto.Equal(want, seg.SupplementalLogs) {
 		t.Fatalf("hook %v\nhistory %v", want, seg.SupplementalLogs)
 	}
+	prepared, _ := PrepareSegment(seg, confFilter(), target.Project.Policy, relay.StampOptions{Checkout: target.Checkout})
+	if !strings.Contains(prepared.Logs.String(), semconv.TermaCommitFileStatsKey) || strings.Contains(prepared.Logs.String(), semconv.TermaRepositoryWorktreeLinkedKey) {
+		t.Fatal("expected hook record without relay worktree attribute")
+	}
 }
 
 func TestHistoryCommitSymlink(t *testing.T) {
@@ -86,8 +91,8 @@ func TestHistoryCommitSymlink(t *testing.T) {
 	b := commitSession{commitBudget: &commitBudget{}}
 	seg := agents.HistorySegment{SessionID: "s", Cwd: link, Git: []agents.HistoryGit{{Tool: "codex", At: time.Now(), Edits: []string{"a", filepath.Join(link, "b")}}}}
 	b.enrich(t.Context(), &seg, target, time.Time{})
-	if b.owners["a"].ID != "s" || b.owners["b"].ID != "s" {
-		t.Fatalf("missing owners %v", b.owners)
+	if b.edits["a"].Tool != "codex" || b.edits["b"].Tool != "codex" {
+		t.Fatalf("missing owners %v", b.edits)
 	}
 }
 
@@ -131,7 +136,7 @@ func TestHistoryCommitFallback(t *testing.T) {
 			r := target
 			call := agents.HistoryGit{Tool: "claude-code", At: at, Command: "git commit", Output: out, SetID: func(string) { t.Error("unexpected full ID") }}
 			test.change(&r, &call)
-			seg := agents.HistorySegment{SessionID: "session-1", Cwd: root, Git: []agents.HistoryGit{call}}
+			seg := agents.HistorySegment{SessionID: "session-1", Cwd: root, Git: []agents.HistoryGit{{Tool: call.Tool, At: at, Edits: []string{"file"}}, call}}
 			b := commitSession{commitBudget: &commitBudget{}}
 			b.enrich(t.Context(), &seg, r, at)
 			if seg.SupplementalLogs != nil {
@@ -151,7 +156,7 @@ func TestHistoryCommitLimit(t *testing.T) {
 	budget.attempts.Store(maxCommitLookups - 1)
 	for i := range 2 {
 		b := commitSession{commitBudget: budget}
-		seg := agents.HistorySegment{SessionID: fmt.Sprint(i), Cwd: root, Git: []agents.HistoryGit{{Tool: "codex", Command: "git commit", Output: out, At: time.Now()}}}
+		seg := agents.HistorySegment{SessionID: fmt.Sprint(i), Cwd: root, Git: []agents.HistoryGit{{Tool: "codex", At: time.Now(), Edits: []string{"file"}}, {Tool: "codex", Command: "git commit", Output: out, At: time.Now()}}}
 		b.enrich(t.Context(), &seg, target, time.Time{})
 		if (seg.SupplementalLogs != nil) != (i == 0) {
 			t.Fatalf("limit failed on session %d", i)
@@ -205,14 +210,15 @@ func TestHistoryCommitTimeout(t *testing.T) {
 	t.Setenv("PATH", dir)
 	b := commitSession{commitBudget: &commitBudget{}}
 	call := agents.HistoryGit{Tool: "codex", At: time.Now(), Command: "git commit", Output: out}
-	seg := agents.HistorySegment{SessionID: "s", Cwd: root, Git: []agents.HistoryGit{call, call}}
+	edit := agents.HistoryGit{Tool: "codex", At: call.At, Edits: []string{"note"}}
+	seg := agents.HistorySegment{SessionID: "s", Cwd: root, Git: []agents.HistoryGit{edit, call, call}}
 	start := time.Now()
 	b.enrich(t.Context(), &seg, target, time.Time{})
 	if d := time.Since(start); seg.SupplementalLogs != nil || d < 400*time.Millisecond || d > 3*time.Second || b.attempts.Load() != 1 {
 		t.Fatalf("attempts=%d duration=%s", b.attempts.Load(), d)
 	}
 	t.Setenv("PATH", path)
-	seg.Cwd, seg.Git = other, []agents.HistoryGit{call}
+	seg.Cwd, seg.Git = other, []agents.HistoryGit{edit, call}
 	b.enrich(t.Context(), &seg, healthy, time.Time{})
 	if seg.SupplementalLogs == nil {
 		t.Fatal("healthy repository skipped")
@@ -220,13 +226,13 @@ func TestHistoryCommitTimeout(t *testing.T) {
 }
 
 func TestHistoryCommitCommands(t *testing.T) {
-	for _, cmd := range []string{"echo 'git commit'", "git -C elsewhere commit", "cd elsewhere && git commit", "git commit || true", "git commit; git commit", "GIT_DIR=/other git commit", "git commit &", "git commit-tree", "git commit | cat", "git add . && ! git commit"} {
-		if commitCommand(cmd) {
+	for _, cmd := range []string{"echo 'git commit'", "git -C elsewhere commit", "git -C /different commit", "git -C $dir commit", "git -C /sample/../somewhere commit", "cd elsewhere && git commit", "git commit || true", "git commit; git commit", "GIT_DIR=/other git commit", "git commit &", "git commit-tree", "git commit | cat", "git add . && ! git commit"} {
+		if _, ok := commitCommand(cmd, "/sample", "/sample/sub"); ok {
 			t.Errorf("accepted %q", cmd)
 		}
 	}
 	for _, cmd := range []string{"git commit -m 'Gold wren'", "git add . && git commit -m \"$(cat <<'EOF'\nGold wren\nEOF\n)\""} {
-		if !commitCommand(cmd) {
+		if _, ok := commitCommand(cmd, "/sample", "/sample/sub"); !ok {
 			t.Errorf("rejected %q", cmd)
 		}
 	}
@@ -236,7 +242,7 @@ func FuzzHistoryCommitSummary(f *testing.F) {
 	f.Add("git commit", "[main 123abcd] Gold wren\n 2 files changed, 2 insertions(+), 1 deletion(-)")
 	f.Add("git commit", "[main 123abcd] Gold wren\n 1 file changed, 1 insertion(+)")
 	f.Fuzz(func(t *testing.T, cmd, out string) {
-		s, ok := parseCommit(cmd, out)
+		s, ok := parseCommit(cmd, out, "/sample", "/sample")
 		if ok && (len(s.short) < 7 || len(s.short) > 64 || strings.Trim(s.short, "0123456789abcdef") != "" || s.title == "" || s.files < 1 || s.added < 0 || s.deleted < 0) {
 			t.Fatalf("invalid summary %+v", s)
 		}
@@ -282,5 +288,32 @@ func TestHistoryCommitPolicyRecheck(t *testing.T) {
 	before.Projects[0].Policy.GitHooks = true
 	if routingPoliciesMatch(before, after, now) {
 		t.Fatal("missed git capture becoming disabled")
+	}
+}
+
+func TestHistoryCommitAmend(t *testing.T) {
+	root := hookruntest.InitRepo(t)
+	target := commitTarget(t, root)
+	at := time.Now()
+	commitGit(t, root, "commit", "--allow-empty", "-m", "seed")
+	hookruntest.WriteFile(t, root, "note.txt", "Gold\n")
+	commitGit(t, root, "add", "note.txt")
+	first := commitGit(t, root, "commit", "-m", "First")
+	firstID := commitGit(t, root, "rev-parse", "HEAD")
+	hookruntest.WriteFile(t, root, "nest.txt", "Gold\n")
+	commitGit(t, root, "add", "nest.txt")
+	second := commitGit(t, root, "commit", "--amend", "-m", "Second")
+	secondID := commitGit(t, root, "rev-parse", "HEAD")
+	seg := agents.HistorySegment{SessionID: "s", Cwd: root, Git: []agents.HistoryGit{
+		{Tool: "codex", At: at, Edits: []string{"note.txt"}},
+		{Tool: "codex", At: at, Command: "git commit -m First", Output: first},
+		{Tool: "codex", At: at, Edits: []string{"nest.txt"}},
+		{Tool: "codex", At: at, Command: "git commit --amend -m Second", Output: second},
+	}}
+	b := commitSession{commitBudget: &commitBudget{}}
+	b.enrich(t.Context(), &seg, target, time.Time{})
+	got := seg.SupplementalLogs.GetResourceLogs()
+	if len(got) != 2 || !strings.Contains(got[0].String(), firstID) || !strings.Contains(got[1].String(), secondID) || !strings.Contains(got[1].String(), "note.txt") || !strings.Contains(got[1].String(), "nest.txt") {
+		t.Fatalf("missing amendment: %v\n%s", got, second)
 	}
 }
