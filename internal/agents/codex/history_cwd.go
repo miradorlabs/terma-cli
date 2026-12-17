@@ -48,6 +48,10 @@ func isASCIILetter(c byte) bool {
 	return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
 }
 
+func ambiguousCodexCwd(cwd string) bool {
+	return strings.TrimSpace(cwd) != cwd || strings.Contains("/"+filepath.ToSlash(cwd)+"/", "/../")
+}
+
 func sameCodexCwd(a, b string) bool {
 	return a != "" && b != "" && (a == b || filepath.Clean(a) == filepath.Clean(b))
 }
@@ -63,7 +67,7 @@ func (p *codexHistoryParser) setLocation(cwd string, gitChanged bool) error {
 	if cwd == p.cwd && !gitChanged {
 		return nil
 	}
-	if strings.TrimSpace(cwd) != cwd || strings.Contains("/"+filepath.ToSlash(cwd)+"/", "/../") {
+	if ambiguousCodexCwd(cwd) {
 		return errors.New("ambiguous Codex working directory")
 	}
 	same := cwd == p.cwd || sameCodexCwd(cwd, p.cwd)

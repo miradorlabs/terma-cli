@@ -18,6 +18,10 @@ func TestHistoryCodexForeignItemCwd(t *testing.T) {
 		`{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"patch","output":"FOREIGN_FOLLOWUP"}}`,
 		strings.Replace(shortCommand("foreign", "FOREIGN_COMMAND"), `"id":"foreign"`, `"id":"foreign","cwd":`+jsonText(foreign), 1),
 	}
+	for i, path := range []string{repo + " ", repo + "/link/.."} {
+		id := fmt.Sprintf("ambiguous-%d", i)
+		lines = append(lines, strings.Replace(shortCommand(id, "FOREIGN_ALIAS"), `"id":`+jsonText(id), `"id":`+jsonText(id)+`,"cwd":`+jsonText(path), 1))
+	}
 	file := agents.HistoryFile{SessionID: "sess-orphan", Path: writeCodexRollout(t, t.TempDir(), "rollout-cwd.jsonl", strings.Join(lines, "\n"), 0600)}
 	for _, scan := range []bool{true, false} {
 		got := readCodexShapes(t, file, false, scan)

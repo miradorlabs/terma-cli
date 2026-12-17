@@ -6,9 +6,12 @@ func (p *codexHistoryParser) acceptCommand(id, turn, cwd string) bool {
 	if turn != "" && turn != p.turnID {
 		return false
 	}
-	if cwd != "" && !sameCodexCwd(codexNormalizeCwd(cwd, ""), p.cwd) {
-		p.closeCall(id)
-		return false
+	if cwd != "" {
+		path := codexNormalizeCwd(cwd, "")
+		if ambiguousCodexCwd(cwd) || ambiguousCodexCwd(path) || !sameCodexCwd(path, p.cwd) {
+			p.closeCall(id)
+			return false
+		}
 	}
 	if !p.multiCwd {
 		return true
