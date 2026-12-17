@@ -3,6 +3,33 @@
   "id": "gpt-5.6-luna",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+67 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -32,11 +32,15 @@\n \n ### Text tokens\n \n+Standard rates for `gpt-5.6-luna` (short context).\n+\n | Metric | Price | Unit |\n | --- | ---: | --- |\n | Input | $0.2 | 1M tokens |\n | Cached input | $0.02 | 1M tokens |\n | Output | $1.2 | 1M tokens |\n+\n+### Pricing notes\n \n - Prompts with >272K input tokens are priced at 2x input and 1.5x output for the full request.\n - Cache writes are billed at 1.25x the uncached input token rate.\n",
+          "stats": {
+            "added_chars": 67,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [

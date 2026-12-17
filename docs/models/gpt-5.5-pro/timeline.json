@@ -3,6 +3,33 @@
   "id": "gpt-5.5-pro",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+66 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -29,10 +29,14 @@\n \n ### Text tokens\n \n+Standard rates for `gpt-5.5-pro` (short context).\n+\n | Metric | Price | Unit |\n | --- | ---: | --- |\n | Input | $30 | 1M tokens |\n | Output | $180 | 1M tokens |\n+\n+### Pricing notes\n \n - GPT-5.5 Pro does not offer a cached input discount.\n - Regional processing (data residency) endpoints are charged a 10% uplift for GPT-5.5 Pro.\n",
+          "stats": {
+            "added_chars": 66,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [

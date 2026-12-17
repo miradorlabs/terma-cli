@@ -3,6 +3,33 @@
   "id": "gpt-6.1-sol",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+66 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -34,12 +34,16 @@\n \n ### Text tokens\n \n+Standard rates for `gpt-6.1-sol` (short context).\n+\n | Metric | Price | Unit |\n | --- | ---: | --- |\n | Input | $2 | 1M tokens |\n | Cached input | $0.1 | 1M tokens |\n | Cache writes | $2.5 | 1M tokens |\n | Output | $10 | 1M tokens |\n+\n+### Pricing notes\n \n - Cached input tokens are priced at 5% of the uncached input token rate.\n - Cache writes are billed at 1.25x the uncached input token rate.\n",
+          "stats": {
+            "added_chars": 66,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-16T14:24:44.742452199Z",
       "event": "changed",
       "changes": [

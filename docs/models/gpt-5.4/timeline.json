@@ -3,6 +3,33 @@
   "id": "gpt-5.4",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+62 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -25,11 +25,15 @@\n \n ### Text tokens\n \n+Standard rates for `gpt-5.4` (short context).\n+\n | Metric | Price | Unit |\n | --- | ---: | --- |\n | Input | $2.5 | 1M tokens |\n | Cached input | $0.25 | 1M tokens |\n | Output | $15 | 1M tokens |\n+\n+### Pricing notes\n \n - For models with a 1.05M context window (GPT-5.4 and GPT-5.4 Pro), prompts with >272K input tokens are priced at 2x input and 1.5x output for the full session for standard, batch, and flex.\n - Regional processing (data residency) endpoints are charged a 10% uplift for GPT-5.4 and GPT-5.4 Pro.\n",
+          "stats": {
+            "added_chars": 62,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [

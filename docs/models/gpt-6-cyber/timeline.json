@@ -3,6 +3,33 @@
   "id": "gpt-6-cyber",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+17 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -34,6 +34,8 @@\n | Cache writes | $25 | 1M tokens |\n | Output | $100 | 1M tokens |\n \n+### Pricing notes\n+\n - The table shows Standard prices for requests with up to 272K input tokens.\n - For requests with more than 272K input tokens, Standard prices per 1M tokens are $40 for input, $4 for cached input, and $150 for output.\n - Short-context cache writes cost $25 per 1M tokens for 30 minutes or $50 per 1M tokens for 12 hours.\n",
+          "stats": {
+            "added_chars": 17,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-04T20:38:25.172642251Z",
       "event": "changed",
       "changes": [

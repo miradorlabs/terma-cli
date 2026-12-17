@@ -3,6 +3,33 @@
   "id": "gpt-5.4-mini",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+17 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -34,6 +34,8 @@\n | Cached input | $0.075 | 1M tokens |\n | Output | $4.5 | 1M tokens |\n \n+### Pricing notes\n+\n - Regional processing (data residency) endpoints are charged a 10% uplift for GPT-5.4 mini.\n \n ## Endpoints\n",
+          "stats": {
+            "added_chars": 17,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [

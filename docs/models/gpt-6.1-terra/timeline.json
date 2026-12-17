@@ -3,6 +3,33 @@
   "id": "gpt-6.1-terra",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+68 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -39,12 +39,16 @@\n \n ### Text tokens\n \n+Standard rates for `gpt-6.1-terra` (short context).\n+\n | Metric | Price | Unit |\n | --- | ---: | --- |\n | Input | $1 | 1M tokens |\n | Cached input | $0.05 | 1M tokens |\n | Cache writes | $1.25 | 1M tokens |\n | Output | $5 | 1M tokens |\n+\n+### Pricing notes\n \n - Cached input tokens are priced at 5% of the uncached input token rate.\n - Cache-write prices shown use 30-minute retention. Standard cache writes cost $1.25 per million tokens for 30-minute retention and $2.50 for 12-hour retention, before long-context adjustments.\n",
+          "stats": {
+            "added_chars": 68,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [

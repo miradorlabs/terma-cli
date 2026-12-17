@@ -3,6 +3,33 @@
   "id": "gpt-6.2-astra",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+68 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -31,12 +31,16 @@\n \n ### Text tokens\n \n+Standard rates for `gpt-6.2-astra` (short context).\n+\n | Metric | Price | Unit |\n | --- | ---: | --- |\n | Input | $8 | 1M tokens |\n | Cached input | $0.4 | 1M tokens |\n | Cache writes | $10 | 1M tokens |\n | Output | $40 | 1M tokens |\n+\n+### Pricing notes\n \n - The cache write price is for 30 minutes of retention. A 12-hour cache write costs $20 per million tokens for short-context requests at Standard pricing.\n - For requests with more than 272K input tokens, input and cache rates double and output costs 1.5 times the short-context rate for the full request.\n",
+          "stats": {
+            "added_chars": 68,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-11T19:13:53.756990501Z",
       "event": "changed",
       "changes": [

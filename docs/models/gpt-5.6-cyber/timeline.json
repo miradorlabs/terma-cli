@@ -3,6 +3,33 @@
   "id": "gpt-5.6-cyber",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+17 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -35,6 +35,8 @@\n | Cached input | $1.25 | 1M tokens |\n | Output | $75 | 1M tokens |\n \n+### Pricing notes\n+\n - Prompts with >272K input tokens are priced at 2x input and 1.5x output for the full request.\n - Cache writes are billed at 1.25x the uncached input token rate.\n \n",
+          "stats": {
+            "added_chars": 17,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [

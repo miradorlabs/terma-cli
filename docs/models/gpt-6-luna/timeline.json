@@ -3,6 +3,33 @@
   "id": "gpt-6-luna",
   "steps": [
     {
+      "at": "2026-12-17T18:12:54.712650523Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+65 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -35,12 +35,16 @@\n \n ### Text tokens\n \n+Standard rates for `gpt-6-luna` (short context).\n+\n | Metric | Price | Unit |\n | --- | ---: | --- |\n | Input | $0.1 | 1M tokens |\n | Cached input | $0.01 | 1M tokens |\n | Cache writes | $0.125 | 1M tokens |\n | Output | $0.5 | 1M tokens |\n+\n+### Pricing notes\n \n - Cached input tokens are priced at 10% of the uncached input token rate.\n - Cache writes are billed at 1.25x the uncached input token rate.\n",
+          "stats": {
+            "added_chars": 65,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [
