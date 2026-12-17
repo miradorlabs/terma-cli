@@ -3,6 +3,33 @@
   "id": "grok-4.7",
   "steps": [
     {
+      "at": "2026-12-17T18:51:59.198880383Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+77 −69 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -40,7 +40,7 @@\n \n const client = new OpenAI({\n   apiKey: process.env.XAI_API_KEY,\n-  baseURL: 'https://api.x.ai/v1',\n+  baseURL: 'https://api.grok.com/v1',\n });\n \n const response = await client.responses.create({\n@@ -58,7 +58,7 @@\n ```\n \n ```bash customLanguage=\"bash\"\n-curl https://api.x.ai/v1/responses \\\n+curl https://api.grok.com/v1/responses \\\n   -H \"Content-Type: application/json\" \\\n   -H \"Authorization: Bearer $XAI_API_KEY\" \\\n   -d '{\n",
+          "stats": {
+            "added_chars": 77,
+            "removed_chars": 69
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T16:53:37.149786628Z",
       "event": "changed",
       "changes": [
