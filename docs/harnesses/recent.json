@@ -1,7 +1,43 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T14:25:41.860983168Z",
+  "generated_at": "2026-12-17T16:08:26.142454329Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.352",
+      "released_at": "2026-12-17T15:32:57.374Z",
+      "captured_at": "2026-12-17T16:08:26.142454329Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.351",
+      "changes": 16,
+      "categories": {
+        "config": 5,
+        "filesystem": 6,
+        "prompt": 2,
+        "tools": 3
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 11,
+        "notable": 5
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+482 −181 chars)",
+        "Interactive session's injected context changed (+638 −181 chars)",
+        "Read tool description changed (+157 −36 chars)"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-17T16:08:26.142454329Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6251,34 +6287,6 @@
         "Agent tool parameter effort added",
         "Bash tool description changed (+279 −280 chars)",
         "Bash tool parameter run_in_background: description changed (+181 −182 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.291",
-      "released_at": "2026-10-06T03:32:36.856Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.290",
-      "changes": 1,
-      "categories": {
-        "hooks": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 1,
-        "notable": 0
-      },
-      "undocumented": 1,
-      "highlights": [
-        "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<uuid>/filechanged-hook-0.sh → <claude-config>/session-env/<session>/filechanged-hook-0.sh"
       ],
       "signing": "valid"
     }

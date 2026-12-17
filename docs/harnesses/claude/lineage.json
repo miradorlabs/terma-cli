@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.351",
-    "builds": 128
+    "newest": "2.1.352",
+    "builds": 129
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -3004,6 +3004,17 @@
           "since": "2.1.331",
           "until": "2.1.331",
           "removed": "2.1.332"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.AllocUnsupportedTargetBufferTooSmallSysLexerMissingResolveDirInvalidResolveDirParseErrorAlreadyLoggedSecurityScannerConfiguredapplication": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.352",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -17838,6 +17849,11 @@
           "since": "2.1.218",
           "until": "2.1.337",
           "removed": "2.1.339"
+        },
+        {
+          "since": "2.1.352",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -18069,6 +18085,11 @@
           "since": "2.1.333",
           "until": "2.1.335",
           "removed": "2.1.336"
+        },
+        {
+          "since": "2.1.352",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -18094,6 +18115,17 @@
         },
         {
           "since": "2.1.336",
+          "until": "2.1.351",
+          "removed": "2.1.352"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_dateserving_off": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.352",
           "until": null,
           "removed": null
         }
