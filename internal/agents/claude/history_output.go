@@ -16,16 +16,14 @@ import (
 )
 
 type claudeToolResult struct {
-	scanOnly   bool
-	present    bool
-	unreadEdit bool
-	size       int
-	raw        json.RawMessage
+	scanOnly bool
+	present  bool
+	size     int
+	raw      json.RawMessage
 }
 
 func (r *claudeToolResult) UnmarshalJSON(b []byte) error {
 	r.size, r.raw, r.present = 0, nil, true
-	r.unreadEdit = bytes.Equal(b, []byte(`"Error: File has not been read yet. Read it first before writing to it."`))
 	if !bytes.Equal(b, []byte("null")) {
 		r.size = len(b)
 		if !r.scanOnly {
@@ -289,9 +287,8 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 		if err := p.appendToSegment(rec.Cwd, rec.GitBranch, decRec); err != nil {
 			return err
 		}
-	}
-
-	if single && tool.Name == "Edit" && blk.IsError && rec.ToolUseResult.unreadEdit {
+	} else if single && tool.Name == "Edit" && blk.IsError &&
+		(bytes.Contains(rec.Message.v.Content, []byte(`"<tool_use_error>`)) || bytes.Contains(rec.Message.v.Content, []byte(`"\u003ctool_use_error\u003e`))) {
 		return nil
 	}
 	size := -1

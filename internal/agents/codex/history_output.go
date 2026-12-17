@@ -45,20 +45,21 @@ func codexToolSuccess(name string, raw json.RawMessage, out string) bool {
 
 type codexCommandPreview struct {
 	wrapper string
+	seconds float64
 	record  *logspb.LogRecord
 	exit    int64
 	hash    [32]byte
 }
 
-func (p *codexHistoryParser) rememberCommand(body string, exit *int64) {
+func (p *codexHistoryParser) rememberCommand(body string, seconds float64, exit *int64) {
 	p.commandSeq++
 	p.command = nil
-	if exit == nil || len(p.segNative) == 0 || len(p.pendingCalls) != 1 {
+	if exit == nil || seconds < 0 || len(p.segNative) == 0 || len(p.pendingCalls) != 1 {
 		return
 	}
 	for id, call := range p.pendingCalls {
 		if call.Name == "exec" && p.commandSeq == call.StartSeq+1 {
-			p.command = &codexCommandPreview{wrapper: id, record: p.segNative[len(p.segNative)-1], exit: *exit, hash: sha256.Sum256([]byte(body))}
+			p.command = &codexCommandPreview{wrapper: id, seconds: seconds, record: p.segNative[len(p.segNative)-1], exit: *exit, hash: sha256.Sum256([]byte(body))}
 		}
 	}
 }
@@ -90,7 +91,7 @@ func (p *codexHistoryParser) completeCommand(id, wrapper string) {
 		return
 	}
 	const format = "Chunk ID: %s\nWall time: %.4f seconds\nProcess exited with code %d\nOriginal token count: %d\nOutput:\n%s"
-	text, cut := codexPreview(fmt.Sprintf(format, result.Chunk, *result.Seconds, cmd.exit, *result.Tokens, *result.Output), codexContentLimit)
+	text, cut := codexPreview(fmt.Sprintf(format, result.Chunk, max(cmd.seconds, *result.Seconds), cmd.exit, *result.Tokens, *result.Output), codexContentLimit)
 	for i, kv := range cmd.record.Attributes {
 		switch kv.Key {
 		case "output":
@@ -118,10 +119,11 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, t
 	body := cmp.Or(item.FormattedOutput, item.AggregatedOutput)
 	success := status == "completed"
 	var header string
-	var durMs int64 = -1
+	durMs, seconds := int64(-1), -1.0
 	if d := item.Duration; d != nil {
 		durMs = d.Secs*1000 + d.Nanos/1e6
-		header = fmt.Sprintf("Wall time: %.4f seconds\n", float64(d.Secs)+float64(d.Nanos)/1e9)
+		seconds = float64(d.Secs) + float64(d.Nanos)/1e9
+		header = fmt.Sprintf("Wall time: %.4f seconds\n", seconds)
 	}
 	if item.ExitCode != nil {
 		success = item.Source == "unified_exec_startup" || *item.ExitCode == 0
@@ -143,6 +145,6 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, t
 	if err := p.emitToolResult(id, "exec_command", string(argsJSON), header+body, limit, success, durMs, p.traceBytes, ts); err != nil {
 		return err
 	}
-	p.rememberCommand(body, item.ExitCode)
+	p.rememberCommand(body, seconds, item.ExitCode)
 	return nil
 }

@@ -243,18 +243,37 @@ func TestHistoryClaudeDeniedResult(t *testing.T) {
 }
 
 func TestHistoryClaudeEditErrorKeepsDecision(t *testing.T) {
+	const unread = "File has not been read yet. Read it first before writing to it."
+	const missing = "String to replace not found in file.\nString: ABSENT_119"
 	for _, tc := range []struct {
 		message, decision string
-		results           int
 	}{
-		{"File has not been read yet. Read it first before writing to it.", "allow", 0},
-		{"String to replace not found in file.", "allow", 1},
-		{"User rejected tool use", "deny", 1},
+		{unread, ""},
+		{missing, ""},
+		{unread, "allow"},
+		{missing, "allow"},
+		{"User rejected tool use", "reject"},
 	} {
-		t.Run(tc.message, func(t *testing.T) {
-			lines := fmt.Sprintf(`{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","id":"edit","name":"Edit"}]}}
-{"type":"user","permissionDecision":{"decision":%q},"toolUseResult":"Error: %s","message":{"content":[{"type":"tool_result","tool_use_id":"edit","is_error":true,"content":"<tool_use_error>%s</tool_use_error>"}]}}`, tc.decision, tc.message, tc.message)
-			segs := readClaudeHistoryLines(t, "sess", strings.Split(lines, "\n"))
+		t.Run(tc.message+"/"+tc.decision, func(t *testing.T) {
+			var permission string
+			if tc.decision != "" {
+				permission = fmt.Sprintf(`"permissionDecision":{"decision":%q,"source":"config"},`, tc.decision)
+			}
+			block := "<tool_use_error>" + tc.message + "</tool_use_error>"
+			if tc.decision == "reject" {
+				block = "Permission to use Edit has been denied"
+			}
+			lines := []string{
+				`{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","id":"edit","name":"Edit","input":{"old_string":"ABSENT_119"}}]}}`,
+				fmt.Sprintf(`{"type":"user",%s"toolUseResult":%q,"message":{"content":[{"type":"tool_result","tool_use_id":"edit","is_error":true,"content":%q}]}}`, permission, "Error: "+tc.message, block),
+			}
+			segs := readClaudeHistoryLines(t, "sess", lines)
+			if tc.decision == "" {
+				if len(segs) != 0 {
+					t.Fatal("validation failure emitted a call or result")
+				}
+				return
+			}
 			if len(segs) != 1 || segs[0].NativeTraces != nil {
 				t.Fatal("expected Edit error records without output")
 			}
@@ -264,10 +283,24 @@ func TestHistoryClaudeEditErrorKeepsDecision(t *testing.T) {
 				t.Fatalf("missing or incorrect decision: %v", decisions)
 			}
 			results := recordsNamed(logs, "tool_result")
-			if len(results) != tc.results || len(results) == 1 && kvBoolTrue(results[0].Attributes, "success") {
-				t.Fatalf("expected %d failed results, got %v", tc.results, results)
+			if len(results) != 1 || kvBoolTrue(results[0].Attributes, "success") || kvInt(results[0].Attributes, "tool_result_size_bytes") != -1 {
+				t.Fatal("expected one failed result without text")
 			}
 		})
+	}
+}
+
+func TestHistoryClaudeMCPDecisionName(t *testing.T) {
+	segs := readClaudeHistoryLines(t, "sess", []string{
+		`{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","id":"m","name":"mcp__orchard__plume"}]}}`,
+		`{"type":"user","permissionDecision":{"decision":"accept"},"toolUseResult":"ok","message":{"content":[{"type":"tool_result","tool_use_id":"m","content":"ok"}]}}`,
+	})
+	logs := segmentRecords(segs[0])
+	for _, name := range []string{"tool_decision", "tool_result"} {
+		records := recordsNamed(logs, name)
+		if len(records) != 1 || kvStr(records[0].Attributes, "tool_name") != "mcp_tool" {
+			t.Errorf("%s must use mcp_tool", name)
+		}
 	}
 }
 

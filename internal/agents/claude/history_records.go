@@ -344,7 +344,7 @@ func (p *claudeHistoryParser) makeToolDecisionRecord(sessionID, agentID, promptI
 		strKV("decision", decision),
 	)
 	if toolName != "" {
-		attrs = append(attrs, strKV("tool_name", toolName))
+		attrs = append(attrs, strKV("tool_name", claudeResultToolName(toolName)))
 	}
 	if source != "" {
 		attrs = append(attrs, strKV("source", source))
