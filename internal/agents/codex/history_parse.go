@@ -61,6 +61,7 @@ type codexHistoryParser struct {
 	lastPromptText  string
 	lastEventNanos  map[string]uint64
 
+	command      *codexCommandPreview
 	pendingCalls map[string]codexPendingCall
 	closedCalls  map[[32]byte]bool
 
@@ -168,21 +169,14 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			LastTokenUsage     *codexUsageNumbers `json:"last_token_usage"`
 		} `json:"info"`
 		Item *struct {
-			Type             string   `json:"type"`
-			ID               string   `json:"id"`
-			Status           string   `json:"status"`
-			Trigger          string   `json:"trigger"`
-			PreTokens        int64    `json:"pre_tokens"`
-			PostTokens       int64    `json:"post_tokens"`
-			Cwd              string   `json:"cwd"`
-			Command          []string `json:"command"`
-			ExitCode         *int64   `json:"exit_code"`
-			FormattedOutput  string   `json:"formatted_output"`
-			AggregatedOutput string   `json:"aggregated_output"`
-			Duration         *struct {
-				Secs  int64 `json:"secs"`
-				Nanos int64 `json:"nanos"`
-			} `json:"duration"`
+			Type       string `json:"type"`
+			ID         string `json:"id"`
+			Status     string `json:"status"`
+			Trigger    string `json:"trigger"`
+			PreTokens  int64  `json:"pre_tokens"`
+			PostTokens int64  `json:"post_tokens"`
+			Cwd        string `json:"cwd"`
+			codexCommand
 			Content []struct {
 				Type string `json:"type"`
 				Text string `json:"text"`
@@ -275,29 +269,25 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			if text := b.String(); strings.TrimSpace(text) != "" {
 				return p.emitUserPrompt(text, ts)
 			}
+		case "FileChange":
+			item := pl.Item
+			if item.Status != "completed" && item.Status != "failed" && item.Status != "declined" {
+				return nil
+			}
+			call := p.pendingCalls[item.ID]
+			if !p.acceptCommand(item.ID, pl.TurnID, item.Cwd) || !p.closeCall(item.ID) {
+				return nil
+			}
+			return p.emitFileChange(raw, item.ID, item.Status, call, ts)
 		case "CommandExecution":
-			if !p.acceptCommand(pl.Item.ID, pl.TurnID, pl.Item.Cwd) || !p.closeCall(pl.Item.ID) {
+			item := pl.Item
+			if !p.acceptCommand(item.ID, pl.TurnID, item.Cwd) || !p.closeCall(item.ID) {
 				return nil
 			}
 			if p.scanOnly {
 				return p.emitScanRecord(ts)
 			}
-			argsJSON, _ := json.Marshal(map[string]any{"cmd": strings.Join(pl.Item.Command, " ")})
-			out := cmp.Or(pl.Item.FormattedOutput, pl.Item.AggregatedOutput)
-			success := pl.Item.Status == "completed"
-			if pl.Item.ExitCode != nil {
-				success = *pl.Item.ExitCode == 0
-				if out == "" {
-					out = fmt.Sprintf("Process exited with code %d", *pl.Item.ExitCode)
-				}
-			}
-			var durMs int64 = -1
-			if pl.Item.Duration != nil {
-				durMs = pl.Item.Duration.Secs*1000 + pl.Item.Duration.Nanos/1e6
-			}
-			p.bytes.AddTools("", int64(len(argsJSON)))
-			p.bytes.AddToolResult("", "exec_command", int64(len(out)))
-			return p.emitToolResult(pl.Item.ID, "exec_command", string(argsJSON), out, success, durMs, p.traceBytes, ts)
+			return p.emitCommand(item.ID, item.Status, item.codexCommand, ts)
 		}
 	}
 	return nil
@@ -413,8 +403,8 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			p.ensureSegment(ts)
 			if contexttelemetry.MayCarryToolSkill(call.Name) {
 				if _, ok := contexttelemetry.ExtractToolSkill(call.Name, call.Arguments); ok {
-					out := decodeCodexOutput(pl.Output)
-					if codexOutputSuccess(pl.Output, out) {
+					out := decodeCodexOutput(pl.Output, call.Name)
+					if codexToolSuccess(call.Name, pl.Output, out) {
 						p.segCount++
 					}
 				}
@@ -422,9 +412,10 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			p.segCount++
 			return p.maybeFlushSegmentChunk()
 		}
-		out := decodeCodexOutput(pl.Output)
+		out := decodeCodexOutput(pl.Output, call.Name)
 		p.bytes.AddToolResult("", call.Name, int64(len(out)))
-		success := codexOutputSuccess(pl.Output, out)
+		p.completeCommand(pl.CallID, out)
+		success := codexToolSuccess(call.Name, pl.Output, out)
 		durMs := int64(-1)
 		if !call.At.IsZero() && !ts.IsZero() && !ts.Before(call.At) {
 			durMs = ts.Sub(call.At).Milliseconds()

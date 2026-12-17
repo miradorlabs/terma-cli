@@ -26,8 +26,8 @@ const (
 	codexDefaultOrigin  = "codex_cli_rs"
 	codexDefaultProv    = "OpenAI"
 	codexEventTimeFmt   = "2006-01-02T15:04:05.000Z"
-	codexMaxToolOutput  = 16 << 10
-	codexMaxSegRecords  = 256
+
+	codexMaxSegRecords = 256
 )
 
 func (p *codexHistoryParser) ensureSegment(ts time.Time) {
@@ -187,11 +187,12 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 	if !ts.IsZero() && ts.UnixNano() > 0 {
 		nanos = uint64(ts.UnixNano())
 	}
-	outText, _ := cutUTF8(output, codexMaxToolOutput)
+	outText, truncated := codexPreview(output)
 	attrs := p.commonNativeAttrs("codex.tool_result", ts)
 	attrs = append(attrs,
 		cStrKV("call_id", callID),
 		cBoolKV("success", success),
+		cBoolKV("output_truncated", truncated),
 	)
 	if toolName != "" {
 		attrs = append(attrs, cStrKV("tool_name", toolName))
@@ -305,6 +306,7 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		}
 		return nil
 	}
+	p.command = nil
 	nativeRecs := p.segNative
 	suppRecs := p.segSupplements
 	count := p.segCount
@@ -399,7 +401,7 @@ func joinCodexText(parts []struct {
 	return b.String()
 }
 
-func decodeCodexOutput(raw json.RawMessage) string {
+func decodeCodexOutput(raw json.RawMessage, name string) string {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return ""
@@ -416,7 +418,10 @@ func decodeCodexOutput(raw json.RawMessage) string {
 		}
 		if json.Unmarshal(trimmed, &parts) == nil {
 			var b strings.Builder
-			for _, part := range parts {
+			for i, part := range parts {
+				if name == "exec" && i > 0 {
+					b.WriteByte('\n')
+				}
 				b.WriteString(part.Text)
 			}
 			return b.String()

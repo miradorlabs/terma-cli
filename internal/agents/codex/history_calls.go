@@ -17,6 +17,7 @@ func (p *codexHistoryParser) acceptCommand(id, turn, cwd string) bool {
 }
 
 func (p *codexHistoryParser) retireCalls() {
+	p.command = nil
 	for id := range p.pendingCalls {
 		p.closeCall(id)
 	}

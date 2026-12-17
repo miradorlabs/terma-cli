@@ -9,6 +9,7 @@ import (
 	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
@@ -94,13 +95,15 @@ type claudeHistoryParser struct {
 
 	unmarkedCopies bool
 
-	segStarted  bool
-	segCwd      string
-	segBranch   string
-	segCount    int
-	suppCount   int
-	segRecords  []*logspb.LogRecord
-	suppRecords []*logspb.LogRecord
+	segStarted     bool
+	segCwd         string
+	segBranch      string
+	segCount       int
+	suppCount      int
+	segRecords     []*logspb.LogRecord
+	segSpans       []*tracepb.Span
+	segResultBytes int
+	suppRecords    []*logspb.LogRecord
 }
 
 func newClaudeHistoryParser(sessionID string, emit func(agents.HistorySegment) error) *claudeHistoryParser {
@@ -152,6 +155,7 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 		return nil
 	}
 	var rec claudeTranscriptLine
+	rec.ToolUseResult.scanOnly = p.scanOnly
 	if json.Unmarshal(line, &rec) != nil {
 		return nil
 	}
@@ -224,45 +228,8 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	if json.Unmarshal(raw, &blocks) != nil {
 		return nil
 	}
-	for _, blk := range blocks {
-		if blk.Type != "tool_result" || blk.ToolUseID == "" {
-			continue
-		}
-		tool, seenTool := p.tools[blk.ToolUseID]
-		delete(p.tools, blk.ToolUseID)
-		if !seenTool || tool.Cwd != rec.Cwd {
-			continue
-		}
-		promptID := cmp.Or(p.promptID, tool.PromptID)
-		tAgent := cmp.Or(agentID, tool.AgentID)
-		if !p.scanOnly {
-			p.bytes.AddToolResult(tAgent, tool.Name, int64(blk.Content))
-		}
-		denied := rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
-		var skillName string
-		if !blk.IsError && !denied {
-			var err error
-			skillName, err = p.emitToolSkill(rec.Cwd, rec.GitBranch, sid, tAgent, promptID, blk.ToolUseID, tool, ts)
-			if err != nil {
-				return err
-			}
-		}
-		if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
-			var decRec *logspb.LogRecord
-			if !p.scanOnly {
-				decRec = p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)
-			}
-			if err := p.appendToSegment(rec.Cwd, rec.GitBranch, decRec); err != nil {
-				return err
-			}
-		}
-		var trRec *logspb.LogRecord
-		if !p.scanOnly {
-			trRec = p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, skillName, ts)
-		}
-		if err := p.appendToSegment(rec.Cwd, rec.GitBranch, trRec); err != nil {
-			return err
-		}
+	if err := p.emitResults(rec, sid, agentID, ts, blocks); err != nil {
+		return err
 	}
 	return p.handleUserRow(rec, sid, agentID, classifyClaudeUserBlocks(blocks, afterCaveat), ts)
 }

@@ -1,0 +1,135 @@
+package codex
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"path"
+	"strings"
+	"time"
+
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+)
+
+func codexCommandText(argv []string) string {
+	if len(argv) == 3 && (argv[1] == "-lc" || argv[1] == "-c") {
+		switch path.Base(argv[0]) {
+		case "bash", "sh", "zsh", "dash", "fish":
+			return argv[2]
+		}
+	}
+	return strings.Join(argv, " ")
+}
+
+func codexPreview(output string) (string, bool) {
+	text, cut := cutUTF8(output, codexContentLimit)
+	if cut {
+		text += "\n[... telemetry preview truncated ...]"
+	}
+	return text, cut
+}
+
+func codexToolSuccess(name string, raw json.RawMessage, out string) bool {
+	if name == "exec" {
+		line, _, _ := strings.Cut(out, "\n")
+		switch strings.TrimSpace(line) {
+		case "Script completed":
+			return true
+		case "Script failed":
+			return false
+		}
+	}
+	return codexOutputSuccess(raw, out)
+}
+
+type codexCommandPreview struct {
+	wrapper string
+	record  *logspb.LogRecord
+	exit    int64
+	hash    [32]byte
+}
+
+func (p *codexHistoryParser) rememberCommand(body string, exit int64) {
+	if len(p.segNative) == 0 || len(p.pendingCalls) != 1 {
+		return
+	}
+	for id, call := range p.pendingCalls {
+		if call.Name == "exec" {
+			p.command = &codexCommandPreview{wrapper: id, record: p.segNative[len(p.segNative)-1], exit: exit, hash: sha256.Sum256([]byte(body))}
+		}
+	}
+}
+
+func (p *codexHistoryParser) completeCommand(id, wrapper string) {
+	cmd := p.command
+	if cmd == nil || cmd.wrapper != id {
+		return
+	}
+	p.command = nil
+	_, printed, ok := strings.Cut(wrapper, "\nOutput:\n\n")
+	if !ok {
+		return
+	}
+	var result struct {
+		Chunk   string   `json:"chunk_id"`
+		Seconds *float64 `json:"wall_time_seconds"`
+		Exit    *int64   `json:"exit_code"`
+		Tokens  *int64   `json:"original_token_count"`
+		Output  *string  `json:"output"`
+	}
+	if json.Unmarshal([]byte(printed), &result) != nil || len(result.Chunk) != 6 || strings.Trim(result.Chunk, "0123456789abcdef") != "" ||
+		result.Exit == nil || *result.Exit != cmd.exit || result.Seconds == nil || result.Tokens == nil || result.Output == nil || sha256.Sum256([]byte(*result.Output)) != cmd.hash {
+		return
+	}
+	text, cut := codexPreview(fmt.Sprintf("Chunk ID: %s\nWall time: %.4f seconds\nProcess exited with code %d\nOriginal token count: %d\nOutput:\n%s", result.Chunk, *result.Seconds, cmd.exit, *result.Tokens, *result.Output))
+	for i, kv := range cmd.record.Attributes {
+		switch kv.Key {
+		case "output":
+			cmd.record.Attributes[i] = cStrKV("output", text)
+		case "output_truncated":
+			cmd.record.Attributes[i] = cBoolKV("output_truncated", cut)
+		}
+	}
+}
+
+type codexCommand struct {
+	Source           string   `json:"source"`
+	Command          []string `json:"command"`
+	ExitCode         *int64   `json:"exit_code"`
+	FormattedOutput  string   `json:"formatted_output"`
+	AggregatedOutput string   `json:"aggregated_output"`
+	Duration         *struct {
+		Secs  int64 `json:"secs"`
+		Nanos int64 `json:"nanos"`
+	} `json:"duration"`
+}
+
+func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, ts time.Time) error {
+	argsJSON, _ := json.Marshal(map[string]string{"cmd": codexCommandText(item.Command)})
+	body := cmp.Or(item.FormattedOutput, item.AggregatedOutput)
+	success := status == "completed"
+	var header string
+	var durMs int64 = -1
+	if d := item.Duration; d != nil {
+		durMs = d.Secs*1000 + d.Nanos/1e6
+		header = fmt.Sprintf("Wall time: %.4f seconds\n", float64(d.Secs)+float64(d.Nanos)/1e9)
+	}
+	if item.ExitCode != nil {
+		success = item.Source == "unified_exec_startup" || *item.ExitCode == 0
+		header += fmt.Sprintf("Process exited with code %d\n", *item.ExitCode)
+	}
+	out := body
+	if header != "" {
+		out = header + "Output:\n" + body
+	}
+	p.bytes.AddTools("", int64(len(argsJSON)))
+	p.bytes.AddToolResult("", "exec_command", int64(len(body)))
+	if err := p.emitToolResult(id, "exec_command", string(argsJSON), out, success, durMs, p.traceBytes, ts); err != nil {
+		return err
+	}
+	if item.ExitCode != nil {
+		p.rememberCommand(body, *item.ExitCode)
+	}
+	return nil
+}
