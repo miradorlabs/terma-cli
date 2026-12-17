@@ -198,7 +198,7 @@ func (r *Registry) NameForTool(label string) string {
 
 func (r *Registry) RelayTargets(selected []string) []string {
 	return collect(r.With[RelayExporter](), func(e RelayExporter) (string, bool) {
-		return e.Name(), r.supported[e.Name()] && slices.ContainsFunc(Selections(e), func(s string) bool { return slices.Contains(selected, s) })
+		return e.Name(), slices.ContainsFunc(Selections(e), func(s string) bool { return slices.Contains(selected, s) })
 	})
 }
 

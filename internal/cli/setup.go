@@ -7,6 +7,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -237,7 +238,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 					return err
 				}
 			}
-			err := app.connectMachineRelay(ctx, names, f.relayService, scoped, relayReport{
+			err := app.connectMachineRelay(ctx, slices.DeleteFunc(slices.Clone(names), func(n string) bool { return !app.agents.IsSupported(n) }), f.relayService, scoped, relayReport{
 				ok: func(label, what string) {
 					if label == "Relay" {
 						ui.Summary(label, what)
