@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 )
@@ -160,8 +161,9 @@ func coachCall(b coachBlock) coach.Call {
 }
 
 type coachUsageLine struct {
-	Type    string `json:"type"`
-	Message struct {
+	Type      string    `json:"type"`
+	Timestamp time.Time `json:"timestamp"`
+	Message   struct {
 		ID    string `json:"id"`
 		Usage struct {
 			Input         int `json:"input_tokens"`
@@ -172,7 +174,7 @@ type coachUsageLine struct {
 	} `json:"message"`
 }
 
-func scanCoachUsage(path string, offset int64, last string) (int64, string, coach.Usage) {
+func scanCoachUsage(path string, offset int64, last string, since time.Time) (int64, string, coach.Usage) {
 	var u coach.Usage
 	f, err := os.Open(path)
 	if err != nil {
@@ -213,7 +215,11 @@ func scanCoachUsage(path string, offset int64, last string) (int64, string, coac
 		}
 		last = l.Message.ID
 		mu := l.Message.Usage
-		u.Add(coach.Usage{Calls: 1, Input: mu.Input, Output: mu.Output, CacheRead: mu.CacheRead, CacheCreation: mu.CacheCreation})
+		calls := 1
+		if !l.Timestamp.IsZero() && l.Timestamp.Before(since) {
+			calls = 0
+		}
+		u.Add(coach.Usage{Calls: calls, Input: mu.Input, Output: mu.Output, CacheRead: mu.CacheRead, CacheCreation: mu.CacheCreation})
 	}
 	return offset + int64(pos), last, u
 }

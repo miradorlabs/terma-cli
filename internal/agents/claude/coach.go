@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -113,8 +114,8 @@ func coachStop(env hookrun.Env, in *claudeHookInput) error {
 	}
 	var scan coach.UsageScan
 	if in.TranscriptPath != "" {
-		scan = func(offset int64, last string) (int64, string, coach.Usage) {
-			return scanCoachUsage(in.TranscriptPath, offset, last)
+		scan = func(offset int64, last string, since time.Time) (int64, string, coach.Usage) {
+			return scanCoachUsage(in.TranscriptPath, offset, last, since)
 		}
 	}
 	return emitCoach(env, "Stop", s.Stop(in.LastAssistantMessage, in.StopHookActive, scan))

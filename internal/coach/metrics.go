@@ -130,6 +130,7 @@ type KindStats struct {
 	Injected  int
 	Carryover int
 	EmitTok   int
+	Measured  int
 }
 
 type HabitStats struct {
@@ -206,6 +207,9 @@ func Summarize(records []Record) ([]KindStats, TokenStats) {
 			k.Nudges++
 			k.Injected += r.InjectedTokens
 			k.Carryover += carry
+			if r.InjectedTokens > 0 {
+				k.Measured++
+			}
 			tok.Injected += r.InjectedTokens
 			tok.Carryover += carry
 			if silenced(r, mutes) {
@@ -290,7 +294,7 @@ func FormatStats(stats []KindStats, tok TokenStats) string {
 	b.WriteString("Terma coach, from this machine's local log. Token figures marked ~ are estimates (characters / 4).\n\n")
 	b.WriteString("kind       nudges  emitted          snoozed/off      helped           ~tokens/nudge\n")
 	for _, k := range stats {
-		fmt.Fprintf(&b, "%-10s %6d  %-16s %-16s %-16s %s\n", k.Kind, k.Nudges, rate(k.Emitted, k.Settled), rate(k.Silenced, k.Nudges), rate(k.Helped, k.Watched), per(k.Injected+k.Carryover+k.EmitTok, k.Nudges))
+		fmt.Fprintf(&b, "%-10s %6d  %-16s %-16s %-16s %s\n", k.Kind, k.Nudges, rate(k.Emitted, k.Settled), rate(k.Silenced, k.Nudges), rate(k.Helped, k.Watched), per(k.Injected+k.Carryover+k.EmitTok, k.Measured))
 	}
 	if len(tok.Habits) > 0 {
 		b.WriteString("\nhabit                  fired  emitted          snoozed/off      ~tokens\n")

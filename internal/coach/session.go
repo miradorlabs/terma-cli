@@ -101,6 +101,7 @@ type state struct {
 	Edits      map[string][]string `json:"edits,omitempty"`
 	Batched    bool                `json:"batched,omitempty"`
 	UsageAt    int64               `json:"usage_at,omitempty"`
+	Since      time.Time           `json:"since,omitzero"`
 	UsageLast  string              `json:"usage_last,omitempty"`
 	Nudged     map[string]bool     `json:"nudged,omitempty"`
 	Pending    []pending           `json:"pending,omitempty"`
@@ -121,6 +122,9 @@ func (s Session) update(fn func(*state)) {
 		if fresh {
 			st = state{}
 			s.prune()
+		}
+		if st.Since.IsZero() {
+			st.Since = s.Now.UTC()
 		}
 		fn(&st)
 		st.Updated = s.Now.UTC()

@@ -1,6 +1,9 @@
 package coach
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 const backstopReason = "Terma: a Terma coach hint this turn asked for a Terma line, and your reply has none. Add only that line now, in the exact form the hint gave (do not repeat your answer). If the coach rules say to skip it here (the person asked to stop coaching, asked for an exact output format, or is rushing), end your turn without adding anything."
 
@@ -20,15 +23,15 @@ func (st *state) wantsLine() bool {
 	return false
 }
 
-type UsageScan func(offset int64, last string) (int64, string, Usage)
+type UsageScan func(offset int64, last string, since time.Time) (int64, string, Usage)
 
 func (s Session) Stop(reply string, active bool, scan UsageScan) string {
 	var out string
 	s.update(func(st *state) {
 		if scan != nil {
-			next, last, u := scan(st.UsageAt, st.UsageLast)
+			next, last, u := scan(st.UsageAt, st.UsageLast, st.Since)
 			st.UsageAt, st.UsageLast = next, last
-			if u.Calls > 0 {
+			if u.Total() > 0 {
 				s.record(Record{Event: EventUsage, Usage: &u})
 				if active && st.Blocked {
 					s.record(Record{Event: EventBackstop, BackstopTurn: &u})

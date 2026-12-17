@@ -3,6 +3,7 @@ package coach
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -83,4 +84,26 @@ func TestNudgeRecordsCarryThePackAndOutcome(t *testing.T) {
 	if !strings.Contains(FormatStats(stats, TokenStats{}), "helped") {
 		t.Fatal("stats table lacks the helped column")
 	}
+}
+
+func TestNudgeRecordCarriesItsOwnInjectedTokens(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	s.Start(prof)
+	s.Prompt(prof, "rename the upload client")
+	s.Observe(Call{Tool: "Edit", Shape: "/a.go", Edit: true})
+	out := s.Take(prof)
+	for _, r := range ReadRecords(dir) {
+		if r.Event == EventNudge && r.Kind == kindBigTurn {
+			if r.InjectedTokens == 0 || r.InjectedTokens != EstimateTokens(out) {
+				t.Fatalf("bigturn injected_tokens_est = %d, want %d", r.InjectedTokens, EstimateTokens(out))
+			}
+			stats, _ := Summarize(ReadRecords(dir))
+			if !strings.Contains(FormatStats(stats, TokenStats{}), "~"+strconv.Itoa(r.InjectedTokens)) {
+				t.Fatalf("stats lack the per-nudge tokens:\n%s", FormatStats(stats, TokenStats{}))
+			}
+			return
+		}
+	}
+	t.Fatal("no bigturn nudge record")
 }

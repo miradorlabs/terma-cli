@@ -375,3 +375,33 @@ func errBody(st goldenStep, body string) goldenStep {
 	st.set["error"] = body
 	return st
 }
+
+func TestCoachGoldenTermaStatsPromptIsAnsweredByTheHook(t *testing.T) {
+	for prompt, blocked := range map[string]bool{"terma stats": true, "  Terma Stats ": true, "can you show me terma stats": false} {
+		dir := t.TempDir()
+		hookruntest.CoachOn(t, dir)
+		out := &bytes.Buffer{}
+		env := hookrun.Env{StateDir: dir, Cwd: dir, Getenv: func(string) string { return "" }, Now: time.Now(), Stdout: out,
+			Stdin: bytes.NewReader(goldenPayload(t, "user-prompt-submit.json", map[string]any{"prompt": prompt, "transcript_path": ""}))}
+		if err := userPromptSubmit(context.Background(), env); err != nil {
+			t.Fatal(err)
+		}
+		var got blockOutput
+		_ = json.Unmarshal(out.Bytes(), &got)
+		if (got.Decision == "block") != blocked || (blocked && !strings.Contains(got.Reason, "No Terma coach nudges recorded yet")) {
+			t.Fatalf("%q: %s", prompt, out.String())
+		}
+	}
+}
+
+func TestCoachUsageScanLeavesPreCoachCallsOutOfCarryover(t *testing.T) {
+	since := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	line := func(id, at string) string {
+		return `{"type":"assistant","timestamp":"` + at + `","message":{"id":"` + id + `","usage":{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":4}}}`
+	}
+	tr := writeTranscript(t, line("m1", "2026-12-17T11:00:00Z"), line("m2", "2026-12-17T11:30:00Z"), line("m3", "2026-12-17T12:30:00Z"), line("m3", "2026-12-17T12:30:00Z"))
+	_, last, u := scanCoachUsage(tr, 0, "", since)
+	if u.Calls != 1 || u.Total() != 30 || last != "m3" {
+		t.Fatalf("usage = %+v, last %q", u, last)
+	}
+}
