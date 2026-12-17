@@ -41,14 +41,15 @@ type Profile struct {
 }
 
 type Call struct {
-	ID     string
-	Tool   string
-	Shape  string
-	Input  string
-	Failed bool
-	Error  string
-	Edit   bool
-	Result string
+	ID      string
+	Tool    string
+	Shape   string
+	Input   string
+	Failed  bool
+	Error   string
+	Edit    bool
+	Result  string
+	Command string
 }
 
 type Session struct {
@@ -179,12 +180,28 @@ func (s Session) Resume(p Profile) string {
 func (s Session) Tool(p Profile, scan func(offset int64) (int64, []Call), calls []Call, batch bool) string {
 	var out string
 	s.update(func(st *state) {
+		live := map[string]int{}
+		for i, c := range calls {
+			if c.ID != "" {
+				live[c.ID] = i
+			}
+		}
+		used := map[int]bool{}
 		if scan != nil {
 			next, scanned := scan(st.Offset)
 			st.Offset = next
+			for i, c := range scanned {
+				if j, ok := live[c.ID]; ok && c.ID != "" {
+					scanned[i], used[j] = calls[j], true
+				}
+			}
 			s.observe(st, scanned)
 		}
-		s.observe(st, calls)
+		for i, c := range calls {
+			if !used[i] {
+				s.observe(st, []Call{c})
+			}
+		}
 		st.Batched = st.Batched || batch
 		if batch || !st.Batched {
 			d := Load(s.StateDir)

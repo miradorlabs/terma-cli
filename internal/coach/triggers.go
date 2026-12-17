@@ -1,6 +1,9 @@
 package coach
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 const (
 	KindCooldown = 5
@@ -22,7 +25,7 @@ func (s Session) observe(st *state, calls []Call) {
 			st.TurnEdits++
 			s.revert(st, c)
 		}
-		if !c.Failed && TestCommand(c.Shape) {
+		if RunsTests(c.Command) {
 			st.TurnTested = true
 		}
 		if c.Failed {
@@ -142,4 +145,15 @@ func TestCommand(shape string) bool {
 		return false
 	}
 	return testRunners[f[0]] || (len(f) >= 2 && testCommands[f[0]+" "+f[1]])
+}
+
+var commandSeparators = regexp.MustCompile(`&&|\|\||[;|\n]`)
+
+func RunsTests(command string) bool {
+	for _, seg := range commandSeparators.Split(command, -1) {
+		if TestCommand(CommandShape(seg)) {
+			return true
+		}
+	}
+	return false
 }

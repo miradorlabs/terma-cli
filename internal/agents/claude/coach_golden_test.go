@@ -21,6 +21,7 @@ type goldenStep struct {
 	hook    string
 	set     map[string]any
 	file    string
+	lines   []string
 	want    []string
 	wantNot []string
 	silent  bool
@@ -172,6 +173,16 @@ func TestCoachGoldenTriggers(t *testing.T) {
 			quiet(prompt("now the download client")))},
 		{"an Esc with @sam followed suggests their scope habit", steps(goldenStep{hook: "follow"}, start, prompt("add a retry to the upload client"),
 			quiet(goldenStep{hook: "esc"}), expect(prompt("no, only the download client"), "stopped your last turn", "asks one question about scope"))},
+		{"a call already in the transcript counts once", steps(start, prompt("make the tests pass please"),
+			withLines(failCall(1, "/a"), "toolu_f1", "npm test", "Exit code 1\nfirst body"),
+			without(withLines(failCall(2, "/b"), "toolu_f2", "npm test", "Exit code 1\nanother body"), "has failed"),
+			expect(withLines(failCall(3, "/c"), "toolu_f3", "npm test", "Exit code 1\na third body"), "has failed 3 times"))},
+		{"failures with different output after the same exit line group together", steps(start, prompt("make the tests pass please"),
+			errBody(failCall(1, "/a"), "Exit code 1\nTypeError: x is undefined"), errBody(failCall(2, "/b"), "Exit code 1\n2 failing, 40 passing"),
+			expect(errBody(failCall(3, "/c"), "Exit code 1\nReferenceError: y"), "has failed 3 times"))},
+		{"a test run after cd in one command counts as tested", steps(goldenStep{hook: "follow"}, start,
+			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "cd internal/upload && go test ./..."),
+			quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)), without(prompt("now the download client"), "ended without running a test"))},
 		{"subagent tool calls are not counted", steps(start, prompt("add a retry to the upload client"),
 			last(bashCalls(1, 3), func(s *goldenStep) { s.set["agent_id"] = "agent-1"; s.silent = true }))},
 	} {
@@ -179,10 +190,22 @@ func TestCoachGoldenTriggers(t *testing.T) {
 			dir := t.TempDir()
 			hookruntest.CoachOn(t, dir)
 			target := filepath.Join(t.TempDir(), "upload.go")
+			tr := filepath.Join(t.TempDir(), "transcript.jsonl")
+			if err := os.WriteFile(tr, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
 			now := time.Now()
 			for i, st := range tc.steps {
 				h := goldenHooks[st.hook]
-				set := map[string]any{"transcript_path": ""}
+				if len(st.lines) > 0 {
+					f, err := os.OpenFile(tr, os.O_APPEND|os.O_WRONLY, 0o600)
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, _ = f.WriteString(strings.Join(st.lines, "\n") + "\n")
+					_ = f.Close()
+				}
+				set := map[string]any{"transcript_path": tr}
 				maps.Copy(set, st.set)
 				if st.file != "" {
 					if err := os.WriteFile(target, []byte(st.file), 0o600); err != nil {
@@ -338,4 +361,17 @@ func TestCoachGoldenUnfollowIsByteIdenticalToTheBase(t *testing.T) {
 	if strings.Count(base, "Terma check-in:") == 0 {
 		t.Fatalf("base run fired no check-in:\n%s", base)
 	}
+}
+
+func withLines(st goldenStep, id, cmd, body string) goldenStep {
+	st.lines = []string{
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"` + id + `","name":"Bash","input":{"command":"` + cmd + `"}}]}}`,
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"` + id + `","is_error":true,"content":` + strconv.Quote(body) + `}]}}`,
+	}
+	return st
+}
+
+func errBody(st goldenStep, body string) goldenStep {
+	st.set["error"] = body
+	return st
 }

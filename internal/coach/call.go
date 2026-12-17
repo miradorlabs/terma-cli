@@ -7,7 +7,21 @@ import (
 )
 
 func CallFrom(tool string, input, response json.RawMessage, edit bool) Call {
-	return Call{Tool: tool, Shape: InputShape(input), Input: CanonicalInput(input), Failed: Failed(response), Edit: edit}
+	return Call{Tool: tool, Shape: InputShape(input), Input: CanonicalInput(input), Failed: Failed(response), Edit: edit, Command: commandOf(input)}
+}
+
+func commandOf(input json.RawMessage) string {
+	var in map[string]json.RawMessage
+	if json.Unmarshal(input, &in) != nil {
+		return ""
+	}
+	for _, k := range commandKeys {
+		var s string
+		if raw, ok := in[k]; ok && json.Unmarshal(raw, &s) == nil {
+			return s
+		}
+	}
+	return ""
 }
 
 func CanonicalInput(input json.RawMessage) string {
@@ -109,7 +123,8 @@ var (
 const maxErrorKey = 512
 
 func NormalizeError(text string) string {
-	t := strings.ToLower(text)
+	first, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	t := strings.ToLower(first)
 	t = errTimestamp.ReplaceAllString(t, "<t>")
 	t = errPath.ReplaceAllString(t, "<p>")
 	t = errHex.ReplaceAllString(t, "<h>")

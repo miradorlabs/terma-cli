@@ -156,7 +156,7 @@ func coachCall(b coachBlock) coach.Call {
 	if in.Command != "" {
 		shape = coach.CommandShape(in.Command)
 	}
-	return coach.Call{ID: b.ID, Tool: b.Name, Shape: shape, Input: coach.CanonicalInput(b.Input), Edit: coachEditTools[b.Name]}
+	return coach.Call{ID: b.ID, Tool: b.Name, Shape: shape, Input: coach.CanonicalInput(b.Input), Edit: coachEditTools[b.Name], Command: in.Command}
 }
 
 type coachUsageLine struct {
