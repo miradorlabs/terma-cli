@@ -603,11 +603,12 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 	prevAsk, prevForm := testApp.canAsk, testApp.runForm
 	t.Cleanup(func() { testApp.canAsk, testApp.runForm = prevAsk, prevForm })
 	testApp.canAsk = func() bool { return true }
+	pick := "claude"
 	testApp.runForm = func(form *prompt.Form) ([]prompt.Item, error) {
 		items := slices.Clone(form.Items)
 		for i, a := range testApp.harnessSelectionAgents() {
 			if i < len(items) {
-				items[i].Selected = a.Name() == "claude"
+				items[i].Selected = a.Name() == pick
 			}
 		}
 		return items, nil
@@ -626,7 +627,8 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 		t.Fatalf("Claude Code, still chosen, left the relay:\n%s", read(claudeSettings))
 	}
 
-	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
+	pick = "codex"
+	if out, err := runTerma(t, "setup"); err != nil {
 		t.Fatalf("setup without Claude Code: %v\n%s", err, out)
 	}
 	if got := read(claudeSettings); strings.Contains(got, claudeRelayCredential(token)) {
