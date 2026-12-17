@@ -54,7 +54,7 @@ func (p *codexHistoryParser) patchArguments(changes map[string]codexFileChange) 
 	var lines []string
 	for _, file := range slices.Sorted(maps.Keys(changes)) {
 		change := changes[file]
-		name := patchPath(p.cwd, file)
+		name := patchPath(p.segCwd, file)
 		if name == "" {
 			continue
 		}
@@ -65,7 +65,7 @@ func (p *codexHistoryParser) patchArguments(changes map[string]codexFileChange) 
 			lines = append(lines, "*** Delete File: "+name)
 		case "update":
 			lines = append(lines, "*** Update File: "+name)
-			if dest := patchPath(p.cwd, change.Move); dest != "" {
+			if dest := patchPath(p.segCwd, change.Move); dest != "" {
 				lines = append(lines, "*** Move to: "+dest)
 			}
 		}

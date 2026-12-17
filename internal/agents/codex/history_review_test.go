@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func TestHistoryCodexForeignItemCwd(t *testing.T) {
@@ -175,5 +176,80 @@ func TestHistoryCodexMixedWrapper(t *testing.T) {
 		if results["outer"] != nil || results["next"] == nil {
 			t.Errorf("wrong wrapper admission for %q", items)
 		}
+	}
+}
+
+func TestHistoryCodexForeignPatchPaths(t *testing.T) {
+	a := initCodexOriginRepo(t, "alpha", "https://github.com/fruit/alpha.git")
+	b := initCodexOriginRepo(t, "beta", "https://github.com/fruit/beta.git")
+	meta := `{"type":"session_meta","payload":{"cwd":` + jsonText(a) + `}}`
+	item := fmt.Sprintf(`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":"edit","status":"completed","cwd":%s,"changes":{%s:{"type":"update","move_path":%s},%s:{"type":"add"}}}}}`, jsonText(fileURL(b)), jsonText(filepath.Join(b, "note.txt")), jsonText(filepath.Join(b, "moved.txt")), jsonText(filepath.Join(a, "private.txt")))
+	got := codexLiveResults(t, meta, item)["edit"]
+	if args := cxStr(got, "arguments"); args != "*** Begin Patch\n*** Update File: note.txt\n*** Move to: moved.txt\n*** End Patch" {
+		t.Fatalf("patch headers under B = %q", args)
+	}
+}
+
+func TestHistoryCodexForeignWrapperInterleaving(t *testing.T) {
+	a := initCodexOriginRepo(t, "alpha", "https://github.com/fruit/alpha.git")
+	b := initCodexOriginRepo(t, "beta", "https://github.com/fruit/beta.git")
+	meta := `{"type":"session_meta","payload":{"cwd":` + jsonText(a) + `}}`
+	const start = `{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"outer","name":"exec","input":"script"}}`
+	const mcp = `{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"McpToolCall","id":"local","server":"orchard","tool":"plume","arguments":{},"status":"completed","result":{"content":[{"type":"text","text":"A_TEXT"}]}}}}`
+	const usage = `{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":19},"last_token_usage":{"input_tokens":15,"output_tokens":4,"total_tokens":19}}}}`
+	const printed = "Script completed\nWall time 0.1 seconds\nOutput:\n\n" + `{"chunk_id":"a12345","wall_time_seconds":0.125,"exit_code":0,"original_token_count":2,"output":"B_TEXT"}`
+	end := `{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"outer","output":` + jsonText(printed) + `}}`
+	cmd := strings.Replace(shortCommand("inner", "B_TEXT"), `"id":"inner"`, `"id":"inner","cwd":`+jsonText(fileURL(b)), 1)
+	for _, tc := range []struct {
+		name        string
+		items       []string
+		otherResult string
+	}{
+		{"MCP first", []string{mcp, cmd}, "local"},
+		{"MCP last", []string{cmd, mcp}, "local"},
+		{"usage in between", []string{cmd, usage}, "outer"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := append([]string{meta, start}, tc.items...)
+			lines = append(lines, end)
+			results := codexLiveResults(t, lines...)
+			if len(results) != 2 || results["inner"] == nil || results[tc.otherResult] == nil {
+				t.Fatalf("unexpected results %v", results)
+			}
+			segs, _ := readCodexLines(t, lines)
+			starts, calls := 0, 0
+			for _, seg := range segs {
+				for _, lr := range seg.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+					attrs := lr.Attributes
+					want := a
+					switch cxStr(attrs, "event.name") {
+					case "codex.conversation_starts":
+						starts++
+					case "codex.tool_result":
+						if cxStr(attrs, "call_id") != "local" {
+							want = b
+						}
+					case "codex.sse_event":
+						calls++
+						if cxInt(attrs, "tool_token_count") != 19 || cxInt(attrs, semconv.TermaContextBreakdownToolsBytesKey) != int64(len("script")+len(`{"cmd":"print ok"}`)+len("B_TEXT")) {
+							t.Errorf("usage=%v", attrs)
+						}
+					}
+					if seg.Cwd != want {
+						t.Errorf("record in %q instead of %q", seg.Cwd, want)
+					}
+				}
+			}
+			if starts != 1 {
+				t.Errorf("starts=%d", starts)
+			}
+			if tc.otherResult == "outer" {
+				if calls != 1 || cxStr(results["inner"], "output") != "Wall time: 0.1250 seconds\nProcess exited with code 0\nOutput:\nB_TEXT" {
+					t.Errorf("calls=%d output=%q", calls, cxStr(results["inner"], "output"))
+				}
+			} else if cxStr(results["local"], "output") != "A_TEXT" {
+				t.Error("lost local MCP text")
+			}
+		})
 	}
 }

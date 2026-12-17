@@ -55,9 +55,7 @@ func (p *codexHistoryParser) placeItem(id, turn, raw string, ts time.Time) (bool
 	if !accepted || !ok {
 		return false, nil
 	}
-	if cwd != p.cwd {
-		p.ensureSegment(ts)
-	}
+	p.ensureSegment(ts)
 	return true, p.selectSegment(cwd)
 }
 
