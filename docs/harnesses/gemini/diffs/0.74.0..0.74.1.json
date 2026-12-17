@@ -1,0 +1,461 @@
+{
+  "schema_version": 1,
+  "harness": "gemini",
+  "from": "0.74.0",
+  "to": "0.74.1",
+  "generated_at": "2026-12-17T21:05:27.813518842Z",
+  "source": {
+    "compare": "https://github.com/google-gemini/gemini-cli/compare/v0.74.0...v0.74.1"
+  },
+  "changelog": {
+    "url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1",
+    "text": "## What's Changed\n* fix(patch): cherry-pick 34a994f to release/v0.74.0-pr-30864 to patch version v0.74.0 and create version 0.74.1 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30908\n\n\n**Full Changelog**: https://github.com/google-gemini/gemini-cli/compare/v0.74.0...v0.74.1"
+  },
+  "summary": {
+    "changes": 10,
+    "categories": {
+      "binary": 1,
+      "storage": 1,
+      "support": 5,
+      "telemetry": 3
+    },
+    "impact": {
+      "breaking": 5,
+      "degrading": 3,
+      "informational": 2,
+      "notable": 0
+    },
+    "undocumented": 5
+  },
+  "changes": [
+    {
+      "id": "telemetry.surfaces.logs/gemini_cli.hook_call",
+      "category": "telemetry",
+      "op": "removed",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/gemini_cli.hook_call"
+      ],
+      "title": "Telemetry surface no longer sent: logs/gemini_cli.hook_call",
+      "impact": "degrading",
+      "before": {
+        "keys": {
+          "auth_type": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "duration_ms": {
+            "class": "safe",
+            "kinds": [
+              "number"
+            ]
+          },
+          "event.name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "event.timestamp": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "exit_code": {
+            "class": "unclassified",
+            "kinds": [
+              "number"
+            ]
+          },
+          "hook_event_name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "hook_input": {
+            "class": "tool_content",
+            "kinds": [
+              "text"
+            ]
+          },
+          "hook_name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "hook_output": {
+            "class": "tool_content",
+            "kinds": [
+              "text"
+            ]
+          },
+          "hook_type": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "installation.id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "interactive": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          },
+          "session.id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "stderr": {
+            "class": "tool_content",
+            "kinds": [
+              "text"
+            ]
+          },
+          "stdout": {
+            "class": "tool_content",
+            "kinds": [
+              "text"
+            ]
+          },
+          "success": {
+            "class": "safe",
+            "kinds": [
+              "bool"
+            ]
+          }
+        }
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/core/src/telemetry/types.ts",
+            "line": 2222,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.74.0/packages/core/src/telemetry/types.ts#L2222"
+          },
+          {
+            "path": "packages/core/src/telemetry/types.ts",
+            "line": 2359,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.74.0/packages/core/src/telemetry/types.ts#L2359"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.metrics/gemini_cli.hook_call.count",
+      "category": "telemetry",
+      "op": "removed",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/gemini_cli.hook_call.count"
+      ],
+      "title": "Telemetry surface no longer sent: metrics/gemini_cli.hook_call.count",
+      "impact": "degrading",
+      "before": {
+        "keys": {
+          "auth_type": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "hook_event_name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "hook_name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "installation.id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "interactive": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          },
+          "session.id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "success": {
+            "class": "safe",
+            "kinds": [
+              "bool"
+            ]
+          }
+        }
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/core/src/telemetry/metrics.ts",
+            "line": 48,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.74.0/packages/core/src/telemetry/metrics.ts#L48"
+          },
+          {
+            "path": "packages/core/src/telemetry/metrics.ts",
+            "line": 273,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.74.0/packages/core/src/telemetry/metrics.ts#L273"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.metrics/gemini_cli.hook_call.latency",
+      "category": "telemetry",
+      "op": "removed",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "metrics/gemini_cli.hook_call.latency"
+      ],
+      "title": "Telemetry surface no longer sent: metrics/gemini_cli.hook_call.latency",
+      "impact": "degrading",
+      "before": {
+        "keys": {
+          "auth_type": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "hook_event_name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "hook_name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "installation.id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "interactive": {
+            "class": "unclassified",
+            "kinds": [
+              "bool"
+            ]
+          },
+          "session.id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "success": {
+            "class": "safe",
+            "kinds": [
+              "bool"
+            ]
+          }
+        }
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/core/src/telemetry/metrics.ts",
+            "line": 49,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.74.0/packages/core/src/telemetry/metrics.ts#L49"
+          },
+          {
+            "path": "packages/core/src/telemetry/metrics.ts",
+            "line": 496,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.74.0/packages/core/src/telemetry/metrics.ts#L496"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "storage.transcript.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "transcript",
+        "path"
+      ],
+      "title": "On-disk transcript path changed",
+      "impact": "informational",
+      "before": "<home>/.gemini<tmp><time>-d<n>.jsonl",
+      "after": "<home>/.gemini<tmp><time>bc5253f.jsonl",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "binary.size_bytes",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "size_bytes"
+      ],
+      "title": "Binary size: 98,837,847 → 122,264,500 bytes (98.8 MB → 122.3 MB)",
+      "impact": "informational",
+      "before": 98837847,
+      "after": 122264500,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.content_allowed@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.content_allowed"
+        ]
+      },
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.content_withheld@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.content_withheld"
+        ]
+      },
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "support.capabilities.relay.equivalent@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.equivalent@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: The same telemetry through the relay as exported directly now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.equivalent"
+        ]
+      },
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.telemetry@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.telemetry"
+        ]
+      },
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "support.status",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "status"
+      ],
+      "title": "Terma support: supported → unsupported",
+      "impact": "breaking",
+      "before": "supported",
+      "after": "unsupported",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

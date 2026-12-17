@@ -3,6 +3,92 @@
   "harness": "gemini",
   "steps": [
     {
+      "version": "0.74.1",
+      "previous": "0.74.0",
+      "changes": [
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.hook_call",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.hook_call",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.hook_call.count",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.hook_call.count",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.hook_call.latency",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.hook_call.latency",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "storage.transcript.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk transcript path changed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "binary.size_bytes",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary size: 98,837,847 → 122,264,500 bytes (98.8 MB → 122.3 MB)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.relay.equivalent@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: The same telemetry through the relay as exported directly now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": false
+        },
+        {
+          "id": "support.status",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma support: supported → unsupported",
+          "impact": "breaking",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.74.0",
       "previous": "0.73.0",
       "changes": [
@@ -145,6 +231,222 @@
       "previous": "0.71.1",
       "changes": [
         {
+          "id": "telemetry.surfaces.logs/gemini_cli.api_request",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.api_request (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.api_response",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.api_response (20 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.config",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.config (25 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.file_operation",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.file_operation (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.model_routing",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.model_routing (14 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.plan.approval_mode_duration",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.plan.approval_mode_duration (8 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.ripgrep_fallback",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.ripgrep_fallback (7 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.startup_stats",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.startup_stats (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.tool_call",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.tool_call (20 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.user_prompt",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gemini_cli.user_prompt (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gen_ai.client.inference.operation.details",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: logs/gen_ai.client.inference.operation.details (29 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.api.request.count",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.api.request.count (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.api.request.latency",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.api.request.latency (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.file.operation.count",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.file.operation.count (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.lines.changed",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.lines.changed (6 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.model_routing.latency",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.model_routing.latency (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.session.count",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.session.count (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.startup.duration",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.startup.duration (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.token.usage",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.token.usage (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.tool.call.count",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.tool.call.count (8 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.tool.call.latency",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gemini_cli.tool.call.latency (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gen_ai.client.operation.duration",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gen_ai.client.operation.duration (8 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gen_ai.client.token.usage",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/gen_ai.client.token.usage (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.resource",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: resource (14 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/llm_call",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/llm_call (12 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/schedule_tool_calls",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/schedule_tool_calls (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/tool_call",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/tool_call (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
           "id": "storage.transcript.path",
           "category": "storage",
           "op": "changed",
@@ -166,6 +468,222 @@
       "version": "0.71.1",
       "previous": "0.71.0",
       "changes": [
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.api_request",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.api_request",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.api_response",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.api_response",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.config",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.config",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.file_operation",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.file_operation",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.model_routing",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.model_routing",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.plan.approval_mode_duration",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.plan.approval_mode_duration",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.ripgrep_fallback",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.ripgrep_fallback",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.startup_stats",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.startup_stats",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.tool_call",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.tool_call",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gemini_cli.user_prompt",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gemini_cli.user_prompt",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/gen_ai.client.inference.operation.details",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: logs/gen_ai.client.inference.operation.details",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.api.request.count",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.api.request.count",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.api.request.latency",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.api.request.latency",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.file.operation.count",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.file.operation.count",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.lines.changed",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.lines.changed",
+          "impact": "degrading",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.model_routing.latency",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.model_routing.latency",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.session.count",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.session.count",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.startup.duration",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.startup.duration",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.token.usage",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.token.usage",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.tool.call.count",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.tool.call.count",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gemini_cli.tool.call.latency",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gemini_cli.tool.call.latency",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gen_ai.client.operation.duration",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gen_ai.client.operation.duration",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/gen_ai.client.token.usage",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/gen_ai.client.token.usage",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.resource",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: resource",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/llm_call",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: traces/llm_call",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/schedule_tool_calls",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: traces/schedule_tool_calls",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/tool_call",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: traces/tool_call",
+          "impact": "degrading",
+          "documented": false
+        },
         {
           "id": "storage.transcript.path",
           "category": "storage",

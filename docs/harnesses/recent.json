@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T19:18:16.117276239Z",
+  "generated_at": "2026-12-17T21:05:27.813518842Z",
   "versions": [
+    {
+      "harness": "gemini",
+      "name": "Gemini CLI",
+      "version": "0.74.1",
+      "released_at": "2026-12-17T20:56:09.845Z",
+      "captured_at": "2026-12-17T21:05:27.813518842Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "unsupported",
+      "previous": "0.74.0",
+      "changes": 10,
+      "categories": {
+        "binary": 1,
+        "storage": 1,
+        "support": 5,
+        "telemetry": 3
+      },
+      "impact": {
+        "breaking": 5,
+        "degrading": 3,
+        "informational": 2,
+        "notable": 0
+      },
+      "undocumented": 5,
+      "highlights": [
+        "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+        "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
+        "Terma: The same telemetry through the relay as exported directly now fails on darwin/arm64"
+      ],
+      "signing": null,
+      "attempted_at": "2026-12-17T21:05:27.813518842Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -2362,21 +2396,23 @@
       ],
       "support": "supported",
       "previous": "0.71.1",
-      "changes": 2,
+      "changes": 29,
       "categories": {
         "binary": 1,
-        "storage": 1
+        "storage": 1,
+        "telemetry": 27
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 2,
+        "informational": 29,
         "notable": 0
       },
-      "undocumented": 1,
+      "undocumented": 27,
       "highlights": [
-        "On-disk transcript path changed",
-        "Binary size: 121,875,875 → 98,887,897 bytes (121.9 MB → 98.9 MB)"
+        "New telemetry surface: logs/gemini_cli.api_request (10 fields)",
+        "New telemetry surface: logs/gemini_cli.api_response (20 fields)",
+        "New telemetry surface: logs/gemini_cli.config (25 fields)"
       ],
       "signing": null,
       "attempted_at": "2026-12-03T01:21:02.901080457Z",
@@ -2955,27 +2991,29 @@
       "name": "Gemini CLI",
       "version": "0.71.1",
       "released_at": "2026-11-24T03:57:09.158Z",
-      "captured_at": "2026-11-24T23:02:10.147159457Z",
+      "captured_at": "2026-12-17T21:05:27.813518842Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "0.71.0",
-      "changes": 2,
+      "changes": 29,
       "categories": {
         "binary": 1,
-        "storage": 1
+        "storage": 1,
+        "telemetry": 27
       },
       "impact": {
         "breaking": 0,
-        "degrading": 0,
+        "degrading": 27,
         "informational": 2,
         "notable": 0
       },
-      "undocumented": 2,
+      "undocumented": 28,
       "highlights": [
-        "On-disk transcript path changed",
-        "Binary size: 98,574,960 → 121,875,875 bytes (98.6 MB → 121.9 MB)"
+        "Telemetry surface no longer sent: logs/gemini_cli.api_request",
+        "Telemetry surface no longer sent: logs/gemini_cli.api_response",
+        "Telemetry surface no longer sent: logs/gemini_cli.config"
       ],
       "signing": null,
       "partial": true,
@@ -6290,42 +6328,6 @@
         "Built-in price for claude-haiku-5-5 added"
       ],
       "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.161.0",
-      "released_at": "2026-10-07T16:04:02.844Z",
-      "captured_at": "2026-11-13T14:03:31.446427386Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "0.160.1",
-      "changes": 25,
-      "categories": {
-        "binary": 1,
-        "cli": 3,
-        "config": 17,
-        "prompt": 1,
-        "support": 3
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 18,
-        "notable": 7
-      },
-      "undocumented": 13,
-      "highlights": [
-        "Injected context changed (+47 −53 chars)",
-        "New setting: features.api_key_cyber_access_programs",
-        "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"hide\":null,\"new_… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…"
-      ],
-      "signing": "valid",
-      "attempted_at": "2026-11-13T14:03:31.446427386Z",
-      "attempts": 2
     }
   ]
 }

@@ -61,6 +61,10 @@
     "0.74.0": {
       "url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.0",
       "text": "## What's Changed\n* fix(core): add a time limit to web search and stop retries on abort by @sanvisasanapuri in https://github.com/google-gemini/gemini-cli/pull/30415\n* refactor(docker): ship bundled CLI on clean multi-stage Node 22 runtime by @DavidAPierce in https://github.com/google-gemini/gemini-cli/pull/30601\n* chore(deps): update workspace dependencies and sandbox runtime pins by @DavidAPierce in https://github.com/google-gemini/gemini-cli/pull/30594\n* chore(gcp): tag superseded sandbox images with update-available lifecycle tags by @DavidAPierce in https://github.com/google-gemini/gemini-cli/pull/30629\n* chore(docker): omit global npm/npx from default sandbox image and document opt-in by @DavidAPierce in https://github.com/google-gemini/gemini-cli/pull/30672\n* fix(patch): cherry-pick 35ffa2f to release/v0.74.0-preview.0-pr-30711 to patch version v0.74.0-preview.0 and create version 0.74.0-preview.1 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30836\n\n## New Contributors\n* @sanvisasanapuri made their first contribution in https://github.com/google-gemini/gemini-cli/pull/30415\n\n**Full Changelog**: https://github.com/google-gemini/gemini-cli/compare/v0.73.0...v0.74.0"
+    },
+    "0.74.1": {
+      "url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1",
+      "text": "## What's Changed\n* fix(patch): cherry-pick 34a994f to release/v0.74.0-pr-30864 to patch version v0.74.0 and create version 0.74.1 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30908\n\n\n**Full Changelog**: https://github.com/google-gemini/gemini-cli/compare/v0.74.0...v0.74.1"
     }
   }
 }
