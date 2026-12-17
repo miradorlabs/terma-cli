@@ -34,6 +34,8 @@ type uploadStatus struct {
 	Finish       *statusEvent `json:",omitempty"`
 	Pending      []string     `json:",omitempty"`
 	PendingSince time.Time    `json:",omitzero"`
+	Sent, Failed int
+	Issues       bool
 	Closed       bool
 	lastProgress time.Time
 }
@@ -49,38 +51,49 @@ func (s *uploadStatus) save(store *Store) error {
 	})
 }
 
-func beginUploadStatus(ctx context.Context, opts Options) (*uploadStatus, bool) {
+func beginUploadStatus(ctx context.Context, opts Options) (*uploadStatus, time.Time) {
 	var s uploadStatus
 	var data string
 	err := opts.store.read(func(ctx context.Context, q queryer) error {
 		return q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key='upload_status'`).Scan(&data)
 	})
-	if errors.Is(err, sql.ErrNoRows) {
-		s.ID, s.Started = uuid.NewString(), opts.Now().UTC()
-		if s.save(opts.store) != nil {
-			return nil, false
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, opts.Now()
+	}
+	if err == nil {
+		if json.Unmarshal([]byte(data), &s) != nil || s.ID == "" || s.Started.IsZero() || s.Closed {
+			return nil, time.Time{}
 		}
-		go sendStatus(ctx, opts, statusEvent{Kind: "started", ID: s.ID, Started: s.Started}, nil)
-	} else if err != nil {
-		return nil, true
-	} else if json.Unmarshal([]byte(data), &s) != nil || s.ID == "" || s.Started.IsZero() {
-		return nil, false
+		if s.Finish != nil {
+			if s.deliver(ctx, opts) {
+				return nil, s.PendingSince
+			}
+			return nil, time.Time{}
+		}
 	}
-	if s.Closed {
-		return nil, false
+	if opts.StatusOutcome == nil {
+		return nil, time.Time{}
 	}
-	if s.Finish != nil {
-		return nil, s.deliver(ctx, opts)
-	}
-	return &s, false
+	return &s, time.Time{}
 }
 
-func (s *uploadStatus) event(kind string, sum *Summary, p *progressWriter, total *int) statusEvent {
-	e := statusEvent{Kind: kind, ID: s.ID, Started: s.Started, Total: total}
-	if p != nil {
-		e.Sent, e.Failed = p.cur.SessionsDone, p.cur.SessionsFailed
-	} else {
-		e.Sent, e.Failed = sum.SentSessions, newFailures(sum)
+func (s *uploadStatus) start(ctx context.Context, opts Options) *uploadStatus {
+	if s.ID == "" {
+		s.ID, s.Started = uuid.NewString(), opts.Now().UTC()
+		if s.save(opts.store) != nil {
+			return nil
+		}
+		go sendStatus(ctx, opts, statusEvent{Kind: "started", ID: s.ID, Started: s.Started}, nil)
+	}
+	return s
+}
+
+func (s *uploadStatus) event(kind string, sum *Summary, prev backfillmeta.Status, total *int) statusEvent {
+	e := statusEvent{Kind: kind, ID: s.ID, Started: s.Started}
+	e.Sent = max(prev.SessionsDone, s.Sent+sum.SentSessions)
+	e.Failed = max(prev.SessionsFailed, s.Failed+newFailures(sum))
+	if total != nil {
+		e.Total = new(*total + s.Sent + s.Failed)
 	}
 	return e
 }
@@ -91,20 +104,20 @@ func (s *uploadStatus) progress(ctx context.Context, opts Options, sum *Summary,
 		return
 	}
 	s.lastProgress = now
-	go sendStatus(ctx, opts, s.event("progress", sum, p, total), nil)
+	go sendStatus(ctx, opts, s.event("progress", sum, p.snapshot(), total), nil)
 }
 
 func (s *uploadStatus) finish(ctx context.Context, opts Options, sum *Summary, err error, p *progressWriter, total *int) bool {
-	var prev backfillmeta.Status
-	if p != nil {
-		prev = p.cur
-	}
+	prev := p.snapshot()
 	done, issues := opts.StatusOutcome(*sum, err, prev)
-	if !done {
+	e := s.event("finished", sum, prev, total)
+	s.Sent, s.Failed = e.Sent, e.Failed
+	s.Issues = s.Issues || issues || e.Failed > 0 || sum.SkippedSegments[SkipRecordTooLarge] > 0 || sum.SkippedSessions[SkipRecordTooLarge] > 0
+	if !done || ctx.Err() != nil {
+		_ = s.save(opts.store)
 		return false
 	}
-	e := s.event("finished", sum, p, total)
-	e.Issues = &issues
+	e.Issues = &s.Issues
 	s.Finish = &e
 	return s.deliver(ctx, opts)
 }
@@ -160,7 +173,7 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 		timeout = 7 * time.Second
 	}
 	wait := 250 * time.Millisecond
-	refreshed := false
+	var refusedToken string
 	for attempt := range 2 {
 		if attempt > 0 {
 			select {
@@ -173,7 +186,7 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 		fresh, token, err := opts.StatusAuth(attemptCtx, finish)
 		if _, changed := errors.AsType[*AccountChangedError](err); changed || err == nil && fresh.Account != "" && fresh.Account != opts.Account {
 			cancel()
-			return nil
+			return pending
 		}
 		if err == nil && token != "" && fresh.Account == opts.Account {
 			opts.State, opts.ReloadState = fresh, nil
@@ -184,7 +197,7 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 			for _, id := range pending {
 				_, project, reason, _, ok, _ := recheckRouteProject(opts, id, opts.Now())
 				if !ok {
-					if finish && reason != SkipDeselected {
+					if finish && strings.HasPrefix(reason, SkipProjectBlockedPrefix) {
 						mu.Lock()
 						retry = append(retry, id)
 						mu.Unlock()
@@ -193,12 +206,12 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 				}
 				wg.Go(func() {
 					delay, code := postStatus(attemptCtx, client, opts, project.ProjectID, token, body)
-					if !finish || !retryFinish(code, refreshed) {
+					if !finish || !retryFinish(code, refusedToken != "" && token != refusedToken) {
 						return
 					}
 					mu.Lock()
 					defer mu.Unlock()
-					if !refreshed && (code == http.StatusUnauthorized || code == http.StatusForbidden) {
+					if refusedToken == "" && (code == http.StatusUnauthorized || code == http.StatusForbidden) {
 						refused = true
 					}
 					retry = append(retry, id)
@@ -207,8 +220,10 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 			}
 			wg.Wait()
 			if refused {
-				opts.Transport.SignIn.Refused(attemptCtx, token)
-				refreshed = true
+				refreshCtx, stop := context.WithTimeout(ctx, timeout)
+				opts.Transport.SignIn.Refused(refreshCtx, token)
+				stop()
+				refusedToken = token
 			}
 			pending = retry
 		}

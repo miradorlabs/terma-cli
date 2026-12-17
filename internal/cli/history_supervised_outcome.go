@@ -163,6 +163,9 @@ func deferredDetail(sum history.Summary) string {
 func uploadStatusOutcome(sum history.Summary, err error, prev backfillmeta.Status) (done, issues bool) {
 	found := prev.Generation != 0
 	out := classifySupervisedOutcome(sum, err, false, prev, found, prev.Generation, true)
+	if !found && out.state == backfillmeta.StateDeferredRetry {
+		return true, true
+	}
 	out = withDroppedWarning(out, sum, prev, found, prev.Generation)
 	return out.idle, out.state == backfillmeta.StateCompleteWithIssues
 }

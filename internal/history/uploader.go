@@ -129,8 +129,8 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 				remaining = 0
 			}
 			progress.observe(&sum, remaining, true)
-			if status != nil && ctx.Err() == nil {
-				sum.FinishPending = status.finish(ctx, opts, &sum, err, progress, statusTotal)
+			if status != nil && status.finish(ctx, opts, &sum, err, progress, statusTotal) {
+				sum.FinishPendingSince = status.PendingSince
 			}
 			if opts.OnFinish != nil {
 				var status StatusStore
@@ -175,8 +175,17 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			opts.OnStoreOpened(store.FenceAndClose)
 		}
 		opts.store = store
-		if opts.StatusOutcome != nil && ctx.Err() == nil {
-			status, sum.FinishPending = beginUploadStatus(ctx, opts)
+		if opts.StatusAuth != nil && ctx.Err() == nil {
+			candidate, pending := beginUploadStatus(ctx, opts)
+			sum.FinishPendingSince = pending
+			if candidate != nil {
+				start := func() { status = candidate.start(ctx, opts) }
+				if len(opts.OmittedSources) == 0 {
+					start()
+				} else {
+					opts.onFullUpload = start
+				}
+			}
 		}
 		if opts.Supervised {
 			job := backfillmeta.Job{Generation: opts.JobGeneration, FirstGeneration: opts.FirstGeneration}

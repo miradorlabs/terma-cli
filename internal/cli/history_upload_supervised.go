@@ -336,8 +336,22 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 	}
 	yielded := s.yielded.Load() || errors.Is(s.retryErr, history.ErrYielded)
 	out := decideSupervisedOutcome(sum, uploadErr, yielded, prev, found, s.job.Generation)
-	if sum.FinishPending && (out.idle || out.state == backfillmeta.StateDeferredRetry) {
-		out.state, out.exit, out.idle = backfillmeta.StateRetryBackoff, ExitIncomplete, false
+	window, _ := parseHistoryActiveWindow(s.job.ActiveWindow)
+	wait := max(window, time.Hour)
+	if !sum.FinishPendingSince.IsZero() && (out.idle || out.state == backfillmeta.StateDeferredRetry) {
+		if out.idle {
+			wait = 0
+		}
+		switch age := time.Since(sum.FinishPendingSince); {
+		case age < 15*time.Minute:
+			wait = max(wait, 15*time.Minute)
+		case age < 75*time.Minute:
+			wait = max(wait, time.Hour)
+		default:
+			wait = max(wait, 6*time.Hour)
+		}
+		out.state, out.exit, out.idle = backfillmeta.StateDeferredRetry, ExitRetryDeferred, false
+		out.lastError = strings.TrimSpace(out.lastError + " Waiting to deliver the upload finish.")
 	}
 	if s.retryState != "" && !yielded {
 		out = supervisedOutcome{state: s.retryState, exit: ExitYielded}
@@ -364,8 +378,7 @@ func (s *supervisedRun) finish(ctx context.Context, status history.StatusStore, 
 		case out.idle:
 			_, err = backfillmeta.MarkIdleIf(s.app.stateDir, s.account, s.profile, s.job.Generation)
 		case out.state == backfillmeta.StateDeferredRetry:
-			window, _ := parseHistoryActiveWindow(s.job.ActiveWindow)
-			err = backfillmeta.SetWait(s.app.stateDir, s.job, out.state, next.UpdatedAt.Add(max(window, time.Hour)))
+			err = backfillmeta.SetWait(s.app.stateDir, s.job, out.state, next.UpdatedAt.Add(wait))
 		}
 	}
 	if err != nil {

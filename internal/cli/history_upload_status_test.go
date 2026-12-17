@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
@@ -126,14 +128,15 @@ func TestUploadStatusFullSelection(t *testing.T) {
 
 func TestUploadStatusDesktopWindow(t *testing.T) {
 	for _, tc := range []struct {
-		window string
-		report bool
+		window, harness string
+		report          bool
 	}{
-		{"7d", false}, {"30d", false}, {"90d", false}, {"3649d", false},
-		{"3650d", true}, {"3651d", true}, {"all", true},
-		{"87600h", false}, {"2000-01-01", false},
+		{"3650d", "claude,codex", true}, {"3650d", "claude", false}, {"90d", "claude,codex", false},
+		{"7d", "", false}, {"30d", "", false}, {"90d", "", false}, {"3649d", "", false},
+		{"3650d", "", true}, {"3651d", "", true}, {"all", "", true},
+		{"87600h", "", false}, {"2000-01-01", "", false},
 	} {
-		t.Run(tc.window, func(t *testing.T) {
+		t.Run(tc.window+tc.harness, func(t *testing.T) {
 			fx := newHistoryFixture(t)
 			started := make(chan struct{}, 2)
 			var finished atomic.Int32
@@ -148,7 +151,13 @@ func TestUploadStatusDesktopWindow(t *testing.T) {
 				}
 				return http.StatusNoContent
 			})
-			if _, _, err := (termaRun{}).exec(t, "history", "upload", "--env", "dev", "--since", tc.window, "--json-stream"); err != nil {
+			args := []string{"history", "upload", "--env", "dev", "--since", tc.window}
+			if tc.harness != "" {
+				args = append(args, "--harness", tc.harness, "--expect-user", "u-1", "--json-stream")
+			} else {
+				args = append(args, "--json-stream", "--expect-user", "u-1")
+			}
+			if _, _, err := (termaRun{}).exec(t, args...); err != nil {
 				t.Fatal(err)
 			}
 			if tc.report && finished.Load() != 2 {
@@ -228,7 +237,11 @@ func TestUploadStatusPending(t *testing.T) {
 	}
 }
 
-func testUploadStatusPending(t *testing.T, code int) {
+func TestUploadStatusBackgroundWindow(t *testing.T) {
+	testUploadStatusPending(t, http.StatusServiceUnavailable, "--since", "3650d")
+}
+
+func testUploadStatusPending(t *testing.T, code int, flags ...string) {
 	fx := newHistoryFixture(t)
 	noBackfillRelay(t)
 	var refreshed atomic.Bool
@@ -254,17 +267,26 @@ func testUploadStatusPending(t *testing.T, code int) {
 		}
 		return 204
 	})
-	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--background"); err != nil {
+	if _, _, err := (termaRun{}).exec(t, append([]string{"history", "upload", "--background"}, flags...)...); err != nil {
 		t.Fatal(err)
 	}
-	for i, state := range []string{backfillmeta.StateRetryBackoff, backfillmeta.StateComplete} {
+	for i, state := range []string{backfillmeta.StateDeferredRetry, backfillmeta.StateComplete} {
 		_, _, err := termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1")
-		if code, _ := exitCodeOf(err); i == 0 && code != ExitIncomplete || i == 1 && err != nil {
+		if code, _ := exitCodeOf(err); i == 0 && code != ExitRetryDeferred || i == 1 && err != nil {
 			t.Fatalf("worker %d: %v", i, err)
 		}
 		st, err := testApp.historyBackfillStatus(t.Context())
 		if err != nil || st.State != state || st.Queued != (i == 0) {
 			t.Fatalf("state=%s queued=%t err=%v", st.State, st.Queued, err)
+		}
+		if i == 0 {
+			if time.Until(st.NextAttemptAt) < 14*time.Minute || !strings.Contains(st.LastError, "finish") {
+				t.Fatalf("expected scheduled finish: %+v", st)
+			}
+			job, _, _ := backfillmeta.LoadJob(fx.stateDir, fx.account, config.DefaultProfile)
+			if err := backfillmeta.SetWait(fx.stateDir, job, "", time.Time{}); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	mu.Lock()
@@ -319,5 +341,58 @@ func TestUploadStatusRetiredThenRefresh(t *testing.T) {
 	defer mu.Unlock()
 	if err != nil || got.Account() != cred.Account() || got.RefreshToken != "rt-2" || !slices.Equal(sent, []int{2, 2, 2}) {
 		t.Fatalf("expected one refresh and retry after full upload, counts=%v", sent)
+	}
+}
+
+func TestUploadStatusForegroundLeftovers(t *testing.T) {
+	for _, sum := range []history.Summary{{UnreadableRoots: 1}, {RetryableDiscoveryBlocked: 1}, {SkippedSessions: map[string]int{history.SkipUnreadable: 1, history.SkipActive: 1}}} {
+		if done, issues := uploadStatusOutcome(sum, nil, backfillmeta.Status{}); !done || !issues {
+			t.Errorf("expected completion with issues for %+v", sum)
+		}
+	}
+}
+
+func TestUploadStatusForegroundCounts(t *testing.T) {
+	fx := newHistoryFixture(t)
+	fx.answer(func(f *historyFixture) { f.logsStatus = map[string]int{"project-a": http.StatusBadRequest} })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var finishes atomic.Int32
+	captureNotices(t, fx, func(_ string, n uploadNotice) int {
+		if n.Kind == "finished" && n.Sent == 1 && n.Failed == 1 && *n.Issues && string(n.Total) == "2" {
+			finishes.Add(1)
+		}
+		return 204
+	})
+	w := &hookWriter{fn: func(p []byte) (int, error) {
+		if strings.Contains(string(p), `"type":"session_failed"`) {
+			cancel()
+		}
+		return len(p), nil
+	}}
+	if _, err := execWith(t, ctx, w, "history", "upload", "--json-stream"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("want cancellation, got %v", err)
+	}
+	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--json-stream"); err != nil || finishes.Load() != 2 {
+		t.Fatalf("whole-upload finishes=%d err=%v", finishes.Load(), err)
+	}
+}
+
+func TestUploadStatusNarrowRetry(t *testing.T) {
+	fx := newHistoryFixture(t)
+	var attempts atomic.Int32
+	captureNotices(t, fx, func(p string, n uploadNotice) int {
+		if n.Kind == "finished" && p == "project-a" && attempts.Add(1) <= 2 {
+			return 503
+		}
+		return 204
+	})
+	for _, window := range []string{"all", "90d"} {
+		if _, _, err := (termaRun{}).exec(t, "history", "upload", "--since", window, "--json-stream"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if attempts.Load() != 3 {
+		t.Fatalf("finish attempts=%d", attempts.Load())
 	}
 }

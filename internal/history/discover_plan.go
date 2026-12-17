@@ -26,10 +26,22 @@ func discoverSources(ctx context.Context, opts Options, now time.Time, activeWin
 	}
 	claims := make(map[string]worktreeClaim)
 	out := make([]discoveredSource, 0, len(opts.Sources))
-	for _, src := range opts.Sources {
+	sources := opts.Sources
+	if opts.onFullUpload != nil {
+		sources = slices.Concat(sources, opts.OmittedSources)
+	}
+	for i, src := range sources {
 		if err := ctx.Err(); err != nil {
 			sum.Interrupted = true
 			return nil, err
+		}
+		if i >= len(opts.Sources) {
+			files, err := src.DiscoverHistory(ctx, agents.HistoryDiscoverOptions{Since: opts.Since, Now: now, ActiveWindow: activeWindow})
+			if err != nil || len(files) > 0 {
+				opts.onFullUpload = nil
+				break
+			}
+			continue
 		}
 		files, err := src.DiscoverHistory(ctx, agents.HistoryDiscoverOptions{
 			Since:        opts.Since,
@@ -56,6 +68,9 @@ func discoverSources(ctx context.Context, opts Options, now time.Time, activeWin
 			continue
 		}
 		out = append(out, discoveredSource{src: src, files: files})
+	}
+	if opts.onFullUpload != nil {
+		opts.onFullUpload()
 	}
 	return out, opts.applyWorktreeClaims(claims, nil)
 }

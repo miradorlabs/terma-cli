@@ -71,6 +71,15 @@ func handledSessions(sum *Summary) int {
 	return n
 }
 
+func (p *progressWriter) snapshot() backfillmeta.Status {
+	if p == nil {
+		return backfillmeta.Status{}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.cur
+}
+
 func (p *progressWriter) observe(sum *Summary, remaining int, force bool) {
 	if p == nil {
 		return

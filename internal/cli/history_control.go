@@ -71,10 +71,12 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 			return fmt.Errorf("%s is set, so every folder would read as that repository; unset it and run `terma history upload --background` again", name)
 		}
 	}
-	since, err := parseHistorySince(args.since, time.Now())
+	now := time.Now()
+	since, err := parseHistorySince(args.since, now)
 	if err != nil {
 		return err
 	}
+	full := fullHistorySelection(args.since, since, now)
 	if !since.IsZero() {
 		args.since = since.UTC().Format(time.RFC3339Nano)
 	}
@@ -138,6 +140,7 @@ func (app *App) enqueueBackgroundUpload(cmd *cobra.Command, args historyUploadAr
 			DiscoveryCwd:     discoveryCwd,
 			DesiredState:     backfillmeta.DesiredRunning,
 			DesiredSince:     args.since,
+			FullWindow:       full,
 			ActiveWindow:     args.activeWindow,
 			RetryFailed:      args.retryFailed,
 			OfflineWait:      args.offlineWait,

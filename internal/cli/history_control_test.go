@@ -202,7 +202,7 @@ func TestDecideSupervisedOutcome(t *testing.T) {
 			got := decideSupervisedOutcome(c.sum, c.err, false, c.prev, c.found, 1)
 			prev := c.prev
 			if !c.found || prev.Generation != 1 {
-				prev = backfillmeta.Status{}
+				prev = backfillmeta.Status{Generation: 1}
 			}
 			done, issues := uploadStatusOutcome(c.sum, c.err, prev)
 			if done != (c.wantIdle || c.active) || issues != (c.wantState == backfillmeta.StateCompleteWithIssues) {

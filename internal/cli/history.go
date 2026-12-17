@@ -347,10 +347,18 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			return app.acquireForegroundLock(uploadCtx, lane, cfg.ProfileName)
 		},
 	}
-	fullWindow := since.IsZero() || strings.HasSuffix(strings.TrimSpace(args.since), "d") && now.Sub(since) >= fullHistoryWindow
-	if pinned != nil && pinned.cred.RetiredAt.IsZero() && pinned.cred.CheckEnvironment(cfg.AuthURL) == nil && fullWindow && chosen == nil {
+	if pinned != nil && pinned.cred.RetiredAt.IsZero() && pinned.cred.CheckEnvironment(cfg.AuthURL) == nil {
 		check := &App{dir: app.dir, stateDir: app.stateDir, flags: app.flags}
-		opts.StatusOutcome = uploadStatusOutcome
+		if fullHistorySelection(args.since, since, now) || supervised && args.sup.job.FullWindow {
+			opts.StatusOutcome = uploadStatusOutcome
+			if chosen != nil {
+				for _, src := range historySources(app.agents, nil) {
+					if !chosen[src.Name()] {
+						opts.OmittedSources = append(opts.OmittedSources, src)
+					}
+				}
+			}
+		}
 		opts.StatusAuth = func(ctx context.Context, finish bool) (routing.State, string, error) {
 			if finish {
 				token, err := signIn.Token(ctx, lane)

@@ -26,6 +26,7 @@ type Options struct {
 	OnOrgAccessLost  func(orgID, authURL string, epochs map[string]int64, at time.Time)
 	Sources          []agents.HistorySource
 	SourcesChosen    bool
+	OmittedSources   []agents.HistorySource
 	Filter           *relay.ContentFilter
 	Holdings         HoldingsChecker
 	Transport        *Transport
@@ -60,6 +61,7 @@ type Options struct {
 	StatusOutcome    func(Summary, error, backfillmeta.Status) (done, issues bool)
 	OnFinish         func(ctx context.Context, status StatusStore, sum Summary, uploadErr error) error
 
+	onFullUpload  func()
 	blockedLegacy map[string]error
 	store         *Store
 	worktrees     map[string]worktreeOrigin
