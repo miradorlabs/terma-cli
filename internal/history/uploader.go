@@ -178,7 +178,13 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 		if opts.StatusAuth != nil && ctx.Err() == nil {
 			candidate, pending := beginUploadStatus(ctx, opts)
 			sum.FinishPendingSince = pending
-			if candidate != nil {
+			if candidate != nil && !pending.IsZero() {
+				defer func() {
+					if ctx.Err() == nil && candidate.Finish != nil && !candidate.deliver(ctx, opts, 1) {
+						sum.FinishPendingSince = time.Time{}
+					}
+				}()
+			} else if candidate != nil {
 				start := func() { status = candidate.start(ctx, opts) }
 				if len(opts.OmittedSources) == 0 {
 					start()

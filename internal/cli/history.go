@@ -366,7 +366,17 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 				}
 			}
 			fresh, err := check.reloadHistoryState(cfg.ProfileName, lane, laneGen, true, expectUser)
-			return fresh, signIn.historyToken(pinned.cred.AccessToken), err
+			if err != nil || !finish {
+				return fresh, signIn.historyToken(pinned.cred.AccessToken), err
+			}
+			current, err := auth.LoadCredential(cfg.Dir, cfg.ProfileName)
+			if err != nil {
+				return fresh, "", err
+			}
+			if current.Account() != lane || current.Generation != pinned.cred.Generation || !current.RetiredAt.IsZero() {
+				return fresh, "", auth.ErrNotLoggedIn
+			}
+			return fresh, current.AccessToken, current.CheckEnvironment(cfg.AuthURL)
 		}
 	}
 	if supervised {

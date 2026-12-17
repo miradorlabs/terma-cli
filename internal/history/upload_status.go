@@ -63,8 +63,8 @@ func beginUploadStatus(ctx context.Context, opts Options) (*uploadStatus, time.T
 			return nil, time.Time{}
 		}
 		if s.Finish != nil {
-			if s.deliver(ctx, opts) {
-				return nil, s.PendingSince
+			if s.deliver(ctx, opts, 2) {
+				return &s, s.PendingSince
 			}
 			return nil, time.Time{}
 		}
@@ -81,7 +81,7 @@ func (s *uploadStatus) start(ctx context.Context, opts Options) *uploadStatus {
 		if s.save(opts.store) != nil {
 			return nil
 		}
-		go sendStatus(ctx, opts, statusEvent{Kind: "started", ID: s.ID, Started: s.Started}, nil)
+		go sendStatus(ctx, opts, statusEvent{Kind: "started", ID: s.ID, Started: s.Started}, nil, 1)
 	}
 	return s
 }
@@ -129,7 +129,7 @@ func (s *uploadStatus) progress(ctx context.Context, opts Options, total *int) {
 	s.lastProgress = now
 	if e, err := s.snapshot(opts); err == nil {
 		e.Kind, e.Total = "progress", total
-		go sendStatus(ctx, opts, e, nil)
+		go sendStatus(ctx, opts, e, nil, 1)
 	}
 }
 
@@ -147,10 +147,10 @@ func (s *uploadStatus) finish(ctx context.Context, opts Options, sum *Summary, e
 	}
 	e.Kind, e.Total, e.Issues = "finished", total, &s.Issues
 	s.Finish = &e
-	return s.deliver(ctx, opts)
+	return s.deliver(ctx, opts, 2)
 }
 
-func (s *uploadStatus) deliver(ctx context.Context, opts Options) bool {
+func (s *uploadStatus) deliver(ctx context.Context, opts Options, attempts int) bool {
 	now := opts.Now().UTC()
 	if s.PendingSince.IsZero() {
 		s.PendingSince = now
@@ -165,7 +165,7 @@ func (s *uploadStatus) deliver(ctx context.Context, opts Options) bool {
 		}
 	}
 	if !expired {
-		s.Pending = sendStatus(ctx, opts, *s.Finish, s.Pending)
+		s.Pending = sendStatus(ctx, opts, *s.Finish, s.Pending, attempts)
 	}
 	if expired || len(s.Pending) == 0 {
 		s.Closed, s.Finish, s.Pending = true, nil, nil
@@ -183,7 +183,7 @@ func (s *uploadStatus) deliver(ctx context.Context, opts Options) bool {
 	return !s.Closed
 }
 
-func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []string) []string {
+func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []string, attempts int) []string {
 	finish := event.Kind == "finished"
 	body, err := json.Marshal(event)
 	if err != nil {
@@ -203,7 +203,7 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	wait := 250 * time.Millisecond
-	for attempt := range 2 {
+	for attempt := range attempts {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
