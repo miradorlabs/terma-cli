@@ -32,7 +32,7 @@ func (r *claudeToolResult) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (r claudeToolResult) spanSize(name, agentID string, blockSize int) int {
+func (r claudeToolResult) outputSpanBytes(name, agentID string, blockSize int) int {
 	switch name {
 	case "Read":
 		if agentID != "" && r.size == 0 {
@@ -60,8 +60,9 @@ func (r claudeToolResult) output(name string, block *string) (string, string) {
 		return mcpOutput(r.raw)
 	}
 	var v struct {
-		Stdout *string `json:"stdout"`
-		File   struct {
+		IsImage bool    `json:"isImage"`
+		Stdout  *string `json:"stdout"`
+		File    struct {
 			Content *string `json:"content"`
 		} `json:"file"`
 		Content *string         `json:"content"`
@@ -73,7 +74,7 @@ func (r claudeToolResult) output(name string, block *string) (string, string) {
 	}
 	switch name {
 	case "Bash":
-		if v.Stdout != nil {
+		if v.Stdout != nil && !v.IsImage {
 			return "output", *v.Stdout
 		}
 	case "Read":
@@ -142,17 +143,17 @@ func mcpOutput(raw json.RawMessage) (string, string) {
 }
 
 func claudeOutputAttrs(name, key, text string) []*commonpb.KeyValue {
-	const limit = 61440
-	const marker = "\n\n[TRUNCATED - Content exceeds 60KB limit]"
-	if name != "Bash" && len(text) > limit {
+	const outputLimitUTF16 = 61_440
+	const truncationMarker = "\n\n[TRUNCATED - Content exceeds 60KB limit]"
+	if name != "Bash" && len(text) > outputLimitUTF16 {
 		units, cut := 0, 0
 		for i, r := range text {
 			units += utf16.RuneLen(r)
-			if units > limit-len(marker) && cut == 0 {
+			if units > outputLimitUTF16-len(truncationMarker) && cut == 0 {
 				cut = i
 			}
-			if units > limit {
-				return []*commonpb.KeyValue{strKV(key, text[:cut]+marker), boolKV(key+"_truncated", true)}
+			if units > outputLimitUTF16 {
+				return []*commonpb.KeyValue{strKV(key, text[:cut]+truncationMarker), boolKV(key+"_truncated", true)}
 			}
 		}
 	}
@@ -236,60 +237,74 @@ func (p *claudeHistoryParser) emitResults(rec *claudeTranscriptLine, sid, agentI
 		if !seenTool || tool.Cwd != rec.Cwd {
 			continue
 		}
-		promptID := cmp.Or(p.promptID, tool.PromptID)
-		tAgent := cmp.Or(agentID, tool.AgentID)
+		var content claudeResultBlock
 		if !p.scanOnly {
-			p.bytes.AddToolResult(tAgent, tool.Name, int64(blk.Content))
-		}
-		failed := blk.IsError || rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
-		if blk.IsError && results == 1 && tool.Name == "Edit" && (bytes.Contains(rec.Message.v.Content, []byte(`"<tool_use_error>`)) || bytes.Contains(rec.Message.v.Content, []byte(`"\u003ctool_use_error\u003e`))) {
-			continue
-		}
-		var skillName string
-		if !failed {
-			var err error
-			skillName, err = p.emitToolSkill(rec.Cwd, rec.GitBranch, sid, tAgent, promptID, blk.ToolUseID, tool, ts)
-			if err != nil {
-				return err
+			if contents == nil {
+				_ = json.Unmarshal(rec.Message.v.Content, &contents)
+			}
+			if i < len(contents) {
+				content = contents[i]
 			}
 		}
-		if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
-			var decRec *logspb.LogRecord
-			if !p.scanOnly {
-				decRec = p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)
-			}
-			if err := p.appendToSegment(rec.Cwd, rec.GitBranch, decRec); err != nil {
-				return err
-			}
-		}
-
-		size := -1
-		var block *string
-		var resultBytes int
-		if !failed {
-			if !p.scanOnly {
-				if contents == nil {
-					_ = json.Unmarshal(rec.Message.v.Content, &contents)
-				}
-				if i < len(contents) {
-					block, size = contents[i].decoded(tool.Name)
-				}
-			}
-			if results == 1 {
-				resultBytes = rec.ToolUseResult.spanSize(tool.Name, tAgent, int(blk.Content))
-			}
-		}
-		var trRec *logspb.LogRecord
-		var span *tracepb.Span
-		if !p.scanOnly {
-			trRec = p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, failed, size, skillName, ts)
-			if resultBytes > 0 {
-				span = rec.ToolUseResult.span(trRec, sid, tAgent, blk.ToolUseID, tool, block)
-			}
-		}
-		if err := p.appendRecord(rec.Cwd, rec.GitBranch, trRec, span, resultBytes); err != nil {
+		if err := p.emitMatchedResult(rec, sid, cmp.Or(agentID, tool.AgentID), ts, tool, blk, content, results == 1); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func rejectedEdit(raw []byte) bool {
+	return bytes.Contains(raw, []byte(`"<tool_use_error>`)) ||
+		bytes.Contains(raw, []byte(`"\u003ctool_use_error\u003e`))
+}
+
+func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, tAgent string, ts time.Time,
+	tool claudePendingTool, blk claudeContentBlock, content claudeResultBlock, single bool,
+) error {
+	if !p.scanOnly {
+		p.bytes.AddToolResult(tAgent, tool.Name, int64(blk.Content))
+	}
+	if single && tool.Name == "Edit" && blk.IsError && rejectedEdit(rec.Message.v.Content) {
+		return nil
+	}
+	promptID := cmp.Or(p.promptID, tool.PromptID)
+	failed := blk.IsError || rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
+	var skillName string
+	if !failed {
+		var err error
+		skillName, err = p.emitToolSkill(rec.Cwd, rec.GitBranch, sid, tAgent, promptID, blk.ToolUseID, tool, ts)
+		if err != nil {
+			return err
+		}
+	}
+	if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
+		var decRec *logspb.LogRecord
+		if !p.scanOnly {
+			decRec = p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)
+		}
+		if err := p.appendToSegment(rec.Cwd, rec.GitBranch, decRec); err != nil {
+			return err
+		}
+	}
+
+	size := -1
+	var block *string
+	var resultBytes int
+	if !failed {
+		if !p.scanOnly {
+			block, size = content.decoded(tool.Name)
+		}
+		if single {
+			resultBytes = rec.ToolUseResult.outputSpanBytes(tool.Name, tAgent, int(blk.Content))
+		}
+	}
+	var trRec *logspb.LogRecord
+	var span *tracepb.Span
+	if !p.scanOnly {
+		trRec = p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, failed, size, skillName, ts)
+		if resultBytes > 0 {
+			span = rec.ToolUseResult.span(trRec, sid, tAgent, blk.ToolUseID, tool, block)
+		}
+	}
+	return p.appendRecord(rec.Cwd, rec.GitBranch, trRec, span, resultBytes)
 }

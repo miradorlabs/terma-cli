@@ -18,12 +18,13 @@ import (
 )
 
 const (
-	claudeOTLPScope      = "com.anthropic.claude_code.events"
-	claudeBodyPrefix     = "claude_code."
-	claudeEventTimeFmt   = "2006-01-02T15:04:05.000Z"
-	claudeServiceCLI     = "claude-code"
-	claudeServiceDesktop = "claude-code-desktop"
-	claudeMaxSegRecords  = 256
+	claudeOTLPScope             = "com.anthropic.claude_code.events"
+	claudeBodyPrefix            = "claude_code."
+	claudeEventTimeFmt          = "2006-01-02T15:04:05.000Z"
+	claudeServiceCLI            = "claude-code"
+	claudeServiceDesktop        = "claude-code-desktop"
+	claudeMaxSegRecords         = 256
+	claudeMaxSegmentResultBytes = 1 << 20
 )
 
 func (p *claudeHistoryParser) flushPendingCall() error {
@@ -103,7 +104,7 @@ func (p *claudeHistoryParser) appendRecord(cwd, branch string, lr *logspb.LogRec
 			p.segSpans = append(p.segSpans, span)
 		}
 	}
-	if p.segCount >= claudeMaxSegRecords || p.segResultBytes >= 1<<20 {
+	if p.segCount >= claudeMaxSegRecords || p.segResultBytes >= claudeMaxSegmentResultBytes {
 		return p.flushSegment()
 	}
 	return nil

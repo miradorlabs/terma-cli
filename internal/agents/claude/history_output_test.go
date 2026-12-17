@@ -197,10 +197,39 @@ func TestHistoryClaudeUnsupportedOutput(t *testing.T) {
 		{"Read", "", "1\ttext\nnot a numbered line"},
 		{"Read", "", "1\ttext\n7\tgap"},
 		{"Read", `{"file":{"base64":"private"}}`, "private"},
+		{"Bash", `{"isImage":true,"stdout":"private"}`, ""},
 	} {
 		r := claudeToolResult{raw: json.RawMessage(tc.raw), size: len(tc.raw)}
 		if k, v := r.output(tc.name, &tc.block); k != "" || v != "" {
 			t.Errorf("unexpected output for %s", tc.name)
 		}
+	}
+}
+
+func TestHistoryClaudeDeniedResult(t *testing.T) {
+	const lines = `{"type":"assistant","uuid":"a","message":{"content":[{"type":"tool_use","name":"Bash","id":"denied"}]}}
+{"type":"user","permissionDecision":{"decision":"deny"},"toolUseResult":{"stdout":"UNSENT"},"message":{"content":[{"type":"tool_result","tool_use_id":"denied","content":"UNSENT"}]}}`
+	var results int
+	p := newClaudeHistoryParser("sess", func(s agents.HistorySegment) error {
+		if s.NativeTraces != nil || strings.Contains(s.NativeLogs.String(), "UNSENT") {
+			t.Fatal("denied output was sent")
+		}
+		for _, lr := range s.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+			if kvStr(lr.Attributes, "event.name") == "tool_result" {
+				results++
+				if kvBoolTrue(lr.Attributes, "success") || kvInt(lr.Attributes, "tool_result_size_bytes") != -1 {
+					t.Fatal("denied result must fail without a size")
+				}
+			}
+		}
+		return nil
+	})
+	for line := range strings.SplitSeq(lines, "\n") {
+		if err := p.handleLine([]byte(line), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.finish(); err != nil || results != 1 {
+		t.Fatalf("results=%d err=%v", results, err)
 	}
 }

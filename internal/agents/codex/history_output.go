@@ -78,11 +78,17 @@ func (p *codexHistoryParser) completeCommand(id, wrapper string) {
 		Tokens  *int64   `json:"original_token_count"`
 		Output  *string  `json:"output"`
 	}
-	if json.Unmarshal([]byte(printed), &result) != nil || len(result.Chunk) != 6 || strings.Trim(result.Chunk, "0123456789abcdef") != "" ||
-		result.Exit == nil || *result.Exit != cmd.exit || result.Seconds == nil || result.Tokens == nil || result.Output == nil || sha256.Sum256([]byte(*result.Output)) != cmd.hash {
+	if json.Unmarshal([]byte(printed), &result) != nil || result.Seconds == nil || result.Tokens == nil {
 		return
 	}
-	text, cut := codexPreview(fmt.Sprintf("Chunk ID: %s\nWall time: %.4f seconds\nProcess exited with code %d\nOriginal token count: %d\nOutput:\n%s", result.Chunk, *result.Seconds, cmd.exit, *result.Tokens, *result.Output))
+	if len(result.Chunk) != 6 || strings.Trim(result.Chunk, "0123456789abcdef") != "" {
+		return
+	}
+	if result.Exit == nil || *result.Exit != cmd.exit || result.Output == nil || sha256.Sum256([]byte(*result.Output)) != cmd.hash {
+		return
+	}
+	const format = "Chunk ID: %s\nWall time: %.4f seconds\nProcess exited with code %d\nOriginal token count: %d\nOutput:\n%s"
+	text, cut := codexPreview(fmt.Sprintf(format, result.Chunk, *result.Seconds, cmd.exit, *result.Tokens, *result.Output))
 	for i, kv := range cmd.record.Attributes {
 		switch kv.Key {
 		case "output":
