@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/miradorlabs/terma-cli/internal/history/backfillmeta"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
@@ -34,7 +33,6 @@ type uploadStatus struct {
 	Finish       *statusEvent `json:",omitempty"`
 	Pending      []string     `json:",omitempty"`
 	PendingSince time.Time    `json:",omitzero"`
-	Sent, Failed int
 	Issues       bool
 	Closed       bool
 	lastProgress time.Time
@@ -88,36 +86,66 @@ func (s *uploadStatus) start(ctx context.Context, opts Options) *uploadStatus {
 	return s
 }
 
-func (s *uploadStatus) event(kind string, sum *Summary, prev backfillmeta.Status, total *int) statusEvent {
-	e := statusEvent{Kind: kind, ID: s.ID, Started: s.Started}
-	e.Sent = max(prev.SessionsDone, s.Sent+sum.SentSessions)
-	e.Failed = max(prev.SessionsFailed, s.Failed+newFailures(sum))
-	if total != nil {
-		e.Total = new(*total + s.Sent + s.Failed)
-	}
-	return e
+func (s *uploadStatus) snapshot(opts Options) (statusEvent, error) {
+	e := statusEvent{ID: s.ID, Started: s.Started}
+	err := opts.store.read(func(ctx context.Context, q queryer) error {
+		for _, project := range opts.State.Projects {
+			var done, failed int
+			err := q.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE state='done'), count(*) FILTER (WHERE state='failed')
+				FROM sessions WHERE enrollment=? AND updated_at_ns>=?`, project.EnrollmentID, s.Started.UnixNano()).Scan(&done, &failed)
+			if err != nil {
+				return err
+			}
+			e.Sent += done
+			e.Failed += failed
+		}
+		return nil
+	})
+	return e, err
 }
 
-func (s *uploadStatus) progress(ctx context.Context, opts Options, sum *Summary, p *progressWriter, total *int) {
+func (s *uploadStatus) planTotal(opts Options, works []*routeWork) *int {
+	e, err := s.snapshot(opts)
+	if err != nil {
+		return nil
+	}
+	total := e.Sent + e.Failed
+	for _, w := range works {
+		total += len(w.upload)
+		for _, sp := range w.resume {
+			if f, failed := w.st.IsFailed(sp.key); !failed || f.FailedAt.Before(s.Started) {
+				total++
+			}
+		}
+	}
+	return &total
+}
+
+func (s *uploadStatus) progress(ctx context.Context, opts Options, total *int) {
 	now := opts.Now()
 	if now.Sub(s.lastProgress) < time.Minute {
 		return
 	}
 	s.lastProgress = now
-	go sendStatus(ctx, opts, s.event("progress", sum, p.snapshot(), total), nil)
+	if e, err := s.snapshot(opts); err == nil {
+		e.Kind, e.Total = "progress", total
+		go sendStatus(ctx, opts, e, nil)
+	}
 }
 
 func (s *uploadStatus) finish(ctx context.Context, opts Options, sum *Summary, err error, p *progressWriter, total *int) bool {
-	prev := p.snapshot()
-	done, issues := opts.StatusOutcome(*sum, err, prev)
-	e := s.event("finished", sum, prev, total)
-	s.Sent, s.Failed = e.Sent, e.Failed
+	done, issues := opts.StatusOutcome(*sum, err, p.snapshot())
+	e, readErr := s.snapshot(opts)
+	if readErr != nil {
+		s.PendingSince = opts.Now()
+		return done
+	}
 	s.Issues = s.Issues || issues || e.Failed > 0 || sum.SkippedSegments[SkipRecordTooLarge] > 0 || sum.SkippedSessions[SkipRecordTooLarge] > 0
 	if !done || ctx.Err() != nil {
 		_ = s.save(opts.store)
 		return false
 	}
-	e.Issues = &s.Issues
+	e.Kind, e.Total, e.Issues = "finished", total, &s.Issues
 	s.Finish = &e
 	return s.deliver(ctx, opts)
 }
@@ -170,10 +198,11 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 	defer client.CloseIdleConnections()
 	timeout := 2 * time.Second
 	if finish {
-		timeout = 7 * time.Second
+		timeout = 3 * time.Second
 	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	wait := 250 * time.Millisecond
-	var refusedToken string
 	for attempt := range 2 {
 		if attempt > 0 {
 			select {
@@ -182,10 +211,8 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 			case <-time.After(wait):
 			}
 		}
-		attemptCtx, cancel := context.WithTimeout(ctx, timeout)
-		fresh, token, err := opts.StatusAuth(attemptCtx, finish)
+		fresh, token, err := opts.StatusAuth(finish)
 		if _, changed := errors.AsType[*AccountChangedError](err); changed || err == nil && fresh.Account != "" && fresh.Account != opts.Account {
-			cancel()
 			return pending
 		}
 		if err == nil && token != "" && fresh.Account == opts.Account {
@@ -193,7 +220,6 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 			var wg sync.WaitGroup
 			var mu sync.Mutex
 			var retry []string
-			var refused bool
 			for _, id := range pending {
 				_, project, reason, _, ok, _ := recheckRouteProject(opts, id, opts.Now())
 				if !ok {
@@ -205,29 +231,19 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 					continue
 				}
 				wg.Go(func() {
-					delay, code := postStatus(attemptCtx, client, opts, project.ProjectID, token, body)
-					if !finish || !retryFinish(code, refusedToken != "" && token != refusedToken) {
+					delay, code := postStatus(ctx, client, opts, project.ProjectID, token, body)
+					if !finish || !retryFinish(code) {
 						return
 					}
 					mu.Lock()
 					defer mu.Unlock()
-					if refusedToken == "" && (code == http.StatusUnauthorized || code == http.StatusForbidden) {
-						refused = true
-					}
 					retry = append(retry, id)
 					wait = max(wait, delay)
 				})
 			}
 			wg.Wait()
-			if refused {
-				refreshCtx, stop := context.WithTimeout(ctx, timeout)
-				opts.Transport.SignIn.Refused(refreshCtx, token)
-				stop()
-				refusedToken = token
-			}
 			pending = retry
 		}
-		cancel()
 		if !finish || len(pending) == 0 {
 			break
 		}
@@ -235,11 +251,9 @@ func sendStatus(ctx context.Context, opts Options, event statusEvent, pending []
 	return pending
 }
 
-func retryFinish(code int, refreshed bool) bool {
+func retryFinish(code int) bool {
 	switch code {
-	case http.StatusForbidden:
-		return !refreshed
-	case http.StatusUnauthorized, http.StatusProxyAuthRequired, http.StatusRequestTimeout, http.StatusTooManyRequests:
+	case http.StatusForbidden, http.StatusUnauthorized, http.StatusProxyAuthRequired, http.StatusRequestTimeout, http.StatusTooManyRequests:
 		return true
 	}
 	return code != http.StatusNoContent && code/100 != 4

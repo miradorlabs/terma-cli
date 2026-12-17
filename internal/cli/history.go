@@ -359,14 +359,11 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 				}
 			}
 		}
-		opts.StatusAuth = func(ctx context.Context, finish bool) (routing.State, string, error) {
-			if finish {
-				token, err := signIn.Token(ctx, lane)
-				if err != nil || token == "" {
-					return routing.State{}, "", auth.ErrNotLoggedIn
+		opts.StatusAuth = func(finish bool) (routing.State, string, error) {
+			if finish && supervised {
+				if err := args.sup.stillValid(); err != nil {
+					return routing.State{}, "", err
 				}
-				fresh, err := opts.ReloadState()
-				return fresh, token, err
 			}
 			fresh, err := check.reloadHistoryState(cfg.ProfileName, lane, laneGen, true, expectUser)
 			return fresh, signIn.historyToken(pinned.cred.AccessToken), err

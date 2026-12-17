@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -232,7 +231,7 @@ func TestUploadStatusResume(t *testing.T) {
 }
 
 func TestUploadStatusPending(t *testing.T) {
-	for _, code := range []int{http.StatusServiceUnavailable, http.StatusUnauthorized} {
+	for _, code := range []int{http.StatusServiceUnavailable, http.StatusUnauthorized, http.StatusForbidden} {
 		t.Run(http.StatusText(code), func(t *testing.T) { testUploadStatusPending(t, code) })
 	}
 }
@@ -246,7 +245,7 @@ func testUploadStatusPending(t *testing.T, code int, flags ...string) {
 	noBackfillRelay(t)
 	var refreshed atomic.Bool
 	fx.answer(func(f *historyFixture) {
-		f.refreshStatus = http.StatusTooManyRequests
+		f.refreshStatus = http.StatusServiceUnavailable
 		f.onRefresh = func(context.Context) { refreshed.Store(true) }
 	})
 	var mu sync.Mutex
@@ -270,8 +269,20 @@ func testUploadStatusPending(t *testing.T, code int, flags ...string) {
 	if _, _, err := (termaRun{}).exec(t, append([]string{"history", "upload", "--background"}, flags...)...); err != nil {
 		t.Fatal(err)
 	}
+	before, err := auth.LoadCredential(fx.cfgDir, config.DefaultProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i, state := range []string{backfillmeta.StateDeferredRetry, backfillmeta.StateComplete} {
+		start := time.Now()
 		_, _, err := termaRun{}.exec(t, "history", "upload", "--background", "--supervised", "--expect-account", fx.account, "--job-gen", "1")
+		if elapsed := time.Since(start); elapsed > 5*time.Second || refreshed.Load() {
+			t.Fatalf("finish took %s, attempted refresh=%t", elapsed, refreshed.Load())
+		}
+		after, loadErr := auth.LoadCredential(fx.cfgDir, config.DefaultProfile)
+		if loadErr != nil || !after.RetiredAt.IsZero() || before.AccessToken != after.AccessToken || before.RefreshToken != after.RefreshToken {
+			t.Fatal("status delivery changed sign-in")
+		}
 		if code, _ := exitCodeOf(err); i == 0 && code != ExitRetryDeferred || i == 1 && err != nil {
 			t.Fatalf("worker %d: %v", i, err)
 		}
@@ -291,15 +302,12 @@ func testUploadStatusPending(t *testing.T, code int, flags ...string) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if refreshed.Load() != (code == http.StatusUnauthorized) {
-		t.Fatalf("unexpected refresh attempt for %d", code)
-	}
 	if accepted != 1 || len(attempts) != 3 || attempts[2].ID != attempts[0].ID || attempts[0].Sent != 2 || attempts[2].Sent != 2 {
 		t.Fatalf("finish attempts=%d, want two in-run and one on restart with original counts", len(attempts))
 	}
 }
 
-func TestUploadStatusRetiredThenRefresh(t *testing.T) {
+func TestUploadStatusRetiredThenResume(t *testing.T) {
 	fx := newHistoryFixture(t)
 	if err := auth.MarkRetired(fx.cfgDir, config.DefaultProfile, ""); err != nil {
 		t.Fatal(err)
@@ -311,10 +319,6 @@ func TestUploadStatusRetiredThenRefresh(t *testing.T) {
 	if err := saveSignIn(fx.cfgDir, cred); err != nil {
 		t.Fatal(err)
 	}
-	fx.answer(func(f *historyFixture) {
-		f.refreshStatus = http.StatusOK
-		f.refreshBody = fmt.Sprintf(`{"access_token":%q,"refresh_token":"rt-2","expires_in":3600,"token_type":"Bearer","session_id":%q}`, cred.AccessToken, cred.SessionID)
-	})
 	var mu sync.Mutex
 	var sent []int
 	captureNotices(t, fx, func(p string, n uploadNotice) int {
@@ -339,8 +343,8 @@ func TestUploadStatusRetiredThenRefresh(t *testing.T) {
 	got, err := auth.LoadCredential(fx.cfgDir, config.DefaultProfile)
 	mu.Lock()
 	defer mu.Unlock()
-	if err != nil || got.Account() != cred.Account() || got.RefreshToken != "rt-2" || !slices.Equal(sent, []int{2, 2, 2}) {
-		t.Fatalf("expected one refresh and retry after full upload, counts=%v", sent)
+	if err != nil || got.Account() != cred.Account() || got.RefreshToken != cred.RefreshToken || !slices.Equal(sent, []int{2, 2, 2}) {
+		t.Fatalf("expected retry with unchanged sign-in, counts=%v", sent)
 	}
 }
 
@@ -353,13 +357,26 @@ func TestUploadStatusForegroundLeftovers(t *testing.T) {
 }
 
 func TestUploadStatusForegroundCounts(t *testing.T) {
+	for _, scenario := range []string{"resume", "retry", "narrow"} {
+		t.Run(scenario, func(t *testing.T) { testForegroundCounts(t, scenario) })
+	}
+}
+
+func testForegroundCounts(t *testing.T, scenario string) {
 	fx := newHistoryFixture(t)
 	fx.answer(func(f *historyFixture) { f.logsStatus = map[string]int{"project-a": http.StatusBadRequest} })
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	var finishes atomic.Int32
+	wantFailed := 1
+	if scenario == "retry" {
+		wantFailed = 0
+	}
 	captureNotices(t, fx, func(_ string, n uploadNotice) int {
-		if n.Kind == "finished" && n.Sent == 1 && n.Failed == 1 && *n.Issues && string(n.Total) == "2" {
+		if n.Kind == "finished" {
+			if n.Sent != 2-wantFailed || n.Failed != wantFailed || !*n.Issues || string(n.Total) != "2" {
+				t.Errorf("sent=%d failed=%d issues=%t total=%s", n.Sent, n.Failed, *n.Issues, n.Total)
+			}
 			finishes.Add(1)
 		}
 		return 204
@@ -373,7 +390,17 @@ func TestUploadStatusForegroundCounts(t *testing.T) {
 	if _, err := execWith(t, ctx, w, "history", "upload", "--json-stream"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("want cancellation, got %v", err)
 	}
-	if _, _, err := (termaRun{}).exec(t, "history", "upload", "--json-stream"); err != nil || finishes.Load() != 2 {
+	args := []string{"history", "upload", "--json-stream"}
+	if scenario == "narrow" {
+		if _, _, err := (termaRun{}).exec(t, "history", "upload", "--since", "30d"); err != nil || finishes.Load() != 0 {
+			t.Fatalf("narrowed run finishes=%d err=%v", finishes.Load(), err)
+		}
+	}
+	if scenario == "retry" {
+		fx.answer(func(f *historyFixture) { f.logsStatus = nil })
+		args = append(args, "--retry-failed")
+	}
+	if _, _, err := (termaRun{}).exec(t, args...); err != nil || finishes.Load() != 2 {
 		t.Fatalf("whole-upload finishes=%d err=%v", finishes.Load(), err)
 	}
 }

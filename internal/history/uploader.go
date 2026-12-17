@@ -108,7 +108,7 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 			progress.observe(&sum, remaining, false)
 		}
 		if status != nil && (ev.Kind == ProgressSessionDone || ev.Kind == ProgressSessionFailed) {
-			status.progress(ctx, opts, &sum, progress, statusTotal)
+			status.progress(ctx, opts, statusTotal)
 		}
 	}
 
@@ -301,9 +301,11 @@ func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
 	if !opts.DryRun {
 		applyOrgBlocksToPlanned(works, orgBlocked, report, &sum)
 	}
+	if status != nil {
+		statusTotal = status.planTotal(opts, works)
+	}
 	plan := buildUploadPlan(works, !opts.DryRun)
 	planTotal = plan.Sessions
-	statusTotal = &planTotal
 	report(ProgressEvent{Kind: ProgressPlan, Plan: &plan})
 	if opts.DryRun {
 		appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
