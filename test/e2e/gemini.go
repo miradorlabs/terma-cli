@@ -54,23 +54,28 @@ func (sb *Sandbox) UseGemini(url string, trusted ...string) {
 }
 
 func (sb *Sandbox) UseGeminiDirect() {
-	t := sb.T
-	t.Helper()
-	path := filepath.Join(sb.Home, ".gemini", "settings.json")
-	var doc map[string]any
-	data, _ := os.ReadFile(path)
-	_ = json.Unmarshal(data, &doc)
-	doc["telemetry"] = map[string]any{"enabled": true, "target": "local", "otlpEndpoint": sb.Receiver.URL(), "otlpProtocol": "http", "logPrompts": true, "traces": true}
-	data, _ = json.MarshalIndent(doc, "", "  ")
-	sb.writeAbs(path, string(data)+"\n")
+	sb.T.Helper()
+	editJSON(sb.T, filepath.Join(sb.Home, ".gemini", "settings.json"), func(doc map[string]any) {
+		doc["telemetry"] = map[string]any{"enabled": true, "target": "local", "otlpEndpoint": sb.Receiver.URL(), "otlpProtocol": "http", "logPrompts": true, "traces": true}
+	})
+	sb.setGeminiHooks(sb.Terma)
+}
+
+func (sb *Sandbox) setGeminiHooks(bin string) {
+	sb.T.Helper()
+	quoted := "'" + strings.ReplaceAll(bin, "'", `'\''`) + "'"
 	hooks := map[string]any{}
 	for _, e := range [][2]string{{"SessionStart", "gemini-session-start"}, {"BeforeAgent", "gemini-prompt"}, {"AfterTool", "gemini-after-tool"}, {"SessionEnd", "gemini-session-end"}} {
-		hooks[e[0]] = []any{map[string]any{"matcher": "*", "hooks": []any{map[string]any{"type": "command", "command": "'" + sb.Terma + "' 'hook' " + e[1]}}}}
+		cmd := fmt.Sprintf("[ -x %s ] && %s hook --user %s || true", quoted, quoted, e[1])
+		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": cmd}}}
+		if e[0] == "AfterTool" {
+			entry["matcher"] = "*"
+		}
+		hooks[e[0]] = []any{entry}
 	}
-	data, _ = json.Marshal(map[string]any{"hooks": hooks})
-	ext := filepath.Join(sb.Home, ".gemini", "extensions", "terma")
-	sb.writeAbs(filepath.Join(ext, "hooks", "hooks.json"), string(data)+"\n")
-	sb.writeAbs(filepath.Join(ext, "gemini-extension.json"), `{"name":"terma","version":"1.0.0"}`+"\n")
+	editJSON(sb.T, filepath.Join(sb.Home, ".gemini", "settings.json"), func(doc map[string]any) {
+		doc["hooks"] = hooks
+	})
 }
 
 func (sb *Sandbox) GeminiRun(b Binary, dir, prompt string) string {

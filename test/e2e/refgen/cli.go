@@ -78,7 +78,13 @@ func parseHelp(text string) (usage []string, description string, sections map[st
 		if indentOf(line) == 0 && headingRe.MatchString(line) {
 			flush()
 			inUsage = false
-			section, entryIndent = helpSection(headingRe.FindStringSubmatch(line)[1]), -1
+			h := headingRe.FindStringSubmatch(line)[1]
+			if strings.HasPrefix(strings.ToLower(h), "usage of ") {
+				usage = append(usage, spaces.ReplaceAllString(trimmed, " "))
+				section, entryIndent = "options", -1
+				continue
+			}
+			section, entryIndent = helpSection(h), -1
 			continue
 		}
 		if trimmed == "" {

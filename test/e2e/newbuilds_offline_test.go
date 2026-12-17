@@ -43,15 +43,16 @@ func TestNewBuilds(t *testing.T) {
 	releases := []string{"1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.1.0-beta.1"}
 	afterFour := func(e map[string]any) []map[string]any { return append(whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"), e) }
 	for _, c := range []struct {
-		name    string
-		harness string
-		index   []map[string]any
-		down    bool
-		env     []string
-		extra   []string
-		builds  map[string]string
-		pkgs    map[string][]string
-		want    string
+		name       string
+		harness    string
+		index      []map[string]any
+		down       bool
+		env        []string
+		extra      []string
+		builds     map[string]string
+		pkgs       map[string][]string
+		ghReleases []map[string]any
+		want       string
 	}{
 		{name: "never published: the newest release alone", want: "claude=1.0.5"},
 		{name: "the newest five not published, a late backport among them",
@@ -98,6 +99,19 @@ func TestNewBuilds(t *testing.T) {
 			extra: []string{"1.0.5-darwin-arm64", "1.0.5-linux-x64"}, builds: aliasedBuilds("1.0.5"), want: "claude=1.0.5"},
 		{name: "a waiting release does not hold back an older one", index: whole("1.0.1", "1.0.2", "1.0.4"),
 			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{macBuild: {"1.0.3"}, linuxBuild: {"1.0.3"}}, want: "claude=1.0.3"},
+		{name: "github release never published: newest non-draft non-prerelease", harness: "antigravity", want: "antigravity=1.6.0"},
+		{name: "github release missing a platform asset waits without holding back older", harness: "antigravity",
+			index: whole("1.5.31"),
+			ghReleases: []map[string]any{
+				ghRelease("1.6.1", false, false, "agy_cli_mac_arm64.tar.gz"),
+				ghRelease("1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+				ghRelease("1.5.31", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+			}, want: "antigravity=1.6.0"},
+		{name: "github release partial newest is retried and v-prefix stripped", harness: "antigravity",
+			index: []map[string]any{published("1.5.31"), partial("1.6.0", stamp(7))},
+			ghReleases: []map[string]any{
+				ghRelease("v1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+			}, want: "antigravity=1.6.0"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			harness := c.harness
@@ -126,6 +140,17 @@ func TestNewBuilds(t *testing.T) {
 						versions[v] = map[string]any{}
 					}
 					_ = json.NewEncoder(w).Encode(map[string]any{"versions": versions})
+				case "/github/repos/google-antigravity/antigravity-cli/releases":
+					rels := c.ghReleases
+					if rels == nil {
+						rels = []map[string]any{
+							ghRelease("1.7.0", true, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+							ghRelease("1.6.1-rc.1", false, true, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+							ghRelease("1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+							ghRelease("1.5.32", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+						}
+					}
+					_ = json.NewEncoder(w).Encode(rels)
 				case "/feeds/claude-desktop":
 					_ = json.NewEncoder(w).Encode(map[string]any{"releases": []any{
 						map[string]any{"updateTo": map[string]string{"version": "1.1.0"}},
@@ -146,7 +171,7 @@ func TestNewBuilds(t *testing.T) {
 			defer srv.Close()
 			cmd := exec.Command("bash", "reference/new-builds.sh")
 			cmd.Env = append(cmd.Environ(), "TERMA_REFERENCE_HARNESSES="+harness, "TERMA_NPM_REGISTRY="+srv.URL+"/registry",
-				"TERMA_REFERENCE_FEEDS_URL="+srv.URL+"/feeds", "TERMA_REFERENCE_URL="+srv.URL+"/reference")
+				"TERMA_GITHUB_API="+srv.URL+"/github", "TERMA_REFERENCE_FEEDS_URL="+srv.URL+"/feeds", "TERMA_REFERENCE_URL="+srv.URL+"/reference")
 			cmd.Env = append(cmd.Env, c.env...)
 			out, err := cmd.Output()
 			if err != nil {
@@ -174,6 +199,14 @@ func aliasedBuilds(version string) map[string]string {
 		out["@anthropic-ai/claude-code-"+p] = "npm:@anthropic-ai/claude-code@" + version + "-" + p
 	}
 	return out
+}
+
+func ghRelease(tag string, draft, prerelease bool, assets ...string) map[string]any {
+	list := make([]map[string]string, 0, len(assets))
+	for _, name := range assets {
+		list = append(list, map[string]string{"name": name})
+	}
+	return map[string]any{"tag_name": tag, "draft": draft, "prerelease": prerelease, "assets": list}
 }
 
 func TestCaptureArgs(t *testing.T) {

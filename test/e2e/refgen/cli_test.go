@@ -129,6 +129,21 @@ func TestItemizeClap(t *testing.T) {
 	}
 }
 
+func TestItemizeGoFlag(t *testing.T) {
+	help := "Usage of agy:\n  -p             Short alias for --print\n  --print        Run non-interactively\n  --no-server    Run embedded server\n\nAvailable subcommands:\n  acp            Start ACP\n  mcp            Manage MCP\n"
+	cmds := itemizeCLI("agy", map[string]string{"--help": help})
+	c := cmds["agy"]
+	if c == nil || len(c.Usage) != 1 || c.Usage[0] != "Usage of agy:" || c.Description != "" {
+		t.Fatalf("agy = %+v", c)
+	}
+	if c.Options["--print"] == nil || c.Options["--no-server"] == nil || c.Options["-p"] == nil {
+		t.Errorf("options = %v", c.Options)
+	}
+	if cmds["agy acp"] == nil || cmds["agy mcp"] == nil {
+		t.Errorf("subcommands missing: %v", cmds)
+	}
+}
+
 func TestCLIChanges(t *testing.T) {
 	wrapped := map[string]string{"exec --help": clapHelp}
 	narrow := map[string]string{"exec --help": `Run Codex non-interactively

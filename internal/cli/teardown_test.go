@@ -196,12 +196,15 @@ func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 	plugins := []string{
 		filepath.Join(home, ".pi", "agent", "extensions", "terma.ts"),
 		filepath.Join(home, ".dsh", "plugins", "terma-relay.mjs"),
-		filepath.Join(home, ".gemini", "extensions", "terma"),
 	}
 	for _, p := range plugins {
 		if _, err := os.Stat(p); err != nil {
 			t.Fatalf("setup wrote no %s: %v", p, err)
 		}
+	}
+	geminiSettings := filepath.Join(home, ".gemini", "settings.json")
+	if settings, _ := os.ReadFile(geminiSettings); !strings.Contains(string(settings), "gemini-session-start") {
+		t.Fatalf("setup wrote no Gemini hooks:\n%s", settings)
 	}
 	out, err := runTerma(t, "teardown", "--yes")
 	if err != nil {
@@ -212,8 +215,8 @@ func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 			t.Errorf("%s survived teardown: %v", p, err)
 		}
 	}
-	if settings, _ := os.ReadFile(filepath.Join(home, ".gemini", "settings.json")); strings.Contains(string(settings), "otlpEndpoint") {
-		t.Errorf("Gemini CLI still exports to the relay:\n%s", settings)
+	if settings, _ := os.ReadFile(geminiSettings); strings.Contains(string(settings), "otlpEndpoint") || strings.Contains(string(settings), "gemini-session-start") {
+		t.Errorf("Gemini CLI still exports to the relay or keeps terma hooks:\n%s", settings)
 	}
 	if !strings.Contains(out, "Gemini CLI no longer sends to the local relay") {
 		t.Errorf("teardown did not say what it removed:\n%s", out)

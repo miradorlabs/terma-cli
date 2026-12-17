@@ -150,6 +150,7 @@ Commands:
 		{clap, "codex", []string{"exec", "login"}},
 		{yargs, "gemini", []string{"mcp", "extensions"}},
 		{argparse, "hermes", []string{"chat", "model", "setup"}},
+		{"Usage of agy:\n  -p  Print\n\nAvailable subcommands:\n  acp   Start ACP\n  mcp   Manage MCP\n  help  Show help\n", "agy", []string{"acp", "mcp"}},
 		{"Usage: dsh [--profile] <name>\n\nOptions:\n  -V  version\n", "dsh", nil},
 	} {
 		if got := HelpCommands(c.help, c.program); !slices.Equal(got, c.want) {

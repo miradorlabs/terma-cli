@@ -18,6 +18,7 @@ type harnessMeta struct {
 	name, vendor, homepage string
 	npm                    string
 	npmNext                string
+	githubReleases         string
 	repo, language, tag    string
 	changelog              string
 	changelogRaw           string
@@ -36,6 +37,11 @@ var harnesses = map[string]harnessMeta{
 	"codex-desktop": {name: "Codex app", vendor: "OpenAI", homepage: "https://openai.com/codex", feed: "codex-desktop", requiredChecks: []string{"relay.desktop", "relay.resumed_elsewhere"}},
 	"gemini": {name: "Gemini CLI", vendor: "Google", homepage: "https://github.com/google-gemini/gemini-cli", npm: "@google/gemini-cli",
 		repo: "google-gemini/gemini-cli", language: "typescript", tag: "v%s", changelog: "https://github.com/google-gemini/gemini-cli/releases"},
+	"antigravity": {name: "Antigravity CLI", vendor: "Google", homepage: "https://antigravity.google/product/antigravity-cli",
+		githubReleases: "google-antigravity/antigravity-cli",
+		changelog:      "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
+		changelogRaw:   "https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md",
+		requiredChecks: []string{"relay.telemetry"}},
 	"opencode": {name: "OpenCode", vendor: "Anomaly", homepage: "https://opencode.ai", npm: "opencode-ai", npmNext: "@opencode/cli",
 		repo: "anomalyco/opencode", language: "typescript", tag: "v%s", changelog: "https://github.com/anomalyco/opencode/releases"},
 	"pi": {name: "Pi", vendor: "Earendil", homepage: "https://github.com/earendil-works/pi", npm: "@earendil-works/pi-coding-agent",
@@ -102,6 +108,9 @@ func releaseDates(m harnessMeta) map[string]time.Time {
 	if m.feed != "" {
 		return feedDates(m.feed)
 	}
+	if m.githubReleases != "" {
+		return githubReleaseDates(m.githubReleases)
+	}
 	if m.npm == "" {
 		return nil
 	}
@@ -115,6 +124,32 @@ func releaseDates(m harnessMeta) map[string]time.Time {
 		}
 	}
 	return dates
+}
+
+func githubReleaseDates(repo string) map[string]time.Time {
+	data, err := fetcher("https://api.github.com/repos/" + repo + "/releases?per_page=100")
+	if err != nil {
+		return nil
+	}
+	var rels []struct {
+		TagName     string    `json:"tag_name"`
+		Draft       bool      `json:"draft"`
+		Prerelease  bool      `json:"prerelease"`
+		PublishedAt time.Time `json:"published_at"`
+	}
+	if json.Unmarshal(data, &rels) != nil {
+		return nil
+	}
+	out := map[string]time.Time{}
+	for _, r := range rels {
+		if r.Draft || r.Prerelease || r.PublishedAt.IsZero() {
+			continue
+		}
+		if v := strings.TrimPrefix(r.TagName, "v"); v != "" {
+			out[v] = r.PublishedAt
+		}
+	}
+	return out
 }
 
 func npmDates(pkg string) map[string]time.Time {

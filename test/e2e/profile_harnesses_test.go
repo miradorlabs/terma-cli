@@ -66,6 +66,19 @@ func TestGeminiProfile(t *testing.T) {
 	})
 }
 
+func TestAntigravityProfile(t *testing.T) {
+	forEachAntigravity(t, func(t *testing.T, b Binary) {
+		var calls atomic.Int32
+		harnessProfile(t, b, antigravityProvider(&calls), func(sb *Sandbox, url string) []string {
+			sb.UseAntigravity(b, url)
+			return nil
+		}, func(*Sandbox) []string {
+			return []string{"--output-format", "json", "-p", profilePrompt}
+		}, []string{"--help"})
+		requireCalls(t, b, &calls)
+	})
+}
+
 func TestOpenCodeProfile(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		var calls atomic.Int32

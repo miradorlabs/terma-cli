@@ -210,7 +210,14 @@ func fetch(url string) ([]byte, error) {
 }
 
 func fetchOnce(url string) (body []byte, retry bool, err error) {
-	resp, err := httpClient.Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" && strings.HasPrefix(url, "https://api.github.com/") {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, true, err
 	}

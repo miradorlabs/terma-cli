@@ -55,6 +55,29 @@ func openCodeDriver(b Binary) harnessDriver {
 	}
 }
 
+func antigravityDriver(b Binary) harnessDriver {
+	return harnessDriver{
+		harness: "antigravity", each: forEachAntigravity, modelCall: geminiGenerate, failures: geminiFailures, resumes: true, ofBuild: antigravityDriver,
+		provider: func(calls *atomic.Int32, cmd string) http.Handler {
+			if cmd == "" {
+				return antigravityProvider(calls)
+			}
+			return antigravityProvider(calls, antigravityCall{name: "run_command", args: antigravityShellArgs(cmd)})
+		},
+		configure: func(sb *Sandbox, url string) []string { sb.UseAntigravity(b, url); return nil },
+		args: func(_ *Sandbox, prompt, _ string, resume, tools bool) []string {
+			a := []string{"--output-format", "json"}
+			if resume {
+				a = append(a, "--continue")
+			}
+			if tools {
+				a = append(a, "--dangerously-skip-permissions")
+			}
+			return append(a, "-p", prompt)
+		},
+	}
+}
+
 type providerFailure struct {
 	status int
 	body   string
@@ -116,6 +139,7 @@ var harnessDrivers = []harnessDriver{
 			return append(a, "-p", prompt)
 		},
 	},
+	antigravityDriver(Binary{}),
 	openCodeDriver(Binary{}),
 	{
 		harness: "pi", each: forEachPi, modelCall: chatCompletions, failures: openAIFailures, resumes: true,

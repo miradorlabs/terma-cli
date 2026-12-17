@@ -27,7 +27,7 @@ docs/harnesses/<harness>/lineage.json              since which version each comm
 docs/harnesses/refdiff.wasm, wasm_exec.js          the comparison of any two versions, for a browser
 ```
 
-`<harness>` is a stable id: `claude`, `codex`, `gemini`, `opencode`, `pi`, `omp`, `hermes`,
+`<harness>` is a stable id: `claude`, `codex`, `gemini`, `antigravity`, `opencode`, `pi`, `omp`, `hermes`,
 `dsh`, `copilot`, `t3`, `claude-desktop`, `codex-desktop`. Versions compare as semantic
 versioning ranks them (`refdiff.VersionCompare`): release numbers numerically, a prerelease
 before its release (`0.2.1-rc.9` before `0.2.1-rc.10` before `0.2.1`), build metadata no part of

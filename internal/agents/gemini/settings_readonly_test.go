@@ -24,7 +24,7 @@ func TestReadOnlyRelaySettingsAreReported(t *testing.T) {
 	if err := os.WriteFile(settings, []byte(`{"theme":"dark"}`), 0o444); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"})
+	_, err = connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"})
 	if ros, ok := config.ReadOnlyErrors(err); !ok || ros[0].Path != settings {
 		t.Fatalf("got %v, want read-only naming %s", err, settings)
 	}

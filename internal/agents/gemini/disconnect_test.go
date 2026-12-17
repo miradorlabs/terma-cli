@@ -16,7 +16,7 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(settings, []byte(`{"theme":"dark","telemetry":{"outfile":"/tmp/gemini.log"}}`), 0o600); err != nil {
+	if err := os.WriteFile(settings, []byte(`{"theme":"dark","telemetry":{"outfile":"/tmp/gemini.log"},"hooks":{"AfterTool":[{"matcher":"*","hooks":[{"type":"command","command":"echo mine"}]}]}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	read := func() map[string]any {
@@ -31,7 +31,7 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 		}
 		return doc
 	}
-	if _, _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err != nil {
+	if _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := disconnectRelay("tok"); err != nil {
@@ -39,14 +39,16 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 	}
 	doc := read()
 	tel, _ := doc["telemetry"].(map[string]any)
-	if doc["theme"] != "dark" || tel["outfile"] != "/tmp/gemini.log" || len(tel) != 1 {
+	hooks, _ := doc["hooks"].(map[string]any)
+	afterTool, _ := hooks["AfterTool"].([]any)
+	if doc["theme"] != "dark" || tel["outfile"] != "/tmp/gemini.log" || len(tel) != 1 || len(hooks) != 1 || len(afterTool) != 1 {
 		t.Fatalf("settings after undo: %v", doc)
 	}
-	if ext, _ := extensionDir(); func() bool { _, err := os.Stat(ext); return err == nil }() {
-		t.Fatal("terma's extension is still there")
+	if ext, _ := legacyExtensionDir(); func() bool { _, err := os.Stat(ext); return err == nil }() {
+		t.Fatal("terma's legacy extension is still there")
 	}
 
-	if _, _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err != nil {
+	if _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err != nil {
 		t.Fatal(err)
 	}
 	doc = read()
@@ -58,8 +60,45 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 	if _, err := disconnectRelay("tok"); err != nil {
 		t.Fatal(err)
 	}
-	if got := read()["telemetry"].(map[string]any)["otlpEndpoint"]; got != "https://otel.example.com" {
+	doc = read()
+	if got := doc["telemetry"].(map[string]any)["otlpEndpoint"]; got != "https://otel.example.com" {
 		t.Fatalf("the developer's endpoint became %v", got)
+	}
+	hooks, _ = doc["hooks"].(map[string]any)
+	afterTool, _ = hooks["AfterTool"].([]any)
+	if _, ok := hooks["SessionStart"]; ok || len(afterTool) != 1 {
+		t.Fatalf("unexpected hooks after disconnect: %v", hooks)
+	}
+}
+
+func TestDisconnectRelayDeletesEmptyHooksAndLegacyExtension(t *testing.T) {
+	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
+	if _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"/usr/local/bin/terma", "hook"}); err != nil {
+		t.Fatal(err)
+	}
+	ext, err := legacyExtensionDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(ext, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := disconnectRelay("tok"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(ext); !os.IsNotExist(err) {
+		t.Fatalf("legacy extension survived disconnect: %v", err)
+	}
+	settings, _ := settingsPath()
+	data, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "{}\n" {
+		t.Fatalf("settings = %q, want empty object", data)
+	}
+	if changed, err := disconnectRelay("tok"); err != nil || len(changed) != 0 {
+		t.Fatalf("second disconnectRelay = %v, %v", changed, err)
 	}
 }
 

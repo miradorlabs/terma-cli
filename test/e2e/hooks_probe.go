@@ -601,7 +601,8 @@ var hookSeeds = map[string][]string{
 		"UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop"},
 	"gemini": {"BeforeTool", "AfterTool", "BeforeAgent", "AfterAgent", "BeforeModel", "AfterModel", "BeforeToolSelection",
 		"SessionStart", "SessionEnd", "PreCompress", "Notification"},
-	"copilot": {"preToolUse", "postToolUse", "userPromptSubmitted", "sessionStart", "sessionEnd", "errorOccurred", "agentStop", "subagentStop"},
+	"copilot":     {"preToolUse", "postToolUse", "userPromptSubmitted", "sessionStart", "sessionEnd", "errorOccurred", "agentStop", "subagentStop"},
+	"antigravity": {"SessionStart", "PreToolUse", "PostToolUse", "PreInvocation", "PostInvocation", "Stop"},
 }
 
 func HookEventsOf(b Binary) ([]string, string, error) {
