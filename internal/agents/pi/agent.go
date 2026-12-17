@@ -2,6 +2,7 @@ package pi
 
 import (
 	"context"
+	"maps"
 	"os/exec"
 	"slices"
 
@@ -38,7 +39,11 @@ func (a Agent) Surfaces() []agents.Surface {
 	return []agents.Surface{{Name: name, DisplayName: displayName + " " + minimumVersion + "+ (beta)", Installed: a.Installed}}
 }
 
-func (Agent) Events() map[string]agents.Handler { return hookrun.Extension{Tool: name}.Events(name) }
+func (Agent) Events() map[string]agents.Handler {
+	events := hookrun.Extension{Tool: name}.Events(name)
+	maps.Copy(events, coachEvents())
+	return events
+}
 
 func (Agent) FlushAfter() []string { return []string{"pi-session-end"} }
 

@@ -960,7 +960,7 @@ func TestReplayUserBash(t *testing.T) {
 		t.Fatalf("recording: commands %q, a !! among them %v", commands, hidden)
 	}
 	for _, h := range r.Hooks {
-		if h.Event != "pi-session-start" && h.Event != "pi-prompt" && h.Event != "pi-session-end" {
+		if h.Event != "pi-session-start" && h.Event != "pi-prompt" && h.Event != "pi-session-end" && !strings.HasPrefix(h.Event, "pi-coach-") {
 			t.Errorf("hook %s", h.Event)
 		}
 	}

@@ -1,0 +1,102 @@
+package pi
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/coach"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
+)
+
+var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md"}
+
+var coachEditTools = map[string]bool{"write": true, "edit": true}
+
+type coachInput struct {
+	SessionID string          `json:"session_id"`
+	Prompt    string          `json:"prompt"`
+	Text      string          `json:"text"`
+	Tool      string          `json:"tool"`
+	ToolID    string          `json:"tool_call_id"`
+	Input     json.RawMessage `json:"input"`
+	IsError   bool            `json:"is_error"`
+	Files     []string        `json:"files"`
+	Reply     string          `json:"reply"`
+	Active    bool            `json:"active"`
+}
+
+func coachEvents() map[string]agents.Handler {
+	return map[string]agents.Handler{
+		name + "-coach-prompt": coachPrompt,
+		name + "-coach-tool":   coachTool,
+		name + "-coach-stop":   coachStop,
+		name + "-command":      coachCommand,
+	}
+}
+
+func readCoach(env hookrun.Env) (*coachInput, coach.Session, bool) {
+	in, err := hookrun.ReadInput[coachInput](env.Stdin)
+	if err != nil {
+		env.Logf("%v", err)
+		return nil, coach.Session{}, false
+	}
+	s, ok := coach.Open(env.StateDir, env.Getenv, name, in.SessionID, env.Time())
+	return in, s, ok
+}
+
+func say(env hookrun.Env, text string) error {
+	if text == "" || env.Stdout == nil {
+		return nil
+	}
+	_, err := io.WriteString(env.Stdout, text)
+	return err
+}
+
+func coachPrompt(_ context.Context, env hookrun.Env) error {
+	in, s, ok := readCoach(env)
+	if !ok {
+		return nil
+	}
+	return say(env, s.Prompt(coachProfile, in.Prompt))
+}
+
+func coachTool(_ context.Context, env hookrun.Env) error {
+	in, s, ok := readCoach(env)
+	if !ok || in.Tool == "" {
+		return nil
+	}
+	c := coach.CallFrom(in.Tool, in.Input, nil, coachEditTools[strings.ToLower(in.Tool)])
+	c.ID, c.Failed, c.Files = in.ToolID, in.IsError, in.Files
+	if c.Edit && len(in.Files) == 1 {
+		c.Shape, c.Result = in.Files[0], coach.FileDigest(in.Files[0])
+	}
+	return say(env, s.Tool(coachProfile, nil, []coach.Call{c}, false))
+}
+
+func coachStop(_ context.Context, env hookrun.Env) error {
+	in, s, ok := readCoach(env)
+	if !ok {
+		return nil
+	}
+	return say(env, s.Stop(in.Reply, in.Active, nil))
+}
+
+func coachCommand(_ context.Context, env hookrun.Env) error {
+	in, err := hookrun.ReadInput[coachInput](env.Stdin)
+	if err != nil {
+		env.Logf("%v", err)
+		return nil
+	}
+	msg, ok := env.NotificationCommand(in.Text)
+	if !ok {
+		return nil
+	}
+	if c, ok := notifications.ParseCommand(in.Text); ok {
+		coach.RecordCommand(env.StateDir, name, in.SessionID, c.Verb, env.Time())
+	}
+	return say(env, msg)
+}

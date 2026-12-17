@@ -1,0 +1,85 @@
+package pi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+)
+
+func piCoachRun(t *testing.T, dir string, step int, event string, payload map[string]any) string {
+	t.Helper()
+	if _, ok := payload["session_id"]; !ok {
+		payload["session_id"] = "pi-sess-1"
+	}
+	data, _ := json.Marshal(payload)
+	out := &bytes.Buffer{}
+	env := hookrun.Env{StateDir: dir, Cwd: dir, Getenv: func(string) string { return "" }, Now: time.Unix(1_800_000_000+int64(step), 0),
+		Stdout: out, Stdin: bytes.NewReader(data)}
+	if err := (Agent{}).Events()[event](context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+func TestPiCoachGolden(t *testing.T) {
+	bash := func(cmd string) map[string]any {
+		return map[string]any{"tool": "bash", "input": map[string]any{"command": cmd}}
+	}
+	t.Run("rules, a habit-free check-in and a once-per-turn backstop", func(t *testing.T) {
+		dir := t.TempDir()
+		hookruntest.CoachOn(t, dir)
+		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
+			t.Fatalf("rules = %q", got)
+		}
+		piCoachRun(t, dir, 2, "pi-coach-tool", bash("ls"))
+		piCoachRun(t, dir, 3, "pi-coach-tool", bash("pwd"))
+		got := piCoachRun(t, dir, 4, "pi-coach-tool", bash("git status"))
+		if !strings.Contains(got, "> **Terma check-in:**") || strings.Contains(got, "@theo normally") {
+			t.Fatalf("bigturn = %q", got)
+		}
+		if got := piCoachRun(t, dir, 5, "pi-coach-stop", map[string]any{"reply": "Done."}); !strings.Contains(got, "has none") {
+			t.Fatalf("backstop = %q", got)
+		}
+		if got := piCoachRun(t, dir, 6, "pi-coach-stop", map[string]any{"reply": "Done.", "active": true}); got != "" {
+			t.Fatalf("continued stop = %q", got)
+		}
+	})
+	t.Run("a markdown-only write is not an untested code change", func(t *testing.T) {
+		for file, want := range map[string]bool{"pr-body.md": false, "upload.go": true} {
+			dir := t.TempDir()
+			hookruntest.CoachOn(t, dir)
+			path := filepath.Join(dir, file)
+			piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "change the upload client"})
+			piCoachRun(t, dir, 2, "pi-coach-tool", map[string]any{"tool": "write", "input": map[string]any{"path": path}, "files": []string{path}})
+			piCoachRun(t, dir, 3, "pi-coach-stop", map[string]any{"reply": "Done.\n\n> **Terma check-in:** ok. Nothing to change."})
+			got := piCoachRun(t, dir, 4, "pi-coach-prompt", map[string]any{"prompt": "now the download client"})
+			if strings.Contains(got, "without running a test") != want {
+				t.Fatalf("%s: next prompt = %q", file, got)
+			}
+		}
+	})
+	t.Run("whole-prompt terma off and snooze mute; the phrase inside a prompt does not", func(t *testing.T) {
+		for cmd, mutes := range map[string]bool{"terma off": true, "terma snooze": true, "the docs say type terma off to stop it, is that right?": false} {
+			dir := t.TempDir()
+			hookruntest.CoachOn(t, dir)
+			piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"})
+			answered := piCoachRun(t, dir, 2, "pi-command", map[string]any{"text": cmd})
+			if (answered != "") != mutes {
+				t.Fatalf("%q answered %q", cmd, answered)
+			}
+			piCoachRun(t, dir, 3, "pi-coach-tool", bash("a"))
+			piCoachRun(t, dir, 4, "pi-coach-tool", bash("b"))
+			got := piCoachRun(t, dir, 5, "pi-coach-tool", bash("c"))
+			if (got == "") != mutes {
+				t.Fatalf("%q: third call printed %q", cmd, got)
+			}
+		}
+	})
+}
