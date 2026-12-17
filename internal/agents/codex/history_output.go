@@ -22,8 +22,8 @@ func codexCommandText(argv []string) string {
 	return strings.Join(argv, " ")
 }
 
-func codexPreview(output string) (string, bool) {
-	text, cut := cutUTF8(output, codexContentLimit)
+func codexPreview(output string, limit int) (string, bool) {
+	text, cut := cutUTF8(output, limit)
 	if cut {
 		text += "\n[... telemetry preview truncated ...]"
 	}
@@ -88,7 +88,7 @@ func (p *codexHistoryParser) completeCommand(id, wrapper string) {
 		return
 	}
 	const format = "Chunk ID: %s\nWall time: %.4f seconds\nProcess exited with code %d\nOriginal token count: %d\nOutput:\n%s"
-	text, cut := codexPreview(fmt.Sprintf(format, result.Chunk, *result.Seconds, cmd.exit, *result.Tokens, *result.Output))
+	text, cut := codexPreview(fmt.Sprintf(format, result.Chunk, *result.Seconds, cmd.exit, *result.Tokens, *result.Output), codexContentLimit)
 	for i, kv := range cmd.record.Attributes {
 		switch kv.Key {
 		case "output":
@@ -131,7 +131,15 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, t
 	}
 	p.bytes.AddTools("", int64(len(argsJSON)))
 	p.bytes.AddToolResult("", "exec_command", int64(len(body)))
-	if err := p.emitToolResult(id, "exec_command", string(argsJSON), out, success, durMs, p.traceBytes, ts); err != nil {
+	const missingLabels = len("Chunk ID: 000000\nOriginal token count: \n")
+	const transcriptOutputLimit = 64 << 10
+	tokenDigits := 6
+	if len(body) >= transcriptOutputLimit {
+		tokenDigits = 20
+	}
+	const shortHeader = len("Wall time: 0.0000 seconds\nProcess exited with code 0\nOutput:\n")
+	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-(len(out)-len(body)))
+	if err := p.emitToolResult(id, "exec_command", string(argsJSON), out, limit, success, durMs, p.traceBytes, ts); err != nil {
 		return err
 	}
 	if item.ExitCode != nil {

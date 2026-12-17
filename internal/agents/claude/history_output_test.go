@@ -149,10 +149,15 @@ func TestHistoryClaudeResultScan(t *testing.T) {
 
 func TestHistoryClaudeFileLimits(t *testing.T) {
 	const marker = "\n\n[TRUNCATED - Content exceeds 60KB limit]"
+	prefix := strings.Repeat("a", 61397)
+	split := prefix + "🦉" + strings.Repeat("z", 42)
 	for _, tc := range []struct {
 		name, key, text, want string
 		cut                   bool
 	}{
+		{"Read", "content", split, prefix + "�" + marker, true},
+		{"Write", "content", split, prefix + "�" + marker, true},
+		{"Edit", "diff", split, prefix + "�" + marker, true},
 		{"Read", "content", strings.Repeat("a", 61440), strings.Repeat("a", 61440), false},
 		{"Read", "content", strings.Repeat("a", 61441), strings.Repeat("a", 61398) + marker, true},
 		{"Edit", "diff", strings.Repeat("b", 61441), strings.Repeat("b", 61398) + marker, true},
@@ -263,5 +268,36 @@ func TestHistoryClaudeEditErrorKeepsDecision(t *testing.T) {
 				t.Fatalf("expected %d failed results, got %v", tc.results, results)
 			}
 		})
+	}
+}
+
+func TestHistoryClaudeChildBash(t *testing.T) {
+	wide := "AAAAA🦉" + strings.Repeat("é", 12) + strings.Repeat("Ω", 2000) + "END"
+	for _, tc := range []struct {
+		agent, block, want string
+	}{
+		{"child", "BIRD_119", "BIRD_119"},
+		{"child", wide, wide},
+		{"", "BIRD_119", ""},
+		{"child", "<persisted-output>\nOutput too large. Full output saved to /tmp/UNSENT\n</persisted-output>", ""},
+		{"child", "(Bash completed with no output)", ""},
+		{"child", "Command running in background with ID: UNSENT", ""},
+		{"child", strings.Repeat("a", 30001), ""},
+	} {
+		segs := readClaudeHistoryLines(t, "sess", []string{
+			fmt.Sprintf(`{"type":"assistant","uuid":"a","agentId":%q,"message":{"content":[{"type":"tool_use","id":"shell","name":"Bash"}]}}`, tc.agent),
+			fmt.Sprintf(`{"type":"user","agentId":%q,"message":{"content":[{"type":"tool_result","tool_use_id":"shell","content":%q}]}}`, tc.agent, tc.block),
+		})
+		var outputs []string
+		for _, rs := range segs[0].NativeTraces.GetResourceSpans() {
+			for _, sp := range rs.ScopeSpans[0].Spans {
+				for _, e := range sp.Events {
+					outputs = append(outputs, kvStr(e.Attributes, "output"))
+				}
+			}
+		}
+		if tc.want == "" && len(outputs) != 0 || tc.want != "" && !slices.Equal(outputs, []string{tc.want}) {
+			t.Errorf("block bytes=%d got %d parts, want %d bytes", len(tc.block), len(outputs), len(tc.want))
+		}
 	}
 }

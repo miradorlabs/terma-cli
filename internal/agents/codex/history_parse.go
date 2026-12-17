@@ -424,7 +424,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		if len(trace) == 0 {
 			trace = p.traceBytes
 		}
-		return p.emitToolResult(pl.CallID, call.Name, call.Arguments, out, success, durMs, trace, ts)
+		return p.emitToolResult(pl.CallID, call.Name, call.Arguments, out, codexContentLimit, success, durMs, trace, ts)
 	}
 	return nil
 }

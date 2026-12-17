@@ -106,13 +106,21 @@ func TestHistoryCodexLivePatch(t *testing.T) {
 func TestHistoryCodexLivePreview(t *testing.T) {
 	const header = "Wall time: 0.1250 seconds\nProcess exited with code 0\nOutput:\n"
 	const notice = "\n[... telemetry preview truncated ...]"
-	for _, end := range []string{"", "x", "xx", "雪"} {
-		body := strings.Repeat("b", 16383-len(header)) + end
-		got := codexLiveResults(t, `{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"cmd","command":["/bin/zsh","-lc","print ok"],"duration":{"secs":0,"nanos":125000000},"exit_code":0,"aggregated_output":`+jsonText(body)+`}}}`)["cmd"]
+	for _, body := range []string{
+		strings.Repeat("b", 16276), strings.Repeat("b", 16277), strings.Repeat("b", 16278),
+		strings.Repeat("b", 16279), strings.Repeat("b", 16280), strings.Repeat("b", 20481),
+		strings.Repeat("X", 16278) + "🦉" + strings.Repeat("x", 600) + "TAIL",
+		strings.Repeat("X", 16276) + "🦉", strings.Repeat("b", 65536),
+	} {
+		payloadLimit := 16277
+		if len(body) == 65536 {
+			payloadLimit = 16263
+		}
+		got := codexLiveResults(t, shortCommand("cmd", body))["cmd"]
 		want := header + body
-		cut := len(want) > 16384
+		cut := len(body) > payloadLimit
 		if cut {
-			want = strings.ToValidUTF8(want[:16384], "") + notice
+			want = header + strings.ToValidUTF8(body[:payloadLimit], "") + notice
 		}
 		if text := cxStr(got, "output"); text != want {
 			t.Errorf("input=%d got %d bytes want %d", len(body), len(text), len(want))
@@ -172,6 +180,37 @@ func TestHistoryCodexPatchBytesCountedOnce(t *testing.T) {
 		}
 		if got, want := p.bytes.Snapshot("").ToolsBytes, int64(len(patch)+len(body)); got != want {
 			t.Errorf("direct=%t got %d bytes want %d", direct, got, want)
+		}
+	}
+}
+
+func shortCommand(id, body string) string {
+	return fmt.Sprintf(`{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":%q,"source":"unified_exec_startup","command":["/bin/zsh","-lc","print ok"],"duration":{"secs":0,"nanos":125000000},"exit_code":0,"aggregated_output":%s}}}`, id, jsonText(body))
+}
+
+func TestHistoryCodexPreviewPerInnerCommand(t *testing.T) {
+	const notice = "\n[... telemetry preview truncated ...]"
+	const full = "Chunk ID: 123abc\nWall time: 0.1250 seconds\nProcess exited with code 0\nOriginal token count: 4070\nOutput:\n"
+	const call = `{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"outer","name":"exec","input":"text(results)"}}`
+	for _, n := range []int{16279, 16280} {
+		body := strings.Repeat("x", n)
+		printed := fmt.Sprintf(`{"chunk_id":"123abc","wall_time_seconds":0.125,"exit_code":0,"original_token_count":4070,"output":%s}`, jsonText(body))
+		wrapper := func(text string) string {
+			return fmt.Sprintf(`{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"outer","output":[{"text":"Script completed\nWall time 0.1 seconds\nOutput:\n"},{"text":%s}]}}`, jsonText(text))
+		}
+		single := codexLiveResults(t, call, shortCommand("a", body), wrapper(printed))["a"]
+		want := full + body[:16279]
+		if n > 16279 {
+			want += notice
+		}
+		if cxStr(single, "output") != want || cxBoolTrue(single, "output_truncated") != (n > 16279) {
+			t.Fatalf("wrong full header preview for %d", n)
+		}
+		multi := codexLiveResults(t, call, shortCommand("a", body), shortCommand("b", body), wrapper(printed+"\n"+printed))
+		for _, id := range []string{"a", "b"} {
+			if !cxBoolTrue(multi[id], "output_truncated") || !strings.HasSuffix(cxStr(multi[id], "output"), "Output:\n"+body[:16277]+notice) {
+				t.Fatalf("wrong short preview for %s, %d", id, n)
+			}
 		}
 	}
 }

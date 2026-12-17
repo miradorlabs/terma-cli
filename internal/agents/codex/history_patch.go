@@ -46,7 +46,7 @@ func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status stri
 	}
 	p.bytes.AddToolResult("", "apply_patch", int64(len(body)))
 	out := fmt.Sprintf("Exit code: %d\nWall time: 0 seconds\nOutput:\n%s", code, body)
-	return p.emitToolResult(id, "apply_patch", args, out, code == 0, -1, p.traceBytes, ts)
+	return p.emitToolResult(id, "apply_patch", args, out, codexContentLimit, code == 0, -1, p.traceBytes, ts)
 }
 
 func (p *codexHistoryParser) patchArguments(changes map[string]codexFileChange) string {

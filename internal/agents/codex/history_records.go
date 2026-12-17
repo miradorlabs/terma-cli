@@ -173,7 +173,7 @@ func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) er
 	return p.maybeFlushSegmentChunk()
 }
 
-func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output string, success bool, durationMs int64, trace []byte, ts time.Time) error {
+func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output string, limit int, success bool, durationMs int64, trace []byte, ts time.Time) error {
 	p.ensureSegment(ts)
 	var skillName string
 	if success {
@@ -187,7 +187,7 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 	if !ts.IsZero() && ts.UnixNano() > 0 {
 		nanos = uint64(ts.UnixNano())
 	}
-	outText, truncated := codexPreview(output)
+	outText, truncated := codexPreview(output, limit)
 	attrs := p.commonNativeAttrs("codex.tool_result", ts)
 	attrs = append(attrs,
 		cStrKV("call_id", callID),

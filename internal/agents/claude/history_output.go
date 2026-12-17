@@ -17,13 +17,14 @@ import (
 
 type claudeToolResult struct {
 	scanOnly   bool
+	present    bool
 	unreadEdit bool
 	size       int
 	raw        json.RawMessage
 }
 
 func (r *claudeToolResult) UnmarshalJSON(b []byte) error {
-	r.size, r.raw = 0, nil
+	r.size, r.raw, r.present = 0, nil, true
 	r.unreadEdit = bytes.Equal(b, []byte(`"Error: File has not been read yet. Read it first before writing to it."`))
 	if !bytes.Equal(b, []byte("null")) {
 		r.size = len(b)
@@ -36,13 +37,13 @@ func (r *claudeToolResult) UnmarshalJSON(b []byte) error {
 
 func (r claudeToolResult) outputSpanBytes(name, agentID string, blockSize int) int {
 	switch name {
-	case "Read":
-		if agentID != "" && r.size == 0 {
+	case "Read", "Bash":
+		if agentID != "" && r.size == 0 && (name == "Read" || !r.present) {
 			return blockSize
 		}
 	case "WebSearch":
 		return blockSize
-	case "Bash", "Write", "Edit", "WebFetch":
+	case "Write", "Edit", "WebFetch":
 	default:
 		if !strings.HasPrefix(name, "mcp__") {
 			return 0
@@ -53,6 +54,10 @@ func (r claudeToolResult) outputSpanBytes(name, agentID string, blockSize int) i
 
 func (r claudeToolResult) output(name string, block *string) (string, string) {
 	if name == "WebSearch" && block != nil {
+		return "output", *block
+	}
+	if name == "Bash" && !r.present && block != nil && *block != "" && len(*block) <= 30_000 &&
+		!strings.ContainsAny(*block, "<>\r\n") && !strings.HasPrefix(*block, "Command running in background") {
 		return "output", *block
 	}
 	if name == "Read" && r.size == 0 && block != nil {
@@ -148,14 +153,19 @@ func claudeOutputAttrs(name, key, text string) []*commonpb.KeyValue {
 	const outputLimitUTF16 = 61_440
 	const truncationMarker = "\n\n[TRUNCATED - Content exceeds 60KB limit]"
 	if name != "Bash" && len(text) > outputLimitUTF16 {
+		const prefixUnits = outputLimitUTF16 - len(truncationMarker)
 		units, cut := 0, 0
+		suffix := truncationMarker
 		for i, r := range text {
 			units += utf16.RuneLen(r)
-			if units > outputLimitUTF16-len(truncationMarker) && cut == 0 {
+			if units > prefixUnits && cut == 0 {
 				cut = i
+				if units == prefixUnits+1 && r > 0xffff {
+					suffix = "\uFFFD" + truncationMarker
+				}
 			}
 			if units > outputLimitUTF16 {
-				return []*commonpb.KeyValue{strKV(key, text[:cut]+truncationMarker), boolKV(key+"_truncated", true)}
+				return []*commonpb.KeyValue{strKV(key, text[:cut]+suffix), boolKV(key+"_truncated", true)}
 			}
 		}
 	}
