@@ -32,24 +32,6 @@
       "documented": null
     },
     {
-      "id": "facts/endpoints/v1/chat/completions",
-      "category": "facts",
-      "op": "added",
-      "path": [
-        "facts",
-        "endpoints",
-        "v1/chat/completions"
-      ],
-      "title": "Endpoint added: v1/chat/completions",
-      "impact": "notable",
-      "before": null,
-      "after": "v1/chat/completions",
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
       "id": "facts/features/file_search",
       "category": "facts",
       "op": "removed",
@@ -123,9 +105,9 @@
   ],
   "highlights": [
     "Context window: 400K → 1050K",
-    "Endpoint added: v1/chat/completions",
     "Feature removed: file_search",
     "Feature removed: image_input",
-    "Max input: 272K → 922K"
+    "Max input: 272K → 922K",
+    "Built-in tool added: function_calling"
   ]
 }

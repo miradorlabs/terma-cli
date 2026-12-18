@@ -3,6 +3,51 @@
   "id": "gpt-6-cyber",
   "steps": [
     {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/endpoints/v1/chat/completions",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "endpoints",
+            "v1/chat/completions"
+          ],
+          "title": "Endpoint removed: v1/chat/completions",
+          "impact": "notable",
+          "before": "v1/chat/completions",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+100 −94 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -46,13 +46,13 @@\n | Endpoint | Route | Support |\n | --- | --- | --- |\n | Live | `v1/live/sessions` | Not supported |\n-| Chat Completions | `v1/chat/completions` | Supported |\n+| Chat Completions | `v1/chat/completions` | Not supported |\n | Responses | `v1/responses` | Supported |\n | Realtime | `v1/realtime` | Not supported |\n | Realtime translation | `v1/realtime/translations` | Not supported |\n | Realtime transcription | `v1/realtime/transcription_sessions` | Not supported |\n | Assistants | `v1/assistants` | Not supported |\n-| Batch | `v1/batch` | Not supported |\n+| Batch | `v1/batches` | Not supported |\n | Fine-tuning | `v1/fine-tuning` | Not supported |\n | Embeddings | `v1/embeddings` | Not supported |\n | Image generation | `v1/images/generations` | Not supported |\n",
+          "stats": {
+            "added_chars": 100,
+            "removed_chars": 94
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-17T18:12:54.712650523Z",
       "event": "changed",
       "changes": [

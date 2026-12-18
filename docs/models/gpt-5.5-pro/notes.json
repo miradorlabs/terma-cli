@@ -10,23 +10,23 @@
     {
       "date": "2026-04-24",
       "url": "https://developers.openai.com/api/docs/changelog",
-      "text": "Feature · Model: gpt-5.5 · Model: gpt-5.5-pro · API: v1/responses · API: v1/chat/completions · API: v1/batch\n\nReleased [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5), a new frontier model for complex professional work, to the Chat Completions and Responses API, and released [GPT-5.5 Pro](https://developers.openai.com/api/docs/models/gpt-5.5-pro) for Responses API requests for tougher problems that benefit from more compute.\n\nGPT-5.5 supports a 1M token context window, image input, structured outputs, function calling, prompt caching, Batch, tool search, built-in computer use, hosted shell, apply patch, Skills, MCP, and web search. Key updates include:"
+      "text": "Feature · Model: gpt-5.5 · Model: gpt-5.5-pro · API: v1/responses · API: v1/chat/completions · API: v1/batches\n\nReleased [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5), a new frontier model for complex professional work, to the Chat Completions and Responses API, and released [GPT-5.5 Pro](https://developers.openai.com/api/docs/models/gpt-5.5-pro) for Responses API requests for tougher problems that benefit from more compute.\n\nGPT-5.5 supports a 1M token context window, image input, structured outputs, function calling, prompt caching, Batch, tool search, built-in computer use, hosted shell, apply patch, Skills, MCP, and web search. Key updates include:"
     }
   ],
   "changes": [
     {
-      "id": "facts/endpoints/v1/batch",
+      "id": "facts/endpoints/v1/batches",
       "category": "facts",
       "op": "added",
       "path": [
         "facts",
         "endpoints",
-        "v1/batch"
+        "v1/batches"
       ],
-      "title": "Endpoint added: v1/batch",
+      "title": "Endpoint added: v1/batches",
       "impact": "notable",
       "before": null,
-      "after": "v1/batch",
+      "after": "v1/batches",
       "text_diff": null,
       "terma": null,
       "source": null,
@@ -194,7 +194,7 @@
     }
   ],
   "highlights": [
-    "Endpoint added: v1/batch",
+    "Endpoint added: v1/batches",
     "Feature added: structured_outputs",
     "Feature removed: streaming",
     "Knowledge cutoff: 2025-08-31 → 2025-12-01",

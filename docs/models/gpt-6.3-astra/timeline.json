@@ -3,6 +3,88 @@
   "id": "gpt-6.3-astra",
   "steps": [
     {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/endpoints/v1/batches",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "endpoints",
+            "v1/batches"
+          ],
+          "title": "Endpoint added: v1/batches",
+          "impact": "notable",
+          "before": null,
+          "after": "v1/batches",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/endpoints/v1/batch",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "endpoints",
+            "v1/batch"
+          ],
+          "title": "Endpoint removed: v1/batch",
+          "impact": "notable",
+          "before": "v1/batch",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/platform_ids",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "platform_ids"
+          ],
+          "title": "Platform id: no longer stated (was Google Cloud gpt-6.3-astra)",
+          "impact": "notable",
+          "before": {
+            "Google Cloud": "gpt-6.3-astra"
+          },
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+36 −188 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -55,7 +55,7 @@\n | Responses | `v1/responses` | Supported |\n | Realtime | `v1/realtime` | Not supported |\n | Assistants | `v1/assistants` | Not supported |\n-| Batch | `v1/batch` | Supported |\n+| Batch | `v1/batches` | Supported |\n | Fine-tuning | `v1/fine-tuning` | Not supported |\n | Image generation | `v1/images/generations` | Not supported |\n | Videos | `v1/videos` | Not supported |\n@@ -98,14 +98,6 @@\n ## Model IDs\n \n - `gpt-6.3-astra`\n-\n-## Cloud providers\n-\n-Model IDs across cloud providers.\n-\n-| Provider | Model ID |\n-| --- | --- |\n-| [Google Cloud](/api/docs/guides/google-cloud) | `gpt-6.3-astra` |\n \n ## Rate limits\n \n",
+          "stats": {
+            "added_chars": 36,
+            "removed_chars": 188
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-17T18:12:54.712650523Z",
       "event": "changed",
       "changes": [

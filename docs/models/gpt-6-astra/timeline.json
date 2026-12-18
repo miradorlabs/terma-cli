@@ -3,6 +3,89 @@
   "id": "gpt-6-astra",
   "steps": [
     {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/endpoints/v1/batches",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "endpoints",
+            "v1/batches"
+          ],
+          "title": "Endpoint added: v1/batches",
+          "impact": "notable",
+          "before": null,
+          "after": "v1/batches",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/endpoints/v1/batch",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "endpoints",
+            "v1/batch"
+          ],
+          "title": "Endpoint removed: v1/batch",
+          "impact": "notable",
+          "before": "v1/batch",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/platform_ids",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "platform_ids"
+          ],
+          "title": "Platform id: no longer stated (was Amazon Bedrock openai.gpt-6-astra, Google Cloud gpt-6-astra)",
+          "impact": "notable",
+          "before": {
+            "Amazon Bedrock": "openai.gpt-6-astra",
+            "Google Cloud": "gpt-6-astra"
+          },
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+36 −281 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -54,7 +54,7 @@\n | Realtime translation | `v1/realtime/translations` | Not supported |\n | Realtime transcription | `v1/realtime/transcription_sessions` | Not supported |\n | Assistants | `v1/assistants` | Not supported |\n-| Batch | `v1/batch` | Supported |\n+| Batch | `v1/batches` | Supported |\n | Fine-tuning | `v1/fine-tuning` | Not supported |\n | Embeddings | `v1/embeddings` | Not supported |\n | Image generation | `v1/images/generations` | Not supported |\n@@ -96,15 +96,6 @@\n Snapshots let you lock in a specific version of the model so that performance and behavior remain consistent. Below is a list of all available snapshots and aliases for GPT-6 Astra.\n \n - `gpt-6-astra`\n-\n-## Cloud providers\n-\n-Model IDs across cloud providers.\n-\n-| Provider | Model ID |\n-| --- | --- |\n-| [Amazon Bedrock](/api/docs/guides/amazon-bedrock) | `openai.gpt-6-astra` |\n-| [Google Cloud](/api/docs/guides/google-cloud)<br>Private preview | `gpt-6-astra` |\n \n ## Rate limits\n \n",
+          "stats": {
+            "added_chars": 36,
+            "removed_chars": 281
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-17T18:12:54.712650523Z",
       "event": "changed",
       "changes": [

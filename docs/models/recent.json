@@ -1,7 +1,265 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T17:24:00.203801596Z",
+  "generated_at": "2026-12-18T22:10:25.305246362Z",
   "events": [
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-oss-20b",
+      "vendor": "openai",
+      "name": "gpt-oss-20b",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-oss-20b)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-oss-120b",
+      "vendor": "openai",
+      "name": "gpt-oss-120b",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-oss-120b)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6.3-astra",
+      "vendor": "openai",
+      "name": "GPT-6.3 Astra",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Google Cloud gpt-6.3-astra)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6.2-sol",
+      "vendor": "openai",
+      "name": "GPT-6.2 Sol",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Google Cloud gpt-6.2-sol)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6.2-astra",
+      "vendor": "openai",
+      "name": "GPT-6.2 Astra",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Google Cloud gpt-6.2-astra)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6.1-terra",
+      "vendor": "openai",
+      "name": "GPT-6.1 Terra",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-6.1-terra, Google Cloud gpt-6.1-terra)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6.1-sol",
+      "vendor": "openai",
+      "name": "GPT-6.1 Sol",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-6.1-sol, Google Cloud gpt-6.1-sol)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6-sol",
+      "vendor": "openai",
+      "name": "GPT-6 Sol",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-6-sol)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6-luna",
+      "vendor": "openai",
+      "name": "GPT-6 Luna",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-6-luna, Google Cloud gpt-6-luna)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6-cyber",
+      "vendor": "openai",
+      "name": "GPT-6 Cyber",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Endpoint removed: v1/chat/completions",
+        "Model page changed (+100 −94 chars)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-6-astra",
+      "vendor": "openai",
+      "name": "GPT-6 Astra",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-6-astra, Google Cloud gpt-6-astra)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.6-terra",
+      "vendor": "openai",
+      "name": "GPT-5.6 Terra",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-5.6-terra)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.6-sol",
+      "vendor": "openai",
+      "name": "GPT-5.6 Sol",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-5.6-sol)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.6-luna",
+      "vendor": "openai",
+      "name": "GPT-5.6 Luna",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-5.6-luna)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.6-cyber",
+      "vendor": "openai",
+      "name": "GPT-5.6 Cyber",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-5.6-cyber)",
+        "Model page changed (+40 −203 chars)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.5-pro",
+      "vendor": "openai",
+      "name": "GPT-5.5 Pro",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Model page changed (+36 −34 chars)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.5",
+      "vendor": "openai",
+      "name": "GPT-5.5",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-5.5)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.4-mini",
+      "vendor": "openai",
+      "name": "GPT-5.4 mini",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Model page changed (+36 −34 chars)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.4",
+      "vendor": "openai",
+      "name": "GPT-5.4",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-5.4)"
+      ]
+    },
+    {
+      "at": "2026-12-18T22:10:25.305246362Z",
+      "model": "gpt-5.2",
+      "vendor": "openai",
+      "name": "GPT-5.2",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Endpoint added: v1/batches",
+        "Endpoint removed: v1/batch",
+        "Model page changed (+36 −34 chars)"
+      ]
+    },
     {
       "at": "2026-12-17T19:10:15.838867304Z",
       "model": "claude-opus-5-5",
@@ -2228,186 +2486,6 @@
       "model": "grok-build-0.1",
       "vendor": "xai",
       "name": "Grok Build 0.1",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "grok-4.7",
-      "vendor": "xai",
-      "name": "Grok 4.7",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "grok-4.6",
-      "vendor": "xai",
-      "name": "Grok 4.6",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "grok-4.5",
-      "vendor": "xai",
-      "name": "Grok 4.5",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "grok-4.3",
-      "vendor": "xai",
-      "name": "Grok 4.3",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "grok-4.20-multi-agent-0309",
-      "vendor": "xai",
-      "name": "Grok 4.20 Multi-Agent Beta",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "grok-4.20-0309-reasoning",
-      "vendor": "xai",
-      "name": "Grok 4.20",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "grok-4.20-0309-non-reasoning",
-      "vendor": "xai",
-      "name": "Grok 4.20 (Non-Reasoning)",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-oss-20b",
-      "vendor": "openai",
-      "name": "gpt-oss-20b",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-oss-120b",
-      "vendor": "openai",
-      "name": "gpt-oss-120b",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-6.1-terra",
-      "vendor": "openai",
-      "name": "GPT-6.1 Terra",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-6.1-sol",
-      "vendor": "openai",
-      "name": "GPT-6.1 Sol",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-6-sol",
-      "vendor": "openai",
-      "name": "GPT-6 Sol",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-6-luna",
-      "vendor": "openai",
-      "name": "GPT-6 Luna",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-6-cyber",
-      "vendor": "openai",
-      "name": "GPT-6-Cyber",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-6-astra",
-      "vendor": "openai",
-      "name": "GPT-6 Astra",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.6-terra",
-      "vendor": "openai",
-      "name": "GPT-5.6 Terra",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.6-sol",
-      "vendor": "openai",
-      "name": "GPT-5.6 Sol",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.6-luna",
-      "vendor": "openai",
-      "name": "GPT-5.6 Luna",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.6-cyber",
-      "vendor": "openai",
-      "name": "GPT-5.6 Cyber",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "gpt-5.5-pro",
-      "vendor": "openai",
-      "name": "GPT-5.5 Pro",
       "event": "listed",
       "changes": 0,
       "highlights": []
