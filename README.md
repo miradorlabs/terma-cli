@@ -135,10 +135,12 @@ Terma can append short feedback notes (session scores, session insights, and pro
 
 Send any of these as a standalone message in an agent chat (applies machine-wide across all agents and sessions):
 
-- "terma on" — opt in (or resume from snooze)
-- "terma off" — opt out ("terma stop" and "terma mute" also work)
-- "terma snooze" — pause until tomorrow (or "terma snooze 1h", "terma snooze today", "terma snooze 1w")
-- "terma status" — check the current state
+```text
+terma on                   # opt in (or resume from snooze)
+terma off                  # opt out (also: terma stop, terma mute)
+terma snooze [1h|today|1w] # pause (default: until tomorrow)
+terma status               # check the current state
+```
 
 Notes that arrive while snoozed or off are dropped, not queued. From a terminal, run `terma notifications` with the same verbs (for example, `terma notifications on`), or set `TERMA_NOTIFICATIONS=off` to keep them off regardless of your saved setting.
 
