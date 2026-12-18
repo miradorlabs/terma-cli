@@ -16,6 +16,7 @@
 </p>
 
 <p align="center">
+  <a href="#supported-agents">Agents</a> &middot;
   <a href="#install">Install</a> &middot;
   <a href="#setup">Setup</a> &middot;
   <a href="#commands">Commands</a> &middot;
@@ -26,10 +27,19 @@
 
 Single static Go binary that connects coding agents to [Terma](https://terma.ai) via a local loopback relay and optional git commit trailers (`Agent-Session-Id` / `Agent-Tool`).
 
-**Supported agents:** Claude Code, Codex, GitHub Copilot, [OMP](https://github.com/can1357/oh-my-pi), and on macOS/Linux: Antigravity (`agy`), Grok Build (`grok`), OpenCode, [Pi](https://pi.dev), and Muse Code.
-
 > [!IMPORTANT]
 > `terma` 0.4.x+ routes session data to your personal organization's default project only (multi-org routing is not supported — use the latest `0.3.x` release if you need to record for other organizations). Upgrading from `0.3.x` requires re-running `terma setup`.
+
+## Supported agents
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terma-agents-dark.svg">
+    <img src="docs/assets/terma-agents-light.svg" alt="Supported agents — macOS, Linux, Windows: Claude Code, Codex, GitHub Copilot, OMP. macOS, Linux: Antigravity (agy), Grok Build (grok), OpenCode, Pi, Muse Code." width="896">
+  </picture>
+</p>
+
+<sub>Links: <a href="https://github.com/can1357/oh-my-pi">OMP</a> &middot; <a href="https://pi.dev">Pi</a></sub>
 
 ## Install
 
