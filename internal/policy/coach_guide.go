@@ -27,7 +27,7 @@ func (s Source) SyncCoachGuide(ctx context.Context, cfg *config.Config, stateDir
 
 func (s Source) syncCoachGuide(ctx context.Context, cfg *config.Config, stateDir string) error {
 	account, gen, active := auth.AccountStatus(cfg.Dir, cfg.ProfileName)
-	if !active || !auth.ValidAccountKey(account) || cfg.Account != "" && cfg.Account != account {
+	if !active || !auth.ValidAccountKey(account) || cfg.Account != account {
 		return fmt.Errorf("sync coach guide: %w", auth.ErrNotLoggedIn)
 	}
 	cred, err := auth.LoadCredential(cfg.Dir, cfg.ProfileName)
@@ -44,8 +44,11 @@ func (s Source) syncCoachGuide(ctx context.Context, cfg *config.Config, stateDir
 		return err
 	}
 	defer client.CloseIdleConnections()
-	have, _, _ := coach.ReadEnvelope(stateDir, account)
-	g, notModified, err := client.GetCoachGuide(ctx, have.ETag)
+	var etag string
+	if have, _, ok := coach.ReadEnvelope(stateDir, account); ok && have.Env == cfg.APIURL {
+		etag = have.ETag
+	}
+	g, notModified, err := client.GetCoachGuide(ctx, etag)
 	if err != nil || notModified {
 		return err
 	}

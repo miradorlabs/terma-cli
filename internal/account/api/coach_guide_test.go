@@ -46,6 +46,25 @@ func TestGetCoachGuide(t *testing.T) {
 	}
 }
 
+func TestNotModifiedRequiresConditionalGet(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotModified)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, liveCredential(), "")
+	var out CoachGuide
+	if err := c.Get(t.Context(), "/v1/coach/guide", nil, &out); err == nil {
+		t.Error("unconditional GET accepted 304")
+	}
+	if _, err := c.Put(t.Context(), "/item", Precondition{CreateOnly: true}, nil, &out); err == nil {
+		t.Error("conditional PUT accepted 304")
+	}
+	if _, notModified, err := c.GetCoachGuide(t.Context(), `"cached"`); err != nil || !notModified {
+		t.Fatalf("conditional GET: notModified = %v, err = %v", notModified, err)
+	}
+}
+
 func TestGetCoachGuideRefusals(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int{404, 501, 401, 403, 429} {

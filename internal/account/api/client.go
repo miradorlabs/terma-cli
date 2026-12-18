@@ -268,7 +268,7 @@ func (c *Client) do(ctx context.Context, h host, method, path string, query url.
 	defer resp.Body.Close()
 
 	meta := &Meta{StatusCode: resp.StatusCode, ETag: resp.Header.Get("ETag")}
-	if resp.StatusCode == http.StatusNotModified {
+	if resp.StatusCode == http.StatusNotModified && method == http.MethodGet && headers.Get("If-None-Match") != "" {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return meta, nil
 	}

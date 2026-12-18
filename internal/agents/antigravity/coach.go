@@ -26,7 +26,7 @@ type antigravityContinue struct {
 }
 
 func openCoach(env hookrun.Env, in *antigravityHookInput) (coach.Session, bool) {
-	return coach.Open(env.StateDir, env.Account, env.Getenv, antigravityTool, in.id(), env.Time())
+	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, antigravityTool, in.id(), env.Time())
 }
 
 func coachInvocation(env hookrun.Env, in *antigravityHookInput, userTurn bool) string {

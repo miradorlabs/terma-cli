@@ -30,5 +30,9 @@ func (app *App) coachAccount() string {
 	if err != nil {
 		return ""
 	}
-	return app.profileLane(cfg)
+	account, active := app.profileIdentity(cfg)
+	if !active {
+		return ""
+	}
+	return account
 }

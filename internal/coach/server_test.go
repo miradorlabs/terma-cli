@@ -101,6 +101,15 @@ func TestWipeServerKeepsOnlyTheSpecifiedAccount(t *testing.T) {
 	for _, account := range []string{firstAccount, secondAccount} {
 		publishGuide(t, dir, guideEnvelope(account, liveDoc("4", "SERVER")))
 	}
+	server := filepath.Dir(ServerPath(dir, firstAccount))
+	other := filepath.Join(server, "other.txt")
+	subdir := filepath.Join(server, "directory.json")
+	if err := os.WriteFile(other, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(subdir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := WipeServer(dir, firstAccount); err != nil {
 		t.Fatal(err)
 	}
@@ -116,6 +125,37 @@ func TestWipeServerKeepsOnlyTheSpecifiedAccount(t *testing.T) {
 	if _, err := os.Stat(ServerPath(dir, firstAccount)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("current account: %v", err)
 	}
+	for _, path := range []string{other, subdir} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("expected to keep %s: %v", path, err)
+		}
+	}
+	t.Run("symlinks", func(t *testing.T) {
+		link := filepath.Join(server, "link.json")
+		if err := os.Symlink(other, link); err != nil {
+			t.Skip("symlinks unavailable")
+		}
+		if err := WipeServer(dir, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Lstat(link); err != nil {
+			t.Errorf("removed symlink: %v", err)
+		}
+		publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+		linkedDir := t.TempDir()
+		if err := os.Mkdir(filepath.Join(linkedDir, DirName), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(server, filepath.Join(linkedDir, DirName, serverDir)); err != nil {
+			t.Fatal(err)
+		}
+		if err := WipeServer(linkedDir, ""); err == nil {
+			t.Error("accepted symlinked server directory")
+		}
+		if _, _, ok := ReadEnvelope(dir, firstAccount); !ok {
+			t.Fatal("removed a guide through a symlinked directory")
+		}
+	})
 }
 
 func serverSession(t *testing.T) Session {
@@ -123,6 +163,26 @@ func serverSession(t *testing.T) Session {
 	s := open(t, t.TempDir())
 	s.Account = firstAccount
 	return s
+}
+
+func TestLegacySessionResendsCoreAndCheckIns(t *testing.T) {
+	s := serverSession(t)
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+	if err := os.MkdirAll(filepath.Dir(s.path()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"version":3,"pack":"default","sections":{"check-ins":true}}`
+	if err := os.WriteFile(s.path(), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := s.load()
+	if out := s.Take(prof); out != render(d, prof, SectionCore) {
+		t.Fatalf("first core resend: %q", out)
+	}
+	s.Observe(Call{Tool: "Edit", Shape: "/a.go", Edit: true})
+	if out := s.Take(prof); !strings.Contains(out, render(d, prof, SectionCheckIns)) {
+		t.Fatal("check-ins missing after legacy core resend")
+	}
 }
 
 func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {

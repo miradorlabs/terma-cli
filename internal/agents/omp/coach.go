@@ -36,7 +36,7 @@ func openCoach(env hookrun.Env) (*coachInput, coach.Session, bool) {
 	if err != nil || !session.ValidID(in.SessionID) {
 		return nil, coach.Session{}, false
 	}
-	s, ok := coach.Open(env.StateDir, env.Account, env.Getenv, name, in.SessionID, env.Time())
+	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
 	return in, s, ok
 }
 

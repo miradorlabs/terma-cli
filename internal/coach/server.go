@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -126,19 +127,29 @@ func WipeServer(stateDir, keep string) error {
 	}
 	return flock.Locked(serverLock(stateDir), serverLockWait, func() error {
 		dir := filepath.Join(stateDir, DirName, serverDir)
-		entries, err := os.ReadDir(dir)
+		info, err := os.Lstat(dir)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
+		if !info.IsDir() {
+			return errors.New("coach server path is not a directory")
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
 		var errs []error
 		for _, e := range entries {
+			if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".json") {
+				continue
+			}
 			if keep != "" && e.Name() == keep+".json" {
 				continue
 			}
-			if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
 				errs = append(errs, err)
 			}
 		}

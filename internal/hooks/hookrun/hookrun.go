@@ -53,6 +53,13 @@ type Env struct {
 	parent string
 }
 
+func (e Env) CoachAccount() string {
+	if e.ServerKey || (e.Routing != nil && e.Routing.WithholdNotifications) {
+		return ""
+	}
+	return e.Account
+}
+
 func (e Env) Time() time.Time {
 	if e.Now.IsZero() {
 		return time.Now()

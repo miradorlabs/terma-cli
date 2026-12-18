@@ -67,6 +67,31 @@ func TestSyncCoachGuideCachesByAccountAndRevalidates(t *testing.T) {
 	}
 }
 
+func TestSyncCoachGuideIgnoresETagFromAnotherEnvironment(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Values("If-None-Match") != nil {
+			t.Error("sent another environment's ETag")
+		}
+		_ = json.NewEncoder(w).Encode(testGuide())
+	}))
+	defer srv.Close()
+	cfg, account, _ := notifySetUp(t, srv.URL)
+	cfg.Account = account
+	g := testGuide()
+	if err := coach.Publish(cfg.StateDir, coach.Envelope{
+		Account: account, Env: "https://other.invalid", GuideID: g.GuideID, Version: g.Version,
+		FormatMajor: g.FormatMajor, ETag: g.ETag, Body: g.Body,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Source{}).SyncCoachGuide(t.Context(), cfg, cfg.StateDir); err != nil {
+		t.Fatal(err)
+	}
+	if e, _, ok := coach.ReadEnvelope(cfg.StateDir, account); !ok || e.Env != cfg.APIURL {
+		t.Fatal("guide was not refreshed for the current environment")
+	}
+}
+
 func TestSyncCoachGuideClassifiesRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		status int
@@ -85,7 +110,8 @@ func TestSyncCoachGuideClassifiesRefusals(t *testing.T) {
 				w.WriteHeader(tc.status)
 			}))
 			defer srv.Close()
-			cfg, _, _ := notifySetUp(t, srv.URL)
+			cfg, account, _ := notifySetUp(t, srv.URL)
+			cfg.Account = account
 			err := (Source{}).SyncCoachGuide(t.Context(), cfg, cfg.StateDir)
 			fe, ok := errors.AsType[*notifications.FetchError](err)
 			if !ok || fe.Refusal != tc.want || tc.want == notifications.Throttled && fe.RetryAfter != 12*time.Second {
@@ -98,13 +124,15 @@ func TestSyncCoachGuideClassifiesRefusals(t *testing.T) {
 func TestSyncCoachGuideRejectsUnpairedOrServerCredentials(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("unexpected request") }))
 	defer srv.Close()
-	cfg, _, _ := notifySetUp(t, srv.URL)
+	cfg, account, _ := notifySetUp(t, srv.URL)
+	cfg.Account = account
 	for _, tc := range []struct {
 		change func(*config.Config)
 		want   error
 	}{
 		{func(c *config.Config) { c.ServerKeySignIn = true }, ErrServerKeyCoachGuide},
 		{func(c *config.Config) { c.APIKey = "fixture" }, ErrServerKeyCoachGuide},
+		{func(c *config.Config) { c.Account = "" }, auth.ErrNotLoggedIn},
 		{func(c *config.Config) { c.Account = auth.AccountKey(c.AuthURL, "other") }, auth.ErrNotLoggedIn},
 		{func(c *config.Config) { c.ProfileName = "signed-out" }, auth.ErrNotLoggedIn},
 	} {
@@ -130,6 +158,7 @@ func TestSyncCoachGuideRejectsInvalidResponses(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(g) }))
 			defer srv.Close()
 			cfg, account, _ := notifySetUp(t, srv.URL)
+			cfg.Account = account
 			err := (Source{}).SyncCoachGuide(t.Context(), cfg, cfg.StateDir)
 			if fe, ok := errors.AsType[*notifications.FetchError](err); !ok || fe.Refusal != notifications.Transient {
 				t.Fatalf("invalid guide: %v", err)
@@ -168,6 +197,7 @@ func TestSyncCoachGuideDiscardsASupersededFetch(t *testing.T) {
 			if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, cred); err != nil {
 				t.Fatal(err)
 			}
+			cfg.Account = cred.Account()
 			err := (Source{}).SyncCoachGuide(t.Context(), cfg, cfg.StateDir)
 			if !errors.Is(err, coach.ErrSuperseded) {
 				t.Fatalf("account changed: %v", err)

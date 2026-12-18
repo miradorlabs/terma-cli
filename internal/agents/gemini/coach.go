@@ -20,7 +20,7 @@ type coachOutput struct {
 }
 
 func openCoach(env hookrun.Env, in *geminiHookInput) (coach.Session, bool) {
-	return coach.Open(env.StateDir, env.Account, env.Getenv, geminiTool, in.SessionID, env.Time())
+	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, geminiTool, in.SessionID, env.Time())
 }
 
 func coachStart(env hookrun.Env, in *geminiHookInput) {

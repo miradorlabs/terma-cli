@@ -288,19 +288,19 @@ func (s Session) ObserveScan(scan func(offset int64) (int64, []Call)) {
 func (s Session) load() Doc { return Load(s.StateDir, s.Account) }
 
 func (s Session) core(st *state, d Doc, p Profile) string {
-	switch {
-	case st.Guide == "" || st.Compacted || !st.OptedIn.Equal(s.OptedIn):
-	case st.Guide != d.key():
-		st.Guide, st.Sections = d.key(), nil
-		if d.Source != SourceServer {
-			return s.renderCore(d, p)
-		}
-		return "Terma coach updated to v" + strconv.Itoa(d.Version) + ".\n" + s.renderCore(d, p)
-	default:
+	key := d.key()
+	resend := st.Guide == "" || st.Compacted || !st.OptedIn.Equal(s.OptedIn)
+	if st.Guide != key {
+		st.Sections = nil
+	} else if !resend {
 		return ""
 	}
-	st.Guide, st.Compacted, st.OptedIn = d.key(), false, s.OptedIn
-	return s.renderCore(d, p)
+	st.Guide, st.Compacted, st.OptedIn = key, false, s.OptedIn
+	core := s.renderCore(d, p)
+	if !resend && d.Source == SourceServer {
+		return "Terma coach updated to v" + strconv.Itoa(d.Version) + ".\n" + core
+	}
+	return core
 }
 
 func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
