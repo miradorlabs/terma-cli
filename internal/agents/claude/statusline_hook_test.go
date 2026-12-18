@@ -695,6 +695,11 @@ func TestQuotaShiftedBucketEdgeCases(t *testing.T) {
 		{name: "five_hour rollover with seven_day drop", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 49}, resets: map[string]int64{"five_hour": 1000 + 5*3600, "seven_day": 100000}, want: true},
 		{name: "five_hour rollover min int64 reset", state: quotaState{Quota: map[string]float64{"five_hour": 10, "seven_day": 50}, Resets: map[string]int64{"five_hour": math.MinInt64, "seven_day": 100000}}, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": math.MinInt64 + 5*3600, "seven_day": 100000}, want: false},
 		{name: "five_hour rollover max int64 reset", state: quotaState{Quota: map[string]float64{"five_hour": 10, "seven_day": 50}, Resets: map[string]int64{"five_hour": math.MaxInt64 - 5*3600, "seven_day": 100000}}, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": math.MaxInt64, "seven_day": 100000}, want: true},
+		{name: "five_hour-only rollover at expiry", state: prev, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1}, resets: map[string]int64{"five_hour": 1000 + 5*3600}, want: false},
+		{name: "five_hour-only rollover within jitter", state: prev, now: time.Unix(998, 0).UTC(), quota: map[string]float64{"five_hour": 1}, resets: map[string]int64{"five_hour": 1000 + 5*3600 - 2}, want: false},
+		{name: "five_hour-only jump before expiry", state: prev, now: time.Unix(900, 0).UTC(), quota: map[string]float64{"five_hour": 1}, resets: map[string]int64{"five_hour": 1000 + 5*3600}, want: true},
+		{name: "five_hour-only short shift at expiry", state: prev, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1}, resets: map[string]int64{"five_hour": 1000 + 3600}, want: true},
+		{name: "five_hour-only rollover after dual baseline", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1}, resets: map[string]int64{"five_hour": 1000 + 5*3600}, want: false},
 	}
 	for _, tc := range cases {
 		if got := quotaShiftedBucket(tc.state, tc.quota, tc.resets, tc.now); got != tc.want {
@@ -704,6 +709,196 @@ func TestQuotaShiftedBucketEdgeCases(t *testing.T) {
 	if got := resetDeltaSeconds(math.MaxInt64, math.MinInt64); got != math.MaxUint64 {
 		t.Errorf("resetDeltaSeconds max span = %d, want %d", got, uint64(math.MaxUint64))
 	}
+}
+
+func TestClaudeQuotaPendingShiftPartialWindowsAndFiveHourOnlyRollover(t *testing.T) {
+	newPayload := func(t *testing.T) statusLinePayload {
+		t.Helper()
+		var p statusLinePayload
+		if err := json.Unmarshal([]byte(quotaPayload), &p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	setWindow := func(p *statusLinePayload, name string, pct float64, reset int64) {
+		w := p.RateLimits[name]
+		w.UsedPercentage = &pct
+		w.ResetsAt = &reset
+		p.RateLimits[name] = w
+	}
+	accounts := func(t *testing.T, sp *spool.Spool) []string {
+		t.Helper()
+		var got []string
+		for _, ev := range hookruntest.Spooled(t, sp) {
+			id, _ := ev.Attrs[semconv.TermaAccountIDKey].(string)
+			got = append(got, id)
+		}
+		return got
+	}
+	checkAccounts := func(t *testing.T, got, want []string) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("got %d events %v, want %v", len(got), got, want)
+		}
+		for i, w := range want {
+			if got[i] != w {
+				t.Errorf("event[%d] = %q, want %q", i, got[i], w)
+			}
+		}
+	}
+
+	fiveReset := int64(1796819400)
+	sevenReset := int64(1796929200)
+
+	t.Run("missing account keeps shift pending until new account appears", func(t *testing.T) {
+		env, _, sp := statusEnv(t, quotaPayload)
+		claudeConfigDir(t, "account-1")
+		configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+		p := newPayload(t)
+		env.Now = time.Unix(fiveReset-3600, 0).UTC()
+		setWindow(&p, "five_hour", 10, fiveReset)
+		setWindow(&p, "seven_day", 50, sevenReset)
+		if !captureQuota(env, &p) {
+			t.Fatal("initial observation missing")
+		}
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{}`)
+		setWindow(&p, "five_hour", 2, fiveReset+3600)
+		setWindow(&p, "seven_day", 20, sevenReset+24*3600)
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("missing-account shift observation missing")
+		}
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-2"}}`)
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("pending-shift recovery observation missing")
+		}
+		checkAccounts(t, accounts(t, sp), []string{"account-1", "account-1", "account-2"})
+	})
+
+	t.Run("pending shift clears on same account without duplicate emit", func(t *testing.T) {
+		env, _, sp := statusEnv(t, quotaPayload)
+		claudeConfigDir(t, "account-1")
+		configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+		p := newPayload(t)
+		env.Now = time.Unix(fiveReset-3600, 0).UTC()
+		setWindow(&p, "five_hour", 10, fiveReset)
+		setWindow(&p, "seven_day", 50, sevenReset)
+		if !captureQuota(env, &p) {
+			t.Fatal("initial observation missing")
+		}
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{}`)
+		setWindow(&p, "seven_day", 2, sevenReset+7*24*3600)
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("shift observation missing")
+		}
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-1"}}`)
+		env.Now = env.Now.Add(time.Minute)
+		if captureQuota(env, &p) {
+			t.Fatal("clearing pending shift emitted duplicate event")
+		}
+		st, _ := readQuotaState(quotaStatePath(env.StateDir, p.SessionID))
+		if st == nil || st.PendingShift {
+			t.Fatalf("pending shift was not cleared: %+v", st)
+		}
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-2"}}`)
+		env.Now = env.Now.Add(hookrun.QuotaHeartbeat + time.Second)
+		if !captureQuota(env, &p) {
+			t.Fatal("heartbeat observation missing")
+		}
+		checkAccounts(t, accounts(t, sp), []string{"account-1", "account-1", "account-1"})
+	})
+
+	t.Run("override credential and unavailable gap preserve pending shift", func(t *testing.T) {
+		env, _, sp := statusEnv(t, quotaPayload)
+		claudeConfigDir(t, "account-1")
+		configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+		p := newPayload(t)
+		env.Now = time.Unix(fiveReset-3600, 0).UTC()
+		setWindow(&p, "five_hour", 10, fiveReset)
+		setWindow(&p, "seven_day", 50, sevenReset)
+		if !captureQuota(env, &p) {
+			t.Fatal("initial observation missing")
+		}
+		t.Setenv("ANTHROPIC_API_KEY", "sk-test")
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-2"}}`)
+		setWindow(&p, "five_hour", 2, fiveReset+3600)
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("override shift observation missing")
+		}
+		saved := p.RateLimits
+		p.RateLimits = nil
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("unavailable observation missing")
+		}
+		t.Setenv("ANTHROPIC_API_KEY", "")
+		p.RateLimits = saved
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("post-override recovery missing")
+		}
+		checkAccounts(t, accounts(t, sp), []string{"account-1", "", "", "account-2"})
+	})
+
+	t.Run("partial windows keep per-window baseline", func(t *testing.T) {
+		env, _, sp := statusEnv(t, quotaPayload)
+		claudeConfigDir(t, "account-1")
+		configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+		p := newPayload(t)
+		env.Now = time.Unix(fiveReset-3600, 0).UTC()
+		setWindow(&p, "five_hour", 10, fiveReset)
+		setWindow(&p, "seven_day", 50, sevenReset)
+		if !captureQuota(env, &p) {
+			t.Fatal("initial observation missing")
+		}
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-2"}}`)
+		delete(p.RateLimits, "five_hour")
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("weekly-only observation missing")
+		}
+		delete(p.RateLimits, "seven_day")
+		setWindow(&p, "five_hour", 10, fiveReset)
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("five-hour-only observation missing")
+		}
+		delete(p.RateLimits, "five_hour")
+		setWindow(&p, "seven_day", 50, sevenReset)
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("second weekly-only observation missing")
+		}
+		setWindow(&p, "five_hour", 2, fiveReset+3600)
+		env.Now = env.Now.Add(time.Minute)
+		if !captureQuota(env, &p) {
+			t.Fatal("returning changed five-hour observation missing")
+		}
+		checkAccounts(t, accounts(t, sp), []string{"account-1", "account-1", "account-1", "account-1", "account-2"})
+	})
+
+	t.Run("five_hour-only rollover after expiry keeps pin", func(t *testing.T) {
+		env, _, sp := statusEnv(t, quotaPayload)
+		claudeConfigDir(t, "account-1")
+		configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+		p := newPayload(t)
+		delete(p.RateLimits, "seven_day")
+		env.Now = time.Unix(fiveReset-100, 0).UTC()
+		setWindow(&p, "five_hour", 10, fiveReset)
+		if !captureQuota(env, &p) {
+			t.Fatal("initial observation missing")
+		}
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-2"}}`)
+		env.Now = time.Unix(fiveReset+10, 0).UTC()
+		setWindow(&p, "five_hour", 1, fiveReset+5*3600)
+		if !captureQuota(env, &p) {
+			t.Fatal("rollover observation missing")
+		}
+		checkAccounts(t, accounts(t, sp), []string{"account-1", "account-1"})
+	})
 }
 
 func TestClaudeQuotaUnavailablePreservesBaselineAndReadError(t *testing.T) {

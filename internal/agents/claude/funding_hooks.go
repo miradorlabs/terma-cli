@@ -43,6 +43,14 @@ const (
 	pinRemove
 )
 
+type pinStatus uint8
+
+const (
+	pinDeferred pinStatus = iota
+	pinResolved
+	pinPending
+)
+
 func captureClaudeAccount(e hookrun.Env, r *hookrun.Repo, in *claudeHookInput) {
 	policy := pinKeep
 	if in.Source == "startup" || in.Source == "resume" {
@@ -116,21 +124,27 @@ func decideAccountPin(f claudeFunding, pin accountPin, hasPin, absent bool, sess
 	return f, pinWrite
 }
 
-func runReadPinAction(e hookrun.Env, path, status string, now time.Time, action pinAction) (done, ok bool) {
+func runReadPinAction(e hookrun.Env, path string, f claudeFunding, hasPin bool, now time.Time, policy pinPolicy, action pinAction) (bool, pinStatus) {
 	switch action {
 	case pinReturn:
-		return true, true
+		if policy == pinFollow && hasPin && !f.oauthEffective {
+			return true, pinPending
+		}
+		return true, pinResolved
 	case pinTouchAndReturn:
 		touchAccountPin(path, now)
-		return true, true
+		if policy == pinFollow {
+			return true, pinPending
+		}
+		return true, pinResolved
 	case pinDefer:
-		e.Logf("claude account: deferring pin follow (status=%s)", status)
-		return true, false
+		e.Logf("claude account: deferring pin follow (status=%s)", f.Status)
+		return true, pinDeferred
 	case pinDeferStale:
 		e.Logf("claude account: deferring pin follow (stale clock)")
-		return true, false
+		return true, pinDeferred
 	default:
-		return false, false
+		return false, pinDeferred
 	}
 }
 
@@ -149,57 +163,60 @@ func lockAccountPin(path string, wait bool) (func(), error) {
 	}
 }
 
-func sessionFunding(e hookrun.Env, root, sessionID, transcript string, policy pinPolicy) (claudeFunding, bool) {
+func sessionFunding(e hookrun.Env, root, sessionID, transcript string, policy pinPolicy) (claudeFunding, pinStatus) {
 	dir := filepath.Join(e.StateDir, claudeAccountStateDir)
 	path := filepath.Join(dir, hookrun.EvidenceID(sessionID)+".json")
 	now := e.Time()
 	f := readFunding(root)
 	pin, hasPin, absent := readAccountPin(path)
 	resolved, action := decideAccountPin(f, pin, hasPin, absent, sessionID, transcript, now, policy)
-	if done, ok := runReadPinAction(e, path, f.Status, now, action); done {
-		return resolved, ok
+	if done, status := runReadPinAction(e, path, f, hasPin, now, policy, action); done {
+		return resolved, status
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		e.Logf("claude account: %v", err)
-		return f, false
+		return resolved, pinDeferred
 	}
 	unlock, err := lockAccountPin(path, policy == pinFollow)
 	if err != nil {
 		if policy == pinFollow || !flock.IsBusy(err) {
 			e.Logf("claude account lock: %v", err)
 		}
-		return f, false
+		return resolved, pinDeferred
 	}
 	defer unlock()
 	now = e.Time()
 	f = readFunding(root)
 	pin, hasPin, absent = readAccountPin(path)
 	resolved, action = decideAccountPin(f, pin, hasPin, absent, sessionID, transcript, now, policy)
-	if done, ok := runReadPinAction(e, path, f.Status, now, action); done {
-		return resolved, ok
+	if done, status := runReadPinAction(e, path, f, hasPin, now, policy, action); done {
+		return resolved, status
 	}
 	if action == pinRemove {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			e.Logf("claude account: %v", err)
-			return resolved, false
+			return resolved, pinDeferred
 		}
-		return resolved, true
+		return resolved, pinResolved
 	}
 	stored := maps.Clone(resolved.Attrs)
 	delete(stored, semconv.UserEmailKey)
 	b, err := json.Marshal(accountPin{Status: resolved.Status, Attrs: stored, At: now})
 	if err != nil {
 		e.Logf("claude account: %v", err)
-		return resolved, false
+		return resolved, pinDeferred
 	}
 	if err := hookrun.WriteState(path, b); err != nil {
 		e.Logf("claude account: %v", err)
-		return resolved, false
+		return resolved, pinDeferred
 	}
 	if absent {
 		hookrun.PruneState(dir, now.Add(-spool.MaxAge))
 	}
-	return resolved, true
+	if policy == pinFollow && !resolved.oauthEffective {
+		return resolved, pinPending
+	}
+	return resolved, pinResolved
 }
 
 func sameAccount(a, b map[string]any) bool {

@@ -287,22 +287,22 @@ func TestClaudeAccountPinFollowPreservesPinWhenUnavailableOrOverridden(t *testin
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
 	sessionFunding(env, env.Cwd, "s", "", pinReplace)
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{}`)
-	f, ok := sessionFunding(env, env.Cwd, "s", "", pinFollow)
-	if id, _ := f.accountID(); !ok || id != "account-a" {
-		t.Fatalf("missing account dropped pin: got %q, %v, want account-a, true", id, ok)
+	f, status := sessionFunding(env, env.Cwd, "s", "", pinFollow)
+	if id, _ := f.accountID(); status != pinPending || id != "account-a" {
+		t.Fatalf("missing account dropped pin: got %q, %v, want account-a, pinPending", id, status)
 	}
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{not-json`)
-	if _, ok := sessionFunding(env, env.Cwd, "s", "", pinFollow); ok {
-		t.Fatalf("malformed .claude.json reported pinOK=true")
+	if _, status := sessionFunding(env, env.Cwd, "s", "", pinFollow); status != pinDeferred {
+		t.Fatalf("malformed .claude.json reported status=%v, want pinDeferred", status)
 	}
-	f, ok = sessionFunding(env, env.Cwd, "unpinned-malformed", "", pinFollow)
-	if id, _ := f.accountID(); !ok || id != "" {
-		t.Fatalf("unpinned malformed .claude.json: got %q, %v, want empty, true", id, ok)
+	f, status = sessionFunding(env, env.Cwd, "unpinned-malformed", "", pinFollow)
+	if id, _ := f.accountID(); status != pinResolved || id != "" {
+		t.Fatalf("unpinned malformed .claude.json: got %q, %v, want empty, pinResolved", id, status)
 	}
 	t.Setenv("ANTHROPIC_API_KEY", "sk-test")
-	f, ok = sessionFunding(env, env.Cwd, "s", "", pinFollow)
-	if id, owned := f.accountID(); !ok || owned || id != "" {
-		t.Fatalf("malformed .claude.json with override: got %q, owned=%v, ok=%v", id, owned, ok)
+	f, status = sessionFunding(env, env.Cwd, "s", "", pinFollow)
+	if id, owned := f.accountID(); status != pinPending || owned || id != "" {
+		t.Fatalf("malformed .claude.json with override: got %q, owned=%v, status=%v", id, owned, status)
 	}
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	f, _ = sessionFunding(env, env.Cwd, "s", "", pinKeep)
@@ -315,40 +315,44 @@ func TestClaudeAccountPinFollowPreservesPinWhenUnavailableOrOverridden(t *testin
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = os.Chmod(accountPath, 0o600) })
-		if _, ok := sessionFunding(env, env.Cwd, "s", "", pinFollow); ok {
-			t.Fatalf("unreadable .claude.json reported pinOK=true")
+		if _, status := sessionFunding(env, env.Cwd, "s", "", pinFollow); status != pinDeferred {
+			t.Fatalf("unreadable .claude.json reported status=%v, want pinDeferred", status)
 		}
-		f, ok = sessionFunding(env, env.Cwd, "unpinned-unreadable", "", pinFollow)
-		if id, _ := f.accountID(); !ok || id != "" {
-			t.Fatalf("unpinned unreadable .claude.json: got %q, %v, want empty, true", id, ok)
+		f, status = sessionFunding(env, env.Cwd, "unpinned-unreadable", "", pinFollow)
+		if id, _ := f.accountID(); status != pinResolved || id != "" {
+			t.Fatalf("unpinned unreadable .claude.json: got %q, %v, want empty, pinResolved", id, status)
 		}
 		if err := os.Chmod(accountPath, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	hookruntest.WriteFile(t, configDir, ".claude.json", strings.Repeat("x", hookrun.EvidenceFileLimit+1))
-	f, ok = sessionFunding(env, env.Cwd, "s", "", pinFollow)
-	if id, _ := f.accountID(); !ok || id != "account-a" {
-		t.Fatalf("oversized .claude.json dropped or deferred pin: got %q, %v, want account-a, true", id, ok)
+	f, status = sessionFunding(env, env.Cwd, "s", "", pinFollow)
+	if id, _ := f.accountID(); status != pinPending || id != "account-a" {
+		t.Fatalf("oversized .claude.json dropped or deferred pin: got %q, %v, want account-a, pinPending", id, status)
 	}
-	f, ok = sessionFunding(env, env.Cwd, "unpinned-oversized", "", pinFollow)
-	if id, _ := f.accountID(); !ok || id != "" {
-		t.Fatalf("unpinned oversized .claude.json: got %q, %v, want empty, true", id, ok)
+	f, status = sessionFunding(env, env.Cwd, "unpinned-oversized", "", pinFollow)
+	if id, _ := f.accountID(); status != pinResolved || id != "" {
+		t.Fatalf("unpinned oversized .claude.json: got %q, %v, want empty, pinResolved", id, status)
+	}
+	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
+	t.Setenv("ANTHROPIC_API_KEY", "sk-test")
+	if _, status := sessionFunding(env, env.Cwd, "s", "", pinFollow); status != pinPending {
+		t.Fatalf("same account with override reported status=%v, want pinPending", status)
 	}
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-b"}}`)
-	t.Setenv("ANTHROPIC_API_KEY", "sk-test")
-	f, ok = sessionFunding(env, env.Cwd, "s", "", pinFollow)
-	if id, owned := f.accountID(); !ok || owned || id != "" {
-		t.Fatalf("override credential exposed account: %q, owned=%v, ok=%v", id, owned, ok)
+	f, status = sessionFunding(env, env.Cwd, "s", "", pinFollow)
+	if id, owned := f.accountID(); status != pinPending || owned || id != "" {
+		t.Fatalf("override credential exposed account: %q, owned=%v, status=%v", id, owned, status)
 	}
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	f, _ = sessionFunding(env, env.Cwd, "s", "", pinKeep)
 	if id, _ := f.accountID(); id != "account-a" {
 		t.Fatalf("override credential overwrote pin: got %q, want account-a", id)
 	}
-	f, ok = sessionFunding(env, env.Cwd, "s", "", pinFollow)
-	if id, _ := f.accountID(); !ok || id != "account-b" {
-		t.Fatalf("pinFollow did not adopt effective account: got %q, %v, want account-b, true", id, ok)
+	f, status = sessionFunding(env, env.Cwd, "s", "", pinFollow)
+	if id, _ := f.accountID(); status != pinResolved || id != "account-b" {
+		t.Fatalf("pinFollow did not adopt effective account: got %q, %v, want account-b, pinResolved", id, status)
 	}
 	f, _ = sessionFunding(env, env.Cwd, "s", "", pinKeep)
 	if id, _ := f.accountID(); id != "account-b" {
@@ -368,10 +372,10 @@ func TestClaudeAccountPinFollowRetriesContentionAndRejectsStaleClock(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, ok := sessionFunding(env, env.Cwd, "s", "", pinFollow)
+	_, status := sessionFunding(env, env.Cwd, "s", "", pinFollow)
 	unlock()
-	if ok {
-		t.Fatal("pinFollow reported ok while lock remained held")
+	if status != pinDeferred {
+		t.Fatalf("pinFollow reported status=%v while lock remained held, want pinDeferred", status)
 	}
 	f, _ := sessionFunding(env, env.Cwd, "s", "", pinKeep)
 	if id, _ := f.accountID(); id != "account-a" {
@@ -389,36 +393,36 @@ func TestClaudeAccountPinFollowRetriesContentionAndRejectsStaleClock(t *testing.
 		unlock()
 	}()
 	env.Now = env.Now.Add(time.Minute)
-	f, ok = sessionFunding(env, env.Cwd, "s", "", pinFollow)
-	if id, _ := f.accountID(); !ok || id != "account-b" {
-		t.Fatalf("pinFollow did not recover after brief contention: got %q, %v", id, ok)
+	f, status = sessionFunding(env, env.Cwd, "s", "", pinFollow)
+	if id, _ := f.accountID(); status != pinResolved || id != "account-b" {
+		t.Fatalf("pinFollow did not recover after brief contention: got %q, %v", id, status)
 	}
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
 	staleEnv := env
 	staleEnv.Now = env.Now.Add(-30 * time.Second)
-	if _, ok = sessionFunding(staleEnv, env.Cwd, "s", "", pinFollow); ok {
-		t.Fatal("stale-clock pinFollow reported ok=true within skew window")
+	if _, status = sessionFunding(staleEnv, env.Cwd, "s", "", pinFollow); status != pinDeferred {
+		t.Fatalf("stale-clock pinFollow reported status=%v within skew window, want pinDeferred", status)
 	}
 	refreshEnv := env
 	refreshEnv.Now = env.Now.Add(2 * time.Minute)
-	f, ok = sessionFunding(refreshEnv, env.Cwd, "s", "", pinKeep)
-	if id, _ := f.accountID(); !ok || id != "account-b" {
-		t.Fatalf("stale-clock pinFollow overwrote newer pin: got %q, %v, want account-b", id, ok)
+	f, status = sessionFunding(refreshEnv, env.Cwd, "s", "", pinKeep)
+	if id, _ := f.accountID(); status != pinResolved || id != "account-b" {
+		t.Fatalf("stale-clock pinFollow overwrote newer pin: got %q, %v, want account-b", id, status)
 	}
 	transcript := filepath.Join(t.TempDir(), "s.jsonl")
 	appendLogin(t, transcript, "s", env.Now.Add(time.Second))
-	f, ok = sessionFunding(staleEnv, env.Cwd, "s", transcript, pinFollow)
-	if id, _ := f.accountID(); !ok || id != "account-a" {
-		t.Fatalf("stale-clock pinFollow suppressed explicit /login: got %q, %v, want account-a", id, ok)
+	f, status = sessionFunding(staleEnv, env.Cwd, "s", transcript, pinFollow)
+	if id, _ := f.accountID(); status != pinResolved || id != "account-a" {
+		t.Fatalf("stale-clock pinFollow suppressed explicit /login: got %q, %v, want account-a", id, status)
 	}
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-b"}}`)
 	sessionFunding(env, env.Cwd, "s", "", pinReplace)
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
 	jumpEnv := env
 	jumpEnv.Now = env.Now.Add(-2 * time.Hour)
-	f, ok = sessionFunding(jumpEnv, env.Cwd, "s", "", pinFollow)
-	if id, _ := f.accountID(); !ok || id != "account-a" {
-		t.Fatalf("large backward clock jump stalled pinFollow: got %q, %v, want account-a", id, ok)
+	f, status = sessionFunding(jumpEnv, env.Cwd, "s", "", pinFollow)
+	if id, _ := f.accountID(); status != pinResolved || id != "account-a" {
+		t.Fatalf("large backward clock jump stalled pinFollow: got %q, %v, want account-a", id, status)
 	}
 }
 
@@ -427,16 +431,16 @@ func TestClaudeAccountPinReplaceLockingAndFailFast(t *testing.T) {
 	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
 	dir := filepath.Join(env.StateDir, claudeAccountStateDir)
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{}`)
-	if _, ok := sessionFunding(env, env.Cwd, "absent", "", pinReplace); !ok {
-		t.Fatal("pinReplace on absent pin reported ok=false")
+	if _, status := sessionFunding(env, env.Cwd, "absent", "", pinReplace); status != pinResolved {
+		t.Fatalf("pinReplace on absent pin reported status=%v, want pinResolved", status)
 	}
 	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("pinReplace created state dir for absent pin: %v", err)
 	}
 
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
-	if _, ok := sessionFunding(env, env.Cwd, "s", "", pinReplace); !ok {
-		t.Fatal("initial pinReplace failed")
+	if _, status := sessionFunding(env, env.Cwd, "s", "", pinReplace); status != pinResolved {
+		t.Fatalf("initial pinReplace failed: %v", status)
 	}
 	path := filepath.Join(dir, hookrun.EvidenceID("s")+".json")
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{}`)
@@ -444,14 +448,14 @@ func TestClaudeAccountPinReplaceLockingAndFailFast(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, ok := sessionFunding(env, env.Cwd, "s", "", pinReplace)
+	_, status := sessionFunding(env, env.Cwd, "s", "", pinReplace)
 	_, statErr := os.Stat(path)
 	unlock()
-	if ok || statErr != nil {
-		t.Fatalf("pinReplace removed pin while lock held: ok=%v statErr=%v", ok, statErr)
+	if status != pinDeferred || statErr != nil {
+		t.Fatalf("pinReplace removed pin while lock held: status=%v statErr=%v", status, statErr)
 	}
-	if _, ok := sessionFunding(env, env.Cwd, "s", "", pinReplace); !ok {
-		t.Fatal("pinReplace failed after unlock")
+	if _, status := sessionFunding(env, env.Cwd, "s", "", pinReplace); status != pinResolved {
+		t.Fatalf("pinReplace failed after unlock: %v", status)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("pinReplace did not remove pin after unlock: %v", err)
@@ -473,16 +477,16 @@ func TestClaudeAccountPinReplaceLockingAndFailFast(t *testing.T) {
 
 	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
 		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
-		if _, ok := sessionFunding(env, env.Cwd, "ro", "", pinReplace); !ok {
-			t.Fatal("initial ro pinReplace failed")
+		if _, status := sessionFunding(env, env.Cwd, "ro", "", pinReplace); status != pinResolved {
+			t.Fatalf("initial ro pinReplace failed: %v", status)
 		}
 		if err := os.Chmod(dir, 0o500); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-b"}}`)
-		if _, ok := sessionFunding(env, env.Cwd, "ro", "", pinFollow); ok {
-			t.Fatal("pinFollow reported ok when WriteState failed")
+		if _, status := sessionFunding(env, env.Cwd, "ro", "", pinFollow); status != pinDeferred {
+			t.Fatalf("pinFollow reported status=%v when WriteState failed, want pinDeferred", status)
 		}
 		f, _ := sessionFunding(env, env.Cwd, "ro", "", pinKeep)
 		if id, _ := f.accountID(); id != "account-a" {
