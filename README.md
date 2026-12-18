@@ -26,7 +26,7 @@
   <a href="https://terma.ai">terma.ai &#8599;</a>
 </p>
 
-`terma` is the open-source CLI for [Terma](https://terma.ai). Run `terma setup` once to connect the coding agents you already use across your whole machine, capturing each session's turns, tool calls, edited files, and token usage. Inside Terma, you can review and replay runs, see where a session went in circles, track your prompts, models, and tools, and keep an eye on plan limits. There is no per-repo setup, and nothing is committed to your repositories.
+`terma` is the open-source CLI for [Terma](https://terma.ai). Run `terma setup` once to connect the coding agents you already use across your whole machine, capturing each session's turns, tool calls, edited files, and token usage. Inside Terma, you can review and replay runs, see where a session went in circles, track your prompts, models, and tools, and keep an eye on plan limits. Terma's insights also score your sessions over time, highlight which prompts land on the first try, call out what to try differently (linked back to the exact turns), and suggest skills and MCP servers for instructions you keep repeating.
 
 ## Supported agents
 
@@ -46,7 +46,7 @@ You used to learn from code review. Now coding agents write much of the code, an
 - **A review after every session:** See what went well, where a session lost time and tokens, and what to do differently next time, linked back to the underlying turns so you don't have to reread whole transcripts.
 - **Spot what actually works:** Find which opening prompts land on the first try without corrections, catch instructions you keep repeating across sessions (with skill and MCP suggestions to match), and track how your workflow improves over time.
 - **Stay ahead of plan limits:** Follow usage, spend, and reset windows across connected plans in one place before a limit stops you mid-task.
-- **One setup across every agent:** Switch freely between Claude Code, Codex, GitHub Copilot, and the rest of the supported agents — or import past sessions with `terma history` — with no per-repo configuration.
+- **One setup across every agent:** Switch freely between Claude Code, Codex, GitHub Copilot, and the rest of the supported agents — or import past sessions with `terma history upload` — with no per-repo configuration.
 - **Fast, local, and reversible:** Uncollected repos are dropped locally before export, optional commit stamping runs in under 50 ms with zero network calls (leaving human-only commits untouched), and `terma teardown` undoes setup anytime.
 
 ## Install
@@ -110,12 +110,37 @@ Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remo
 ```bash
 terma setup                # sign in, select agents, and configure hooks/relay
 terma projects             # show your project and what its policy collects
-terma history              # upload past coding agent sessions
+terma history upload       # upload past sessions (also: status, pause, resume)
 terma doctor               # verify sign-in, hooks, relay, and delivery end to end
-terma update               # install the latest release (or refresh local hooks/services)
+terma update               # install the latest release or refresh hooks/services (--check, --auto)
 terma teardown             # undo setup on this machine (--sign-out also revokes sign-in)
-terma route explain [path] # check locally whether a repo/path is collected and why
 ```
+
+Additional commands (omitted from `terma --help`; run any with `--help` for flags):
+
+```bash
+terma status               # quick, offline view of sign-in, repo admission, hooks, and agents
+terma agents               # list recognized agents, OS support, and connection status (--json)
+terma route explain [path] # check locally whether a repo/path is collected and why
+terma tools <list|install> # inspect user-level skills/MCP servers or install skills
+terma notifications <cmd>  # on | off | snooze [1h|today|1w] | status (experimental)
+terma config <subcommand>  # manage profiles and config (profiles | show | use | set)
+terma spool flush          # deliver queued local events to Terma now
+terma version              # print the terma version (also terma --version)
+```
+
+### In-agent notifications (experimental)
+
+Terma can append short feedback notes (session scores, session insights, and prompt tips) to the end of agent replies in Claude Code, Codex, GitHub Copilot, OpenCode, OMP, Antigravity, and Grok Build. They are **off by default** and control only those notes — not session recording.
+
+Send any of these as a standalone message in an agent chat (applies machine-wide across all agents and sessions):
+
+- "terma on" — opt in (or resume from snooze)
+- "terma off" — opt out ("terma stop" and "terma mute" also work)
+- "terma snooze" — pause until tomorrow (or "terma snooze 1h", "terma snooze today", "terma snooze 1w")
+- "terma status" — check the current state
+
+Notes that arrive while snoozed or off are dropped, not queued. From a terminal, run `terma notifications` with the same verbs (for example, `terma notifications on`), or set `TERMA_NOTIFICATIONS=off` to keep them off regardless of your saved setting.
 
 ## On your machine
 
