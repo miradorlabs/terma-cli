@@ -34,7 +34,7 @@ func TestRelayAntigravity(t *testing.T) {
 				target := filepath.Join(sb.Repo, "agy-new.txt")
 				provider := httptest.NewServer(antigravityProvider(&calls,
 					antigravityCall{name: "write_file", args: map[string]any{"Path": target, "Content": "TERMA_AGY_WRITE\n", "Overwrite": true}},
-					antigravityCall{name: "run_command", args: antigravityShellArgs("printf TERMA_AGY_TOOL_OUTPUT")},
+					antigravityCall{name: "run_command", args: antigravityShellArgs("printf TERMA_AGY_TOOL_%s OUTPUT")},
 				))
 				t.Cleanup(provider.Close)
 				sb.UseAntigravity(b, provider.URL)
@@ -63,7 +63,7 @@ func TestRelayAntigravity(t *testing.T) {
 				if got := starts[0].Attrs["gen_ai.main_agent.name"]; got != "antigravity" {
 					t.Errorf("gen_ai.main_agent.name = %q, want antigravity", got)
 				}
-				if got := starts[0].Attrs["terma.main_agent.version"]; got != "" && got != b.Version {
+				if got := starts[0].Attrs["terma.main_agent.version"]; got != b.Version {
 					t.Errorf("terma.main_agent.version = %q, want %q", got, b.Version)
 				}
 				if len(sb.Delivered("terma.model_call", sid, 30*time.Second)) == 0 {
@@ -147,6 +147,7 @@ func TestRelayAntigravityOnlyOptedIn(t *testing.T) {
 				if !stopSeen {
 					t.Errorf("agy Stop hook did not fire for %s, so the control proves nothing (stops=%d)", sid, len(stops))
 				}
+				sb.terma(sb.Repo, "spool", "flush", "--quiet")
 				for _, l := range sb.Receiver.Logs() {
 					if l.Resource["service.name"] == "terma-cli" && l.Attrs["session.id"] == sid {
 						t.Errorf("antigravity in %s reached upstream: %s %v", place, l.EventName, l.Attrs)
