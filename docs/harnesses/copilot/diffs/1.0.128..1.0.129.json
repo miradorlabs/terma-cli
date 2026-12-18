@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "harness": "copilot",
+  "from": "1.0.128",
+  "to": "1.0.129",
+  "generated_at": "2026-12-18T16:33:27.303426054Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
+    "text": "- Save folder access for future sessions in the same repository with `/add-dir <dir> --save` or eligible permission prompts. View saved folders with `/list-dirs` and revoke access with `/remove-dir`.\n- Load project skills from `.copilot/skills/` and MCP servers from `.copilot/mcp-config.json` in trusted workspaces.\n- Disable built-in Computer Use by default when MCP sandboxing is enabled, and add `sandbox.computerUseBypass` (with managed settings and `/sandbox` dialog support) to opt in to running Computer Use unsandboxed.\n- When you switch accounts, sandbox settings and --no-sandbox warnings no longer reflect the previous account's policy.\n- Copilot CLI's built-in Node.js trust store no longer includes the eMudhra emSign Root CA - G1 root certificate\n- Load Agent Plugins skills that use Copilot-specific frontmatter fields, and warn about unknown fields instead of skipping the skill.\n- Ensure `/logout` clears the signed-out account's sandbox rules while keeping device-managed protections in place, even when the device policy can't be read.\n- Show actionable errors for malformed settings.json and warnings for invalid settings. Non-interactive runs now exit with an error instead of silently ignoring malformed JSON.\n- Programmatic tool calling handles MCP tools that return arrays or scalars and distinguishes an explicit JSON null from a missing result.\n- Copilot Fusion shows progress messages and tool activity while the timeline is collapsed, so you can see the context before answering a question.\n- Fix OAuth sign-in for Figma MCP and support custom callback paths via `auth.redirectPath` for remote MCP servers.\n- Tool search recognizes already-loaded MCP tools and reports when MCP servers are still starting instead of treating their tools as unavailable.\n- Prevent Copilot CLI from hanging or running out of memory when an MCP configuration points to an idle named pipe or a device file.\n- Show a sandbox policy hint when a PowerShell pipeline reports success despite a blocked file read.\n- Keep Anthropic prompt caching adaptive and show one-hour cache-write pricing where available, even when the CLI receives no experiment assignment.\n- Copilot Fusion tries another available model instead of failing a turn when the selected model isn't supported for your account.\n- With a BYOK Anthropic-compatible provider such as DeepSeek and thinking enabled, the turn that starts when a background shell command finishes no longer fails with `400 The content[].thinking in the thinking mode must be passed back to the API`.\n- Autopilot with Assisted Permissions directs you to interactive confirmation instead of asking you to approve in chat when a blocked action requires it.\n- PowerShell commands with ambiguous quoting or parsing now go through permission review instead of being automatically approved as read-only.\n- Assisted Permissions prompts for confirmation before deleting a remote Git branch or tag when it can't verify that the deletion is recoverable.\n- On macOS, the sandbox applies the most restrictive filesystem rule when multiple paths listed in your sandbox policy point to the same file.\n- On Windows, Deno commands in the Copilot CLI sandbox can download and cache remote modules without setting DENO_DIR.\n- After an interrupted managed MCP policy refresh, sending another prompt can recover the session without restarting once the policy is successfully applied.\n- Conversations with mislabeled image attachments no longer fail when switching to Claude or resuming a session with Claude.\n- Copilot Fusion runs fewer unnecessary repair passes by recovering valid review results that were previously discarded.\n- The Environments screen now explains when your organization's remote-control policy blocks registering or adding an environment.\n- Fix an “Access is denied” error when Copilot CLI launches PowerShell or Git inside a Windows AppContainer.\n- The suggested resume command now reflects the permissions active when you exit, without restoring permissions you turned off.\n- After you switch away from a session and return to approve a plan, Copilot implements it with the session model instead of the plan model.\n- Plan mode more consistently blocks in-place edits to workspace files by GNU sed.\n- Switching GitHub accounts with /user switch keeps other CLI sessions and their in-progress requests on their original accounts.\n- Make Team plugin skills and agents available for the first prompt when they finish loading in time, and warn when plugins fail to load\n- Prevent sandboxed processes from accessing the host SSH agent and give them a private temporary directory when no custom one is configured on Linux and macOS.\n- Tool schemas that key a map by pattern usually keep their value types when sent to the model, instead of degrading to a text description; maps that already constrain their values another way still degrade as before\n- Copilot Fusion can switch to another model instead of failing when the system prompt and tool definitions don't fit the selected model's context budget.\n- Assisted Permissions can review MCP and custom tool calls that don't match an enterprise permission rule. Explicit ask rules still require your approval.\n- In shared CLI sessions, Assisted Permissions can approve eligible MCP and custom tool requests without prompting when enterprise policy defaults to ask.\n- On Windows, Assisted Permissions reviews ambiguous PowerShell commands instead of treating them as definitely read-only or relying on uncertain Git arguments.\n- `copilot sessions list` displays a table that fits your terminal, and `--local` lists sessions faster when you have a large session history.\n- When the sandbox blocks a host, Copilot now names the blocked host so you can allow it, instead of a bare proxy 403 from tools like NuGet.\n- Copilot Fusion can ask for feedback when you switch tiers, and you can add written feedback after giving a thumbs-down.\n- HydraFusion starts processing prompts sooner, with a shorter wait before the first model call.\n- Show when MCP tools are waiting for sign-in or authorization, and time out unanswered sign-in requests sooner.\n- When single sign-on (SSO) blocks all Connectors, the CLI explains how to authorize your GitHub token and reconnects automatically after you update your credentials.\n- Request GitHub code search indexing only when a search needs it, not at session startup. Copilot can search a local checkout while the index is unavailable."
+  },
+  "summary": {
+    "changes": 11,
+    "categories": {
+      "cli": 1,
+      "config": 6,
+      "request": 1,
+      "storage": 2,
+      "tools": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 8,
+      "notable": 3
+    },
+    "undocumented": 8
+  },
+  "changes": [
+    {
+      "id": "tools.create.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "create",
+        "description"
+      ],
+      "title": "create tool description changed (+50 −56 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,5 +1,5 @@\n Tool for creating new files.\n * Creates a new file with the specified content at the given path\n * Cannot be used if the specified path already exists\n-* Parent directories must exist before creating the file\n+* Creates missing parent directories automatically\n * Path *MUST* be absolute\n",
+      "stats": {
+        "added_chars": 50,
+        "removed_chars": 56
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "request.identifiers.header:x-client-session-id",
+      "category": "request",
+      "op": "added",
+      "path": [
+        "request",
+        "identifiers",
+        "header:x-client-session-id"
+      ],
+      "title": "Now sends identifier header:x-client-session-id",
+      "impact": "notable",
+      "before": null,
+      "after": "header:x-client-session-id",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.help environment",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "help environment"
+      ],
+      "title": "Full help text of `help environment` changed (+378 −383 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -205,7 +205,7 @@\n   `TGREP_SHARED_CONFIG`: optional path to a complete managed-v2 JSON configuration overriding the built-in defaults.\n Durations are milliseconds and sizes are bytes; missing fields and invalid files are rejected, not merged with defaults.\n All managed processes sharing a cache must use the same effective configuration.\n-Use `/index status`, `/index advance <commit>`, and `/index policy <version> <file>` to inspect or change authoritative state.\n+Experimental local controls: `/index diagnostics`, `/index advance <commit>`, and `/index policy <version> <file>`.\n `/index collect` only previews; `/index collect --run` authorizes collection.\n Before removing a worktree, require `/index release` to acknowledge `root_handles_released: true`; a busy response is not permission to delete.\n Scheduled tgrep-owned reclamation includes deleted repositories while an eligible Copilot host runs; no operating-system service is installed.\n@@ -244,7 +244,7 @@\n \n   `COPILOT_TELEMETRY_DISABLED`: set to \"true\" before startup to disable Copilot-owned GitHub and Entra authentication telemetry process-wide, like `--disable-client-telemetry`. Does not affect independently configured OpenTelemetry, server-side telemetry, or OS/broker telemetry.\n \n-  `COPILOT_SERVER_TO_SERVER_TRACKING_ID`: hyphenated UUID for installation experiment targeting; whitespace and case are normalized. Telemetry stays organization-attributed. Endpoints require metadata. Invalid values are ignored; user tokens are unaffected.\n+  `COPILOT_SERVER_TO_SERVER_TELEMETRY`: \"true\"/\"1\" selects default telemetry immediately. `COPILOT_SERVER_TO_SERVER_TRACKING_ID`: valid UUID selects dotcom experiments and identifies configured telemetry. Unconfigured paths use metadata; telemetry opt-outs apply.\n \n   `COPILOT_OTEL_ENABLED`: set to \"true\" to explicitly enable OpenTelemetry instrumentation.\n \n",
+      "stats": {
+        "added_chars": 378,
+        "removed_chars": 383
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.permissions.allow.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "permissions.allow",
+        "description"
+      ],
+      "title": "permissions.allow description changed (+319 −99 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,2 @@\n-Enterprise-managed permission rules that approve matching requests unless deny or ask also matches.\n+Enterprise-managed permission rules that approve matching requests without prompting or Assisted review unless deny, limitTo, or ask also matches.\n+Supports Bash, Shell, PowerShell, Read, Edit, Write, Domain, Mcp(server[/tool]), and CustomTool(name) rules (MCP tool patterns match both exposed and advertised tool names).\n",
+      "stats": {
+        "added_chars": 319,
+        "removed_chars": 99
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.permissions.ask.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "permissions.ask",
+        "description"
+      ],
+      "title": "permissions.ask description changed (+237 −70 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Enterprise-managed permission rules that require interactive approval.\n+Enterprise-managed permission rules that require interactive approval by a person (never auto-approved by Assisted Permissions). Supports Bash, Shell, PowerShell, Read, Edit, Write, Domain, Mcp(server[/tool]), and CustomTool(name) rules.\n",
+      "stats": {
+        "added_chars": 237,
+        "removed_chars": 70
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.permissions.deny.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "permissions.deny",
+        "description"
+      ],
+      "title": "permissions.deny description changed (+174 −65 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Enterprise-managed permission rules that block matching requests.\n+Enterprise-managed permission rules that block matching requests. Supports Bash, Shell, PowerShell, Read, Edit, Write, Domain, Mcp(server[/tool]), and CustomTool(name) rules.\n",
+      "stats": {
+        "added_chars": 174,
+        "removed_chars": 65
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.options.sandbox.computerUseBypass",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "sandbox.computerUseBypass"
+      ],
+      "title": "New setting: sandbox.computerUseBypass",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "description": "Allow the built-in Computer Use MCP server to run outside the sandbox while sandboxing and MCP sandboxing are both active. Defaults to false, which disables Computer Use when MCP sandboxing is active. Your organization's policy can force it off.",
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.options.sandbox.sandboxMcpServers.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "sandbox.sandboxMcpServers",
+        "description"
+      ],
+      "title": "sandbox.sandboxMcpServers description changed (+123 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,3 +1,4 @@\n When sandboxing is on, MCP servers are sandboxed too unless this is false: local servers run under the same file and network rules as shell commands, and Copilot connects to remote (HTTP) servers only at hosts those rules allow.\n+While enabled, the built-in Computer Use MCP server is disabled by default unless sandbox.computerUseBypass is set to true.\n Set false to exempt every MCP server, for example one that cannot write its files or reach its host; there is no per-server choice.\n Your organization's policy can force it on.\n",
+      "stats": {
+        "added_chars": 123,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_TEST_MANAGED_MCP_SETTLEMENT_AWAITING_FILE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_TEST_MANAGED_MCP_SETTLEMENT_AWAITING_FILE"
+      ],
+      "title": "Environment variable no longer read: COPILOT_TEST_MANAGED_MCP_SETTLEMENT_AWAITING_FILE",
+      "impact": "informational",
+      "before": "COPILOT_TEST_MANAGED_MCP_SETTLEMENT_AWAITING_FILE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "storage.locks.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "locks",
+        "path"
+      ],
+      "title": "On-disk locks path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/.process-<n>-4979.log.lock",
+      "after": "<home>/.copilot/logs/.process-<n>-5851.log.lock",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "storage.logs.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "logs",
+        "path"
+      ],
+      "title": "On-disk logs path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/process-<n>-4979.log",
+      "after": "<home>/.copilot/logs/process-<n>-5851.log",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    }
+  ]
+}

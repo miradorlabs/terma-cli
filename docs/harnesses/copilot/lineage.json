@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.128",
-    "builds": 24
+    "newest": "1.0.129",
+    "builds": 25
   },
   "items": {
     "cli.commands.copilot app": {
@@ -3147,8 +3147,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": null,
-          "removed": null
+          "until": "1.0.128",
+          "removed": "1.0.129"
         }
       ],
       "since_bounded": false
@@ -5841,6 +5841,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.sandbox.computerUseBypass": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.129",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.sandbox.credentials.envVars": {
       "kind": "setting",

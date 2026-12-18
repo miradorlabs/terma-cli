@@ -7,25 +7,59 @@
     "homepage": "https://github.com/github/copilot-cli",
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
-    "latest": "1.0.128",
+    "latest": "1.0.129",
     "support": "supported",
-    "versions_tracked": 24,
+    "versions_tracked": 25,
     "first_tracked": "2026-10-28",
     "last_change": {
-      "from": "1.0.127",
-      "to": "1.0.128",
-      "at": "2026-12-16T13:21:49.660268583Z",
-      "released_at": "2026-12-16T13:06:05.704Z",
-      "changes": 7,
+      "from": "1.0.128",
+      "to": "1.0.129",
+      "at": "2026-12-18T16:33:27.303426054Z",
+      "released_at": "2026-12-18T16:22:16.272Z",
+      "changes": 11,
       "categories": {
-        "binary": 1,
-        "cli": 3,
-        "config": 1,
-        "storage": 2
+        "cli": 1,
+        "config": 6,
+        "request": 1,
+        "storage": 2,
+        "tools": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "1.0.129",
+      "released_at": "2026-12-18T16:22:16.272Z",
+      "captured_at": "2026-12-18T16:33:27.303426054Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.128",
+      "changes": 11,
+      "categories": {
+        "cli": 1,
+        "config": 6,
+        "request": 1,
+        "storage": 2,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 8,
+        "notable": 3
+      },
+      "undocumented": 8,
+      "highlights": [
+        "create tool description changed (+50 −56 chars)",
+        "Now sends identifier header:x-client-session-id",
+        "New setting: sandbox.computerUseBypass"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T16:33:27.303426054Z",
+      "attempts": 1
+    },
     {
       "version": "1.0.128",
       "released_at": "2026-12-16T13:06:05.704Z",

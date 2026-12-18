@@ -1,7 +1,42 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T15:32:56.06336742Z",
+  "generated_at": "2026-12-18T16:33:27.303426054Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.129",
+      "released_at": "2026-12-18T16:22:16.272Z",
+      "captured_at": "2026-12-18T16:33:27.303426054Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.128",
+      "changes": 11,
+      "categories": {
+        "cli": 1,
+        "config": 6,
+        "request": 1,
+        "storage": 2,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 8,
+        "notable": 3
+      },
+      "undocumented": 8,
+      "highlights": [
+        "create tool description changed (+50 −56 chars)",
+        "Now sends identifier header:x-client-session-id",
+        "New setting: sandbox.computerUseBypass"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T16:33:27.303426054Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -6271,29 +6306,6 @@
       ],
       "support": "supported",
       "previous": "0.63.0",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
-    },
-    {
-      "harness": "opencode",
-      "name": "OpenCode",
-      "version": "1.19.0",
-      "released_at": "2026-10-11T01:38:53.143Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "1.18.35",
       "changes": 0,
       "categories": {},
       "impact": {

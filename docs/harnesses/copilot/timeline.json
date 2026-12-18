@@ -3,6 +3,100 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.129",
+      "previous": "1.0.128",
+      "changes": [
+        {
+          "id": "tools.create.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "create tool description changed (+50 −56 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "request.identifiers.header:x-client-session-id",
+          "category": "request",
+          "op": "added",
+          "title": "Now sends identifier header:x-client-session-id",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "cli.help.help environment",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `help environment` changed (+378 −383 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.permissions.allow.description",
+          "category": "config",
+          "op": "changed",
+          "title": "permissions.allow description changed (+319 −99 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.permissions.ask.description",
+          "category": "config",
+          "op": "changed",
+          "title": "permissions.ask description changed (+237 −70 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.permissions.deny.description",
+          "category": "config",
+          "op": "changed",
+          "title": "permissions.deny description changed (+174 −65 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.sandbox.computerUseBypass",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: sandbox.computerUseBypass",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.sandbox.sandboxMcpServers.description",
+          "category": "config",
+          "op": "changed",
+          "title": "sandbox.sandboxMcpServers description changed (+123 −0 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_TEST_MANAGED_MCP_SETTLEMENT_AWAITING_FILE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_TEST_MANAGED_MCP_SETTLEMENT_AWAITING_FILE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.locks.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk locks path changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.0.128",
       "previous": "1.0.127",
       "changes": [
