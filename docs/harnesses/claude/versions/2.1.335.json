@@ -17977,6 +17977,7 @@
       "tracer": "eslogger",
       "unobserved": {
         "paths": [
+          "<claude-config>/.claude.json.tmp.<n>.<n>",
           "<home>/.config/git/attributes",
           "<repo>/.git/config.worktree",
           "<repo>/.git/hooks/post-index-change",

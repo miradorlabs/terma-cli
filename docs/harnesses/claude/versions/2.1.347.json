@@ -14019,6 +14019,9 @@
       "unobserved": {
         "connections": [
           "tcp <provider>"
+        ],
+        "paths": [
+          "<claude-config>/.claude.json.tmp.<n>.<n>"
         ]
       }
     },

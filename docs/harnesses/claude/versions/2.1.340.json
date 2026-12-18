@@ -13760,7 +13760,12 @@
           }
         }
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "paths": [
+          "<claude-config>/.claude.json.tmp.<n>.<n>"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T09:01:22.698601375Z",
+  "generated_at": "2026-12-18T11:07:28.024265076Z",
   "versions": [
     {
       "harness": "codex",
@@ -153,7 +153,7 @@
       "name": "Claude Code",
       "version": "2.1.352",
       "released_at": "2026-12-17T15:32:57.374Z",
-      "captured_at": "2026-12-18T04:41:20.603961385Z",
+      "captured_at": "2026-12-18T11:07:28.024265076Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -181,8 +181,8 @@
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-18T04:41:20.603961385Z",
-      "attempts": 3
+      "attempted_at": "2026-12-18T11:07:28.024265076Z",
+      "attempts": 4
     },
     {
       "harness": "dsh",
@@ -579,7 +579,7 @@
         "informational": 2,
         "notable": 2
       },
-      "undocumented": null,
+      "undocumented": 2,
       "highlights": [
         "Interactive session's injected context changed (+167 −0 chars)",
         "Workflow tool description changed (+95 −0 chars)",
@@ -1082,7 +1082,7 @@
         "informational": 14,
         "notable": 1
       },
-      "undocumented": null,
+      "undocumented": 12,
       "highlights": [
         "Bash tool description changed (+422 −396 chars)",
         "New telemetry field: gen_ai.request.max_tokens on traces/claude_code.llm_request",
@@ -1436,7 +1436,7 @@
         "informational": 46,
         "notable": 4
       },
-      "undocumented": null,
+      "undocumented": 10,
       "highlights": [
         "Injected context changed (+382 −386 chars)",
         "Interactive session's injected context changed (+382 −386 chars)",
@@ -1577,7 +1577,7 @@
         "informational": 7,
         "notable": 5
       },
-      "undocumented": null,
+      "undocumented": 6,
       "highlights": [
         "Interactive session's injected context changed (+111 −0 chars)",
         "Bash tool parameter run_in_background: description changed (+466 −181 chars)",
@@ -1738,7 +1738,7 @@
         "informational": 14,
         "notable": 0
       },
-      "undocumented": null,
+      "undocumented": 14,
       "highlights": [
         "New environment variable: CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS",
         "New environment variable: CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS",
@@ -1908,7 +1908,7 @@
         "informational": 16,
         "notable": 4
       },
-      "undocumented": null,
+      "undocumented": 36,
       "highlights": [
         "Hook event no longer supported: ConfigChange",
         "Hook event no longer supported: CwdChanged",
@@ -2101,7 +2101,7 @@
         "informational": 67,
         "notable": 0
       },
-      "undocumented": null,
+      "undocumented": 57,
       "highlights": [
         "Terma: Global mode: every commit carries its session now fails on darwin/arm64",
         "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
