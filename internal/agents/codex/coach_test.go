@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -34,6 +35,7 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	root, dir, sp := hookruntest.Project(t)
 	hookruntest.CoachOn(t, dir)
 	env := hookrun.Env{StateDir: dir, Cwd: root, Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }}
+	env.Agents, env.ConsentForTool = []string{name}, agents.New(Agent{}).ConsentForTool
 	got := codexCoachRun(t, env, sessionStart, `{"session_id":"s1","hook_event_name":"SessionStart","source":"compact"}`)
 	if !strings.HasPrefix(got, "SessionStart||Terma coach v4 is on") || !strings.Contains(got, "AGENTS.md") {
 		t.Fatalf("start = %q", got)

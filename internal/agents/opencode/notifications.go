@@ -12,15 +12,9 @@ import (
 
 const eventNotify = "opencode-notify"
 
-type notifyInput struct {
-	SessionID string `json:"session_id"`
-	Cwd       string `json:"cwd"`
-	Prompt    string `json:"prompt"`
-}
-
 func notify(ctx context.Context, env hookrun.Env) error {
-	in, err := hookrun.ReadInput[notifyInput](env.Stdin)
-	if err != nil || in.SessionID == "" {
+	in, ok := readCoachInput(env)
+	if !ok {
 		return nil
 	}
 	if msg, ok := env.NotificationCommand(in.Prompt); ok {
@@ -28,12 +22,12 @@ func notify(ctx context.Context, env hookrun.Env) error {
 		if env.Stdout == nil {
 			return nil
 		}
-		_, err = io.WriteString(env.Stdout, notifications.CommandNote(msg))
+		_, err := io.WriteString(env.Stdout, notifications.CommandNote(msg))
 		return err
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	coached := ""
-	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	s, ok := openCoach(env, in)
 	if ok {
 		coached = s.Prompt(coachProfile, in.Prompt)
 	}
@@ -41,5 +35,5 @@ func notify(ctx context.Context, env hookrun.Env) error {
 	if d, ok := env.TakeNotifications(ctx, name, in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("question")), d)
 	}
-	return env.WriteCoach(ctx, eventNotify, s, coach.Join(coached, note))
+	return env.WriteCoach(ctx, eventNotify, in.TurnID, s, coach.Join(coached, note))
 }

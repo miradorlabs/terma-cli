@@ -1502,7 +1502,7 @@ function coach(pi: any) {
   pi.on("input", guard(async (event, ctx) => {
     const text = typeof event?.text === "string" ? event.text : ""
     if (text.length > 64 || !/^\s*["'`]?\s*terma\s+\S/i.test(text)) return undefined
-    const msg = await coachHook("command", { text, session_id: sessionIdOf(ctx) })
+    const msg = await coachHook("command", { text, session_id: sessionIdOf(ctx), cwd: cwdOf(ctx) })
     if (!msg) return undefined
     try {
       ctx?.ui?.notify?.(msg, "info")
@@ -1512,20 +1512,26 @@ function coach(pi: any) {
   pi.on("before_agent_start", guard(async (event, ctx) => {
     const id = sessionIdOf(ctx)
     if (!id || coachContinued.has(id)) return undefined
-    const text = await coachHook("coach-prompt", { session_id: id, prompt: typeof event?.prompt === "string" ? event.prompt : "" })
+    const text = await coachHook("coach-prompt", { session_id: id, cwd: cwdOf(ctx), prompt: typeof event?.prompt === "string" ? event.prompt : "" })
     return text ? { message: { customType: "terma", content: text, display: false } } : undefined
   }))
   pi.on("tool_result", guard(async (event, ctx) => {
     const id = sessionIdOf(ctx)
     const tool = str(event?.toolName)
     if (!id || !tool) return undefined
+    const s = st.sessions.get(id)
+    const call = str(event?.toolCallId)
+    const entry = s?.tools.get(call)?.entry
+    const cwd = cwdOf(ctx)
     const text = await coachHook("coach-tool", {
       session_id: id,
+      cwd,
+      turn_id: s && entry ? turnOf(s, ctx, entry) || undefined : undefined,
       tool,
-      tool_call_id: str(event?.toolCallId) || undefined,
+      tool_call_id: call || undefined,
       input: event?.input,
       is_error: event?.isError === true,
-      files: filesOf(tool, event?.input, cwdOf(ctx)) ?? undefined,
+      files: filesOf(tool, event?.input, cwd) ?? undefined,
     })
     if (!text) return undefined
     const content = Array.isArray(event?.content) ? event.content : []
@@ -1535,7 +1541,7 @@ function coach(pi: any) {
     const id = sessionIdOf(ctx)
     if (!id) return undefined
     const active = coachContinued.delete(id)
-    const reason = await coachHook("coach-stop", { session_id: id, reply: lastReply(event?.messages), active })
+    const reason = await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: lastReply(event?.messages), active })
     if (!reason || active || typeof pi.sendMessage !== "function") return undefined
     coachContinued.add(id)
     pi.sendMessage({ customType: "terma", content: reason, display: false }, { triggerTurn: true })

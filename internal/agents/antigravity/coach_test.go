@@ -10,6 +10,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func agyCoachRun(t *testing.T, dir string, h func(context.Context, hookrun.Env) error, payload string) string {
@@ -37,5 +38,32 @@ func TestAntigravityCoachInjectsAtInvocationZeroAndNudgesMidTurn(t *testing.T) {
 	}
 	if got := agyCoachRun(t, dir, preInvocation, `{"conversationId":"c1","invocationNum":3}`); !strings.Contains(got, "`run_command` has failed 3 times") {
 		t.Fatalf("mid-turn = %q", got)
+	}
+}
+
+func TestAntigravityCoachReusesInvocationTurn(t *testing.T) {
+	root, dir, sp := hookruntest.Project(t)
+	hookruntest.CoachOn(t, dir)
+	env := hookrun.Env{StateDir: dir, Cwd: root, Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }, Stdout: &bytes.Buffer{}}
+	env.Stdin = strings.NewReader(`{"conversationId":"c1","invocationNum":0,"initialNumSteps":8,"lastUserInput":"hi"}`)
+	if err := preInvocation(t.Context(), env); err != nil {
+		t.Fatal(err)
+	}
+	env.Stdin = strings.NewReader(`{"conversationId":"c1","toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}`)
+	if err := postToolUse(t.Context(), env); err != nil {
+		t.Fatal(err)
+	}
+	env.Stdin = strings.NewReader(`{"conversationId":"c1","invocationNum":1,"initialNumSteps":10}`)
+	if err := preInvocation(t.Context(), env); err != nil {
+		t.Fatal(err)
+	}
+	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
+	if len(evs) != 2 {
+		t.Fatalf("nudges = %+v", evs)
+	}
+	for _, ev := range evs {
+		if ev.Attrs[semconv.TermaTurnIDKey] != "turn-8" {
+			t.Fatalf("nudge = %+v", ev)
+		}
 	}
 }

@@ -38,7 +38,7 @@ func deliverNotifications(ctx context.Context, env hookrun.Env, in *grokHookInpu
 	if err := json.NewEncoder(env.Stdout).Encode(notifyOutput{notifyContext{HookEventName: hook, AdditionalContext: text}}); err != nil {
 		return err
 	}
-	env.EmitNudges(ctx, name, in.SessionID, hook, "", s.Nudges())
+	env.EmitNudges(ctx, name, in.SessionID, hook, in.PromptID, s.Nudges())
 	return nil
 }
 

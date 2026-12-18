@@ -34,7 +34,7 @@ func promptNotifications(ctx context.Context, env hookrun.Env) error {
 	if d, ok := env.TakeNotifications(ctx, Agent{}.SourceSystem(), in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask")), d)
 	}
-	return env.WriteCoach(ctx, eventNotify, s, coach.Join(coached, note))
+	return env.WriteCoach(ctx, eventNotify, "", s, coach.Join(coached, note))
 }
 
 type ompCommandInput struct {

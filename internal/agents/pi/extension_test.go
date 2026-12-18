@@ -229,6 +229,20 @@ func TestReplayPrintBaseline(t *testing.T) {
 				t.Errorf("%s calls = %d, want %d", e, got, n)
 			}
 		}
+		for _, event := range []string{eventCoachPrompt, eventCoachTool} {
+			hooks := r.hooks(event)
+			if len(hooks) == 0 {
+				t.Fatalf("missing %s", event)
+			}
+			for _, h := range hooks {
+				eq(t, event+" cwd", gstr(h, "cwd"), cwd)
+				if event == eventCoachTool {
+					eq(t, "coach tool turn", gstr(h, "turn_id"), userID)
+				} else {
+					eq(t, "coach prompt turn", gstr(h, "turn_id"), "")
+				}
+			}
+		}
 		if n := len(r.hooks("pi-tool-reach")); n != 0 {
 			t.Errorf("pi-tool-reach calls = %d", n)
 		}

@@ -55,7 +55,7 @@ func coachTool(ctx context.Context, env hookrun.Env) error {
 	}
 	s.Observe(c)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	return env.WriteCoach(ctx, eventCoachTool, s, s.Take(coachProfile))
+	return env.WriteCoach(ctx, eventCoachTool, "", s, s.Take(coachProfile))
 }
 
 func coachStop(_ context.Context, env hookrun.Env) error {

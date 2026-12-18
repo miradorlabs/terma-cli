@@ -23,17 +23,20 @@ const (
 var coachEditTools = map[string]bool{"write": true, "edit": true, "patch": true, "apply_patch": true, "multiedit": true}
 
 type coachInput struct {
-	SessionID string          `json:"session_id"`
-	Cwd       string          `json:"cwd"`
-	Parent    string          `json:"parent_session_id"`
-	Tool      string          `json:"tool"`
-	CallID    string          `json:"call_id"`
-	Args      json.RawMessage `json:"args"`
-	Files     []string        `json:"files"`
-	Failed    bool            `json:"failed"`
-	Error     string          `json:"error"`
-	Reply     string          `json:"reply"`
-	Active    bool            `json:"active"`
+	SessionID   string          `json:"session_id"`
+	Cwd         string          `json:"cwd"`
+	Parent      string          `json:"parent_session_id"`
+	Prompt      string          `json:"prompt"`
+	TurnID      string          `json:"turn_id"`
+	ObserveOnly bool            `json:"observe_only"`
+	Tool        string          `json:"tool"`
+	CallID      string          `json:"call_id"`
+	Args        json.RawMessage `json:"args"`
+	Files       []string        `json:"files"`
+	Failed      bool            `json:"failed"`
+	Error       string          `json:"error"`
+	Reply       string          `json:"reply"`
+	Active      bool            `json:"active"`
 }
 
 func openCoach(env hookrun.Env, in *coachInput) (coach.Session, bool) {
@@ -77,8 +80,11 @@ func coachTool(ctx context.Context, env hookrun.Env) error {
 		}
 	}
 	s.Observe(c)
+	if in.ObserveOnly || env.Stdout == nil {
+		return nil
+	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	return env.WriteCoach(ctx, eventCoachTool, s, s.Take(coachProfile))
+	return env.WriteCoach(ctx, eventCoachTool, in.TurnID, s, s.Take(coachProfile))
 }
 
 func coachStop(_ context.Context, env hookrun.Env) error {

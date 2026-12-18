@@ -154,6 +154,7 @@ func run(ctx context.Context, d Deps, r Request, handler agents.Handler, flush b
 	}
 	timeout := handlerTimeout
 	if d.Agents != nil {
+		env.ConsentForTool = d.Agents.ConsentForTool
 		timeout = cmp.Or(d.Agents.TimeoutFor(r.Event), handlerTimeout)
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)

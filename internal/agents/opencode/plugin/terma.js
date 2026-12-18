@@ -1197,6 +1197,7 @@ function entry1(s) {
     e.subagents = new Map()
     e.compactions = new Map()
   }
+  e.coachTurns ??= new Map()
   return e
 }
 
@@ -1275,7 +1276,13 @@ function keepText1(s, part) {
 function onToolPart1(s, part, servers) {
   const st = part.state ?? {}
   const id = qualify(part.messageID, part.callID)
-  const { subagents } = entry1(s)
+  const { subagents, coachTurns } = entry1(s)
+  const turn = turnOf1(s, s.messages.get(part.messageID)?.parentID)
+  if (st.status === "pending" || st.status === "running") {
+    if (turn) remember(coachTurns, part.callID, turn, MAX_SMALL)
+  } else {
+    coachTurns.delete(part.callID)
+  }
   if (part.tool === "task" && typeof st.metadata?.sessionId === "string") remember(subagents, id, st.metadata.sessionId, MAX_SMALL)
   if (st.status !== "completed" && st.status !== "error") return
   const subagent = subagents.get(id)
@@ -1299,13 +1306,13 @@ function onToolPart1(s, part, servers) {
     }
   }
   if (status === "error" && !s.parentID) {
-    void hookText("opencode-tool", { ...base(s), tool: str(part.tool), call_id: part.callID, args: st.input, failed: true, error: truncate(str(st.error), MAX_COACH_ERROR) })
+    void hookText("opencode-tool", { ...base(s), observe_only: true, tool: str(part.tool), call_id: part.callID, args: st.input, failed: true, error: truncate(str(st.error), MAX_COACH_ERROR) })
   }
   tool(s, {
     messageID: part.messageID,
     callID: part.callID,
     name: part.tool,
-    turn: turnOf1(s, s.messages.get(part.messageID)?.parentID),
+    turn,
     start: num(st.time?.start),
     end: num(st.time?.end),
     status,
@@ -1492,7 +1499,7 @@ async function server(input) {
         const current = () => !s.parentID && !blocked(s) && s.directory === directory && s.askedDirectory === directory
         if (!pr.messageID || !Array.isArray(out?.parts) || !current()) return
         const command = pr.text.length <= 64 && /^\s*["'`]?\s*terma\s+\S/i.test(pr.text) ? { prompt: pr.text } : {}
-        const note = await hookText("opencode-notify", { ...base(s), ...command })
+        const note = await hookText("opencode-notify", { ...base(s), turn_id: pr.messageID, ...command })
         if (note && current()) out.parts.push(notePart(inp.sessionID, pr.messageID, note))
       })
     }),
@@ -1509,8 +1516,10 @@ async function server(input) {
       const args = inp.args ?? s.coachArgs.get(inp.callID)
       s.coachArgs.delete(inp.callID)
       const exit = out?.metadata?.exit
-      const text = await hookText("opencode-tool", { ...base(s), tool: inp.tool, call_id: inp.callID, args, failed: Number.isInteger(exit) && exit !== 0 })
-      if (text && out && typeof out.output === "string") out.output += "\n\n" + text
+      const turn = entry1(s).coachTurns.get(inp.callID)
+      const observeOnly = typeof out?.output !== "string"
+      const text = await hookText("opencode-tool", { ...base(s), turn_id: turn, observe_only: observeOnly || undefined, tool: inp.tool, call_id: inp.callID, args, failed: Number.isInteger(exit) && exit !== 0 })
+      if (text && !observeOnly) out.output += "\n\n" + text
     }),
 
     "chat.params": guard(async (inp) => {

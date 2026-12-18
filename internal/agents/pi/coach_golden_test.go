@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func piCoachRun(t *testing.T, dir string, step int, event string, payload map[string]any) string {
@@ -78,4 +79,32 @@ func TestPiCoachGolden(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestPiCoachRoutesToSessionCwd(t *testing.T) {
+	root, dir, sp := hookruntest.Project(t)
+	hookruntest.CoachOn(t, dir)
+	env := hookrun.Env{StateDir: dir, Cwd: hookruntest.InitRepo(t), Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }, Stdout: &bytes.Buffer{}}
+	for _, event := range []string{eventCoachPrompt, eventCoachTool} {
+		fields := map[string]string{"cwd": root, "session_id": "pi-1"}
+		if event == eventCoachTool {
+			fields["tool"], fields["turn_id"] = "bash", "entry_1"
+		}
+		payload, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		env.Stdin = bytes.NewReader(payload)
+		if err := (Agent{}).Events()[event](t.Context(), env); err != nil {
+			t.Fatal(err)
+		}
+		evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
+		if len(evs) != 1 || evs[0].Attrs[semconv.TermaHookEventKey] != event {
+			t.Fatalf("%s nudges = %+v", event, evs)
+		}
+		turn, present := evs[0].Attrs[semconv.TermaTurnIDKey]
+		if present != (event == eventCoachTool) || present && turn != fields["turn_id"] {
+			t.Fatalf("%s turn = %v", event, turn)
+		}
+	}
 }

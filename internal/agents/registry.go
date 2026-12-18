@@ -148,6 +148,15 @@ func (r *Registry) ForTool(label string) (Agent, bool) {
 	return first(r.all, func(a Agent) bool { return Tool(a) == label })
 }
 
+func (r *Registry) ConsentForTool(tool string, c hookrun.Consent) bool {
+	a, ok := r.ForTool(tool)
+	if !ok {
+		return false
+	}
+	consent, ok := a.(ContentConsent)
+	return ok && consent.ContentConsented(c)
+}
+
 func (r *Registry) Render(event string) (RenderHandler, bool) {
 	r.index()
 	h, ok := r.renders[event]

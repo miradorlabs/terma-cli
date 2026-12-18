@@ -1,6 +1,7 @@
 package pi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -18,6 +19,8 @@ var coachEditTools = map[string]bool{"write": true, "edit": true}
 
 type coachInput struct {
 	SessionID string          `json:"session_id"`
+	Cwd       string          `json:"cwd"`
+	TurnID    string          `json:"turn_id"`
 	Prompt    string          `json:"prompt"`
 	Text      string          `json:"text"`
 	Tool      string          `json:"tool"`
@@ -66,7 +69,8 @@ func coachPrompt(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	return env.WriteCoach(ctx, eventCoachPrompt, s, s.Prompt(coachProfile, in.Prompt))
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	return env.WriteCoach(ctx, eventCoachPrompt, in.TurnID, s, s.Prompt(coachProfile, in.Prompt))
 }
 
 func coachTool(ctx context.Context, env hookrun.Env) error {
@@ -79,7 +83,8 @@ func coachTool(ctx context.Context, env hookrun.Env) error {
 	if c.Edit && len(in.Files) == 1 {
 		c.Shape, c.Result = in.Files[0], coach.FileDigest(in.Files[0])
 	}
-	return env.WriteCoach(ctx, eventCoachTool, s, s.Tool(coachProfile, nil, []coach.Call{c}, false))
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	return env.WriteCoach(ctx, eventCoachTool, in.TurnID, s, s.Tool(coachProfile, nil, []coach.Call{c}, false))
 }
 
 func coachStop(_ context.Context, env hookrun.Env) error {

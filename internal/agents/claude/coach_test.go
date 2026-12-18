@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
@@ -45,6 +46,7 @@ func TestClaudeSessionStartInjectsCoachCore(t *testing.T) {
 	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "source": "compact", "prompt_id": "prompt-1"})
 	root, _, sp := hookruntest.Project(t)
 	env.Cwd, env.Spool, env.Policy = root, sp, hookruntest.Admitting(root)
+	env.Agents, env.ConsentForTool = []string{name}, agents.New(Agent{}).ConsentForTool
 	if err := sessionStart(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
@@ -199,6 +201,7 @@ func TestCoachScanHoldsBackAnInFlightCall(t *testing.T) {
 
 func TestClaudePromptSpoolsOnlyCoachText(t *testing.T) {
 	env, root, out := promptEnv(t, true)
+	env.Agents, env.ConsentForTool = []string{name}, agents.New(Agent{}).ConsentForTool
 	env.Getenv = func(string) string { return "" }
 	sp, err := hookruntest.OpenSpool(t.TempDir())
 	if err != nil {

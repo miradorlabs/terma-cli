@@ -1394,7 +1394,7 @@ test("a prompt after two queued moves looks up notes only in the final verified 
   const out = { message: { id: "msg_move" }, parts: [] }
   await hooks["chat.message"]({ sessionID }, out)
   await hooks.dispose()
-  expect(JSON.parse(readFileSync(join(r.dir, "notify.log"), "utf8"))).toEqual({ session_id: sessionID, cwd: "/repo/C" })
+  expect(JSON.parse(readFileSync(join(r.dir, "notify.log"), "utf8"))).toEqual({ session_id: sessionID, cwd: "/repo/C", turn_id: "msg_move" })
   expect(out.parts[0]).toMatchObject({ text: "feedback", synthetic: true })
 })
 
@@ -3067,12 +3067,15 @@ describe("coach", () => {
     const { r, hooks } = await start({}, { terma: { replies: { "opencode-tool": "Terma coach: check in", "opencode-stop": "Terma: add the line" } }, client })
     await hooks.event(sessionCreated("ses_k"))
     await hooks["chat.message"]({ sessionID: "ses_k" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "add a retry" }] })
+    await hooks.event(assistantDone("ses_k", "msg_a", { parentID: "msg_u", time: { created: 2000 } }))
+    await hooks.event(toolPart("ses_k", "msg_a", "c1", "bash", { status: "running" }))
     await hooks["tool.execute.before"]({ tool: "bash", sessionID: "ses_k", callID: "c1" }, { args: { command: "go test ./..." } })
     const out = { title: "t", output: "ok", metadata: { exit: 2 } }
     await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_k", callID: "c1" }, out)
     expect(out.output).toBe("ok\n\nTerma coach: check in")
     const call = r.terma.calls().find((c) => c.event === "opencode-tool")
-    expect(call.payload).toMatchObject({ session_id: "ses_k", tool: "bash", call_id: "c1", args: { command: "go test ./..." }, failed: true })
+    expect(call.payload.observe_only).toBeUndefined()
+    expect(call.payload).toMatchObject({ session_id: "ses_k", turn_id: "msg_u", tool: "bash", call_id: "c1", args: { command: "go test ./..." }, failed: true })
     await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
     expect(await until(() => prompts.length === 1)).toBe(true)
     expect(prompts[0]).toEqual({ path: { id: "ses_k" }, body: { parts: [{ type: "text", text: "Terma: add the line", synthetic: true }] } })
@@ -3080,6 +3083,16 @@ describe("coach", () => {
     expect(await until(() => r.terma.calls().filter((c) => c.event === "opencode-stop").length === 2)).toBe(true)
     const stops = r.terma.calls().filter((c) => c.event === "opencode-stop")
     expect(stops.map((c) => [c.payload.reply, c.payload.active])).toEqual([["Done.", false], ["Done.", true]])
+    await hooks.dispose()
+  })
+
+  test("a tool error is observed without requesting a delivery", async () => {
+    const { r, hooks } = await start({})
+    await hooks.event(sessionCreated("ses_err"))
+    await hooks.event(toolPart("ses_err", "msg_a", "c1", "bash", done({}, "", { status: "error", error: "exit 1" })))
+    const observed = () => r.terma.calls().find((c) => c.event === "opencode-tool")
+    expect(await until(() => !!observed())).toBe(true)
+    expect(observed().payload).toMatchObject({ call_id: "c1", failed: true, observe_only: true })
     await hooks.dispose()
   })
 

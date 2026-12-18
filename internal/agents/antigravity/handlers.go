@@ -93,11 +93,11 @@ func antigravityAck(env hookrun.Env) {
 }
 
 func preInvocation(ctx context.Context, env hookrun.Env) error {
-	inject, coached := "", ""
+	inject, coached, turn := "", "", ""
 	var s coach.Session
 	defer func() {
 		if antigravityRespond(env, coach.Join(coached, inject)) {
-			env.EmitNudges(ctx, antigravityTool, s.ID, "PreInvocation", "", s.Nudges())
+			env.EmitNudges(ctx, antigravityTool, s.ID, "PreInvocation", turn, s.Nudges())
 		}
 	}()
 	in, ok := antigravityInput(env)
@@ -128,6 +128,9 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		inject = antigravityNotifications(ctx, env, in.id())
 	}
 	if !acp && invocationKnown && invocation != 0 {
+		if coached != "" {
+			turn = antigravityTurnID(env, r, in.id())
+		}
 		return nil
 	}
 	id := in.id()
@@ -141,7 +144,7 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		}
 		first = invocationKnown && invocation == 1 && (!stepsKnown || steps == 0) && (!conv.held || conv.began)
 	}
-	turn := beginAntigravityTurnAfter(env, r, in, conv.state.Step)
+	turn = beginAntigravityTurnAfter(env, r, in, conv.state.Step)
 	model := conv.modelFor(ctx, -1, in.ModelName)
 	sess := env.NewSession(r, id, antigravityTool, model)
 	now := sess.UpdatedAt
