@@ -403,6 +403,121 @@ func TestClaudeQuotaAccountSwitchEmitsNewObservation(t *testing.T) {
 	}
 }
 
+func TestClaudeQuotaSiblingSessionFollowsLoginOnBucketShift(t *testing.T) {
+	env, _, sp := statusEnv(t, quotaPayload)
+	claudeConfigDir(t, "account-1")
+	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+	writeAccount := func(id string) {
+		t.Helper()
+		hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"`+id+`"}}`)
+	}
+	setWindow := func(p *statusLinePayload, name string, pct float64, reset int64) {
+		w := p.RateLimits[name]
+		w.UsedPercentage = &pct
+		w.ResetsAt = &reset
+		p.RateLimits[name] = w
+	}
+
+	var p statusLinePayload
+	if err := json.Unmarshal([]byte(quotaPayload), &p); err != nil {
+		t.Fatal(err)
+	}
+	p.TranscriptPath = filepath.Join(t.TempDir(), "sibling.jsonl")
+	setWindow(&p, "five_hour", 4, 1796819400)
+	setWindow(&p, "seven_day", 87, 1796929200)
+	if !captureQuota(env, &p) {
+		t.Fatal("initial observation missing")
+	}
+
+	writeAccount("account-2")
+	env.Now = env.Now.Add(hookrun.QuotaHeartbeat + time.Second)
+	if !captureQuota(env, &p) {
+		t.Fatal("idle heartbeat missing")
+	}
+
+	env.Now = env.Now.Add(time.Second)
+	setWindow(&p, "five_hour", 5, 1796819401)
+	if !captureQuota(env, &p) {
+		t.Fatal("in-flight monotonic tick missing")
+	}
+
+	env.Now = env.Now.Add(time.Second)
+	delete(p.RateLimits, "five_hour")
+	if !captureQuota(env, &p) {
+		t.Fatal("expired window drop missing")
+	}
+
+	env.Now = env.Now.Add(time.Second)
+	setWindow(&p, "five_hour", 8, 1796821800)
+	setWindow(&p, "seven_day", 56, 1796839200)
+	if !captureQuota(env, &p) {
+		t.Fatal("shifted bucket observation missing")
+	}
+
+	writeAccount("account-1")
+	env.Now = env.Now.Add(hookrun.QuotaHeartbeat + time.Second)
+	if !captureQuota(env, &p) {
+		t.Fatal("post-switch heartbeat missing")
+	}
+
+	evs := hookruntest.Spooled(t, sp)
+	want := []string{"account-1", "account-1", "account-1", "account-1", "account-2", "account-2"}
+	if len(evs) != len(want) {
+		t.Fatalf("got %d events, want %d: %+v", len(evs), len(want), evs)
+	}
+	for i, w := range want {
+		if got := evs[i].Attrs[semconv.TermaAccountIDKey]; got != w {
+			t.Errorf("event[%d] account = %v, want %q", i, got, w)
+		}
+	}
+	if id, _ := sessionFunding(env, env.Cwd, p.SessionID, p.TranscriptPath, pinKeep).accountID(); id != "account-2" {
+		t.Fatalf("persisted pin = %q, want account-2", id)
+	}
+}
+
+func TestClaudeQuotaFirstObservationFollowsLatestLoginAfterIdleStart(t *testing.T) {
+	env, _, sp := statusEnv(t, quotaPayload)
+	claudeConfigDir(t, "account-1")
+	var p statusLinePayload
+	if err := json.Unmarshal([]byte(quotaPayload), &p); err != nil {
+		t.Fatal(err)
+	}
+	sessionFunding(env, env.Cwd, p.SessionID, "", pinReplace)
+	hookruntest.WriteFile(t, os.Getenv("CLAUDE_CONFIG_DIR"), ".claude.json", `{"oauthAccount":{"accountUuid":"account-2"}}`)
+	if !captureQuota(env, &p) {
+		t.Fatal("first quota observation missing")
+	}
+	evs := hookruntest.Spooled(t, sp)
+	if len(evs) != 1 || evs[0].Attrs[semconv.TermaAccountIDKey] != "account-2" {
+		t.Fatalf("got %+v, want account-2", evs)
+	}
+}
+
+func TestQuotaShiftedBucketEdgeCases(t *testing.T) {
+	prev := quotaState{
+		Quota:  map[string]float64{"five_hour": 10},
+		Resets: map[string]int64{"five_hour": 1000},
+	}
+	cases := []struct {
+		name   string
+		quota  map[string]float64
+		resets map[string]int64
+		want   bool
+	}{
+		{name: "empty", want: false},
+		{name: "unchanged", quota: map[string]float64{"five_hour": 10}, resets: map[string]int64{"five_hour": 1000}, want: false},
+		{name: "monotonic within jitter", quota: map[string]float64{"five_hour": 12}, resets: map[string]int64{"five_hour": 1002}, want: false},
+		{name: "reset beyond jitter", quota: map[string]float64{"five_hour": 10}, resets: map[string]int64{"five_hour": 1003}, want: true},
+		{name: "usage decreased", quota: map[string]float64{"five_hour": 9}, resets: map[string]int64{"five_hour": 1000}, want: true},
+		{name: "disjoint window", quota: map[string]float64{"seven_day": 20}, resets: map[string]int64{"seven_day": 5000}, want: true},
+	}
+	for _, tc := range cases {
+		if got := quotaShiftedBucket(prev, tc.quota, tc.resets); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestClaudeQuotaOrganizationSwitchEmitsNewObservation(t *testing.T) {
 	env, _, sp := statusEnv(t, quotaPayload)
 	claudeConfigDir(t, "unused")

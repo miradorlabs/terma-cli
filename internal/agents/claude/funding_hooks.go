@@ -21,9 +21,20 @@ var claudeAccountStateDir = hookrun.AgentStateDir(name, "accounts")
 
 const claudeLoginCommand = "<command-name>/login</command-name>"
 
+type pinPolicy uint8
+
+const (
+	pinKeep pinPolicy = iota
+	pinReplace
+	pinFollow
+)
+
 func captureClaudeAccount(e hookrun.Env, r *hookrun.Repo, in *claudeHookInput) {
-	repin := in.Source == "startup" || in.Source == "resume"
-	f := sessionFunding(e, r.Root, in.SessionID, in.TranscriptPath, repin)
+	policy := pinKeep
+	if in.Source == "startup" || in.Source == "resume" {
+		policy = pinReplace
+	}
+	f := sessionFunding(e, r.Root, in.SessionID, in.TranscriptPath, policy)
 	e.CaptureFunding(r, in.SessionID, claudeTool, semconv.TermaSessionAccountEvent, f.FundingEvidence)
 }
 
@@ -33,19 +44,23 @@ type accountPin struct {
 	At     time.Time      `json:"at"`
 }
 
-func sessionFunding(e hookrun.Env, root, sessionID, transcript string, repin bool) claudeFunding {
+func canFollowPin(policy pinPolicy, f claudeFunding) bool {
+	return policy == pinFollow && f.oauthEffective && f.Attrs[semconv.TermaAccountIDKey] != nil
+}
+
+func sessionFunding(e hookrun.Env, root, sessionID, transcript string, policy pinPolicy) claudeFunding {
 	now := e.Time()
 	f := readFunding(root)
 	dir := filepath.Join(e.StateDir, claudeAccountStateDir)
 	path := filepath.Join(dir, hookrun.EvidenceID(sessionID)+".json")
 	var pin accountPin
 	b, readErr := os.ReadFile(path)
-	if !repin && readErr == nil && json.Unmarshal(b, &pin) == nil && pin.Attrs[semconv.TermaAccountIDKey] != nil {
+	if policy != pinReplace && readErr == nil && json.Unmarshal(b, &pin) == nil && pin.Attrs[semconv.TermaAccountIDKey] != nil {
 		if sameAccount(pin.Attrs, f.Attrs) {
 			if now.Sub(pin.At) < time.Minute {
 				return f
 			}
-		} else if !loggedInSince(transcript, sessionID, pin.At) {
+		} else if !canFollowPin(policy, f) && !loggedInSince(transcript, sessionID, pin.At) {
 			if info, err := os.Stat(path); err == nil && now.Sub(info.ModTime()) > time.Hour {
 				_ = os.Chtimes(path, now, now)
 			}
@@ -54,7 +69,7 @@ func sessionFunding(e hookrun.Env, root, sessionID, transcript string, repin boo
 		}
 	}
 	if f.Attrs[semconv.TermaAccountIDKey] == nil {
-		if repin {
+		if policy == pinReplace {
 			_ = os.Remove(path)
 		}
 		return f
@@ -156,7 +171,7 @@ func limitFromTranscript(env hookrun.Env, r *hookrun.Repo, in *claudeHookInput) 
 }
 
 func spoolLimit(env hookrun.Env, r *hookrun.Repo, in *claudeHookInput, kind, source string) bool {
-	funding := sessionFunding(env, r.Root, in.SessionID, in.TranscriptPath, false)
+	funding := sessionFunding(env, r.Root, in.SessionID, in.TranscriptPath, pinKeep)
 	accountID, owned := funding.accountID()
 	env.CaptureFunding(r, in.SessionID, claudeTool, semconv.TermaSessionAccountEvent, funding.FundingEvidence)
 	switch kind {

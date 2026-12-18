@@ -72,7 +72,11 @@ func captureQuota(e hookrun.Env, p *statusLinePayload) bool {
 		return false
 	}
 	projectID := r.ProjectID
-	accountID, orgID, _ := sessionFunding(e, r.Root, p.SessionID, p.TranscriptPath, false).oauthAccount()
+	policy := pinKeep
+	if prev == nil || quotaShiftedBucket(*prev, quota, resets) {
+		policy = pinFollow
+	}
+	accountID, orgID, _ := sessionFunding(e, r.Root, p.SessionID, p.TranscriptPath, policy).oauthAccount()
 	next := quotaState{EmittedAt: now, Quota: quota, Model: p.Model.ID, Resets: resets, ProjectID: r.RouteKey(), AccountID: accountID, OrgID: orgID}
 	if prev != nil && !quotaChanged(*prev, next) && now.Sub(prev.EmittedAt) < hookrun.QuotaHeartbeat {
 		return false
@@ -137,6 +141,38 @@ func quotaChanged(a, b quotaState) bool {
 		}
 	}
 	return false
+}
+
+const quotaResetJitterSeconds int64 = 2
+
+func quotaShiftedBucket(prev quotaState, quota map[string]float64, resets map[string]int64) bool {
+	if len(quota) == 0 {
+		return false
+	}
+	shared := false
+	for k, pct := range quota {
+		prevPct, hadPct := prev.Quota[k]
+		if !hadPct {
+			continue
+		}
+		shared = true
+		prevReset, hadReset := prev.Resets[k]
+		nextReset, hasReset := resets[k]
+		if hadReset && hasReset && resetDeltaSeconds(prevReset, nextReset) > quotaResetJitterSeconds {
+			return true
+		}
+		if pct < prevPct {
+			return true
+		}
+	}
+	return !shared
+}
+
+func resetDeltaSeconds(a, b int64) int64 {
+	if a >= b {
+		return a - b
+	}
+	return b - a
 }
 
 func quotaStatePath(dir, sessionID string) string {
