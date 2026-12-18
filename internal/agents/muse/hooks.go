@@ -2,7 +2,7 @@ package muse
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -41,13 +41,17 @@ func configDir(getenv func(string) string) (string, error) {
 
 var onWindows = runtime.GOOS == "windows"
 
+const unwritableNote = "Muse Code runs hooks through cmd.exe and escapes every quote, so terma's path must hold no spaces or characters cmd treats specially, and terma's folders none of & | < > ^ % ! ( ) \". Left Muse Code's hooks unwritten; move terma to such a folder and run `terma setup` again"
+
+var errUnwritable = errors.New("no quote-free cmd.exe line for terma's path")
+
 func hookLine(command string, windows bool) (string, error) {
 	if !windows {
 		return command, nil
 	}
 	line, ok := hookmgr.CmdBareWrap(command)
 	if !ok {
-		return "", fmt.Errorf("no Windows hook command for %q: Muse Code runs hooks through cmd.exe and escapes every quote, so terma's path must hold no spaces or characters cmd treats specially, and terma's folders none of & | < > ^ %% ! ( ) \"", command)
+		return "", errUnwritable
 	}
 	return line, nil
 }
@@ -78,6 +82,11 @@ var settingsDefaults = map[string]json.RawMessage{"schema_version": json.RawMess
 
 func planHooks(dir string, command func(event string) string, install bool) (hookmgr.Plan, error) {
 	own, err := eventHooks(command, install && onWindows)
+	if errors.Is(err, errUnwritable) {
+		plan, removeErr := planHooks(dir, command, false)
+		plan.Notes = append(plan.Notes, unwritableNote)
+		return plan, removeErr
+	}
 	if err != nil {
 		return hookmgr.Plan{}, err
 	}

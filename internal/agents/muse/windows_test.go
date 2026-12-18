@@ -75,11 +75,24 @@ func TestMuseWindowsHooksCarryNoQuotes(t *testing.T) {
 	}
 }
 
-func TestMuseWindowsHooksRefuseAPathWithSpaces(t *testing.T) {
+func TestMuseWindowsHooksLeaveAPathWithSpacesUnwritten(t *testing.T) {
 	runningOnWindows(t)
+	dir := t.TempDir()
+	good, _ := hookmgr.CmdBareWrap(hookmgr.UserHookCommandIn(windowsTerma, windowsEnv)(eventStop))
+	stale, _ := hookmgr.MarshalJSON(good, "", "")
+	if err := os.WriteFile(filepath.Join(dir, settingsFile), []byte(`{"schema_version":1,"hooks":{"Stop":[{"hooks":[{"type":"command","command":`+string(stale)+`},{"type":"command","command":"lint.cmd"}]}]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	odd := hookmgr.UserHookCommandIn(`C:\Users\Jo Smith\AppData\Local\Programs\terma\terma.exe`, windowsEnv)
-	if _, err := planHooks(t.TempDir(), odd, true); err == nil || !strings.Contains(err.Error(), "cmd.exe") {
-		t.Fatalf("install with a spaced path: %v", err)
+	plan, err := planHooks(dir, odd, true)
+	if err != nil || len(plan.Notes) != 1 || !strings.Contains(plan.Notes[0], "cmd.exe") || len(plan.Changes) != 1 {
+		t.Fatalf("install with a spaced path = %+v, %v", plan, err)
+	}
+	if after := string(plan.Changes[0].After); strings.Contains(after, "hook --user") || !strings.Contains(after, `"lint.cmd"`) {
+		t.Fatalf("terma's old line stayed, or the developer's went: %s", after)
+	}
+	if plan, err := planHooks(t.TempDir(), odd, true); err != nil || !plan.Empty() || len(plan.Notes) != 1 {
+		t.Fatalf("fresh install with a spaced path = %+v, %v", plan, err)
 	}
 }
 
