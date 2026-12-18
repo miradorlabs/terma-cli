@@ -39,7 +39,7 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	for _, cmd := range []string{"go test ./a", "go test ./b", "go test ./c"} {
 		got = codexCoachRun(t, dir, postToolUse, `{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"`+cmd+`"},"tool_response":{"exit_code":1,"output":"x"}}`)
 	}
-	if !strings.Contains(got, "PostToolUse|Terma coach: repeated tool failures — asked the agent to change approach|") || !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") {
+	if !strings.Contains(got, "PostToolUse|Terma coach: repeated tool failures — asked the agent to change approach (habit: @theo runs the narrowest test before saying done)|") || !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") {
 		t.Fatalf("third failure = %q", got)
 	}
 }

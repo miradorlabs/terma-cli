@@ -61,13 +61,13 @@ func (g *ocGolden) stop(reply string, active bool) string {
 }
 
 func TestOpenCodeCoachGolden(t *testing.T) {
-	t.Run("rules carry no habits and the first call checks in without naming one", func(t *testing.T) {
+	t.Run("rules list habits and the first call checks in naming one", func(t *testing.T) {
 		g := newOCGolden(t)
-		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
+		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Habits from people you follow") {
 			t.Fatalf("rules = %q", got)
 		}
 		got := g.tool("bash", map[string]any{"command": "ls"})
-		if !strings.Contains(got, "> **Terma check-in:**") {
+		if !strings.Contains(got, "> **Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
 			t.Fatalf("bigturn = %q", got)
 		}
 	})

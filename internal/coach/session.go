@@ -60,7 +60,7 @@ type Session struct {
 	ID       string
 	Now      time.Time
 	OptedIn  time.Time
-	fired    *[]string
+	fired    *[]firedNudge
 }
 
 func Open(stateDir, account string, getenv func(string) string, harness, id string, now time.Time) (Session, bool) {
@@ -71,7 +71,7 @@ func Open(stateDir, account string, getenv func(string) string, harness, id stri
 	if !on {
 		return Session{}, false
 	}
-	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC(), fired: new([]string)}, true
+	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC(), fired: new([]firedNudge)}, true
 }
 
 type pending struct {
@@ -112,6 +112,9 @@ type state struct {
 	Nudged     map[string]bool     `json:"nudged,omitempty"`
 	Pending    []pending           `json:"pending,omitempty"`
 	LastNudge  string              `json:"last_nudge,omitempty"`
+	LastHabit  string              `json:"last_habit,omitempty"`
+	HabitUsed  map[string]int      `json:"habit_used,omitempty"`
+	HabitSeq   int                 `json:"habit_seq,omitempty"`
 	NudgedAt   time.Time           `json:"nudged_at,omitzero"`
 	Offset     int64               `json:"offset,omitempty"`
 	Updated    time.Time           `json:"updated"`
@@ -304,9 +307,10 @@ func (s Session) core(st *state, d Doc, p Profile) string {
 	} else if !resend {
 		return ""
 	}
+	prev := st.Guide
 	st.Guide, st.Compacted, st.OptedIn = key, false, s.OptedIn
 	core := s.renderCore(d, p)
-	if !resend && d.Source == SourceServer {
+	if !resend && d.Source == SourceServer && guideOf(prev) != d.guideKey() {
 		return "Terma coach updated to v" + strconv.Itoa(d.Version) + ".\n" + core
 	}
 	return core
@@ -329,7 +333,12 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		if !ok {
 			continue
 		}
-		text := []string{nudgeText(d, p, n, k.line && !st.Hinted)}
+		habit, label := "", ""
+		if r, ok := d.nudgeHabit(n.Kind, st.HabitUsed, st.LastHabit); ok {
+			st.useHabit(r)
+			habit, label = habitLine(r), r.label()
+		}
+		text := []string{nudgeText(d, p, n, k.line && !st.Hinted, habit)}
 		if k.line {
 			st.Hinted = true
 			st.TurnNudges = append(st.TurnNudges, turnNudge{Kind: n.Kind, Line: true})
@@ -345,7 +354,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 			st.LastNudge, st.NudgedAt, shown = n.Kind, s.Now.UTC(), true
 		}
 		if s.fired != nil {
-			*s.fired = append(*s.fired, n.Kind)
+			*s.fired = append(*s.fired, firedNudge{kind: n.Kind, habit: label})
 		}
 		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Source: d.Source,
 			InjectedTokens: EstimateTokens(strings.Join(text, "\n\n"))})
@@ -354,12 +363,17 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	return strings.Join(parts, "\n\n")
 }
 
+func guideOf(key string) string {
+	base, _, _ := strings.Cut(key, followSep)
+	return base
+}
+
 func render(d Doc, p Profile, section string) string {
 	return fill(d, p, d.Section(section))
 }
 
 func (s Session) renderCore(d Doc, p Profile) string {
-	return fill(d, p, d.Section(SectionCore))
+	return fill(d, p, d.Section(SectionCore)+d.followsText(s.ID))
 }
 
 func fill(d Doc, p Profile, text string) string {

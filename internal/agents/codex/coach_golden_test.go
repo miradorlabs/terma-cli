@@ -84,25 +84,25 @@ const codexCheckIn = "> **Terma check-in:**"
 
 func TestCodexCoachGoldenBigTurnAndHabits(t *testing.T) {
 	g := newCodexGolden(t)
-	if got := g.start(); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
+	if got := g.start(); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("rename the upload client")
 	got := g.patch("internal/upload/client.go")
-	if !strings.HasPrefix(got, "PostToolUse|") || !strings.Contains(got, codexCheckIn) {
+	if !strings.HasPrefix(got, "PostToolUse|") || !strings.Contains(got, codexCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
 		t.Fatalf("code edit = %s", got)
 	}
 }
 
-func TestCodexCoachGoldenThreeShellCallsCheckIn(t *testing.T) {
+func TestCodexCoachGoldenFirstShellCallChecksInOncePerTurn(t *testing.T) {
 	g := newCodexGolden(t)
 	g.start()
 	g.prompt("add a retry to the upload client")
-	if got := g.shell("ls") + g.shell("pwd"); got != "" {
-		t.Fatalf("two calls printed %s", got)
+	if got := g.shell("ls"); !strings.Contains(got, codexCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
+		t.Fatalf("first call = %s", got)
 	}
-	if got := g.shell("go vet ./..."); !strings.Contains(got, codexCheckIn) {
-		t.Fatalf("third call = %s", got)
+	if got := g.shell("pwd") + g.shell("go vet ./..."); got != "" {
+		t.Fatalf("later calls printed %s", got)
 	}
 }
 
@@ -183,7 +183,7 @@ func TestCodexCoachGoldenInterruptNudgesTheNextPrompt(t *testing.T) {
 	if got := g.run(interrupt, "Interrupt", nil); got != "" {
 		t.Fatalf("interrupt printed %s", got)
 	}
-	if got := g.prompt("no, only the download client"); !strings.Contains(got, "stopped your last turn") {
+	if got := g.prompt("no, only the download client"); !strings.Contains(got, "stopped your last turn") || !strings.Contains(got, "Followed habit: @theo normally") {
 		t.Fatalf("next prompt = %s", got)
 	}
 }

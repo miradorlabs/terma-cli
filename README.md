@@ -81,10 +81,12 @@ terma route explain [path] # check locally whether a repo/path is collected and 
 
 ## Coach (experimental)
 
-Type `terma on` in Claude Code to turn the coach on. It watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it. The coaching guide comes from your Terma account: the relay downloads the latest one for the signed-in person, and the built-in copy is used until it arrives or when it cannot be checked.
+Type `terma on` in Claude Code to turn the coach on. It watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it. The habits of people you follow are listed in the session-start rules, within a small fixed budget that rotates across sessions when you follow many people. Every coach hint also names one followed habit that matches its signal (a plan habit for a big turn, a narrow-test habit for a failure or an untested change), rotating so the same habit isn't repeated turn after turn, and the visible notice names it too. When it plausibly fits, the Terma line opens with it, e.g. "@theo normally writes a 3-line plan before touching more than one file — worth trying here." `terma stats` counts a habit as used when a reply credits it that way.
 
 ```bash
-terma coach pack     # which guide hooks use: server vN, embedded vN or override vN
+terma follow         # list who you follow; the default follows come from the habit packs (today the demo developer @theo)
+terma unfollow @theo # back to the base coach (remembered)
+terma follow @theo   # follow @theo again (the bare handle `theo` works too)
 terma stats          # nudges, how often the line was written, snoozes, helped rate, ~token cost
 ```
 

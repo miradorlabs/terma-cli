@@ -45,6 +45,7 @@ func (s Session) Stop(reply string, active bool, scan UsageScan) string {
 		}
 		st.Replied, st.ReplyLines = false, ""
 		emitted := EstimateTokens(lines)
+		s.credit(lines)
 		if len(st.TurnNudges) == 0 {
 			if emitted > 0 {
 				yes := true
@@ -58,13 +59,25 @@ func (s Session) Stop(reply string, active bool, scan UsageScan) string {
 			s.settle(st, lines, emitted)
 		case !active && !st.Blocked && reply != "":
 			st.Blocked = true
-			out = backstopReason
+			out = backstopReason + s.backstopHabit(st)
 			s.record(Record{Event: EventInject, Kind: "backstop", InjectedTokens: EstimateTokens(out)})
 		default:
 			s.settle(st, "", 0)
 		}
 	})
 	return out
+}
+
+func (s Session) backstopHabit(st *state) string {
+	d := s.load()
+	r, ok := d.habitByKey(st.LastHabit)
+	if !ok {
+		if r, ok = d.nudgeHabit(kindBackstop, st.HabitUsed, st.LastHabit); !ok {
+			return ""
+		}
+		st.useHabit(r)
+	}
+	return habitLine(r)
 }
 
 func (s Session) settle(st *state, lines string, tokens int) {
@@ -90,6 +103,15 @@ func (s Session) Replied(reply string) {
 			st.ReplyLines = strings.TrimSpace(st.ReplyLines + "\n" + lines)
 		}
 	})
+}
+
+func (s Session) credit(lines string) {
+	if lines == "" {
+		return
+	}
+	for _, c := range s.load().credits(lines) {
+		s.record(Record{Event: EventHabit, Author: c.Author, Habit: c.Habit, EmittedTokens: EstimateTokens(c.Line)})
+	}
 }
 
 func HasLine(reply string) bool { return TermaLines(reply) != "" }

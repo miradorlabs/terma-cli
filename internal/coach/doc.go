@@ -42,6 +42,9 @@ var (
 )
 
 type Doc struct {
+	follows  []HabitProfile
+	budget   FollowConfig
+	followID string
 	ID       string
 	Version  int
 	Source   string
@@ -108,11 +111,17 @@ var embeddedDoc = sync.OnceValue(func() Doc {
 
 func Embedded() Doc { return embeddedDoc() }
 
-func (d Doc) key() string { return d.ID + "@" + strconv.Itoa(d.Version) + "#" + d.Rev }
+func (d Doc) guideKey() string { return d.ID + "@" + strconv.Itoa(d.Version) + "#" + d.Rev }
+
+func (d Doc) key() string { return d.guideKey() + d.followID }
 
 func PackPath(stateDir string) string { return filepath.Join(stateDir, DirName, packDir, liveFile) }
 
 func Load(stateDir, account string) Doc {
+	return loadBase(stateDir, account).withFollows(stateDir)
+}
+
+func loadBase(stateDir, account string) Doc {
 	if stateDir == "" {
 		return Embedded()
 	}

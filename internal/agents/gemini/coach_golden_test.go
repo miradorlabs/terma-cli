@@ -78,21 +78,21 @@ const geminiCheckIn = "> **Terma check-in:**"
 
 func TestGeminiCoachGoldenBigTurnAndHabits(t *testing.T) {
 	g := newGeminiGolden(t)
-	if got := g.start(); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
+	if got := g.start(); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("rename the upload client")
-	if got := g.write("client.go"); !strings.HasPrefix(got, "AfterTool|") || !strings.Contains(got, geminiCheckIn) {
+	if got := g.write("client.go"); !strings.HasPrefix(got, "AfterTool|") || !strings.Contains(got, geminiCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
 		t.Fatalf("code edit = %s", got)
 	}
 	g = newGeminiGolden(t)
 	g.start()
 	g.prompt("add a retry to the upload client")
-	if got := g.shell("ls") + g.shell("pwd"); got != "" {
-		t.Fatalf("two calls printed %s", got)
+	if got := g.shell("ls"); !strings.Contains(got, geminiCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
+		t.Fatalf("first call = %s", got)
 	}
-	if got := g.shell("go vet ./..."); !strings.Contains(got, geminiCheckIn) {
-		t.Fatalf("third call = %s", got)
+	if got := g.shell("pwd") + g.shell("go vet ./..."); got != "" {
+		t.Fatalf("later calls printed %s", got)
 	}
 }
 

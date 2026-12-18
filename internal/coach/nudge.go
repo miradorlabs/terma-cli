@@ -20,6 +20,7 @@ const (
 	kindInterrupt = "interrupt"
 	kindSelf      = "self"
 	kindNoTest    = "stop_no_test"
+	kindBackstop  = "backstop"
 )
 
 const (
@@ -44,7 +45,12 @@ var kinds = map[string]kind{
 
 func nudgeSection(k string) string { return "nudge-" + strings.ReplaceAll(k, "_", "-") }
 
-func nudgeText(d Doc, p Profile, n pending, hint bool) string {
+type firedNudge struct {
+	kind  string
+	habit string
+}
+
+func nudgeText(d Doc, p Profile, n pending, hint bool, habit string) string {
 	text := d.Section(nudgeSection(n.Kind))
 	if text == "" {
 		text = Embedded().Section(nudgeSection(n.Kind))
@@ -54,7 +60,7 @@ func nudgeText(d Doc, p Profile, n pending, hint bool) string {
 		h = "\n> " + MuteHint
 	}
 	text = strings.NewReplacer("{{tool}}", n.Tool, "{{count}}", strconv.Itoa(n.Count), "{{hint}}", h).Replace(text)
-	return fill(d, p, text)
+	return fill(d, p, text+habit)
 }
 
 func CommandShape(command string) string {
@@ -101,8 +107,11 @@ func (s Session) Notice() string {
 	if s.fired == nil {
 		return ""
 	}
-	for _, k := range *s.fired {
-		if p, ok := noticePhrases[k]; ok {
+	for _, f := range *s.fired {
+		if p, ok := noticePhrases[f.kind]; ok {
+			if f.habit != "" {
+				p += " (habit: " + f.habit + ")"
+			}
 			return "Terma coach: " + p
 		}
 	}

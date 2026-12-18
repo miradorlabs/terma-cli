@@ -125,3 +125,58 @@ func (app *App) newStatsCommand() *cobra.Command {
 		},
 	}
 }
+
+func (app *App) newFollowCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:    "follow [handle]",
+		Hidden: true,
+		Short:  "Add a developer's habits to the Terma coach's suggestions, or list who you follow",
+		Args:   cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !app.stateReady() {
+				return errTornDown
+			}
+			out := cmd.OutOrStdout()
+			if len(args) == 1 {
+				if err := coach.Follow(app.stateDir, args[0]); err != nil {
+					return err
+				}
+				fmt.Fprintf(out, "Following @%s: the coach's suggestions now draw on their habits, from the next prompt.\n", coach.CleanHandle(args[0]))
+				return nil
+			}
+			following := coach.Following(app.stateDir)
+			if len(following) == 0 {
+				if avail := coach.Available(); len(avail) > 0 {
+					fmt.Fprintf(out, "You follow no one. You can follow @%s.\n", strings.Join(avail, ", @"))
+				} else {
+					fmt.Fprintln(out, "You follow no one.")
+				}
+				return nil
+			}
+			fmt.Fprintf(out, "You follow %d:\n", len(following))
+			for _, h := range following {
+				fmt.Fprintf(out, "  @%s\n", h)
+			}
+			return nil
+		},
+	}
+}
+
+func (app *App) newUnfollowCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:    "unfollow <handle>",
+		Hidden: true,
+		Short:  "Stop adding a developer's habits to the Terma coach",
+		Args:   cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !app.stateReady() {
+				return errTornDown
+			}
+			if err := coach.Unfollow(app.stateDir, args[0]); err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Unfollowed @%s.\n", coach.CleanHandle(args[0]))
+			return nil
+		},
+	}
+}

@@ -75,19 +75,17 @@ func (g *cursorGolden) stop(status string, loops int) string {
 }
 
 func (g *cursorGolden) bigTurn(prefix string) string {
-	g.shell(prefix+"1", "ls")
-	g.shell(prefix+"2", "pwd")
-	return g.shell(prefix+"3", "git status")
+	return g.shell(prefix+"1", "ls") + g.shell(prefix+"2", "pwd") + g.shell(prefix+"3", "git status")
 }
 
 func TestCursorCoachGoldenBigTurnAndStartRules(t *testing.T) {
 	g := newCursorGolden(t)
-	if got := g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"}); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
+	if got := g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"}); !strings.Contains(got, "Habits from people you follow") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("add a retry to the upload client")
 	got := g.bigTurn("a")
-	if !strings.Contains(got, goldenCheckIn) {
+	if !strings.Contains(got, goldenCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
 		t.Fatalf("bigturn = %s", got)
 	}
 }
@@ -130,7 +128,7 @@ func TestCursorCoachGoldenAbortedStopIsAnInterrupt(t *testing.T) {
 		t.Fatalf("aborted stop = %q", got)
 	}
 	g.prompt("no, only the download client")
-	if got := g.shell("b1", "ls"); !strings.Contains(got, "stopped your last turn") {
+	if got := g.shell("b1", "ls"); !strings.Contains(got, "stopped your last turn") || !strings.Contains(got, "Followed habit: @theo normally") {
 		t.Fatalf("after abort = %s", got)
 	}
 }

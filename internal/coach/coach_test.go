@@ -155,7 +155,7 @@ func TestRepeatedPromptInjectsLoopsSection(t *testing.T) {
 	}
 }
 
-func TestBigTurnInjectsCheckInsOncePerSession(t *testing.T) {
+func TestBigTurnInjectsCheckInsOncePerTurn(t *testing.T) {
 	s := open(t, t.TempDir())
 	s.Start(prof)
 	for i := range BigTurnEdits {
@@ -165,12 +165,16 @@ func TestBigTurnInjectsCheckInsOncePerSession(t *testing.T) {
 	if !strings.Contains(out, "check-in due") || !strings.Contains(out, "prompt habits") {
 		t.Fatalf("big turn: %q", out)
 	}
+	s.Observe(Call{Tool: "Edit", Input: "z", Edit: true})
+	if out := s.Take(prof); out != "" {
+		t.Fatalf("check-ins twice in one turn: %q", out)
+	}
 	s.Prompt(prof, "now the next big job")
 	for i := range BigTurnEdits {
 		s.Observe(Call{Tool: "Edit", Input: string(rune('k' + i)), Edit: true})
 	}
-	if out := s.Take(prof); out != "" {
-		t.Fatalf("check-ins twice: %q", out)
+	if out := s.Take(prof); !strings.Contains(out, "Terma check-in") || strings.Contains(out, "check-in due") {
+		t.Fatalf("next turn check-in: %q", out)
 	}
 }
 
@@ -327,11 +331,16 @@ func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
 	if n := s.Notice(); n != "" {
 		t.Fatalf("notice without a nudge: %q", n)
 	}
+	s.Observe(Call{Tool: "Bash", Shape: "ls", Input: "ls"})
+	s.Take(prof)
+	if n := s.Notice(); n != "Terma coach: big turn — asked the agent for a check-in (habit: @theo plans before multi-file edits)" {
+		t.Fatalf("bigturn notice = %q", n)
+	}
 	for _, in := range []string{"go test ./a", "go test ./b", "go test ./c"} {
 		s.Observe(Call{Tool: "Bash", Shape: "go test", Input: in, Failed: true})
 	}
 	s.Take(prof)
-	if n := s.Notice(); n != "Terma coach: repeated tool failures — asked the agent to change approach" {
+	if n := s.Notice(); n != "Terma coach: repeated tool failures — asked the agent to change approach (habit: @theo runs the narrowest test before saying done)" {
 		t.Fatalf("notice = %q", n)
 	}
 	if s.Take(prof); s.Notice() != "" {

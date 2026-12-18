@@ -26,6 +26,7 @@ func publishGuide(t *testing.T, dir string, e Envelope) {
 }
 
 func TestLoadSelectsOverrideThenAccountGuideThenEmbedded(t *testing.T) {
+	noFollows(t)
 	dir := t.TempDir()
 	publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
 	for _, account := range []string{"", secondAccount} {
@@ -64,6 +65,7 @@ func TestLoadFallsBackWhenTheServerEnvelopeIsInvalid(t *testing.T) {
 		"version":     func(e *Envelope) { e.Version++ },
 	} {
 		t.Run(name, func(t *testing.T) {
+			noFollows(t)
 			dir := t.TempDir()
 			publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
 			e, _, ok := ReadEnvelope(dir, firstAccount)
@@ -166,6 +168,7 @@ func serverSession(t *testing.T) Session {
 }
 
 func TestLegacySessionResendsCoreAndCheckIns(t *testing.T) {
+	noFollows(t)
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
 	if err := os.MkdirAll(filepath.Dir(s.path()), 0o700); err != nil {
@@ -221,6 +224,7 @@ func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {
 }
 
 func TestServerFallbackResendsCoreSilently(t *testing.T) {
+	noFollows(t)
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
 	s.Start(prof)
@@ -290,5 +294,23 @@ func TestStartAfterARevisionResetsSections(t *testing.T) {
 	s.Prompt(prof, "second repeated prompt")
 	if out := s.Prompt(prof, "second repeated prompt"); !strings.Contains(out, section) {
 		t.Fatalf("section not reset by start: %q", out)
+	}
+}
+
+func TestFollowChangeResendsCoreWithoutAnnouncingAServerUpdate(t *testing.T) {
+	usePacks(t, FollowConfig{Defaults: []string{"ada"}, MaxHabits: 8, MaxChars: 600}, adaLin)
+	s := serverSession(t)
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+	if out := s.Start(prof); !strings.Contains(out, "@ada normally") {
+		t.Fatalf("start: %q", out)
+	}
+	if err := Follow(s.StateDir, "lin"); err != nil {
+		t.Fatal(err)
+	}
+	if out := s.Take(prof); strings.Contains(out, "updated to") || !strings.Contains(out, "@lin normally") {
+		t.Fatalf("follow change: %q", out)
+	}
+	if out := s.Take(prof); out != "" {
+		t.Fatalf("repeated resend: %q", out)
 	}
 }

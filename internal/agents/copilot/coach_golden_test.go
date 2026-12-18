@@ -93,18 +93,16 @@ func (g *copilotGolden) reply(text string, active bool) string {
 }
 
 func (g *copilotGolden) bigTurn() string {
-	g.bash("ls")
-	g.bash("pwd")
-	return g.bash("git status")
+	return g.bash("ls") + g.bash("pwd") + g.bash("git status")
 }
 
 func TestCopilotCoachGoldenBigTurnAndStartRules(t *testing.T) {
 	g := newCopilotGolden(t)
-	if got, _ := g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"}); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
+	if got, _ := g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"}); !strings.Contains(got, "Habits from people you follow") {
 		t.Fatalf("start = %q", got)
 	}
 	g.prompt("add a retry to the upload client")
-	if got := g.bigTurn(); !strings.Contains(got, goldenCheckIn) {
+	if got := g.bigTurn(); !strings.Contains(got, goldenCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
 		t.Fatalf("bigturn = %q", got)
 	}
 }
