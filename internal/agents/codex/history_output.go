@@ -145,7 +145,7 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, c
 	const shortHeader = len("Wall time: 0.0000 seconds\nProcess exited with code 0\nOutput:\n")
 	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-len(header))
 	if status == "completed" && item.ExitCode != nil && *item.ExitCode == 0 {
-		if _, ok := p.commitInput(call, p.itemCwd); ok {
+		if _, ok := p.commitInput(call.Arguments, p.itemCwd); call.Name != "exec_command" || ok {
 			p.addCommit(codexCommandText(item.Command), body, ts)
 		}
 	}
@@ -189,15 +189,22 @@ func (p *codexHistoryParser) emitMCP(raw json.RawMessage, id, status string, ms 
 	return p.emitToolResult(id, item.Tool, string(item.Arguments), out, codexContentLimit, status == "completed", ms, p.traceBytes, ts, cStrKV("mcp_server", item.Server), cStrKV("tool_namespace", "mcp__"+item.Server))
 }
 
-func (p *codexHistoryParser) commitInput(call codexPendingCall, cwd string) (string, bool) {
-	if call.Name != "exec_command" {
-		return "", true
+func (p *codexHistoryParser) recordCommit(args, out string, ts time.Time) {
+	header, body, ok := strings.Cut(out, "\nOutput:\n")
+	if !ok || len(header) > 512 || !strings.Contains("\n"+header+"\n", "\nProcess exited with code 0\n") && !strings.HasPrefix(header+"\n", "Exit code: 0\n") {
+		return
 	}
+	if cmd, ok := p.commitInput(args, p.cwd); ok {
+		p.addCommit(cmd, body, ts)
+	}
+}
+
+func (p *codexHistoryParser) commitInput(args, cwd string) (string, bool) {
 	var input struct {
 		Cmd     string `json:"cmd"`
 		Workdir string `json:"workdir"`
 	}
-	if json.Unmarshal([]byte(call.Arguments), &input) != nil || ambiguousCodexCwd(input.Workdir) {
+	if json.Unmarshal([]byte(args), &input) != nil || ambiguousCodexCwd(input.Workdir) {
 		return "", false
 	}
 	if input.Workdir == "" {
@@ -206,16 +213,9 @@ func (p *codexHistoryParser) commitInput(call codexPendingCall, cwd string) (str
 	if filepath.IsLocal(input.Workdir) && !strings.HasPrefix(input.Workdir, "file://") {
 		input.Workdir = filepath.Join(p.cwd, input.Workdir)
 	}
-	dir, ok := p.resultCwd(input.Workdir)
+	location := codexHistoryParser{cwd: p.cwd}
+	dir, ok := location.resultCwd(input.Workdir)
 	return input.Cmd, ok && dir == cwd
-}
-
-func (p *codexHistoryParser) recordCommit(cmd, out string, ts time.Time) {
-	header, body, ok := strings.Cut(out, "\nOutput:\n")
-	if !ok || len(header) > 512 || !strings.Contains("\n"+header+"\n", "\nProcess exited with code 0\n") && !strings.HasPrefix(header+"\n", "Exit code: 0\n") {
-		return
-	}
-	p.addCommit(cmd, body, ts)
 }
 
 func (p *codexHistoryParser) addCommit(cmd, body string, ts time.Time) {

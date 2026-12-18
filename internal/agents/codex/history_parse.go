@@ -73,8 +73,8 @@ type codexHistoryParser struct {
 	segCwd         string
 	segHasStart    bool
 	segCount       int
-	segGit         []agents.HistoryGit
 	segNative      []*logspb.LogRecord
+	segGit         []agents.HistoryGit
 	segSupplements []*logspb.LogRecord
 	multiCwd       bool
 	emittedAny     bool
@@ -289,6 +289,11 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return nil
 			}
 			if ok, err := p.placeItem(item.ID, pl.TurnID, item.Cwd, ts); err != nil || !ok {
+				if err == nil && !p.scanOnly && p.wrapperLocation != nil && p.itemCwd == p.cwd &&
+					item.Type == "CommandExecution" && item.Status == "completed" && item.ExitCode != nil && *item.ExitCode == 0 {
+					p.addCommit(codexCommandText(item.Command), "", ts)
+					return p.maybeFlushSegmentChunk()
+				}
 				return err
 			}
 			if p.scanOnly {
@@ -427,9 +432,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		p.completeCommand(pl.CallID, out)
 		success := codexToolSuccess(call.Name, pl.Output, out)
 		if success && call.Name == "exec_command" {
-			if cmd, ok := p.commitInput(call, p.cwd); ok {
-				p.recordCommit(cmd, out, ts)
-			}
+			p.recordCommit(call.Arguments, out, ts)
 		}
 		durMs := int64(-1)
 		if !call.At.IsZero() && !ts.IsZero() && !ts.Before(call.At) {

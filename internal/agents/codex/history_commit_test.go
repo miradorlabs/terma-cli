@@ -72,7 +72,7 @@ func TestHistoryCommitWorkdir(t *testing.T) {
 
 func TestHistoryCommitQuiet(t *testing.T) {
 	p := codexHistoryParser{cwd: workPath("repo")}
-	p.recordCommit("git commit -qm bird", "Process exited with code 0\nOutput:\n", time.Now())
+	p.recordCommit(`{"cmd":"git commit -qm bird"}`, "Process exited with code 0\nOutput:\n", time.Now())
 	if len(p.segGit) != 1 {
 		t.Fatal("lost quiet commit")
 	}

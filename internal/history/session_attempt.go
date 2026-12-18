@@ -105,7 +105,7 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 				return err
 			}
 		}
-		if seg.RecordCount == 0 {
+		if seg.RecordCount == 0 && len(seg.Git) == 0 {
 			return nil
 		}
 		target, ok := e.resolver.resolvePlanned(ctx, seg, e.sp.unknownCwds)

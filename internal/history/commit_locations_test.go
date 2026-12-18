@@ -127,3 +127,102 @@ func TestHistoryCommitScanVersion(t *testing.T) {
 		t.Fatalf("missing pending result: %s", routedRecords(scans))
 	}
 }
+
+func TestHistoryCommitSuppressedWrapper(t *testing.T) {
+	for _, coverage := range []string{"global", "only-a"} {
+		t.Run(coverage, func(t *testing.T) {
+			e := codexRoutingEnv(t)
+			st := twoOrgState(e.now, true)
+			if coverage == "global" {
+				st.Projects = st.Projects[2:]
+			} else {
+				st.Projects = st.Projects[:1]
+			}
+			st.Projects[0].Policy.GitHooks = true
+			id := confUUID("codex", "suppressed-commit", 1)
+			roll := newCodexConfRollout(e).meta(id, e.repoA, nil).turn("turn", e.repoA).user("Record edits")
+			item := func(v map[string]any) {
+				roll.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "turn", "item": v})
+			}
+			edit := func(tag string) {
+				item(map[string]any{"type": "FileChange", "id": tag, "status": "completed", "cwd": e.repoA, "changes": map[string]any{filepath.Join(e.repoA, "note.txt"): map[string]string{"type": "update"}}})
+			}
+			commit := func(label string) string {
+				hookruntest.WriteFile(t, e.repoA, "note.txt", label+"\n")
+				commitGit(t, e.repoA, "add", "note.txt")
+				out := commitGit(t, e.repoA, "-c", "user.name=Sample", "-c", "user.email=sample@example.test", "commit", "-m", label)
+				item(map[string]any{"type": "CommandExecution", "id": label, "status": "completed", "cwd": e.repoA, "command": []string{"git", "commit", "-m", label}, "exit_code": 0, "aggregated_output": out})
+				return commitGit(t, e.repoA, "rev-parse", "HEAD")
+			}
+			edit("first")
+			roll.add("response_item", map[string]any{"type": "custom_tool_call", "name": "exec", "call_id": "wrapper", "input": "run()"})
+			item(map[string]any{"type": "CommandExecution", "id": "visit", "status": "completed", "cwd": e.repoB, "command": []string{"pwd"}, "exit_code": 0, "aggregated_output": e.repoB})
+			hidden := commit("hidden")
+			if coverage == "global" {
+				item(map[string]any{"type": "CommandExecution", "id": "back", "status": "completed", "cwd": e.repoB, "command": []string{"pwd"}, "exit_code": 0, "aggregated_output": e.repoB})
+			}
+			roll.add("response_item", map[string]any{"type": "custom_tool_call_output", "call_id": "wrapper", "output": "complete"})
+			human := commit("manual")
+			edit("second")
+			fresh := commit("fresh")
+			roll.done("turn").write(e, id)
+			calls := map[string]int{}
+			var records []string
+			for _, r := range e.upload(st, []string{"codex"}).records() {
+				switch confEventName(r.log) {
+				case "codex.tool_result":
+					call, _ := confAttr(r.attrs, "call_id")
+					calls[call]++
+				case semconv.TermaCommitEvent:
+					sha, _ := confAttr(r.attrs, semconv.VCSRefHeadRevisionKey)
+					records = append(records, sha)
+				}
+			}
+			wantB := 0
+			if coverage == "global" {
+				wantB = 1
+			}
+			if calls["hidden"] != 0 || calls["wrapper"] != 0 || calls["manual"] != 1 || calls["fresh"] != 1 || calls["visit"] != wantB || calls["back"] != wantB {
+				t.Errorf("unexpected results %v", calls)
+			}
+			if len(records) != 1 || records[0] != fresh {
+				t.Fatalf("records %v, want only fresh %s, suppressed %s, manual %s", records, fresh, hidden, human)
+			}
+		})
+	}
+}
+
+func TestHistoryCommitInputDoesNotBindWrapper(t *testing.T) {
+	e := codexRoutingEnv(t)
+	st := twoOrgState(e.now, true)
+	st.Projects = st.Projects[2:]
+	st.Projects[0].Policy.GitHooks = true
+	id := confUUID("codex", "pending-wrapper", 1)
+	roll := newCodexConfRollout(e).meta(id, e.repoA, nil).turn("turn", e.repoA).user("Record edits")
+	item := func(v map[string]any) {
+		roll.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "turn", "item": v})
+	}
+	item(map[string]any{"type": "FileChange", "id": "edit", "status": "completed", "cwd": e.repoB, "changes": map[string]any{filepath.Join(e.repoB, "note.txt"): map[string]string{"type": "add"}}})
+	hookruntest.WriteFile(t, e.repoB, "note.txt", "Bird\n")
+	commitGit(t, e.repoB, "add", "note.txt")
+	out := commitGit(t, e.repoB, "-c", "user.name=Sample", "-c", "user.email=sample@example.test", "commit", "-m", "Bird")
+	roll.add("response_item", map[string]any{"type": "custom_tool_call", "name": "exec", "call_id": "wrapper", "input": "run()"})
+	args, _ := json.Marshal(map[string]string{"cmd": "git status", "workdir": e.repoB})
+	roll.add("response_item", map[string]any{"type": "function_call", "name": "exec_command", "call_id": "pending", "arguments": string(args)})
+	item(map[string]any{"type": "CommandExecution", "id": "pending", "status": "completed", "cwd": e.repoA, "command": []string{"git", "status"}, "exit_code": 0})
+	item(map[string]any{"type": "CommandExecution", "id": "later", "status": "completed", "command": []string{"git", "commit", "-m", "Bird"}, "exit_code": 0, "aggregated_output": out})
+	roll.add("response_item", map[string]any{"type": "custom_tool_call_output", "call_id": "wrapper", "output": "done"})
+	roll.done("turn").write(e, id)
+	var repo string
+	for _, r := range e.upload(st, []string{"codex"}).records() {
+		if confEventName(r.log) == semconv.TermaCommitEvent {
+			t.Error("credited a commit from B without a result routed there by the wrapper")
+		}
+		if call, _ := confAttr(r.attrs, "call_id"); call == "later" {
+			repo, _ = confAttr(r.res, semconv.VCSRepositoryNameKey)
+		}
+	}
+	if repo != "app" {
+		t.Fatalf("later command assigned to %q, want app", repo)
+	}
+}
