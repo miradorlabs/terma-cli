@@ -523,8 +523,8 @@
       "name": "Claude Desktop (Code)",
       "role": "default",
       "first": "4.16336.0",
-      "last": "19.39161.1",
-      "builds": 24,
+      "last": "19.39161.4",
+      "builds": 25,
       "current": true,
       "params": {
         "output_config": {
@@ -562,7 +562,8 @@
               },
               "case_insensitive_paths": false,
               "classifier_facts": {
-                "bashPrescreenRetry": "true"
+                "bashPrescreenRetry": "true",
+                "restoresDroppedCd": "true"
               },
               "classify_all_shell": false,
               "git_state": {
@@ -651,10 +652,6 @@
                   },
                   {
                     "rule": "mcp__ccd_session_mgmt__set_session_title",
-                    "source": "cliArg"
-                  },
-                  {
-                    "rule": "mcp__ccd_session_mgmt__send_message",
                     "source": "cliArg"
                   },
                   {
@@ -1021,8 +1018,8 @@
       "name": "Claude Desktop (Code)",
       "role": "side_request",
       "first": "4.16336.0",
-      "last": "19.39161.1",
-      "builds": 24,
+      "last": "19.39161.4",
+      "builds": 25,
       "current": true
     }
   ]
