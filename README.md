@@ -1,15 +1,45 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terma-logo-dark.svg">
-    <img src="docs/assets/terma-logo-light.svg" alt="terma" width="200">
-  </picture>
+  <a href="https://terma.ai">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terma-hero-dark.svg">
+      <img src="docs/assets/terma-hero-light.svg" alt="terma cli — Every agent session, connected to Terma." width="896">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/miradorlabs/terma-cli/releases/latest"><img src="https://img.shields.io/github/v/release/miradorlabs/terma-cli?style=flat&amp;label=release&amp;color=6b4fe0&amp;labelColor=21262d" alt="Latest release"></a>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/miradorlabs/terma-cli?style=flat&amp;label=go&amp;color=1d5c96&amp;labelColor=21262d" alt="Go version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/miradorlabs/terma-cli?style=flat&amp;label=license&amp;color=30363d&amp;labelColor=21262d" alt="MIT license"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-30363d?style=flat&amp;labelColor=21262d" alt="Platforms: macOS, Linux, Windows"></a>
+  <a href="https://github.com/miradorlabs/terma-cli/releases"><img src="https://img.shields.io/badge/verified-Ed25519%20%C2%B7%20Attested-1f6f43?style=flat&amp;labelColor=21262d" alt="Verified: Ed25519 signed and GitHub attested"></a>
+</p>
+
+<p align="center">
+  <a href="#supported-agents">Agents</a> &middot;
+  <a href="#install">Install</a> &middot;
+  <a href="#setup">Setup</a> &middot;
+  <a href="#commands">Commands</a> &middot;
+  <a href="#on-your-machine">On your machine</a> &middot;
+  <a href="#contributing">Contributing</a> &middot;
+  <a href="https://terma.ai">terma.ai &#8599;</a>
 </p>
 
 Single static Go binary that connects coding agents to [Terma](https://terma.ai) via a local loopback relay and optional git commit trailers (`Agent-Session-Id` / `Agent-Tool`).
 
-**Supported agents:** Claude Code, Codex, GitHub Copilot, [OMP](https://github.com/can1357/oh-my-pi), and on macOS/Linux: Antigravity (`agy`), Grok Build (`grok`), OpenCode, [Pi](https://pi.dev), and Muse Code.
+> [!IMPORTANT]
+> `terma` 0.4.x+ routes session data to your personal organization's default project only (multi-org routing is not supported — use the latest `0.3.x` release if you need to record for other organizations). Upgrading from `0.3.x` requires re-running `terma setup`.
 
-> **0.4.x+ note:** `terma` 0.4.x+ routes session data to your personal organization's default project only (multi-org routing is not supported — use the latest `0.3.x` release if you need to record for other organizations). Upgrading from `0.3.x` requires re-running `terma setup`.
+## Supported agents
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terma-agents-dark.svg">
+    <img src="docs/assets/terma-agents-light.svg" alt="Supported agents — macOS, Linux, Windows: Claude Code, Codex, GitHub Copilot, OMP. macOS, Linux: Antigravity (agy), Grok Build (grok), OpenCode, Pi, Muse Code." width="896">
+  </picture>
+</p>
+
+<sub>Links: <a href="https://github.com/can1357/oh-my-pi">OMP</a> &middot; <a href="https://pi.dev">Pi</a></sub>
 
 ## Install
 
