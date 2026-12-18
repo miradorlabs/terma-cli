@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -32,11 +31,9 @@ type grokRig struct {
 
 func newGrokRig(t *testing.T) *grokRig {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("grok history is not read on Windows")
-	}
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("GROK_HOME", filepath.Join(home, ".grok"))
 	none, _ := filepath.EvalSymlinks(t.TempDir())
 	g := &grokRig{t: t, home: home, sessions: filepath.Join(home, ".grok", "sessions"), collected: hookruntest.InitRepo(t), excluded: hookruntest.InitRepo(t),

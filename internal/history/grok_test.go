@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -39,11 +38,9 @@ func grokTestLine(t *testing.T, seq int, at time.Time, update map[string]any) st
 
 func grokHistorySegments(t *testing.T) (string, []agents.HistorySegment) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("grok history is not read on Windows")
-	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("GROK_HOME", filepath.Join(home, ".grok"))
 	repo := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	file := filepath.Join(repo, "main.go")

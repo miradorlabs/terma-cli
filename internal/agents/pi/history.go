@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -32,9 +31,6 @@ var errSessionChanged = errors.New("the Pi transcript names another session than
 func (Agent) SourceSystem() string { return name }
 
 func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
-	if runtime.GOOS == "windows" {
-		return nil, nil
-	}
 	roots, err := pisession.PiSessionRoots()
 	if err != nil {
 		return nil, err

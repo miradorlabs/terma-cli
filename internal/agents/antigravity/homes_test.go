@@ -256,7 +256,8 @@ func TestAntigravityRefreshCopiesNoSwitchedOffHook(t *testing.T) {
 		t.Fatalf("refresh = %q, %v, %v; want %q", changed, ok, err, hooksAt(h.gemini))
 	}
 	got := hookruntest.ReadFile(t, filepath.Join(h.gemini, "config"), "hooks.json")
-	if strings.Contains(got, "/old/terma") || !strings.Contains(got, exe) {
+	inJSON, _ := json.Marshal(exe)
+	if strings.Contains(got, "/old/terma") || !strings.Contains(got, string(inJSON[1:len(inJSON)-1])) {
 		t.Errorf("terma's commands were not refreshed:\n%s", got)
 	}
 	if on := member(t, hooksAt(h.gemini), "terma").(map[string]any)["enabled"]; on != false {

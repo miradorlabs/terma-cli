@@ -14,7 +14,7 @@ import (
 
 func FuzzGrokHistoryParse(f *testing.F) {
 	if runtime.GOOS == "windows" {
-		f.Skip("grok history is not read on Windows")
+		f.Skip("the fuzz seeds use POSIX paths")
 	}
 	cwd := "/fuzz/work"
 	seed := &grokLines{t: &testing.T{}, id: sessA}

@@ -7,6 +7,8 @@ import (
 	"io"
 	"strconv"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/winpath"
 )
 
 const museLineLimit = 8 << 20
@@ -167,6 +169,15 @@ type metadata struct {
 	ContextWindowTokens       json.RawMessage `json:"context_window_tokens"`
 	CompactionThreshold       json.RawMessage `json:"compaction_threshold"`
 	CompactionThresholdTokens json.RawMessage `json:"compaction_threshold_tokens"`
+}
+
+func (m *metadata) UnmarshalJSON(b []byte) error {
+	type plain metadata
+	if err := json.Unmarshal(b, (*plain)(m)); err != nil {
+		return err
+	}
+	m.WorkspaceRoot = winpath.StripExtended(m.WorkspaceRoot)
+	return nil
 }
 
 type effect struct {

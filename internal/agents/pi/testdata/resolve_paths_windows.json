@@ -1,0 +1,130 @@
+{
+ "cwd": "C:\\Users\\user\\work\\repo",
+ "home": "C:\\Users\\user",
+ "cases": [
+  {
+   "input": "notes.txt",
+   "resolved": "C:\\Users\\user\\work\\repo\\notes.txt"
+  },
+  {
+   "input": ".\\src\\a.go",
+   "resolved": "C:\\Users\\user\\work\\repo\\src\\a.go"
+  },
+  {
+   "input": "./src/a.go",
+   "resolved": "C:\\Users\\user\\work\\repo\\src\\a.go"
+  },
+  {
+   "input": "..\\other\\secret.go",
+   "resolved": "C:\\Users\\user\\work\\other\\secret.go"
+  },
+  {
+   "input": "C:\\abs\\file.txt",
+   "resolved": "C:\\abs\\file.txt"
+  },
+  {
+   "input": "C:\\abs\\..\\up.txt",
+   "resolved": "C:\\up.txt"
+  },
+  {
+   "input": "D:/mixed/../d.txt",
+   "resolved": "D:\\d.txt"
+  },
+  {
+   "input": "d:\\lower.txt",
+   "resolved": "d:\\lower.txt"
+  },
+  {
+   "input": "@notes.txt",
+   "resolved": "C:\\Users\\user\\work\\repo\\notes.txt"
+  },
+  {
+   "input": "@C:\\abs\\at.txt",
+   "resolved": "C:\\abs\\at.txt"
+  },
+  {
+   "input": "@..\\other\\x.txt",
+   "resolved": "C:\\Users\\user\\work\\other\\x.txt"
+  },
+  {
+   "input": "~",
+   "resolved": "C:\\Users\\user"
+  },
+  {
+   "input": "~\\notes.txt",
+   "resolved": "C:\\Users\\user\\notes.txt"
+  },
+  {
+   "input": "~/notes.txt",
+   "resolved": "C:\\Users\\user\\notes.txt"
+  },
+  {
+   "input": "@~\\notes.txt",
+   "resolved": "C:\\Users\\user\\notes.txt"
+  },
+  {
+   "input": "~other\\x.txt",
+   "resolved": "C:\\Users\\user\\work\\repo\\~other\\x.txt"
+  },
+  {
+   "input": "/c/Users/user/work/bash.txt",
+   "resolved": "C:\\Users\\user\\work\\bash.txt"
+  },
+  {
+   "input": "/mnt/d/data/b.txt",
+   "resolved": "D:\\data\\b.txt"
+  },
+  {
+   "input": "/cygdrive/e/c.txt",
+   "resolved": "E:\\c.txt"
+  },
+  {
+   "input": "/c",
+   "resolved": "C:\\"
+  },
+  {
+   "input": "sub/mnt/x.txt",
+   "resolved": "C:\\Users\\user\\work\\repo\\sub\\mnt\\x.txt"
+  },
+  {
+   "input": "file:///C:/Users/user/with%20space/a.txt",
+   "resolved": "C:\\Users\\user\\with space\\a.txt"
+  },
+  {
+   "input": "@file:///C:/Users/user/work/at.txt",
+   "resolved": "C:\\Users\\user\\work\\at.txt"
+  },
+  {
+   "input": "file://localhost/D:/l.txt",
+   "resolved": "D:\\l.txt"
+  },
+  {
+   "input": "a b.txt",
+   "resolved": "C:\\Users\\user\\work\\repo\\a b.txt"
+  },
+  {
+   "input": "dir name\\x　y.txt",
+   "resolved": "C:\\Users\\user\\work\\repo\\dir name\\x y.txt"
+  },
+  {
+   "input": "src\\\\double\\\\\\slash.go",
+   "resolved": "C:\\Users\\user\\work\\repo\\src\\double\\slash.go"
+  },
+  {
+   "input": "src//double///slash.go",
+   "resolved": "C:\\Users\\user\\work\\repo\\src\\double\\slash.go"
+  },
+  {
+   "input": "trailing\\",
+   "resolved": "C:\\Users\\user\\work\\repo\\trailing"
+  },
+  {
+   "input": ".",
+   "resolved": "C:\\Users\\user\\work\\repo"
+  },
+  {
+   "input": "",
+   "resolved": "C:\\Users\\user\\work\\repo"
+  }
+ ]
+}

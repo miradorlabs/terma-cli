@@ -98,7 +98,7 @@ jobs:
   # writes and hooks read, on Windows paths. Also vets the whole module for Windows, so nothing Unix-only creeps back in.
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -124,6 +124,22 @@ jobs:
       # its hooks files: the cmd.exe line agy runs on Windows, and their refresh across homes.
       - name: Antigravity summaries database and hooks on Windows
         run: go test ./internal/sqliteread/ ./internal/agents/antigravity/ -run "SummariesDB|SummariesPB|DSN|ReadOpens|Windows|Refresh" -count=1 -timeout=5m -v
+      # Grok on Windows: the PowerShell-safe hook line it runs, and its session history on drive-letter paths.
+      - name: Grok hooks and history on Windows
+        run: go test ./internal/agents/grok/ ./internal/history/ -run "Windows|FileURL|GrokHistory|GrokPersonal" -count=1 -timeout=5m -v
+      # Muse Code on Windows: the quote-free cmd line it runs, and workspace roots with the \\?\ prefix.
+      - name: Muse Code hooks on Windows
+        run: go test ./internal/agents/muse/ ./internal/agents/internal/winpath/ -run "Windows|WorkspaceRoot|StripExtended" -count=1 -timeout=5m -v
+      # Pi and OMP on Windows: Pi's session roots and history, with tool paths resolved by Windows rules.
+      - name: Pi history on Windows
+        run: go test ./internal/agents/pi/ ./internal/agents/internal/pisession/ ./internal/agents/omp/ -run "Resolve|WindowsEdits|DiscoverHistory|ForkParent|Roots|History" -count=1 -timeout=5m -v
+      # OpenCode on Windows: the plugin running terma with its windows hidden, and its history read from opencode.db.
+      - name: OpenCode plugin and history on Windows
+        run: go test ./internal/agents/opencode/... -count=1 -timeout=5m
+      - name: OpenCode history conformance on Windows
+        run: go test ./internal/history/ -run 'OpenCode|^TestHistoryConformance$/^opencode$|^TestScanOnlyMatchesFullRead$' -count=1 -timeout=5m -v
+      - name: OpenCode history consent on Windows
+        run: go test ./internal/cli/ -run 'TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive' -count=1 -timeout=10m
       # Sign-in tokens and server keys in the Credential Manager, through the real store.
       - name: Credentials in the Windows Credential Manager
         env:

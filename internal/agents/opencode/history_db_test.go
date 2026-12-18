@@ -1,5 +1,3 @@
-//go:build !windows
-
 package opencode
 
 import (
@@ -10,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -52,7 +51,11 @@ func simpleV1(f *ocFixture, id, repo string, at int64) {
 
 func TestOpenCodeClosedDatabaseIsReadWithoutSidecars(t *testing.T) {
 	isolate(t)
-	dir := filepath.Join(t.TempDir(), "odd #dir ?with %41 spaces")
+	name := "odd #dir ?with %41 spaces"
+	if runtime.GOOS == "windows" {
+		name = "odd #dir %41 with spaces"
+	}
+	dir := filepath.Join(t.TempDir(), name)
 	repo := t.TempDir()
 	f := newFixture(t, filepath.Join(dir, "opencode.db"), "PRAGMA journal_mode=wal", ddlV1)
 	simpleV1(f, "ses_a", repo, t0)
@@ -167,7 +170,11 @@ func TestOpenCodeClosedReadRetriesWhenAWriterStarts(t *testing.T) {
 func TestOpenCodeDatabaseLocationRules(t *testing.T) {
 	dataDir := isolate(t)
 	repo := t.TempDir()
-	realDir := filepath.Join(t.TempDir(), "realDir-data")
+	tmp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	realDir := filepath.Join(tmp, "realDir-data")
 	f := newFixture(t, filepath.Join(realDir, "opencode.db"), ddlV1)
 	simpleV1(f, "ses_main", repo, t0)
 	f.close()
@@ -181,9 +188,7 @@ func TestOpenCodeDatabaseLocationRules(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(dataDir), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(realDir, dataDir); err != nil {
-		t.Fatal(err)
-	}
+	symlinkOrSkip(t, realDir, dataDir)
 	now := time.UnixMilli(t0 + 86400000*30)
 	files := discover(t, now, time.Hour)
 	var ids []string
@@ -209,9 +214,7 @@ func TestOpenCodeDatabaseLocationRules(t *testing.T) {
 		t.Errorf("relative OPENCODE_DB found %d", len(files))
 	}
 	sub := filepath.Join(realDir, "sub")
-	if err := os.Symlink(t.TempDir(), sub); err != nil {
-		t.Fatal(err)
-	}
+	symlinkOrSkip(t, t.TempDir(), sub)
 	for _, bad := range []string{"../escape.db", "sub/opencode.db"} {
 		t.Setenv("OPENCODE_DB", bad)
 		files := discover(t, now, 0)
@@ -220,24 +223,18 @@ func TestOpenCodeDatabaseLocationRules(t *testing.T) {
 		}
 	}
 	linkDir := filepath.Join(t.TempDir(), "linked")
-	if err := os.Symlink(realDir, linkDir); err != nil {
-		t.Fatal(err)
-	}
+	symlinkOrSkip(t, realDir, linkDir)
 	t.Setenv("OPENCODE_DB", filepath.Join(linkDir, "opencode.db"))
 	if files := discover(t, now, 0); len(files) != 1 || files[0].SessionID != "ses_main" {
 		t.Errorf("absolute OPENCODE_DB through a symlinked folder: %v", files)
 	}
 	fileLink := filepath.Join(t.TempDir(), "link.db")
-	if err := os.Symlink(f.path, fileLink); err != nil {
-		t.Fatal(err)
-	}
+	symlinkOrSkip(t, f.path, fileLink)
 	t.Setenv("OPENCODE_DB", fileLink)
 	if files := discover(t, now, 0); len(files) != 1 || files[0].CompanionReadError == "" {
 		t.Errorf("a symlinked database file must not be read: %v", files)
 	}
-	if err := os.Symlink(filepath.Join(realDir, "elsewhere"), f.path+"-wal"); err != nil {
-		t.Fatal(err)
-	}
+	symlinkOrSkip(t, filepath.Join(realDir, "elsewhere"), f.path+"-wal")
 	t.Setenv("OPENCODE_DB", f.path)
 	if files := discover(t, now, 0); len(files) != 1 || files[0].CompanionReadError == "" {
 		t.Errorf("a symlinked sidecar must not be read: %v", files)

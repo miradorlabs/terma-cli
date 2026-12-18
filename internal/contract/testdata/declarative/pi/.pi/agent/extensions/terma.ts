@@ -6,7 +6,7 @@ import { createHash } from "node:crypto"
 import { execFileSync, spawn } from "node:child_process"
 import { closeSync, openSync, readFileSync, readSync } from "node:fs"
 import { homedir } from "node:os"
-import { join, resolve } from "node:path"
+import { posix, win32 } from "node:path"
 import { fileURLToPath } from "node:url"
 
 type TermaConfig = {
@@ -845,7 +845,7 @@ function spawnHook(cfg: TermaConfig, event: string, payload: Record<string, unkn
     timer?.unref?.()
     try {
       const [cmd, ...args] = cfg.hookCommand
-      child = spawn(cmd, [...args, event], { stdio: ["pipe", "ignore", "ignore"], detached: false })
+      child = spawn(cmd, [...args, event], { stdio: ["pipe", "ignore", "ignore"], detached: false, windowsHide: true })
       child.on("error", (err: any) => {
         if (!child?.pid || err?.code === "ESRCH") markExited()
         finish(false)
@@ -888,17 +888,29 @@ function queuedHook(event: string, payload: Record<string, unknown>): Promise<bo
   )
 }
 
+function onWindows(): boolean {
+  return process.platform === "win32"
+}
+
+function windowsShellPath(p: string): string {
+  if (!p.startsWith("/") || p.startsWith("//") || p.includes("\\")) return p
+  const m = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(p)
+  return m ? m[1].toUpperCase() + ":\\" + (m[2] ?? "").replaceAll("/", "\\") : p
+}
+
 function normalized(p: string, piTool: boolean): string {
+  const win = onWindows()
   let s = piTool ? p.replace(UNICODE_SPACES, " ") : p
   if (piTool && s.startsWith("@")) s = s.slice(1)
+  if (win) s = windowsShellPath(s)
   if (s === "~") return homedir()
-  if (s.startsWith("~/")) return join(homedir(), s.slice(2))
-  if (/^file:\/\//.test(s)) return fileURLToPath(s)
+  if (s.startsWith("~/") || (win && s.startsWith("~\\"))) return (win ? win32 : posix).join(homedir(), s.slice(2))
+  if (/^file:\/\//.test(s)) return fileURLToPath(s, { windows: win })
   return s
 }
 
 function where(p: string, cwd: string): string {
-  return resolve(normalized(cwd, false), normalized(p, true))
+  return (onWindows() ? win32 : posix).resolve(normalized(cwd, false), normalized(p, true))
 }
 
 function filesOf(tool: string, args: any, cwd: string): string[] | null {

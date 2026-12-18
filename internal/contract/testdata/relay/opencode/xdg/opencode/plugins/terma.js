@@ -469,7 +469,7 @@ async function authHeaders(cfg) {
   if (cfg.headersHelper) {
     try {
       const out = await new Promise((ok, fail) => {
-        execFile(cfg.headersHelper, [], { timeout: 5000, maxBuffer: 64 * 1024 }, (err, stdout) => (err ? fail(err) : ok(stdout)))
+        execFile(cfg.headersHelper, [], { timeout: 5000, maxBuffer: 64 * 1024, windowsHide: true }, (err, stdout) => (err ? fail(err) : ok(stdout)))
       })
       const parsed = JSON.parse(out)
       if (parsed && typeof parsed === "object") headers = parsed
@@ -546,7 +546,7 @@ function hookText(event, payload) {
     }, NOTIFY_TIMEOUT_MS)
     timer.unref?.()
     try {
-      child = spawn(argv[0], [...argv.slice(1), event], { stdio: ["pipe", "pipe", "ignore"] })
+      child = spawn(argv[0], [...argv.slice(1), event], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
       child.on("spawn", termaFound)
       child.on("error", (err) => {
         if (err?.code === "ENOENT" || err?.code === "EACCES") termaLost(argv[0], err.code)
@@ -625,7 +625,7 @@ function spawnHook(argv, event, payload) {
     }, HOOK_TIMEOUT_MS)
     timer.unref?.()
     try {
-      child = spawn(argv[0], [...argv.slice(1), event], { stdio: ["pipe", "ignore", "ignore"], detached: grouped })
+      child = spawn(argv[0], [...argv.slice(1), event], { stdio: ["pipe", "ignore", "ignore"], detached: grouped, windowsHide: true })
       child.on("spawn", termaFound)
       child.on("error", (err) => {
         if (err?.code === "ENOENT" || err?.code === "EACCES") termaLost(argv[0], err.code)

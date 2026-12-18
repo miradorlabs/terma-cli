@@ -1,5 +1,3 @@
-//go:build !windows
-
 package history
 
 import (
@@ -14,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -80,7 +79,7 @@ func (r *ocRig) open(name, ddl string) *sql.DB {
 	if err := os.MkdirAll(r.dataDir, 0o755); err != nil {
 		r.t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Path: filepath.Join(r.dataDir, name)}).String())
+	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(filepath.Join(r.dataDir, name)), "/")}).String())
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -219,6 +218,9 @@ func TestOpenCodeHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
 	repoB := initTestGitRepo(t, "https://github.com/org-b/secret.git")
 	if err := os.Symlink(t.TempDir(), filepath.Join(repoA, "sublink")); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlinks need Developer Mode or an elevated account on Windows: %v", err)
+		}
 		t.Fatal(err)
 	}
 	r.v1("ses_pol", "", repoA, "SECRET-TITLE")

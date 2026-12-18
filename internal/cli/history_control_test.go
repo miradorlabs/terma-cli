@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -557,9 +556,14 @@ func TestMissingDiscoveryFolderUsesEachHarnessPathRules(t *testing.T) {
 	t.Setenv("PI_CODING_AGENT_DIR", absolute)
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "relative")
 	home, _ := os.UserHomeDir()
-	omp := historySources(testApp.agents, map[string]bool{"omp": true})
-	if err := applyDiscoveryJob(backfillmeta.Job{DiscoveryHome: home}, nil, omp); (err != nil) != (runtime.GOOS != "windows") {
-		t.Errorf("OMP checking a relative Pi session folder on %s: %v", runtime.GOOS, err)
+	for _, name := range []string{"omp", "pi"} {
+		if !testApp.agents.IsSupported(name) {
+			continue
+		}
+		selected := historySources(testApp.agents, map[string]bool{name: true})
+		if err := applyDiscoveryJob(backfillmeta.Job{DiscoveryHome: home}, nil, selected); err == nil {
+			t.Errorf("%s checking a relative Pi session folder needs the working directory", name)
+		}
 	}
 }
 

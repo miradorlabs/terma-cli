@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -83,10 +84,10 @@ func TestOpenCodeConnectWritesPluginAndHelper(t *testing.T) {
 	if !reflect.DeepEqual(cfg.HookCommand, []string{"terma", "hook"}) {
 		t.Errorf("hook command = %v", cfg.HookCommand)
 	}
-	if info, _ := os.Stat(path); info.Mode().Perm() != 0o644 {
+	if info, _ := os.Stat(path); runtime.GOOS != "windows" && info.Mode().Perm() != 0o644 {
 		t.Errorf("plugin mode = %o, want 0644", info.Mode().Perm())
 	}
-	if info, err := os.Stat(e.HelperPath); err != nil || info.Mode().Perm() != 0o700 {
+	if info, err := os.Stat(e.HelperPath); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
 		t.Fatalf("helper: %v, mode %v", err, info)
 	}
 	if harness.KeyFromHelper(e.HelperPath) != e.APIKey {
@@ -144,7 +145,7 @@ func TestOpenCodeInlineKeyIsTightened(t *testing.T) {
 	if err := h.Connect(e, false); err != nil {
 		t.Fatal(err)
 	}
-	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+	if info, _ := os.Stat(path); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("mode = %o, want 0600 with the key inline", info.Mode().Perm())
 	}
 	st, _ := h.Status()

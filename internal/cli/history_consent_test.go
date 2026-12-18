@@ -13,7 +13,6 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
@@ -236,23 +235,5 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 				}
 			}
 		})
-	}
-}
-
-func TestHistoryReadsOnlyAgentsSupportedHere(t *testing.T) {
-	names := func(goos string) []string {
-		var out []string
-		for _, s := range historySources(builtin.AgentsOn(t.TempDir(), goos), nil) {
-			out = append(out, s.SourceSystem())
-		}
-		return out
-	}
-	for _, agent := range []string{"antigravity", "grok", "opencode", "muse"} {
-		if slices.Contains(names("windows"), agent) {
-			t.Errorf("windows reads %v", names("windows"))
-		}
-		if !slices.Contains(names("linux"), agent) {
-			t.Errorf("linux reads %v", names("linux"))
-		}
 	}
 }

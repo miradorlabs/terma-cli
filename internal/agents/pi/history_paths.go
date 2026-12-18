@@ -16,16 +16,19 @@ func isUnicodeSpace(r rune) bool {
 	return r == ' ' || (r >= ' ' && r <= ' ') || r == ' ' || r == ' ' || r == '　'
 }
 
+func piToolPath(s string) string {
+	return strings.TrimPrefix(strings.Map(func(r rune) rune {
+		if isUnicodeSpace(r) {
+			return ' '
+		}
+		return r
+	}, s), "@")
+}
+
 func normalizePiPath(p, home string, piTool bool) (string, bool) {
 	s := p
 	if piTool {
-		s = strings.Map(func(r rune) rune {
-			if isUnicodeSpace(r) {
-				return ' '
-			}
-			return r
-		}, s)
-		s = strings.TrimPrefix(s, "@")
+		s = piToolPath(s)
 	}
 	switch {
 	case s == "~":
@@ -57,6 +60,9 @@ func fileURLPath(s string) (string, bool) {
 func resolvePiPath(raw, cwd, home string) string {
 	if strings.ContainsRune(raw, 0) || strings.ContainsRune(cwd, 0) {
 		return ""
+	}
+	if winDrivePath(cwd) {
+		return resolveWinPiPath(raw, cwd, home)
 	}
 	base, ok := normalizePiPath(cwd, home, false)
 	if !ok {
