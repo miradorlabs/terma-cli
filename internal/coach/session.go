@@ -164,6 +164,9 @@ func (s Session) Start(p Profile) string {
 	var out string
 	s.update(func(st *state) {
 		d := s.load()
+		if st.Guide != d.key() {
+			st.Sections = nil
+		}
 		st.Guide, st.Compacted, st.OptedIn = d.key(), false, s.OptedIn
 		out = s.deliver(st, d, p, s.renderCore(d, p))
 	})

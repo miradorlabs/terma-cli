@@ -273,3 +273,22 @@ func TestInjectAndNudgeRecordTheirGuideSource(t *testing.T) {
 		t.Fatalf("injected=%v nudged=%v", injected, nudged)
 	}
 }
+
+func TestStartAfterARevisionResetsSections(t *testing.T) {
+	s := serverSession(t)
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "FIRST")))
+	s.Start(prof)
+	section := render(Embedded(), prof, SectionLoops)
+	s.Prompt(prof, "first repeated prompt")
+	if out := s.Prompt(prof, "first repeated prompt"); !strings.Contains(out, section) {
+		t.Fatalf("first section missing: %q", out)
+	}
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SECOND")))
+	if out := s.Start(prof); !strings.Contains(out, "SECOND") {
+		t.Fatalf("start: %q", out)
+	}
+	s.Prompt(prof, "second repeated prompt")
+	if out := s.Prompt(prof, "second repeated prompt"); !strings.Contains(out, section) {
+		t.Fatalf("section not reset by start: %q", out)
+	}
+}
