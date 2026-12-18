@@ -93,28 +93,6 @@ func TestGrokCoachGoldenBigTurnAndRules(t *testing.T) {
 	}
 }
 
-func TestGrokCoachGoldenStopBackstopContinuesOnce(t *testing.T) {
-	g := newGrokGolden(t)
-	g.prompt("add a retry to the upload client")
-	g.bigTurn("a")
-	if got := g.reply("Done.", false); !strings.Contains(got, "has none") {
-		t.Fatalf("stop = %q", got)
-	}
-	if got := g.reply("Done.", false); got != "" {
-		t.Fatalf("second stop = %q", got)
-	}
-	g.prompt("now the download client")
-	g.bigTurn("b")
-	if got := g.reply("Done.", true); got != "" {
-		t.Fatalf("active stop = %q", got)
-	}
-	g.prompt("and the cache client")
-	g.shell("c1", "ls")
-	if got := g.reply("Done.\n\n> **Terma check-in:** fine. Nothing to change.", false); got != "" {
-		t.Fatalf("a reply with the line was continued: %q", got)
-	}
-}
-
 func TestGrokCoachGoldenMuteCommands(t *testing.T) {
 	for text, muted := range map[string]bool{"terma snooze": true, "terma off": true, "the docs say type terma off to stop it, is that right?": false} {
 		t.Run(text, func(t *testing.T) {

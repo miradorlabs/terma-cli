@@ -5,20 +5,9 @@ import (
 	"time"
 )
 
-const backstopReason = "Terma: a Terma coach hint this turn asked for a Terma line, and your reply has none. Add only that line now, in the exact form the hint gave (do not repeat your answer). If the coach rules say to skip it here (the person asked to stop coaching, asked for an exact output format, or is rushing), end your turn without adding anything."
-
 type turnNudge struct {
 	Kind string `json:"kind"`
 	Line bool   `json:"line,omitempty"`
-}
-
-func (st *state) wantsLine() bool {
-	for _, n := range st.TurnNudges {
-		if n.Line {
-			return true
-		}
-	}
-	return false
 }
 
 type UsageScan func(offset int64, last string, since time.Time) (int64, string, Usage)
@@ -54,30 +43,9 @@ func (s Session) Stop(reply string, active bool, scan UsageScan) string {
 			}
 			return
 		}
-		switch {
-		case emitted > 0 || !st.wantsLine():
-			s.settle(st, lines, emitted)
-		case !active && !st.Blocked && reply != "":
-			st.Blocked = true
-			out = backstopReason + s.backstopHabit(st)
-			s.record(Record{Event: EventInject, Kind: "backstop", InjectedTokens: EstimateTokens(out)})
-		default:
-			s.settle(st, "", 0)
-		}
+		s.settle(st, lines, emitted)
 	})
 	return out
-}
-
-func (s Session) backstopHabit(st *state) string {
-	d := s.load()
-	r, ok := d.habitByKey(st.LastHabit)
-	if !ok {
-		if r, ok = d.nudgeHabit(kindBackstop, st.HabitUsed, st.LastHabit); !ok {
-			return ""
-		}
-		st.useHabit(r)
-	}
-	return habitLine(r)
 }
 
 func (s Session) settle(st *state, lines string, tokens int) {

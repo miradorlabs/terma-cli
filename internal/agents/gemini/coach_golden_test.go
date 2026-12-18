@@ -96,33 +96,6 @@ func TestGeminiCoachGoldenBigTurnAndHabits(t *testing.T) {
 	}
 }
 
-func TestGeminiCoachGoldenBackstopContinuesOnce(t *testing.T) {
-	g := newGeminiGolden(t)
-	g.start()
-	g.prompt("add a retry to the upload client")
-	g.shell("ls")
-	g.shell("pwd")
-	g.shell("go vet ./...")
-	if got := g.afterAgent("Done.", false); !strings.HasPrefix(got, "block|") || !strings.Contains(got, "has none") {
-		t.Fatalf("first after-agent = %s", got)
-	}
-	if got := g.afterAgent("Done.", false); got != "" {
-		t.Fatalf("second after-agent = %s", got)
-	}
-	g = newGeminiGolden(t)
-	g.start()
-	g.prompt("add a retry to the upload client")
-	g.shell("ls")
-	g.shell("pwd")
-	g.shell("go vet ./...")
-	if got := g.afterAgent("Done.", true); got != "" {
-		t.Fatalf("active after-agent = %s", got)
-	}
-	if got := g.afterAgent("Done.\n\n> **Terma check-in:** good. Nothing to change.", false); got != "" {
-		t.Fatalf("after-agent with the line = %s", got)
-	}
-}
-
 func TestGeminiCoachGoldenMutes(t *testing.T) {
 	for _, tc := range []struct {
 		prompt string

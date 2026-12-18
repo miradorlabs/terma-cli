@@ -285,15 +285,6 @@ func (d Doc) allHabits() []habitRef {
 	return all
 }
 
-func (d Doc) habitByKey(key string) (habitRef, bool) {
-	for _, r := range d.allHabits() {
-		if key != "" && r.key() == key {
-			return r, true
-		}
-	}
-	return habitRef{}, false
-}
-
 func (d Doc) nudgeHabit(kind string, used map[string]int, last string) (habitRef, bool) {
 	all := d.allHabits()
 	if len(all) == 0 {

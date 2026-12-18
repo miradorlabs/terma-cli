@@ -32,7 +32,7 @@ func TestPiCoachGolden(t *testing.T) {
 	bash := func(cmd string) map[string]any {
 		return map[string]any{"tool": "bash", "input": map[string]any{"command": cmd}}
 	}
-	t.Run("rules, a check-in naming a habit and a once-per-turn backstop", func(t *testing.T) {
+	t.Run("rules, a check-in naming a habit, and a stop that never blocks", func(t *testing.T) {
 		dir := t.TempDir()
 		hookruntest.CoachOn(t, dir)
 		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
@@ -45,11 +45,8 @@ func TestPiCoachGolden(t *testing.T) {
 		if again := piCoachRun(t, dir, 3, "pi-coach-tool", bash("pwd")); strings.Contains(again, "> **Terma check-in:**") {
 			t.Fatalf("second bigturn in one turn = %q", again)
 		}
-		if got := piCoachRun(t, dir, 5, "pi-coach-stop", map[string]any{"reply": "Done."}); !strings.Contains(got, "has none") || !strings.Contains(got, "Followed habit: @theo normally") {
-			t.Fatalf("backstop = %q", got)
-		}
-		if got := piCoachRun(t, dir, 6, "pi-coach-stop", map[string]any{"reply": "Done.", "active": true}); got != "" {
-			t.Fatalf("continued stop = %q", got)
+		if got := piCoachRun(t, dir, 5, "pi-coach-stop", map[string]any{"reply": "Done."}); got != "" {
+			t.Fatalf("stop = %q", got)
 		}
 	})
 	t.Run("a markdown-only write is not an untested code change", func(t *testing.T) {

@@ -107,29 +107,6 @@ func TestCopilotCoachGoldenBigTurnAndStartRules(t *testing.T) {
 	}
 }
 
-func TestCopilotCoachGoldenStopBackstopContinuesOnce(t *testing.T) {
-	g := newCopilotGolden(t)
-	g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"})
-	g.prompt("add a retry to the upload client")
-	g.bigTurn()
-	if got := g.reply("Done.", false); !strings.Contains(got, "has none") {
-		t.Fatalf("stop = %q", got)
-	}
-	if got := g.reply("Done.", false); got != "" {
-		t.Fatalf("second stop in the turn = %q", got)
-	}
-	g.prompt("now the download client")
-	g.bigTurn()
-	if got := g.reply("Done.", true); got != "" {
-		t.Fatalf("active stop = %q", got)
-	}
-	g.prompt("and the cache client")
-	g.bash("ls")
-	if got := g.reply("Done.\n\n> **Terma check-in:** fine. Nothing to change.", false); got != "" {
-		t.Fatalf("a reply with the line was continued: %q", got)
-	}
-}
-
 func TestCopilotCoachGoldenMuteCommands(t *testing.T) {
 	for text, muted := range map[string]bool{"terma snooze": true, "terma off": true, "the docs say type terma off to stop it, is that right?": false} {
 		t.Run(text, func(t *testing.T) {

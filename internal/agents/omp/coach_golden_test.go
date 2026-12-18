@@ -71,19 +71,6 @@ func TestOMPCoachGolden(t *testing.T) {
 			t.Fatalf("bigturn = %q", got)
 		}
 	})
-	t.Run("the stop backstop continues once per turn", func(t *testing.T) {
-		g := newOMPGolden(t)
-		g.prompt("add a retry to the upload client")
-		for i := range 3 {
-			g.tool("bash", map[string]any{"command": "ls " + strconv.Itoa(i)})
-		}
-		if got := g.stop("Done.", false); !strings.Contains(got, "has none") {
-			t.Fatalf("first stop = %q", got)
-		}
-		if got := g.stop("Done.", true); got != "" {
-			t.Fatalf("second stop = %q", got)
-		}
-	})
 	t.Run("an abort is an interrupt", func(t *testing.T) {
 		g := newOMPGolden(t)
 		g.prompt("add a retry to the upload client")

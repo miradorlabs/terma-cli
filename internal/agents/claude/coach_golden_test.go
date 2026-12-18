@@ -148,12 +148,8 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"terma off inside a longer pasted prompt does not mute", steps(start,
 			prompt("the docs say <pasted_content id=\"1\">type terma off to stop it</pasted_content> is that right?"),
 			expect(bashCall(1, "c"), checkIn))},
-		{"the stop backstop asks once per turn", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 3),
-			expect(reply("Done.", false), "has none"), quiet(reply("Done.", false)))},
-		{"the stop backstop never fires while a stop hook is active", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 3),
-			quiet(reply("Done.", true)))},
-		{"the stop backstop stays quiet when the reply has the line", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 3),
-			quiet(reply("Done.\n\n> **Terma check-in:** good. Nothing to change.", false)))},
+		{"the stop hook never blocks a reply without the line", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 3),
+			quiet(reply("Done.", false)), quiet(reply("Done.", false)))},
 		{"an Esc interrupt nudges the next prompt", steps(start, prompt("add a retry to the upload client"), quiet(goldenStep{hook: "esc"}),
 			expect(prompt("no, only the download client"), "stopped your last turn"))},
 		{"write, revert, same write is a loop", steps(start, prompt("tidy the upload client"), edit(1, "new"), edit(2, "old"),
@@ -295,25 +291,22 @@ func TestCoachGoldenTokenAccounting(t *testing.T) {
 		run("bash", map[string]any{"tool_use_id": "toolu_t" + strconv.Itoa(i)})
 	}
 	appendLines(assistantUsage("msg_1", 10, 20, 1000, 0), assistantUsage("msg_1", 10, 20, 1000, 0), assistantUsage("msg_2", 5, 40, 1100, 50))
-	if got := run("stop", map[string]any{"last_assistant_message": "Done.", "stop_hook_active": false}); got == "" {
-		t.Fatal("no backstop")
+	if got := run("stop", map[string]any{"last_assistant_message": "Done.", "stop_hook_active": false}); got != "" {
+		t.Fatalf("stop blocked: %q", got)
 	}
 	appendLines(assistantUsage("msg_3", 3, 30, 1200, 0))
 	reply := "Done.\n\n> **Terma check-in:** the retry landed with a test. Say the timeout up front next time.\n> " + coach.MuteHint + "\n\nAnything else?"
-	if got := run("stop", map[string]any{"last_assistant_message": reply, "stop_hook_active": true}); got != "" {
-		t.Fatalf("active stop printed %q", got)
+	if got := run("stop", map[string]any{"last_assistant_message": reply, "stop_hook_active": false}); got != "" {
+		t.Fatalf("stop printed %q", got)
 	}
 	wantCut := "> **Terma check-in:** the retry landed with a test. Say the timeout up front next time.\n> " + coach.MuteHint
 	if got := coach.TermaLines(reply); got != wantCut {
 		t.Fatalf("cut = %q", got)
 	}
-	var emitted, backstop, calls, injected int
+	var emitted, calls, injected int
 	for _, r := range coach.ReadRecords(dir) {
 		emitted += r.EmittedTokens
 		injected += r.InjectedTokens
-		if r.BackstopTurn != nil {
-			backstop += r.BackstopTurn.Total()
-		}
 		if r.Usage != nil {
 			calls += r.Usage.Calls
 		}
@@ -321,8 +314,8 @@ func TestCoachGoldenTokenAccounting(t *testing.T) {
 	if emitted != coach.EstimateTokens(wantCut) {
 		t.Fatalf("emitted_tokens_est = %d, want %d", emitted, coach.EstimateTokens(wantCut))
 	}
-	if backstop != 3+30+1200 || calls != 3 || injected == 0 {
-		t.Fatalf("backstop = %d, calls = %d, injected = %d", backstop, calls, injected)
+	if calls != 3 || injected == 0 {
+		t.Fatalf("calls = %d, injected = %d", calls, injected)
 	}
 	_, tok := coach.Summarize(coach.ReadRecords(dir))
 	if tok.SessionTotal != 10+20+1000+5+40+1100+50+3+30+1200 || tok.Carryover == 0 || tok.Coach() == 0 {

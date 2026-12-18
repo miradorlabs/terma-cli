@@ -110,21 +110,6 @@ func TestAntigravityCoachGolden(t *testing.T) {
 			t.Fatalf("bigturn = %q", got)
 		}
 	})
-	t.Run("the stop backstop continues once per turn", func(t *testing.T) {
-		g := newAgyGolden(t)
-		g.prompt("add a retry to the upload client")
-		for i := range 3 {
-			g.tool("run_command", map[string]any{"CommandLine": "ls " + strconv.Itoa(i)})
-		}
-		g.invoke()
-		g.reply("Done.")
-		if got := g.stop("NO_TOOL_CALL", false); !strings.Contains(got, "has none") {
-			t.Fatalf("first stop = %q", got)
-		}
-		if got := g.stop("NO_TOOL_CALL", true); got != "" {
-			t.Fatalf("second stop = %q", got)
-		}
-	})
 	t.Run("a cancel is an interrupt", func(t *testing.T) {
 		g := newAgyGolden(t)
 		g.prompt("add a retry to the upload client")

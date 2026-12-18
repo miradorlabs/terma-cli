@@ -90,35 +90,6 @@ func TestCursorCoachGoldenBigTurnAndStartRules(t *testing.T) {
 	}
 }
 
-func TestCursorCoachGoldenStopBackstopFollowsUpOnce(t *testing.T) {
-	g := newCursorGolden(t)
-	g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"})
-	g.prompt("add a retry to the upload client")
-	g.bigTurn("a")
-	g.reply("Done.")
-	got := g.stop("completed", 0)
-	var out stopOutput
-	if json.Unmarshal([]byte(got), &out) != nil || !strings.Contains(out.FollowupMessage, "has none") {
-		t.Fatalf("stop = %q", got)
-	}
-	g.reply("> **Terma check-in:** good. Nothing to change.")
-	if got := g.stop("completed", 1); got != "" {
-		t.Fatalf("looped stop = %q", got)
-	}
-	g.prompt("now the download client")
-	g.bigTurn("b")
-	g.reply("Done.")
-	if got := g.stop("completed", 1); got != "" {
-		t.Fatalf("a stop with loop_count set continued: %q", got)
-	}
-	g.prompt("and the cache client")
-	g.shell("c1", "ls")
-	g.reply("Done.\n\n> **Terma check-in:** fine. Nothing to change.")
-	if got := g.stop("completed", 0); got != "" {
-		t.Fatalf("a reply with the line was continued: %q", got)
-	}
-}
-
 func TestCursorCoachGoldenAbortedStopIsAnInterrupt(t *testing.T) {
 	g := newCursorGolden(t)
 	g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"})

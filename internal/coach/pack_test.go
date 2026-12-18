@@ -102,11 +102,8 @@ func TestNudgeRecordsCarryThePackAndOutcome(t *testing.T) {
 	if out := s.Take(prof); !strings.Contains(out, "has failed 3 times") || !strings.Contains(out, MuteHint) {
 		t.Fatalf("nudge = %q", out)
 	}
-	if reason := s.Stop("All done.", false, nil); reason == "" {
-		t.Fatal("no backstop")
-	}
-	if reason := s.Stop("> **Terma suggestion · Fix repeated tool failures:** add x", true, nil); reason != "" {
-		t.Fatalf("second stop = %q", reason)
+	if reason := s.Stop("> **Terma suggestion · Fix repeated tool failures:** add x", false, nil); reason != "" {
+		t.Fatalf("stop = %q", reason)
 	}
 	s.Observe(fail)
 	RecordCommand(dir, prof.Harness, s.ID, "snooze", s.Now.Add(time.Minute))
@@ -260,8 +257,8 @@ func TestEveryNudgeCarriesOneFollowedHabit(t *testing.T) {
 	if n := s.Notice(); n != "Terma coach: big turn — asked the agent for a check-in (habit: @ada plans first)" {
 		t.Fatalf("notice = %q", n)
 	}
-	if reason := s.Stop("Done.", false, nil); !strings.Contains(reason, "Followed habit: @ada normally writes a short plan first") {
-		t.Fatalf("backstop = %q", reason)
+	if reason := s.Stop("Done.", false, nil); reason != "" {
+		t.Fatalf("stop blocked: %q", reason)
 	}
 	s.Interrupted()
 	if out := s.Prompt(prof, "no, only the download client"); !strings.Contains(out, "stopped your last turn") || strings.Count(out, "Followed habit:") != 2 ||

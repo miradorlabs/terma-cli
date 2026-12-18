@@ -106,34 +106,6 @@ func TestCodexCoachGoldenFirstShellCallChecksInOncePerTurn(t *testing.T) {
 	}
 }
 
-func TestCodexCoachGoldenBackstopContinuesOnce(t *testing.T) {
-	g := newCodexGolden(t)
-	g.start()
-	g.prompt("add a retry to the upload client")
-	g.shell("ls")
-	g.shell("pwd")
-	g.shell("go vet ./...")
-	if got := g.stop("Done.", false); !blocked(got) || !strings.Contains(got, "has none") {
-		t.Fatalf("first stop = %s", got)
-	}
-	if got := g.stop("Done.", false); got != "" {
-		t.Fatalf("second stop = %s", got)
-	}
-
-	g = newCodexGolden(t)
-	g.start()
-	g.prompt("add a retry to the upload client")
-	g.shell("ls")
-	g.shell("pwd")
-	g.shell("go vet ./...")
-	if got := g.stop("Done.", true); got != "" {
-		t.Fatalf("active stop = %s", got)
-	}
-	if got := g.stop("Done.\n\n> **Terma check-in:** good. Nothing to change.", false); got != "" {
-		t.Fatalf("stop with the line = %s", got)
-	}
-}
-
 func TestCodexCoachGoldenMutes(t *testing.T) {
 	for _, tc := range []struct {
 		prompt string
