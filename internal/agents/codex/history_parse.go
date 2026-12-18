@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -114,6 +115,7 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		case "", "session_meta", "turn_context", "event_msg":
 			return err
 		}
+		p.bindUnplaced()
 		return nil
 	}
 	var ts time.Time
@@ -125,32 +127,26 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 			return err
 		}
 	}
+	var err error
 	switch rec.Type {
 	case "session_meta":
-		return p.handleSessionMeta(rec.Payload, ts)
+		err = p.handleSessionMeta(rec.Payload, ts)
 	case "turn_context":
-		return p.handleTurnContext(rec.Payload)
+		err = p.handleTurnContext(rec.Payload)
 	case "token_usage_record":
-		return p.handleTokenUsageRecord(rec.Payload, ts)
+		err = p.handleTokenUsageRecord(rec.Payload, ts)
 	case "compacted":
-		return p.handleCompacted(rec.Payload, ts)
+		err = p.handleCompacted(rec.Payload, ts)
 	case "event_msg":
-		return p.handleEventMsg(rec.Payload, ts)
+		err = p.handleEventMsg(rec.Payload, ts)
 	case "response_item":
-		return p.handleResponseItem(rec.Payload, ts, offset)
+		err = p.handleResponseItem(rec.Payload, ts, offset)
 	}
-	return nil
-}
-
-func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time.Time) error {
-	var pl struct {
-		Usage *codexUsageNumbers `json:"usage"`
-	}
-	if json.Unmarshal(raw, &pl) != nil || pl.Usage == nil {
+	if errors.Is(err, errUnplaced) {
+		p.bindUnplaced()
 		return nil
 	}
-	p.seenUsageRecord = true
-	return p.emitModelCall(*pl.Usage, ts)
+	return err
 }
 
 func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) error {
@@ -199,7 +195,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		if json.Unmarshal(raw, &event) != nil || event.Type == "thread_settings_applied" {
 			return err
 		}
-		return nil
+		return errUnplaced
 	}
 	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
 	switch pl.Type {
@@ -250,8 +246,8 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		}
 		return p.emitModelCall(*pl.Info.LastTokenUsage, ts)
 	case "item_completed":
-		if pl.Item == nil {
-			return nil
+		if pl.Item == nil || !codexItemKinds[pl.Item.Type] {
+			return errUnplaced
 		}
 		switch pl.Item.Type {
 		case "ContextCompaction":
@@ -304,6 +300,11 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return p.emitMCP(raw, item.ID, item.Status, ms, ts)
 			}
 			return p.emitCommand(item.ID, item.Status, item.codexCommand, ts)
+		default:
+			if pl.Item.Cwd != "" {
+				_, err := p.placeItem("", pl.TurnID, pl.Item.Cwd, ts)
+				return err
+			}
 		}
 	}
 	return nil
@@ -332,7 +333,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		} `json:"internal_chat_message_metadata_passthrough"`
 	}
 	if json.Unmarshal(raw, &pl) != nil {
-		return nil
+		return errUnplaced
 	}
 	if err := p.selectResponseSegment(pl.Type, pl.CallID); err != nil {
 		return err

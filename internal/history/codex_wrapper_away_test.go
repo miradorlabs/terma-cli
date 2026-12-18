@@ -28,44 +28,87 @@ func TestHistoryCodexWrapperAwayFailsClosed(t *testing.T) {
 			fileURL := func(dir string) string {
 				return (&url.URL{Scheme: "file", Path: "/" + strings.TrimLeft(filepath.ToSlash(dir), "/")}).String()
 			}
+			command := func(id, dir, text string) map[string]any {
+				return map[string]any{"type": "CommandExecution", "id": id, "cwd": dir, "status": "completed", "command": []string{"cat", "seed.txt"}, "aggregated_output": text}
+			}
+			event := func(turn string, item any) any {
+				return map[string]any{"type": "item_completed", "turn_id": turn, "item": item}
+			}
+			mutate := func(key string, value any) []any {
+				b := command("b", e.repoB, marker)
+				b[key] = value
+				return []any{event("now", b)}
+			}
 			encoded := fileURL(e.repoB)
-			encoded = encoded[:len(encoded)-1] + "%62"
-			places := []struct{ name, raw string }{
-				{"percent", encoded},
-				{"missing", fileURL(filepath.Join(e.home, "repo-gone"))},
-				{"query", fileURL(e.repoB) + "?x=1"},
+			type result struct{ repo, text string }
+			inB, echoB := map[string]result{"b": {"secret", marker}}, map[string]result{"plume": {"secret", marker}}
+			rows := []struct {
+				name   string
+				lines  []any
+				stored map[string]result
+				mcp    map[string]result
+			}{
+				{"percent", []any{event("now", command("b", encoded[:len(encoded)-1]+"%62", marker))}, inB, map[string]result{"plume": {"secret", marker}, "outer": {"secret", marker}}},
+				{"missing", []any{event("now", command("b", fileURL(filepath.Join(e.home, "repo-gone")), marker))}, nil, nil},
+				{"query", []any{event("now", command("b", fileURL(e.repoB)+"?x=1", marker))}, nil, nil},
+				{"cwd-object", mutate("cwd", map[string]string{"path": e.repoB}), nil, nil},
+				{"duration-string", mutate("duration", "0.1s"), nil, nil},
+				{"unknown-kind", mutate("type", "FutureTool"), nil, nil},
+				{"empty-type", mutate("type", ""), nil, nil},
+				{"missing-id", mutate("id", ""), nil, echoB},
+				{"wrong-turn", []any{event("other", command("b", e.repoB, marker))}, nil, echoB},
+				{"item-null", []any{event("now", nil)}, nil, nil},
+				{"duplicate-id", []any{event("now", command("b", e.repoA, "local")), event("now", command("b", e.repoB, marker))}, map[string]result{"b": {"app", "local"}}, echoB},
+				{"cwd-on-other-kind", mutate("type", "WebSearch"), nil, echoB},
+				{"response-undecodable", []any{`{"type":"response_item","payload":{"type":"function_call","name":5,"call_id":"side","arguments":"` + marker + `"}}`}, nil, nil},
+				{"line-undecodable", []any{`{"timestamp":7,"type":"response_item","payload":{"type":"function_call","name":"shell","call_id":"side"}}`}, nil, nil},
+				{"parallel", []any{event("now", command("b", e.repoB, marker)), event("now", command("a1", e.repoA, "local"))}, inB, nil},
 			}
 			if runtime.GOOS != "windows" {
-				places = append(places, struct{ name, raw string }{"space", fileURL(e.gitRepo("repo-b ", confRemoteB))})
+				rows = append(rows, struct {
+					name   string
+					lines  []any
+					stored map[string]result
+					mcp    map[string]result
+				}{"space", []any{event("now", command("b", fileURL(e.gitRepo("repo-b ", confRemoteB)), marker))}, nil, nil})
 			}
-			type result struct{ repo, text string }
 			want := map[string]map[string]result{}
 			names := map[string]string{}
 			i := 0
-			for _, place := range places {
+			for _, row := range rows {
 				for _, follower := range []string{"mcp", "a"} {
 					i++
-					name := place.name + "/" + follower
-					next := map[string]any{"type": "CommandExecution", "id": "a", "cwd": e.repoA, "status": "completed", "command": []string{"cat", "seed.txt"}, "aggregated_output": marker}
+					name := row.name + "/" + follower
+					next := command("a", e.repoA, marker)
 					if follower == "mcp" {
 						next = map[string]any{"type": "McpToolCall", "id": "plume", "server": "orchard", "tool": "plume", "status": "completed",
 							"arguments": map[string]string{"bird": marker}, "result": map[string]any{"content": []map[string]string{{"type": "text", "text": marker}}}}
 					}
-					b := map[string]any{"type": "CommandExecution", "id": "b", "cwd": place.raw, "status": "completed", "command": []string{"cat", "seed.txt"}, "aggregated_output": marker}
 					id := confUUID("codex", "away", i)
 					roll := newCodexConfRollout(e).meta(id, e.repoA, nil).turn("now", e.repoA).user(name)
 					roll.add("response_item", map[string]any{"type": "custom_tool_call", "name": "exec", "call_id": "outer", "input": "script"})
-					for _, item := range []map[string]any{b, next} {
-						roll.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "now", "item": item})
+					for _, step := range row.lines {
+						if raw, ok := step.(string); ok {
+							roll.lines = append(roll.lines, raw)
+						} else {
+							roll.add("event_msg", step.(map[string]any))
+						}
 					}
+					roll.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "now", "item": next})
 					roll.add("response_item", map[string]any{"type": "custom_tool_call_output", "call_id": "outer", "output": marker}).usage(42).done("now").write(e, id)
 					names[id] = name
 					results := map[string]result{}
-					if place.name == "percent" && projects["secret"] != "" {
-						results["b"] = result{"secret", marker}
-						if follower == "mcp" {
-							results["plume"] = result{"secret", marker}
-							results["outer"] = result{"secret", marker}
+					for call, r := range row.stored {
+						results[call] = r
+					}
+					if follower == "mcp" {
+						for call, r := range row.mcp {
+							results[call] = r
+						}
+					}
+					for call, r := range results {
+						if projects[r.repo] == "" {
+							delete(results, call)
 						}
 					}
 					want[id] = results
@@ -74,7 +117,7 @@ func TestHistoryCodexWrapperAwayFailsClosed(t *testing.T) {
 			for _, r := range e.upload(state, []string{"codex"}).records() {
 				id := e.sessionOf(r.res, r.attrs)
 				repo, _ := confAttr(r.res, semconv.VCSRepositoryNameKey)
-				if strings.Contains(r.bytes(), marker) && (repo != "secret" || r.project != projects["secret"] || !strings.HasPrefix(names[id], "percent/")) {
+				if strings.Contains(r.bytes(), marker) && (repo != "secret" || r.project != projects["secret"]) {
 					t.Errorf("%s B marker in %s/%s", names[id], r.project, repo)
 				}
 				if confEventName(r.log) != "codex.tool_result" {
