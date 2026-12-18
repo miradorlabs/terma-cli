@@ -7,6 +7,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -191,8 +193,8 @@ func isFiveHourRollover(name string, baseResets map[string]int64, resets map[str
 	if resetDeltaSeconds(nextReset, prevReset) < fiveHourRolloverSeconds-quotaResetJitterSeconds {
 		return false
 	}
-	earliest := time.Unix(prevReset, 0).Add(-time.Duration(quotaResetJitterSeconds) * time.Second)
-	return !now.Before(earliest)
+	nowUnix := now.Unix()
+	return nowUnix >= prevReset || resetDeltaSeconds(prevReset, nowUnix) <= quotaResetJitterSeconds
 }
 
 func quotaShiftedBucket(prev quotaState, quota map[string]float64, resets map[string]int64, now time.Time) bool {
@@ -241,7 +243,7 @@ func quotaStatePath(dir, sessionID string) string {
 func readQuotaState(path string) (*quotaState, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, os.IsNotExist(err)
+		return nil, errors.Is(err, fs.ErrNotExist)
 	}
 	var s quotaState
 	if json.Unmarshal(data, &s) != nil {

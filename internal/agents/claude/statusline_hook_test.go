@@ -653,6 +653,8 @@ func TestQuotaShiftedBucketEdgeCases(t *testing.T) {
 		{name: "five_hour short shift", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": 1000 + 3600, "seven_day": 100000}, want: true},
 		{name: "five_hour rollover with shifted seven_day", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": 1000 + 5*3600, "seven_day": 100010}, want: true},
 		{name: "five_hour rollover with seven_day drop", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 49}, resets: map[string]int64{"five_hour": 1000 + 5*3600, "seven_day": 100000}, want: true},
+		{name: "five_hour rollover min int64 reset", state: quotaState{Quota: map[string]float64{"five_hour": 10, "seven_day": 50}, Resets: map[string]int64{"five_hour": math.MinInt64, "seven_day": 100000}}, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": math.MinInt64 + 5*3600, "seven_day": 100000}, want: false},
+		{name: "five_hour rollover max int64 reset", state: quotaState{Quota: map[string]float64{"five_hour": 10, "seven_day": 50}, Resets: map[string]int64{"five_hour": math.MaxInt64 - 5*3600, "seven_day": 100000}}, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": math.MaxInt64, "seven_day": 100000}, want: true},
 	}
 	for _, tc := range cases {
 		if got := quotaShiftedBucket(tc.state, tc.quota, tc.resets, tc.now); got != tc.want {
@@ -661,6 +663,56 @@ func TestQuotaShiftedBucketEdgeCases(t *testing.T) {
 	}
 	if got := resetDeltaSeconds(math.MaxInt64, math.MinInt64); got != math.MaxUint64 {
 		t.Errorf("resetDeltaSeconds max span = %d, want %d", got, uint64(math.MaxUint64))
+	}
+}
+
+func TestClaudeQuotaUnavailablePreservesBaselineAndReadError(t *testing.T) {
+	dirAsState := t.TempDir()
+	if got, absent := readQuotaState(dirAsState); got != nil || absent {
+		t.Fatalf("readQuotaState(dir) = %v, %v; want nil, false", got, absent)
+	}
+
+	env, _, sp := statusEnv(t, quotaPayload)
+	claudeConfigDir(t, "account-1")
+	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+	var p statusLinePayload
+	if err := json.Unmarshal([]byte(quotaPayload), &p); err != nil {
+		t.Fatal(err)
+	}
+	if !captureQuota(env, &p) {
+		t.Fatal("initial observation missing")
+	}
+	saved := p.RateLimits
+	p.RateLimits = nil
+	env.Now = env.Now.Add(time.Minute)
+	if !captureQuota(env, &p) {
+		t.Fatal("first unavailable observation missing")
+	}
+	env.Now = env.Now.Add(hookrun.QuotaHeartbeat + time.Second)
+	if !captureQuota(env, &p) {
+		t.Fatal("second unavailable heartbeat missing")
+	}
+	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-2"}}`)
+	p.RateLimits = saved
+	five := p.RateLimits["five_hour"]
+	shiftedReset := *five.ResetsAt + 3600
+	shiftedPct := 1.0
+	five.ResetsAt = &shiftedReset
+	five.UsedPercentage = &shiftedPct
+	p.RateLimits["five_hour"] = five
+	env.Now = env.Now.Add(time.Minute)
+	if !captureQuota(env, &p) {
+		t.Fatal("post-unavailable shifted observation missing")
+	}
+	evs := hookruntest.Spooled(t, sp)
+	want := []string{"account-1", "account-1", "account-1", "account-2"}
+	if len(evs) != len(want) {
+		t.Fatalf("got %d events %+v, want %d", len(evs), evs, len(want))
+	}
+	for i, w := range want {
+		if got := evs[i].Attrs[semconv.TermaAccountIDKey]; got != w {
+			t.Errorf("event[%d] account = %v, want %q", i, got, w)
+		}
 	}
 }
 
