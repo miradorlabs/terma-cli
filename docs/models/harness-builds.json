@@ -23209,6 +23209,413 @@
               "role": "side_request"
             }
           ]
+        },
+        "0.3.0-rc.4": {
+          "captured_at": "2026-12-18T09:01:22.698601375Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "deepseek-flash",
+              "role": "default",
+              "params": {
+                "dsh_plugin_packages": {
+                  "packages": [
+                    {
+                      "name": "@deepseek-ai/cordis-plugin-timer",
+                      "version": "1.3.1"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-agent",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-agent-default-model",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-agent-instructions",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-agent-loop",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-agent-preset-registry",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-agent-team",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-api-gateway",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-api-remote-access",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-attachment-local",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-bash-sandbox",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-cli-account",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-command-compact",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-command-feedback",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-command-goal",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-commands",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-compaction-basic",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-compaction-image-offload",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-compaction-tool-result-pruner",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-config-editor",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-deepseek-auth",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-fs-sandbox",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-goal",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-goal-round-driver",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-headless",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-jobs-local",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-llm",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-llm-deepseek-account",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-llm-deepseek-api-key",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-llm-pi-ai",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-llm-retry",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-mcp-resources",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-otel",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-permission-presets",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-plan-mode",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-plugin-manager",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-ptc-runtime-node",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-repeat-tool-reminder",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-sandbox-local",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-sandbox-policy",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-checkpoint-policy",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-data-persisted",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-log-deepseek",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-persistence-jsonl",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-projection",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-projection-cache",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-query-sqlite",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-store",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-telemetry-otel",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-title",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-session-title-first-prompt-llm",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-settings",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-shell-env",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-skill",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-skill-filesystem",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-spill-local",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-spill-policy",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-storage",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-storage-domain",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-storage-json",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-subagent",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-subagent-fork-in-process",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-subagent-spawn-in-process",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-subprocess-local",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-system-prompt",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-token-meter",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-agent-team",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-bash",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-call-timeout-policy",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-fs",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-fs-search",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-goal",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-jobs",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-registry-native",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-skill",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-subagent",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-subagent-control",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-todo",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-web",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tool-workflow",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-tools",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-typert-loader",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-typert-registry",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-upstream-skills",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-user-approval",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-user-questions",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-web",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-web-deepseek-api",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-web-fetch-http",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-web-search-deepseek",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-workflow-ptc",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-working-directory",
+                      "version": "<version>"
+                    },
+                    {
+                      "name": "@deepseek-ai/dsh-working-directory-context",
+                      "version": "<version>"
+                    }
+                  ],
+                  "version": 1
+                },
+                "output_config": {
+                  "effort": "high"
+                },
+                "thinking": {
+                  "type": "enabled"
+                }
+              }
+            },
+            {
+              "model": "deepseek-flash",
+              "role": "side_request"
+            }
+          ]
         }
       }
     },
