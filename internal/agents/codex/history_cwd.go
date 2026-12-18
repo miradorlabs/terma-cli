@@ -80,11 +80,7 @@ func (p *codexHistoryParser) resultCwd(raw string) (string, bool) {
 	if p.disableScanCache != nil {
 		p.disableScanCache()
 	}
-	cwd, ok := p.resolveItemCwd(path)
-	if p.wrapperLocation == nil && (!ok || cwd != p.cwd) {
-		p.bindWrapperCwd(cwd, ok)
-	}
-	return cwd, ok
+	return p.resolveItemCwd(path)
 }
 
 func (p *codexHistoryParser) resolveItemCwd(path string) (string, bool) {

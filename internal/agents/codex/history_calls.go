@@ -63,6 +63,9 @@ func (p *codexHistoryParser) bindWrapperCwd(cwd string, resolved bool) {
 func (p *codexHistoryParser) placeItem(id, turn, raw string, ts time.Time) (bool, error) {
 	accepted := p.acceptCommand(id, turn) && p.closeCall(id)
 	cwd, ok := p.resultCwd(raw)
+	if p.wrapperLocation == nil && raw != "" && (!ok || cwd != p.cwd) {
+		p.bindWrapperCwd(cwd, ok)
+	}
 	if dest := p.wrapperLocation; dest != nil {
 		if raw == "" {
 			cwd = dest.cwd
