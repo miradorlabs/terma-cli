@@ -4,6 +4,22 @@
     "antigravity": {
       "name": "Antigravity CLI",
       "builds": {
+        "1.5.29": {
+          "captured_at": "2026-12-18T15:32:56.06336742Z",
+          "captured": true
+        },
+        "1.5.30": {
+          "captured_at": "2026-12-18T15:32:56.06336742Z",
+          "captured": true
+        },
+        "1.5.31": {
+          "captured_at": "2026-12-18T15:32:56.06336742Z",
+          "captured": true
+        },
+        "1.5.32": {
+          "captured_at": "2026-12-18T15:32:56.06336742Z",
+          "captured": true
+        },
         "1.6.0": {
           "captured_at": "2026-12-18T15:17:30.631047756Z",
           "captured": true
