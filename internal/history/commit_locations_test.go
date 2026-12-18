@@ -114,7 +114,7 @@ func TestHistoryCommitScanVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := s.db.Exec("UPDATE scan_cache SET parser_version=7, segments_json='[]' WHERE session_id=?", file.SessionID)
+	res, err := s.db.Exec("UPDATE scan_cache SET parser_version=8, segments_json='[]' WHERE session_id=?", file.SessionID)
 	_ = s.Close()
 	if err != nil {
 		t.Fatal(err)
