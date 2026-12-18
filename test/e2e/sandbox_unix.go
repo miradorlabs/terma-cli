@@ -25,6 +25,13 @@ func linkBinary(target, dir, name string) error {
 
 func runAsTermaShim() {}
 
+func replaceExecutable(path string, data []byte) error {
+	if err := os.WriteFile(path+".tmp", data, 0o755); err != nil {
+		return err
+	}
+	return os.Rename(path+".tmp", path)
+}
+
 func (sb *Sandbox) writeShim() {
 	shim := "#!/bin/sh\n" +
 		"# Records a hook's stdin, then runs terma with it. Written by the live suite.\n" +

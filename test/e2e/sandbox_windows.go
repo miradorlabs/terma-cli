@@ -89,15 +89,26 @@ func (sb *Sandbox) writeShim() {
 	if os.WriteFile(filepath.Join(dir, shimConfig), cfg, 0o600) != nil {
 		return
 	}
-	shim := filepath.Join(dir, "terma.exe")
-	_ = os.Remove(shim + ".tmp")
-	if os.Link(self, shim+".tmp") != nil {
-		data, err := os.ReadFile(self)
-		if err != nil || os.WriteFile(shim+".tmp", data, 0o755) != nil {
-			return
-		}
+	data, err := os.ReadFile(self)
+	if err != nil {
+		return
 	}
-	_ = os.Rename(shim+".tmp", shim)
+	_ = replaceExecutable(filepath.Join(dir, "terma.exe"), data)
+}
+
+func replaceExecutable(path string, data []byte) error {
+	tmp := fmt.Sprintf("%s.%d.tmp", path, time.Now().UnixNano())
+	if err := os.WriteFile(tmp, data, 0o755); err != nil {
+		return err
+	}
+	if os.Rename(tmp, path) == nil {
+		return nil
+	}
+	if err := os.Rename(path, fmt.Sprintf("%s.%d.old", path, time.Now().UnixNano())); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func runAsTermaShim() {

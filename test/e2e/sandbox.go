@@ -201,10 +201,7 @@ func (sb *Sandbox) trySetup(env []string, args ...string) (string, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(shim+".tmp", data, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(shim+".tmp", shim); err != nil {
+	if err := replaceExecutable(shim, data); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
