@@ -194,7 +194,7 @@ select_todo() {
 	local harness=$1 releases=$2 published="" status=0
 	read_index "$harness" || status=$?
 	case $status in
-	0) published=$(jq -r '.versions[].version' <<<"$index" | vsort) ;;
+	0) published=$(jq -r '.versions[].version' <<<"$index" | vsort) || return ;;
 	2) return 0 ;;
 	esac
 	if [ -z "$published" ]; then

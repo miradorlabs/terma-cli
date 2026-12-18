@@ -49,6 +49,7 @@ func TestNewBuilds(t *testing.T) {
 		harness    string
 		index      []map[string]any
 		down       bool
+		broken     bool
 		env        []string
 		extra      []string
 		builds     map[string]string
@@ -86,6 +87,8 @@ func TestNewBuilds(t *testing.T) {
 		{name: "an attempt time that does not parse is an old one",
 			index: afterFour(partial("1.0.5", "yesterday")), want: "claude=1.0.5"},
 		{name: "a reference that cannot be read is no build to capture", down: true},
+		{name: "a reference that does not parse stops the run", broken: true},
+		{name: "a github harness's reference that does not parse stops the run", harness: "antigravity", broken: true},
 		{name: "a desktop app never published: its feed's newest", harness: "claude-desktop", want: "claude-desktop=1.2.0"},
 		{name: "a desktop app's newest published", harness: "claude-desktop", index: whole("1.2.0")},
 		{name: "a desktop app's partial newest, attempted long ago", harness: "claude-desktop",
@@ -185,6 +188,8 @@ func TestNewBuilds(t *testing.T) {
 					switch {
 					case c.down:
 						http.Error(w, "down", http.StatusInternalServerError)
+					case c.broken:
+						_, _ = w.Write([]byte(`{"versions":[`))
 					case c.index == nil:
 						http.NotFound(w, r)
 					default:
@@ -200,6 +205,12 @@ func TestNewBuilds(t *testing.T) {
 				"TERMA_GITHUB_API="+srv.URL+"/github", "TERMA_REFERENCE_FEEDS_URL="+srv.URL+"/feeds", "TERMA_REFERENCE_URL="+srv.URL+"/reference")
 			cmd.Env = append(cmd.Env, c.env...)
 			out, err := cmd.Output()
+			if c.broken {
+				if err == nil {
+					t.Fatalf("new-builds.sh read a broken index and went on: %s", out)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("new-builds.sh: %v\n%s", err, out)
 			}
