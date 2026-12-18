@@ -10,6 +10,7 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
@@ -17,12 +18,14 @@ import (
 )
 
 const (
-	claudeOTLPScope      = "com.anthropic.claude_code.events"
-	claudeBodyPrefix     = "claude_code."
-	claudeEventTimeFmt   = "2006-01-02T15:04:05.000Z"
-	claudeServiceCLI     = "claude-code"
-	claudeServiceDesktop = "claude-code-desktop"
-	claudeMaxSegRecords  = 256
+	claudeOTLPScope             = "com.anthropic.claude_code.events"
+	claudeTracingScope          = "com.anthropic.claude_code.tracing"
+	claudeBodyPrefix            = "claude_code."
+	claudeEventTimeFmt          = "2006-01-02T15:04:05.000Z"
+	claudeServiceCLI            = "claude-code"
+	claudeServiceDesktop        = "claude-code-desktop"
+	claudeMaxSegRecords         = 256
+	claudeMaxSegmentResultBytes = 1 << 20
 )
 
 func (p *claudeHistoryParser) flushPendingCall() error {
@@ -79,6 +82,10 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 }
 
 func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.LogRecord) error {
+	return p.appendRecord(cwd, branch, lr, nil, 0, false)
+}
+
+func (p *claudeHistoryParser) appendRecord(cwd, branch string, lr *logspb.LogRecord, span *tracepb.Span, resultBytes int, hasSpan bool) error {
 	if p.segStarted && (cwd != p.segCwd || (branch != "" && p.segBranch != "" && branch != p.segBranch)) {
 		if err := p.flushSegment(); err != nil {
 			return err
@@ -91,10 +98,28 @@ func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.Log
 		p.segRecords = append(p.segRecords, lr)
 	}
 	p.segCount++
-	if p.segCount >= claudeMaxSegRecords {
+	if hasSpan {
+		p.segCount++
+		p.segResultBytes += resultBytes
+		if !p.scanOnly {
+			p.segSpans = append(p.segSpans, span)
+		}
+	}
+	if p.segCount >= claudeMaxSegRecords || p.segResultBytes >= claudeMaxSegmentResultBytes {
 		return p.flushSegment()
 	}
 	return nil
+}
+
+func (p *claudeHistoryParser) historyResource() *resourcepb.Resource {
+	resAttrs := []*commonpb.KeyValue{
+		strKV("service.name", p.serviceName),
+		boolKV(semconv.TermaSessionHistoricalKey, true),
+	}
+	if p.serviceVersion != "" {
+		resAttrs = append(resAttrs, strKV("service.version", p.serviceVersion))
+	}
+	return &resourcepb.Resource{Attributes: resAttrs}
 }
 
 func (p *claudeHistoryParser) flushSegment() error {
@@ -104,6 +129,9 @@ func (p *claudeHistoryParser) flushSegment() error {
 		return nil
 	}
 	recs := p.segRecords
+	spans := p.segSpans
+	p.segSpans = nil
+	p.segResultBytes = 0
 	supp := p.suppRecords
 	count := p.segCount + p.suppCount
 	cwd := p.segCwd
@@ -116,16 +144,9 @@ func (p *claudeHistoryParser) flushSegment() error {
 	p.segBranch = ""
 	var logs *logspb.LogsData
 	if len(recs) > 0 {
-		resAttrs := []*commonpb.KeyValue{
-			strKV("service.name", p.serviceName),
-			boolKV(semconv.TermaSessionHistoricalKey, true),
-		}
-		if p.serviceVersion != "" {
-			resAttrs = append(resAttrs, strKV("service.version", p.serviceVersion))
-		}
 		logs = &logspb.LogsData{
 			ResourceLogs: []*logspb.ResourceLogs{{
-				Resource: &resourcepb.Resource{Attributes: resAttrs},
+				Resource: p.historyResource(),
 				ScopeLogs: []*logspb.ScopeLogs{{
 					Scope:      &commonpb.InstrumentationScope{Name: claudeOTLPScope, Version: p.serviceVersion},
 					LogRecords: recs,
@@ -133,7 +154,15 @@ func (p *claudeHistoryParser) flushSegment() error {
 			}},
 		}
 	}
+	var traces *tracepb.TracesData
+	if len(spans) > 0 {
+		traces = &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+			Resource:   p.historyResource(),
+			ScopeSpans: []*tracepb.ScopeSpans{{Scope: &commonpb.InstrumentationScope{Name: claudeTracingScope, Version: p.serviceVersion}, Spans: spans}},
+		}}}
+	}
 	return p.emit(agents.HistorySegment{
+		NativeTraces:     traces,
 		SourceSystem:     claudeSourceSystem,
 		SessionID:        p.sessionID,
 		Cwd:              cwd,
@@ -275,15 +304,34 @@ func (p *claudeHistoryParser) makeAssistantResponseRecord(c *claudePendingCall, 
 	return lr
 }
 
-func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID, toolUseID string, tool claudePendingTool, blk claudeContentBlock, skillName string, ts time.Time) *logspb.LogRecord {
+func claudeResultToolName(name string) string {
+	if strings.HasPrefix(name, "mcp__") {
+		return "mcp_tool"
+	}
+	return name
+}
+
+func claudeToolAttrs(attrs []*commonpb.KeyValue, name string) []*commonpb.KeyValue {
+	if name == "" {
+		return attrs
+	}
+	attrs = append(attrs, strKV("tool_name", claudeResultToolName(name)))
+	if rest, ok := strings.CutPrefix(name, "mcp__"); ok {
+		if server, tool, found := strings.Cut(rest, "__"); found && server != "" && tool != "" {
+			params, _ := json.Marshal(map[string]string{"mcp_server_name": server, "mcp_tool_name": tool})
+			attrs = append(attrs, strKV("tool_parameters", string(params)))
+		}
+	}
+	return attrs
+}
+
+func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID, toolUseID string, tool claudePendingTool, failed bool, size int, skillName string, ts time.Time) *logspb.LogRecord {
 	lr, attrs := p.baseRecord("tool_result", sessionID, agentID, promptID, ts)
 	attrs = append(attrs,
 		strKV("tool_use_id", toolUseID),
-		boolKV("success", !blk.IsError),
+		boolKV("success", !failed),
 	)
-	if tool.Name != "" {
-		attrs = append(attrs, strKV("tool_name", tool.Name))
-	}
+	attrs = claudeToolAttrs(attrs, tool.Name)
 	if skillName != "" {
 		attrs = append(attrs,
 			strKV(semconv.TermaSkillNameKey, skillName),
@@ -296,8 +344,8 @@ func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID,
 			intKV("tool_input_size_bytes", int64(len(tool.InputJSON))),
 		)
 	}
-	if blk.Content > 0 {
-		attrs = append(attrs, intKV("tool_result_size_bytes", int64(blk.Content)))
+	if size >= 0 {
+		attrs = append(attrs, intKV("tool_result_size_bytes", int64(size)))
 	}
 	if !tool.At.IsZero() && !ts.IsZero() && !ts.Before(tool.At) {
 		attrs = append(attrs, intKV("duration_ms", ts.Sub(tool.At).Milliseconds()))
@@ -312,9 +360,7 @@ func (p *claudeHistoryParser) makeToolDecisionRecord(sessionID, agentID, promptI
 		strKV("tool_use_id", toolUseID),
 		strKV("decision", decision),
 	)
-	if toolName != "" {
-		attrs = append(attrs, strKV("tool_name", toolName))
-	}
+	attrs = claudeToolAttrs(attrs, toolName)
 	if source != "" {
 		attrs = append(attrs, strKV("source", source))
 	}

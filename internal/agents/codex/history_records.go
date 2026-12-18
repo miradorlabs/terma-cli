@@ -26,8 +26,8 @@ const (
 	codexDefaultOrigin  = "codex_cli_rs"
 	codexDefaultProv    = "OpenAI"
 	codexEventTimeFmt   = "2006-01-02T15:04:05.000Z"
-	codexMaxToolOutput  = 16 << 10
-	codexMaxSegRecords  = 256
+
+	codexMaxSegRecords = 256
 )
 
 func (p *codexHistoryParser) ensureSegment(ts time.Time) {
@@ -173,10 +173,10 @@ func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) er
 	return p.maybeFlushSegmentChunk()
 }
 
-func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output string, success bool, durationMs int64, trace []byte, ts time.Time) error {
+func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output string, limit int, success bool, durationMs int64, trace []byte, ts time.Time, mcp ...*commonpb.KeyValue) error {
 	p.ensureSegment(ts)
 	var skillName string
-	if success {
+	if success && len(mcp) == 0 {
 		var err error
 		skillName, err = p.emitToolSkill(callID, toolName, arguments, trace, ts)
 		if err != nil {
@@ -187,12 +187,14 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 	if !ts.IsZero() && ts.UnixNano() > 0 {
 		nanos = uint64(ts.UnixNano())
 	}
-	outText, _ := cutUTF8(output, codexMaxToolOutput)
+	outText, truncated := codexPreview(output, limit)
 	attrs := p.commonNativeAttrs("codex.tool_result", ts)
 	attrs = append(attrs,
 		cStrKV("call_id", callID),
 		cBoolKV("success", success),
+		cBoolKV("output_truncated", truncated),
 	)
+	attrs = append(attrs, mcp...)
 	if toolName != "" {
 		attrs = append(attrs, cStrKV("tool_name", toolName))
 	}
@@ -305,6 +307,7 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		}
 		return nil
 	}
+	p.command = nil
 	nativeRecs := p.segNative
 	suppRecs := p.segSupplements
 	count := p.segCount
@@ -320,10 +323,14 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		Cwd:          cwd,
 		RecordCount:  count,
 	}
-	seg.FallbackRepoURL, seg.FallbackBranch = p.gitFor(cwd)
-	seg.UnverifiedRepo = p.checkout == unknownCheckout
-	if seg.FallbackRepoURL != "" || p.checkout == missingDestination {
-		seg.UnverifiedRepo = config.Owner(gitx.RepositoryID(p.metaRepoURL)) == ""
+	if cwd != p.cwd {
+		seg.RequiresCheckout = true
+	} else {
+		seg.FallbackRepoURL, seg.FallbackBranch = p.gitFor(cwd)
+		seg.UnverifiedRepo = p.checkout == unknownCheckout
+		if seg.FallbackRepoURL != "" || p.checkout == missingDestination {
+			seg.UnverifiedRepo = config.Owner(gitx.RepositoryID(p.metaRepoURL)) == ""
+		}
 	}
 	if len(nativeRecs) > 0 {
 		resAttrs := []*commonpb.KeyValue{
@@ -399,7 +406,7 @@ func joinCodexText(parts []struct {
 	return b.String()
 }
 
-func decodeCodexOutput(raw json.RawMessage) string {
+func decodeCodexOutput(raw json.RawMessage, name string) string {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return ""
@@ -416,7 +423,10 @@ func decodeCodexOutput(raw json.RawMessage) string {
 		}
 		if json.Unmarshal(trimmed, &parts) == nil {
 			var b strings.Builder
-			for _, part := range parts {
+			for i, part := range parts {
+				if name == "exec" && i > 0 {
+					b.WriteByte('\n')
+				}
 				b.WriteString(part.Text)
 			}
 			return b.String()

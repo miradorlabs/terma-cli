@@ -48,8 +48,62 @@ func isASCIILetter(c byte) bool {
 	return ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z')
 }
 
+func ambiguousCodexCwd(cwd string) bool {
+	return strings.TrimSpace(cwd) != cwd || strings.Contains("/"+filepath.ToSlash(cwd)+"/", "/../")
+}
+
 func sameCodexCwd(a, b string) bool {
 	return a != "" && b != "" && (a == b || filepath.Clean(a) == filepath.Clean(b))
+}
+
+func (p *codexHistoryParser) resultCwd(raw string) (string, bool) {
+	if raw == "" {
+		return p.cwd, true
+	}
+	if strings.HasPrefix(raw, "file://") {
+		u, err := url.Parse(raw)
+		if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+			(runtime.GOOS != "windows" && u.Host != "" && !strings.EqualFold(u.Host, "localhost")) {
+			return "", false
+		}
+	}
+	path := codexNormalizeCwd(raw, "")
+	if ambiguousCodexCwd(raw) || ambiguousCodexCwd(path) {
+		return "", false
+	}
+	if sameCodexCwd(path, p.cwd) {
+		return p.cwd, true
+	}
+	if !filepath.IsAbs(path) {
+		return "", false
+	}
+	if p.disableScanCache != nil {
+		p.disableScanCache()
+	}
+	return p.resolveItemCwd(path)
+}
+
+func (p *codexHistoryParser) resolveItemCwd(path string) (string, bool) {
+	dir, ok := gitx.ResolveFolderFS(path)
+	if !ok {
+		return "", false
+	}
+	info, statErr := os.Stat(path)
+	if statErr == nil && !info.IsDir() {
+		return "", false
+	}
+	base, err := filepath.EvalSymlinks(p.cwd)
+	if err != nil {
+		return "", false
+	}
+	root, _, place := gitx.PlaceFolderFS(dir)
+	if place == gitx.Unplaced {
+		return "", false
+	}
+	if turnRoot, _, turnPlace := gitx.PlaceFolderFS(base); place == gitx.InCheckout && turnPlace == gitx.InCheckout && root == turnRoot {
+		return p.cwd, true
+	}
+	return dir, statErr == nil
 }
 
 func (p *codexHistoryParser) gitFor(cwd string) (string, string) {
@@ -63,7 +117,7 @@ func (p *codexHistoryParser) setLocation(cwd string, gitChanged bool) error {
 	if cwd == p.cwd && !gitChanged {
 		return nil
 	}
-	if strings.TrimSpace(cwd) != cwd || strings.Contains("/"+filepath.ToSlash(cwd)+"/", "/../") {
+	if ambiguousCodexCwd(cwd) {
 		return errors.New("ambiguous Codex working directory")
 	}
 	same := cwd == p.cwd || sameCodexCwd(cwd, p.cwd)
