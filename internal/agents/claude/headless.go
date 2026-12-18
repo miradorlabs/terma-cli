@@ -7,6 +7,9 @@ import (
 )
 
 func headlessRun(getenv func(string) string) bool {
+	if coach.HeadlessAllowed(getenv) {
+		return false
+	}
 	if getenv != nil && strings.HasPrefix(getenv("CLAUDE_CODE_ENTRYPOINT"), "sdk") {
 		return true
 	}

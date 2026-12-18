@@ -117,7 +117,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if err := coachStart(env, in); err != nil {
+	if err := coachStart(ctx, env, in); err != nil {
 		env.Logf("coach: %v", err)
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
@@ -185,7 +185,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !session.ValidID(in.SessionID) {
 		return nil
 	}
-	if err := coachAfterTool(env, in); err != nil {
+	if err := coachAfterTool(ctx, env, in); err != nil {
 		env.Logf("coach: %v", err)
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)

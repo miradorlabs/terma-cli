@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"io"
 	"os"
 	"slices"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -94,7 +94,12 @@ func antigravityAck(env hookrun.Env) {
 
 func preInvocation(ctx context.Context, env hookrun.Env) error {
 	inject, coached := "", ""
-	defer func() { antigravityRespond(env, coach.Join(coached, inject)) }()
+	var s coach.Session
+	defer func() {
+		if antigravityRespond(env, coach.Join(coached, inject)) {
+			env.EmitNudges(ctx, antigravityTool, s.ID, "PreInvocation", "", s.Nudges())
+		}
+	}()
 	in, ok := antigravityInput(env)
 	if !ok {
 		return nil
@@ -111,7 +116,7 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		}
 	}
 	if inject == "" {
-		coached = coachInvocation(env, in, !acp && invocationKnown && invocation == 0)
+		coached, s = coachInvocation(env, in, !acp && invocationKnown && invocation == 0)
 	}
 	r, err := env.Repo(ctx)
 	if err != nil {

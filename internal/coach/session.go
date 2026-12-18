@@ -60,7 +60,7 @@ type Session struct {
 	ID       string
 	Now      time.Time
 	OptedIn  time.Time
-	fired    *[]firedNudge
+	fired    *[]Nudge
 }
 
 func Open(stateDir, account string, getenv func(string) string, harness, id string, now time.Time) (Session, bool) {
@@ -71,7 +71,7 @@ func Open(stateDir, account string, getenv func(string) string, harness, id stri
 	if !on {
 		return Session{}, false
 	}
-	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC(), fired: new([]firedNudge)}, true
+	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC(), fired: new([]Nudge)}, true
 }
 
 type pending struct {
@@ -323,6 +323,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	parts, shown := []string{}, false
 	if core != "" {
 		parts = append(parts, core)
+		s.recordDelivery(d, pending{Kind: kindCore}, core, "")
 		s.record(Record{Event: EventInject, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
 	}
 	if st.Sections == nil {
@@ -349,15 +350,14 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 				text = append(text, render(d, p, sec))
 			}
 		}
-		parts = append(parts, text...)
+		rendered := strings.Join(text, "\n\n")
+		parts = append(parts, rendered)
 		if !shown {
 			st.LastNudge, st.NudgedAt, shown = n.Kind, s.Now.UTC(), true
 		}
-		if s.fired != nil {
-			*s.fired = append(*s.fired, firedNudge{kind: n.Kind, habit: label})
-		}
+		s.recordDelivery(d, n, rendered, label)
 		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Source: d.Source,
-			InjectedTokens: EstimateTokens(strings.Join(text, "\n\n"))})
+			InjectedTokens: EstimateTokens(rendered)})
 	}
 	st.Pending = nil
 	return strings.Join(parts, "\n\n")

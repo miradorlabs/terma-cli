@@ -105,8 +105,8 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	coachStart(env, in)
 	env.Cwd = in.cwd(env.Cwd)
+	coachStart(ctx, env, in)
 	r, err := env.Repo(ctx)
 	if err != nil {
 		env.Logf("not in a git repository: %v", err)

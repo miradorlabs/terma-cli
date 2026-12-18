@@ -23,17 +23,17 @@ func coachTurn(env hookrun.Env, in *grokHookInput) {
 	}
 }
 
-func coachAfterTool(env hookrun.Env, in *grokHookInput) string {
+func coachAfterTool(env hookrun.Env, in *grokHookInput) (string, coach.Session) {
 	s, ok := openCoach(env, in)
 	if !ok {
-		return ""
+		return "", s
 	}
 	if in.ToolName != "" {
 		c := coach.CallFrom(in.ToolName, in.ToolInput, in.ToolResponse, coachEditTools[in.ToolName])
 		c.ID = in.ToolUseID
 		s.Observe(c)
 	}
-	return s.Take(coachProfile)
+	return s.Take(coachProfile), s
 }
 
 func coachStop(env hookrun.Env, in *grokHookInput) error {

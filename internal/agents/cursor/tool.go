@@ -23,8 +23,8 @@ func cursorToolCall(ctx context.Context, env hookrun.Env, hook string) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	coachTool(env, in, hook == "postToolUseFailure")
 	env.Cwd = in.cwd(env.Cwd)
+	coachTool(ctx, env, in, hook)
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil

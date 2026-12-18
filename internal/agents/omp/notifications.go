@@ -26,19 +26,15 @@ func promptNotifications(ctx context.Context, env hookrun.Env) error {
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	coached := ""
-	if s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, coachProfile.Harness, in.SessionID, env.Time()); ok {
+	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, coachProfile.Harness, in.SessionID, env.Time())
+	if ok {
 		coached = s.Prompt(coachProfile, "")
 	}
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, Agent{}.SourceSystem(), in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask")), d)
 	}
-	text := coach.Join(coached, note)
-	if text == "" {
-		return nil
-	}
-	_, err = io.WriteString(env.Stdout, text)
-	return err
+	return env.WriteCoach(ctx, eventNotify, s, coach.Join(coached, note))
 }
 
 type ompCommandInput struct {

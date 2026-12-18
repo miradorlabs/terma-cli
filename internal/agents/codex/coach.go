@@ -15,27 +15,27 @@ import (
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md"}
 
 func openCoach(env hookrun.Env, in *codexHookInput) (coach.Session, bool) {
-	if session.ValidID(in.AgentID) || coach.AncestorRuns(execRun) {
+	if session.ValidID(in.AgentID) || coach.Headless(env.Getenv, execRun) {
 		return coach.Session{}, false
 	}
 	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
 }
 
-func coachStart(env hookrun.Env, in *codexHookInput) error {
+func coachStart(ctx context.Context, env hookrun.Env, in *codexHookInput) error {
 	s, ok := openCoach(env, in)
 	if !ok {
 		return nil
 	}
-	return emitCoachFrom(env, "SessionStart", s, s.Start(coachProfile))
+	return emitCoach(ctx, env, in, "SessionStart", s, s.Start(coachProfile))
 }
 
-func coachPrompt(env hookrun.Env, in *codexHookInput) (string, string) {
+func coachPrompt(env hookrun.Env, in *codexHookInput) (string, coach.Session) {
 	s, ok := openCoach(env, in)
 	if !ok {
-		return "", ""
+		return "", s
 	}
 	text := s.Prompt(coachProfile, in.Prompt)
-	return text, s.Notice()
+	return text, s
 }
 
 func coachCall(in *codexHookInput, cwd string) coach.Call {
@@ -55,12 +55,12 @@ func coachCall(in *codexHookInput, cwd string) coach.Call {
 	return c
 }
 
-func coachAfterTool(env hookrun.Env, in *codexHookInput) error {
+func coachAfterTool(ctx context.Context, env hookrun.Env, in *codexHookInput) error {
 	s, ok := openCoach(env, in)
 	if !ok || in.ToolName == "" {
 		return nil
 	}
-	return emitCoachFrom(env, "PostToolUse", s, s.Tool(coachProfile, nil, []coach.Call{coachCall(in, cmp.Or(in.Cwd, env.Cwd))}, false))
+	return emitCoach(ctx, env, in, "PostToolUse", s, s.Tool(coachProfile, nil, []coach.Call{coachCall(in, cmp.Or(in.Cwd, env.Cwd))}, false))
 }
 
 func coachStop(env hookrun.Env, in *codexHookInput) error {
@@ -98,13 +98,15 @@ type coachOutput struct {
 	SystemMessage      string        `json:"systemMessage,omitempty"`
 }
 
-func emitCoach(env hookrun.Env, event, text, notice string) error {
+func emitCoach(ctx context.Context, env hookrun.Env, in *codexHookInput, event string, s coach.Session, text string) error {
 	if text == "" || env.Stdout == nil {
 		return nil
 	}
-	return json.NewEncoder(env.Stdout).Encode(coachOutput{promptContext{HookEventName: event, AdditionalContext: text}, notice})
-}
-
-func emitCoachFrom(env hookrun.Env, event string, s coach.Session, text string) error {
-	return emitCoach(env, event, text, s.Notice())
+	out := coachOutput{promptContext{HookEventName: event, AdditionalContext: text}, s.Notice()}
+	if err := json.NewEncoder(env.Stdout).Encode(out); err != nil {
+		return err
+	}
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	env.EmitNudges(ctx, codexTool, in.SessionID, event, in.TurnID, s.Nudges())
+	return nil
 }

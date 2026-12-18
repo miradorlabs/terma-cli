@@ -13,15 +13,13 @@ type promptOutput struct {
 	AdditionalContext string `json:"additionalContext"`
 }
 
-func showNotifications(ctx context.Context, env hookrun.Env, sessionID, coached string) error {
+func showNotifications(ctx context.Context, env hookrun.Env, in *hookInput) error {
+	coached, s := coachPrompt(env, in)
 	note := ""
-	if d, ok := env.TakeNotifications(ctx, name, sessionID); ok {
+	if d, ok := env.TakeNotifications(ctx, name, in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask_user")), d)
 	}
-	if text := coach.Join(coached, note); text != "" {
-		return printContext(env, text)
-	}
-	return nil
+	return printCoach(ctx, env, "UserPromptSubmit", s, coach.Join(coached, note))
 }
 
 func commandNote(env hookrun.Env, msg string) error {

@@ -53,3 +53,13 @@ func SubcommandAfter(args []string, binary string, subcommands ...string) bool {
 	}
 	return false
 }
+
+const HeadlessEnv = "TERMA_COACH_HEADLESS"
+
+func HeadlessAllowed(getenv func(string) string) bool {
+	return getenv != nil && getenv(HeadlessEnv) == "1"
+}
+
+func Headless(getenv func(string) string, match func(args []string) bool) bool {
+	return !HeadlessAllowed(getenv) && AncestorRuns(match)
+}

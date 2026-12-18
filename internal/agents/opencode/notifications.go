@@ -33,17 +33,13 @@ func notify(ctx context.Context, env hookrun.Env) error {
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	coached := ""
-	if s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time()); ok {
+	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	if ok {
 		coached = s.Prompt(coachProfile, in.Prompt)
 	}
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, name, in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("question")), d)
 	}
-	text := coach.Join(coached, note)
-	if text == "" || env.Stdout == nil {
-		return nil
-	}
-	_, err = io.WriteString(env.Stdout, text)
-	return err
+	return env.WriteCoach(ctx, eventNotify, s, coach.Join(coached, note))
 }

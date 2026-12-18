@@ -54,8 +54,8 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	coachStart(env, in)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	coachStart(ctx, env, in)
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil
@@ -75,7 +75,7 @@ func prompt(ctx context.Context, env hookrun.Env) error {
 		return commandNote(env, msg)
 	}
 	promptSkills(ctx, env, in)
-	return showNotifications(ctx, env, in.SessionID, coachPrompt(env, in))
+	return showNotifications(ctx, env, in)
 }
 
 func promptSkills(ctx context.Context, env hookrun.Env, in *hookInput) {
@@ -105,12 +105,12 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	coachTool(env, in, false)
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	coachTool(ctx, env, in, "PostToolUse")
 	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
 		return nil
 	}
 	if skill, ok := contexttelemetry.ExtractToolSkill(in.ToolName, string(in.ToolInput)); ok {
-		env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 		if r, err := env.Repo(ctx); err == nil {
 			attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
 				SessionID:      in.SessionID,
@@ -131,7 +131,6 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if len(paths) == 0 {
 		return nil
 	}
-	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil
@@ -174,9 +173,10 @@ func editedPaths(raw json.RawMessage) []string {
 	return out
 }
 
-func postToolUseFailure(_ context.Context, env hookrun.Env) error {
+func postToolUseFailure(ctx context.Context, env hookrun.Env) error {
 	if in, ok := readInput(env); ok {
-		coachTool(env, in, true)
+		env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+		coachTool(ctx, env, in, "PostToolUseFailure")
 	}
 	return nil
 }

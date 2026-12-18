@@ -1,0 +1,70 @@
+package coach
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+)
+
+func TestNudgesCaptureDeliveredGuide(t *testing.T) {
+	s := open(t, t.TempDir())
+	core := s.Start(prof)
+	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 4, GuideSource: SourceEmbedded}
+	if got := s.Nudges(); len(got) != 1 || got[0] != want || s.Notice() != "" {
+		t.Fatalf("start nudges = %+v, notice = %q", got, s.Notice())
+	}
+	s.Compacted()
+	resumed := s.Take(prof)
+	if got := s.Nudges(); resumed != core || len(got) != 1 || got[0] != want {
+		t.Fatal("missing core delivery after compaction")
+	}
+	if s.Take(prof) != "" || len(s.Nudges()) != 0 {
+		t.Fatal("repeated a delivery")
+	}
+
+	path := filepath.Join(t.TempDir(), "coach.md")
+	body := strings.Replace(string(liveDoc("7", "Local rules")), "pack: default", "pack: local", 1)
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UsePack(s.StateDir, path); err != nil {
+		t.Fatal(err)
+	}
+	fail := Call{Tool: "Bash", Input: "x", Failed: true}
+	s.Observe(fail, fail, fail)
+	output := s.Resume(prof)
+	got := s.Nudges()
+	var parts []string
+	for _, n := range got {
+		if n.GuideID != "local" || n.GuideSource != SourceOverride || n.GuideVersion != 7 || n.Text == "" {
+			t.Fatalf("bad delivery: %+v", n)
+		}
+		parts = append(parts, n.Text)
+	}
+	if len(got) != 4 || got[0].Kind != kindCore || got[1].Kind != kindBigTurn || got[2].Kind != kindFail || got[3].Kind != kindLoop || strings.Join(parts, "\n\n") != output {
+		t.Fatalf("nudges do not reconstruct output: %+v", got)
+	}
+	if got[2].Tool != "Bash" || got[2].Count != 3 || !strings.Contains(got[2].Text, "Followed habit: @theo") || !strings.Contains(got[2].Text, "fixing repeated tool failures") || !strings.Contains(got[1].Text, MuteHint) {
+		t.Fatalf("missing rendered details: %+v", got)
+	}
+}
+
+func TestNudgesExcludeOutcomesAndUnsupportedKinds(t *testing.T) {
+	s := open(t, t.TempDir())
+	s.Stop("> **Terma tip:** Sample.", false, nil)
+	if got := s.Nudges(); len(got) != 0 {
+		t.Fatalf("self-reported line was a delivery: %+v", got)
+	}
+	s.Start(prof)
+	s.update(func(st *state) {
+		for _, k := range []string{kindSelf, semconv.TermaNudgeKindBackstop, semconv.TermaNudgeKindDelegate, semconv.TermaNudgeKindBrief} {
+			st.Pending = append(st.Pending, pending{Kind: k})
+		}
+	})
+	if text := s.Take(prof); text != "" || len(s.Nudges()) != 0 {
+		t.Fatalf("unsupported delivery: %q", text)
+	}
+}

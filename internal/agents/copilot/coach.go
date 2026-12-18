@@ -3,6 +3,7 @@ package copilot
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"os"
@@ -26,19 +27,17 @@ func openCoach(env hookrun.Env, in *hookInput) (coach.Session, bool) {
 	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
 }
 
-func coachStart(env hookrun.Env, in *hookInput) {
+func coachStart(ctx context.Context, env hookrun.Env, in *hookInput) {
 	if s, ok := openCoach(env, in); ok {
-		if text := s.Start(coachProfile); text != "" {
-			_ = printContext(env, text)
-		}
+		_ = printCoach(ctx, env, "SessionStart", s, s.Start(coachProfile))
 	}
 }
 
-func coachPrompt(env hookrun.Env, in *hookInput) string {
+func coachPrompt(env hookrun.Env, in *hookInput) (string, coach.Session) {
 	if s, ok := openCoach(env, in); ok {
-		return s.Prompt(coachProfile, in.Prompt)
+		return s.Prompt(coachProfile, in.Prompt), s
 	}
-	return ""
+	return "", coach.Session{}
 }
 
 func recordCoachCommand(env hookrun.Env, in *hookInput) {
@@ -47,21 +46,30 @@ func recordCoachCommand(env hookrun.Env, in *hookInput) {
 	}
 }
 
-func coachTool(env hookrun.Env, in *hookInput, failed bool) {
+func coachTool(ctx context.Context, env hookrun.Env, in *hookInput, hook string) {
 	s, ok := openCoach(env, in)
 	if !ok || in.ToolName == "" {
 		return
 	}
 	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, editTools[in.ToolName])
 	c.Input = string(in.ToolInput)
-	c.Failed = failed || in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success"
+	c.Failed = hook == "PostToolUseFailure" || in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success"
 	if c.Edit {
 		c.Files = editedPaths(in.ToolInput)
 	}
 	s.Observe(c)
-	if text := s.Take(coachProfile); text != "" {
-		_ = printContext(env, text)
+	_ = printCoach(ctx, env, hook, s, s.Take(coachProfile))
+}
+
+func printCoach(ctx context.Context, env hookrun.Env, hook string, s coach.Session, text string) error {
+	if text == "" || env.Stdout == nil {
+		return nil
 	}
+	if err := printContext(env, text); err != nil {
+		return err
+	}
+	env.EmitNudges(ctx, name, s.ID, hook, "", s.Nudges())
+	return nil
 }
 
 func coachStop(env hookrun.Env, in *hookInput) {

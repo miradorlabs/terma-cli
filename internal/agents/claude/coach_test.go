@@ -14,6 +14,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func coachEnv(t *testing.T, payload map[string]string) (hookrun.Env, *bytes.Buffer) {
@@ -41,13 +42,24 @@ func coachContext(t *testing.T, out *bytes.Buffer, event string) string {
 }
 
 func TestClaudeSessionStartInjectsCoachCore(t *testing.T) {
-	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "source": "compact"})
+	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "source": "compact", "prompt_id": "prompt-1"})
+	root, _, sp := hookruntest.Project(t)
+	env.Cwd, env.Spool, env.Policy = root, sp, hookruntest.Admitting(root)
 	if err := sessionStart(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
 	got := coachContext(t, out, "SessionStart")
-	if !strings.Contains(got, "Terma coach v3 is on") || !strings.Contains(got, "CLAUDE.md or AGENTS.md") {
+	if !strings.Contains(got, "Terma coach v4 is on") || !strings.Contains(got, "CLAUDE.md or AGENTS.md") {
 		t.Fatalf("context = %q", got)
+	}
+	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
+	if len(evs) != 1 || evs[0].SessionID != "sess-1" {
+		t.Fatalf("nudges = %+v", evs)
+	}
+	attrs := evs[0].Attrs
+	if attrs[semconv.GenAIMainAgentNameKey] != claudeTool || attrs[semconv.TermaTurnIDKey] != "prompt-1" || attrs[semconv.TermaHookEventKey] != "SessionStart" ||
+		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindCore || attrs[semconv.TermaNudgeTextKey] != got || attrs[semconv.TermaGuideSourceKey] != coach.SourceEmbedded || attrs[semconv.TermaGuideVersionKey] != float64(4) {
+		t.Fatalf("unexpected core attributes: %+v", attrs)
 	}
 }
 
@@ -102,7 +114,7 @@ func TestClaudePromptNudgesAfterRepeatedTranscriptFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := coachContext(t, out, "UserPromptSubmit")
-	if !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(got, "Terma coach v3 is on") {
+	if !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(got, "Terma coach v4 is on") {
 		t.Fatalf("context = %q", got)
 	}
 	env.Stdin = bytes.NewReader([]byte(`{"session_id":"sess-1","transcript_path":"` + tr + `","prompt":"and more"}`))
@@ -182,5 +194,27 @@ func TestCoachScanHoldsBackAnInFlightCall(t *testing.T) {
 	_, calls = parseCoachLines(rest, next, 0)
 	if len(calls) != 1 || !calls[0].Failed || calls[0].Shape != "go test" {
 		t.Fatalf("resumed calls = %+v", calls)
+	}
+}
+
+func TestClaudePromptSpoolsOnlyCoachText(t *testing.T) {
+	env, root, out := promptEnv(t, true)
+	env.Getenv = func(string) string { return "" }
+	sp, err := hookruntest.OpenSpool(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp.Bind(env.Account)
+	env.Spool = sp
+	hookruntest.SeedInbox(t, env.StateDir, claudeSourceSystem, "sess-1", env.Account, env.Now)
+	submit(t, env, root)
+	text := coachContext(t, out, "UserPromptSubmit")
+	events := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
+	if len(events) != 1 || events[0].Account != env.Account || events[0].Enrollment == "" {
+		t.Fatalf("missing routed nudge: %+v", events)
+	}
+	core, _ := events[0].Attrs[semconv.TermaNudgeTextKey].(string)
+	if core == "" || !strings.HasPrefix(text, core) || !strings.Contains(text[len(core):], "Session score 71") || strings.Contains(core, "<terma_data>") {
+		t.Fatal("coach text and notification were not separated")
 	}
 }

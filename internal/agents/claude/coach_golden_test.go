@@ -157,7 +157,7 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"after a batch, tool calls wait for the batch to deliver", steps(start, prompt("read the two clients"), expect(goldenStep{hook: "batch"}, checkIn),
 			prompt("now the next two"), quiet(bashCall(1, "a")), quiet(bashCall(2, "b")), expect(goldenStep{hook: "batch", set: map[string]any{"tool_calls": []any{}}}, checkIn))},
 		{"compaction resends the rules without a new check-in", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 3),
-			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v3 is on"),
+			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v4 is on"),
 			quiet(bashCall(4, "a")), quiet(bashCall(5, "b")), quiet(bashCall(6, "c")))},
 		{"a fresh state lists @theo's habits at start and names one in the check-in nudge", steps(
 			without(expect(start, "Habits from people you follow:", "@theo normally writes a 3-line plan", "@theo normally runs the narrowest test", "@theo normally asks one question about scope", "plausibly fits"), "most turns it won't"),

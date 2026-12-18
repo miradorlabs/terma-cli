@@ -1,6 +1,7 @@
 package cursor
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 
@@ -30,14 +31,14 @@ func openCoach(env hookrun.Env, in *cursorHookInput) (coach.Session, bool) {
 	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, cursorTool, in.id(), env.Time())
 }
 
-func coachStart(env hookrun.Env, in *cursorHookInput) {
+func coachStart(ctx context.Context, env hookrun.Env, in *cursorHookInput) {
 	s, ok := openCoach(env, in)
 	if !ok {
 		return
 	}
 	text := s.Start(coachProfile)
 	s.Compacted()
-	emitCoach(env, text)
+	emitCoach(ctx, env, in, "sessionStart", s, text)
 }
 
 func coachCall(in *cursorHookInput, failed bool) coach.Call {
@@ -47,13 +48,13 @@ func coachCall(in *cursorHookInput, failed bool) coach.Call {
 	return c
 }
 
-func coachTool(env hookrun.Env, in *cursorHookInput, failed bool) {
+func coachTool(ctx context.Context, env hookrun.Env, in *cursorHookInput, hook string) {
 	s, ok := openCoach(env, in)
 	if !ok || in.ToolName == "" {
 		return
 	}
-	s.Observe(coachCall(in, failed))
-	emitCoach(env, s.Take(coachProfile))
+	s.Observe(coachCall(in, hook == "postToolUseFailure"))
+	emitCoach(ctx, env, in, hook, s, s.Take(coachProfile))
 }
 
 func coachHook(env hookrun.Env, in *cursorHookInput, hook string) {
@@ -99,9 +100,11 @@ func coachCommand(env hookrun.Env, in *cursorHookInput) bool {
 	return true
 }
 
-func emitCoach(env hookrun.Env, text string) {
+func emitCoach(ctx context.Context, env hookrun.Env, in *cursorHookInput, hook string, s coach.Session, text string) {
 	if text == "" || env.Stdout == nil {
 		return
 	}
-	_ = json.NewEncoder(env.Stdout).Encode(coachOutput{AdditionalContext: text})
+	if json.NewEncoder(env.Stdout).Encode(coachOutput{AdditionalContext: text}) == nil {
+		env.EmitNudges(ctx, cursorTool, s.ID, hook, in.GenerationID, s.Nudges())
+	}
 }

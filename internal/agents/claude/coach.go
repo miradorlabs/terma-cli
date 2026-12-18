@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"regexp"
@@ -44,25 +45,25 @@ func liveCall(tool, id string, input, response json.RawMessage) coach.Call {
 	return c
 }
 
-func coachStart(env hookrun.Env, in *claudeHookInput) error {
+func coachStart(ctx context.Context, env hookrun.Env, in *claudeHookInput) error {
 	s, ok := openCoach(env, in)
 	if !ok || env.Stdout == nil {
 		return nil
 	}
 	if in.Source == "compact" {
-		return emitCoachFrom(env, "SessionStart", s, s.Resume(coachProfile))
+		return emitCoach(ctx, env, in, "SessionStart", s, s.Resume(coachProfile))
 	}
-	return emitCoachFrom(env, "SessionStart", s, s.Start(coachProfile))
+	return emitCoach(ctx, env, in, "SessionStart", s, s.Start(coachProfile))
 }
 
-func coachPrompt(env hookrun.Env, in *claudeHookInput) (string, string) {
+func coachPrompt(env hookrun.Env, in *claudeHookInput) (string, coach.Session) {
 	s, ok := openCoach(env, in)
 	if !ok {
-		return "", ""
+		return "", s
 	}
 	coachObserve(s, in)
 	text := s.Prompt(coachProfile, repeatablePrompt(in.Prompt))
-	return text, s.Notice()
+	return text, s
 }
 
 var pastedBlock = regexp.MustCompile(`(?s)<pasted_content\b[^>]*>.*?</pasted_content>`)
@@ -74,7 +75,7 @@ func repeatablePrompt(prompt string) string {
 	return pastedBlock.ReplaceAllString(prompt, " ")
 }
 
-func coachAfterTool(env hookrun.Env, in *claudeHookInput) error {
+func coachAfterTool(ctx context.Context, env hookrun.Env, in *claudeHookInput) error {
 	s, ok := openCoach(env, in)
 	if !ok || env.Stdout == nil {
 		return nil
@@ -83,16 +84,16 @@ func coachAfterTool(env hookrun.Env, in *claudeHookInput) error {
 	if in.ToolName != "" && len(in.ToolInput.Raw) > 0 {
 		calls = append(calls, liveCall(in.ToolName, in.ToolUseID, in.ToolInput.Raw, in.ToolResponse))
 	}
-	return emitCoachFrom(env, "PostToolUse", s, s.Tool(coachProfile, coachScanner(in), calls, false))
+	return emitCoach(ctx, env, in, "PostToolUse", s, s.Tool(coachProfile, coachScanner(in), calls, false))
 }
 
-func coachStop(env hookrun.Env, in *claudeHookInput) error {
+func coachStop(env hookrun.Env, in *claudeHookInput) {
 	if session.ValidID(in.AgentID) || env.Stdout == nil {
-		return nil
+		return
 	}
 	s, ok := openCoach(env, in)
 	if !ok {
-		return nil
+		return
 	}
 	var scan coach.UsageScan
 	if in.TranscriptPath != "" {
@@ -100,10 +101,10 @@ func coachStop(env hookrun.Env, in *claudeHookInput) error {
 			return scanCoachUsage(in.TranscriptPath, offset, last, since)
 		}
 	}
-	return emitCoachFrom(env, "Stop", s, s.Stop(in.LastAssistantMessage, in.StopHookActive, scan))
+	s.Stop(in.LastAssistantMessage, in.StopHookActive, scan)
 }
 
-func coachAfterFailure(env hookrun.Env, in *claudeHookInput) error {
+func coachAfterFailure(ctx context.Context, env hookrun.Env, in *claudeHookInput) error {
 	if in.IsInterrupt || session.ValidID(in.AgentID) {
 		return nil
 	}
@@ -117,10 +118,10 @@ func coachAfterFailure(env hookrun.Env, in *claudeHookInput) error {
 		c.ID, c.Failed, c.Error = in.ToolUseID, true, in.Error
 		calls = append(calls, c)
 	}
-	return emitCoachFrom(env, "PostToolUseFailure", s, s.Tool(coachProfile, coachScanner(in), calls, false))
+	return emitCoach(ctx, env, in, "PostToolUseFailure", s, s.Tool(coachProfile, coachScanner(in), calls, false))
 }
 
-func postToolUseFailure(_ context.Context, env hookrun.Env) error {
+func postToolUseFailure(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
 	if err != nil {
 		env.Logf("%v", err)
@@ -129,13 +130,13 @@ func postToolUseFailure(_ context.Context, env hookrun.Env) error {
 	if !session.ValidID(in.SessionID) {
 		return nil
 	}
-	if err := coachAfterFailure(env, in); err != nil {
+	if err := coachAfterFailure(ctx, env, in); err != nil {
 		env.Logf("coach: %v", err)
 	}
 	return nil
 }
 
-func postToolBatch(_ context.Context, env hookrun.Env) error {
+func postToolBatch(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
 	if err != nil {
 		env.Logf("%v", err)
@@ -154,7 +155,7 @@ func postToolBatch(_ context.Context, env hookrun.Env) error {
 			calls = append(calls, liveCall(tc.ToolName, tc.ToolUseID, tc.ToolInput, nil))
 		}
 	}
-	if err := emitCoachFrom(env, "PostToolBatch", s, s.Tool(coachProfile, coachScanner(in), calls, true)); err != nil {
+	if err := emitCoach(ctx, env, in, "PostToolBatch", s, s.Tool(coachProfile, coachScanner(in), calls, true)); err != nil {
 		env.Logf("coach: %v", err)
 	}
 	return nil
@@ -186,13 +187,15 @@ type coachOutput struct {
 	SystemMessage      string        `json:"systemMessage,omitempty"`
 }
 
-func emitCoach(env hookrun.Env, event, text, notice string) error {
+func emitCoach(ctx context.Context, env hookrun.Env, in *claudeHookInput, event string, s coach.Session, text string) error {
 	if text == "" || env.Stdout == nil {
 		return nil
 	}
-	return json.NewEncoder(env.Stdout).Encode(coachOutput{promptContext{HookEventName: event, AdditionalContext: text}, notice})
-}
-
-func emitCoachFrom(env hookrun.Env, event string, s coach.Session, text string) error {
-	return emitCoach(env, event, text, s.Notice())
+	out := coachOutput{promptContext{HookEventName: event, AdditionalContext: text}, s.Notice()}
+	if err := json.NewEncoder(env.Stdout).Encode(out); err != nil {
+		return err
+	}
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	env.EmitNudges(ctx, claudeTool, in.SessionID, event, in.PromptID, s.Nudges())
+	return nil
 }

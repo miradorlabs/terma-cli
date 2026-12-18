@@ -29,12 +29,17 @@ type coachInput struct {
 	Active    bool            `json:"active"`
 }
 
+const (
+	eventCoachPrompt = name + "-coach-prompt"
+	eventCoachTool   = name + "-coach-tool"
+)
+
 func coachEvents() map[string]agents.Handler {
 	return map[string]agents.Handler{
-		name + "-coach-prompt": coachPrompt,
-		name + "-coach-tool":   coachTool,
-		name + "-coach-stop":   coachStop,
-		name + "-command":      coachCommand,
+		eventCoachPrompt:     coachPrompt,
+		eventCoachTool:       coachTool,
+		name + "-coach-stop": coachStop,
+		name + "-command":    coachCommand,
 	}
 }
 
@@ -56,15 +61,15 @@ func say(env hookrun.Env, text string) error {
 	return err
 }
 
-func coachPrompt(_ context.Context, env hookrun.Env) error {
+func coachPrompt(ctx context.Context, env hookrun.Env) error {
 	in, s, ok := readCoach(env)
 	if !ok {
 		return nil
 	}
-	return say(env, s.Prompt(coachProfile, in.Prompt))
+	return env.WriteCoach(ctx, eventCoachPrompt, s, s.Prompt(coachProfile, in.Prompt))
 }
 
-func coachTool(_ context.Context, env hookrun.Env) error {
+func coachTool(ctx context.Context, env hookrun.Env) error {
 	in, s, ok := readCoach(env)
 	if !ok || in.Tool == "" {
 		return nil
@@ -74,7 +79,7 @@ func coachTool(_ context.Context, env hookrun.Env) error {
 	if c.Edit && len(in.Files) == 1 {
 		c.Shape, c.Result = in.Files[0], coach.FileDigest(in.Files[0])
 	}
-	return say(env, s.Tool(coachProfile, nil, []coach.Call{c}, false))
+	return env.WriteCoach(ctx, eventCoachTool, s, s.Tool(coachProfile, nil, []coach.Call{c}, false))
 }
 
 func coachStop(_ context.Context, env hookrun.Env) error {

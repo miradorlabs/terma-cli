@@ -1,6 +1,7 @@
 package omp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -14,12 +15,14 @@ import (
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md"}
 
 const (
+	eventNotify         = "omp-notify"
 	eventCoachTool      = "omp-tool"
 	eventCoachStop      = "omp-stop"
 	eventCoachInterrupt = "omp-interrupt"
 )
 
 type coachInput struct {
+	Cwd        string          `json:"cwd"`
 	SessionID  string          `json:"session_id"`
 	Tool       string          `json:"tool"`
 	ToolCallID string          `json:"tool_call_id"`
@@ -40,7 +43,7 @@ func openCoach(env hookrun.Env) (*coachInput, coach.Session, bool) {
 	return in, s, ok
 }
 
-func coachTool(_ context.Context, env hookrun.Env) error {
+func coachTool(ctx context.Context, env hookrun.Env) error {
 	in, s, ok := openCoach(env)
 	if !ok || in.Tool == "" {
 		return nil
@@ -51,7 +54,8 @@ func coachTool(_ context.Context, env hookrun.Env) error {
 		c.Result = coach.FileDigest(in.Files[0])
 	}
 	s.Observe(c)
-	return writeCoach(env, s.Take(coachProfile))
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	return env.WriteCoach(ctx, eventCoachTool, s, s.Take(coachProfile))
 }
 
 func coachStop(_ context.Context, env hookrun.Env) error {

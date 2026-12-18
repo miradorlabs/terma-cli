@@ -75,7 +75,7 @@ func liveDoc(version string, core string) []byte {
 
 func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Start(prof); !strings.Contains(out, "Terma coach v3 is on") {
+	if out := s.Start(prof); !strings.Contains(out, "Terma coach v4 is on") {
 		t.Fatalf("start: %q", out)
 	}
 	if out := s.Prompt(prof, "fix the build please"); out != "" {
@@ -85,7 +85,7 @@ func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 
 func TestPromptInjectsCoreWhenStartNeverRan(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Prompt(prof, "hello there friend"); !strings.Contains(out, "Terma coach v3 is on") {
+	if out := s.Prompt(prof, "hello there friend"); !strings.Contains(out, "Terma coach v4 is on") {
 		t.Fatalf("first prompt: %q", out)
 	}
 	if out := s.Take(prof); out != "" {
@@ -97,7 +97,7 @@ func TestCompactionReinjectsCoreOnce(t *testing.T) {
 	s := open(t, t.TempDir())
 	s.Start(prof)
 	s.Compacted()
-	if out := s.Prompt(prof, "carry on with the task"); !strings.Contains(out, "Terma coach v3 is on") {
+	if out := s.Prompt(prof, "carry on with the task"); !strings.Contains(out, "Terma coach v4 is on") {
 		t.Fatalf("after compaction: %q", out)
 	}
 	if out := s.Prompt(prof, "and then the next bit"); out != "" {
@@ -230,7 +230,7 @@ func TestOptingBackInReinjectsCoreOnTheNextPrompt(t *testing.T) {
 	if !ok {
 		t.Fatal("not on after opting back in")
 	}
-	if out := s2.Prompt(prof, "carry on please"); !strings.Contains(out, "Terma coach v3 is on") {
+	if out := s2.Prompt(prof, "carry on please"); !strings.Contains(out, "Terma coach v4 is on") {
 		t.Fatalf("re-opt-in prompt = %q", out)
 	}
 	if out := s2.Prompt(prof, "and the next thing"); out != "" {
@@ -315,7 +315,11 @@ func TestFailedReadsCommonResponseShapes(t *testing.T) {
 	}
 }
 
-var guideHashes = map[int]string{2: "67134950071a48960801a77fe44ab75fb9814fcb9e2f10ef65950c90b349fd4b", 3: "a098c0b1a3faace2ebfc6bc8bf4cd2584126ef5c0bbf34390db9101d3883dfa0"}
+var guideHashes = map[int]string{
+	2: "67134950071a48960801a77fe44ab75fb9814fcb9e2f10ef65950c90b349fd4b",
+	3: "a098c0b1a3faace2ebfc6bc8bf4cd2584126ef5c0bbf34390db9101d3883dfa0",
+	4: "0e0d1955d09a9a3554c7cc3b82e5d9358a770a018828e43ed9c4450da9652feb",
+}
 
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
 	sum := sha256.Sum256(embedded)

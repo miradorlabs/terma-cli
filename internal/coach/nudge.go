@@ -3,24 +3,26 @@ package coach
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/notifications"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 const (
-	kindFail      = "fail"
-	kindLoop      = "loop"
-	kindPrompt    = "prompt"
-	kindBigTurn   = "bigturn"
-	kindRevert    = "revert"
-	kindInterrupt = "interrupt"
+	kindFail      = semconv.TermaNudgeKindFail
+	kindLoop      = semconv.TermaNudgeKindLoop
+	kindPrompt    = semconv.TermaNudgeKindPrompt
+	kindBigTurn   = semconv.TermaNudgeKindBigturn
+	kindRevert    = semconv.TermaNudgeKindRevert
+	kindInterrupt = semconv.TermaNudgeKindInterrupt
 	kindSelf      = "self"
-	kindNoTest    = "stop_no_test"
-	kindBackstop  = "backstop"
+	kindNoTest    = semconv.TermaNudgeKindStopNoTest
+	kindCore      = semconv.TermaNudgeKindCore
 )
 
 const (
@@ -45,9 +47,36 @@ var kinds = map[string]kind{
 
 func nudgeSection(k string) string { return "nudge-" + strings.ReplaceAll(k, "_", "-") }
 
-type firedNudge struct {
-	kind  string
-	habit string
+type Nudge struct {
+	Kind         string
+	Tool         string
+	Count        int
+	Text         string
+	GuideID      string
+	GuideVersion int
+	GuideSource  string
+	habit        string
+}
+
+func (n Nudge) Deliverable() bool {
+	_, ok := kinds[n.Kind]
+	return n.Kind == kindCore || ok
+}
+
+func (s Session) Nudges() []Nudge {
+	if s.fired == nil {
+		return nil
+	}
+	return slices.Clone(*s.fired)
+}
+
+func (s Session) recordDelivery(d Doc, n pending, text, habit string) {
+	if s.fired != nil {
+		*s.fired = append(*s.fired, Nudge{
+			Kind: n.Kind, Tool: n.Tool, Count: n.Count, Text: text, habit: habit,
+			GuideID: d.ID, GuideVersion: d.Version, GuideSource: d.Source,
+		})
+	}
 }
 
 func nudgeText(d Doc, p Profile, n pending, hint bool, habit string) string {
@@ -108,7 +137,7 @@ func (s Session) Notice() string {
 		return ""
 	}
 	for _, f := range *s.fired {
-		if p, ok := noticePhrases[f.kind]; ok {
+		if p, ok := noticePhrases[f.Kind]; ok {
 			if f.habit != "" {
 				p += " (habit: " + f.habit + ")"
 			}

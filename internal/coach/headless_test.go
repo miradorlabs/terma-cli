@@ -31,3 +31,21 @@ func TestAncestorRunsStopsAtInit(t *testing.T) {
 		t.Fatal("expected a headless ancestor")
 	}
 }
+
+func TestHeadlessOverride(t *testing.T) {
+	saved := parentCommand
+	t.Cleanup(func() { parentCommand = saved })
+	parentCommand = func(int) (int, string) { return 2, "codex exec hi" }
+	match := func(args []string) bool { return SubcommandAfter(args, "codex", "exec") }
+	if !Headless(func(string) string { return "" }, match) {
+		t.Fatal("codex exec without the override should be headless")
+	}
+	if Headless(func(k string) string {
+		if k == HeadlessEnv {
+			return "1"
+		}
+		return ""
+	}, match) {
+		t.Fatal("the override should allow coaching a headless run")
+	}
+}

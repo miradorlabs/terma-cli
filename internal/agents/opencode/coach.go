@@ -1,6 +1,7 @@
 package opencode
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -36,7 +37,7 @@ type coachInput struct {
 }
 
 func openCoach(env hookrun.Env, in *coachInput) (coach.Session, bool) {
-	if in.Parent != "" || coach.AncestorRuns(runCommand) {
+	if in.Parent != "" || coach.Headless(env.Getenv, runCommand) {
 		return coach.Session{}, false
 	}
 	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
@@ -50,7 +51,7 @@ func readCoachInput(env hookrun.Env) (*coachInput, bool) {
 	return in, true
 }
 
-func coachTool(_ context.Context, env hookrun.Env) error {
+func coachTool(ctx context.Context, env hookrun.Env) error {
 	in, ok := readCoachInput(env)
 	if !ok || in.Tool == "" {
 		return nil
@@ -76,7 +77,8 @@ func coachTool(_ context.Context, env hookrun.Env) error {
 		}
 	}
 	s.Observe(c)
-	return writeCoach(env, s.Take(coachProfile))
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	return env.WriteCoach(ctx, eventCoachTool, s, s.Take(coachProfile))
 }
 
 func coachStop(_ context.Context, env hookrun.Env) error {

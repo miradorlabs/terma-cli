@@ -13,12 +13,13 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 const (
-	SourceOverride  = "override"
-	SourceServer    = "server"
-	SourceEmbedded  = "embedded"
+	SourceOverride  = semconv.TermaGuideSourceOverride
+	SourceServer    = semconv.TermaGuideSourceServer
+	SourceEmbedded  = semconv.TermaGuideSourceEmbedded
 	FormatMajor     = 1
 	serverDir       = "server"
 	maxEnvelopeSize = 512 << 10
