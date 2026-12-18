@@ -143,9 +143,9 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 		chosen[name] = true
 	}
 	form := testApp.harnessSelectionForm(chosen)
-	wantOrder := []string{"claude", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok", "muse", "cursor", "hermes", "gemini", "dsh"}
+	wantOrder := []string{"claude", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok", "muse", "cursor", "hermes", "dsh"}
 	if !testApp.agents.IsSupported("antigravity") {
-		wantOrder = []string{"claude", "codex", "copilot", "omp", "cursor", "opencode", "pi", "hermes", "gemini", "dsh", "antigravity", "grok", "muse"}
+		wantOrder = []string{"claude", "codex", "copilot", "omp", "cursor", "opencode", "pi", "hermes", "dsh", "antigravity", "grok", "muse"}
 	}
 	if len(form.Items) != len(wantOrder) {
 		t.Fatalf("picker has %d items, want %d", len(form.Items), len(wantOrder))
@@ -573,15 +573,6 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 	if err := os.WriteFile(codexConfig, []byte(mine), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
-	geminiSettings := filepath.Join(os.Getenv("GEMINI_CLI_HOME"), ".gemini", "settings.json")
-	geminiMine := "// mine\n{}\n"
-	if err := os.MkdirAll(filepath.Dir(geminiSettings), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(geminiSettings, []byte(geminiMine), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	claudeSettings := filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json")
 	read := func(path string) string {
 		t.Helper()
@@ -629,9 +620,6 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 	}
 	if got := read(codexConfig); strings.Contains(got, token) {
 		t.Fatalf("Codex still sends to the relay after teardown:\n%s", got)
-	}
-	if got := read(geminiSettings); got != geminiMine {
-		t.Fatalf("Gemini CLI's own settings changed:\n%s", got)
 	}
 }
 

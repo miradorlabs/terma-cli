@@ -37,7 +37,7 @@ func TestConfigureIsolatesAgentFilesAndEnvironment(t *testing.T) {
 			for key, dir := range map[string]string{
 				"CLAUDE_CONFIG_DIR": "claude", "CODEX_HOME": "codex", "XDG_CONFIG_HOME": "xdg",
 				"PI_CODING_AGENT_DIR": "pi", "HERMES_HOME": "hermes",
-				"GEMINI_CLI_HOME": "gemini", "DSH_HOME": "dsh", "COPILOT_HOME": "copilot",
+				"DSH_HOME": "dsh", "COPILOT_HOME": "copilot",
 				"GROK_HOME": "grok",
 			} {
 				t.Setenv(key, filepath.Join(home, dir))
@@ -46,7 +46,7 @@ func TestConfigureIsolatesAgentFilesAndEnvironment(t *testing.T) {
 				"claude": "claude/settings.json", "codex": "codex/config.toml",
 				"opencode": "xdg/opencode/plugins/terma.js", "omp": "pi/.env",
 				"pi": "pi/extensions/terma.ts", "hermes": "hermes/plugins/terma/__init__.py",
-				"gemini": "gemini/.gemini/settings.json", "dsh": "dsh/plugins/terma-relay.mjs",
+				"dsh":     "dsh/plugins/terma-relay.mjs",
 				"copilot": vscodeSettings(t, home), "grok": "grok/config.toml",
 			}
 			if _, ok := paths[e.Name()]; !ok {
@@ -149,7 +149,7 @@ func TestUnconfigureRelayUndoesConfigure(t *testing.T) {
 			for key, dir := range map[string]string{
 				"CLAUDE_CONFIG_DIR": "claude", "CODEX_HOME": "codex", "XDG_CONFIG_HOME": "xdg",
 				"PI_CODING_AGENT_DIR": "pi", "HERMES_HOME": "hermes",
-				"GEMINI_CLI_HOME": "gemini", "DSH_HOME": "dsh", "COPILOT_HOME": "copilot",
+				"DSH_HOME": "dsh", "COPILOT_HOME": "copilot",
 				"GROK_HOME": "grok",
 			} {
 				t.Setenv(key, filepath.Join(home, dir))

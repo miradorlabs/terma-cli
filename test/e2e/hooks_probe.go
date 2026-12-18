@@ -599,8 +599,6 @@ var hookSeeds = map[string][]string{
 		"Stop", "StopFailure", "SubagentStart", "SubagentStop", "PreCompact", "PostCompact", "PermissionRequest", "PermissionDenied"},
 	"codex": {"PreToolUse", "PermissionRequest", "PostToolUse", "PreCompact", "PostCompact", "SessionStart", "SessionEnd",
 		"UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop"},
-	"gemini": {"BeforeTool", "AfterTool", "BeforeAgent", "AfterAgent", "BeforeModel", "AfterModel", "BeforeToolSelection",
-		"SessionStart", "SessionEnd", "PreCompress", "Notification"},
 	"copilot":     {"preToolUse", "postToolUse", "userPromptSubmitted", "sessionStart", "sessionEnd", "errorOccurred", "agentStop", "subagentStop"},
 	"antigravity": {"SessionStart", "PreToolUse", "PostToolUse", "PreInvocation", "PostInvocation", "Stop"},
 }
@@ -627,15 +625,6 @@ func HookEventsOf(b Binary) ([]string, string, error) {
 		if len(events) == 0 && !bytes.Contains(data, []byte("hook_event_name")) {
 			return []string{}, "binary", nil
 		}
-	case "gemini":
-		root := filepath.Dir(path)
-		for dir := root; dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-			if fileExists(filepath.Join(dir, "package.json")) {
-				root = dir
-				break
-			}
-		}
-		events = GeminiHookEventsIn(sourceOf(root, []string{".js", ".mjs", ".cjs"}, false))
 	case "copilot":
 		native := npmPlatformBinary(path)
 		if native == "" {
@@ -701,16 +690,6 @@ var codexEventConstRE = regexp.MustCompile(`"hook_event_name":\s*\{\s*"const":\s
 func CodexHookEventsIn(data []byte) []string {
 	var out []string
 	for _, m := range codexEventConstRE.FindAllSubmatch(data, -1) {
-		out = append(out, string(m[1]))
-	}
-	return sortedUnique(out)
-}
-
-var geminiEventRE = regexp.MustCompile(`HookEventName\d*\["([A-Za-z]+)"\]\s*=\s*"[A-Za-z]+"`)
-
-func GeminiHookEventsIn(src []byte) []string {
-	var out []string
-	for _, m := range geminiEventRE.FindAllSubmatch(src, -1) {
 		out = append(out, string(m[1]))
 	}
 	return sortedUnique(out)

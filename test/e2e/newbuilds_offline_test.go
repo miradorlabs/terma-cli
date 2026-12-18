@@ -295,7 +295,7 @@ func TestCaptureArgs(t *testing.T) {
 	}
 	runs := t.TempDir()
 	capture(filepath.Join(runs, "capture-claude"), "claude", "2.1.1")
-	capture(filepath.Join(runs, "capture-gemini"), "gemini", "0.9.0")
+	capture(filepath.Join(runs, "capture-antigravity"), "antigravity", "1.6.0")
 	capture(filepath.Join(runs, "profiles-claude-desktop-1.1.0"), "claude-desktop", "1.1.0")
 	capture(filepath.Join(runs, "profiles-codex-desktop-26.1106.1"), "codex-desktop", "26.1106.1")
 	write(filepath.Join(runs, "compat-linux"), "compat.json", []CompatRow{
@@ -303,7 +303,7 @@ func TestCaptureArgs(t *testing.T) {
 		{Harness: "codex", Version: "0.199.0", Platform: "linux/amd64"},
 	})
 	cmd := exec.Command("bash", "reference/capture-args.sh", runs)
-	cmd.Env = append(cmd.Environ(), "BUILDS=claude=2.1.1\ngemini=0.9.0\ncodex=0.200.0\nclaude-desktop=1.1.0,1.2.0\ncodex-desktop=26.1106.1",
+	cmd.Env = append(cmd.Environ(), "BUILDS=claude=2.1.1\nantigravity=1.6.0\ncodex=0.200.0\nclaude-desktop=1.1.0,1.2.0\ncodex-desktop=26.1106.1",
 		"CLAUDE_BUILDS=2.1.1", "CODEX_BUILDS=0.200.0")
 	out, err := cmd.Output()
 	if err != nil {
@@ -312,7 +312,7 @@ func TestCaptureArgs(t *testing.T) {
 	got := strings.Split(strings.TrimSpace(string(out)), "\n")
 	want := []string{
 		"-attempted", "claude=2.1.1",
-		"-attempted", "gemini=0.9.0",
+		"-attempted", "antigravity=1.6.0",
 		"-attempted", "codex=0.200.0", "-unfinished", "codex=0.200.0",
 		"-attempted", "claude-desktop=1.1.0,1.2.0", "-unfinished", "claude-desktop=1.2.0",
 		"-attempted", "codex-desktop=26.1106.1",
@@ -340,7 +340,7 @@ func TestCapturePlan(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "outputs")
 	cmd := exec.Command("bash", "reference/capture-plan.sh", out)
-	cmd.Stdin = strings.NewReader("claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.41730,26.1212.42035\nt3=0.1.9\n../etc=1\ncodex=0.2;rm\ngemini=latest\ndsh=0.2.2,last1\n")
+	cmd.Stdin = strings.NewReader("claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.41730,26.1212.42035\nt3=0.1.9\n../etc=1\ncodex=0.2;rm\nantigravity=latest\ndsh=0.2.2,last1\n")
 	taken, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("capture-plan.sh: %v", err)

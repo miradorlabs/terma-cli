@@ -42,7 +42,6 @@ watched() { [ -z "$only" ] || [[ ",$only," == *",$1,"* ]]; }
 harnesses=(
 	"claude @anthropic-ai/claude-code releases"
 	"codex @openai/codex releases"
-	"gemini @google/gemini-cli releases"
 	"opencode opencode-ai releases"
 	"copilot @github/copilot releases"
 	"dsh @deepseek-ai/dsh latest"

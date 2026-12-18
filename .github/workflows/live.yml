@@ -39,7 +39,6 @@ jobs:
       TERMA_E2E_CLAUDE_VERSIONS: checked
       TERMA_E2E_CODEX_VERSIONS: checked
       TERMA_E2E_OPENCODE_VERSIONS: checked
-      TERMA_E2E_GEMINI_VERSIONS: checked
       TERMA_E2E_ANTIGRAVITY_VERSIONS: checked
       TERMA_E2E_DSH_VERSIONS: last3
       TERMA_E2E_KNOWN_UPSTREAM: codex-session-end

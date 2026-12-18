@@ -192,7 +192,7 @@ jobs:
       # repository's own, in the repositories the project admits. TestDesktopGrant is Terma
       # Desktop signing the CLI in over its stdin. TestUpgradeFrom033 installs the published
       # terma 0.3.3 and upgrades it to this build.
-      E2E_TESTS: '^(TestClaudeTelemetry|TestCodexTelemetry|TestClaudeStopFailureDelivery|TestRelay.*|TestMachineHooks.*|TestPi.*|TestOmp.*|TestOpenCode.*|TestGrok.*|TestGemini.*|TestAntigravity.*|TestDsh.*|TestHermes.*|TestCopilot.*|TestDesktopGrant|TestUpgradeFrom033)$'
+      E2E_TESTS: '^(TestClaudeTelemetry|TestCodexTelemetry|TestClaudeStopFailureDelivery|TestRelay.*|TestMachineHooks.*|TestPi.*|TestOmp.*|TestOpenCode.*|TestGrok.*|TestAntigravity.*|TestDsh.*|TestHermes.*|TestCopilot.*|TestDesktopGrant|TestUpgradeFrom033)$'
       TERMA_ENV: dev
       TERMA_E2E: "1"
       TERMA_E2E_CLAUDE_VERSIONS: "2.1.283"
@@ -200,7 +200,6 @@ jobs:
       # OpenCode's oldest supported build of each major (internal/agents/opencode/minimum_version.go)
       # and its latest of each: OpenCode 1's in shard opencode-1, OpenCode 2's in opencode-2.
       TERMA_E2E_OPENCODE_VERSIONS: ${{ matrix.shard == 'opencode-2' && '2.0.0,2.4.1' || '1.16.0,1.19.6' }}
-      TERMA_E2E_GEMINI_VERSIONS: "0.74.1"
       TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.0"
       TERMA_E2E_DSH_VERSIONS: "0.2.0-rc.2"
       TERMA_E2E_COPILOT_VERSIONS: "1.0.96"
@@ -240,8 +239,8 @@ jobs:
         with:
           node-version: 22
       - name: Install T3 Code
-        # T3 Code runs Codex and Claude Code itself. Pi, Gemini CLI, DeepSeek Harness, OMP and
-        # Grok Build install on demand (test/e2e/pi.go, test/e2e/gemini.go, test/e2e/dsh.go,
+        # T3 Code runs Codex and Claude Code itself. Pi, DeepSeek Harness, OMP and
+        # Grok Build install on demand (test/e2e/pi.go, test/e2e/dsh.go,
         # test/e2e/omp.go, test/e2e/grok.go). Hermes and Cursor run only where installed or
         # credentialed.
         run: npm install -g t3@0.0.42

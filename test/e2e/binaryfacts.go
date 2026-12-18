@@ -46,7 +46,6 @@ func agentOf(harness string) string {
 var envPrefixes = map[string][]string{
 	"claude":      {"ANTHROPIC_", "CLAUDE_", "DISABLE_", "ENABLE_", "MCP_", "OTEL_", "BASH_"},
 	"codex":       {"CODEX_", "OPENAI_", "OTEL_", "AZURE_"},
-	"gemini":      {"GEMINI_", "GOOGLE_", "OTEL_"},
 	"antigravity": {"AGY_", "ANTIGRAVITY_", "GEMINI_", "GOOGLE_", "OTEL_"},
 	"opencode":    {"OPENCODE_", "OTEL_"},
 	"pi":          {"PI_"},

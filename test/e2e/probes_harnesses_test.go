@@ -119,26 +119,6 @@ func openAIBash(calls *atomic.Int32, cmd string, args map[string]any) http.Handl
 }
 
 var harnessDrivers = []harnessDriver{
-	{
-		harness: "gemini", each: forEachGemini, modelCall: geminiGenerate, failures: geminiFailures, resumes: true,
-		provider: func(calls *atomic.Int32, cmd string) http.Handler {
-			if cmd == "" {
-				return geminiProvider(calls, "", nil)
-			}
-			return geminiProvider(calls, "run_shell_command", map[string]any{"command": cmd})
-		},
-		configure: func(sb *Sandbox, url string) []string { sb.UseGemini(url); return nil },
-		args: func(_ *Sandbox, prompt, _ string, resume, tools bool) []string {
-			a := []string{"--output-format", "json"}
-			if resume {
-				a = append(a, "--resume", "latest")
-			}
-			if tools {
-				a = append(a, "--yolo")
-			}
-			return append(a, "-p", prompt)
-		},
-	},
 	antigravityDriver(Binary{}),
 	openCodeDriver(Binary{}),
 	{

@@ -77,36 +77,6 @@ func isChatCompletion(r *http.Request) bool {
 	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/chat/completions")
 }
 
-func TestGeminiProfileEgress(t *testing.T) {
-	forEachGemini(t, func(t *testing.T, b Binary) {
-		profileOtherOutOfBand(t, b, otherProfile{
-			program:     "gemini",
-			isModelCall: func(r *http.Request) bool { return strings.Contains(r.URL.Path, "enerateContent") },
-			provider:    func(calls *atomic.Int32) http.Handler { return geminiProvider(calls, "", nil) },
-			setup: func(sb *Sandbox, url string) {
-				sb.UseGemini(url)
-				editJSON(t, filepath.Join(sb.Home, ".gemini", "settings.json"), func(doc map[string]any) {
-					delete(doc, "privacy")
-					delete(doc, "general")
-				})
-				sb.setGeminiHooks(filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma"))
-			},
-			run: func(t *testing.T, sb *Sandbox, b Binary) []string {
-				args := []string{"-p", profilePrompt, "--output-format", "json"}
-				runProfileCommand(t, b, sb.Repo, sb.termaEnv(), args...)
-				return []string{"--output-format", "json"}
-			},
-			exclude: []string{"<home>/.gemini/settings.json", "<home>/.gemini/trustedFolders.json"},
-			kinds: []StorageKind{
-				{regexp.MustCompile(`/chats/`), "transcript"},
-				{regexp.MustCompile(`^<home>/\.gemini/tmp/[^/]+/logs\.json$`), "history"},
-			},
-			rewrite: []StorageRewrite{{regexp.MustCompile(`^(session-<time>-)[0-9a-f]{8}(\.jsonl?)$`), "${1}<id>${2}"}},
-			hooks:   true,
-		})
-	})
-}
-
 func TestAntigravityProfileEgress(t *testing.T) {
 	forEachAntigravity(t, func(t *testing.T, b Binary) {
 		profileOtherOutOfBand(t, b, otherProfile{
@@ -292,28 +262,4 @@ func TestCopilotProfileBinary(t *testing.T) {
 			Placeholder(t, b, home, "<home>")
 		})
 	}
-}
-
-func TestGeminiProfileTelemetry(t *testing.T) {
-	forEachGemini(t, func(t *testing.T, b Binary) {
-		track(t)
-		sb := New(t, Isolated)
-		front := TimeReceiver(t, sb.Receiver)
-		var hold HoldFirst
-		var calls atomic.Int32
-		isModelCall := func(r *http.Request) bool { return strings.Contains(r.URL.Path, "enerateContent") }
-		provider := httptest.NewServer(hold.Wrap(telemetryHold, isModelCall, geminiProvider(&calls, "", nil)))
-		defer provider.Close()
-		sb.UseGemini(provider.URL)
-		sb.UseGeminiDirect()
-		repointExporter(t, filepath.Join(sb.Home, ".gemini", "settings.json"), sb.Receiver.URL(), front.URL)
-		PlaceSandbox(t, b, sb)
-		Placeholder(t, b, provider.URL, "<provider>")
-		Placeholder(t, b, front.URL, "<receiver>")
-		args := []string{"--output-format", "json"}
-		RecordCommand(t, b, args)
-		runProfileCommand(t, b, sb.Repo, sb.termaEnv(), append([]string{"-p", profilePrompt}, args...)...)
-		time.Sleep(egressSettle)
-		RecordTelemetry(t, b, front, hold.Answered())
-	})
 }

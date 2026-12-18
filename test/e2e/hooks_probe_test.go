@@ -1236,60 +1236,6 @@ func codexHookControls(t *testing.T, sb *Sandbox, fx *codexHooksFixture, config 
 	})
 }
 
-var geminiHookReasons = map[string]string{
-	"PreCompress":  "fires before the chat is compressed (/compress, or a context near full); the probe's one turn compresses nothing",
-	"Notification": "fires for an interactive session's tool permission prompts; the probe's run is -p --yolo",
-}
-
-func TestGeminiProbeHooks(t *testing.T) {
-	skipUnlessProbe(t, "hooks")
-	forEachGemini(t, func(t *testing.T, b Binary) {
-		track(t)
-		profileOf(t, b)
-		start := time.Now()
-		sb := New(t, Isolated)
-		PlaceSandbox(t, b, sb)
-		supported, source := supportedHookEvents(t, b)
-		events := supported
-		if len(events) == 0 {
-			events = hookSeeds["gemini"]
-		}
-		var calls atomic.Int32
-		provider := httptest.NewServer(geminiProvider(&calls, "run_shell_command", map[string]any{"command": "printf hooks-ok"}))
-		t.Cleanup(provider.Close)
-		sb.UseGemini(provider.URL)
-		Placeholder(t, b, provider.URL, "<provider>")
-		Placeholder(t, b, hooksPrompt, "<prompt>")
-		rec := filepath.Join(sb.Dir, "hook-recorder")
-		hooks := map[string]any{}
-		for _, e := range events {
-			hooks[e] = hookGroups(t, rec, e, "*", true)
-		}
-		editJSON(t, filepath.Join(sb.Home, ".gemini", "settings.json"), func(doc map[string]any) {
-			doc["hooks"] = hooks
-		})
-		args := []string{"-p", hooksPrompt, "--yolo", "--output-format", "json"}
-		RecordCommand(t, b, args[2:])
-		env := sb.termaEnv()
-		ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, b.Path, args...)
-		cmd.Dir, cmd.Env = sb.Repo, env
-		if _, _, _, err := runFinished(t, cmd, func(out string) bool { return strings.Contains(out, `"response"`) }); err != nil {
-			t.Logf("gemini -p: %v", err)
-		}
-		if calls.Load() == 0 {
-			t.Errorf("Gemini CLI sent its provider no model request")
-		}
-		hookCalls := HookCallsIn(rec)
-		t.Logf("hooks run: %s", hookSequence(hookCalls))
-		probe := HooksProbeOf(supported, source, hookCalls, env, sb.Dir)
-		notFired(&probe, geminiHookReasons)
-		RecordProbe(t, b, "hooks", probe)
-		t.Logf("hooks probe of %s %s: %d events fired of %d, %v", b.Harness, b.Version, firedCount(probe), len(probe.Supported), time.Since(start).Round(time.Second))
-	})
-}
-
 func TestAntigravityProbeHooks(t *testing.T) {
 	skipUnlessProbe(t, "hooks")
 	forEachAntigravity(t, func(t *testing.T, b Binary) {
