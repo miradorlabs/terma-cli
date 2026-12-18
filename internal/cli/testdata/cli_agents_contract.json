@@ -121,15 +121,6 @@
             "setup_flag": ""
           },
           {
-            "name": "gemini",
-            "display_name": "Gemini CLI",
-            "supported": false,
-            "installed": false,
-            "connected": false,
-            "history": false,
-            "setup_flag": ""
-          },
-          {
             "name": "dsh",
             "display_name": "DeepSeek Harness",
             "supported": false,
@@ -241,15 +232,6 @@
           {
             "name": "hermes",
             "display_name": "Hermes",
-            "supported": false,
-            "installed": false,
-            "connected": false,
-            "history": false,
-            "setup_flag": ""
-          },
-          {
-            "name": "gemini",
-            "display_name": "Gemini CLI",
             "supported": false,
             "installed": false,
             "connected": false,

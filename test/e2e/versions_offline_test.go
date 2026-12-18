@@ -45,8 +45,8 @@ func TestCheckedBuildsReadsTheHistory(t *testing.T) {
 	if got, why := checkedBuildsOn("darwin/arm64", "codex", releases); why != "" || !slices.Equal(got, releases) {
 		t.Errorf("codex: %v (%q), want 0.161.0 and all since: 0.162.0 was only skipped", got, why)
 	}
-	if got, why := checkedBuildsOn("darwin/arm64", "gemini", releases); got != nil || !strings.Contains(why, "checked no gemini release on darwin/arm64") {
-		t.Errorf("gemini: %v (%q), want none, and why", got, why)
+	if got, why := checkedBuildsOn("darwin/arm64", "antigravity", releases); got != nil || !strings.Contains(why, "checked no antigravity release on darwin/arm64") {
+		t.Errorf("antigravity: %v (%q), want none, and why", got, why)
 	}
 	if err := os.WriteFile(path, []byte("not json"), 0o644); err != nil {
 		t.Fatal(err)
@@ -133,10 +133,10 @@ func TestSkipUnlessSelected(t *testing.T) {
 		only, harness string
 		skipped       bool
 	}{
-		{"", "gemini", false},
+		{"", "antigravity", false},
 		{"claude,codex", "codex", false},
 		{"claude, codex", "codex", false},
-		{"claude,codex", "gemini", true},
+		{"claude,codex", "antigravity", true},
 		{"claude", "claude-desktop", false},
 		{"codex", "claude-desktop", true},
 	} {

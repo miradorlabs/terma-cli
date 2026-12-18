@@ -68,7 +68,6 @@ func TestEventNamesAreStable(t *testing.T) {
 		"cursor-post-tool-use-failure", "cursor-pre-compact", "cursor-session-end", "cursor-session-start",
 		"cursor-stop", "cursor-subagent-stop",
 		"dsh-file-edit", "dsh-prompt", "dsh-session-end", "dsh-session-start", "dsh-tool-reach",
-		"gemini-after-tool", "gemini-prompt", "gemini-session-end", "gemini-session-start",
 		"grok-post-tool-use", "grok-session-end", "grok-session-start", "grok-stop", "grok-subagent-start",
 		"grok-user-prompt-submit",
 		"hermes-file-edit", "hermes-prompt", "hermes-session-end", "hermes-session-start", "hermes-tool-reach",

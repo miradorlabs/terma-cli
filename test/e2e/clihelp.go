@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	helpCommandsRE     = regexp.MustCompile(`(?i)^\s*(commands|subcommands|available commands)\s*:?\s*$`)
+	helpCommandsRE     = regexp.MustCompile(`(?i)^\s*(commands|subcommands|available (?:sub)?commands)\s*:?\s*$`)
 	argparseCommandsRE = regexp.MustCompile(`^\s*\{([A-Za-z0-9_,-]+)\}`)
 )
 

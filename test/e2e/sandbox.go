@@ -284,7 +284,7 @@ func (sb *Sandbox) baseEnv() []string {
 			switch {
 			case key == "CLAUDECODE", strings.HasPrefix(key, "CLAUDE_CODE_"), key == "CLAUDE_CONFIG_DIR",
 				strings.HasPrefix(key, "ANTHROPIC_"), strings.HasPrefix(key, "TERMA_"), strings.HasPrefix(key, "OTEL_"),
-				key == "PATH", key == "TERM", key == "COLORTERM":
+				key == "GITHUB_TOKEN", key == "PATH", key == "TERM", key == "COLORTERM":
 				continue
 			}
 			env = append(env, kv)
@@ -404,6 +404,23 @@ func (sb *Sandbox) writeAbs(path, content string) {
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		sb.T.Fatal(err)
+	}
+}
+
+func editJSON(t *testing.T, path string, edit func(doc map[string]any)) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := map[string]any{}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	edit(doc)
+	data, _ = json.MarshalIndent(doc, "", "  ")
+	if err := os.WriteFile(path, append(data, '\n'), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 

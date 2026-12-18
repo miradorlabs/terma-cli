@@ -53,15 +53,15 @@ func requireCalls(t *testing.T, b Binary, calls *atomic.Int32) {
 	}
 }
 
-func TestGeminiProfile(t *testing.T) {
-	forEachGemini(t, func(t *testing.T, b Binary) {
+func TestAntigravityProfile(t *testing.T) {
+	forEachAntigravity(t, func(t *testing.T, b Binary) {
 		var calls atomic.Int32
-		harnessProfile(t, b, geminiProvider(&calls, "", nil), func(sb *Sandbox, url string) []string {
-			sb.UseGemini(url)
+		harnessProfile(t, b, antigravityProvider(&calls), func(sb *Sandbox, url string) []string {
+			sb.UseAntigravity(b, url)
 			return nil
 		}, func(*Sandbox) []string {
 			return []string{"--output-format", "json", "-p", profilePrompt}
-		}, []string{"--help"}, []string{"mcp", "--help"}, []string{"extensions", "--help"})
+		}, []string{"--help"})
 		requireCalls(t, b, &calls)
 	})
 }

@@ -30,8 +30,7 @@ var configSources = map[string][]configSource{
 			},
 		},
 	},
-	"gemini": {{file: "schemas/settings.schema.json", read: jsonSchema}},
-	"pi":     {{file: "packages/coding-agent/schemas/settings.schema.json", read: jsonSchema}},
+	"pi": {{file: "packages/coding-agent/schemas/settings.schema.json", read: jsonSchema}},
 	"opencode": {{
 		what: "the Effect Schema of its config (ConfigV1.Info)",
 		want: func(p string) bool {

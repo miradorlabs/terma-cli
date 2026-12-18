@@ -18,7 +18,7 @@
 # stops its workers too.
 set -euo pipefail
 
-harness=${1:?usage: backfill.sh <claude|codex|gemini|opencode|copilot> <count> [outdir]}
+harness=${1:?usage: backfill.sh <claude|codex|opencode|copilot> <count> [outdir]}
 count=${2:?usage: backfill.sh <harness> <count> [outdir]}
 cd "$(dirname "$0")/.."
 out=$(mkdir -p "${3:-backfill}" && cd "${3:-backfill}" && pwd)
@@ -26,7 +26,6 @@ out=$(mkdir -p "${3:-backfill}" && cd "${3:-backfill}" && pwd)
 case "$harness" in
 claude) pkg=@anthropic-ai/claude-code name=Claude ;;
 codex) pkg=@openai/codex name=Codex ;;
-gemini) pkg=@google/gemini-cli name=Gemini ;;
 opencode) pkg=opencode-ai name=OpenCode ;;
 copilot) pkg=@github/copilot name=Copilot ;;
 *)

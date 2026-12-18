@@ -39,7 +39,7 @@ jobs:
       TERMA_E2E_CLAUDE_VERSIONS: checked
       TERMA_E2E_CODEX_VERSIONS: checked
       TERMA_E2E_OPENCODE_VERSIONS: checked
-      TERMA_E2E_GEMINI_VERSIONS: checked
+      TERMA_E2E_ANTIGRAVITY_VERSIONS: checked
       TERMA_E2E_DSH_VERSIONS: last3
       TERMA_E2E_KNOWN_UPSTREAM: codex-session-end
       # A field the relay has not classified is a note here, not a failure: the digest says
@@ -113,6 +113,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.include_subscriptions && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          GITHUB_TOKEN: ${{ github.token }}
           TERMA_E2E: "1"
           TERMA_E2E_BINARY: ${{ github.workspace }}/test/e2e/bin/terma
         run: ./bin/e2e.test -test.v -test.timeout 75m

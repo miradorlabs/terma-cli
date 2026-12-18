@@ -1236,14 +1236,9 @@ func codexHookControls(t *testing.T, sb *Sandbox, fx *codexHooksFixture, config 
 	})
 }
 
-var geminiHookReasons = map[string]string{
-	"PreCompress":  "fires before the chat is compressed (/compress, or a context near full); the probe's one turn compresses nothing",
-	"Notification": "fires for an interactive session's tool permission prompts; the probe's run is -p --yolo",
-}
-
-func TestGeminiProbeHooks(t *testing.T) {
+func TestAntigravityProbeHooks(t *testing.T) {
 	skipUnlessProbe(t, "hooks")
-	forEachGemini(t, func(t *testing.T, b Binary) {
+	forEachAntigravity(t, func(t *testing.T, b Binary) {
 		track(t)
 		profileOf(t, b)
 		start := time.Now()
@@ -1252,40 +1247,56 @@ func TestGeminiProbeHooks(t *testing.T) {
 		supported, source := supportedHookEvents(t, b)
 		events := supported
 		if len(events) == 0 {
-			events = hookSeeds["gemini"]
+			events = hookSeeds["antigravity"]
 		}
 		var calls atomic.Int32
-		provider := httptest.NewServer(geminiProvider(&calls, "run_shell_command", map[string]any{"command": "printf hooks-ok"}))
+		provider := httptest.NewServer(antigravityProvider(&calls,
+			antigravityCall{name: "run_command", args: antigravityShellArgs("printf hooks-ok")},
+		))
 		t.Cleanup(provider.Close)
-		sb.UseGemini(provider.URL)
+		sb.UseAntigravity(b, provider.URL)
 		Placeholder(t, b, provider.URL, "<provider>")
 		Placeholder(t, b, hooksPrompt, "<prompt>")
 		rec := filepath.Join(sb.Dir, "hook-recorder")
 		hooks := map[string]any{}
+		measured := map[string]bool{}
 		for _, e := range events {
-			hooks[e] = hookGroups(t, rec, e, "*", true)
+			if e == "PreToolUse" || e == "PostToolUse" {
+				hooks[e] = hookGroups(t, rec, e, "*", true)
+				measured[e] = true
+				continue
+			}
+			cmd, err := HookRecorderCommand(rec, e, hookMatchAll)
+			if err != nil {
+				t.Fatal(err)
+			}
+			hooks[e] = []any{map[string]any{"type": "command", "command": cmd, "timeout": 30}}
 		}
-		data, _ := json.Marshal(map[string]any{"hooks": hooks})
-		ext := filepath.Join(sb.Home, ".gemini", "extensions", "terma-hooks-probe")
-		sb.writeAbs(filepath.Join(ext, "hooks", "hooks.json"), string(data)+"\n")
-		sb.writeAbs(filepath.Join(ext, "gemini-extension.json"), `{"name":"terma-hooks-probe","version":"1.0.0"}`+"\n")
-		args := []string{"-p", hooksPrompt, "--yolo", "--output-format", "json"}
+		data, _ := json.MarshalIndent(map[string]any{"terma-hooks-probe": hooks}, "", "  ")
+		sb.writeAbs(filepath.Join(sb.Home, ".gemini", "config", "hooks.json"), string(data)+"\n")
+		args := []string{"-p", hooksPrompt, "--dangerously-skip-permissions", "--output-format", "json"}
 		RecordCommand(t, b, args[2:])
 		env := sb.termaEnv()
 		ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, b.Path, args...)
 		cmd.Dir, cmd.Env = sb.Repo, env
-		if _, _, _, err := runFinished(t, cmd, func(out string) bool { return strings.Contains(out, `"response"`) }); err != nil {
-			t.Logf("gemini -p: %v", err)
+		cmd.WaitDelay = 5 * time.Second
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Logf("agy -p: %v\n%s", err, tail(string(out), 3000))
 		}
 		if calls.Load() == 0 {
-			t.Errorf("Gemini CLI sent its provider no model request")
+			t.Errorf("Antigravity CLI sent its provider no model request")
 		}
 		hookCalls := HookCallsIn(rec)
 		t.Logf("hooks run: %s", hookSequence(hookCalls))
 		probe := HooksProbeOf(supported, source, hookCalls, env, sb.Dir)
-		notFired(&probe, geminiHookReasons)
+		for e, s := range probe.Events {
+			if !measured[e] {
+				s.Matcher = nil
+			}
+		}
+		notFired(&probe, nil)
 		RecordProbe(t, b, "hooks", probe)
 		t.Logf("hooks probe of %s %s: %d events fired of %d, %v", b.Harness, b.Version, firedCount(probe), len(probe.Supported), time.Since(start).Round(time.Second))
 	})

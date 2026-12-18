@@ -88,7 +88,7 @@ func TestBinaryFactsOfOffline(t *testing.T) {
 	writeFile(t, filepath.Join(pkg, "package.json"), `{"engines":{"node":">=20"}}`)
 	writeFile(t, filepath.Join(pkg, "dist", "cli.js"), "#!/usr/bin/env node\nprocess.env.GEMINI_API_KEY\n")
 	writeFile(t, filepath.Join(dir, "node_modules", "@google", "genai", "package.json"), `{"version":"2.21.0"}`)
-	f, err = BinaryFactsOf(Binary{Harness: "gemini", Path: filepath.Join(pkg, "dist", "cli.js")})
+	f, err = BinaryFactsOf(Binary{Harness: "antigravity", Path: filepath.Join(pkg, "dist", "cli.js")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,6 +150,7 @@ Commands:
 		{clap, "codex", []string{"exec", "login"}},
 		{yargs, "gemini", []string{"mcp", "extensions"}},
 		{argparse, "hermes", []string{"chat", "model", "setup"}},
+		{"Usage of agy:\n  -p  Print\n\nAvailable subcommands:\n  acp   Start ACP\n  mcp   Manage MCP\n  help  Show help\n", "agy", []string{"acp", "mcp"}},
 		{"Usage: dsh [--profile] <name>\n\nOptions:\n  -V  version\n", "dsh", nil},
 	} {
 		if got := HelpCommands(c.help, c.program); !slices.Equal(got, c.want) {

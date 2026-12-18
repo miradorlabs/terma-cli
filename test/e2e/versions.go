@@ -193,36 +193,81 @@ var (
 
 var errNotFound = errors.New("HTTP 404")
 
+const maxDownloadBytes = 512 << 20
+
 func fetch(url string) ([]byte, error) {
+	body, _, err := fetchWithLink(url)
+	return body, err
+}
+
+func fetchWithLink(url string) ([]byte, string, error) {
 	var err error
 	for attempt := range fetchAttempts {
 		if attempt > 0 {
 			time.Sleep(fetchBackoff << (attempt - 1))
 		}
 		var body []byte
+		var next string
 		var retry bool
-		body, retry, err = fetchOnce(url)
+		body, next, retry, err = fetchOnce(url)
 		if err == nil || !retry {
-			return body, err
+			return body, next, err
 		}
 	}
-	return nil, err
+	return nil, "", err
 }
 
-func fetchOnce(url string) (body []byte, retry bool, err error) {
-	resp, err := httpClient.Get(url)
+func fetchOnce(url string) (body []byte, next string, retry bool, err error) {
+	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
-		return nil, true, err
+		return nil, "", false, err
+	}
+	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" && strings.HasPrefix(url, "https://api.github.com/") {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, "", true, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, false, fmt.Errorf("%s: %w", url, errNotFound)
+		return nil, "", false, fmt.Errorf("%s: %w", url, errNotFound)
 	}
 	if resp.StatusCode != 200 {
-		return nil, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
+		return nil, "", resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
 	}
-	body, err = io.ReadAll(io.LimitReader(resp.Body, 512<<20))
-	return body, err != nil, err
+	body, err = io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes+1))
+	if err != nil {
+		return nil, "", true, err
+	}
+	if int64(len(body)) > maxDownloadBytes {
+		return nil, "", false, fmt.Errorf("%s: response exceeds %d bytes", url, maxDownloadBytes)
+	}
+	return body, NextLink(strings.Join(resp.Header.Values("Link"), ", ")), false, nil
+}
+
+func NextLink(header string) string {
+	for part := range strings.SplitSeq(header, ",") {
+		sections := strings.Split(strings.TrimSpace(part), ";")
+		if len(sections) < 2 {
+			continue
+		}
+		target := strings.TrimSpace(sections[0])
+		if !strings.HasPrefix(target, "<") || !strings.HasSuffix(target, ">") {
+			continue
+		}
+		for _, param := range sections[1:] {
+			k, v, ok := strings.Cut(strings.TrimSpace(param), "=")
+			if !ok || !strings.EqualFold(strings.TrimSpace(k), "rel") {
+				continue
+			}
+			v = strings.Trim(strings.TrimSpace(v), `"`)
+			if slices.ContainsFunc(strings.Fields(v), func(w string) bool { return strings.EqualFold(w, "next") }) {
+				return target[1 : len(target)-1]
+			}
+		}
+	}
+	return ""
 }
 
 const claudeDownloadBase = "https://downloads.claude.ai/claude-code-releases"

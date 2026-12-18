@@ -27,7 +27,7 @@ docs/harnesses/<harness>/lineage.json              since which version each comm
 docs/harnesses/refdiff.wasm, wasm_exec.js          the comparison of any two versions, for a browser
 ```
 
-`<harness>` is a stable id: `claude`, `codex`, `gemini`, `opencode`, `pi`, `omp`, `hermes`,
+`<harness>` is a stable id: `claude`, `codex`, `antigravity`, `opencode`, `pi`, `omp`, `hermes`,
 `dsh`, `copilot`, `t3`, `claude-desktop`, `codex-desktop`. Versions compare as semantic
 versioning ranks them (`refdiff.VersionCompare`): release numbers numerically, a prerelease
 before its release (`0.2.1-rc.9` before `0.2.1-rc.10` before `0.2.1`), build metadata no part of
@@ -345,7 +345,7 @@ nothing.
 Every hook event the build knows, and what it hands a hook when one fires (the hooks probe,
 `test/e2e/hooks_probe.go`). `supported` is read from the build itself, never from a list of
 the suite's alone: Claude Code's settings schema's event enum, the input schemas Codex embeds,
-Gemini CLI's event enum, the schema Copilot CLI's packed script embeds. `source` says where:
+and the schema Copilot CLI's packed script embeds. `source` says where:
 `binary` (its executable or package), `source` (its public source at its tag) or `seed` (the
 suite's own list, where the build named none it could read).
 
@@ -438,7 +438,7 @@ answered locally and empty, never forwarded: this is what the build asks for whe
 answer nothing.
 
 `telemetry` is the build's own telemetry to its vendor, read from those requests' bodies
-(Claude Code's `event_logging` batches, Gemini CLI's Clearcut log), by endpoint:
+(e.g. Claude Code's `event_logging` batches), by endpoint:
 
 ```json
 "telemetry": { "POST api.anthropic.com/api/event_logging/v2/batch": {
@@ -673,7 +673,7 @@ keys deep. Each option has, where its source says: `type` (its kinds of value, j
 | harness | `options` | `env_vars` |
 |---|---|---|
 | Codex | `codex-rs/core/config.schema.json` at the release's tag, `$ref`s resolved, `oneOf`/`anyOf` a union; before the schema, `ConfigToml`'s fields | what its source reads: `std::env::var`, `var_os`, `env!`, clap's `env =`, and functions that read the name they are given |
-| Gemini CLI, Pi | `settings.schema.json` at the tag | `process.env` in its source |
+| Pi | `settings.schema.json` at the tag | `process.env` in its source |
 | OpenCode | its Effect Schema config (`ConfigV1.Info`), read across its modules | `process.env` in its source |
 | omp | the settings its source `register()`s | `process.env` in its source |
 | DeepSeek Harness | `docs/config-catalog.md`, each plugin's config interface under its package's name | `process.env` in its source |

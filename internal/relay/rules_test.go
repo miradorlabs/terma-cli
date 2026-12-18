@@ -26,9 +26,9 @@ var (
 	pinnedPromptDropFields = []string{"gen_ai.prompt", "gen_ai.completion", "gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions",
 		"gen_ai.tool.definitions",
 		"omp.gen_ai.request.messages", "omp.gen_ai.response.text",
-		"request_text", "response_text", "opencode.error.message",
+		"opencode.error.message",
 		"pi.error.message", "pi.compaction.summary",
-		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script", "scope",
+		"error", "reason", "reasoning", "metadata", "value", "key", "from", "db", "query_script", "scope",
 		"gen_ai.tool.description", "gen_ai.agent.description", "gen_ai.request.stop_sequences",
 		"exception.message", "github.copilot.shutdown_type"}
 	pinnedResourcePromptFields = []string{"process.command_args", "process.command_line"}
@@ -37,7 +37,6 @@ var (
 		"gen_ai.tool.call.arguments", "gen_ai.tool.call.result", "opencode.tool.file_path", "opencode.session.directory",
 		"opencode.error.message", "opencode.tool.files", "opencode.tool.title",
 		"pi.error.message", "pi.compaction.summary", "pi.tool.files",
-		"function_args", "hook_input", "hook_output", "stdout", "stderr",
 		"github.copilot.tool.parameters.command", "github.copilot.tool.parameters.file_path",
 		"github.copilot.git.repository", "github.copilot.github.org", "github.copilot.git.branch", "github.copilot.git.commit_sha",
 		"github.copilot.context.skills", "github.copilot.context.custom_agent_names",

@@ -158,8 +158,8 @@ func TestDeclarativeTargetsKeepSecretsApart(t *testing.T) {
 			t.Errorf("copilot: %s, which sources ~/.bashrc, is not a declarative target", login)
 		}
 	}
-	gemini, _ := builtin.Agents("").Lookup("gemini")
-	if agents.DeclarativeTarget(gemini, "~/.gemini/settings.json") {
+	dsh, _ := builtin.Agents("").Lookup("dsh")
+	if agents.DeclarativeTarget(dsh, "~/.dsh/plugins/terma-relay.mjs") {
 		t.Error("an agent without a printed configuration has a declarative target")
 	}
 }

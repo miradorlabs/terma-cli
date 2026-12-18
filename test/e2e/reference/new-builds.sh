@@ -21,14 +21,16 @@
 # raw.githubusercontent.com, which serves a copy up to five minutes old: a check queued behind a
 # long capture would read the index from before that capture and capture its builds again.
 # TERMA_REFERENCE_URL reads <url>/<harness>/index.json instead, TERMA_NPM_REGISTRY another npm
-# registry, TERMA_REFERENCE_FEEDS_URL a desktop app's update feed at <url>/<harness>, and
-# TERMA_REFERENCE_HARNESSES (a comma list) asks about those harnesses alone.
+# registry, TERMA_GITHUB_API another GitHub API root, TERMA_REFERENCE_FEEDS_URL a desktop app's
+# update feed at <url>/<harness>, and TERMA_REFERENCE_HARNESSES (a comma list) asks about those
+# harnesses alone.
 set -euo pipefail
 
 max=${TERMA_REFERENCE_MAX:-5}
 retry_after=${TERMA_REFERENCE_RETRY_AFTER:-21600}
 max_attempts=${TERMA_REFERENCE_MAX_ATTEMPTS:-4}
 registry=${TERMA_NPM_REGISTRY:-https://registry.npmjs.org}
+github_api=${TERMA_GITHUB_API:-https://api.github.com}
 only=${TERMA_REFERENCE_HARNESSES:-}
 
 # watched says whether this run asks about harness.
@@ -40,12 +42,16 @@ watched() { [ -z "$only" ] || [[ ",$only," == *",$1,"* ]]; }
 harnesses=(
 	"claude @anthropic-ai/claude-code releases"
 	"codex @openai/codex releases"
-	"gemini @google/gemini-cli releases"
 	"opencode opencode-ai releases"
 	"copilot @github/copilot releases"
 	"dsh @deepseek-ai/dsh latest"
 	"pi @earendil-works/pi-coding-agent releases"
 	"t3 t3 releases"
+)
+
+# Harnesses shipped as GitHub Releases alone (no npm package), as "harness owner/repo asset_prefix".
+github_releases=(
+	"antigravity google-antigravity/antigravity-cli agy_cli"
 )
 
 # The desktop apps (TERMA_E2E_<APP>_APP_VERSIONS), by the update feed each one's updater reads:
@@ -160,6 +166,50 @@ published_whole() {
 	done
 }
 
+github_assets_out() {
+	local version=$1 prefix=$2 platform os arch asset checked=0
+	for platform in $capture_platforms; do
+		os=${platform%%-*}
+		arch=${platform#*-}
+		case "$os" in
+		darwin) os=mac ;;
+		linux) os=linux ;;
+		*) return 1 ;;
+		esac
+		case "$arch" in
+		arm64) arch=arm64 ;;
+		x64 | amd64) arch=x64 ;;
+		*) return 1 ;;
+		esac
+		checked=$((checked + 1))
+		asset="${prefix}_${os}_${arch}.tar.gz"
+		jq -e --arg v "$version" --arg a "$asset" '
+			any(.[]; .draft != true and .prerelease != true and (.tag_name | ltrimstr("v")) == $v
+				and any(.assets // [] | .[]; .name == $a))' <<<"$doc" >/dev/null || return 1
+	done
+	[ "$checked" -gt 0 ]
+}
+
+select_todo() {
+	local harness=$1 releases=$2 published="" status=0
+	read_index "$harness" || status=$?
+	case $status in
+	0) published=$(jq -r '.versions[].version' <<<"$index" | vsort) || return ;;
+	2) return 0 ;;
+	esac
+	if [ -z "$published" ]; then
+		tail -n 1 <<<"$releases"
+	else
+		# The newest releases not published, a backport among them; and the newest published
+		# one again, where its capture was partial.
+		{
+			tail -n "$max" <<<"$releases" | grep -vxF -f <(printf '%s\n' "$published") || true
+			# shellcheck disable=SC2046 # one version a word
+			retry $(tail -n "$max" <<<"$published")
+		} | vsort -u
+	fi
+}
+
 for entry in "${harnesses[@]}"; do
 	read -r harness pkg mode <<<"$entry"
 	watched "$harness" || continue
@@ -171,28 +221,84 @@ for entry in "${harnesses[@]}"; do
 		releases=$(jq -r '.["dist-tags"].latest // empty' <<<"$doc")
 	else
 		# A release is numbers and dots: no prerelease, as the suite's isRelease says.
-		releases=$(jq -r '.versions | keys[]' <<<"$doc" | grep -E '^[0-9]+(\.[0-9]+)*$' | vsort)
+		releases=$(jq -r '.versions | keys[]' <<<"$doc" | { grep -E '^[0-9]+(\.[0-9]+)*$' || true; } | vsort)
 	fi
 	[ -n "$releases" ] || continue
-	published=""
-	status=0
-	read_index "$harness" || status=$?
-	case $status in
-	0) published=$(jq -r '.versions[].version' <<<"$index" | vsort) ;;
-	2) continue ;;
-	esac
-	if [ -z "$published" ]; then
-		todo=$(tail -n 1 <<<"$releases")
-	else
-		# The newest releases not published, a backport among them; and the newest published
-		# one again, where its capture was partial.
-		todo=$({
-			tail -n "$max" <<<"$releases" | grep -vxF -f <(printf '%s\n' "$published") || true
-			# shellcheck disable=SC2046 # one version a word
-			retry $(tail -n "$max" <<<"$published")
-		} | vsort -u)
-	fi
+	todo=$(select_todo "$harness" "$releases")
 	todo=$(published_whole <<<"$todo")
+	[ -n "$todo" ] || continue
+	echo "$harness=$(paste -sd, - <<<"$todo")"
+done
+
+github_published_whole() {
+	local version repo=$1 prefix=$2
+	while IFS= read -r version; do
+		[ -n "$version" ] || continue
+		if github_assets_out "$version" "$prefix"; then
+			echo "$version"
+		else
+			echo "::notice::$repo $version: a build for $capture_platforms is not on the release yet" >&2
+		fi
+	done
+}
+
+github_next_link() {
+	tr -d '\r' <"$1" | awk '
+		/^HTTP\// { link = "" }
+		tolower($0) ~ /^link:[[:space:]]*/ {
+			line = $0
+			sub(/^[^:]*:[[:space:]]*/, "", line)
+			link = link (link ? ", " : "") line
+		}
+		END {
+			n = split(link, parts, ",")
+			for (i = 1; i <= n; i++) {
+				low = tolower(parts[i])
+				if (low ~ /;[[:space:]]*rel[[:space:]]*=[[:space:]]*"?next"?([[:space:];]|$)/) {
+					if (match(parts[i], /<[^>]+>/)) {
+						print substr(parts[i], RSTART + 1, RLENGTH - 2)
+						exit
+					}
+				}
+			}
+		}
+	'
+}
+
+max_gh_pages=${TERMA_GITHUB_MAX_PAGES:-10}
+for entry in "${github_releases[@]}"; do
+	read -r harness repo prefix <<<"$entry"
+	watched "$harness" || continue
+	next_url="$github_api/repos/$repo/releases?per_page=100"
+	seen_urls="|"
+	page=0
+	page_ok=1
+	: >"$vsort_dir/gh-pages.json"
+	while [ -n "$next_url" ] && [ "$page" -lt "$max_gh_pages" ]; do
+		case "$seen_urls" in *"|$next_url|"*) break ;; esac
+		seen_urls="${seen_urls}${next_url}|"
+		auth=(-H "Accept: application/vnd.github+json")
+		if [ -z "${TERMA_GITHUB_API:-}" ] && [ -n "${GITHUB_TOKEN:-}" ] && [[ "$next_url" == https://api.github.com/* ]]; then
+			auth+=(-H "Authorization: Bearer $GITHUB_TOKEN")
+		fi
+		if ! curl -fsSL --max-time 30 -D "$vsort_dir/gh-headers" "${auth[@]}" -o "$vsort_dir/gh-page.json" "$next_url"; then
+			echo "::warning::could not read $repo's releases" >&2
+			page_ok=0
+			break
+		fi
+		{ cat "$vsort_dir/gh-page.json"; printf '\n'; } >>"$vsort_dir/gh-pages.json"
+		next_url=$(github_next_link "$vsort_dir/gh-headers")
+		page=$((page + 1))
+	done
+	[ "$page_ok" -eq 1 ] || continue
+	if ! doc=$(jq -s 'add // []' "$vsort_dir/gh-pages.json"); then
+		echo "::warning::could not parse $repo's releases" >&2
+		continue
+	fi
+	releases=$(jq -r '.[] | select(.draft != true and .prerelease != true) | (.tag_name | ltrimstr("v"))' <<<"$doc" | { grep -E '^[0-9]+(\.[0-9]+)*$' || true; } | vsort -u)
+	[ -n "$releases" ] || continue
+	todo=$(select_todo "$harness" "$releases")
+	todo=$(github_published_whole "$repo" "$prefix" <<<"$todo")
 	[ -n "$todo" ] || continue
 	echo "$harness=$(paste -sd, - <<<"$todo")"
 done

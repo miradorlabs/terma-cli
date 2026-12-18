@@ -106,7 +106,7 @@ func TestSetupPrintConfigRefusesConflicts(t *testing.T) {
 		{[]string{"setup", "--print-config", "--terma", "./bin/terma"}, "--terma needs a name on PATH or a full path"},
 		{[]string{"setup", "--print-config", "--harness", " , "}, "names no agent"},
 		{[]string{"setup", "--print-config", "--harness", " "}, "names no agent"},
-		{[]string{"setup", "--print-config", "--harness", "gemini"}, "--print-config covers"},
+		{[]string{"setup", "--print-config", "--harness", "dsh"}, "--print-config covers"},
 		{[]string{"setup", "--print-config", "--relay-addr", "10.0.0.1:80"}, "loopback"},
 		{[]string{"setup", "--print-config", "-o", "csv"}, "not csv"},
 	} {
@@ -184,7 +184,7 @@ func TestReadOnlyHintsTellDeclarativeFilesFromTokenFiles(t *testing.T) {
 		{"copilot", "/home/dev/.bash_profile", "--print-config --harness copilot"},
 		{"codex", "/home/dev/.codex/config.toml", "terma keeps the local relay's token there. Make it writable"},
 		{"omp", "/home/dev/.omp/agent/.env", "terma keeps the local relay's token there"},
-		{"gemini", "/home/dev/.gemini/settings.json", "Update it in your config manager"},
+		{"dsh", "/home/dev/.dsh/plugins/terma-relay.mjs", "Update it in your config manager"},
 	} {
 		if got := testApp.readOnlyAgentHint(lookup(c.agent), c.path, "127.0.0.1:43180"); !strings.Contains(got, c.want) {
 			t.Errorf("%s %s: %q, want %q", c.agent, c.path, got, c.want)

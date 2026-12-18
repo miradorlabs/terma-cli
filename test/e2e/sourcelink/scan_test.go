@@ -221,7 +221,7 @@ func TestLibraryWithoutADirectoryCleansUp(t *testing.T) {
 }
 
 func TestSources(t *testing.T) {
-	for _, h := range []string{"codex", "gemini", "opencode", "pi", "omp", "dsh", "t3", "hermes"} {
+	for _, h := range []string{"codex", "opencode", "pi", "omp", "dsh", "t3", "hermes"} {
 		s, ok := Sources[h]
 		if !ok {
 			t.Errorf("%s has no source", h)

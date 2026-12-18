@@ -21,8 +21,7 @@ type Source struct {
 }
 
 var Sources = map[string]Source{
-	"codex":  {Repo: "openai/codex", Tag: "rust-v%s", Dirs: []string{"codex-rs/"}, Lang: "rust"},
-	"gemini": {Repo: "google-gemini/gemini-cli", Tag: "v%s", Dirs: []string{"packages/cli/", "packages/core/"}, Lang: "typescript"},
+	"codex": {Repo: "openai/codex", Tag: "rust-v%s", Dirs: []string{"codex-rs/"}, Lang: "rust"},
 	"opencode": {Repo: "anomalyco/opencode", Tag: "v%s", Dirs: []string{
 		"packages/opencode/", "packages/core/", "packages/llm/", "packages/server/", "packages/tui/",
 		"packages/protocol/", "packages/codemode/", "packages/plugin/", "packages/schema/",
