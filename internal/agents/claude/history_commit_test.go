@@ -11,7 +11,7 @@ func TestHistoryCommitCandidates(t *testing.T) {
 		want                      int
 	}{
 		{"null", "Bash", `{"command":"git commit","run_in_background":null}`, `{"stdout":"[main 123abcd] Bird"}`, 1},
-		{"background", "Bash", `{"command":"git commit","run_in_background":true}`, `{"stdout":"[main 123abcd] Bird"}`, 0},
+		{"background", "Bash", `{"command":"git commit","run_in_background":true}`, `{"stdout":"[main 123abcd] Bird"}`, 1},
 		{"empty edit", "Edit", `{}`, `{}`, 0},
 		{"quiet", "Bash", `{"command":"git commit -qm bird"}`, `{"stdout":""}`, 1},
 		{"missing output", "Bash", `{"command":"git commit -qm bird"}`, `null`, 1},
@@ -23,6 +23,9 @@ func TestHistoryCommitCandidates(t *testing.T) {
 			})
 			if len(segs) != 1 || len(segs[0].Git) != tc.want {
 				t.Fatalf("expected %d git entries, got %+v", tc.want, segs)
+			}
+			if tc.name == "background" && segs[0].Git[0].Output != "" {
+				t.Fatalf("a background commit kept its output %q", segs[0].Git[0].Output)
 			}
 		})
 	}

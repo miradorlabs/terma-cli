@@ -115,6 +115,7 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 			}
 		}
 		if !ok || target.Project.EnrollmentID != b.project.EnrollmentID {
+			commits.enrich(ctx, &seg, RouteTarget{}, e.resumeMax)
 			return nil
 		}
 		commits.enrich(ctx, &seg, target, e.resumeMax)

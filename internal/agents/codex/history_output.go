@@ -148,8 +148,8 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, c
 	}
 	const shortHeader = len("Wall time: 0.0000 seconds\nProcess exited with code 0\nOutput:\n")
 	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-len(header))
-	if _, ok := p.commitInput(call.Arguments, p.itemCwd); item.succeeded(status) && (call.Name != "exec_command" || ok) {
-		p.addCommit(codexCommandText(item.Command), body, ts)
+	if _, ok := p.commitInput(call.Arguments, p.itemCwd); item.succeeded(status) {
+		p.addCommit(codexCommandText(item.Command), body, call.Name != "exec_command" || ok, ts)
 	}
 	if err := p.emitToolResult(id, "exec_command", string(argsJSON), header+body, limit, success, durMs, p.traceBytes, ts); err != nil {
 		return err
@@ -196,9 +196,15 @@ func (p *codexHistoryParser) recordCommit(args, out string, ts time.Time) {
 	if !ok || len(header) > 512 || !strings.Contains("\n"+header+"\n", "\nProcess exited with code 0\n") && !strings.HasPrefix(header+"\n", "Exit code: 0\n") {
 		return
 	}
-	if cmd, ok := p.commitInput(args, p.cwd); ok {
-		p.addCommit(cmd, body, ts)
+	cmd, ok := p.commitInput(args, p.cwd)
+	p.addCommit(cmp.Or(cmd, args), body, ok, ts)
+}
+
+func (p *codexHistoryParser) dropResult(call codexPendingCall, hadCall bool, ts time.Time) error {
+	if hadCall && call.Name == "exec_command" && !p.scanOnly {
+		p.addCommit(call.Arguments, "", false, ts)
 	}
+	return nil
 }
 
 func (p *codexHistoryParser) commitInput(args, cwd string) (string, bool) {
@@ -220,7 +226,10 @@ func (p *codexHistoryParser) commitInput(args, cwd string) (string, bool) {
 	return input.Cmd, ok && dir == cwd
 }
 
-func (p *codexHistoryParser) addCommit(cmd, body string, ts time.Time) {
+func (p *codexHistoryParser) addCommit(cmd, body string, verified bool, ts time.Time) {
+	if !verified {
+		body = ""
+	}
 	if strings.Contains(cmd, "commit") {
 		p.segGit = append(p.segGit, agents.HistoryGit{Tool: codexTool, Command: cmd, Output: body, At: ts})
 	}

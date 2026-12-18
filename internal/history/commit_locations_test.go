@@ -129,11 +129,11 @@ func TestHistoryCommitScanVersion(t *testing.T) {
 }
 
 func TestHistoryCommitSuppressedWrapper(t *testing.T) {
-	for _, coverage := range []string{"global", "only-a"} {
+	for _, coverage := range []string{"global", "only-a", "before-start", "other-checkout"} {
 		t.Run(coverage, func(t *testing.T) {
 			e := codexRoutingEnv(t)
 			st := twoOrgState(e.now, true)
-			if coverage == "global" {
+			if coverage != "only-a" {
 				st.Projects = st.Projects[2:]
 			} else {
 				st.Projects = st.Projects[:1]
@@ -141,31 +141,47 @@ func TestHistoryCommitSuppressedWrapper(t *testing.T) {
 			st.Projects[0].Policy.GitHooks = true
 			id := confUUID("codex", "suppressed-commit", 1)
 			roll := newCodexConfRollout(e).meta(id, e.repoA, nil).turn("turn", e.repoA).user("Record edits")
+			turn, root := "turn", e.repoA
+			if coverage == "other-checkout" {
+				root = e.repoB
+			}
 			item := func(v map[string]any) {
-				roll.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "turn", "item": v})
+				roll.add("event_msg", map[string]any{"type": "item_completed", "turn_id": turn, "item": v})
 			}
 			edit := func(tag string) {
-				item(map[string]any{"type": "FileChange", "id": tag, "status": "completed", "cwd": e.repoA, "changes": map[string]any{filepath.Join(e.repoA, "note.txt"): map[string]string{"type": "update"}}})
+				item(map[string]any{"type": "FileChange", "id": tag, "status": "completed", "cwd": root, "changes": map[string]any{filepath.Join(root, "note.txt"): map[string]string{"type": "update"}}})
 			}
 			commit := func(label string) string {
-				hookruntest.WriteFile(t, e.repoA, "note.txt", label+"\n")
-				commitGit(t, e.repoA, "add", "note.txt")
-				out := commitGit(t, e.repoA, "-c", "user.name=Sample", "-c", "user.email=sample@example.test", "commit", "-m", label)
-				item(map[string]any{"type": "CommandExecution", "id": label, "status": "completed", "cwd": e.repoA, "command": []string{"git", "commit", "-m", label}, "exit_code": 0, "aggregated_output": out})
-				return commitGit(t, e.repoA, "rev-parse", "HEAD")
+				hookruntest.WriteFile(t, root, "note.txt", label+"\n")
+				commitGit(t, root, "add", "note.txt")
+				out := commitGit(t, root, "-c", "user.name=Sample", "-c", "user.email=sample@example.test", "commit", "-m", label)
+				item(map[string]any{"type": "CommandExecution", "id": label, "status": "completed", "cwd": root, "command": []string{"git", "commit", "-m", label}, "exit_code": 0, "aggregated_output": out})
+				return commitGit(t, root, "rev-parse", "HEAD")
 			}
 			edit("first")
+			if coverage == "before-start" {
+				turn = "return"
+				roll.done("turn").turn("away", e.repoB).user("Visit B").done("away").turn(turn, e.repoA)
+			}
 			roll.add("response_item", map[string]any{"type": "custom_tool_call", "name": "exec", "call_id": "wrapper", "input": "run()"})
+			overlap := coverage == "before-start" || coverage == "other-checkout"
+			if overlap {
+				roll.call("pending", "exec_command", "pwd")
+			}
 			item(map[string]any{"type": "CommandExecution", "id": "visit", "status": "completed", "cwd": e.repoB, "command": []string{"pwd"}, "exit_code": 0, "aggregated_output": e.repoB})
 			hidden := commit("hidden")
 			if coverage == "global" {
 				item(map[string]any{"type": "CommandExecution", "id": "back", "status": "completed", "cwd": e.repoB, "command": []string{"pwd"}, "exit_code": 0, "aggregated_output": e.repoB})
 			}
 			roll.add("response_item", map[string]any{"type": "custom_tool_call_output", "call_id": "wrapper", "output": "complete"})
+			if overlap {
+				roll.done(turn).turn("next", e.repoB).user("Visit again").done("next").turn("last", e.repoA)
+				turn = "last"
+			}
 			human := commit("manual")
 			edit("second")
 			fresh := commit("fresh")
-			roll.done("turn").write(e, id)
+			roll.done(turn).write(e, id)
 			calls := map[string]int{}
 			var records []string
 			for _, r := range e.upload(st, []string{"codex"}).records() {

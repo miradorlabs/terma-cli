@@ -71,24 +71,26 @@ func (b *commitSession) rememberEdits(r *hookrun.Repo, cwd string, call agents.H
 	}
 }
 
-func (b *commitSession) forgetEdits(root string) {
-	b.pending -= len(b.edits[root])
-	delete(b.edits, root)
+func (b *commitSession) forgetEdits() {
+	b.edits, b.pending = make(map[string]map[string]agents.HistoryGit), 0
 }
 
 func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, target RouteTarget, until time.Time) {
-	if b.timedOut == nil || len(seg.Git) == 0 || !target.Project.Policy.GitHooks {
+	if b.timedOut == nil || len(seg.Git) == 0 {
 		return
 	}
 	r := commitRepo(seg, target)
-	if r == nil {
-		return
-	}
 	if b.edits == nil {
-		b.edits = make(map[string]map[string]agents.HistoryGit)
+		b.forgetEdits()
 	}
 	_, toolContent := target.Project.Policy.Content()
 	for _, call := range seg.Git {
+		if r == nil || !target.Project.Policy.GitHooks {
+			if call.Edits == nil && call.Output == "" && possibleCommit.MatchString(call.Command) {
+				b.forgetEdits()
+			}
+			continue
+		}
 		if _, slow := b.timedOut.Load(r.Root); slow {
 			return
 		}
@@ -105,7 +107,7 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		summary, ok := parseCommit(call.Command, call.Output, r.Root, seg.Cwd)
 		if !ok {
 			if possibleCommit.MatchString(call.Command) {
-				b.forgetEdits(r.Root)
+				b.forgetEdits()
 			}
 			continue
 		}
@@ -120,7 +122,7 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 			return
 		}
 		if !ok || !summary.matches(head) || gitx.RepositoryFS(r.GitDir) != r.Repository.Origin {
-			b.forgetEdits(r.Root)
+			b.forgetEdits()
 			continue
 		}
 		head.Branch = summary.branch

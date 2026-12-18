@@ -29,7 +29,7 @@ func TestHistoryCommitUpload(t *testing.T) {
 		if name != "claude" && name != "codex" {
 			continue
 		}
-		cases := []string{"on", "off", "no-content", "human", "wrong-file", "changed-origin", "all", "attached", "quoted", "same-checkout", "symlink"}
+		cases := []string{"on", "off", "no-content", "human", "wrong-file", "changed-origin", "all", "attached", "quoted", "same-checkout", "symlink", "parallel"}
 		if name == "claude" {
 			cases = append(cases, "config-edit", "heredoc", "add-heredoc")
 		}
@@ -90,13 +90,19 @@ func TestHistoryCommitUpload(t *testing.T) {
 					if edited == "" {
 						tool = claudeConfToolUse("edit", "echo ready")
 					}
-					e.write(claudeConfPath(e, name, id)+".jsonl", confLines(
+					lines := []any{
 						claudeConfUser(id, root, "2026-11-27T10:00:00Z", "Make a commit"),
 						claudeConfAssistant(id, root, "2026-11-27T10:00:00.100Z", "before", "tool_use", 5, tool),
 						claudeConfUser(id, root, "2026-11-27T10:00:00.200Z", claudeConfResult("edit", "Done")),
 						claudeConfAssistant(id, root, "2026-11-27T10:00:01Z", "r1", "tool_use", 11, claudeConfToolUse("tu", cmd)),
+					}
+					if mode == "parallel" {
+						lines[3] = claudeConfAssistant(id, root, "2026-11-27T10:00:01Z", "r1", "tool_use", 11, append(claudeConfToolUse("tu", cmd), claudeConfToolUse("other", "ls")...))
+						lines = append(lines, claudeConfUser(id, root, "2026-11-27T10:00:01.500Z", claudeConfResult("other", "note.txt")))
+					}
+					e.write(claudeConfPath(e, name, id)+".jsonl", confLines(append(lines,
 						claudeConfUser(id, root, "2026-11-27T10:00:02Z", claudeConfResult("tu", output), claudeConfLine{"toolUseResult": map[string]any{"stdout": output}}),
-						claudeConfAssistant(id, root, "2026-11-27T10:00:03Z", "r2", "end_turn", 23, claudeConfText("Done"))))
+						claudeConfAssistant(id, root, "2026-11-27T10:00:03Z", "r2", "end_turn", 23, claudeConfText("Done")))...))
 				} else {
 					r := newCodexConfRollout(e)
 					if mode == "changed-origin" {
@@ -120,11 +126,17 @@ func TestHistoryCommitUpload(t *testing.T) {
 								result(test.id, fmt.Sprintf("Wall time: 0.004 seconds\nProcess exited with code %d\nOutput:\n%s", test.exit, output))
 						}
 					} else {
+						if mode == "parallel" {
+							r.call("other", "exec_command", "ls")
+						}
 						for _, test := range []struct {
 							id, cwd, status string
 							exit            int
 						}{{"ok", root, "completed", 0}, {"failed", root, "failed", 7}, {"elsewhere", e.repoB, "completed", 0}} {
 							r.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "turn", "item": map[string]any{"id": test.id, "type": "CommandExecution", "status": test.status, "exit_code": test.exit, "source": "unified_exec_startup", "cwd": test.cwd, "command": []string{"/bin/bash", "-lc", cmd}, "aggregated_output": output}})
+						}
+						if mode == "parallel" {
+							r.result("other", "Process exited with code 0\nOutput:\nnote.txt")
 						}
 					}
 					r.reply("Done").done("turn").write(e, id)

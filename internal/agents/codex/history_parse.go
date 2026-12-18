@@ -289,8 +289,8 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return nil
 			}
 			if ok, err := p.placeItem(item.ID, pl.TurnID, item.Cwd, ts); err != nil || !ok {
-				if err == nil && !p.scanOnly && p.wrapperLocation != nil && p.itemCwd == p.cwd && item.Type == "CommandExecution" && item.succeeded(item.Status) {
-					p.addCommit(codexCommandText(item.Command), "", ts)
+				if err == nil && !p.scanOnly && item.Type == "CommandExecution" && item.succeeded(item.Status) {
+					p.addCommit(codexCommandText(item.Command), "", false, ts)
 					return p.maybeFlushSegmentChunk()
 				}
 				return err
@@ -411,7 +411,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 	case "custom_tool_call_output", "function_call_output":
 		call, hadCall := p.pendingCalls[pl.CallID]
 		if !p.closeCall(pl.CallID) || !hadCall || call.Cwd != p.cwd {
-			return nil
+			return p.dropResult(call, hadCall, ts)
 		}
 		if p.scanOnly {
 			p.ensureSegment(ts)

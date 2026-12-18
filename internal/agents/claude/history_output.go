@@ -235,10 +235,13 @@ func (r claudeToolResult) span(lr *logspb.LogRecord, sid, agentID, id string, to
 			if key != "" {
 				span.Attributes = append(span.Attributes, strKV("full_command", input.Command))
 			}
-			if !input.Background && strings.Contains(input.Command, "commit") {
+			if strings.Contains(input.Command, "commit") {
 				commit = &agents.HistoryGit{Tool: claudeTool, Command: input.Command, Output: text, SetID: func(sha string) {
 					lr.Attributes = append(lr.Attributes, strKV("tool_parameters", `{"git_commit_id":"`+sha+`"}`))
 				}}
+				if input.Background {
+					commit.Output = ""
+				}
 			}
 		}
 	}
@@ -364,8 +367,8 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 				}
 			}
 		}
-		if sid != p.sessionID {
-			commit = nil
+		if sid != p.sessionID && commit != nil {
+			commit.Edits, commit.Output = nil, ""
 		}
 		if commit != nil {
 			commit.At = ts

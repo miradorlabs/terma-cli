@@ -52,10 +52,6 @@ func TestHistoryCommitWorkdir(t *testing.T) {
 			}
 			lines = append(lines, `{"type":"response_item","payload":{"type":"function_call_output","call_id":"cmd","output":"Process exited with code 0\nOutput:\n[main 123abcd] Bird"}}`)
 			file := agents.HistoryFile{SessionID: "sess-orphan", Path: writeCodexRollout(t, t.TempDir(), "rollout-dir.jsonl", strings.Join(lines, "\n"), 0600)}
-			wantGit := 0
-			if tc.allowed {
-				wantGit++
-			}
 			for _, scan := range []bool{true, false} {
 				got := readCodexShapes(t, file, false, scan)
 				if len(got) != 1 || got[0].RecordCount != 3 {
@@ -63,7 +59,7 @@ func TestHistoryCommitWorkdir(t *testing.T) {
 				}
 			}
 			segs, wire := readCodexLines(t, lines)
-			if len(segs) != 1 || len(segs[0].Git) != wantGit || !strings.Contains(wire, "Bird") {
+			if len(segs) != 1 || len(segs[0].Git) != 1 || (segs[0].Git[0].Output != "") != tc.allowed || !strings.Contains(wire, "Bird") {
 				t.Errorf("dir=%q event=%t wrong Git or wire evidence", tc.dir, event)
 			}
 		}
