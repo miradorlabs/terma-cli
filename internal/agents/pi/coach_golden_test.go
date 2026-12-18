@@ -38,11 +38,12 @@ func TestPiCoachGolden(t *testing.T) {
 		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
 			t.Fatalf("rules = %q", got)
 		}
-		piCoachRun(t, dir, 2, "pi-coach-tool", bash("ls"))
-		piCoachRun(t, dir, 3, "pi-coach-tool", bash("pwd"))
-		got := piCoachRun(t, dir, 4, "pi-coach-tool", bash("git status"))
+		got := piCoachRun(t, dir, 2, "pi-coach-tool", bash("ls"))
 		if !strings.Contains(got, "> **Terma check-in:**") {
 			t.Fatalf("bigturn = %q", got)
+		}
+		if again := piCoachRun(t, dir, 3, "pi-coach-tool", bash("pwd")); strings.Contains(again, "> **Terma check-in:**") {
+			t.Fatalf("second bigturn in one turn = %q", again)
 		}
 		if got := piCoachRun(t, dir, 5, "pi-coach-stop", map[string]any{"reply": "Done."}); !strings.Contains(got, "has none") {
 			t.Fatalf("backstop = %q", got)
@@ -74,11 +75,9 @@ func TestPiCoachGolden(t *testing.T) {
 			if (answered != "") != mutes {
 				t.Fatalf("%q answered %q", cmd, answered)
 			}
-			piCoachRun(t, dir, 3, "pi-coach-tool", bash("a"))
-			piCoachRun(t, dir, 4, "pi-coach-tool", bash("b"))
-			got := piCoachRun(t, dir, 5, "pi-coach-tool", bash("c"))
+			got := piCoachRun(t, dir, 3, "pi-coach-tool", bash("a"))
 			if (got == "") != mutes {
-				t.Fatalf("%q: third call printed %q", cmd, got)
+				t.Fatalf("%q: first call printed %q", cmd, got)
 			}
 		}
 	})

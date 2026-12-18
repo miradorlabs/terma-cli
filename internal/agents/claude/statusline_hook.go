@@ -156,7 +156,6 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 	return 0
 }
 
-// withNotice appends the recent coach nudge to the first status line row.
 func withNotice(out []byte, notice string) []byte {
 	if notice == "" {
 		return out

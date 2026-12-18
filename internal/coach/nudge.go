@@ -85,7 +85,6 @@ func Join(parts ...string) string {
 	return strings.Join(keep, "\n\n")
 }
 
-// NoticeWindow is how long the status line keeps showing the last nudge.
 const NoticeWindow = 5 * time.Minute
 
 var noticePhrases = map[string]string{
@@ -98,8 +97,6 @@ var noticePhrases = map[string]string{
 	kindNoTest:    "code changed without a test run — reminded the agent",
 }
 
-// Notice is a one-line, content-free message for the person naming the
-// first nudge this delivery carried, or "" when none fired.
 func (s Session) Notice() string {
 	if s.fired == nil {
 		return ""
@@ -112,8 +109,6 @@ func (s Session) Notice() string {
 	return ""
 }
 
-// RecentNudge returns "coach: <kind> nudge" when the session's last nudge
-// fired within NoticeWindow of now. It only reads the session file.
 func RecentNudge(stateDir, harness, id string, now time.Time) string {
 	if stateDir == "" || !harnessName.MatchString(harness) || !session.ValidID(id) {
 		return ""

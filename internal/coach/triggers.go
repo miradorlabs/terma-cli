@@ -49,7 +49,8 @@ func (s Session) observe(st *state, calls []Call) {
 		if st.Repeat >= LoopThreshold {
 			s.trigger(st, pending{Kind: kindLoop, Tool: tool, Count: st.Repeat, Pattern: in})
 		}
-		if (st.TurnCalls >= BigTurnCalls || st.TurnEdits >= BigTurnEdits) && st.nudgeOnce("bigturn") {
+		if (st.TurnCalls >= BigTurnCalls || st.TurnEdits >= BigTurnEdits) && st.BigTurnAt != st.Turn+1 {
+			st.BigTurnAt = st.Turn + 1
 			st.queue(pending{Kind: kindBigTurn, Count: st.TurnCalls}, maxPending)
 		}
 	}

@@ -61,14 +61,12 @@ func (g *ocGolden) stop(reply string, active bool) string {
 }
 
 func TestOpenCodeCoachGolden(t *testing.T) {
-	t.Run("rules carry no habits and the third call checks in without naming one", func(t *testing.T) {
+	t.Run("rules carry no habits and the first call checks in without naming one", func(t *testing.T) {
 		g := newOCGolden(t)
 		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
 			t.Fatalf("rules = %q", got)
 		}
-		g.tool("bash", map[string]any{"command": "ls"})
-		g.tool("bash", map[string]any{"command": "pwd"})
-		got := g.tool("bash", map[string]any{"command": "cat go.mod"})
+		got := g.tool("bash", map[string]any{"command": "ls"})
 		if !strings.Contains(got, "> **Terma check-in:**") {
 			t.Fatalf("bigturn = %q", got)
 		}
@@ -111,10 +109,7 @@ func TestOpenCodeCoachGolden(t *testing.T) {
 			g := newOCGolden(t)
 			g.prompt("start the session")
 			g.prompt(tc.prompt)
-			var got string
-			for i := range 3 {
-				got = g.tool("bash", map[string]any{"command": "ls " + strconv.Itoa(i)})
-			}
+			got := g.tool("bash", map[string]any{"command": "ls 0"})
 			if (got == "") != tc.muted {
 				t.Fatalf("muted = %v, want %v: %q", got == "", tc.muted, got)
 			}

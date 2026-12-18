@@ -15,7 +15,7 @@ import (
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md"}
 
 func openCoach(env hookrun.Env, in *codexHookInput) (coach.Session, bool) {
-	if session.ValidID(in.AgentID) {
+	if session.ValidID(in.AgentID) || coach.AncestorRuns(execRun) {
 		return coach.Session{}, false
 	}
 	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
@@ -93,8 +93,6 @@ func recordCoachCommand(env hookrun.Env, in *codexHookInput) {
 	}
 }
 
-// coachOutput adds the person-facing systemMessage notice next to the
-// agent's additionalContext.
 type coachOutput struct {
 	HookSpecificOutput promptContext `json:"hookSpecificOutput"`
 	SystemMessage      string        `json:"systemMessage,omitempty"`

@@ -20,7 +20,7 @@ import (
 const (
 	FailThreshold    = 3
 	LoopThreshold    = 3
-	BigTurnCalls     = 3
+	BigTurnCalls     = 1
 	BigTurnEdits     = 1
 	Retention        = 48 * time.Hour
 	sessionsDir      = "sessions"
@@ -90,6 +90,8 @@ type state struct {
 	Last       string              `json:"last,omitempty"`
 	Repeat     int                 `json:"repeat,omitempty"`
 	Prompts    []string            `json:"prompts,omitempty"`
+	Turn       int                 `json:"turn,omitempty"`
+	BigTurnAt  int                 `json:"big_turn_at,omitempty"`
 	TurnCalls  int                 `json:"turn_calls,omitempty"`
 	TurnEdits  int                 `json:"turn_edits,omitempty"`
 	TurnCode   int                 `json:"turn_code,omitempty"`
@@ -257,6 +259,7 @@ func (s Session) Turn(prompt string) {
 
 func (s Session) turn(st *state, prompt string) {
 	s.settle(st, "", 0)
+	st.Turn++
 	st.TurnCalls, st.TurnEdits, st.TurnCode, st.Blocked, st.TurnTested = 0, 0, 0, false, false
 	st.Replied, st.ReplyLines = false, ""
 	norm := normalize(prompt)

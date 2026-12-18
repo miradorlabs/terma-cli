@@ -36,7 +36,7 @@ type coachInput struct {
 }
 
 func openCoach(env hookrun.Env, in *coachInput) (coach.Session, bool) {
-	if in.Parent != "" {
+	if in.Parent != "" || coach.AncestorRuns(runCommand) {
 		return coach.Session{}, false
 	}
 	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
