@@ -26,7 +26,7 @@
   <a href="https://terma.ai">terma.ai &#8599;</a>
 </p>
 
-`terma` is the open-source CLI that connects your coding agents to [Terma](https://terma.ai). Run `terma setup` once and it records sessions from the agents you already use — token usage, tool calls, and edited files, plus prompts and replies when your content policy enables them — and optionally stamps commits so changes trace back to the session that produced them. Everything is filtered locally before leaving your machine, with no per-repo setup and nothing committed to your repositories.
+`terma` is the open-source CLI for [Terma](https://terma.ai). Run `terma setup` once to connect the coding agents you already use across your whole machine, capturing each session's turns, tool calls, edited files, and token usage. Inside Terma, you can review and replay runs, see where a session went in circles, track your prompts, models, and tools, and keep an eye on plan limits. There is no per-repo setup, and nothing is committed to your repositories.
 
 ## Supported agents
 
