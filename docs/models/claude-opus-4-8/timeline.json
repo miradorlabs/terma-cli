@@ -3,6 +3,33 @@
   "id": "claude-opus-4-8",
   "steps": [
     {
+      "at": "2026-12-18T17:24:00.203801596Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+78 −38 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -94,7 +94,7 @@\n   </Card>\n \n   <Card title=\"Prompting Claude Opus 4.8\" icon=\"lightbulb\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-4-8\">\n-    Model-specific prompting guidance.\n+    Behavioral differences and prompting patterns specific to Claude Opus 4.8.\n   </Card>\n </CardGroup>\n \n",
+          "stats": {
+            "added_chars": 78,
+            "removed_chars": 38
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-09T16:43:59.976929522Z",
       "event": "changed",
       "changes": [

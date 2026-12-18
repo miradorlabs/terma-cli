@@ -74,7 +74,7 @@
     {
       "date": "2026-05-12",
       "url": "https://platform.claude.com/docs/en/release-notes/api",
-      "text": "* [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) (research preview) now supports Claude Opus 4.7. Set `speed: \"fast\"` with `model: \"claude-opus-4-7\"` and the `fast-mode-2026-02-01` beta header for significantly faster output token generation at premium pricing. Pricing, rate limits, and access are the same as for Opus 4.6 fast mode; interested customers should join the [waitlist](https://claude.com/fast-mode)."
+      "text": "* [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) (research preview) now supports Claude Opus 4.7. Set `speed: \"fast\"` with `model: \"claude-opus-4-7\"` and the `fast-mode-2026-02-01` beta header for significantly faster output token generation at premium pricing. Pricing, rate limits, and waitlist access are the same as for Claude Opus 4.6 fast mode."
     },
     {
       "date": "2026-04-16",

@@ -3,6 +3,54 @@
   "id": "claude-sonnet-5-5",
   "steps": [
     {
+      "at": "2026-12-18T17:24:00.203801596Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+351 −300 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -90,7 +90,9 @@\n \n ## Good to know\n \n-* Adaptive thinking is on by default. The lowest thinking setting is `between_tools`, which turns off up-front thinking. It works at `high` effort or below. See [What’s new in Claude Sonnet 5.5](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#turn-off-up-front-thinking).\n+* [Adaptive thinking](https://platform.claude.com/docs/en/build-with-claude/thinking) is on by default.\n+To [turn off up-front thinking](https://platform.claude.com/docs/en/build-with-claude/thinking#turning-thinking-off), send the lowest setting, `thinking: {type: \"between_tools\"}`, at `high` effort or below.\n+The `\"disabled\"` type returns a 400 error.\n * Setting `temperature`, `top_p`, or `top_k` returns a 400 error.\n * The minimum cacheable prompt length is 512 tokens. See [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations).\n * On the [Message Batches API](https://platform.claude.com/docs/en/build-with-claude/batch-processing#extended-output-beta), Claude Sonnet 5.5 supports up to 300k output tokens with the `output-300k-2026-03-24` beta header.\n",
+          "stats": {
+            "added_chars": 351,
+            "removed_chars": 300
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+514 −796 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -68,19 +68,18 @@\n \n Every thinking block records which model produced it. A conversation that switches models keeps its earlier reasoning only if the model that it switches to can read the earlier model’s thinking blocks:\n \n-| Switch | Keeps its reasoning |\n-| ----- | ----- |\n-| To Claude Sonnet 5.5, from Claude Sonnet 5 or earlier, Claude Opus 4.8 or earlier, or Claude Haiku 4.5 or earlier | Yes |\n-| To Claude Sonnet 5.5, from Claude Haiku 5.5 | Yes, on the Claude API and Claude Models on Google Cloud (Google managed) only |\n-| To Claude Sonnet 5.5, from any other model | No |\n-| From Claude Sonnet 5.5, to Claude Opus 5.5, Claude Fable 5.2, or Claude Mythos 5.2 | Yes, on the Claude API and Claude Models on Google Cloud (Google managed) only |\n-| From Claude Sonnet 5.5, to any other model | No |\n+| From Claude model | To Claude model | Keeps its reasoning |\n+| ----- | ----- | ----- |\n+| Sonnet 5 or earlier, Opus 4.8 or earlier, or Haiku 5.5 or earlier | Sonnet 5.5 | Yes |\n+| Any other model | Sonnet 5.5 | No |\n+| Sonnet 5.5 | Opus 5.5, Fable 5.2, or Mythos 5.2 | Yes |\n+| Sonnet 5.5 | Any other model | No |\n \n When a request carries a block the target model can’t read, the API drops it before the model receives it.\n The request succeeds, and dropped blocks aren’t billed.\n With the `thinking-binding-controls-2026-08-01` beta header, the API reports the drop in a top-level `input_transformations` array.\n See [Switch models and back](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#switching-models).\n-For switches that don’t involve Claude Sonnet 5.5, see [Which model switches keep the reasoning on the Claude API](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#which-model-switches-keep-reasoning).\n+For switches that don’t involve Claude Sonnet 5.5, see [Which model switches keep the reasoning](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#which-model-switches-keep-reasoning).\n \n The API also checks whether anything before a Claude Sonnet 5.5 thinking block has changed since the model produced the block.\n This prefix check covers the `system` prompt, the `tools`, and every earlier message.\n",
+          "stats": {
+            "added_chars": 514,
+            "removed_chars": 796
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-16T18:13:26.107862376Z",
       "event": "changed",
       "changes": [

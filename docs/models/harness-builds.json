@@ -17822,6 +17822,34 @@
               "role": "side_request"
             }
           ]
+        },
+        "26.1215.40051": {
+          "captured_at": "2026-12-18T17:18:33.657834853Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-6.3-astra",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": false,
+                "reasoning": {
+                  "context": "all_turns",
+                  "effort": "low"
+                },
+                "text": {
+                  "verbosity": "low"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-6-luna",
+              "role": "side_request"
+            }
+          ]
         }
       }
     },
