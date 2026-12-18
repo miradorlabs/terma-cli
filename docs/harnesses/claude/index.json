@@ -7,29 +7,63 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.352",
+    "latest": "2.1.353",
     "support": "supported",
-    "versions_tracked": 129,
+    "versions_tracked": 130,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.351",
-      "to": "2.1.352",
-      "at": "2026-12-18T11:07:28.024265076Z",
-      "released_at": "2026-12-17T15:32:57.374Z",
-      "changes": 16,
+      "from": "2.1.352",
+      "to": "2.1.353",
+      "at": "2026-12-18T17:54:25.148761055Z",
+      "released_at": "2026-12-18T17:37:34.129Z",
+      "changes": 15,
       "categories": {
-        "config": 5,
+        "cli": 4,
+        "config": 3,
         "filesystem": 6,
-        "prompt": 2,
-        "tools": 3
+        "prompt": 2
       }
     }
   },
   "versions": [
     {
+      "version": "2.1.353",
+      "released_at": "2026-12-18T17:37:34.129Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.352",
+      "changes": 15,
+      "categories": {
+        "cli": 4,
+        "config": 3,
+        "filesystem": 6,
+        "prompt": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 13,
+        "notable": 2
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+1172 −1246 chars)",
+        "Interactive session's injected context changed (+2138 −2106 chars)",
+        "`claude --strict-mcp-config`: description changed"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-18T17:54:25.148761055Z",
+      "attempts": 1
+    },
+    {
       "version": "2.1.352",
       "released_at": "2026-12-17T15:32:57.374Z",
-      "captured_at": "2026-12-18T11:07:28.024265076Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -63,7 +97,7 @@
     {
       "version": "2.1.351",
       "released_at": "2026-12-16T22:48:43.441Z",
-      "captured_at": "2026-12-17T18:08:33.958678071Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -88,7 +122,7 @@
     {
       "version": "2.1.350",
       "released_at": "2026-12-16T19:16:30.877Z",
-      "captured_at": "2026-12-17T14:25:41.860983168Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -113,29 +147,30 @@
     {
       "version": "2.1.349",
       "released_at": "2026-12-16T15:17:50.01Z",
-      "captured_at": "2026-12-17T10:53:30.938296429Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.348",
-      "changes": 14,
+      "changes": 15,
       "categories": {
         "cli": 1,
         "config": 1,
         "filesystem": 3,
         "prompt": 2,
         "support": 5,
+        "telemetry": 1,
         "tools": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 5,
+        "informational": 6,
         "notable": 9
       },
-      "undocumented": 8,
+      "undocumented": 9,
       "highlights": [
         "Injected context changed (+0 −10 chars)",
         "Interactive session's injected context changed (+0 −10 chars)",

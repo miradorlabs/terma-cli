@@ -1,7 +1,43 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T17:18:33.657834853Z",
+  "generated_at": "2026-12-18T17:54:25.148761055Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.353",
+      "released_at": "2026-12-18T17:37:34.129Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.352",
+      "changes": 15,
+      "categories": {
+        "cli": 4,
+        "config": 3,
+        "filesystem": 6,
+        "prompt": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 13,
+        "notable": 2
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+1172 −1246 chars)",
+        "Interactive session's injected context changed (+2138 −2106 chars)",
+        "`claude --strict-mcp-config`: description changed"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-18T17:54:25.148761055Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -254,7 +290,7 @@
       "name": "Claude Code",
       "version": "2.1.352",
       "released_at": "2026-12-17T15:32:57.374Z",
-      "captured_at": "2026-12-18T11:07:28.024265076Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -355,7 +391,7 @@
       "name": "Claude Code",
       "version": "2.1.351",
       "released_at": "2026-12-16T22:48:43.441Z",
-      "captured_at": "2026-12-17T18:08:33.958678071Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -382,7 +418,7 @@
       "name": "Claude Code",
       "version": "2.1.350",
       "released_at": "2026-12-16T19:16:30.877Z",
-      "captured_at": "2026-12-17T14:25:41.860983168Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -409,29 +445,30 @@
       "name": "Claude Code",
       "version": "2.1.349",
       "released_at": "2026-12-16T15:17:50.01Z",
-      "captured_at": "2026-12-17T10:53:30.938296429Z",
+      "captured_at": "2026-12-18T17:54:25.148761055Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.348",
-      "changes": 14,
+      "changes": 15,
       "categories": {
         "cli": 1,
         "config": 1,
         "filesystem": 3,
         "prompt": 2,
         "support": 5,
+        "telemetry": 1,
         "tools": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 5,
+        "informational": 6,
         "notable": 9
       },
-      "undocumented": 8,
+      "undocumented": 9,
       "highlights": [
         "Injected context changed (+0 −10 chars)",
         "Interactive session's injected context changed (+0 −10 chars)",
@@ -6293,40 +6330,6 @@
         "New vendor telemetry event: tengu_auto_compact_window_in_force",
         "`claude --restricted`: description changed (+308 −314 chars)",
         "Full help text of `--help` changed (+966 −972 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.299",
-      "released_at": "2026-10-14T00:23:19.588Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.296",
-      "changes": 45,
-      "categories": {
-        "config": 35,
-        "filesystem": 5,
-        "network": 3,
-        "request": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 37,
-        "notable": 8
-      },
-      "undocumented": 36,
-      "highlights": [
-        "CronCreate tool description changed (+400 −202 chars)",
-        "Beta dropped: mid-conversation-system-2026-04-07",
-        "Setting no longer read: entries"
       ],
       "signing": "valid"
     }

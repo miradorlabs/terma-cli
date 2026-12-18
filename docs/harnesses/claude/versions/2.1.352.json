@@ -3,7 +3,7 @@
   "harness": "claude",
   "version": "2.1.352",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-18T11:07:28.024265076Z",
+  "captured_at": "2026-12-18T17:54:25.148761055Z",
   "capture": {
     "command": [
       "claude",
@@ -34,7 +34,7 @@
       "side_requests": "2026-12-17T16:08:26.142454329Z",
       "storage": "2026-12-18T04:41:20.603961385Z",
       "support": "2026-12-17T16:08:26.142454329Z",
-      "telemetry": "2026-12-17T16:08:26.142454329Z",
+      "telemetry": "2026-12-18T17:54:25.148761055Z",
       "tools": "2026-12-17T16:08:26.142454329Z"
     },
     "attempted_at": "2026-12-18T11:07:28.024265076Z",
@@ -2074,7 +2074,7 @@
             ]
           },
           "decision_source": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -13991,7 +13991,15 @@
           }
         }
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "paths": [
+          "<home>/.config/git/attributes",
+          "<repo>/.git/hooks/post-index-change",
+          "<repo>/.git/info/attributes",
+          "<repo>/.gitattributes"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {

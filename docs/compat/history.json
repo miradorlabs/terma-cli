@@ -280,7 +280,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.desktop",
     "result": "pass",
-    "last_run": "2026-12-18T11:02:20.80673Z",
+    "last_run": "2026-12-18T17:48:29.253966Z",
     "first_passed": "2026-10-13T04:55:00.038652Z",
     "terma": "terma version dev",
     "test": "TestRelayClaudeDesktop/v2.1.202"
@@ -779,6 +779,17 @@
     "first_passed": "2026-12-17T16:03:03.177877Z",
     "terma": "terma version dev",
     "test": "TestRelayClaudeDesktop/v2.1.352"
+  },
+  {
+    "harness": "claude-desktop",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.desktop",
+    "result": "pass",
+    "last_run": "2026-12-18T17:48:40.59587Z",
+    "first_passed": "2026-12-18T17:48:40.59587Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaudeDesktop/v2.1.353"
   },
   {
     "harness": "claude",
@@ -12559,6 +12570,237 @@
     "test": "TestRelayClaude/v2.1.352"
   },
   {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "global.commits",
+    "result": "pass",
+    "last_run": "2026-12-18T17:43:40.637959Z",
+    "first_passed": "2026-12-18T17:43:40.637959Z",
+    "terma": "terma version dev",
+    "test": "TestGlobalModeClaude/v2.1.353/commits"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "global.placement",
+    "result": "pass",
+    "last_run": "2026-12-18T17:43:40.637748Z",
+    "first_passed": "2026-12-18T17:43:40.637748Z",
+    "terma": "terma version dev",
+    "test": "TestGlobalModeClaude/v2.1.353/placement"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.cold_start",
+    "result": "pass",
+    "last_run": "2026-12-18T17:50:05.785091Z",
+    "first_passed": "2026-12-18T17:50:05.785091Z",
+    "terma": "terma version dev",
+    "test": "TestRelayColdStart/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.content_allowed",
+    "result": "pass",
+    "last_run": "2026-12-18T17:49:27.449262Z",
+    "first_passed": "2026-12-18T17:49:27.449262Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaude/v2.1.353/content"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.content_withheld",
+    "result": "pass",
+    "last_run": "2026-12-18T17:49:30.275332Z",
+    "first_passed": "2026-12-18T17:49:30.275332Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaude/v2.1.353/withheld"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.equivalent",
+    "result": "pass",
+    "last_run": "2026-12-18T17:53:13.389124Z",
+    "first_passed": "2026-12-18T17:53:13.389124Z",
+    "terma": "terma version dev",
+    "test": "TestRelayWorkloadsClaude/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.heartbeat",
+    "result": "pass",
+    "last_run": "2026-12-18T17:48:44.545352Z",
+    "first_passed": "2026-12-18T17:48:44.545352Z",
+    "terma": "terma version dev",
+    "test": "TestRelayHeartbeat/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.late_claim",
+    "result": "pass",
+    "last_run": "2026-12-18T17:50:10.973564Z",
+    "first_passed": "2026-12-18T17:50:10.973564Z",
+    "terma": "terma version dev",
+    "test": "TestRelayLateClaim/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.only_opted_in",
+    "result": "pass",
+    "last_run": "2026-12-18T17:50:03.837035Z",
+    "first_passed": "2026-12-18T17:50:03.837035Z",
+    "terma": "terma version dev",
+    "test": "TestRelayNegativeControls/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.replaced_mid_turn",
+    "result": "pass",
+    "last_run": "2026-12-18T17:49:24.911593Z",
+    "first_passed": "2026-12-18T17:49:24.911593Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaudeMidTurn/v2.1.353/hook/replaced"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.resumed_elsewhere",
+    "result": "pass",
+    "last_run": "2026-12-18T17:50:32.56359Z",
+    "first_passed": "2026-12-18T17:50:32.56359Z",
+    "terma": "terma version dev",
+    "test": "TestRelayResumedElsewhere/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.subagents",
+    "result": "pass",
+    "last_run": "2026-12-18T17:48:48.277757Z",
+    "first_passed": "2026-12-18T17:48:48.277757Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaudeSubagent/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.telemetry",
+    "result": "pass",
+    "last_run": "2026-12-18T17:49:30.275437Z",
+    "first_passed": "2026-12-18T17:49:30.275437Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaude/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "darwin/arm64",
+    "capability": "relay.tools_no_token",
+    "result": "pass",
+    "last_run": "2026-12-18T17:48:11.523676Z",
+    "first_passed": "2026-12-18T17:48:11.523676Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaudeToolsGetNoExporter/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "linux/amd64",
+    "capability": "global.commits",
+    "result": "pass",
+    "last_run": "2026-12-18T17:43:50.63591303Z",
+    "first_passed": "2026-12-18T17:43:50.63591303Z",
+    "terma": "terma version dev",
+    "test": "TestGlobalModeClaude/v2.1.353/commits"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "linux/amd64",
+    "capability": "global.placement",
+    "result": "pass",
+    "last_run": "2026-12-18T17:43:50.635835785Z",
+    "first_passed": "2026-12-18T17:43:50.635835785Z",
+    "terma": "terma version dev",
+    "test": "TestGlobalModeClaude/v2.1.353/placement"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "linux/amd64",
+    "capability": "relay.content_allowed",
+    "result": "pass",
+    "last_run": "2026-12-18T17:44:01.761368771Z",
+    "first_passed": "2026-12-18T17:44:01.761368771Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaude/v2.1.353/content"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "linux/amd64",
+    "capability": "relay.content_withheld",
+    "result": "pass",
+    "last_run": "2026-12-18T17:44:03.188397423Z",
+    "first_passed": "2026-12-18T17:44:03.188397423Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaude/v2.1.353/withheld"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "linux/amd64",
+    "capability": "relay.only_opted_in",
+    "result": "pass",
+    "last_run": "2026-12-18T17:44:55.936641897Z",
+    "first_passed": "2026-12-18T17:44:55.936641897Z",
+    "terma": "terma version dev",
+    "test": "TestRelayNegativeControls/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "linux/amd64",
+    "capability": "relay.resumed_elsewhere",
+    "result": "pass",
+    "last_run": "2026-12-18T17:45:05.915205622Z",
+    "first_passed": "2026-12-18T17:45:05.915205622Z",
+    "terma": "terma version dev",
+    "test": "TestRelayResumedElsewhere/v2.1.353"
+  },
+  {
+    "harness": "claude",
+    "version": "2.1.353",
+    "platform": "linux/amd64",
+    "capability": "relay.telemetry",
+    "result": "pass",
+    "last_run": "2026-12-18T17:44:03.188418705Z",
+    "first_passed": "2026-12-18T17:44:03.188418705Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaude/v2.1.353"
+  },
+  {
     "harness": "codex-desktop",
     "version": "0.161.0",
     "platform": "darwin/arm64",
@@ -17328,7 +17570,7 @@
     "platform": "linux/amd64",
     "capability": "global.managed",
     "result": "pass",
-    "last_run": "2026-12-18T10:58:59.957020784Z",
+    "last_run": "2026-12-18T17:43:59.277357859Z",
     "first_passed": "2026-12-17T23:15:31.779192097Z",
     "terma": "terma version dev",
     "test": "TestGlobalModeManagedConfig/installed-0.179.0"
@@ -17339,7 +17581,7 @@
     "platform": "linux/amd64",
     "capability": "global.placement",
     "result": "pass",
-    "last_run": "2026-12-18T10:58:56.253849685Z",
+    "last_run": "2026-12-18T17:43:56.136535159Z",
     "first_passed": "2026-12-17T23:15:28.585149392Z",
     "terma": "terma version dev",
     "test": "TestGlobalModeCodex/installed-0.179.0"
@@ -17350,7 +17592,7 @@
     "platform": "linux/amd64",
     "capability": "relay.content_allowed",
     "result": "pass",
-    "last_run": "2026-12-18T10:59:15.535602118Z",
+    "last_run": "2026-12-18T17:44:14.713529377Z",
     "first_passed": "2026-12-17T23:15:49.93965177Z",
     "terma": "terma version dev",
     "test": "TestRelayCodex/installed-0.179.0/content"
@@ -17361,7 +17603,7 @@
     "platform": "linux/amd64",
     "capability": "relay.content_withheld",
     "result": "pass",
-    "last_run": "2026-12-18T10:59:27.704440198Z",
+    "last_run": "2026-12-18T17:44:26.587547978Z",
     "first_passed": "2026-12-17T23:16:02.790868449Z",
     "terma": "terma version dev",
     "test": "TestRelayCodex/installed-0.179.0/withheld"
@@ -17372,7 +17614,7 @@
     "platform": "linux/amd64",
     "capability": "relay.telemetry",
     "result": "pass",
-    "last_run": "2026-12-18T10:59:27.704476011Z",
+    "last_run": "2026-12-18T17:44:26.587568599Z",
     "first_passed": "2026-12-17T23:16:02.790893637Z",
     "terma": "terma version dev",
     "test": "TestRelayCodex/installed-0.179.0"

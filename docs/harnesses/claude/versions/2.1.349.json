@@ -3,7 +3,7 @@
   "harness": "claude",
   "version": "2.1.349",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-17T10:53:30.938296429Z",
+  "captured_at": "2026-12-18T17:54:25.148761055Z",
   "capture": {
     "command": [
       "claude",
@@ -34,7 +34,7 @@
       "side_requests": "2026-12-16T15:54:50.700616073Z",
       "storage": "2026-12-17T04:29:03.403068706Z",
       "support": "2026-12-16T15:54:50.700616073Z",
-      "telemetry": "2026-12-16T15:54:50.700616073Z",
+      "telemetry": "2026-12-18T17:54:25.148761055Z",
       "tools": "2026-12-16T15:54:50.700616073Z"
     },
     "attempted_at": "2026-12-17T10:53:30.938296429Z",
@@ -2070,7 +2070,7 @@
             ]
           },
           "decision_source": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
