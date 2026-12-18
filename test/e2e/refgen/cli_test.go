@@ -131,7 +131,7 @@ func TestItemizeClap(t *testing.T) {
 }
 
 func TestItemizeGoFlag(t *testing.T) {
-	help := "Usage of agy:\n  -p             Short alias for --print\n  --print        Run non-interactively\n  --no-server    Run embedded server\n\nAvailable subcommands:\n  acp            Start ACP\n  mcp            Manage MCP\n"
+	help := "Usage of agy:\n  -p             Short alias for --print\n  --print        Run non-interactively\n  --no-server    Run embedded server\n\nAvailable subcommands:\n  acp            Start ACP\n  mcp            Manage MCP\n\nRun \"agy <subcommand> --help\" for flags.\n"
 	helpMap := map[string]string{"--help": help}
 	if got := programOf("antigravity", helpMap); got != "agy" {
 		t.Fatalf("programOf = %q, want agy", got)
@@ -150,8 +150,8 @@ func TestItemizeGoFlag(t *testing.T) {
 	if c.Options["--print"] == nil || c.Options["--no-server"] == nil || c.Options["-p"] == nil {
 		t.Errorf("options = %v", c.Options)
 	}
-	if cmds["agy acp"] == nil || cmds["agy mcp"] == nil {
-		t.Errorf("subcommands missing: %v", cmds)
+	if cmds["agy acp"] == nil || cmds["agy mcp"] == nil || len(cmds) != 3 {
+		t.Errorf("subcommands = %v, want agy acp and agy mcp alone", cmds)
 	}
 	pathHelp := map[string]string{"--help": "Usage of /opt/bin/my-tool_v2.1:\n  --flag  Enable flag\n"}
 	if got := programOf("antigravity", pathHelp); got != "my-tool_v2.1" {

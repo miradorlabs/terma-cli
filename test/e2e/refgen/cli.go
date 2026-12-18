@@ -108,6 +108,10 @@ func parseHelp(text string) (usage []string, description string, sections map[st
 			continue
 		}
 		ind := indentOf(line)
+		if section == "commands" && ind == 0 && entryIndent > 0 {
+			flush()
+			continue
+		}
 		if entryIndent < 0 {
 			entryIndent = ind
 		}
