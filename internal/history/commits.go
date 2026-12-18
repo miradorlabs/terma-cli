@@ -40,7 +40,7 @@ func commitRepo(seg *agents.HistorySegment, target RouteTarget) *hookrun.Repo {
 	}
 	repo := config.Repository{Origin: co.Origin}
 	root, gitDir, place := gitx.PlaceFolderFS(co.Root)
-	if place != gitx.InCheckout || root != co.Root || !pol.Admits(repo) {
+	if place != gitx.InCheckout || root != co.Root || !pol.GitHooks || !pol.Admits(repo) {
 		return nil
 	}
 	if !hookrun.AdmitExistingTarget(co.Cwd, co.Cwd, true, func(dir, origin string) bool {
@@ -71,8 +71,13 @@ func (b *commitSession) rememberEdits(r *hookrun.Repo, cwd string, call agents.H
 	}
 }
 
-func (b *commitSession) forgetEdits() {
-	b.edits, b.pending = make(map[string]map[string]agents.HistoryGit), 0
+func (b *commitSession) forgetEdits(root string) {
+	if root == "" {
+		b.edits, b.pending = make(map[string]map[string]agents.HistoryGit), 0
+		return
+	}
+	b.pending -= len(b.edits[root])
+	delete(b.edits, root)
 }
 
 func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, target RouteTarget, until time.Time) {
@@ -81,37 +86,36 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 	}
 	r := commitRepo(seg, target)
 	if b.edits == nil {
-		b.forgetEdits()
+		b.forgetEdits("")
 	}
 	_, toolContent := target.Project.Policy.Content()
 	for _, call := range seg.Git {
-		if r == nil || !target.Project.Policy.GitHooks {
-			if call.Edits == nil && call.Output == "" && possibleCommit.MatchString(call.Command) {
-				b.forgetEdits()
+		summary, ok := commitSummary{}, false
+		if r != nil && !call.At.IsZero() {
+			summary, ok = parseCommit(call.Command, call.Output, r.Root, seg.Cwd)
+		}
+		if !ok && call.Edits == nil && possibleCommit.MatchString(call.Command) {
+			if r == nil && call.Output != "" {
+				b.forgetEdits(commitCheckout(call.Command, seg.Cwd))
+			} else {
+				b.forgetEdits("")
 			}
 			continue
 		}
-		if _, slow := b.timedOut.Load(r.Root); slow {
-			return
+		if r == nil || call.At.IsZero() || !until.IsZero() && call.At.After(until) {
+			continue
 		}
-		if ctx.Err() != nil || b.attempts >= maxCommitLookups {
-			return
-		}
-		if call.At.IsZero() || !until.IsZero() && call.At.After(until) {
+		if _, slow := b.timedOut.Load(r.Root); slow || ctx.Err() != nil || b.attempts >= maxCommitLookups {
+			if ok {
+				b.forgetEdits(r.Root)
+			}
 			continue
 		}
 		if call.Edits != nil {
 			b.rememberEdits(r, seg.Cwd, call)
 			continue
 		}
-		summary, ok := parseCommit(call.Command, call.Output, r.Root, seg.Cwd)
-		if !ok {
-			if possibleCommit.MatchString(call.Command) {
-				b.forgetEdits()
-			}
-			continue
-		}
-		if len(b.edits[r.Root]) == 0 {
+		if !ok || len(b.edits[r.Root]) == 0 {
 			continue
 		}
 		b.attempts++
@@ -119,10 +123,9 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		head, ok := gitx.HistoryCommit(ctx, r.Root, r.GitDir, summary.short)
 		if !ok && time.Since(start) >= gitx.HistoryCommitTimeout {
 			b.timedOut.Store(r.Root, true)
-			return
 		}
 		if !ok || !summary.matches(head) || gitx.RepositoryFS(r.GitDir) != r.Repository.Origin {
-			b.forgetEdits()
+			b.forgetEdits("")
 			continue
 		}
 		head.Branch = summary.branch
@@ -184,6 +187,24 @@ type commitSummary struct {
 	root, stageAll        bool
 }
 
+func commitCheckout(cmd, cwd string) string {
+	dir := cwd
+	if m := commitDir.FindStringSubmatch(cmd); m != nil {
+		dir = strings.TrimRight(strings.Trim(m[1], `"'`), "/")
+	}
+	path := dir
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(cwd, dir)
+	}
+	path, err := filepath.EvalSymlinks(path)
+	root, _, place := gitx.PlaceFolderFS(path)
+	if _, ok := commitCommand(cmd, root, dir); err != nil || place != gitx.InCheckout || !ok {
+		return ""
+	}
+	return root
+}
+
+var commitDir = regexp.MustCompile(`(?:^\s*cd|\bgit\s+-C)\s+("[^"]*"|'[^']*'|[^\s;&|]+)`)
 var possibleCommit = regexp.MustCompile(`(?s)\bgit\s+(?:-.*?)?commit\b`)
 var commitLine = regexp.MustCompile(`^\[(detached HEAD|[^[:space:]]+)( \(root-commit\))? ([0-9a-f]{7,64})\] (.+)$`)
 var commitCounts = regexp.MustCompile(`^ ([0-9]+) files? changed(?:, ([0-9]+) insertions?\(\+\))?(?:, ([0-9]+) deletions?\(-\))?$`)

@@ -5,6 +5,8 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/json"
+	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +19,17 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
+
+var claudeSubagentCommit = regexp.MustCompile(`"command":"(?:[^"\\]|\\.)*?\bgit\b(?:[^"\\]|\\.)*?\bcommit\b`)
+
+func (p *claudeHistoryParser) subagentCommitted(raw json.RawMessage) bool {
+	var res claudeAgentResult
+	if json.Unmarshal(raw, &res) != nil || p.subagentFiles[res.AgentID] == "" {
+		return false
+	}
+	data, err := os.ReadFile(p.subagentFiles[res.AgentID])
+	return err != nil || claudeSubagentCommit.Match(data)
+}
 
 const emptyBashResult = "(Bash completed with no output)"
 
@@ -293,6 +306,9 @@ func (p *claudeHistoryParser) emitResults(rec *claudeTranscriptLine, sid, agentI
 		tool, seenTool := p.tools[blk.ToolUseID]
 		delete(p.tools, blk.ToolUseID)
 		if !seenTool || tool.Cwd != rec.Cwd {
+			if seenTool && !p.scanOnly && tool.Name == "Bash" && strings.Contains(tool.InputJSON, "commit") {
+				p.segGit = append(p.segGit, agents.HistoryGit{Tool: claudeTool, Command: "git commit", At: ts})
+			}
 			continue
 		}
 		var content claudeResultBlock
@@ -367,8 +383,8 @@ func (p *claudeHistoryParser) emitMatchedResult(rec *claudeTranscriptLine, sid, 
 				}
 			}
 		}
-		if sid != p.sessionID && commit != nil {
-			commit.Edits, commit.Output = nil, ""
+		if isClaudeAgentTool(tool.Name) && p.subagentCommitted(rec.ToolUseResult.raw) {
+			commit = &agents.HistoryGit{Tool: claudeTool, Command: "git commit"}
 		}
 		if commit != nil {
 			commit.At = ts

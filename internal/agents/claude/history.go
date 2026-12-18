@@ -194,6 +194,10 @@ func peekClaudeSessionID(path string) string {
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newClaudeHistoryParser(file.SessionID, emit)
 	p.scanOnly = opts.ScanOnly
+	p.subagentFiles = map[string]string{}
+	for _, subPath := range file.ExtraPaths {
+		p.subagentFiles[claudeSubagentIDFromPath(subPath)] = subPath
+	}
 	if err := p.readFile(ctx, file.Path, ""); err != nil {
 		return err
 	}
