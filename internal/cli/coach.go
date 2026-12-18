@@ -59,9 +59,9 @@ func (app *App) removeStaleCoachSkills(say func(string)) error {
 
 func (app *App) coachSummary(now time.Time, getenv func(string) string) string {
 	at, on := notifications.Active(app.stateDir, now)
-	switch {
-	case coach.EnvOff(getenv):
-		return "off (" + coach.OffEnv + "=off is set)"
+	switch off := notifications.CoachOffEnv(getenv); {
+	case off != "":
+		return "off (" + off + "=off is set)"
 	case at.IsZero():
 		return "off (type `terma on` in an agent, or run `terma notifications on`)"
 	case !on:

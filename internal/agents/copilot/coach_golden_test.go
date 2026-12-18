@@ -151,3 +151,36 @@ func TestCopilotCoachGoldenFailureEventCounts(t *testing.T) {
 		t.Fatalf("failure nudge = %q", got)
 	}
 }
+
+func TestLastReplyStopsAtMainUserMessage(t *testing.T) {
+	g := newCopilotGolden(t)
+	for _, tc := range []struct{ extra, want string }{
+		{`{"type":"user.message","data":{"parentToolCallId":"sub"}}`, "previous"},
+		{`{"type":"user.message","data":{"content":"new question"}}`, ""},
+	} {
+		data := `{"type":"assistant.message","data":{"content":"previous"}}` + "\n" + tc.extra + "\n"
+		if err := os.WriteFile(g.trans, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := lastReply(g.trans); got != tc.want {
+			t.Errorf("last reply = %q, want %q", got, tc.want)
+		}
+	}
+}
+
+func TestCopilotPairedFailureHooksCountOnce(t *testing.T) {
+	for _, withIDs := range []bool{true, false} {
+		g := newCopilotGolden(t)
+		for _, id := range []string{"a", "b", "c"} {
+			fields := map[string]any{"tool_name": "bash", "tool_input": map[string]string{"command": "make test"}, "tool_result": map[string]string{"result_type": "failure"}}
+			if withIDs {
+				fields["tool_use_id"] = id
+			}
+			got, _ := g.run(postToolUse, fields)
+			again, _ := g.run(postToolUseFailure, fields)
+			if strings.Contains(got, "has failed 3 times") != (id == "c") || again != "" {
+				t.Errorf("with IDs %v, wrong failure count at %s", withIDs, id)
+			}
+		}
+	}
+}

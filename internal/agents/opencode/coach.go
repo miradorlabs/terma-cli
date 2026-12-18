@@ -27,6 +27,7 @@ type coachInput struct {
 	Cwd         string          `json:"cwd"`
 	Parent      string          `json:"parent_session_id"`
 	Prompt      string          `json:"prompt"`
+	PromptHash  string          `json:"prompt_hash"`
 	TurnID      string          `json:"turn_id"`
 	ObserveOnly bool            `json:"observe_only"`
 	Tool        string          `json:"tool"`

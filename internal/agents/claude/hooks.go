@@ -70,6 +70,7 @@ func claudeEventHooks(command func(event string) string, newer bool) ([]hookmgr.
 	own := make([]hookmgr.EventHook, 0, len(claudeHooks)+1)
 	for _, h := range claudeHooks {
 		if newEvents[h.Event] && !newer {
+			own = append(own, hookmgr.EventHook{Event: h.Event})
 			continue
 		}
 		entry, err := hookmgr.Group(h.Event, h.Matcher, hookCmd{Type: "command", Command: command(h.Hook), Timeout: 10})

@@ -10,16 +10,22 @@ type turnNudge struct {
 	Line bool   `json:"line,omitempty"`
 }
 
-type UsageScan func(offset int64, last string, since time.Time) (int64, string, Usage)
+type UsageCursor struct {
+	UsageAt   int64  `json:"usage_at,omitempty"`
+	UsageLast string `json:"usage_last,omitempty"`
+	UsageMax  Usage  `json:"usage_max,omitzero"`
+}
+
+type UsageScan func(UsageCursor, time.Time) (UsageCursor, Usage)
 
 func (s Session) Stop(reply string, active bool, scan UsageScan) string {
 	var out string
 	s.update(func(st *state) {
 		if scan != nil {
-			next, last, u := scan(st.UsageAt, st.UsageLast, st.Since)
-			st.UsageAt, st.UsageLast = next, last
+			next, u := scan(st.UsageCursor, st.Since)
+			st.UsageCursor = next
 			if u.Total() > 0 {
-				s.record(Record{Event: EventUsage, Usage: &u})
+				s.record(Record{Event: EventUsage, Turn: st.Turn, Usage: &u})
 				if active && st.Blocked {
 					s.record(Record{Event: EventBackstop, BackstopTurn: &u})
 				}

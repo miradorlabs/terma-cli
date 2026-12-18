@@ -221,3 +221,57 @@ func TestClaudePromptSpoolsOnlyCoachText(t *testing.T) {
 		t.Fatal("coach text and notification were not separated")
 	}
 }
+
+func TestCoachUsageScanCountsCumulativeMessagesOnce(t *testing.T) {
+	line := func(id string, tokens int) string { return assistantUsage(id, 7, tokens, 0, 0) }
+	path := writeTranscript(t, line("a", 5), line("b", 3), line("a", 42), line("a", 12))
+	_, got := scanCoachUsage(path, coach.UsageCursor{}, time.Time{})
+	if got != (coach.Usage{Calls: 2, Input: 14, Output: 45}) {
+		t.Fatalf("usage = %+v", got)
+	}
+}
+
+func TestPostToolBatchPreservesScannedFailure(t *testing.T) {
+	tr := writeTranscript(t,
+		toolUse("a", "go test ./x"), toolResult("a", true),
+		toolUse("b", "go test ./y"), toolResult("b", true),
+		toolUse("c", "go test ./z"), toolResult("c", true))
+	env, out := coachEnv(t, nil)
+	env.Stdin = strings.NewReader(fmt.Sprintf(`{"session_id":"sess-1","transcript_path":%q,"tool_calls":[
+		{"tool_name":"Bash","tool_use_id":"c","tool_input":{"command":"go test ./z"},"is_error":true},
+		{"tool_name":"Read","tool_use_id":"d","tool_input":{"file_path":"x.go"}}]}`, tr))
+	if err := postToolBatch(t.Context(), env); err != nil {
+		t.Fatal(err)
+	}
+	if got := coachContext(t, out, "PostToolBatch"); !strings.Contains(got, "has failed 3 times") {
+		t.Fatal("batch lost the third failure or its error text")
+	}
+}
+
+func TestCoachUsageUpdatesAcrossStops(t *testing.T) {
+	tr := writeTranscript(t, assistantUsage("a", 7, 5, 0, 0))
+	env, _ := coachEnv(t, nil)
+	in := &claudeHookInput{SessionID: "s1", TranscriptPath: tr}
+	coachStop(env, in)
+	f, err := os.OpenFile(tr, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = fmt.Fprintln(f, assistantUsage("a", 7, 42, 0, 0))
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	coachStop(env, in)
+	var total coach.Usage
+	for _, r := range coach.ReadRecords(env.StateDir) {
+		if r.Usage != nil {
+			total.Add(*r.Usage)
+		}
+	}
+	if total != (coach.Usage{Calls: 1, Input: 7, Output: 42}) {
+		t.Fatalf("usage = %+v", total)
+	}
+}

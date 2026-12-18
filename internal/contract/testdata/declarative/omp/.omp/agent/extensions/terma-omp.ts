@@ -368,8 +368,11 @@ export default async function (omp: any) {
   omp.on("before_agent_start", async (event: any, ctx: any) => {
     try {
       const s = sessionOf(ctx)
-      const notes = s && ctx?.agent?.kind === "main" ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd }, PROMPT_TIMEOUT_MS) : Promise.resolve("")
-      const skills = extractPromptSkills(event?.prompt)
+      const prompt = typeof event?.prompt === "string" ? event.prompt : ""
+      const notes = coached(ctx) && !continued.has(s)
+        ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd, prompt }, PROMPT_TIMEOUT_MS)
+        : Promise.resolve("")
+      const skills = extractPromptSkills(prompt)
       if (skills.length > 0 && s) {
         void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skills, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
       }
@@ -408,11 +411,11 @@ export default async function (omp: any) {
     const messages = Array.isArray(event?.messages) ? event.messages : []
     let last: any
     for (let i = messages.length - 1; i >= 0 && !last; i--) if (messages[i]?.role === "assistant") last = messages[i]
-    if (last?.stopReason === "aborted") {
+    const active = continued.delete(s)
+    if (event?.aborted === true || last?.stopReason === "aborted") {
       await termaHook("omp-interrupt", { session_id: s, cwd: ctx?.cwd }, true, HOOK_TIMEOUT_MS)
       return
     }
-    const active = continued.delete(s)
     const reason = await hookOutput("omp-stop", { session_id: s, cwd: ctx?.cwd, reply: textOf(last?.content).slice(0, MAX_PROMPT_OUTPUT), active }, PROMPT_TIMEOUT_MS)
     if (!reason || typeof omp.sendMessage !== "function") return
     continued.add(s)

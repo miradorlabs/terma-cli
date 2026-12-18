@@ -3,6 +3,7 @@ package copilot
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -52,8 +53,11 @@ func coachTool(ctx context.Context, env hookrun.Env, in *hookInput, hook string)
 		return
 	}
 	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, editTools[in.ToolName])
-	c.Input = string(in.ToolInput)
+	c.ID = cmp.Or(in.ToolUseID, in.ToolCallID)
 	c.Failed = hook == "PostToolUseFailure" || in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success"
+	if c.Failed && c.ID == "" {
+		c.FailHook = hook
+	}
 	if c.Edit {
 		c.Files = editedPaths(in.ToolInput)
 	}
@@ -104,7 +108,7 @@ func lastReply(path string) string {
 	reply := ""
 	for sc.Scan() {
 		line := sc.Bytes()
-		if !bytes.Contains(line, []byte(`"assistant.message"`)) {
+		if !bytes.Contains(line, []byte(`"assistant.message"`)) && !bytes.Contains(line, []byte(`"user.message"`)) {
 			continue
 		}
 		var ev struct {
@@ -116,10 +120,15 @@ func lastReply(path string) string {
 				ParentToolCallID string `json:"parentToolCallId"`
 			} `json:"data"`
 		}
-		if json.Unmarshal(line, &ev) != nil || ev.Type != "assistant.message" || ev.AgentID != "" || ev.Data.AgentID != "" || ev.Data.ParentToolCallID != "" {
+		if json.Unmarshal(line, &ev) != nil || ev.AgentID != "" || ev.Data.AgentID != "" || ev.Data.ParentToolCallID != "" {
 			continue
 		}
-		reply = ev.Data.Content
+		switch ev.Type {
+		case "user.message":
+			reply = ""
+		case "assistant.message":
+			reply = ev.Data.Content
+		}
 	}
 	return reply
 }

@@ -31,7 +31,7 @@ it off regardless of this setting. The coach works from this machine only.`,
 			if !ok {
 				return fmt.Errorf("unknown notifications setting %q: use off (or stop, mute), on, snooze [1h|today|1w] or status", strings.Join(args, " "))
 			}
-			msg, err := c.Run(app.stateDir, time.Now(), notifications.CoachEnvOff(os.Getenv), notifications.InShell)
+			msg, err := c.Run(app.stateDir, time.Now(), os.Getenv, notifications.InShell)
 			if err != nil {
 				return err
 			}
@@ -53,7 +53,7 @@ func (app *App) newOptInCommand(verb, short string) *cobra.Command {
 				return errTornDown
 			}
 			c, _ := notifications.ParseCommand("terma " + verb)
-			msg, err := c.Run(app.stateDir, time.Now(), notifications.CoachEnvOff(os.Getenv), notifications.InShell)
+			msg, err := c.Run(app.stateDir, time.Now(), os.Getenv, notifications.InShell)
 			if err != nil {
 				return err
 			}

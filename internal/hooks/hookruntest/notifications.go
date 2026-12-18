@@ -68,7 +68,7 @@ func Getenv(on bool) func(string) string {
 
 func CoachOn(t *testing.T, stateDir string) {
 	t.Helper()
-	if _, err := (notifications.Command{Verb: "on"}).Run(stateDir, time.Now(), false, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "on"}).Run(stateDir, time.Now(), nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -206,3 +206,22 @@ func TestClaudeVersionComesFromTheInstallPathWithoutRunningIt(t *testing.T) {
 		}
 	}
 }
+
+func TestClaudeDowngradeRemovesOnlyOwnedNewEvents(t *testing.T) {
+	root := t.TempDir()
+	hookruntest.WriteFile(t, root, "settings.json", `{"hooks":{"Interrupt":[{"hooks":[{"type":"command","command":"./mine.sh"}]}]}}`)
+	for _, newer := range []bool{true, false} {
+		plan, err := planClaude(root, "settings.json", testCommand, true, newer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := hookmgr.Apply(root, plan); err != nil {
+			t.Fatal(err)
+		}
+		got := hookruntest.ReadFile(t, root, "settings.json")
+		if !strings.Contains(got, "./mine.sh") || !strings.Contains(got, "hook --user stop") ||
+			strings.Contains(got, "hook --user interrupt") != newer || strings.Contains(got, "hook --user post-tool-batch") != newer {
+			t.Fatalf("wrong hooks with newer=%v: %s", newer, got)
+		}
+	}
+}

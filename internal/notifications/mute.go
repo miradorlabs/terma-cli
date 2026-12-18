@@ -83,15 +83,18 @@ func EnvMuted(getenv func(string) string) bool {
 	return getenv != nil && strings.EqualFold(strings.TrimSpace(getenv(MuteEnv)), "off")
 }
 
-func CoachEnvOff(getenv func(string) string) bool {
+func CoachOffEnv(getenv func(string) string) string {
 	if getenv == nil {
-		return false
+		return ""
 	}
 	switch strings.ToLower(strings.TrimSpace(getenv(CoachEnv))) {
 	case "off", "0", "false", "no":
-		return true
+		return CoachEnv
 	}
-	return false
+	if EnvMuted(getenv) {
+		return MuteEnv
+	}
+	return ""
 }
 
 type Form string
@@ -133,7 +136,8 @@ func CommandNote(msg string) string {
 	return "The person's message just above is a Terma command, and Terma has already handled it: \"" + msg + "\" Reply to that message with only that line. This applies to that one message only."
 }
 
-func (c Command) Run(stateDir string, now time.Time, envOff bool, f Form) (string, error) {
+func (c Command) Run(stateDir string, now time.Time, getenv func(string) string, f Form) (string, error) {
+	envOff := CoachOffEnv(getenv)
 	enabled := Enabled(stateDir)
 	switch c.Verb {
 	case "status":
@@ -183,21 +187,21 @@ func snoozeUntil(d string, now time.Time) time.Time {
 	return time.Date(y, mo, day+1, 0, 0, 0, 0, now.Location())
 }
 
-func status(m Mute, enabled bool, now time.Time, envOff bool, f Form) string {
+func status(m Mute, enabled bool, now time.Time, envOff string, f Form) string {
 	switch {
 	case !enabled || m.Forever:
 		return offNote(f) + envNote(envOff)
-	case envOff:
-		return "Terma coach is off: " + CoachEnv + "=off is set. Remove it to turn it back on."
+	case envOff != "":
+		return "Terma coach is off: " + envOff + "=off is set. Remove it to turn it back on."
 	case m.Active(now):
 		return "Terma coach is paused until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner."
 	}
 	return "Terma coach is on (experimental). To pause it, type " + f.cmd("snooze") + " (until tomorrow), or " + f.cmd("off") + " to turn it off."
 }
 
-func envNote(envOff bool) string {
-	if !envOff {
+func envNote(envOff string) string {
+	if envOff == "" {
 		return ""
 	}
-	return " " + CoachEnv + "=off is set here, so the coach stays off until it is removed."
+	return " " + envOff + "=off is set here, so the coach stays off until it is removed."
 }

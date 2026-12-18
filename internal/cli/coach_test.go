@@ -47,7 +47,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "off (type `terma on`") {
 		t.Fatalf("before opt-in = %q", got)
 	}
-	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, false, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)) {
@@ -61,7 +61,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	}); !strings.HasPrefix(got, "off (TERMA_COACH") {
 		t.Fatalf("env off = %q", got)
 	}
-	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, false, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "paused") {

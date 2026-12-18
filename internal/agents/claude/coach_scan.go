@@ -174,19 +174,21 @@ type coachUsageLine struct {
 	} `json:"message"`
 }
 
-func scanCoachUsage(path string, offset int64, last string, since time.Time) (int64, string, coach.Usage) {
+func scanCoachUsage(path string, cursor coach.UsageCursor, since time.Time) (coach.UsageCursor, coach.Usage) {
 	var u coach.Usage
 	f, err := os.Open(path)
 	if err != nil {
-		return offset, last, u
+		return cursor, u
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return offset, last, u
+		return cursor, u
 	}
 	size := info.Size()
+	offset := cursor.UsageAt
 	if offset > size || offset < 0 {
+		cursor = coach.UsageCursor{}
 		offset = 0
 	}
 	if size-offset > coachScanJump {
@@ -195,9 +197,13 @@ func scanCoachUsage(path string, offset int64, last string, since time.Time) (in
 	buf := make([]byte, min(size-offset, coachScanMax))
 	n, err := f.ReadAt(buf, offset)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return offset, last, u
+		return cursor, u
 	}
 	buf = buf[:n]
+	byID := map[string]coach.Usage{}
+	if cursor.UsageLast != "" {
+		byID[cursor.UsageLast] = cursor.UsageMax
+	}
 	pos := 0
 	for {
 		i := bytes.IndexByte(buf[pos:], '\n')
@@ -210,16 +216,28 @@ func scanCoachUsage(path string, offset int64, last string, since time.Time) (in
 			continue
 		}
 		var l coachUsageLine
-		if json.Unmarshal(line, &l) != nil || l.Type != "assistant" || l.Message.ID == "" || l.Message.ID == last {
+		if json.Unmarshal(line, &l) != nil || l.Type != "assistant" || l.Message.ID == "" {
 			continue
 		}
-		last = l.Message.ID
-		mu := l.Message.Usage
-		calls := 1
 		if !l.Timestamp.IsZero() && l.Timestamp.Before(since) {
-			calls = 0
+			continue
 		}
-		u.Add(coach.Usage{Calls: calls, Input: mu.Input, Output: mu.Output, CacheRead: mu.CacheRead, CacheCreation: mu.CacheCreation})
+		id, mu := l.Message.ID, l.Message.Usage
+		prev, seen := byID[id]
+		if !seen {
+			u.Calls++
+		}
+		next := coach.Usage{
+			Input: max(prev.Input, mu.Input), Output: max(prev.Output, mu.Output),
+			CacheRead: max(prev.CacheRead, mu.CacheRead), CacheCreation: max(prev.CacheCreation, mu.CacheCreation),
+		}
+		u.Input += next.Input - prev.Input
+		u.Output += next.Output - prev.Output
+		u.CacheRead += next.CacheRead - prev.CacheRead
+		u.CacheCreation += next.CacheCreation - prev.CacheCreation
+		byID[id] = next
+		cursor.UsageLast, cursor.UsageMax = id, next
 	}
-	return offset + int64(pos), last, u
+	cursor.UsageAt = offset + int64(pos)
+	return cursor, u
 }

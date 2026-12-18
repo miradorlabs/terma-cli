@@ -412,8 +412,9 @@ func TestCoachUsageScanLeavesPreCoachCallsOutOfCarryover(t *testing.T) {
 		return `{"type":"assistant","timestamp":"` + at + `","message":{"id":"` + id + `","usage":{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":4}}}`
 	}
 	tr := writeTranscript(t, line("m1", "2026-12-17T11:00:00Z"), line("m2", "2026-12-17T11:30:00Z"), line("m3", "2026-12-17T12:30:00Z"), line("m3", "2026-12-17T12:30:00Z"))
-	_, last, u := scanCoachUsage(tr, 0, "", since)
-	if u.Calls != 1 || u.Total() != 30 || last != "m3" {
+	cursor, u := scanCoachUsage(tr, coach.UsageCursor{}, since)
+	last := cursor.UsageLast
+	if u.Calls != 1 || u.Total() != 10 || last != "m3" {
 		t.Fatalf("usage = %+v, last %q", u, last)
 	}
 }

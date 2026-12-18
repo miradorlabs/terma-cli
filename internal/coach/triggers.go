@@ -19,6 +19,12 @@ func (s Session) observe(st *state, calls []Call) {
 		if tool == "" || st.seen(c.ID) {
 			continue
 		}
+		in := hash("call", tool, c.Input)
+		if c.FailHook != "" && st.FailHook != "" && st.Last == in && st.FailHook != c.FailHook {
+			st.FailHook = ""
+			continue
+		}
+		st.FailHook = c.FailHook
 		st.Calls++
 		st.TurnCalls++
 		if c.Edit {
@@ -40,13 +46,12 @@ func (s Session) observe(st *state, calls []Call) {
 				s.trigger(st, pending{Kind: kindFail, Tool: tool, Count: st.Fails[f], Pattern: f})
 			}
 		}
-		in := hash("call", tool, c.Input)
 		if in == st.Last {
 			st.Repeat++
 		} else {
 			st.Last, st.Repeat = in, 1
 		}
-		if st.Repeat >= LoopThreshold {
+		if st.Repeat >= LoopThreshold && st.KindAt[kindFail] != st.Calls {
 			s.trigger(st, pending{Kind: kindLoop, Tool: tool, Count: st.Repeat, Pattern: in})
 		}
 		if (st.TurnCalls >= BigTurnCalls || st.TurnEdits >= BigTurnEdits) && st.BigTurnAt != st.Turn+1 {

@@ -1482,13 +1482,13 @@ function coachHook(event: string, payload: Record<string, unknown>): Promise<str
   })
 }
 
-function lastReply(messages: unknown): string {
-  if (!Array.isArray(messages)) return ""
+function lastAssistant(messages: unknown) {
+  if (!Array.isArray(messages)) return undefined
   for (let i = messages.length - 1; i >= 0; i--) {
     const m: any = messages[i]
-    if (m?.role === "assistant") return textOf(m.content)
+    if (m?.role === "assistant") return m
   }
-  return ""
+  return undefined
 }
 
 function coach(pi: any) {
@@ -1541,7 +1541,9 @@ function coach(pi: any) {
     const id = sessionIdOf(ctx)
     if (!id) return undefined
     const active = coachContinued.delete(id)
-    const reason = await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: lastReply(event?.messages), active })
+    const last = lastAssistant(event?.messages)
+    if (event?.aborted === true || last?.stopReason === "aborted") return undefined
+    const reason = await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: textOf(last?.content), active })
     if (!reason || active || typeof pi.sendMessage !== "function") return undefined
     coachContinued.add(id)
     pi.sendMessage({ customType: "terma", content: reason, display: false }, { triggerTurn: true })

@@ -59,6 +59,11 @@ func TestNotificationsCommandOptsTheMachineInAndOut(t *testing.T) {
 			t.Errorf("%v = %v", bad, err)
 		}
 	}
+	t.Setenv(notifications.MuteEnv, "off")
+	if out, err := runTerma(t, "notifications", "status"); err != nil || !strings.Contains(out, notifications.MuteEnv+"=off is set") {
+		t.Errorf("status with notifications muted = %q, %v", out, err)
+	}
+	t.Setenv(notifications.MuteEnv, "")
 	t.Setenv(notifications.CoachEnv, "off")
 	if out, err := runTerma(t, "notifications", "status"); err != nil || !strings.Contains(out, notifications.CoachEnv+"=off is set") {
 		t.Errorf("status with the env override = %q, %v", out, err)

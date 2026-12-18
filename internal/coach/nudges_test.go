@@ -44,7 +44,7 @@ func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 		}
 		parts = append(parts, n.Text)
 	}
-	if len(got) != 4 || got[0].Kind != kindCore || got[1].Kind != kindBigTurn || got[2].Kind != kindFail || got[3].Kind != kindLoop || strings.Join(parts, "\n\n") != output {
+	if len(got) != 3 || got[0].Kind != kindCore || got[1].Kind != kindBigTurn || got[2].Kind != kindFail || strings.Join(parts, "\n\n") != output {
 		t.Fatalf("nudges do not reconstruct output: %+v", got)
 	}
 	if got[2].Tool != "Bash" || got[2].Count != 3 || !strings.Contains(got[2].Text, "Followed habit: @theo") || !strings.Contains(got[2].Text, "fixing repeated tool failures") || !strings.Contains(got[1].Text, MuteHint) {

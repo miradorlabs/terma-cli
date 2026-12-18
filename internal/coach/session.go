@@ -1,6 +1,7 @@
 package coach
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -41,16 +42,17 @@ type Profile struct {
 }
 
 type Call struct {
-	ID      string
-	Tool    string
-	Shape   string
-	Input   string
-	Failed  bool
-	Error   string
-	Edit    bool
-	Result  string
-	Command string
-	Files   []string
+	ID       string
+	Tool     string
+	Shape    string
+	Input    string
+	Failed   bool
+	FailHook string
+	Error    string
+	Edit     bool
+	Result   string
+	Command  string
+	Files    []string
 }
 
 type Session struct {
@@ -82,12 +84,14 @@ type pending struct {
 }
 
 type state struct {
+	UsageCursor
 	Guide      string              `json:"guide,omitempty"`
 	Compacted  bool                `json:"compacted,omitempty"`
 	OptedIn    time.Time           `json:"opted_in,omitzero"`
 	Sections   map[string]bool     `json:"sections,omitempty"`
 	Fails      map[string]int      `json:"fails,omitempty"`
 	Last       string              `json:"last,omitempty"`
+	FailHook   string              `json:"failure_hook,omitempty"`
 	Repeat     int                 `json:"repeat,omitempty"`
 	Prompts    []string            `json:"prompts,omitempty"`
 	Turn       int                 `json:"turn,omitempty"`
@@ -106,9 +110,7 @@ type state struct {
 	KindAt     map[string]int      `json:"kind_at,omitempty"`
 	Edits      map[string][]string `json:"edits,omitempty"`
 	Batched    bool                `json:"batched,omitempty"`
-	UsageAt    int64               `json:"usage_at,omitempty"`
 	Since      time.Time           `json:"since,omitzero"`
-	UsageLast  string              `json:"usage_last,omitempty"`
 	Nudged     map[string]bool     `json:"nudged,omitempty"`
 	Pending    []pending           `json:"pending,omitempty"`
 	LastNudge  string              `json:"last_nudge,omitempty"`
@@ -210,7 +212,12 @@ func (s Session) Tool(p Profile, scan func(offset int64) (int64, []Call), calls 
 			st.Offset = next
 			for i, c := range scanned {
 				if j, ok := live[c.ID]; ok && c.ID != "" {
-					scanned[i], used[j] = calls[j], true
+					liveCall := calls[j]
+					if c.Failed {
+						liveCall.Failed = true
+						liveCall.Error = cmp.Or(liveCall.Error, c.Error)
+					}
+					scanned[i], used[j] = liveCall, true
 				}
 			}
 			s.observe(st, scanned)
@@ -263,6 +270,7 @@ func (s Session) Turn(prompt string) {
 func (s Session) turn(st *state, prompt string) {
 	s.settle(st, "", 0)
 	st.Turn++
+	st.FailHook = ""
 	st.TurnCalls, st.TurnEdits, st.TurnCode, st.Blocked, st.TurnTested = 0, 0, 0, false, false
 	st.Replied, st.ReplyLines = false, ""
 	norm := normalize(prompt)
@@ -324,7 +332,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	if core != "" {
 		parts = append(parts, core)
 		s.recordDelivery(d, pending{Kind: kindCore}, core, "")
-		s.record(Record{Event: EventInject, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
+		s.record(Record{Event: EventInject, Turn: st.Turn, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
 	}
 	if st.Sections == nil {
 		st.Sections = map[string]bool{}
@@ -356,7 +364,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 			st.LastNudge, st.NudgedAt, shown = n.Kind, s.Now.UTC(), true
 		}
 		s.recordDelivery(d, n, rendered, label)
-		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Source: d.Source,
+		s.record(Record{Event: EventNudge, Turn: st.Turn, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Source: d.Source,
 			InjectedTokens: EstimateTokens(rendered)})
 	}
 	st.Pending = nil

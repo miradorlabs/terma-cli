@@ -45,7 +45,7 @@ func (g *ompGolden) prompt(text string) string {
 	if strings.HasPrefix(text, "terma ") {
 		return g.run("omp-command", map[string]any{"text": text})
 	}
-	return g.run("omp-notify", map[string]any{})
+	return g.run("omp-notify", map[string]any{"prompt": text})
 }
 
 func (g *ompGolden) tool(name string, args map[string]any) string {
@@ -109,5 +109,13 @@ func TestOMPCoachGolden(t *testing.T) {
 				t.Fatalf("no-test nudge = %v, want %v", got, tc.nudge)
 			}
 		})
+	}
+}
+
+func TestOMPRepeatPrompt(t *testing.T) {
+	g := newOMPGolden(t)
+	g.prompt("Please fix the login redirect")
+	if got := g.prompt("please   fix the login redirect "); !strings.Contains(got, "nearly the same request") {
+		t.Fatal("no repeated prompt hint")
 	}
 }

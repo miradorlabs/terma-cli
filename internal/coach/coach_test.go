@@ -17,7 +17,7 @@ var prof = Profile{Harness: "testharness", RulesFile: "RULES.md"}
 
 func optIn(t *testing.T, dir string, at time.Time) {
 	t.Helper()
-	if _, err := (notifications.Command{Verb: "on"}).Run(dir, at, false, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "on"}).Run(dir, at, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -197,10 +197,18 @@ func TestCoachFollowsTheNotificationsOptIn(t *testing.T) {
 	}, "h", "sess-1", now); ok {
 		t.Fatal("TERMA_COACH=off ignored")
 	}
+	if _, ok := Open(dir, "", func(k string) string {
+		if k == notifications.MuteEnv {
+			return "off"
+		}
+		return ""
+	}, "h", "sess-1", now); ok {
+		t.Fatal("TERMA_NOTIFICATIONS=off ignored")
+	}
 	if _, ok := Open(dir, "", none, "h", "../evil", now); ok {
 		t.Fatal("unsafe session id accepted")
 	}
-	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, false, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := Open(dir, "", none, "h", "sess-1", now); ok {
@@ -209,7 +217,7 @@ func TestCoachFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, ok := Open(dir, "", none, "h", "sess-1", now.Add(2*time.Hour)); !ok {
 		t.Fatal("coach still off after the snooze ended")
 	}
-	if _, err := (notifications.Command{Verb: "off"}).Run(dir, now, false, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "off"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := Open(dir, "", none, "h", "sess-1", now); ok {
@@ -221,7 +229,7 @@ func TestOptingBackInReinjectsCoreOnTheNextPrompt(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)
 	s.Start(prof)
-	if _, err := (notifications.Command{Verb: "off"}).Run(dir, s.Now, false, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "off"}).Run(dir, s.Now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 	later := s.Now.Add(time.Hour)
@@ -358,5 +366,26 @@ func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
 	}
 	if got := RecentNudge(dir, prof.Harness, "other", s.Now); got != "" {
 		t.Fatalf("other session = %q", got)
+	}
+}
+
+func TestSessionCostsUseMeasuredSessionsAndLaterTurns(t *testing.T) {
+	now := time.Unix(1800000000, 0)
+	records := []Record{
+		{Event: EventInject, Turn: 1, Harness: "a", Session: "1", At: now, InjectedTokens: 10},
+		{Event: EventNudge, Turn: 1, Harness: "a", Session: "1", At: now, Kind: kindFail, InjectedTokens: 5},
+		{Event: EventUsage, Turn: 1, Harness: "a", Session: "1", At: now.Add(time.Second), Usage: &Usage{Calls: 4, Input: 300}},
+		{Event: EventOutcome, Harness: "a", Session: "1", Kind: kindFail, EmittedTokens: 2},
+		{Event: EventUsage, Turn: 1, Harness: "a", Session: "1", At: now.Add(2 * time.Second), Usage: &Usage{Calls: 1, Input: 100}},
+		{Event: EventUsage, Turn: 2, Harness: "a", Session: "1", At: now.Add(time.Minute), Usage: &Usage{Calls: 2, Input: 600}},
+		{Event: EventInject, Harness: "b", Session: "1", InjectedTokens: 80},
+		{Event: EventNudge, Harness: "a", Session: "2", Kind: kindFail, InjectedTokens: 20},
+		{Event: EventOutcome, Harness: "b", Session: "1", Kind: kindFail, EmittedTokens: 8},
+	}
+	stats, tok := Summarize(records)
+	got := FormatStats(stats, tok)
+	if len(stats) != 1 || stats[0].Nudges != 2 || !strings.Contains(got, "~coach tokens per session: ~47 over 1 sessions with usage") ||
+		!strings.Contains(got, "~coach share of session tokens: ~4.7%") {
+		t.Fatalf("stats = %s", got)
 	}
 }

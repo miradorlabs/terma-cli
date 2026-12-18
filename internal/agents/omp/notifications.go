@@ -11,6 +11,7 @@ import (
 )
 
 type ompPromptHookInput struct {
+	Prompt    string `json:"prompt"`
 	SessionID string `json:"session_id"`
 	Cwd       string `json:"cwd"`
 }
@@ -28,7 +29,7 @@ func promptNotifications(ctx context.Context, env hookrun.Env) error {
 	coached := ""
 	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, coachProfile.Harness, in.SessionID, env.Time())
 	if ok {
-		coached = s.Prompt(coachProfile, "")
+		coached = s.Prompt(coachProfile, in.Prompt)
 	}
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, Agent{}.SourceSystem(), in.SessionID); ok {

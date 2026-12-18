@@ -97,8 +97,8 @@ func coachStop(env hookrun.Env, in *claudeHookInput) {
 	}
 	var scan coach.UsageScan
 	if in.TranscriptPath != "" {
-		scan = func(offset int64, last string, since time.Time) (int64, string, coach.Usage) {
-			return scanCoachUsage(in.TranscriptPath, offset, last, since)
+		scan = func(cursor coach.UsageCursor, since time.Time) (coach.UsageCursor, coach.Usage) {
+			return scanCoachUsage(in.TranscriptPath, cursor, since)
 		}
 	}
 	s.Stop(in.LastAssistantMessage, in.StopHookActive, scan)

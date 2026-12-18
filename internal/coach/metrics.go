@@ -31,6 +31,7 @@ type Record struct {
 	Event       string    `json:"event"`
 	At          time.Time `json:"at"`
 	Harness     string    `json:"harness,omitempty"`
+	Turn        int       `json:"turn,omitempty"`
 	Session     string    `json:"session,omitempty"`
 	Kind        string    `json:"kind,omitempty"`
 	Pattern     string    `json:"pattern,omitempty"`
@@ -152,6 +153,7 @@ type TokenStats struct {
 	Carryover    int
 	Backstop     Usage
 	SessionTotal int
+	SessionCoach int
 	Helped       int
 }
 
@@ -171,7 +173,6 @@ func Summarize(records []Record) ([]KindStats, TokenStats) {
 	recurred := map[string]bool{}
 	usage := map[string][]Record{}
 	var tok TokenStats
-	sessions := map[string]bool{}
 	for _, r := range records {
 		switch r.Event {
 		case EventCommand:
@@ -184,20 +185,20 @@ func Summarize(records []Record) ([]KindStats, TokenStats) {
 			if r.Usage != nil {
 				usage[sessionKey(r)] = append(usage[sessionKey(r)], r)
 				tok.SessionTotal += r.Usage.Total()
-				sessions[sessionKey(r)] = true
 			}
 		}
 	}
 	callsAfter := func(r Record) int {
 		n := 0
 		for _, u := range usage[sessionKey(r)] {
-			if u.At.After(r.At) {
+			if u.Turn > r.Turn && u.At.After(r.At) {
 				n += u.Usage.Calls
 			}
 		}
 		return n
 	}
 	for _, r := range records {
+		before := tok.Coach()
 		carry := r.InjectedTokens * callsAfter(r)
 		switch r.Event {
 		case EventInject:
@@ -236,8 +237,11 @@ func Summarize(records []Record) ([]KindStats, TokenStats) {
 				tok.Backstop.Add(*r.BackstopTurn)
 			}
 		}
+		if len(usage[sessionKey(r)]) > 0 {
+			tok.SessionCoach += tok.Coach() - before
+		}
 	}
-	tok.Sessions = len(sessions)
+	tok.Sessions = len(usage)
 	habits := map[string]*HabitStats{}
 	for _, r := range records {
 		if r.Event != EventHabit || r.Author == "" {
@@ -306,11 +310,11 @@ func FormatStats(stats []KindStats, tok TokenStats) string {
 		}
 	}
 	b.WriteString("\ntokens\n")
-	fmt.Fprintf(&b, "  ~injected %d, ~written in replies %d, ~carried in later calls %d, backstop turns %d (from usage)\n", tok.Injected, tok.Emitted, tok.Carryover, tok.Backstop.Total())
-	fmt.Fprintf(&b, "  ~coach tokens per session: %s over %d sessions with usage\n", per(tok.Coach(), tok.Sessions), tok.Sessions)
+	fmt.Fprintf(&b, "  ~injected %d, ~written in replies %d, ~carried in later turns %d, backstop turns %d (from usage)\n", tok.Injected, tok.Emitted, tok.Carryover, tok.Backstop.Total())
+	fmt.Fprintf(&b, "  ~coach tokens per session: %s over %d sessions with usage\n", per(tok.SessionCoach, tok.Sessions), tok.Sessions)
 	share := "-"
 	if tok.SessionTotal > 0 {
-		share = fmt.Sprintf("~%.1f%%", float64(tok.Coach())*100/float64(tok.SessionTotal))
+		share = fmt.Sprintf("~%.1f%%", float64(tok.SessionCoach)*100/float64(tok.SessionTotal))
 	}
 	fmt.Fprintf(&b, "  ~coach share of session tokens: %s (main-thread usage %d)\n", share, tok.SessionTotal)
 	fmt.Fprintf(&b, "  ~tokens per helped nudge: %s", per(tok.Coach(), tok.Helped))

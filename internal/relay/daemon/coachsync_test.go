@@ -107,7 +107,7 @@ func TestCoachSyncSkipsInactiveAndServerKeyProfiles(t *testing.T) {
 	cfg = nil
 	worker.Pass(t.Context())
 	cfg = &config.Config{}
-	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(worker.StateDir, now, false, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(worker.StateDir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 	worker.Pass(t.Context())

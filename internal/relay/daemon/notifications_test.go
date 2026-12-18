@@ -306,7 +306,7 @@ func TestNotifierFetchesAtMostFourAtOnce(t *testing.T) {
 func TestNotifierFetchesNothingWithoutOptIn(t *testing.T) {
 	rig := newNotifyRig(t)
 	rig.session("sess-1", notifyAcct)
-	if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, false, notifications.InShell); err != nil {
+	if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, nil, notifications.InShell); err != nil {
 		t.Fatal(err)
 	}
 	if n := rig.pass(time.Second); n != 0 {
@@ -432,7 +432,7 @@ func TestNotifierQueuedFetchesStopWhenTheMachineOptsOut(t *testing.T) {
 	all := make(chan struct{})
 	rig.answer = func(notifications.Request) (notifications.Response, error) {
 		if inFlight.Add(1) == notificationsFetches {
-			if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, false, notifications.InAgent); err != nil {
+			if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, nil, notifications.InAgent); err != nil {
 				rig.t.Error(err)
 			}
 			close(all)

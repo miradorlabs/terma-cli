@@ -103,6 +103,8 @@ Non-interactive / CI setup (project server key with **Ingest only** scope; see t
 TERMA_API_KEY=ter_srv_… terma setup --yes --harness claude,codex
 ```
 
+With `terma setup --harness`, Terma configures the listed agents and leaves previous selections in place. To remove an agent, run `terma setup` interactively and clear its checkbox.
+
 Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remote machine: open the printed URL in any browser and type the 6-character code it shows), `--relay-service off` (start relay on demand instead of as a background service), `--print-config` (emit agent config for declarative config managers without signing in or writing files).
 
 ## Commands
@@ -118,7 +120,11 @@ terma teardown             # undo setup on this machine (--sign-out also revokes
 
 ## Coach (experimental)
 
-Type `terma on` in Claude Code to turn the coach on. It watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it. The habits of people you follow are listed in the session-start rules, within a small fixed budget that rotates across sessions when you follow many people. Every coach hint also names one followed habit that matches its signal (a plan habit for a big turn, a narrow-test habit for a failure or an untested change), rotating so the same habit isn't repeated turn after turn, and the visible notice names it too. When it plausibly fits, the Terma line opens with it, e.g. "@theo normally writes a 3-line plan before touching more than one file — worth trying here." `terma stats` counts a habit as used when a reply credits it that way.
+Type `terma on` in an agent or run `terma notifications on` in a terminal. Both use the same machine-wide opt-in. If you previously enabled notifications, the coach is already enabled. Set `TERMA_NOTIFICATIONS=off` or `TERMA_COACH=off` to keep it off without changing your saved preference. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
+
+Selecting Cursor installs hooks without configuring a separate relay exporter. Cursor hooks still record events such as tool calls and completed subagents under the project's collection policy.
+
+The coach watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it. The habits of people you follow are listed in the session-start rules, within a small fixed budget that rotates across sessions when you follow many people. Every coach hint also names one followed habit that matches its signal (a plan habit for a big turn, a narrow-test habit for a failure or an untested change), rotating so the same habit isn't repeated turn after turn, and the visible notice names it too. When it plausibly fits, the Terma line opens with it, e.g. "@theo normally writes a 3-line plan before touching more than one file — worth trying here." `terma stats` counts a habit as used when a reply credits it that way.
 
 ```bash
 terma follow         # list who you follow; the default follows come from the habit packs (today the demo developer @theo)
@@ -142,7 +148,7 @@ terma version              # print the terma version (also terma --version)
 
 ### In-agent notifications (experimental)
 
-Terma can append short feedback notes (session scores, session insights, and prompt tips) to the end of agent replies in Claude Code, Codex, GitHub Copilot, OpenCode, OMP, Antigravity, and Grok Build. They are **off by default** and control only those notes, not session recording.
+While server notes are paused, these commands control the coach. Session recording follows your project's collection policy independently.
 
 Send any of these as a standalone message in an agent chat (applies machine-wide across all agents and sessions):
 
@@ -153,7 +159,7 @@ terma snooze [1h|today|1w] # pause (default: until tomorrow)
 terma status               # check the current state
 ```
 
-Notes that arrive while snoozed or off are dropped, not queued. From a terminal, run `terma notifications` with the same verbs (for example, `terma notifications on`), or set `TERMA_NOTIFICATIONS=off` to keep them off regardless of your saved setting.
+From a terminal, use the same verbs with `terma notifications`, for example `terma notifications snooze 1h`.
 
 ## On your machine
 

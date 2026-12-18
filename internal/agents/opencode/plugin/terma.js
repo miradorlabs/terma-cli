@@ -1408,7 +1408,10 @@ async function server(input) {
       }
       case "session.error": {
         const s = see(p.sessionID)
-        if (s && !s.parentID && !blocked(s) && p.error?.name === "MessageAbortedError") void hookText("opencode-interrupt", base(s))
+        if (s && !s.parentID && !blocked(s) && p.error?.name === "MessageAbortedError") {
+          s.coachContinued = false
+          run(s, () => hookText("opencode-interrupt", base(s)))
+        }
         return
       }
       case "message.updated": {
@@ -1497,8 +1500,11 @@ async function server(input) {
         prompt(s, pr)
         const directory = s.directory
         const current = () => !s.parentID && !blocked(s) && s.directory === directory && s.askedDirectory === directory
-        if (!pr.messageID || !Array.isArray(out?.parts) || !current()) return
+        if (!pr.messageID || !Array.isArray(out?.parts) || !current() || s.coachContinued) return
+        if (parts.length && parts.every((x) => x?.synthetic === true)) return
+        const normalized = pr.text.trim().toLowerCase().replace(/\s+/g, " ")
         const command = pr.text.length <= 64 && /^\s*["'`]?\s*terma\s+\S/i.test(pr.text) ? { prompt: pr.text } : {}
+        if (!command.prompt && byteLen(normalized) >= 12) command.prompt_hash = sha(normalized)
         const note = await hookText("opencode-notify", { ...base(s), turn_id: pr.messageID, ...command })
         if (note && current()) out.parts.push(notePart(inp.sessionID, pr.messageID, note))
       })

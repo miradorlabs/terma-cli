@@ -52,7 +52,7 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	dir := t.TempDir()
 	run := func(c Command, now time.Time) string {
 		t.Helper()
-		msg, err := c.Run(dir, now, false, InAgent)
+		msg, err := c.Run(dir, now, nil, InAgent)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,10 +104,10 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	if got := run(Command{Verb: "snooze", Snooze: "1w"}, at.Add(time.Hour)); got != off {
 		t.Errorf("snooze after opting out = %q", got)
 	}
-	if got, _ := (Command{Verb: "status"}).Run(dir, at, true, InAgent); !strings.Contains(got, CoachEnv+"=off is set") {
+	if got, _ := (Command{Verb: "status"}).Run(dir, at, func(string) string { return "off" }, InAgent); !strings.Contains(got, CoachEnv+"=off is set") {
 		t.Errorf("status with the env override = %q", got)
 	}
-	if got, _ := (Command{Verb: "on"}).Run(dir, at, true, InAgent); !strings.Contains(got, "stays off until it is removed") {
+	if got, _ := (Command{Verb: "on"}).Run(dir, at, func(string) string { return "off" }, InAgent); !strings.Contains(got, "stays off until it is removed") {
 		t.Errorf("on with the env override = %q", got)
 	}
 }
@@ -150,7 +150,7 @@ func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
-	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, false, InAgent); err != nil {
+	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	deliver := func(n Notification) {
@@ -164,7 +164,7 @@ func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
 		t.Fatalf("showed while muted: %+v", d)
 	}
 	deliver(cards("while-idle", -10*time.Minute, Insight{Title: "Idle", Recommendation: "r"}))
-	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), false, InAgent); err != nil {
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); ok {
@@ -196,7 +196,7 @@ func TestAMutedTakeKeepsOnlyRunsStillInTheInbox(t *testing.T) {
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
-	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, false, InAgent); err != nil {
+	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 5 {
@@ -218,7 +218,7 @@ func TestAnIdleSessionGetsNothingFromAnEarlierMute(t *testing.T) {
 	}
 	run := func(c Command, now time.Time) {
 		t.Helper()
-		if _, err := c.Run(dir, now, false, InAgent); err != nil {
+		if _, err := c.Run(dir, now, nil, InAgent); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -246,7 +246,7 @@ func TestTheFirstSectionOnAMachineGetsTheWelcomeOnce(t *testing.T) {
 	if d, ok := Take(dir, a, acct, at); ok || d.Welcome {
 		t.Fatalf("an empty inbox took the welcome: %+v", d)
 	}
-	if _, err := (Command{Verb: "off"}).Run(dir, at, false, InAgent); err != nil {
+	if _, err := (Command{Verb: "off"}).Run(dir, at, nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if err := Deliver(dir, a, acct, []Notification{score("muted", 60, nil, -time.Minute)}); err != nil {
@@ -255,7 +255,7 @@ func TestTheFirstSectionOnAMachineGetsTheWelcomeOnce(t *testing.T) {
 	if d, ok := Take(dir, a, acct, at.Add(2*time.Minute)); ok || d.Welcome {
 		t.Fatalf("a muted take took the welcome: %+v", d)
 	}
-	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(3*time.Minute), false, InAgent); err != nil {
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(3*time.Minute), nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	for i, s := range []Session{a, b} {
@@ -297,7 +297,7 @@ func TestOnWhileAlreadyOnKeepsUnseenCards(t *testing.T) {
 	if err := Deliver(dir, s, acct, []Notification{score("waiting", 70, nil, -time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), false, InAgent); err != nil {
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); !ok || !strings.Contains(d.Context, "Session score 70") {

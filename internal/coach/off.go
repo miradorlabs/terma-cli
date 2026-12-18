@@ -12,5 +12,5 @@ func EnvOff(getenv func(string) string) bool {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	return notifications.CoachEnvOff(getenv)
+	return notifications.CoachOffEnv(getenv) != ""
 }

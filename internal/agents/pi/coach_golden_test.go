@@ -108,3 +108,21 @@ func TestPiCoachRoutesToSessionCwd(t *testing.T) {
 		}
 	}
 }
+
+func TestPiAbortedEndSkipsCoachStop(t *testing.T) {
+	lines := []line{{"e": "_process", "version": "1.6.1"}}
+	for _, status := range []string{"aborted", "cancelled", "stop"} {
+		msg := map[string]any{"role": "assistant", "content": status, "stopReason": status}
+		lines = append(lines, line{"e": "agent_end", "ctx": map[string]any{"sessionId": "s1", "cwd": "/repo", "mode": "tui"}, "event": map[string]any{"aborted": status == "cancelled", "messages": []any{msg}}})
+	}
+	r := replay(t, writeLines(t, lines), replayOptions{})
+	var replies []string
+	for _, h := range r.Hooks {
+		if h.Event == "pi-coach-stop" {
+			replies = append(replies, gstr(h.Payload, "reply"))
+		}
+	}
+	if strings.Join(replies, ",") != "stop" {
+		t.Fatalf("stop replies = %v", replies)
+	}
+}

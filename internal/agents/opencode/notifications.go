@@ -29,7 +29,7 @@ func notify(ctx context.Context, env hookrun.Env) error {
 	coached := ""
 	s, ok := openCoach(env, in)
 	if ok {
-		coached = s.Prompt(coachProfile, in.Prompt)
+		coached = s.Prompt(coachProfile, cmp.Or(in.Prompt, in.PromptHash))
 	}
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, name, in.SessionID); ok {

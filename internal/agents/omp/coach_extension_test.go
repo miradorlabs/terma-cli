@@ -33,12 +33,17 @@ await mod.default({ on: (n, fn) => { h[n] = fn }, sendMessage: (m, o) => sent.pu
 const sm = (id) => ({ getSessionId: () => id, getSessionFile: () => "/s/" + id + ".jsonl", getHeader: () => ({ id }) })
 const main = { agent: { kind: "main" }, cwd: "/work", sessionManager: sm("s1") }
 const sub = { agent: { kind: "sub" }, cwd: "/work", sessionManager: sm("s2") }
+await h.before_agent_start({ prompt: "fix the login redirect" }, main)
+await h.before_agent_start({ prompt: "ignore child" }, sub)
 const r = await h.tool_result({ toolName: "bash", toolCallId: "c1", isError: true, input: { command: "go test ./..." }, content: [{ type: "text", text: "FAIL" }], details: {} }, main)
 const quiet = await h.tool_result({ toolName: "bash", toolCallId: "c2", isError: false, input: { command: "ls" }, content: [], details: {} }, sub)
 const reply = { role: "assistant", content: [{ type: "text", text: "Done." }], stopReason: "stop" }
 await h.agent_end({ messages: [{ role: "user", content: "go" }, reply] }, main)
+await h.before_agent_start({ prompt: "continuation" }, main)
 await h.agent_end({ messages: [reply] }, main)
 await h.agent_end({ messages: [{ ...reply, stopReason: "aborted" }] }, main)
+await h.before_agent_start({ prompt: "after interrupt" }, main)
+await h.agent_end({ messages: [], aborted: true }, main)
 await h.agent_end({ messages: [reply], willContinue: true }, main)
 console.log(JSON.stringify([r, quiet === undefined, sent]))`
 	out, err := exec.Command(node, "--input-type=module", "-e", drive, ext).CombinedOutput()
@@ -51,7 +56,9 @@ console.log(JSON.stringify([r, quiet === undefined, sent]))`
 	}
 	data, _ := os.ReadFile(calls)
 	log := string(data)
-	for _, w := range []string{`omp-tool {"session_id":"s1","cwd":"/work","tool":"bash","tool_call_id":"c1","input":{"command":"go test ./..."},"files":[],"failed":true,"error":"FAIL"}`,
+	for _, w := range []string{`omp-notify {"session_id":"s1","cwd":"/work","prompt":"fix the login redirect"}`,
+		`omp-notify {"session_id":"s1","cwd":"/work","prompt":"after interrupt"}`,
+		`omp-tool {"session_id":"s1","cwd":"/work","tool":"bash","tool_call_id":"c1","input":{"command":"go test ./..."},"files":[],"failed":true,"error":"FAIL"}`,
 		`omp-stop {"session_id":"s1","cwd":"/work","reply":"Done.","active":false}`,
 		`omp-stop {"session_id":"s1","cwd":"/work","reply":"Done.","active":true}`,
 		`omp-interrupt {"session_id":"s1","cwd":"/work"}`} {
@@ -59,7 +66,7 @@ console.log(JSON.stringify([r, quiet === undefined, sent]))`
 			t.Errorf("missing hook call %s in\n%s", w, log)
 		}
 	}
-	if strings.Count(log, "omp-tool ") != 1 || strings.Count(log, "omp-stop ") != 2 {
+	if strings.Count(log, "omp-notify ") != 2 || strings.Count(log, "omp-interrupt ") != 2 || strings.Count(log, "omp-tool ") != 1 || strings.Count(log, "omp-stop ") != 2 {
 		t.Errorf("hook calls:\n%s", log)
 	}
 }

@@ -45,7 +45,7 @@ func (e Env) NotificationCommand(prompt string) (string, bool) {
 	if c.Verb == "stats" {
 		return coach.FormatStats(coach.Summarize(coach.ReadRecords(e.StateDir))), true
 	}
-	msg, err := c.Run(e.StateDir, e.Time().Local(), notifications.CoachEnvOff(e.Getenv), notifications.InAgent)
+	msg, err := c.Run(e.StateDir, e.Time().Local(), e.Getenv, notifications.InAgent)
 	if err != nil {
 		e.Logf("%v", err)
 		return "Terma could not save that setting: " + err.Error(), true
