@@ -616,17 +616,40 @@ func TestClaudeQuotaRepinGuardsContentionUnavailableCorruptAndRetention(t *testi
 		t.Fatal("org-only switch observation missing")
 	}
 
+	beforeState, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeAccount(`{"oauthAccount":{"accountUuid":"account-3"}}`)
+	setWindow("seven_day", 15, sevenReset-72*3600)
+	staleEnv := env
+	staleEnv.Now = env.Now.Add(-30 * time.Second)
+	if captureQuota(staleEnv, &p) {
+		t.Fatal("stale-clock pinFollow emitted and advanced state")
+	}
+	afterState, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(beforeState, afterState) {
+		t.Fatalf("stale-clock pinFollow mutated quota state: got %s, want %s", afterState, beforeState)
+	}
+	env.Now = env.Now.Add(time.Minute)
+	if !captureQuota(env, &p) {
+		t.Fatal("post-stale observation missing")
+	}
+
 	evs := hookruntest.Spooled(t, sp)
 	var gotAccounts []string
-	var lastOrg any
+	var orgs []any
 	for _, ev := range evs {
 		if ev.SessionID != p.SessionID {
 			continue
 		}
 		gotAccounts = append(gotAccounts, ev.Attrs[semconv.TermaAccountIDKey].(string))
-		lastOrg = ev.Attrs[semconv.TermaAccountOrganizationIDKey]
+		orgs = append(orgs, ev.Attrs[semconv.TermaAccountOrganizationIDKey])
 	}
-	want := []string{"account-1", "account-1", "account-1", "account-1", "account-1", "account-2", "account-2"}
+	want := []string{"account-1", "account-1", "account-1", "account-1", "account-1", "account-2", "account-2", "account-3"}
 	if len(gotAccounts) != len(want) {
 		t.Fatalf("got %d events %v, want %v", len(gotAccounts), gotAccounts, want)
 	}
@@ -635,8 +658,8 @@ func TestClaudeQuotaRepinGuardsContentionUnavailableCorruptAndRetention(t *testi
 			t.Errorf("event[%d] account = %q, want %q", i, gotAccounts[i], w)
 		}
 	}
-	if lastOrg != "org-2" {
-		t.Fatalf("last org = %v, want org-2", lastOrg)
+	if orgs[6] != "org-2" {
+		t.Fatalf("org-only switch org = %v, want org-2", orgs[6])
 	}
 }
 

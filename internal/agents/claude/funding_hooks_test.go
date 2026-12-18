@@ -396,15 +396,29 @@ func TestClaudeAccountPinFollowRetriesContentionAndRejectsStaleClock(t *testing.
 	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
 	staleEnv := env
 	staleEnv.Now = env.Now.Add(-30 * time.Second)
-	f, ok = sessionFunding(staleEnv, env.Cwd, "s", "", pinFollow)
-	if id, _ := f.accountID(); !ok || id != "account-b" {
-		t.Fatalf("stale clock overwrote newer pin: got %q, %v, want account-b", id, ok)
+	if _, ok = sessionFunding(staleEnv, env.Cwd, "s", "", pinFollow); ok {
+		t.Fatal("stale-clock pinFollow reported ok=true within skew window")
 	}
 	refreshEnv := env
 	refreshEnv.Now = env.Now.Add(2 * time.Minute)
 	f, ok = sessionFunding(refreshEnv, env.Cwd, "s", "", pinKeep)
 	if id, _ := f.accountID(); !ok || id != "account-b" {
-		t.Fatalf("pinKeep refresh overwrote newer pin: got %q, %v, want account-b", id, ok)
+		t.Fatalf("stale-clock pinFollow overwrote newer pin: got %q, %v, want account-b", id, ok)
+	}
+	transcript := filepath.Join(t.TempDir(), "s.jsonl")
+	appendLogin(t, transcript, "s", env.Now.Add(time.Second))
+	f, ok = sessionFunding(staleEnv, env.Cwd, "s", transcript, pinFollow)
+	if id, _ := f.accountID(); !ok || id != "account-a" {
+		t.Fatalf("stale-clock pinFollow suppressed explicit /login: got %q, %v, want account-a", id, ok)
+	}
+	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-b"}}`)
+	sessionFunding(env, env.Cwd, "s", "", pinReplace)
+	hookruntest.WriteFile(t, configDir, ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
+	jumpEnv := env
+	jumpEnv.Now = env.Now.Add(-2 * time.Hour)
+	f, ok = sessionFunding(jumpEnv, env.Cwd, "s", "", pinFollow)
+	if id, _ := f.accountID(); !ok || id != "account-a" {
+		t.Fatalf("large backward clock jump stalled pinFollow: got %q, %v, want account-a", id, ok)
 	}
 }
 

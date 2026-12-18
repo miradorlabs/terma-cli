@@ -38,6 +38,7 @@ const (
 	pinReturn pinAction = iota
 	pinTouchAndReturn
 	pinDefer
+	pinDeferStale
 	pinWrite
 	pinRemove
 )
@@ -58,8 +59,9 @@ type accountPin struct {
 }
 
 const (
-	accountPinLockWait = 100 * time.Millisecond
-	accountPinLockPoll = 5 * time.Millisecond
+	accountPinLockWait   = 100 * time.Millisecond
+	accountPinLockPoll   = 5 * time.Millisecond
+	accountPinSkewWindow = time.Minute
 )
 
 func canFollowPin(policy pinPolicy, f claudeFunding) bool {
@@ -96,9 +98,13 @@ func decideAccountPin(f claudeFunding, pin accountPin, hasPin, absent bool, sess
 			if now.Sub(pin.At) < time.Minute {
 				return f, pinReturn
 			}
-		} else if (!canFollowPin(policy, f) && !loggedInSince(transcript, sessionID, pin.At)) || (policy == pinFollow && pin.At.After(now)) {
-			f.Status, f.Attrs = pin.Status, pin.Attrs
-			return f, pinTouchAndReturn
+		} else if !canFollowPin(policy, f) {
+			if !loggedInSince(transcript, sessionID, pin.At) {
+				f.Status, f.Attrs = pin.Status, pin.Attrs
+				return f, pinTouchAndReturn
+			}
+		} else if pin.At.After(now) && pin.At.Sub(now) <= accountPinSkewWindow && !loggedInSince(transcript, sessionID, pin.At) {
+			return f, pinDeferStale
 		}
 	}
 	if f.Attrs[semconv.TermaAccountIDKey] == nil {
@@ -119,6 +125,9 @@ func runReadPinAction(e hookrun.Env, path, status string, now time.Time, action 
 		return true, true
 	case pinDefer:
 		e.Logf("claude account: deferring pin follow (status=%s)", status)
+		return true, false
+	case pinDeferStale:
+		e.Logf("claude account: deferring pin follow (stale clock)")
 		return true, false
 	default:
 		return false, false
@@ -181,11 +190,11 @@ func sessionFunding(e hookrun.Env, root, sessionID, transcript string, policy pi
 	b, err := json.Marshal(accountPin{Status: resolved.Status, Attrs: stored, At: now})
 	if err != nil {
 		e.Logf("claude account: %v", err)
-		return f, false
+		return resolved, false
 	}
 	if err := hookrun.WriteState(path, b); err != nil {
 		e.Logf("claude account: %v", err)
-		return f, false
+		return resolved, false
 	}
 	if absent {
 		hookrun.PruneState(dir, now.Add(-spool.MaxAge))
