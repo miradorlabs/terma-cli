@@ -2,7 +2,7 @@
   <a href="https://terma.ai">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terma-hero-dark.svg">
-      <img src="docs/assets/terma-hero-light.svg" alt="terma cli — Single static Go binary that connects coding agents to Terma via a local loopback relay and optional git commit trailers (Agent-Session-Id / Agent-Tool)." width="896">
+      <img src="docs/assets/terma-hero-light.svg" alt="terma cli — Every agent session, connected to Terma." width="896">
     </picture>
   </a>
 </p>
@@ -23,6 +23,8 @@
   <a href="#contributing">Contributing</a> &middot;
   <a href="https://terma.ai">terma.ai &#8599;</a>
 </p>
+
+Single static Go binary that connects coding agents to [Terma](https://terma.ai) via a local loopback relay and optional git commit trailers (`Agent-Session-Id` / `Agent-Tool`).
 
 **Supported agents:** Claude Code, Codex, GitHub Copilot, [OMP](https://github.com/can1357/oh-my-pi), and on macOS/Linux: Antigravity (`agy`), Grok Build (`grok`), OpenCode, [Pi](https://pi.dev), and Muse Code.
 
