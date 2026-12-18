@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"encoding/json"
 	"maps"
+	"math"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -44,7 +46,8 @@ func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status stri
 	out := body
 	if success {
 		body = cmp.Or(pl.Item.Stdout, pl.Item.Stderr)
-		out = "Exit code: 0\nWall time: 0 seconds\nOutput:\n" + body
+		seconds := math.Round(float64(max(durationMs, 0))/100) / 10
+		out = "Exit code: 0\nWall time: " + strconv.FormatFloat(seconds, 'f', -1, 64) + " seconds\nOutput:\n" + body
 	}
 	p.bytes.AddToolResult("", "apply_patch", int64(len(body)))
 	return p.emitToolResult(id, "apply_patch", args, out, codexContentLimit, success, durationMs, p.traceBytes, ts)

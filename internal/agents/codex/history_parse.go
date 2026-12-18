@@ -63,6 +63,7 @@ type codexHistoryParser struct {
 
 	itemSeq             int
 	itemCwd             string
+	wrapperLocation     *codexWrapperLocation
 	singleLocationSince int
 	command             *codexCommandPreview
 	pendingCalls        map[string]codexPendingCall

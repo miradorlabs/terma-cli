@@ -200,13 +200,34 @@ func TestHistoryCodexForeignWrapperInterleaving(t *testing.T) {
 	const printed = "Script completed\nWall time 0.1 seconds\nOutput:\n\n" + `{"chunk_id":"a12345","wall_time_seconds":0.125,"exit_code":0,"original_token_count":2,"output":"B_TEXT"}`
 	end := `{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"outer","output":` + jsonText(printed) + `}}`
 	cmd := strings.Replace(shortCommand("inner", "B_TEXT"), `"id":"inner"`, `"id":"inner","cwd":`+jsonText(fileURL(b)), 1)
+	t.Run("separate wrappers", func(t *testing.T) {
+		next := strings.Replace(start, "outer", "next", 1)
+		done := strings.Replace(end, "outer", "next", 1)
+		done = strings.Replace(done, "B_TEXT", "A_TEXT", 1)
+		lines := []string{meta, start, cmd, end, next, mcp, done}
+		segs, _ := readCodexLines(t, lines)
+		seen := 0
+		for _, seg := range segs {
+			for _, lr := range seg.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+				switch cxStr(lr.Attributes, "call_id") {
+				case "local", "next":
+					seen++
+					if seg.Cwd != a {
+						t.Error("second wrapper inherited the first directory")
+					}
+				}
+			}
+		}
+		if seen != 2 {
+			t.Errorf("second wrapper results = %d", seen)
+		}
+	})
 	for _, tc := range []struct {
 		name        string
 		items       []string
 		otherResult string
 	}{
 		{"MCP first", []string{mcp, cmd}, "local"},
-		{"MCP last", []string{cmd, mcp}, "local"},
 		{"usage in between", []string{cmd, usage}, "outer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -251,5 +272,19 @@ func TestHistoryCodexForeignWrapperInterleaving(t *testing.T) {
 				t.Error("lost local MCP text")
 			}
 		})
+	}
+}
+
+func TestHistoryCodexPatchWallTime(t *testing.T) {
+	for _, tc := range []struct {
+		ms   int
+		want string
+	}{{49, "0"}, {50, "0.1"}, {57, "0.1"}, {64, "0.1"}, {95, "0.1"}, {150, "0.2"}, {1000, "1"}} {
+		line := fmt.Sprintf(`{"type":"event_msg","payload":{"type":"item_completed","started_at_ms":1000,"completed_at_ms":%d,"item":{"type":"FileChange","id":"edit","status":"completed","stdout":"done"}}}`, 1000+tc.ms)
+		got := codexLiveResults(t, line)["edit"]
+		want := "Exit code: 0\nWall time: " + tc.want + " seconds\nOutput:\ndone"
+		if out := cxStr(got, "output"); out != want || cxInt(got, "duration_ms") != int64(tc.ms) {
+			t.Errorf("%d ms: got %q want %q", tc.ms, out, want)
+		}
 	}
 }

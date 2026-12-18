@@ -156,3 +156,82 @@ func TestHistoryCodexResultLocations(t *testing.T) {
 		})
 	}
 }
+
+func TestHistoryCodexWrapperOrder(t *testing.T) {
+	const marker = "MARKER_L_mcpEcho_B_129"
+	for _, policy := range []string{"only-a", "global", "separate"} {
+		t.Run(policy, func(t *testing.T) {
+			e := codexRoutingEnv(t)
+			state := twoOrgState(e.now, true)
+			projects := map[string]string{"app": "project-a", "secret": "project-b"}
+			switch policy {
+			case "only-a":
+				state.Projects = state.Projects[:1]
+				delete(projects, "secret")
+			case "global":
+				state.Projects = state.Projects[2:]
+				projects["app"], projects["secret"] = "project-p", "project-p"
+			}
+			command := func(id, dir, text string) map[string]any {
+				return map[string]any{"type": "CommandExecution", "id": id, "cwd": dir, "status": "completed", "command": []string{"cat", "seed.txt"}, "aggregated_output": text}
+			}
+			mcp := func(text string) map[string]any {
+				return map[string]any{"type": "McpToolCall", "id": "plume", "server": "orchard", "tool": "plume", "status": "completed",
+					"arguments": map[string]string{"bird": text}, "result": map[string]any{"content": []map[string]string{{"type": "text", "text": text}}}}
+			}
+			a, b := command("a", e.repoA, "local"), command("b", e.repoB, marker)
+			type result struct{ repo, text string }
+			want := map[string]map[string]result{}
+			names := map[string]string{}
+			for i, tc := range []struct {
+				name          string
+				first, second map[string]any
+				results       map[string]result
+			}{
+				{"echo", b, mcp(marker), map[string]result{"plume": {"secret", marker}, "outer": {"secret", marker}}},
+				{"mcpAfterB", b, mcp("opal"), map[string]result{"plume": {"secret", "opal"}, "outer": {"secret", marker}}},
+				{"mcpB", mcp("opal"), b, map[string]result{"plume": {"app", "opal"}}},
+				{"mixBA", b, a, map[string]result{}},
+				{"mixAB", a, b, map[string]result{"a": {"app", "local"}}},
+			} {
+				id := confUUID("codex", tc.name, i+1)
+				roll := newCodexConfRollout(e).meta(id, e.repoA, nil).turn("now", e.repoA).user(tc.name)
+				roll.add("response_item", map[string]any{"type": "custom_tool_call", "name": "exec", "call_id": "outer", "input": "script"})
+				for _, item := range []map[string]any{tc.first, tc.second} {
+					roll.add("event_msg", map[string]any{"type": "item_completed", "turn_id": "now", "item": item})
+				}
+				roll.add("response_item", map[string]any{"type": "custom_tool_call_output", "call_id": "outer", "output": marker}).usage(42).done("now").write(e, id)
+				names[id] = tc.name
+				tc.results["b"] = result{"secret", marker}
+				for call, expected := range tc.results {
+					if projects[expected.repo] == "" {
+						delete(tc.results, call)
+					}
+				}
+				want[id] = tc.results
+			}
+			for _, r := range e.upload(state, []string{"codex"}).records() {
+				id := e.sessionOf(r.res, r.attrs)
+				repo, _ := confAttr(r.res, semconv.VCSRepositoryNameKey)
+				if strings.Contains(r.bytes(), marker) && (repo != "secret" || r.project != projects["secret"]) {
+					t.Errorf("%s B marker in %s/%s", names[id], r.project, repo)
+				}
+				if confEventName(r.log) != "codex.tool_result" {
+					continue
+				}
+				call, _ := confAttr(r.attrs, "call_id")
+				text, _ := confAttr(r.attrs, "output")
+				expected, ok := want[id][call]
+				if !ok || r.project != projects[repo] || expected != (result{repo, text}) {
+					t.Errorf("%s %s got %s/%s %q want %v", names[id], call, r.project, repo, text, expected)
+				}
+				delete(want[id], call)
+			}
+			for id, missing := range want {
+				if len(missing) != 0 {
+					t.Errorf("%s missing %v", names[id], missing)
+				}
+			}
+		})
+	}
+}

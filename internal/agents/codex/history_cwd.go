@@ -80,6 +80,14 @@ func (p *codexHistoryParser) resultCwd(raw string) (string, bool) {
 	if p.disableScanCache != nil {
 		p.disableScanCache()
 	}
+	cwd, ok := p.resolveItemCwd(path)
+	if p.wrapperLocation == nil && (!ok || cwd != p.cwd) {
+		p.bindWrapperCwd(cwd, ok)
+	}
+	return cwd, ok
+}
+
+func (p *codexHistoryParser) resolveItemCwd(path string) (string, bool) {
 	dir, ok := gitx.ResolveFolderFS(path)
 	if !ok {
 		return "", false

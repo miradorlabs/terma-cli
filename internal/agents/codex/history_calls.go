@@ -27,6 +27,9 @@ func (p *codexHistoryParser) closeCall(id string) bool {
 	const maxClosedCalls = 65536
 	_, pending := p.pendingCalls[id]
 	delete(p.pendingCalls, id)
+	if len(p.pendingCalls) == 0 || p.wrapperLocation != nil && p.wrapperLocation.id == id {
+		p.wrapperLocation = nil
+	}
 	key := sha256.Sum256([]byte(id))
 	if id == "" || p.closedCalls[key] {
 		return false
@@ -38,9 +41,36 @@ func (p *codexHistoryParser) closeCall(id string) bool {
 	return true
 }
 
+type codexWrapperLocation struct {
+	id, cwd string
+}
+
+func (p *codexHistoryParser) bindWrapperCwd(cwd string, resolved bool) {
+	if len(p.pendingCalls) > 1 {
+		p.wrapperLocation = &codexWrapperLocation{}
+		return
+	}
+	for id, call := range p.pendingCalls {
+		if call.Name == "exec" {
+			if !resolved {
+				cwd = ""
+			}
+			p.wrapperLocation = &codexWrapperLocation{id: id, cwd: cwd}
+		}
+	}
+}
+
 func (p *codexHistoryParser) placeItem(id, turn, raw string, ts time.Time) (bool, error) {
 	accepted := p.acceptCommand(id, turn) && p.closeCall(id)
 	cwd, ok := p.resultCwd(raw)
+	if dest := p.wrapperLocation; dest != nil {
+		if raw == "" {
+			cwd = dest.cwd
+		}
+		if dest.cwd == "" || cwd != dest.cwd || len(p.pendingCalls) > 1 {
+			ok = false
+		}
+	}
 	if !accepted && ok && cwd == p.cwd {
 		return false, nil
 	}
