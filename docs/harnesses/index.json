@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T17:54:25.148761055Z",
+  "generated_at": "2026-12-18T19:18:05.057827786Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -55,24 +55,24 @@
       "vendor": "Anthropic",
       "homepage": "https://claude.ai/download",
       "source": null,
-      "latest": "19.39161.1",
+      "latest": "19.39161.4",
       "support": "supported",
-      "versions_tracked": 24,
+      "versions_tracked": 25,
       "first_tracked": "2026-11-03",
       "last_change": {
-        "from": "19.39161.0",
-        "to": "19.39161.1",
-        "at": "2026-12-17T19:18:16.117276239Z",
-        "released_at": "2026-12-17T18:47:05.971Z",
-        "changes": 17,
+        "from": "19.39161.1",
+        "to": "19.39161.4",
+        "at": "2026-12-18T19:18:05.057827786Z",
+        "released_at": "2026-12-18T18:34:03.793Z",
+        "changes": 50,
         "categories": {
           "binary": 3,
-          "cli": 1,
-          "config": 5,
+          "cli": 5,
+          "config": 3,
+          "model": 34,
           "prompt": 3,
           "request": 1,
-          "side_requests": 1,
-          "tools": 3
+          "side_requests": 1
         }
       }
     },

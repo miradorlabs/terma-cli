@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T17:54:25.148761055Z",
+  "generated_at": "2026-12-18T19:18:05.057827786Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.39161.4",
+      "released_at": "2026-12-18T18:34:03.793Z",
+      "captured_at": "2026-12-18T19:18:05.057827786Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.39161.1",
+      "changes": 50,
+      "categories": {
+        "binary": 3,
+        "cli": 5,
+        "config": 3,
+        "model": 34,
+        "prompt": 3,
+        "request": 1,
+        "side_requests": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 10,
+        "notable": 40
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.classifier_facts.restoresDroppedCd: none → true",
+        "Model parameter safeguards.0.classifier_context.rules.allow.9.rule: mcp__ccd_session_mgmt__send_message → mcp__ccd_session_mgmt__detach_session",
+        "Model parameter safeguards.0.classifier_context.rules.allow.10.rule: mcp__ccd_session_mgmt__detach_session → mcp__ccd_sidebar__list_groups"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T19:18:05.057827786Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6298,38 +6335,6 @@
         "Terma: Prompts and tool content withheld when the project says so now fails on linux/amd64",
         "Terma: A session resumed outside the repository stays out now fails on linux/amd64",
         "Terma: Telemetry reaches the project through the local relay now fails on linux/amd64"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.300",
-      "released_at": "2026-10-14T14:27:26.554Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.299",
-      "changes": 8,
-      "categories": {
-        "cli": 2,
-        "config": 5,
-        "network": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 7,
-        "notable": 1
-      },
-      "undocumented": 5,
-      "highlights": [
-        "New vendor telemetry event: tengu_auto_compact_window_in_force",
-        "`claude --restricted`: description changed (+308 −314 chars)",
-        "Full help text of `--help` changed (+966 −972 chars)"
       ],
       "signing": "valid"
     }

@@ -3,6 +3,412 @@
   "harness": "claude-desktop",
   "steps": [
     {
+      "version": "19.39161.4",
+      "previous": "19.39161.1",
+      "changes": [
+        {
+          "id": "model.params.safeguards.0.classifier_context.classifier_facts.restoresDroppedCd",
+          "category": "model",
+          "op": "added",
+          "title": "Model parameter safeguards.0.classifier_context.classifier_facts.restoresDroppedCd: none → true",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.9.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.9.rule: mcp__ccd_session_mgmt__send_message → mcp__ccd_session_mgmt__detach_session",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.10.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.10.rule: mcp__ccd_session_mgmt__detach_session → mcp__ccd_sidebar__list_groups",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.11.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.11.rule: mcp__ccd_sidebar__list_groups → mcp__ccd_sidebar__create_group",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.12.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.12.rule: mcp__ccd_sidebar__create_group → mcp__ccd_sidebar__set_view",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.13.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.13.rule: mcp__ccd_sidebar__set_view → mcp__ccd_sidebar__list_sections",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.14.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.14.rule: mcp__ccd_sidebar__list_sections → mcp__ccd_sidebar__create_section",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.15.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.15.rule: mcp__ccd_sidebar__create_section → mcp__ccd_turn__wrap_up",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.16.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.16.rule: mcp__ccd_turn__wrap_up → mcp__ccd_turn__update_plan",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.17.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.17.rule: mcp__ccd_turn__update_plan → mcp__ccd_session_mgmt__search_session_transcripts",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.18.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.18.rule: mcp__ccd_session_mgmt__search_session_transcripts → mcp__ccd_session_mgmt__list_events",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.19.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.19.rule: mcp__ccd_session_mgmt__list_events → mcp__ccd_session_mgmt__export_transcript",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.20.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.20.rule: mcp__ccd_session_mgmt__export_transcript → mcp__scheduled-tasks__list_task_runs",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.21.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.21.rule: mcp__scheduled-tasks__list_task_runs → mcp__ccd_session__read_widget_context",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.22.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.22.rule: mcp__ccd_session__read_widget_context → mcp__ccd_session__read_app_message",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.23.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.23.rule: mcp__ccd_session__read_app_message → mcp__ccd_session__list_start_targets",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.24.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.24.rule: mcp__ccd_session__list_start_targets → mcp__ccd_view__show_pane",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.25.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.25.rule: mcp__ccd_view__show_pane → mcp__ccd_view__close_pane",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.26.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.26.rule: mcp__ccd_view__close_pane → mcp__ccd_view__get_layout",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.27.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.27.rule: mcp__ccd_view__get_layout → mcp__ccd_view__set_transcript_view",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.28.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.28.rule: mcp__ccd_view__set_transcript_view → mcp__ccd_settings__get_settings",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.29.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.29.rule: mcp__ccd_settings__get_settings → mcp__mcp-registry__search_mcp_registry",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.30.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.30.rule: mcp__mcp-registry__search_mcp_registry → mcp__mcp-registry__suggest_connectors",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.31.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.31.rule: mcp__mcp-registry__suggest_connectors → mcp__mcp-registry__list_connectors",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.32.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.32.rule: mcp__mcp-registry__list_connectors → mcp__ccd_connectors__session_connectors_status",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.33.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.33.rule: mcp__ccd_connectors__session_connectors_status → mcp__ccd_connectors__reconnect_session_connector",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.34.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.34.rule: mcp__ccd_connectors__reconnect_session_connector → mcp__ccd_pr__get_status",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.35.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.35.rule: mcp__ccd_pr__get_status → mcp__ccd_window__open_session_in",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.36.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.36.rule: mcp__ccd_window__open_session_in → mcp__ccd_window__close_split",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.37.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.37.rule: mcp__ccd_window__close_split → mcp__ccd_window__set_sidebar_collapsed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.38.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.38.rule: mcp__ccd_window__set_sidebar_collapsed → mcp__ccd_window__get_window_layout",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.39.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.39.rule: mcp__ccd_window__get_window_layout → mcp__visualize__read_me",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.40.rule",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.40.rule: mcp__visualize__read_me → mcp__visualize__show_widget",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.rules.allow.41",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter safeguards.0.classifier_context.rules.allow.41: {\"rule\":\"mcp__visualize__show_widget\",\"source\":\"cliArg\"} → none",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+53 −53 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.3.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+2182 −2150 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: claude-cli/2.1.352 (external, claude-desktop-3p, agent-sd… → claude-cli/2.1.353 (external, claude-desktop-3p, agent-sd…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5.system.0.text",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude.options.--strict-mcp-config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`claude --strict-mcp-config`: description changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude agents.options.--strict-mcp-config.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`claude agents --strict-mcp-config`: description changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+214 −156 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.agents --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `agents --help` changed (+159 −140 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CLAUDE_AGENT_SDK_VERSION",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.352 → 0.3.353",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdrop",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdrop",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_dateserving_off",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_dateserving_off",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.download",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.download: https://downloads.claude.ai/claude-code-releases/2.1.352/… → https://downloads.claude.ai/claude-code-releases/2.1.353/…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.sdk",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.sdk: @anthropic-ai/claude-agent-sdk 0.3.352 → @anthropic-ai/claude-agent-sdk 0.3.353",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.version",
+          "category": "binary",
+          "op": "changed",
+          "title": "Runs its agent's build 2.1.353 (was 2.1.352)",
+          "impact": "notable",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "19.39161.1",
       "previous": "19.39161.0",
       "changes": [

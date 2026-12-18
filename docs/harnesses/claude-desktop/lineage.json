@@ -3,8 +3,8 @@
   "harness": "claude-desktop",
   "window": {
     "oldest": "4.16336.0",
-    "newest": "19.39161.1",
-    "builds": 24
+    "newest": "19.39161.4",
+    "builds": 25
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -2217,6 +2217,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "19.39161.4",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.ANTHROPIC_FEDERATION_RULE_ID": {
       "kind": "env_var",
@@ -16663,13 +16674,24 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdrop": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "19.39161.4",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_dateserving_off": {
       "kind": "env_var",
       "ranges": [
         {
           "since": "19.39161.1",
-          "until": null,
-          "removed": null
+          "until": "19.39161.1",
+          "removed": "19.39161.4"
         }
       ],
       "since_bounded": true
