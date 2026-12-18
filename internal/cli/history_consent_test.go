@@ -76,7 +76,7 @@ func agentContentSessions(t *testing.T, fx *historyFixture) {
 	repo = protowire.AppendTag(repo, 2, protowire.BytesType)
 	repo = protowire.AppendString(repo, "https://github.com/acme/repo-a.git")
 	ws = protowire.AppendTag(ws, 1, protowire.BytesType)
-	ws = protowire.AppendString(ws, "file://"+filepath.ToSlash(fx.repoA))
+	ws = protowire.AppendString(ws, (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(fx.repoA), "/")}).String())
 	ws = protowire.AppendTag(ws, 3, protowire.BytesType)
 	ws = protowire.AppendBytes(ws, repo)
 	summary = protowire.AppendTag(summary, 9, protowire.BytesType)
