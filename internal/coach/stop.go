@@ -1,6 +1,7 @@
 package coach
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -11,9 +12,40 @@ type turnNudge struct {
 }
 
 type UsageCursor struct {
-	UsageAt   int64  `json:"usage_at,omitempty"`
-	UsageLast string `json:"usage_last,omitempty"`
-	UsageMax  Usage  `json:"usage_max,omitzero"`
+	UsageAt     int64          `json:"usage_at,omitempty"`
+	UsageLast   string         `json:"usage_last,omitempty"`
+	UsageMax    Usage          `json:"usage_max,omitzero"`
+	UsageRecent []messageUsage `json:"usage_recent,omitempty"`
+}
+
+type messageUsage struct {
+	Key string `json:"key"`
+	Usage
+}
+
+func (c *UsageCursor) PreviousUsage(id string) (Usage, bool) {
+	if id == c.UsageLast {
+		return c.UsageMax, true
+	}
+	key := hash(id)
+	for _, m := range c.UsageRecent {
+		if m.Key == key {
+			return m.Usage, true
+		}
+	}
+	return Usage{}, false
+}
+
+func (c *UsageCursor) RememberUsage(id string, u Usage) {
+	if c.UsageLast != "" && c.UsageLast != id {
+		key := hash(id)
+		c.UsageRecent = slices.DeleteFunc(c.UsageRecent, func(m messageUsage) bool { return m.Key == key })
+		c.UsageRecent = append(c.UsageRecent, messageUsage{Key: hash(c.UsageLast), Usage: c.UsageMax})
+		if len(c.UsageRecent) >= maxSeen {
+			c.UsageRecent = c.UsageRecent[1:]
+		}
+	}
+	c.UsageLast, c.UsageMax = id, u
 }
 
 type UsageScan func(UsageCursor, time.Time) (UsageCursor, Usage)

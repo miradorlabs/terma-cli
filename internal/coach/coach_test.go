@@ -373,19 +373,19 @@ func TestSessionCostsUseMeasuredSessionsAndLaterTurns(t *testing.T) {
 	now := time.Unix(1800000000, 0)
 	records := []Record{
 		{Event: EventInject, Turn: 1, Harness: "a", Session: "1", At: now, InjectedTokens: 10},
-		{Event: EventNudge, Turn: 1, Harness: "a", Session: "1", At: now, Kind: kindFail, InjectedTokens: 5},
+		{Event: EventNudge, Turn: 1, Harness: "a", Session: "1", At: now, Kind: kindFail, Pattern: "test", InjectedTokens: 5},
 		{Event: EventUsage, Turn: 1, Harness: "a", Session: "1", At: now.Add(time.Second), Usage: &Usage{Calls: 4, Input: 300}},
 		{Event: EventOutcome, Harness: "a", Session: "1", Kind: kindFail, EmittedTokens: 2},
 		{Event: EventUsage, Turn: 1, Harness: "a", Session: "1", At: now.Add(2 * time.Second), Usage: &Usage{Calls: 1, Input: 100}},
 		{Event: EventUsage, Turn: 2, Harness: "a", Session: "1", At: now.Add(time.Minute), Usage: &Usage{Calls: 2, Input: 600}},
 		{Event: EventInject, Harness: "b", Session: "1", InjectedTokens: 80},
-		{Event: EventNudge, Harness: "a", Session: "2", Kind: kindFail, InjectedTokens: 20},
+		{Event: EventNudge, Harness: "a", Session: "2", Kind: kindFail, Pattern: "test", InjectedTokens: 20},
 		{Event: EventOutcome, Harness: "b", Session: "1", Kind: kindFail, EmittedTokens: 8},
 	}
 	stats, tok := Summarize(records)
 	got := FormatStats(stats, tok)
-	if len(stats) != 1 || stats[0].Nudges != 2 || !strings.Contains(got, "~coach tokens per session: ~47 over 1 sessions with usage") ||
-		!strings.Contains(got, "~coach share of session tokens: ~4.7%") {
+	if len(stats) != 1 || stats[0].Nudges != 2 || stats[0].Helped != 2 || !strings.Contains(got, "~coach tokens per session: ~47 over 1 sessions with usage") ||
+		!strings.Contains(got, "~coach share of session tokens: ~4.7%") || !strings.Contains(got, "~tokens per helped nudge: ~47") {
 		t.Fatalf("stats = %s", got)
 	}
 }

@@ -146,15 +146,15 @@ type HabitStats struct {
 }
 
 type TokenStats struct {
-	Habits       []HabitStats
-	Sessions     int
-	Injected     int
-	Emitted      int
-	Carryover    int
-	Backstop     Usage
-	SessionTotal int
-	SessionCoach int
-	Helped       int
+	Habits        []HabitStats
+	Sessions      int
+	Injected      int
+	Emitted       int
+	Carryover     int
+	Backstop      Usage
+	SessionTotal  int
+	SessionCoach  int
+	SessionHelped int
 }
 
 func (t TokenStats) Coach() int { return t.Injected + t.Emitted + t.Carryover + t.Backstop.Total() }
@@ -198,6 +198,7 @@ func Summarize(records []Record) ([]KindStats, TokenStats) {
 		return n
 	}
 	for _, r := range records {
+		measured := len(usage[sessionKey(r)]) > 0
 		before := tok.Coach()
 		carry := r.InjectedTokens * callsAfter(r)
 		switch r.Event {
@@ -221,7 +222,9 @@ func Summarize(records []Record) ([]KindStats, TokenStats) {
 				k.Watched++
 				if !recurred[sessionKey(r)+"|"+r.Kind+"|"+r.Pattern] {
 					k.Helped++
-					tok.Helped++
+					if measured {
+						tok.SessionHelped++
+					}
 				}
 			}
 		case EventOutcome:
@@ -237,7 +240,7 @@ func Summarize(records []Record) ([]KindStats, TokenStats) {
 				tok.Backstop.Add(*r.BackstopTurn)
 			}
 		}
-		if len(usage[sessionKey(r)]) > 0 {
+		if measured {
 			tok.SessionCoach += tok.Coach() - before
 		}
 	}
@@ -317,7 +320,7 @@ func FormatStats(stats []KindStats, tok TokenStats) string {
 		share = fmt.Sprintf("~%.1f%%", float64(tok.SessionCoach)*100/float64(tok.SessionTotal))
 	}
 	fmt.Fprintf(&b, "  ~coach share of session tokens: %s (main-thread usage %d)\n", share, tok.SessionTotal)
-	fmt.Fprintf(&b, "  ~tokens per helped nudge: %s", per(tok.Coach(), tok.Helped))
+	fmt.Fprintf(&b, "  ~tokens per helped nudge: %s", per(tok.SessionCoach, tok.SessionHelped))
 	return b.String()
 }
 

@@ -199,6 +199,60 @@ func TestCoachScanHoldsBackAnInFlightCall(t *testing.T) {
 	}
 }
 
+func TestCoachTranscriptSkipsOversizedLine(t *testing.T) {
+	path := writeTranscript(t, toolUse("large", strings.Repeat("x", coachScanMax)), toolUse("a", "ls"), toolResult("a", false))
+	next, calls := scanCoachTranscript(path, 0)
+	if next != coachScanMax || len(calls) != 0 {
+		t.Fatalf("first scan at %d, calls = %+v", next, calls)
+	}
+	_, calls = scanCoachTranscript(path, next)
+	if len(calls) != 1 || calls[0].ID != "a" {
+		t.Fatalf("resumed calls = %+v", calls)
+	}
+}
+
+func TestCoachTranscriptSkipsOversizedResultOfOpenCall(t *testing.T) {
+	use := toolUse("large", "ls")
+	result := strings.Replace(toolResult("large", false), "boom", strings.Repeat("x", coachScanMax), 1)
+	path := writeTranscript(t, use, result, toolUse("a", "ls"), toolResult("a", false))
+	var offset int64
+	for range 3 {
+		next, calls := scanCoachTranscript(path, offset)
+		if next <= offset {
+			t.Fatalf("stalled at %d", offset)
+		}
+		if len(calls) == 1 && calls[0].ID == "a" {
+			return
+		}
+		offset = next
+	}
+	t.Fatal("missed the call after the oversized result")
+}
+
+func TestCoachScansLeaveShortPartialLinesForNextRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "partial.jsonl")
+	if err := os.WriteFile(path, []byte("{}\n"+assistantUsage("a", 7, 5, 0, 0)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	next, _ := scanCoachTranscript(path, 3)
+	cursor, u := scanCoachUsage(path, coach.UsageCursor{UsageAt: 3}, time.Time{})
+	if next != 3 || cursor.UsageAt != 3 || u != (coach.Usage{}) {
+		t.Fatalf("partial line advanced transcript to %d, usage to %d (%+v)", next, cursor.UsageAt, u)
+	}
+}
+
+func TestCoachUsageSkipsOversizedLine(t *testing.T) {
+	path := writeTranscript(t, strings.Repeat(" ", coachScanMax)+assistantUsage("large", 50, 20, 0, 0), assistantUsage("a", 7, 5, 0, 0))
+	cursor, u := scanCoachUsage(path, coach.UsageCursor{}, time.Time{})
+	if cursor.UsageAt != coachScanMax || u != (coach.Usage{}) {
+		t.Fatalf("first scan at %d, usage = %+v", cursor.UsageAt, u)
+	}
+	_, u = scanCoachUsage(path, cursor, time.Time{})
+	if u != (coach.Usage{Calls: 1, Input: 7, Output: 5}) {
+		t.Fatalf("resumed usage = %+v", u)
+	}
+}
+
 func TestClaudePromptSpoolsOnlyCoachText(t *testing.T) {
 	env, root, out := promptEnv(t, true)
 	env.Agents, env.ConsentForTool = []string{name}, agents.New(Agent{}).ConsentForTool
@@ -231,6 +285,19 @@ func TestCoachUsageScanCountsCumulativeMessagesOnce(t *testing.T) {
 	}
 }
 
+func TestCoachUsageKeepsPriorMaximaThroughoutScan(t *testing.T) {
+	lines := []string{assistantUsage("a", 7, 5, 0, 0), assistantUsage("b", 3, 2, 0, 0)}
+	cursor, _ := scanCoachUsage(writeTranscript(t, lines...), coach.UsageCursor{}, time.Time{})
+	for i := range 100 {
+		lines = append(lines, assistantUsage(fmt.Sprint(i), 1, 1, 0, 0))
+	}
+	lines = append(lines, assistantUsage("a", 7, 42, 0, 0))
+	_, got := scanCoachUsage(writeTranscript(t, lines...), cursor, time.Time{})
+	if got != (coach.Usage{Calls: 100, Input: 100, Output: 137}) {
+		t.Fatalf("usage = %+v", got)
+	}
+}
+
 func TestPostToolBatchPreservesScannedFailure(t *testing.T) {
 	tr := writeTranscript(t,
 		toolUse("a", "go test ./x"), toolResult("a", true),
@@ -249,7 +316,7 @@ func TestPostToolBatchPreservesScannedFailure(t *testing.T) {
 }
 
 func TestCoachUsageUpdatesAcrossStops(t *testing.T) {
-	tr := writeTranscript(t, assistantUsage("a", 7, 5, 0, 0))
+	tr := writeTranscript(t, assistantUsage("a", 7, 5, 0, 0), assistantUsage("b", 3, 2, 0, 0))
 	env, _ := coachEnv(t, nil)
 	in := &claudeHookInput{SessionID: "s1", TranscriptPath: tr}
 	coachStop(env, in)
@@ -271,7 +338,7 @@ func TestCoachUsageUpdatesAcrossStops(t *testing.T) {
 			total.Add(*r.Usage)
 		}
 	}
-	if total != (coach.Usage{Calls: 1, Input: 7, Output: 42}) {
+	if total != (coach.Usage{Calls: 2, Input: 10, Output: 44}) {
 		t.Fatalf("usage = %+v", total)
 	}
 }

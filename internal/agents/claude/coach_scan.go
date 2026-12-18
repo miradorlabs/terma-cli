@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,37 +63,52 @@ type coachUse struct {
 
 var coachEditTools = map[string]bool{"Edit": true, "Write": true, "MultiEdit": true, "NotebookEdit": true}
 
-func scanCoachTranscript(path string, offset int64) (int64, []coach.Call) {
+func readCoachWindow(path string, offset int64) ([]byte, int64, bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return offset, nil
+		return nil, offset, false
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return offset, nil
+		return nil, offset, false
 	}
 	size := info.Size()
-	if offset > size || offset < 0 {
+	reset := offset > size || offset < 0
+	if reset {
 		offset = 0
 	}
-	jumped := size-offset > coachScanJump
-	if jumped {
+	if size-offset > coachScanJump {
 		offset = size - coachScanMax
 	}
-	buf := make([]byte, min(size-offset, coachScanMax))
-	n, err := f.ReadAt(buf, offset)
+	from := max(0, offset-1)
+	end := min(size, offset+coachScanMax)
+	buf := make([]byte, end-from)
+	n, err := f.ReadAt(buf, from)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return offset, nil
+		return nil, offset, reset
 	}
 	buf = buf[:n]
-	start := int64(0)
-	if jumped {
-		if i := bytes.IndexByte(buf, '\n'); i >= 0 {
-			start = int64(i + 1)
+	if from < offset {
+		i := bytes.IndexByte(buf, '\n')
+		if i < 0 {
+			return nil, max(offset, from+int64(n)), reset
 		}
+		buf, offset = buf[i+1:], from+int64(i+1)
 	}
-	return parseCoachLines(buf, offset, start)
+	return buf, offset, reset
+}
+
+func coachScanEnd(buf []byte, base, consumed int64) int64 {
+	if consumed == 0 && len(buf) == coachScanMax {
+		return base + coachScanMax
+	}
+	return base + consumed
+}
+
+func scanCoachTranscript(path string, offset int64) (int64, []coach.Call) {
+	buf, base, _ := readCoachWindow(path, offset)
+	return parseCoachLines(buf, base, 0)
 }
 
 func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {
@@ -137,9 +153,13 @@ func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {
 			}
 		}
 	}
-	next := base + pos
+	next := coachScanEnd(buf, base, pos)
 	for _, id := range order {
-		if u, ok := open[id]; ok && u.offset >= resolvedEnd && u.offset < next {
+		u, ok := open[id]
+		if !ok || (u.offset == base && len(buf) == coachScanMax) {
+			continue
+		}
+		if u.offset >= resolvedEnd && u.offset < next {
 			next = u.offset
 		}
 	}
@@ -176,34 +196,13 @@ type coachUsageLine struct {
 
 func scanCoachUsage(path string, cursor coach.UsageCursor, since time.Time) (coach.UsageCursor, coach.Usage) {
 	var u coach.Usage
-	f, err := os.Open(path)
-	if err != nil {
-		return cursor, u
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		return cursor, u
-	}
-	size := info.Size()
-	offset := cursor.UsageAt
-	if offset > size || offset < 0 {
+	buf, offset, reset := readCoachWindow(path, cursor.UsageAt)
+	if reset {
 		cursor = coach.UsageCursor{}
-		offset = 0
 	}
-	if size-offset > coachScanJump {
-		offset = size - coachScanMax
-	}
-	buf := make([]byte, min(size-offset, coachScanMax))
-	n, err := f.ReadAt(buf, offset)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return cursor, u
-	}
-	buf = buf[:n]
+	prior := cursor
+	cursor.UsageRecent = slices.Clone(prior.UsageRecent)
 	byID := map[string]coach.Usage{}
-	if cursor.UsageLast != "" {
-		byID[cursor.UsageLast] = cursor.UsageMax
-	}
 	pos := 0
 	for {
 		i := bytes.IndexByte(buf[pos:], '\n')
@@ -225,6 +224,9 @@ func scanCoachUsage(path string, cursor coach.UsageCursor, since time.Time) (coa
 		id, mu := l.Message.ID, l.Message.Usage
 		prev, seen := byID[id]
 		if !seen {
+			prev, seen = prior.PreviousUsage(id)
+		}
+		if !seen {
 			u.Calls++
 		}
 		next := coach.Usage{
@@ -236,8 +238,8 @@ func scanCoachUsage(path string, cursor coach.UsageCursor, since time.Time) (coa
 		u.CacheRead += next.CacheRead - prev.CacheRead
 		u.CacheCreation += next.CacheCreation - prev.CacheCreation
 		byID[id] = next
-		cursor.UsageLast, cursor.UsageMax = id, next
+		cursor.RememberUsage(id, next)
 	}
-	cursor.UsageAt = offset + int64(pos)
+	cursor.UsageAt = coachScanEnd(buf, offset, int64(pos))
 	return cursor, u
 }
