@@ -1,7 +1,20 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T11:07:28.024265076Z",
+  "generated_at": "2026-12-18T15:17:30.631047756Z",
   "harnesses": [
+    {
+      "id": "antigravity",
+      "name": "Antigravity CLI",
+      "vendor": "Google",
+      "homepage": "https://antigravity.google/product/antigravity-cli",
+      "source": null,
+      "changelog": "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
+      "latest": "1.6.0",
+      "support": "supported",
+      "versions_tracked": 1,
+      "first_tracked": "2026-12-17",
+      "last_change": null
+    },
     {
       "id": "claude",
       "name": "Claude Code",
