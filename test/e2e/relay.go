@@ -272,7 +272,7 @@ func (sb *Sandbox) StopRelay() {
 			}
 			continue
 		}
-		if stopProcess(pid) != nil {
+		if stopRelay(dir, pid) != nil {
 			return
 		}
 		for until := time.Now().Add(10 * time.Second); recordedPID(dir) == pid && time.Now().Before(until); {

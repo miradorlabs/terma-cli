@@ -3,9 +3,16 @@
 package e2e
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 var systemPath []string
@@ -53,8 +60,6 @@ func linkBinary(target, dir, name string) error {
 	return os.WriteFile(link, data, 0o755)
 }
 
-func (sb *Sandbox) writeShim() {}
-
 func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 func envDump(path string) string {
@@ -66,3 +71,69 @@ func printJoined(head, tail string) string {
 }
 
 func printWord(word string) string { return "Write-Output " + word }
+
+const shimConfig = "terma-shim.json"
+
+type termaShim struct {
+	Terma    string `json:"terma"`
+	Payloads string `json:"payloads"`
+}
+
+func (sb *Sandbox) writeShim() {
+	self, err := os.Executable()
+	if err != nil || sb.Terma == "" {
+		return
+	}
+	dir := filepath.Join(sb.Dir, "path")
+	cfg, _ := json.Marshal(termaShim{Terma: sb.Terma, Payloads: sb.payloadDir()})
+	if os.WriteFile(filepath.Join(dir, shimConfig), cfg, 0o600) != nil {
+		return
+	}
+	shim := filepath.Join(dir, "terma.exe")
+	_ = os.Remove(shim + ".tmp")
+	if os.Link(self, shim+".tmp") != nil {
+		data, err := os.ReadFile(self)
+		if err != nil || os.WriteFile(shim+".tmp", data, 0o755) != nil {
+			return
+		}
+	}
+	_ = os.Rename(shim+".tmp", shim)
+}
+
+func runAsTermaShim() {
+	self, err := os.Executable()
+	if err != nil || !strings.EqualFold(filepath.Base(self), "terma.exe") {
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(self), shimConfig))
+	if err != nil {
+		return
+	}
+	var cfg termaShim
+	if json.Unmarshal(data, &cfg) != nil || cfg.Terma == "" {
+		return
+	}
+	args := os.Args[1:]
+	var stdin io.Reader = os.Stdin
+	if len(args) >= 2 && args[0] == "hook" {
+		event := args[1]
+		if event == "--user" && len(args) >= 3 {
+			event = args[2]
+		}
+		payload, _ := io.ReadAll(os.Stdin)
+		_ = os.MkdirAll(cfg.Payloads, 0o755)
+		_ = os.WriteFile(filepath.Join(cfg.Payloads, fmt.Sprintf("%d-%s.json", time.Now().UnixNano(), event)), payload, 0o644)
+		stdin = bytes.NewReader(payload)
+	}
+	cmd := exec.Command(cfg.Terma, args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, os.Stdout, os.Stderr
+	err = cmd.Run()
+	var exit *exec.ExitError
+	switch {
+	case errors.As(err, &exit):
+		os.Exit(exit.ExitCode())
+	case err != nil:
+		os.Exit(1)
+	}
+	os.Exit(0)
+}

@@ -9,7 +9,7 @@ import (
 
 func processAlive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 
-func stopProcess(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) }
+func stopRelay(_ string, pid int) error { return syscall.Kill(pid, syscall.SIGTERM) }
 
 func killProcess(pid int) error { return syscall.Kill(pid, syscall.SIGKILL) }
 

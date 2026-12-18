@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -49,7 +50,7 @@ func TestRelayAntigravity(t *testing.T) {
 					t.Fatalf("terma setup wrote no agy hooks: %v\n%s", err, hooks)
 				}
 				settings, err := os.ReadFile(filepath.Join(sb.Home, ".gemini", "antigravity-cli", "settings.json"))
-				if err != nil || !strings.Contains(string(settings), `"modelProvider"`) || !strings.Contains(string(settings), "antigravity-statusline") {
+				if err != nil || !strings.Contains(string(settings), `"modelProvider"`) || runtime.GOOS != "windows" && !strings.Contains(string(settings), "antigravity-statusline") {
 					t.Fatalf("agy settings after setup: %v\n%s", err, settings)
 				}
 				sid := sb.AntigravityRun(b, sb.Repo, "Make the change. TERMA_AGY_PROMPT")

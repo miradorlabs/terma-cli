@@ -23,6 +23,8 @@ func linkBinary(target, dir, name string) error {
 	return os.Symlink(target, link)
 }
 
+func runAsTermaShim() {}
+
 func (sb *Sandbox) writeShim() {
 	shim := "#!/bin/sh\n" +
 		"# Records a hook's stdin, then runs terma with it. Written by the live suite.\n" +

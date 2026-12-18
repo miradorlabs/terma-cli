@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"syscall"
 
@@ -24,7 +25,12 @@ func processAlive(pid int) bool {
 	return windows.GetExitCodeProcess(h, &code) == nil && code == stillActive
 }
 
-func stopProcess(pid int) error { return killProcess(pid) }
+func stopRelay(dir string, pid int) error {
+	if !processAlive(pid) {
+		return errors.New("relay is not running")
+	}
+	return os.WriteFile(filepath.Join(dir, "stop"), []byte(strconv.Itoa(pid)+"\n"), 0o600)
+}
 
 func killProcess(pid int) error {
 	h, err := windows.OpenProcess(windows.PROCESS_TERMINATE, false, uint32(pid))
