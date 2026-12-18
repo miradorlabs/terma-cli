@@ -309,6 +309,23 @@ func TestClaudeAccountPinFollowPreservesPinWhenUnavailableOrOverridden(t *testin
 	if id, _ := f.accountID(); id != "account-a" {
 		t.Fatalf("malformed .claude.json overwrote pin: got %q, want account-a", id)
 	}
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
+		accountPath := filepath.Join(configDir, ".claude.json")
+		if err := os.Chmod(accountPath, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(accountPath, 0o600) })
+		if _, ok := sessionFunding(env, env.Cwd, "s", "", pinFollow); ok {
+			t.Fatalf("unreadable .claude.json reported pinOK=true")
+		}
+		f, ok = sessionFunding(env, env.Cwd, "unpinned-unreadable", "", pinFollow)
+		if id, _ := f.accountID(); !ok || id != "" {
+			t.Fatalf("unpinned unreadable .claude.json: got %q, %v, want empty, true", id, ok)
+		}
+		if err := os.Chmod(accountPath, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	hookruntest.WriteFile(t, configDir, ".claude.json", strings.Repeat("x", hookrun.EvidenceFileLimit+1))
 	f, ok = sessionFunding(env, env.Cwd, "s", "", pinFollow)
 	if id, _ := f.accountID(); !ok || id != "account-a" {

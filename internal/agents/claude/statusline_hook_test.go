@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -553,9 +555,24 @@ func TestClaudeQuotaRepinGuardsContentionUnavailableCorruptAndRetention(t *testi
 	if !captureQuota(env, &other) {
 		t.Fatal("other session observation missing")
 	}
-	captureContextObservation(env, &other)
+	expired := filepath.Join(filepath.Dir(statePath), "expired.json")
+	if err := os.WriteFile(expired, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pastRetention := env.Now.Add(-spool.MaxAge - time.Hour)
+	if err := os.Chtimes(expired, pastRetention, pastRetention); err != nil {
+		t.Fatal(err)
+	}
+	windowSize := int64(200000)
+	other.ContextWindow.ContextWindowSize = &windowSize
+	if !captureContextObservation(env, &other) {
+		t.Fatal("other session context observation missing")
+	}
 	if _, err := os.Stat(statePath); err != nil {
 		t.Fatalf("72h-old quota state was pruned: %v", err)
+	}
+	if _, err := os.Stat(expired); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("expired quota state was not pruned by context write: %v", err)
 	}
 
 	if err := os.WriteFile(statePath, []byte("{corrupt"), 0o600); err != nil {
