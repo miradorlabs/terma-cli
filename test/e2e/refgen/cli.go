@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -29,6 +30,7 @@ type cliCommand struct {
 var (
 	headingRe = regexp.MustCompile(`^([A-Za-z][A-Za-z ]*):\s*$`)
 	usageRe   = regexp.MustCompile(`(?i)^\s*usage:\s*(\S+)`)
+	usageOfRe = regexp.MustCompile(`(?i)^usage of\s+(.+?):\s*$`)
 	bracketRe = regexp.MustCompile(`\[(default|possible values|choices|env|aliases|alias)s?:\s*([^\]]*)\]`)
 	parenRe   = regexp.MustCompile(`\((choices|default|env):\s*([^()]*)\)`)
 	spaces    = regexp.MustCompile(`\s+`)
@@ -75,16 +77,17 @@ func parseHelp(text string) (usage []string, description string, sections map[st
 			usage = append(usage, spaces.ReplaceAllString(trimmed, " "))
 			continue
 		}
+		if usageOfRe.MatchString(line) {
+			flush()
+			inUsage = false
+			usage = append(usage, spaces.ReplaceAllString(trimmed, " "))
+			section, entryIndent = "options", -1
+			continue
+		}
 		if indentOf(line) == 0 && headingRe.MatchString(line) {
 			flush()
 			inUsage = false
-			h := headingRe.FindStringSubmatch(line)[1]
-			if strings.HasPrefix(strings.ToLower(h), "usage of ") {
-				usage = append(usage, spaces.ReplaceAllString(trimmed, " "))
-				section, entryIndent = "options", -1
-				continue
-			}
-			section, entryIndent = helpSection(h), -1
+			section, entryIndent = helpSection(headingRe.FindStringSubmatch(line)[1]), -1
 			continue
 		}
 		if trimmed == "" {
@@ -315,11 +318,16 @@ func itemizeCLI(program string, help map[string]string) map[string]*cliCommand {
 }
 
 func programOf(harness string, help map[string]string) string {
-	if m := usageRe.FindStringSubmatch(help["--help"]); m != nil {
-		return strings.TrimSuffix(m[1], ":")
-	}
-	if m := usageRe.FindStringSubmatch(help["-h"]); m != nil {
-		return m[1]
+	for _, key := range []string{"--help", "-h"} {
+		text := help[key]
+		if m := usageRe.FindStringSubmatch(text); m != nil {
+			return strings.TrimSuffix(m[1], ":")
+		}
+		for line := range strings.SplitSeq(text, "\n") {
+			if m := usageOfRe.FindStringSubmatch(line); m != nil {
+				return filepath.Base(strings.TrimSpace(m[1]))
+			}
+		}
 	}
 	return harness
 }

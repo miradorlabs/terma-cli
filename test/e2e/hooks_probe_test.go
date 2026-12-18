@@ -1313,9 +1313,11 @@ func TestAntigravityProbeHooks(t *testing.T) {
 		Placeholder(t, b, hooksPrompt, "<prompt>")
 		rec := filepath.Join(sb.Dir, "hook-recorder")
 		hooks := map[string]any{}
+		measured := map[string]bool{}
 		for _, e := range events {
 			if e == "PreToolUse" || e == "PostToolUse" {
 				hooks[e] = hookGroups(t, rec, e, "*", true)
+				measured[e] = true
 				continue
 			}
 			cmd, err := HookRecorderCommand(rec, e, hookMatchAll)
@@ -1343,6 +1345,11 @@ func TestAntigravityProbeHooks(t *testing.T) {
 		hookCalls := HookCallsIn(rec)
 		t.Logf("hooks run: %s", hookSequence(hookCalls))
 		probe := HooksProbeOf(supported, source, hookCalls, env, sb.Dir)
+		for e, s := range probe.Events {
+			if !measured[e] {
+				s.Matcher = nil
+			}
+		}
 		notFired(&probe, nil)
 		RecordProbe(t, b, "hooks", probe)
 		t.Logf("hooks probe of %s %s: %d events fired of %d, %v", b.Harness, b.Version, firedCount(probe), len(probe.Supported), time.Since(start).Round(time.Second))

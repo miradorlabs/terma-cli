@@ -2,12 +2,14 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +54,7 @@ func TestNewBuilds(t *testing.T) {
 		builds     map[string]string
 		pkgs       map[string][]string
 		ghReleases []map[string]any
+		ghPages    [][]map[string]any
 		want       string
 	}{
 		{name: "never published: the newest release alone", want: "claude=1.0.5"},
@@ -112,6 +115,13 @@ func TestNewBuilds(t *testing.T) {
 			ghReleases: []map[string]any{
 				ghRelease("v1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
 			}, want: "antigravity=1.6.0"},
+		{name: "github release follows Link next pagination", harness: "antigravity",
+			ghPages: [][]map[string]any{
+				{ghRelease("1.7.0", true, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz")},
+				{ghRelease("1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz")},
+			}, want: "antigravity=1.6.0"},
+		{name: "github release unknown capture platform waits", harness: "antigravity",
+			env: []string{"TERMA_REFERENCE_PLATFORMS=darwin-arm64 plan9-386"}, want: ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			harness := c.harness
@@ -141,6 +151,22 @@ func TestNewBuilds(t *testing.T) {
 					}
 					_ = json.NewEncoder(w).Encode(map[string]any{"versions": versions})
 				case "/github/repos/google-antigravity/antigravity-cli/releases":
+					if len(c.ghPages) > 0 {
+						page := 1
+						if p := r.URL.Query().Get("page"); p != "" {
+							n, err := strconv.Atoi(p)
+							if err != nil || n < 1 || n > len(c.ghPages) {
+								http.NotFound(w, r)
+								return
+							}
+							page = n
+						}
+						if page < len(c.ghPages) {
+							w.Header().Set("Link", fmt.Sprintf(`<http://%s%s?per_page=100&page=%d>; rel="next"`, r.Host, r.URL.Path, page+1))
+						}
+						_ = json.NewEncoder(w).Encode(c.ghPages[page-1])
+						return
+					}
 					rels := c.ghReleases
 					if rels == nil {
 						rels = []map[string]any{

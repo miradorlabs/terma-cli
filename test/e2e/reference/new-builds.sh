@@ -168,25 +168,27 @@ published_whole() {
 }
 
 github_assets_out() {
-	local version=$1 prefix=$2 platform os arch asset
+	local version=$1 prefix=$2 platform os arch asset checked=0
 	for platform in $capture_platforms; do
 		os=${platform%%-*}
 		arch=${platform#*-}
 		case "$os" in
 		darwin) os=mac ;;
 		linux) os=linux ;;
-		*) continue ;;
+		*) return 1 ;;
 		esac
 		case "$arch" in
 		arm64) arch=arm64 ;;
 		x64 | amd64) arch=x64 ;;
-		*) continue ;;
+		*) return 1 ;;
 		esac
+		checked=$((checked + 1))
 		asset="${prefix}_${os}_${arch}.tar.gz"
 		jq -e --arg v "$version" --arg a "$asset" '
 			any(.[]; .draft != true and .prerelease != true and (.tag_name | ltrimstr("v")) == $v
 				and any(.assets // [] | .[]; .name == $a))' <<<"$doc" >/dev/null || return 1
 	done
+	[ "$checked" -gt 0 ]
 }
 
 select_todo() {
@@ -241,15 +243,57 @@ github_published_whole() {
 	done
 }
 
+github_next_link() {
+	tr -d '\r' <"$1" | awk '
+		/^HTTP\// { link = "" }
+		tolower($0) ~ /^link:[[:space:]]*/ {
+			line = $0
+			sub(/^[^:]*:[[:space:]]*/, "", line)
+			link = link (link ? ", " : "") line
+		}
+		END {
+			n = split(link, parts, ",")
+			for (i = 1; i <= n; i++) {
+				low = tolower(parts[i])
+				if (low ~ /;[[:space:]]*rel[[:space:]]*=[[:space:]]*"?next"?([[:space:];]|$)/) {
+					if (match(parts[i], /<[^>]+>/)) {
+						print substr(parts[i], RSTART + 1, RLENGTH - 2)
+						exit
+					}
+				}
+			}
+		}
+	'
+}
+
+max_gh_pages=${TERMA_GITHUB_MAX_PAGES:-10}
 for entry in "${github_releases[@]}"; do
 	read -r harness repo prefix <<<"$entry"
 	watched "$harness" || continue
-	auth=(-H "Accept: application/vnd.github+json")
-	if [ -z "${TERMA_GITHUB_API:-}" ] && [ -n "${GITHUB_TOKEN:-}" ]; then
-		auth+=(-H "Authorization: Bearer $GITHUB_TOKEN")
-	fi
-	if ! doc=$(curl -fsSL --max-time 30 "${auth[@]}" "$github_api/repos/$repo/releases?per_page=100"); then
-		echo "::warning::could not read $repo's releases" >&2
+	next_url="$github_api/repos/$repo/releases?per_page=100"
+	seen_urls="|"
+	page=0
+	page_ok=1
+	: >"$vsort_dir/gh-pages.json"
+	while [ -n "$next_url" ] && [ "$page" -lt "$max_gh_pages" ]; do
+		case "$seen_urls" in *"|$next_url|"*) break ;; esac
+		seen_urls="${seen_urls}${next_url}|"
+		auth=(-H "Accept: application/vnd.github+json")
+		if [ -z "${TERMA_GITHUB_API:-}" ] && [ -n "${GITHUB_TOKEN:-}" ] && [[ "$next_url" == https://api.github.com/* ]]; then
+			auth+=(-H "Authorization: Bearer $GITHUB_TOKEN")
+		fi
+		if ! curl -fsSL --max-time 30 -D "$vsort_dir/gh-headers" "${auth[@]}" -o "$vsort_dir/gh-page.json" "$next_url"; then
+			echo "::warning::could not read $repo's releases" >&2
+			page_ok=0
+			break
+		fi
+		{ cat "$vsort_dir/gh-page.json"; printf '\n'; } >>"$vsort_dir/gh-pages.json"
+		next_url=$(github_next_link "$vsort_dir/gh-headers")
+		page=$((page + 1))
+	done
+	[ "$page_ok" -eq 1 ] || continue
+	if ! doc=$(jq -s 'add // []' "$vsort_dir/gh-pages.json"); then
+		echo "::warning::could not parse $repo's releases" >&2
 		continue
 	fi
 	releases=$(jq -r '.[] | select(.draft != true and .prerelease != true) | (.tag_name | ltrimstr("v"))' <<<"$doc" | { grep -E '^[0-9]+(\.[0-9]+)*$' || true; } | vsort -u)

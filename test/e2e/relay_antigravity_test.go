@@ -60,7 +60,7 @@ func TestRelayAntigravity(t *testing.T) {
 				if len(starts) == 0 {
 					t.Fatalf("no terma.session.start delivered for %s (hooks: %d stops)", sid, len(sb.HookPayloads("antigravity-stop")))
 				}
-				if got := starts[0].Attrs["gen_ai.main_agent.name"]; got != "" && got != "antigravity" {
+				if got := starts[0].Attrs["gen_ai.main_agent.name"]; got != "antigravity" {
 					t.Errorf("gen_ai.main_agent.name = %q, want antigravity", got)
 				}
 				if got := starts[0].Attrs["terma.main_agent.version"]; got != "" && got != b.Version {
@@ -72,11 +72,16 @@ func TestRelayAntigravity(t *testing.T) {
 				if len(sb.Delivered("terma.files.touched", sid, 10*time.Second)) == 0 {
 					t.Errorf("no terma.files.touched delivered for %s", sid)
 				}
-				time.Sleep(2 * time.Second)
 				var tools []string
-				for _, l := range sb.Receiver.Logs() {
-					if l.Attrs["session.id"] == sid && l.EventName == "terma.tool.call" {
-						tools = append(tools, l.Attrs["gen_ai.tool.name"])
+				for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+					tools = nil
+					for _, l := range sb.Receiver.Logs() {
+						if l.Attrs["session.id"] == sid && l.EventName == "terma.tool.call" {
+							tools = append(tools, l.Attrs["gen_ai.tool.name"])
+						}
+					}
+					if (slices.Contains(tools, "write_file") && slices.Contains(tools, "run_command")) || time.Now().After(deadline) {
+						break
 					}
 				}
 				for _, want := range []string{"write_file", "run_command"} {
@@ -91,8 +96,10 @@ func TestRelayAntigravity(t *testing.T) {
 				if leaked := leakedFieldsOf(e, "TERMA_TELEMETRY_REPLY"); (len(leaked) > 0) != pol.prompts {
 					t.Errorf("reply arrived in %v under prompts=%v", leaked, pol.prompts)
 				}
-				if leaked := leakedFieldsOf(e, "TERMA_AGY_TOOL_OUTPUT", "TERMA_AGY_WRITE"); (len(leaked) > 0) != pol.tools {
-					t.Errorf("tool content arrived in %v under tools=%v", leaked, pol.tools)
+				for _, marker := range []string{"TERMA_AGY_TOOL_OUTPUT", "TERMA_AGY_WRITE"} {
+					if leaked := leakedFieldsOf(e, marker); (len(leaked) > 0) != pol.tools {
+						t.Errorf("tool content %s arrived in %v under tools=%v", marker, leaked, pol.tools)
+					}
 				}
 				if pol.prompts && pol.tools {
 					msg := sb.Commit("add agy-new.txt")
@@ -128,15 +135,25 @@ func TestRelayAntigravityOnlyOptedIn(t *testing.T) {
 					sb.gitIn(dir, "remote", "add", "origin", "https://github.com/someone/uncollected.git")
 				}
 				sid := sb.AntigravityRun(b, dir, "TERMA_PERSONAL_WORK")
-				time.Sleep(3 * time.Second)
-				stops := sb.HookPayloads("antigravity-stop")
-				if !slices.ContainsFunc(stops, func(p map[string]any) bool { return p["conversationId"] == sid }) {
+				var stops []map[string]any
+				stopSeen := false
+				for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+					stops = sb.HookPayloads("antigravity-stop")
+					stopSeen = slices.ContainsFunc(stops, func(p map[string]any) bool { return p["conversationId"] == sid })
+					if stopSeen || time.Now().After(deadline) {
+						break
+					}
+				}
+				if !stopSeen {
 					t.Errorf("agy Stop hook did not fire for %s, so the control proves nothing (stops=%d)", sid, len(stops))
 				}
 				for _, l := range sb.Receiver.Logs() {
 					if l.Resource["service.name"] == "terma-cli" && l.Attrs["session.id"] == sid {
 						t.Errorf("antigravity in %s reached upstream: %s %v", place, l.EventName, l.Attrs)
 					}
+				}
+				if leaked := leakedFieldsOf(sb.Receiver.evidence(), "TERMA_PERSONAL_WORK"); len(leaked) > 0 {
+					t.Errorf("antigravity in %s leaked prompt to upstream: %v", place, leaked)
 				}
 			})
 		}

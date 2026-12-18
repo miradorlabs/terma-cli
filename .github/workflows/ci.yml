@@ -200,7 +200,7 @@ jobs:
       # OpenCode's oldest supported build of each major (internal/agents/opencode/minimum_version.go)
       # and its latest of each: OpenCode 1's in shard opencode-1, OpenCode 2's in opencode-2.
       TERMA_E2E_OPENCODE_VERSIONS: ${{ matrix.shard == 'opencode-2' && '2.0.0,2.4.1' || '1.16.0,1.19.6' }}
-      TERMA_E2E_GEMINI_VERSIONS: "0.62.0"
+      TERMA_E2E_GEMINI_VERSIONS: "0.74.1"
       TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.0"
       TERMA_E2E_DSH_VERSIONS: "0.2.0-rc.2"
       TERMA_E2E_COPILOT_VERSIONS: "1.0.96"

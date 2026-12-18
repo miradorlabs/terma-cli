@@ -131,6 +131,7 @@ func TestAntigravityProfileEgress(t *testing.T) {
 			},
 			hooks: true,
 		})
+		RecordSigning(t, b)
 	})
 }
 

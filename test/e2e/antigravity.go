@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,8 +15,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -82,30 +85,54 @@ func forEachAntigravity(t *testing.T, run func(t *testing.T, b Binary)) {
 	}
 }
 
+const maxGitHubReleasePages = 50
+
+var (
+	antigravityAPIBase      = "https://api.github.com"
+	antigravityDownloadBase = "https://github.com"
+
+	antigravityReleasesOnce sync.Once
+	antigravityReleasesList []string
+	antigravityReleasesErr  error
+)
+
 func antigravityReleases() ([]string, error) {
-	data, err := fetch("https://api.github.com/repos/" + antigravityRepo + "/releases?per_page=100")
-	if err != nil {
-		return nil, err
-	}
-	var rels []struct {
-		TagName    string `json:"tag_name"`
-		Draft      bool   `json:"draft"`
-		Prerelease bool   `json:"prerelease"`
-	}
-	if err := json.Unmarshal(data, &rels); err != nil {
-		return nil, err
-	}
+	antigravityReleasesOnce.Do(func() {
+		antigravityReleasesList, antigravityReleasesErr = loadAntigravityReleases()
+	})
+	return slices.Clone(antigravityReleasesList), antigravityReleasesErr
+}
+
+func loadAntigravityReleases() ([]string, error) {
 	seen := map[string]bool{}
+	seenURL := map[string]bool{}
 	var out []string
-	for _, r := range rels {
-		if r.Draft || r.Prerelease {
-			continue
+	next := antigravityAPIBase + "/repos/" + antigravityRepo + "/releases?per_page=100"
+	for page := 0; next != "" && page < maxGitHubReleasePages && !seenURL[next]; page++ {
+		seenURL[next] = true
+		data, nextURL, err := fetchWithLink(next)
+		if err != nil {
+			return nil, err
 		}
-		v := strings.TrimPrefix(r.TagName, "v")
-		if isRelease(v) && !seen[v] {
-			seen[v] = true
-			out = append(out, v)
+		var rels []struct {
+			TagName    string `json:"tag_name"`
+			Draft      bool   `json:"draft"`
+			Prerelease bool   `json:"prerelease"`
 		}
+		if err := json.Unmarshal(data, &rels); err != nil {
+			return nil, err
+		}
+		for _, r := range rels {
+			if r.Draft || r.Prerelease {
+				continue
+			}
+			v := strings.TrimPrefix(r.TagName, "v")
+			if isRelease(v) && !seen[v] {
+				seen[v] = true
+				out = append(out, v)
+			}
+		}
+		next = nextURL
 	}
 	sort.Slice(out, func(i, j int) bool { return versionLess(out[i], out[j]) })
 	return out, nil
@@ -132,8 +159,12 @@ func ensureAntigravity(version string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("antigravity %s: %w", version, err)
 	}
-	url := fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", antigravityRepo, version, asset)
+	url := fmt.Sprintf("%s/%s/releases/download/%s/%s", antigravityDownloadBase, antigravityRepo, version, asset)
 	data, err := fetch(url)
+	if errors.Is(err, errNotFound) && !strings.HasPrefix(version, "v") {
+		url = fmt.Sprintf("%s/%s/releases/download/v%s/%s", antigravityDownloadBase, antigravityRepo, version, asset)
+		data, err = fetch(url)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -155,9 +186,12 @@ func ensureAntigravity(version string) (string, error) {
 		if h.Typeflag != tar.TypeReg || (base != "antigravity" && base != "agy") {
 			continue
 		}
-		bin, err := io.ReadAll(io.LimitReader(tr, 512<<20))
+		bin, err := io.ReadAll(io.LimitReader(tr, maxDownloadBytes+1))
 		if err != nil {
 			return "", err
+		}
+		if int64(len(bin)) > maxDownloadBytes {
+			return "", fmt.Errorf("antigravity %s: binary exceeds %d bytes", version, maxDownloadBytes)
 		}
 		if err := writeBuild(path, bin); err != nil {
 			return "", err
@@ -174,7 +208,7 @@ func (sb *Sandbox) UseAntigravity(b Binary, url string) {
 	}
 	link := filepath.Join(binDir, "agy")
 	_ = os.Remove(link)
-	if err := os.Symlink(b.Path, link); err != nil {
+	if err := os.Symlink(abs(b.Path), link); err != nil {
 		sb.T.Fatal(err)
 	}
 	sb.ExtraEnv = append(sb.ExtraEnv, "GEMINI_API_KEY=synthetic", "GOOGLE_GEMINI_BASE_URL="+url, "AGY_CLI_DISABLE_AUTO_UPDATE=1")
@@ -190,10 +224,10 @@ func (sb *Sandbox) UseAntigravity(b Binary, url string) {
 
 func (sb *Sandbox) setAntigravityHooks(bin string) {
 	sb.T.Helper()
-	quoted := "'" + strings.ReplaceAll(bin, "'", `'\''`) + "'"
+	quoted := shellWord(bin)
 	entry := func(hook string, grouped bool) []any {
-		cmd := fmt.Sprintf("[ -x %s ] && %s hook --user %s || true", quoted, quoted, hook)
-		h := map[string]any{"type": "command", "command": cmd, "timeout": 10}
+		inner := fmt.Sprintf("[ -x %s ] && %s hook --user %s || true", quoted, quoted, hook)
+		h := map[string]any{"type": "command", "command": "sh -c " + shellWord(inner), "timeout": 10}
 		if grouped {
 			return []any{map[string]any{"matcher": "", "hooks": []any{h}}}
 		}

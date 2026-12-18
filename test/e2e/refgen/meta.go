@@ -84,10 +84,18 @@ func (m harnessMeta) compare(from, to string) string {
 
 func versionLess(a, b string) bool { return refdiff.VersionLess(a, b) }
 
-var fetcher = func(url string) ([]byte, error) {
+var (
+	linkFetcher = fetchPage
+	fetcher     = func(url string) ([]byte, error) {
+		body, _, err := fetchPage(url)
+		return body, err
+	}
+)
+
+func fetchPage(url string) ([]byte, string, error) {
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" && strings.HasPrefix(url, "https://api.github.com/") {
 		req.Header.Set("Authorization", "Bearer "+tok)
@@ -95,13 +103,21 @@ var fetcher = func(url string) ([]byte, error) {
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", url, resp.Status)
+		return nil, "", fmt.Errorf("%s: %s", url, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	const maxBytes = 64 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if int64(len(body)) > maxBytes {
+		return nil, "", fmt.Errorf("%s: response exceeds %d bytes", url, maxBytes)
+	}
+	return body, e2e.NextLink(strings.Join(resp.Header.Values("Link"), ", ")), nil
 }
 
 func releaseDates(m harnessMeta) map[string]time.Time {
@@ -126,28 +142,42 @@ func releaseDates(m harnessMeta) map[string]time.Time {
 	return dates
 }
 
+const maxGitHubReleasePages = 50
+
 func githubReleaseDates(repo string) map[string]time.Time {
-	data, err := fetcher("https://api.github.com/repos/" + repo + "/releases?per_page=100")
-	if err != nil {
-		return nil
-	}
-	var rels []struct {
-		TagName     string    `json:"tag_name"`
-		Draft       bool      `json:"draft"`
-		Prerelease  bool      `json:"prerelease"`
-		PublishedAt time.Time `json:"published_at"`
-	}
-	if json.Unmarshal(data, &rels) != nil {
-		return nil
-	}
 	out := map[string]time.Time{}
-	for _, r := range rels {
-		if r.Draft || r.Prerelease || r.PublishedAt.IsZero() {
-			continue
+	next := "https://api.github.com/repos/" + repo + "/releases?per_page=100"
+	seen := map[string]bool{}
+	for page := 0; next != "" && page < maxGitHubReleasePages && !seen[next]; page++ {
+		seen[next] = true
+		data, nextURL, err := linkFetcher(next)
+		if err != nil {
+			if page == 0 {
+				return nil
+			}
+			break
 		}
-		if v := strings.TrimPrefix(r.TagName, "v"); v != "" {
-			out[v] = r.PublishedAt
+		var rels []struct {
+			TagName     string    `json:"tag_name"`
+			Draft       bool      `json:"draft"`
+			Prerelease  bool      `json:"prerelease"`
+			PublishedAt time.Time `json:"published_at"`
 		}
+		if json.Unmarshal(data, &rels) != nil {
+			if page == 0 {
+				return nil
+			}
+			break
+		}
+		for _, r := range rels {
+			if r.Draft || r.Prerelease || r.PublishedAt.IsZero() {
+				continue
+			}
+			if v := strings.TrimPrefix(r.TagName, "v"); v != "" {
+				out[v] = r.PublishedAt
+			}
+		}
+		next = nextURL
 	}
 	return out
 }

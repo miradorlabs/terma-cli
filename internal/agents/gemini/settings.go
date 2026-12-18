@@ -107,7 +107,7 @@ func connectRelay(endpoint string, hookCommand []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := mergeHooks(top, own, true); err != nil {
+	if _, err := hookmgr.MergeEventHooksMap(top, own, true); err != nil {
 		return nil, fmt.Errorf("parse %s hooks: %w", settings, err)
 	}
 	if err := writeSettingsFile(settings, top); err != nil {
@@ -172,7 +172,7 @@ func disconnectRelay(token string) ([]string, error) {
 		if err != nil {
 			return removed.Paths, err
 		}
-		hooksChanged, err := mergeHooks(top, own, false)
+		hooksChanged, err := hookmgr.MergeEventHooksMap(top, own, false)
 		if err != nil {
 			return removed.Paths, fmt.Errorf("parse %s hooks: %w", settings, err)
 		}
@@ -185,61 +185,6 @@ func disconnectRelay(token string) ([]string, error) {
 		return removed.Paths, err
 	}
 	return append(removed.Paths, settings), nil
-}
-
-func mergeHooks(top map[string]json.RawMessage, own []hookmgr.EventHook, install bool) (bool, error) {
-	events := map[string][]json.RawMessage{}
-	if raw, ok := top["hooks"]; ok && len(raw) > 0 {
-		if err := json.Unmarshal(raw, &events); err != nil {
-			return false, err
-		}
-	}
-	if events == nil {
-		return false, errors.New("expected a JSON object")
-	}
-	changed := false
-	for _, h := range own {
-		entries := events[h.Event]
-		var kept []json.RawMessage
-		present := false
-		for _, entry := range entries {
-			if install && !present && h.Entry != nil && hookmgr.SameHookEntry(entry, h.Entry) {
-				kept = append(kept, entry)
-				present = true
-				continue
-			}
-			remaining, removed, err := hookmgr.WithoutTerma(entry)
-			if err != nil {
-				return false, err
-			}
-			changed = changed || removed
-			if remaining != nil {
-				kept = append(kept, remaining)
-			}
-		}
-		if install && !present && h.Entry != nil {
-			kept = append(kept, h.Entry)
-			changed = true
-		}
-		if len(kept) == 0 {
-			delete(events, h.Event)
-		} else {
-			events[h.Event] = kept
-		}
-	}
-	if !changed {
-		return false, nil
-	}
-	if len(events) == 0 {
-		delete(top, "hooks")
-		return true, nil
-	}
-	raw, err := hookmgr.MarshalJSON(events, "  ", "  ")
-	if err != nil {
-		return false, err
-	}
-	top["hooks"] = raw
-	return true, nil
 }
 
 func writeSettingsFile(settings string, top map[string]json.RawMessage) error {
