@@ -1,5 +1,67 @@
 {
   "schema_version": 1,
   "harness": "antigravity",
-  "steps": []
+  "steps": [
+    {
+      "version": "1.6.0",
+      "previous": "1.5.32",
+      "changes": [
+        {
+          "id": "support.capabilities.global.commits@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every commit carries its session now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content delivered when allowed now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content withheld when the project says so now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Telemetry reaches the project through the local relay now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.status",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma support: unsupported → supported",
+          "impact": "notable",
+          "documented": true
+        }
+      ]
+    },
+    {
+      "version": "1.5.32",
+      "previous": "1.5.31",
+      "changes": []
+    },
+    {
+      "version": "1.5.31",
+      "previous": "1.5.30",
+      "changes": []
+    },
+    {
+      "version": "1.5.30",
+      "previous": "1.5.29",
+      "changes": []
+    }
+  ]
 }

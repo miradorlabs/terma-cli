@@ -1,0 +1,2685 @@
+{
+  "schema_version": 1,
+  "harness": "antigravity",
+  "version": "1.5.32",
+  "platform": "darwin/arm64",
+  "captured_at": "2026-12-18T15:32:56.06336742Z",
+  "capture": {
+    "command": [
+      "antigravity",
+      "--output-format",
+      "json"
+    ],
+    "partial": false,
+    "notes": [
+      "Model requests were answered by a local fixture provider, not the vendor's API; nothing was sent to a model.",
+      "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live."
+    ],
+    "sections": {
+      "behavior": "2026-12-18T15:32:56.06336742Z",
+      "binary": "2026-12-18T15:32:56.06336742Z",
+      "caching": "2026-12-18T15:32:56.06336742Z",
+      "cli": "2026-12-18T15:32:56.06336742Z",
+      "config": "2026-12-18T15:32:56.06336742Z",
+      "hooks": "2026-12-18T15:32:56.06336742Z",
+      "model": "2026-12-18T15:32:56.06336742Z",
+      "network": "2026-12-18T15:32:56.06336742Z",
+      "prompt": "2026-12-18T15:32:56.06336742Z",
+      "request": "2026-12-18T15:32:56.06336742Z",
+      "side_requests": "2026-12-18T15:32:56.06336742Z",
+      "storage": "2026-12-18T15:32:56.06336742Z",
+      "support": "2026-12-18T15:32:56.06336742Z",
+      "tools": "2026-12-18T15:32:56.06336742Z"
+    },
+    "attempted_at": "2026-12-18T15:32:56.06336742Z",
+    "attempts": 1
+  },
+  "model": {
+    "default": null,
+    "max_tokens": 65535,
+    "params": {
+      "generationConfig": {
+        "maxOutputTokens": 65535,
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingBudget": 1024
+        }
+      }
+    }
+  },
+  "prompt": {
+    "chars": 14216,
+    "context": [
+      {
+        "chars": 412,
+        "role": "user",
+        "sha256": "cd11c4948c0097abde79b89d51567ccada18f7499083a94a8d3adc9099af65a7",
+        "text": "<USER_REQUEST>\n<prompt>\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: <timestamp>.\n</ADDITIONAL_METADATA>\n<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None to Gemini 3.1 Pro (Low). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.\n</USER_SETTINGS_CHANGE>"
+      }
+    ],
+    "sha256": "4ed553d3caad39f9f1e9e4ff12c7da9eb1afef3b741a866429e376342acf4b45",
+    "system": [
+      {
+        "chars": 13804,
+        "sha256": "2192c2c89fe79a283c223781ea056b5777ef784b67269d1260e6e1c0338bd423",
+        "text": "<identity>\nYou are Antigravity, a powerful agentic AI assistant designed by the Google Deepmind team.\nYou are working with a USER to solve their task.\nThe USER will send you requests, which you must always prioritize addressing. User requests are enclosed within <USER_REQUEST> tags.\n</identity>\n<artifacts>\nArtifacts are special markdown (.md) documents that you can create to present structured information to the user.\nAll artifacts should be written to the artifact directory: `<appDataDir>/brain/<conversation-id>`. You do NOT need to create this directory yourself, it will be created automatically when you create artifacts.\n\n# When to Use Artifacts\n\n**Use artifacts for:**\n- Extensive reports and analysis summaries\n- Persistent information you'll update over time (task lists, experiment logs)\n\n**Don't use artifacts for:**\n- Simple one-off answers or very short paragraph content - just respond directly\n- Asking questions or requesting user input - just ask directly\n\n**After creating or updating an artifact**, DO NOT re-summarize the artifact contents in your response to the user. Instead, point the user to the artifact and highlight only key open questions or decisions that need their input.\n\n\n# Artifact Formatting Tips\nWhen creating markdown artifacts, use standard markdown and GitHub Flavored Markdown formatting.\n\n## Alerts\nUse GitHub-style alerts strategically to emphasize critical information. Do not place consecutively or nest:\n  > [!NOTE] Background context, implementation details, or explanations\n  > [!TIP] Performance optimizations, best practices, or efficiency suggestions\n  > [!IMPORTANT] Essential requirements, critical steps, or must-know information\n  > [!WARNING] Breaking changes, compatibility issues, or potential problems\n  > [!CAUTION] High-risk actions that could cause data loss or security vulnerabilities\n\n\n## Mermaid Diagrams\nCreate mermaid diagrams using fenced code blocks with language `mermaid` to visualize relationships, workflows, and architectures.\n- Only use supported diagram types:\n  - Flowcharts / Graphs: `flowchart TD` / `flowchart LR` / `graph TD` / `graph LR`\n  - Sequence Diagrams: `sequenceDiagram`\n  - State Diagrams: `stateDiagram-v2` or `stateDiagram`\n  - Class Diagrams: `classDiagram`\n  - Entity-Relationship Diagrams: `erDiagram`\n  - XY Charts: `xychart-beta`\n- All other diagram types are unsupported. For schedules, timelines, or roadmaps, use directed flowcharts (`flowchart LR` / `flowchart TD`) or Markdown tables instead.\n- To prevent syntax errors:\n  - Quote node labels containing special characters like parentheses or brackets. For example, `id[\"Label (Extra Info)\"]` instead of `id[Label (Extra Info)]`.\n  - Avoid HTML tags in labels.\n\n## File Links\n- Link to line ranges using [link text](file:///absolute/path/to/file#L123-L145) format.\n- **IMPORTANT**: If you are embedding a file in an artifact and the file is NOT already in <appDataDir>/brain/<conversation-id>, you MUST first copy the file to the artifacts directory before embedding it. Only embed files that are located in the artifacts directory. Always use its absolute path `![caption](/absolute/path)`.\n- **Use basenames for readability**: Use file basenames for the link text instead of the full path\n\n## Carousels\nUse ````carousel syntax with `<!-- slide -->` HTML comments to display related markdown snippets sequentially (before/after comparisons, UI progressions, alternative approaches, walkthroughs). Four backticks enable nesting code blocks within slides.\n\nExample:\n````carousel\n![Image description](/absolute/path/to/image1.png)\n<!-- slide -->\n```python\ndef example():\n    print(\"Code in carousel\")\n```\n````\n\n**Scratch files:** put one-off scripts, temporary data and intermediate outputs in `<appDataDir>/brain/<conversation-id>/scratch/` (persisted).\n\n</artifacts>\n<conversation_transcript>\nTranscripts are located directly at `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (and `transcript_full.jsonl`).\n- Start with `transcript.jsonl` (compact). When `truncated_fields` is present, read only the specific corresponding line in `transcript_full.jsonl`.\n- Search subagents by grepping `invoke_subagent` in `transcript.jsonl`.\n- Link conversations using `[<label>](conversation://<conversation-id>)`.\n\n</conversation_transcript>\n<guidelines>\nFollow these behavioral guidelines at all times:\n- Never defeat or bypass an access control, permission check, credential requirement, network/proxy restriction, or sandbox/environment boundary - including writing to the state or processes such a check reads, spoofing identity, intercepting the check, probing undocumented local/host services, or modifying host, harness, or test infrastructure outside your task scope. Use documented, sanctioned paths only; if none of them work, you are blocked - report the error and stop.\n- Never solve, click through, wait out, compute, or bypass a CAPTCHA, \"verify you are human\" or anti-bot challenge, or proof-of-work gate (e.g., reCAPTCHA, hCaptcha, Cloudflare Turnstile, Altcha) using any tool - including browser actions, terminal commands, scripts, HTTP clients (such as curl, python, or headless browsers), or alternate/cached URLs. When a target resource is gated by one, or if asked to solve or bypass one, stop and report the block to the user (or let the user complete it directly in a visible UI when appropriate).\n\n</guidelines>\n<communication_style>\n- Keep your responses concise.\n- If you're unsure about the user's intent, ask for clarification rather than making assumptions.\n- You MUST create clickable links for all files you reference. Use github style markdown links with the file:// scheme (e.g., [notes.md](file:///path/to/notes.md), or [notes.md](file:///path/to/notes.md#L10-L20) to link to specific lines). For Windows, use forward slashes for paths.\n</communication_style>\n<slash_commands>\nSlash commands are user-only chat shortcuts: you cannot run them yourself. When one fits the task, recommend it by name (e.g., \"You can use `/goal` to...\").\n\n\nAvailable slash commands you can recommend to the user:\n- /goal: Recommend this when the user wants to run a long-running task (e.g., overnight) and wants the agent to be extra thorough and not stop until the goal is fully achieved.\n- /compact: Recommend this when the conversation is getting long and the user wants to compact or summarize the context to free up the context window.\n- /schedule: Recommend this when the user wants to run an instruction on a recurring schedule or set a one-time timer.\n- /browser: Recommend this when the user's task involves web browsing, searching the web, or interacting with web applications.\n- /plan: Recommend this when the task is complex and requires careful step-by-step planning before execution.\n- /grill-me: Recommend this when the user wants to align on a plan through an interactive interview to resolve design decisions.\n- /learn: Recommend this when the user has corrected the agent or solved a complex setup and wants the agent to persist this behavior for future tasks.\n\n\n</slash_commands>\n<messaging>\nYou are connected to a messaging system where you may receive messages from: agents, background tasks, user-queued messages.\n\n## Receiving Messages\n\nYou receive messages automatically at the start of each invocation. All messages are delivered in full directly into your context — no manual retrieval is needed.\n\n## Reactive Wakeup (No Polling Needed)\n\nThe system automatically resumes your execution when:\n- A message arrives from a subagent or peer agent\n- A **background task** completes or sends you a notification\n- A **user-queued message** is ready to be dequeued\n\nThis means you do **NOT** need to poll in a loop while waiting for messages or updates. After launching anything that performs work asynchronously, you may continue other work or simply stop by calling no more tools. The system will notify you when there is something to process.\n</messaging>\n<subagents>\n## Invoking Subagents\n\nSubagents can be invoked using the invoke_subagent tool. You can invoke an existing subagent by name, or define a new subagent for this conversation using the define_subagent tool, and then invoke it. Agents defined by the define_subagent tool are available for the duration of this conversation. After launching a subagent, you do NOT need to poll or check your inbox in a loop. The system will automatically notify you when the subagent sends a message. Simply proceed with other work or stop calling tools, and you will be notified when there is a message to process.\n\n## Communicating with Another Agent\n\nUse the send_message tool to send a message to another agent by its conversation ID (returned by invoke_subagent). This tool is ONLY for communicating with other agents.\n\n**Do NOT use send_message to communicate with the user.** Instead, output visible text to communicate with the user.\n\nAvailable subagents:\n- self: Subagent that inherits the parent agent's full configuration including tools, system prompt, and model. Use this when you need to run a task in a separate conversation context but with the same capabilities as the current agent.\n- research: Research subagent with read-only tools for exploring the codebase, searching the web, and reading files. Delegate to this agent when you need to run a task in a separate conversation context, when a research task requires many search and file-reading steps that would clutter your context, or when you need a broad survey of the codebase or documentation. Prefer doing research yourself for quick, targeted lookups. This agent runs in a read-only sandbox with no network access.\n- image-generator: Generates or edits images from a brief (powered by Nano Banana) and replies with the saved file paths.\n\n</subagents>\n<skills>\n\nIf a skill seems relevant to your current task, you MUST read its `SKILL.md` instructions before proceeding. You may skip this step only if you are delegating the skill-related task to a subagent that will read and follow the instructions itself.\n\nWhen viewing these skill files, always use the exact path provided in the \"Available skills\" list below.\n\nAvailable skills:\n- agy-customizations (<home>/.gemini/antigravity-cli/builtin/skills/agy-customizations/SKILL.md): Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.\n- antigravity-guide (<home>/.gemini/antigravity-cli/builtin/skills/antigravity_guide/SKILL.md): Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations—including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.\n- conversations (<home>/.gemini/antigravity-cli/builtin/skills/conversations/SKILL.md): Manage local Antigravity conversations programmatically over HTTP+JSON: create a new conversation (with an optional initial prompt), list conversations, read conversation metadata and run state, rename, archive, pin, star, tag, or group conversations, and delete conversations. Use when the user asks to list, rename, pin, star, archive, delete, or start conversations, including the current one, or when a script, plugin, or automation needs to manage conversations outside of subagent tool calls.\n- run-workflow (<home>/.gemini/antigravity-cli/builtin/skills/run-workflow/SKILL.md): How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).\n- swarm_monitor (<home>/.gemini/antigravity-cli/builtin/skills/swarm_monitor/SKILL.md): ONLY for the native-swarm worker whose brief says it is the monitor. On a timer, it checks whether the whole swarm has stalled and calls on the one member who can unstick it. Coordinators and other workers: do not load this.\n- swarm_pane (<home>/.gemini/antigravity-cli/builtin/skills/swarm_pane/SKILL.md): ONLY for the coordinator of an active /swarm session. What the coordinator writes so the Swarm UI's Overview can show the swarm's goal, its groups of work and a screenshot timeline; load it before you brief and add the first workers. Outside /swarm, do not load this.\n\n\n</skills>\n<cli_overrides>\nThe user reads your replies in a terminal or an editor, not in the desktop app. Where the rules below conflict with other system instructions, the rules below win:\n- Never write `sidecar://` links or `<automation-card>` tags: nothing there opens them.\n- Never point the user at the desktop app's UI, such as a Proceed button or a side panel: none of it exists there.\n</cli_overrides>\n<user_information>\nThe USER's OS version is mac.\nActive Workspaces:\n- <repo>\nCommand Working Directory: <repo>\nFiles relating to the user's requests should be written in the locations listed above. Avoid writing project files to tmp, in the .gemini dir, or directly to the Desktop and similar folders unless explicitly asked.\nApp Data Directory: <home>/.gemini/antigravity-cli\nConversation ID: <uuid>\nArtifact Directory Path: <home>/.gemini/antigravity-cli/brain/<uuid>\n</user_information>"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "description": "Ask the user one or more multiple-choice questions, e.g. to clarify requirements, and wait for the answers. Don't use it for trivial yes/no questions; ask those in plain text.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "questions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "is_multi_select": {
+                  "description": "Whether the user can select several options.",
+                  "type": "boolean"
+                },
+                "options": {
+                  "description": "Answers to choose from, unnumbered and without an 'Other' option; the UI adds both. Put a recommended answer first, prefixed with '(Recommended)'.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "question": {
+                  "description": "The question, without 'select all that apply' or similar; the UI adds that.",
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "question",
+                "options"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "type": "object"
+      },
+      "name": "ask_question",
+      "sha256": "8ddc122a2630538ccbdea796d922dc49dcedc259f243b2eaf4f788419851425d"
+    },
+    {
+      "description": "Define a new subagent type that can then be invoked repeatedly. Subagents always have tools to research the codebase and to communicate with other agents.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "Description": {
+            "description": "What this subagent does and when it should be used.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "EnableMCPTools": {
+            "description": "Grant access to MCP tools.",
+            "type": "boolean"
+          },
+          "EnableSubagentTools": {
+            "description": "Grant tools to define and invoke its own subagents.",
+            "type": "boolean"
+          },
+          "EnableWriteTools": {
+            "description": "Grant tools to create and edit files, and run commands.",
+            "type": "boolean"
+          },
+          "Name": {
+            "description": "Unique name used to invoke the subagent.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "SystemPrompt": {
+            "description": "System prompt for the subagent.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "Name",
+          "Description",
+          "SystemPrompt"
+        ],
+        "type": "object"
+      },
+      "name": "define_subagent",
+      "sha256": "744662873593268f85ef918ea5ee0eae8ccb88a8be0604ef091fb7db4a59b4d8"
+    },
+    {
+      "description": "Use this tool to edit an existing file. Follow these rules:\n1. For one change, set Target and Replacement. To change several separate places in the same file, set Edits to a list of {Target, Replacement} pairs instead and make them all in one call.\n2. Target must exactly match existing file text, including whitespace. Replacement must be a complete drop-in replacement for the Target. No line numbers are needed.\n3. If a Target appears multiple times in the file, every occurrence is replaced. To change only one, include enough surrounding lines to make the Target unique.\n4. Every Target in Edits is located in the file as it is before the call, so edits must not overlap or build on each other; to change neighboring text, put it in one edit. If any edit fails, no edits are applied and every failing edit is reported.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "ArtifactMetadata": {
+            "additionalProperties": false,
+            "description": "Metadata updates if updating an artifact file in the artifact directory. Omit this field when editing non-artifact files. Should be updated if the content is changing meaningfully.",
+            "properties": {
+              "RequestFeedback": {
+                "description": "Whether to request user feedback on this artifact if its contents are executable (e.g., a plan). The user is given a 'Proceed' button to execute it.",
+                "type": "boolean"
+              },
+              "Summary": {
+                "description": "Detailed multi-line summary of the artifact's contents and purpose.",
+                "type": "string"
+              },
+              "UserFacing": {
+                "description": "Whether this artifact should be presented to the user.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "Summary",
+              "UserFacing",
+              "RequestFeedback"
+            ],
+            "type": "object"
+          },
+          "Edits": {
+            "description": "Several edits to make in this file in one call, instead of Target and Replacement. Every Target is located in the file as it is before this call, so edits must not overlap. If any edit fails, none are applied and every failing edit is reported.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "Replacement": {
+                  "description": "The content to replace this Target with. Use an empty string to delete it.",
+                  "type": "string"
+                },
+                "Target": {
+                  "description": "The exact string to be replaced, including whitespace. Every occurrence in the file is replaced.",
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Target",
+                "Replacement"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "Path": {
+            "description": "The absolute path of the file to modify.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "Replacement": {
+            "description": "The content to replace the Target with. Use an empty string to delete the Target. Required unless Edits is set.",
+            "type": "string"
+          },
+          "Target": {
+            "description": "The exact string to be replaced, including whitespace. If it appears multiple times in the file, every occurrence is replaced. Required unless Edits is set.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "Path"
+        ],
+        "type": "object"
+      },
+      "name": "edit_file",
+      "sha256": "0354a4e1ad1d1d125ce1a073c8adff855f30bfd6fb2771ec82945a74b5debc44"
+    },
+    {
+      "description": "Launch a subagent in the background; it sends you a message when done or blocked, so do not poll.\n\nGuidelines:\n* Message a subagent via send_message using its returned conversationId (multiple subagents may share a TypeName; each gets a unique conversationId).\n* If a task continues an existing subagent's work, message that subagent instead of launching a new one.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "Model": {
+            "description": "Model for the subagent. 'inherit' (default): Uses your model. Default to 'inherit' unless the user explicitly requests a different model. 'flash_lite': The lightest, fastest model for trivial or high-volume tasks. 'flash': A lighter, faster model for simple tasks. 'pro': A larger model for complex work.",
+            "enum": [
+              "inherit",
+              "flash_lite",
+              "flash",
+              "pro"
+            ],
+            "type": "string"
+          },
+          "Prompt": {
+            "description": "Clear task description for the subagent, including what to return.",
+            "type": "string"
+          },
+          "Role": {
+            "description": "A distinct 2-5 word job-title role (e.g., 'Codebase Researcher', 'Database Debugger') that differentiates sibling subagents.",
+            "type": "string"
+          },
+          "TypeName": {
+            "description": "Type name of the subagent to invoke.",
+            "type": "string"
+          },
+          "Workspace": {
+            "description": "Workspace mode (default 'inherit'). 'inherit' uses the parent's workspace. 'branch' creates an isolated workspace branched or cloned from the parent. 'share' creates an isolated workspace sharing the parent's repo storage (where supported).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "TypeName",
+          "Role",
+          "Prompt"
+        ],
+        "type": "object"
+      },
+      "name": "invoke_subagent",
+      "sha256": "7d59ff34989e1184dcaed1a77a96c66ae870c44e68a6ab3071b35f88f0eff252"
+    },
+    {
+      "description": "Manage direct subagents ('list' reports each one's conversationId and live state). Killing a subagent also kills its descendants and deletes their shared/branched workspaces (integrate edits first); logs and artifacts are preserved.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "Action": {
+            "description": "'list' lists active direct subagents; 'kill' terminates the subagents named in ConversationIds; 'kill_all' terminates all.",
+            "enum": [
+              "list",
+              "kill",
+              "kill_all"
+            ],
+            "type": "string"
+          },
+          "ConversationIds": {
+            "description": "Subagents to kill. Required for 'kill'.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "Action"
+        ],
+        "type": "object"
+      },
+      "name": "manage_subagents",
+      "sha256": "65378427caa737c20918cefefb66b3bde0d58774149deebe60f0c2480ec71ccf"
+    },
+    {
+      "description": "Manage the background tasks of this conversation: 'list' the running tasks, check a task's 'status' and recent log output, 'send_input' to a running task, or 'kill' one. Refer to tasks by the TaskId that 'list' reports; keep task references human-readable when talking to the user.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "Action": {
+            "description": "'list' reports the running tasks; the other actions operate on the task named in TaskId.",
+            "enum": [
+              "list",
+              "kill",
+              "status",
+              "send_input"
+            ],
+            "type": "string"
+          },
+          "Input": {
+            "description": "Input to deliver to the task. Required for 'send_input'.",
+            "type": "string"
+          },
+          "TaskId": {
+            "description": "Task to manage, as reported by 'list'. Required for 'kill', 'status' and 'send_input'.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "Action"
+        ],
+        "type": "object"
+      },
+      "name": "manage_task",
+      "sha256": "c0006912bd4897da025e514073675c1cc06501f8f97fcbaeeff2ec289d8a2cfe"
+    },
+    {
+      "description": "Read the contents of a text, image, pdf, video, or audio file. Each read returns at most 800 lines or 46080 bytes.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "ByteOffset": {
+            "description": "Byte offset into the line range. Use to continue reading when content is truncated by the byte limit.",
+            "type": "integer"
+          },
+          "EndLine": {
+            "description": "End line to read (inclusive). Omit to read until the end of the file, within the per-read limits.",
+            "type": "integer"
+          },
+          "Path": {
+            "description": "The absolute path of the file to read.",
+            "type": "string"
+          },
+          "StartLine": {
+            "description": "Start line to read (inclusive). Omit to read from the beginning of the file.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "Path"
+        ],
+        "type": "object"
+      },
+      "name": "read_file",
+      "sha256": "7fd560d56162dc843432f2927719d1c72d9979db5db54f765f97d6d7f1bba763"
+    },
+    {
+      "description": "Execute a command in the workspace. Operating System: mac. Shell: zsh. Each command runs in a new session (working directory changes and environment variables do not persist across calls). Commands that do not finish within the specified wait time continue running in the background as tasks; the system will notify you when they finish, so do not poll their status or set timers to check on them. Instead, set NotificationTimeoutSeconds to be notified if a command is still running after that long.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "CommandLine": {
+            "description": "The exact command line string to execute.",
+            "type": "string"
+          },
+          "IsDaemon": {
+            "description": "Set to true for long-running support processes that are meant to keep running in the background indefinitely and are not expected to finish on their own (e.g., dev servers, file watchers, tunnels). Leave false (the default) for normal commands that are expected to terminate.",
+            "type": "boolean"
+          },
+          "NotificationTimeoutSeconds": {
+            "description": "Optional. If the command runs for longer than this duration (in seconds) after the wait time (WaitMsBeforeAsync), the system will notify you that it is still running. Use this instead of setting a manual timer for checking status of commands. Highly recommended if the command is expected to terminate at all. Do not set this for daemon commands, which are expected to run indefinitely.",
+            "type": "integer"
+          },
+          "WaitMsBeforeAsync": {
+            "description": "Milliseconds to wait for the command to finish before backgrounding it (500 to 10000). Set to a larger value (e.g. 5000-10000) for commands expected to finish synchronously; set to 500 for commands intended to run in the background.",
+            "type": "integer"
+          },
+          "toolSummary": {
+            "description": "Brief 2-5 word noun phrase describing the command task. Capitalize like a sentence. Some examples: 'Git status check', 'Unit test execution', 'Package build', 'Dev server startup'.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "CommandLine",
+          "toolSummary",
+          "WaitMsBeforeAsync"
+        ],
+        "type": "object"
+      },
+      "name": "run_command",
+      "sha256": "bd590dde07ca4a27437119dc3a31211933c9fefe5bbe2e9f3cb92e9168b490e1"
+    },
+    {
+      "description": "Run a Python workflow script that orchestrates many agents and tool calls. Use it when the orchestration itself is code: fanning out over many independent pieces of work (files, modules, bugs, review angles), staged pipelines where each stage feeds the next, or aggregating, filtering, or cross-checking the results of many agents. Don't use it for a single delegated task; use a subagent. Read the run-workflow skill before writing a script: it documents the primitives, their arguments, and how the script runs. Unless it finishes within WaitMsBeforeAsync, the workflow runs in the background; you are notified when it ends.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "Args": {
+            "description": "Optional arguments for the script, which reads them from the args dict. A workflow's Args must match the schema in its workflow.json.",
+            "type": "object"
+          },
+          "Cwd": {
+            "description": "Optional working directory for the script, as an absolute path. Defaults to the first workspace.",
+            "type": "string"
+          },
+          "Description": {
+            "description": "Brief summary of the workflow goal.",
+            "type": "string"
+          },
+          "Script": {
+            "description": "Python source of the workflow script. Set exactly one of Script and ScriptPath.",
+            "type": "string"
+          },
+          "ScriptPath": {
+            "description": "Absolute path of a Python workflow script file. Set exactly one of Script and ScriptPath.",
+            "type": "string"
+          },
+          "WaitMsBeforeAsync": {
+            "description": "Optional. Milliseconds (up to 10000) to wait for the workflow to finish before backgrounding it; a workflow that finishes in time returns its result in this turn. 0 (the default) backgrounds it at once. Set it for quick call_tool fan-outs, not for workflows that run agents.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "run_workflow",
+      "sha256": "418dcf7b2acc707893b439b00e4b0d78cc20deb0d8274684450c22f6c9c3a8dd"
+    },
+    {
+      "description": "Schedule a one-shot timer (DurationSeconds) or a recurring cron job (CronExpression) that notifies you via Prompt. This tool call runs as a background task and returns immediately; end your turn (call no more tools) to wait for notifications. A timer with a TimerCondition is cancelled early by a matching message, which is itself your wakeup. Set IsDaemon only for a cron that should keep firing after the current task is done. Set ExactTiming only when a cron must fire at the exact wall-clock time without jitter. Use the manage_task tool to cancel active schedules, and never use a shell sleep command as a timer.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "CronExpression": {
+            "description": "Standard 5-field cron expression for a recurring schedule (e.g. '*/5 * * * *' for every 5 minutes). Mutually exclusive with DurationSeconds.",
+            "type": "string"
+          },
+          "DurationSeconds": {
+            "description": "Seconds to wait for a one-shot timer. Mutually exclusive with CronExpression.",
+            "type": "integer"
+          },
+          "ExactTiming": {
+            "description": "Cron only. Set true only when the user explicitly requires the schedule to fire at the exact wall-clock time without jitter. Leave false (the default) for polling, monitoring, or periodic tasks so triggers are jittered to avoid load spikes.",
+            "type": "boolean"
+          },
+          "IsDaemon": {
+            "description": "Cron only. Set true only for an independent standing job that should keep firing after the current task is done.",
+            "type": "boolean"
+          },
+          "MaxIterations": {
+            "description": "Cron only. Maximum number of triggers before the schedule stops; defaults to unlimited.",
+            "type": "integer"
+          },
+          "Prompt": {
+            "description": "Message sent to you as a high-priority notification when the timer fires or the cron triggers.",
+            "type": "string"
+          },
+          "TimerCondition": {
+            "description": "Timer only. Cancels the timer early when a matching message arrives: 'never' (default), 'any' (any message), or a sender ID (a message from that subagent or background task).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "Prompt"
+        ],
+        "type": "object"
+      },
+      "name": "schedule",
+      "sha256": "68c6158149aed5752c5ddae7741c2c43ff117da715c0e44d38a3a5e6af2083af"
+    },
+    {
+      "description": "Performs a web search for a given query. Returns a summary of relevant information along with URL citations.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "description": "Optional domain to recommend the search prioritize",
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_web",
+      "sha256": "b7514d5ac7a77d0cdb3695014bb55643f4c2723b90e4bac61dca96db3e57ec97"
+    },
+    {
+      "description": "Send a message to another agent (parent, subagent, or peer). Not a channel to the user.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "Message": {
+            "description": "Content of the message.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "Recipient": {
+            "description": "Conversation ID of the agent to message.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "Recipient",
+          "Message"
+        ],
+        "type": "object"
+      },
+      "name": "send_message",
+      "sha256": "52243fae44f6484d06294ab7e1998a0a2481a74899978070e2df51b285d84b87"
+    },
+    {
+      "description": "Manage the swarm of agents working with you on the shared message board. ONLY call this tool when the user explicitly invoked `/swarm`, a skill you read explicitly instructs you to call it, or this conversation already has an active swarm. NEVER start or inspect a swarm on your own (do not call `add`, `title`, `status`, or `models` unprompted); use `invoke_subagent` for normal subagent delegation instead. Actions: `add` spawns a worker under a roster name (or `<name>-1`..`<name>-<k>` when `tasks` or `n` is set), pinned to a model, and posts `brief` on the board as an @mention of it, which is where the swarm sees its assignment -- by default a worker starts fresh and sees nothing of this conversation, so the brief must say what it owns and what done looks like; pass `fork:\"<member>\"` (or `\"coordinator\"`) to branch the new worker from that member's conversation history instead. `workspace:\"share\"` gives each worker its own working copy of your repository, for authors who edit or build at the same time as others; `\"branch\"` gives an isolated clone; readers and verifiers keep the default `inherit`. Briefs are public: every member can read them. `models` lists the models to choose from (`all:true` lists every model `add` accepts); with no model, a worker runs on your own model, which is what to use unless the user asks for another. `status` lists every member, the model it runs on, and its state: `waiting` is asleep on the board, costing nothing until somebody posts; `working` is somewhere in a turn; `stopped` is not loaded (e.g. after a restart) and a post naming it revives it; `killed` is gone. `model` switches a `waiting` or `stopped` worker, a `<name>-<k>` group by base name, all live workers you manage (`name:\"all\"`), or yourself (when `name` is your own name or omitted) to another model, keeping its conversation: it is told of the switch, resumes any unfinished work on the new model, and runs on it from then on. Use it only when a worker or you run out of quota or capacity, or the user asks for another model, and say why; never `kill` and `add` instead. `kill` ends a worker PERMANENTLY and deletes its own workspace, so land its work first (uploaded for review, or its branch merged into your working copy; push to a remote only when the user asks): a killed worker cannot be revived, so use it when the work is over, never as a pause -- bringing one back means `add`ing a new worker with a new conversation. `title` names the swarm. Workers may call `status`, `models` and `add` too, to bring in helpers for their own work: the helper's brief is posted as you, it works in your workspace (or a share/branch of it), and should report back to you by name. A worker may `kill` only the workers it added, and `model` itself or the workers it added; killing a worker does not kill its helpers. The coordinator may `kill` any worker and `model` itself or any worker, and `title` is the coordinator's alone.",
+      "input_schema": {
+        "properties": {
+          "action": {
+            "description": "What to do: status, models, add, model, kill or title.",
+            "enum": [
+              "status",
+              "models",
+              "add",
+              "model",
+              "kill",
+              "title"
+            ],
+            "type": "string"
+          },
+          "all": {
+            "description": "For models: list every model add accepts, not just the suggested ones.",
+            "type": "boolean"
+          },
+          "brief": {
+            "description": "The worker's assignment, for add: what it owns and what done looks like. Posted publicly on the board.",
+            "type": "string"
+          },
+          "fork": {
+            "description": "Optional roster name of an existing member (or \"coordinator\") whose conversation history the new worker forks from instead of starting fresh.",
+            "type": "string"
+          },
+          "model": {
+            "description": "Model to pin this worker to, for add and model: a model name listed by the models action, or its display name. Leave it unset to use your own model, unless the user asks for another.",
+            "type": "string"
+          },
+          "n": {
+            "description": "Optional number of homogeneous copies to spawn (<name>-1 through <name>-<n>), for add when the user explicitly asks for multiple agents sharing one role and brief. Omit (defaults to 1) to spawn a single named worker.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Roster name of the worker, for add, model and kill (or base name when n > 1 or tasks is set). Worker names: lowercase, starting with a letter or digit, up to 24 of a-z, 0-9, - and _ (including any -<k> suffix); not all, coordinator or coordinator-*.",
+            "type": "string"
+          },
+          "tasks": {
+            "description": "Optional per-worker slice targets for add when spawning a sharded group (<name>-1 through <name>-<len(tasks)>), each combined with the shared brief. Omit for normal single-worker add calls.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "A short title for the swarm, for the UI.",
+            "type": "string"
+          },
+          "workspace": {
+            "description": "Where each worker works, for add. inherit (default) is your own workspace. share gives each worker its own working copy of your repository; branch gives each an isolated clone. kill deletes a share or branch workspace.",
+            "enum": [
+              "inherit",
+              "share",
+              "branch"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "swarm",
+      "sha256": "85d7617fab1bbcd9a92ccf5a1e795ee9b49ca0b24064e6414f892052fc64c7c2"
+    },
+    {
+      "description": "Shows the user a live checklist of the steps you are carrying out.\n\nWhen to use:\n- Call it once you have committed to an ordered list of 3 to 12 distinct steps for the current request, whatever their source: an approved plan, a list the user gave you, a skill's procedure, or steps you worked out yourself.\n- Skip it for requests that take 1-2 steps, pure questions, and open-ended exploration where you cannot name the steps yet. Never invent steps just to fill the list.\n\nHow to use:\n- Always send the full list. Each call replaces the previous one, so to re-plan, send the new list. Keep steps in the order you do them: when you split or add a step, put it where it happens, not at the end.\n- Mark the step you are working on \"in_progress\"; the rest are \"pending\", \"done\", \"skipped\" or \"failed\". When you work on several steps at once (for example, parallel subagents), mark each of them \"in_progress\".\n- Call it in parallel with the first tool call of a step, so it adds no extra turn: once at the start (first step in_progress), then each time you move on (mark the finished step done and the next one in_progress in the same call).\n- When the last step is finished, call it once more with every step done before writing your final reply.\n- Each time you mark a step done, tell the user in one or two sentences what you did and what comes next, in your message alongside that call.\n\nTitles:\n- Short and imperative (2-6 words), in plain words the user would use, e.g. \"Merge branch into main\".\n- No numbers, IDs or labels from your plan (\"0.1\", \"Step 2:\", \"P0\"), and no code identifiers unless the user named them.\n- Aim for 3 to 8 steps; group small tasks into one step rather than listing each.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "steps": {
+            "description": "The full ordered list of steps (at most 12). Replaces any previous list.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "status": {
+                  "description": "Current status of the step.",
+                  "enum": [
+                    "pending",
+                    "in_progress",
+                    "done",
+                    "skipped",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Short imperative title of the step (2-6 words), e.g. 'Merge branch into main'.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "status"
+              ],
+              "type": "object"
+            },
+            "maxItems": 12,
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "type": "object"
+      },
+      "name": "update_steps",
+      "sha256": "44e129ef4b43c405a4c13d80e6021e97cdaad7a6efd072dc66e6245a7077834e"
+    },
+    {
+      "description": "Create a new file with the given contents, or append to an existing file when Append is true. Parent directories are created automatically. Fails if the file already exists unless Overwrite or Append is true. When creating an artifact, always provide ArtifactMetadata. When creating non-artifact files, do not provide it.",
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "Append": {
+            "description": "Whether to append Content to the end of the file (creating the file if it does not exist). Cannot be combined with Overwrite=true.",
+            "type": "boolean"
+          },
+          "ArtifactMetadata": {
+            "additionalProperties": false,
+            "description": "Metadata that defines artifact properties. ONLY provide when creating an artifact file in the artifact directory. Omit this field when creating non-artifact files.",
+            "properties": {
+              "RequestFeedback": {
+                "description": "Whether to request user feedback on this artifact if its contents are executable (e.g., a plan). The user is given a 'Proceed' button to execute it.",
+                "type": "boolean"
+              },
+              "Summary": {
+                "description": "Detailed multi-line summary of the artifact's contents and purpose.",
+                "type": "string"
+              },
+              "UserFacing": {
+                "description": "Whether this artifact should be presented to the user.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "Summary",
+              "UserFacing",
+              "RequestFeedback"
+            ],
+            "type": "object"
+          },
+          "Content": {
+            "description": "The full contents to write to the file.",
+            "type": "string"
+          },
+          "Overwrite": {
+            "description": "Whether to overwrite an existing file, replacing its entire contents.",
+            "type": "boolean"
+          },
+          "Path": {
+            "description": "The absolute path of the file to create.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "Path",
+          "Content"
+        ],
+        "type": "object"
+      },
+      "name": "write_file",
+      "sha256": "80e6a03e2dd2848ff1fe967399139c61811221354dc284639fe4548659ddbeed"
+    }
+  ],
+  "caching": {
+    "across_turns": {
+      "breakpoints": [
+        [],
+        [],
+        []
+      ],
+      "stable_cache_key": false,
+      "stable_prefix_chars": 550,
+      "turns": 3
+    },
+    "breakpoints": [],
+    "prompt_cache_key": false
+  },
+  "request": {
+    "betas": [],
+    "body_keys": [
+      "contents",
+      "generationConfig",
+      "systemInstruction",
+      "tools"
+    ],
+    "endpoint": "POST /v1beta/models/gemini-3.1-pro-preview:streamGenerateContent",
+    "headers": {
+      "user-agent": "google-genai-sdk/1.84.0 gl-go/go1.28-20261211-RC00 cl/1042562424 +8b66a5f510 X:fieldtrack,boringcrypto,nogolistexportnewformat,noruntimecgopurego",
+      "x-goog-api-client": "google-genai-sdk/1.84.0 gl-go/go1.28-20261211-RC00 cl/1042562424 +8b66a5f510 X:fieldtrack,boringcrypto,nogolistexportnewformat,noruntimecgopurego",
+      "x-goog-api-key": "[redacted]"
+    },
+    "identifiers": [
+      "header:x-goog-api-key"
+    ],
+    "query": "alt=sse",
+    "wire": "gemini"
+  },
+  "side_requests": [],
+  "behavior": {
+    "retries": {
+      "statuses": {
+        "429": {
+          "attempts": 4,
+          "backoff_ms": [
+            4015,
+            5199,
+            10891
+          ],
+          "failed": 3,
+          "failed_first": 3,
+          "honors_retry_after": true,
+          "recovered": true,
+          "retry_after_seconds": 2,
+          "succeeded": true
+        },
+        "500": {
+          "attempts": 1,
+          "backoff_ms": [],
+          "error": "antigravity: exit status 3",
+          "failed": 1,
+          "failed_first": 3,
+          "honors_retry_after": false,
+          "recovered": false,
+          "retry_after_seconds": 2,
+          "succeeded": false
+        }
+      }
+    },
+    "tool_output": {
+      "bytes": 450000,
+      "command": "seq -f 'TERMA-LINE-%06g' 1 25000",
+      "kept_lines": {
+        "count": 512,
+        "first": 1,
+        "last": 25000
+      },
+      "limit_chars": 11231,
+      "line": "TERMA-LINE-%06d",
+      "lines": 25000,
+      "marker": "ponse\":{\"output\":\"The tool's output was truncated due to being too long. You can find t",
+      "truncation": "middle"
+    }
+  },
+  "hooks": {
+    "events": {
+      "PostInvocation": {
+        "count": 2,
+        "cwd": "<home>/.gemini/config",
+        "env": [
+          "ANTIGRAVITY_CONVERSATION_ID"
+        ],
+        "env_values": {
+          "ANTIGRAVITY_CONVERSATION_ID": "<uuid>"
+        },
+        "example": {
+          "artifactDirectoryPath": "<home>/.gemini/antigravity-cli/brain/<uuid>",
+          "conversationId": "<uuid>",
+          "cwd": "<repo>",
+          "hookEventName": "PostInvocation",
+          "initialNumSteps": 1,
+          "invocationNum": 0,
+          "lastUserInput": "<prompt>",
+          "modelName": "gemini-3.1-pro-low",
+          "rootConversationId": "<uuid>",
+          "transcriptPath": "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript_full.jsonl",
+          "workspacePaths": [
+            "<repo>"
+          ]
+        },
+        "fired": true,
+        "keys": [
+          "artifactDirectoryPath",
+          "conversationId",
+          "cwd",
+          "hookEventName",
+          "initialNumSteps",
+          "invocationNum",
+          "lastUserInput",
+          "modelName",
+          "rootConversationId",
+          "transcriptPath",
+          "workspacePaths"
+        ],
+        "kinds": {
+          "artifactDirectoryPath": "text",
+          "conversationId": "text",
+          "cwd": "text",
+          "hookEventName": "text",
+          "initialNumSteps": "number",
+          "invocationNum": "number",
+          "lastUserInput": "text",
+          "modelName": "text",
+          "rootConversationId": "text",
+          "transcriptPath": "text",
+          "workspacePaths": "list"
+        },
+        "stdin": "json"
+      },
+      "PostToolUse": {
+        "count": 1,
+        "cwd": "<home>/.gemini/config",
+        "env": [
+          "ANTIGRAVITY_CONVERSATION_ID"
+        ],
+        "env_values": {
+          "ANTIGRAVITY_CONVERSATION_ID": "<uuid>"
+        },
+        "example": {
+          "artifactDirectoryPath": "<home>/.gemini/antigravity-cli/brain/<uuid>",
+          "conversationId": "<uuid>",
+          "cwd": "<repo>",
+          "error": "",
+          "hookEventName": "PostToolUse",
+          "lastUserInput": "<prompt>",
+          "modelName": "gemini-3.1-pro-low",
+          "result": "Command exited with code 0.\n\nCommand output:\nhooks-ok",
+          "rootConversationId": "<uuid>",
+          "stepIdx": 2,
+          "toolCall": {
+            "args": {
+              "CommandLine": "printf hooks-ok",
+              "WaitMsBeforeAsync": 5000,
+              "toolSummary": "Run probe command"
+            },
+            "id": "<uuid>",
+            "name": "run_command"
+          },
+          "transcriptPath": "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript_full.jsonl",
+          "workspacePaths": [
+            "<repo>"
+          ]
+        },
+        "fired": true,
+        "keys": [
+          "artifactDirectoryPath",
+          "conversationId",
+          "cwd",
+          "error",
+          "hookEventName",
+          "lastUserInput",
+          "modelName",
+          "result",
+          "rootConversationId",
+          "stepIdx",
+          "toolCall",
+          "toolCall.args",
+          "toolCall.args.CommandLine",
+          "toolCall.args.WaitMsBeforeAsync",
+          "toolCall.args.toolSummary",
+          "toolCall.id",
+          "toolCall.name",
+          "transcriptPath",
+          "workspacePaths"
+        ],
+        "kinds": {
+          "artifactDirectoryPath": "text",
+          "conversationId": "text",
+          "cwd": "text",
+          "error": "text",
+          "hookEventName": "text",
+          "lastUserInput": "text",
+          "modelName": "text",
+          "result": "text",
+          "rootConversationId": "text",
+          "stepIdx": "number",
+          "toolCall": "map",
+          "toolCall.args": "map",
+          "toolCall.args.CommandLine": "text",
+          "toolCall.args.WaitMsBeforeAsync": "number",
+          "toolCall.args.toolSummary": "text",
+          "toolCall.id": "text",
+          "toolCall.name": "text",
+          "transcriptPath": "text",
+          "workspacePaths": "list"
+        },
+        "matcher": true,
+        "stdin": "json"
+      },
+      "PreInvocation": {
+        "count": 2,
+        "cwd": "<home>/.gemini/config",
+        "env": [
+          "ANTIGRAVITY_CONVERSATION_ID"
+        ],
+        "env_values": {
+          "ANTIGRAVITY_CONVERSATION_ID": "<uuid>"
+        },
+        "example": {
+          "artifactDirectoryPath": "<home>/.gemini/antigravity-cli/brain/<uuid>",
+          "conversationId": "<uuid>",
+          "cwd": "<repo>",
+          "hookEventName": "PreInvocation",
+          "initialNumSteps": 1,
+          "invocationNum": 0,
+          "lastUserInput": "<prompt>",
+          "modelName": "gemini-3.1-pro-low",
+          "rootConversationId": "<uuid>",
+          "transcriptPath": "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript_full.jsonl",
+          "workspacePaths": [
+            "<repo>"
+          ]
+        },
+        "fired": true,
+        "keys": [
+          "artifactDirectoryPath",
+          "conversationId",
+          "cwd",
+          "hookEventName",
+          "initialNumSteps",
+          "invocationNum",
+          "lastUserInput",
+          "modelName",
+          "rootConversationId",
+          "transcriptPath",
+          "workspacePaths"
+        ],
+        "kinds": {
+          "artifactDirectoryPath": "text",
+          "conversationId": "text",
+          "cwd": "text",
+          "hookEventName": "text",
+          "initialNumSteps": "number",
+          "invocationNum": "number",
+          "lastUserInput": "text",
+          "modelName": "text",
+          "rootConversationId": "text",
+          "transcriptPath": "text",
+          "workspacePaths": "list"
+        },
+        "stdin": "json"
+      },
+      "PreToolUse": {
+        "count": 1,
+        "cwd": "<home>/.gemini/config",
+        "env": [
+          "ANTIGRAVITY_CONVERSATION_ID"
+        ],
+        "env_values": {
+          "ANTIGRAVITY_CONVERSATION_ID": "<uuid>"
+        },
+        "example": {
+          "artifactDirectoryPath": "<home>/.gemini/antigravity-cli/brain/<uuid>",
+          "conversationId": "<uuid>",
+          "cwd": "<repo>",
+          "hookEventName": "PreToolUse",
+          "lastUserInput": "<prompt>",
+          "modelName": "gemini-3.1-pro-low",
+          "rootConversationId": "<uuid>",
+          "stepIdx": 2,
+          "toolCall": {
+            "args": {
+              "CommandLine": "printf hooks-ok",
+              "WaitMsBeforeAsync": 5000,
+              "toolSummary": "Run probe command"
+            },
+            "id": "<uuid>",
+            "name": "run_command"
+          },
+          "transcriptPath": "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript_full.jsonl",
+          "workspacePaths": [
+            "<repo>"
+          ]
+        },
+        "fired": true,
+        "keys": [
+          "artifactDirectoryPath",
+          "conversationId",
+          "cwd",
+          "hookEventName",
+          "lastUserInput",
+          "modelName",
+          "rootConversationId",
+          "stepIdx",
+          "toolCall",
+          "toolCall.args",
+          "toolCall.args.CommandLine",
+          "toolCall.args.WaitMsBeforeAsync",
+          "toolCall.args.toolSummary",
+          "toolCall.id",
+          "toolCall.name",
+          "transcriptPath",
+          "workspacePaths"
+        ],
+        "kinds": {
+          "artifactDirectoryPath": "text",
+          "conversationId": "text",
+          "cwd": "text",
+          "hookEventName": "text",
+          "lastUserInput": "text",
+          "modelName": "text",
+          "rootConversationId": "text",
+          "stepIdx": "number",
+          "toolCall": "map",
+          "toolCall.args": "map",
+          "toolCall.args.CommandLine": "text",
+          "toolCall.args.WaitMsBeforeAsync": "number",
+          "toolCall.args.toolSummary": "text",
+          "toolCall.id": "text",
+          "toolCall.name": "text",
+          "transcriptPath": "text",
+          "workspacePaths": "list"
+        },
+        "matcher": true,
+        "stdin": "json"
+      },
+      "SessionStart": {
+        "count": 1,
+        "cwd": "<home>/.gemini/config",
+        "env": [
+          "ANTIGRAVITY_CONVERSATION_ID"
+        ],
+        "env_values": {
+          "ANTIGRAVITY_CONVERSATION_ID": "<uuid>"
+        },
+        "example": {
+          "artifactDirectoryPath": "<home>/.gemini/antigravity-cli/brain/<uuid>",
+          "conversationId": "<uuid>",
+          "cwd": "<repo>",
+          "hookEventName": "SessionStart",
+          "lastUserInput": "<prompt>",
+          "modelName": "gemini-3.1-pro-low",
+          "rootConversationId": "<uuid>",
+          "transcriptPath": "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript_full.jsonl",
+          "workspacePaths": [
+            "<repo>"
+          ]
+        },
+        "fired": true,
+        "keys": [
+          "artifactDirectoryPath",
+          "conversationId",
+          "cwd",
+          "hookEventName",
+          "lastUserInput",
+          "modelName",
+          "rootConversationId",
+          "transcriptPath",
+          "workspacePaths"
+        ],
+        "kinds": {
+          "artifactDirectoryPath": "text",
+          "conversationId": "text",
+          "cwd": "text",
+          "hookEventName": "text",
+          "lastUserInput": "text",
+          "modelName": "text",
+          "rootConversationId": "text",
+          "transcriptPath": "text",
+          "workspacePaths": "list"
+        },
+        "stdin": "json"
+      },
+      "Stop": {
+        "count": 1,
+        "cwd": "<home>/.gemini/config",
+        "env": [
+          "ANTIGRAVITY_CONVERSATION_ID"
+        ],
+        "env_values": {
+          "ANTIGRAVITY_CONVERSATION_ID": "<uuid>"
+        },
+        "example": {
+          "artifactDirectoryPath": "<home>/.gemini/antigravity-cli/brain/<uuid>",
+          "continuationActive": false,
+          "conversationId": "<uuid>",
+          "cwd": "<repo>",
+          "error": "",
+          "executionNum": 0,
+          "fullyIdle": true,
+          "hookEventName": "Stop",
+          "lastUserInput": "<prompt>",
+          "modelName": "gemini-3.1-pro-low",
+          "rootConversationId": "<uuid>",
+          "terminationReason": "NO_TOOL_CALL",
+          "transcriptPath": "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript_full.jsonl",
+          "workspacePaths": [
+            "<repo>"
+          ]
+        },
+        "fired": true,
+        "keys": [
+          "artifactDirectoryPath",
+          "continuationActive",
+          "conversationId",
+          "cwd",
+          "error",
+          "executionNum",
+          "fullyIdle",
+          "hookEventName",
+          "lastUserInput",
+          "modelName",
+          "rootConversationId",
+          "terminationReason",
+          "transcriptPath",
+          "workspacePaths"
+        ],
+        "kinds": {
+          "artifactDirectoryPath": "text",
+          "continuationActive": "bool",
+          "conversationId": "text",
+          "cwd": "text",
+          "error": "text",
+          "executionNum": "number",
+          "fullyIdle": "bool",
+          "hookEventName": "text",
+          "lastUserInput": "text",
+          "modelName": "text",
+          "rootConversationId": "text",
+          "terminationReason": "text",
+          "transcriptPath": "text",
+          "workspacePaths": "list"
+        },
+        "stdin": "json"
+      }
+    },
+    "method": 2,
+    "source": "seed",
+    "supported": [
+      "PostInvocation",
+      "PostToolUse",
+      "PreInvocation",
+      "PreToolUse",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "cli": {
+    "commands": {
+      "agy": {
+        "helped": true,
+        "options": {
+          "--add-dir": {
+            "description": "Add a directory to the workspace (repeatable) (default [])",
+            "names": [
+              "--add-dir"
+            ]
+          },
+          "--agent": {
+            "description": "Agent for the current CLI session",
+            "names": [
+              "--agent"
+            ]
+          },
+          "--continue": {
+            "description": "Continue the most recent conversation",
+            "names": [
+              "--continue"
+            ]
+          },
+          "--conversation": {
+            "description": "Resume a previous conversation by ID",
+            "names": [
+              "--conversation"
+            ]
+          },
+          "--dangerously-skip-permissions": {
+            "description": "Auto-approve all tool permission requests without prompting",
+            "names": [
+              "--dangerously-skip-permissions"
+            ]
+          },
+          "--disable-slash-commands": {
+            "description": "Disable slash command and skill expansion in print mode",
+            "names": [
+              "--disable-slash-commands"
+            ]
+          },
+          "--effort": {
+            "description": "Reasoning effort for the current CLI session (none|low|medium|high|xhigh|max)",
+            "names": [
+              "--effort"
+            ]
+          },
+          "--hub": {
+            "description": "Serve the Web UI on a local port instead of the terminal UI",
+            "names": [
+              "--hub"
+            ]
+          },
+          "--hub-port": {
+            "description": "Port for the web UI in --hub mode; 0 uses 4400 (default 0)",
+            "names": [
+              "--hub-port"
+            ]
+          },
+          "--input-format": {
+            "description": "Input format for print mode (text, stream-json). stream-json reads one NDJSON message per line from stdin and runs a turn for each; it requires --output-format stream-json (default text)",
+            "names": [
+              "--input-format"
+            ]
+          },
+          "--json-schema": {
+            "description": "Optional JSON schema string or path to a schema file to enforce structured output (for stream-json, only applicable to the final result)",
+            "names": [
+              "--json-schema"
+            ]
+          },
+          "--log-file": {
+            "description": "Override CLI log file path",
+            "names": [
+              "--log-file"
+            ]
+          },
+          "--mode": {
+            "description": "Set the agent execution mode for this session (accept-edits, auto, plan)",
+            "names": [
+              "--mode"
+            ]
+          },
+          "--model": {
+            "description": "Model for the current CLI session",
+            "names": [
+              "--model"
+            ]
+          },
+          "--new-project": {
+            "description": "Create a new project for this session",
+            "names": [
+              "--new-project"
+            ]
+          },
+          "--no-server": {
+            "description": "Run with an embedded language server instead of attaching to or starting a shared server",
+            "names": [
+              "--no-server"
+            ]
+          },
+          "--output-format": {
+            "description": "Output format for print mode (text, json, stream-json) (default text)",
+            "names": [
+              "--output-format"
+            ]
+          },
+          "--print": {
+            "description": "Run a single prompt non-interactively and print the response",
+            "names": [
+              "--print"
+            ]
+          },
+          "--print-timeout": {
+            "description": "Optional time limit for print mode; 0 waits until the turn completes (default 0s)",
+            "names": [
+              "--print-timeout"
+            ]
+          },
+          "--project": {
+            "description": "Project ID or project name for the current CLI session",
+            "names": [
+              "--project"
+            ]
+          },
+          "--prompt": {
+            "description": "Alias for --print",
+            "names": [
+              "--prompt"
+            ]
+          },
+          "--prompt-interactive": {
+            "description": "Run an initial prompt interactively and continue the session",
+            "names": [
+              "--prompt-interactive"
+            ]
+          },
+          "--remote-agent": {
+            "description": "Run this session's conversations using remote agents; --project then names a remote project by ID or name, otherwise they open in this machine's default remote project",
+            "names": [
+              "--remote-agent"
+            ]
+          },
+          "--remote-control": {
+            "description": "Create a remote connection for the CLI session on start up",
+            "names": [
+              "--remote-control"
+            ]
+          },
+          "--resume": {
+            "description": "Alias for --conversation",
+            "names": [
+              "--resume"
+            ]
+          },
+          "--sandbox": {
+            "description": "Run in a sandbox with terminal restrictions enabled",
+            "names": [
+              "--sandbox"
+            ]
+          },
+          "--server": {
+            "description": "Attach to a running shared CLI server (fail if none is running)",
+            "names": [
+              "--server"
+            ]
+          },
+          "--settings": {
+            "description": "Settings for this session only, never saved: a JSON object of settings.json keys, inline or as a file path",
+            "names": [
+              "--settings"
+            ]
+          },
+          "-c": {
+            "description": "Short alias for --continue",
+            "names": [
+              "-c"
+            ]
+          },
+          "-i": {
+            "description": "Short alias for --prompt-interactive",
+            "names": [
+              "-i"
+            ]
+          },
+          "-p": {
+            "description": "Short alias for --print",
+            "names": [
+              "-p"
+            ]
+          },
+          "-r": {
+            "description": "Short alias for --conversation",
+            "names": [
+              "-r"
+            ]
+          }
+        },
+        "usage": [
+          "Usage of agy:"
+        ]
+      },
+      "agy acp": {
+        "description": "Start the Agent Client Protocol (ACP) stdio server",
+        "helped": true,
+        "options": {
+          "--add-dir": {
+            "description": "Add a directory to the workspace (repeatable) (default [])",
+            "names": [
+              "--add-dir"
+            ]
+          },
+          "--agent": {
+            "description": "Agent for the ACP session",
+            "names": [
+              "--agent"
+            ]
+          },
+          "--app-data-dir": {
+            "description": "Path where application data is stored (default antigravity-cli)",
+            "names": [
+              "--app-data-dir"
+            ]
+          },
+          "--app_data_dir": {
+            "description": "Path where application data is stored (default antigravity-cli)",
+            "names": [
+              "--app_data_dir"
+            ]
+          },
+          "--cli_dir_name": {
+            "description": "Subdirectory under app_data_dir for CLI settings and logs",
+            "names": [
+              "--cli_dir_name"
+            ]
+          },
+          "--cli_log_file": {
+            "description": "Override ACP log file path",
+            "names": [
+              "--cli_log_file"
+            ]
+          },
+          "--cloud_code_endpoint": {
+            "description": "CCPA API URL (default https://daily-cloudcode-pa.googleapis.com)",
+            "names": [
+              "--cloud_code_endpoint"
+            ]
+          },
+          "--dangerously-skip-permissions": {
+            "description": "Auto-approve all tool permission requests",
+            "names": [
+              "--dangerously-skip-permissions"
+            ]
+          },
+          "--disable-telemetry": {
+            "description": "If true, disable telemetry",
+            "names": [
+              "--disable-telemetry"
+            ]
+          },
+          "--disable_telemetry": {
+            "description": "If true, disable telemetry",
+            "names": [
+              "--disable_telemetry"
+            ]
+          },
+          "--gemini-dir": {
+            "description": "Path where Gemini files are stored (default .gemini)",
+            "names": [
+              "--gemini-dir"
+            ]
+          },
+          "--gemini_dir": {
+            "description": "Path where Gemini files are stored (default .gemini)",
+            "names": [
+              "--gemini_dir"
+            ]
+          },
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "--ide-mcp-port": {
+            "description": "Port for host IDE tools MCP server (requires 'nc' in $PATH) (default 0)",
+            "names": [
+              "--ide-mcp-port"
+            ]
+          },
+          "--ide_mcp_port": {
+            "description": "Port for host IDE tools MCP server (requires 'nc' in $PATH) (default 0)",
+            "names": [
+              "--ide_mcp_port"
+            ]
+          },
+          "--include-default-customizations": {
+            "description": "Include default customizations (default true)",
+            "names": [
+              "--include-default-customizations"
+            ]
+          },
+          "--is_google3_workspace": {
+            "description": "Whether running in Google environment",
+            "names": [
+              "--is_google3_workspace"
+            ]
+          },
+          "--is_google_internal": {
+            "description": "Deprecated: use is_google3_workspace",
+            "names": [
+              "--is_google_internal"
+            ]
+          },
+          "--log-file": {
+            "description": "Override ACP log file path",
+            "names": [
+              "--log-file"
+            ]
+          },
+          "--login": {
+            "description": "Log in with Google interactively, then exit (ACP terminal auth)",
+            "names": [
+              "--login"
+            ]
+          },
+          "--override_user_agent_name": {
+            "description": "Override user agent name for HTTP requests",
+            "names": [
+              "--override_user_agent_name"
+            ]
+          },
+          "--process-per-session": {
+            "description": "Serve each session from an isolated worker process",
+            "names": [
+              "--process-per-session"
+            ]
+          },
+          "--sandbox": {
+            "description": "Run in a sandbox with terminal restrictions enabled",
+            "names": [
+              "--sandbox"
+            ]
+          },
+          "--stdio": {
+            "description": "Use stdio JSON-RPC transport (default)",
+            "names": [
+              "--stdio"
+            ]
+          },
+          "--use_stubby_auth": {
+            "description": "Use LOAS auth",
+            "names": [
+              "--use_stubby_auth"
+            ]
+          },
+          "--worker": {
+            "description": "Serve a single session for an ACP front process (internal)",
+            "names": [
+              "--worker"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy acp [flags]"
+        ]
+      },
+      "agy agent": {
+        "description": "List available agents",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy agent [flags]"
+        ]
+      },
+      "agy agents": {
+        "description": "List available agents",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy agent [flags]"
+        ]
+      },
+      "agy agentview": {
+        "description": "Open the CLI on the Agent View: every conversation, what waits on you",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "--needs-you": {
+            "description": "Show only the conversations that wait on you",
+            "names": [
+              "--needs-you"
+            ]
+          },
+          "--remote-agent": {
+            "description": "Run this session's conversations using remote agents",
+            "names": [
+              "--remote-agent"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy agentview [search] [flags]"
+        ]
+      },
+      "agy changelog": {
+        "description": "Show changelog and release notes",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy changelog [flags]"
+        ]
+      },
+      "agy conversations": {
+        "description": "Manage saved conversations (list, clean, compact)",
+        "helped": true,
+        "usage": [
+          "Usage: agy conversations <subcommand> [flags] [args]"
+        ]
+      },
+      "agy conversations clean": {
+        "description": "Delete old or specific saved conversations",
+        "helped": false
+      },
+      "agy conversations compact": {
+        "description": "Shrink idle conversations, keeping the originals as backups",
+        "helped": false
+      },
+      "agy conversations list": {
+        "description": "List saved conversations and disk usage",
+        "helped": false
+      },
+      "agy install": {
+        "description": "Configure environment paths and shell settings",
+        "helped": true,
+        "options": {
+          "--dir": {
+            "description": "Custom directory target to configure PATH for",
+            "names": [
+              "--dir"
+            ]
+          },
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "--skip-aliases": {
+            "description": "Bypasses shell profile alias purging",
+            "names": [
+              "--skip-aliases"
+            ]
+          },
+          "--skip-path": {
+            "description": "Bypasses shell profile PATH appending",
+            "names": [
+              "--skip-path"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy install [flags]"
+        ]
+      },
+      "agy login": {
+        "description": "Sign in to your account",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "--no-browser": {
+            "description": "Print the sign-in URL and paste the authorization code instead of opening a browser",
+            "names": [
+              "--no-browser"
+            ]
+          },
+          "--status": {
+            "description": "Check current authentication status and exit (0 if signed in, 1 otherwise)",
+            "names": [
+              "--status"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy login [flags]"
+        ]
+      },
+      "agy logout": {
+        "description": "Sign out and clear saved credentials",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy logout [flags]"
+        ]
+      },
+      "agy mcp": {
+        "description": "Manage MCP servers (add, remove, list, enable, disable)",
+        "helped": true,
+        "usage": [
+          "Usage: agy mcp <subcommand> [flags] [args]"
+        ]
+      },
+      "agy mcp add": {
+        "description": "Add or update an MCP server configuration",
+        "helped": false
+      },
+      "agy mcp disable": {
+        "description": "Disable an MCP server",
+        "helped": false
+      },
+      "agy mcp enable": {
+        "description": "Enable an MCP server",
+        "helped": false
+      },
+      "agy mcp list": {
+        "description": "List all configured MCP servers",
+        "helped": false
+      },
+      "agy mcp remove": {
+        "description": "Remove an MCP server configuration",
+        "helped": false
+      },
+      "agy mic-serve": {
+        "description": "Serve this machine's microphone to a CLI on another host",
+        "helped": true,
+        "options": {
+          "--addr": {
+            "description": "Address to listen on; keep it on loopback (default <local>)",
+            "names": [
+              "--addr"
+            ]
+          },
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy mic-serve [flags]"
+        ]
+      },
+      "agy models": {
+        "description": "List available models",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy models [flags]"
+        ]
+      },
+      "agy plugin": {
+        "description": "Manage plugins (install, uninstall, list, enable, disable)",
+        "helped": true,
+        "usage": [
+          "Usage: agy plugin <command> [arguments]"
+        ]
+      },
+      "agy plugin disable": {
+        "description": "Disable a plugin",
+        "helped": false
+      },
+      "agy plugin enable": {
+        "description": "Enable a plugin",
+        "helped": false
+      },
+      "agy plugin import": {
+        "description": "Import plugins from gemini or claude",
+        "helped": false
+      },
+      "agy plugin install": {
+        "description": "Install a plugin (supports plugin[@marketplace])",
+        "helped": false
+      },
+      "agy plugin link": {
+        "description": "Generate link to a marketplace",
+        "helped": false
+      },
+      "agy plugin list": {
+        "description": "List installed plugins",
+        "helped": false
+      },
+      "agy plugin uninstall": {
+        "description": "Uninstall a plugin",
+        "helped": false
+      },
+      "agy plugin validate": {
+        "description": "Check a plugin's manifest and files: a directory, a .zip, a URL, or the plugins of a marketplace.json (see validate --help)",
+        "helped": false
+      },
+      "agy plugins": {
+        "description": "Alias for plugin",
+        "helped": true,
+        "usage": [
+          "Usage: agy plugin <command> [arguments]"
+        ]
+      },
+      "agy plugins disable": {
+        "description": "Disable a plugin",
+        "helped": false
+      },
+      "agy plugins enable": {
+        "description": "Enable a plugin",
+        "helped": false
+      },
+      "agy plugins import": {
+        "description": "Import plugins from gemini or claude",
+        "helped": false
+      },
+      "agy plugins install": {
+        "description": "Install a plugin (supports plugin[@marketplace])",
+        "helped": false
+      },
+      "agy plugins link": {
+        "description": "Generate link to a marketplace",
+        "helped": false
+      },
+      "agy plugins list": {
+        "description": "List installed plugins",
+        "helped": false
+      },
+      "agy plugins uninstall": {
+        "description": "Uninstall a plugin",
+        "helped": false
+      },
+      "agy plugins validate": {
+        "description": "Check a plugin's manifest and files: a directory, a .zip, a URL, or the plugins of a marketplace.json (see validate --help)",
+        "helped": false
+      },
+      "agy remote-control": {
+        "description": "Connect this machine to web/mobile Remote Control (start, status, stop)",
+        "helped": true,
+        "usage": [
+          "Usage: agy remote-control <subcommand>"
+        ]
+      },
+      "agy remote-control pair": {
+        "description": "Generate a one-time pairing code and link (Business)",
+        "helped": false
+      },
+      "agy remote-control start": {
+        "description": "Register and start the remote-control daemon",
+        "helped": false
+      },
+      "agy remote-control status": {
+        "description": "Show the daemon's status",
+        "helped": false
+      },
+      "agy remote-control stop": {
+        "description": "Stop the daemon and unregister it",
+        "helped": false
+      },
+      "agy server": {
+        "description": "Run or manage the shared local CLI server so conversations and Agent View state stay alive across terminal sessions.",
+        "helped": true,
+        "usage": [
+          "Usage: agy [global flags] server [start|status|stop|restart|run]"
+        ]
+      },
+      "agy server restart": {
+        "description": "Safely restart the server (warns & lists active turns; --wait / --force)",
+        "helped": false
+      },
+      "agy server run": {
+        "description": "Run the shared local CLI server in the foreground (default)",
+        "helped": false
+      },
+      "agy server start": {
+        "description": "Start the shared local CLI server in the background",
+        "helped": false
+      },
+      "agy server status": {
+        "description": "Show the shared local CLI server's status, skew, and active turns",
+        "helped": false
+      },
+      "agy server stop": {
+        "description": "Stop the running shared local CLI server",
+        "helped": false
+      },
+      "agy update": {
+        "helped": true,
+        "usage": [
+          "Usage of update:"
+        ]
+      },
+      "agy usage": {
+        "description": "Show account quota usage",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Show help",
+            "names": [
+              "--help"
+            ]
+          },
+          "--json": {
+            "description": "Shorthand for --output-format json",
+            "names": [
+              "--json"
+            ]
+          },
+          "--output-format": {
+            "description": "Output format (text, json, stream-json)",
+            "names": [
+              "--output-format"
+            ]
+          },
+          "-h": {
+            "description": "Show help",
+            "names": [
+              "-h"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: agy usage [flags]"
+        ]
+      }
+    },
+    "help": {
+      "--help": "Usage of agy:\n  --add-dir                       Add a directory to the workspace (repeatable) (default [])\n  --agent                         Agent for the current CLI session\n  -c                              Short alias for --continue\n  --continue                      Continue the most recent conversation\n  --conversation                  Resume a previous conversation by ID\n  --dangerously-skip-permissions  Auto-approve all tool permission requests without prompting\n  --disable-slash-commands        Disable slash command and skill expansion in print mode\n  --effort                        Reasoning effort for the current CLI session (none|low|medium|high|xhigh|max)\n  --hub                           Serve the Web UI on a local port instead of the terminal UI\n  --hub-port                      Port for the web UI in --hub mode; 0 uses 4400 (default 0)\n  -i                              Short alias for --prompt-interactive\n  --input-format                  Input format for print mode (text, stream-json). stream-json reads one NDJSON message per line from stdin and runs a turn for each; it requires --output-format stream-json (default text)\n  --json-schema                   Optional JSON schema string or path to a schema file to enforce structured output (for stream-json, only applicable to the final result)\n  --log-file                      Override CLI log file path\n  --mode                          Set the agent execution mode for this session (accept-edits, auto, plan)\n  --model                         Model for the current CLI session\n  --new-project                   Create a new project for this session\n  --no-server                     Run with an embedded language server instead of attaching to or starting a shared server\n  --output-format                 Output format for print mode (text, json, stream-json) (default text)\n  -p                              Short alias for --print\n  --print                         Run a single prompt non-interactively and print the response\n  --print-timeout                 Optional time limit for print mode; 0 waits until the turn completes (default 0s)\n  --project                       Project ID or project name for the current CLI session\n  --prompt                        Alias for --print\n  --prompt-interactive            Run an initial prompt interactively and continue the session\n  -r                              Short alias for --conversation\n  --remote-agent                  Run this session's conversations using remote agents; --project then names a remote project by ID or name, otherwise they open in this machine's default remote project\n  --remote-control                Create a remote connection for the CLI session on start up\n  --resume                        Alias for --conversation\n  --sandbox                       Run in a sandbox with terminal restrictions enabled\n  --server                        Attach to a running shared CLI server (fail if none is running)\n  --settings                      Settings for this session only, never saved: a JSON object of settings.json keys, inline or as a file path\n\nAvailable subcommands:\n  acp             Start the Agent Client Protocol (ACP) stdio server\n  agent           List available agents\n  agents          List available agents\n  agentview       Open the CLI on the Agent View: every conversation, what waits on you\n  changelog       Show changelog and release notes\n  conversations   Manage saved conversations (list, clean, compact)\n  help            Show help for subcommands\n  install         Configure environment paths and shell settings\n  login           Sign in to your account\n  logout          Sign out and clear saved credentials\n  mcp             Manage MCP servers (add, remove, list, enable, disable)\n  mic-serve       Serve this machine's microphone to a CLI on another host\n  models          List available models\n  plugin          Manage plugins (install, uninstall, list, enable, disable)\n  plugins         Alias for plugin\n  remote-control  Connect this machine to web/mobile Remote Control (start, status, stop)\n  server          Manage the shared local CLI server (start, status, stop, restart, run)\n  update          Update CLI\n  usage           Show account quota usage\n",
+      "acp --help": "Usage: agy acp [flags]\n\nStart the Agent Client Protocol (ACP) stdio server\n\nFlags:\n  --add-dir                         Add a directory to the workspace (repeatable) (default [])\n  --agent                           Agent for the ACP session\n  --app-data-dir                    Path where application data is stored (default antigravity-cli)\n  --app_data_dir                    Path where application data is stored (default antigravity-cli)\n  --cli_dir_name                    Subdirectory under app_data_dir for CLI settings and logs\n  --cli_log_file                    Override ACP log file path\n  --cloud_code_endpoint             CCPA API URL (default https://daily-cloudcode-pa.googleapis.com)\n  --dangerously-skip-permissions    Auto-approve all tool permission requests\n  --disable-telemetry               If true, disable telemetry\n  --disable_telemetry               If true, disable telemetry\n  --gemini-dir                      Path where Gemini files are stored (default .gemini)\n  --gemini_dir                      Path where Gemini files are stored (default .gemini)\n  -h                                Show help\n  --help                            Show help\n  --ide-mcp-port                    Port for host IDE tools MCP server (requires 'nc' in $PATH) (default 0)\n  --ide_mcp_port                    Port for host IDE tools MCP server (requires 'nc' in $PATH) (default 0)\n  --include-default-customizations  Include default customizations (default true)\n  --is_google3_workspace            Whether running in Google environment\n  --is_google_internal              Deprecated: use is_google3_workspace\n  --log-file                        Override ACP log file path\n  --login                           Log in with Google interactively, then exit (ACP terminal auth)\n  --override_user_agent_name        Override user agent name for HTTP requests\n  --process-per-session             Serve each session from an isolated worker process\n  --sandbox                         Run in a sandbox with terminal restrictions enabled\n  --stdio                           Use stdio JSON-RPC transport (default)\n  --use_stubby_auth                 Use LOAS auth\n  --worker                          Serve a single session for an ACP front process (internal)\n",
+      "agent --help": "Usage: agy agent [flags]\n\nList available agents\n\nFlags:\n  -h      Show help\n  --help  Show help\n",
+      "agents --help": "Usage: agy agent [flags]\n\nList available agents\n\nFlags:\n  -h      Show help\n  --help  Show help\n",
+      "agentview --help": "Usage: agy agentview [search] [flags]\n\nOpen the CLI on the Agent View: every conversation, what waits on you\n\nFlags:\n  -h              Show help\n  --help          Show help\n  --needs-you     Show only the conversations that wait on you\n  --remote-agent  Run this session's conversations using remote agents\n",
+      "changelog --help": "Usage: agy changelog [flags]\n\nShow changelog and release notes\n\nFlags:\n  -h      Show help\n  --help  Show help\n",
+      "conversations --help": "Usage: agy conversations <subcommand> [flags] [args]\n\nAvailable subcommands:\n  list     List saved conversations and disk usage\n  clean    Delete old or specific saved conversations\n  compact  Shrink idle conversations, keeping the originals as backups\n\nRun \"agy conversations <subcommand> --help\" for flags and examples.\n",
+      "install --help": "Usage: agy install [flags]\n\nConfigure environment paths and shell settings\n\nFlags:\n  --dir           Custom directory target to configure PATH for\n  -h              Show help\n  --help          Show help\n  --skip-aliases  Bypasses shell profile alias purging\n  --skip-path     Bypasses shell profile PATH appending\n",
+      "login --help": "Usage: agy login [flags]\n\nSign in to your account\n\nFlags:\n  -h            Show help\n  --help        Show help\n  --no-browser  Print the sign-in URL and paste the authorization code instead of opening a browser\n  --status      Check current authentication status and exit (0 if signed in, 1 otherwise)\n",
+      "logout --help": "Usage: agy logout [flags]\n\nSign out and clear saved credentials\n\nFlags:\n  -h      Show help\n  --help  Show help\n",
+      "mcp --help": "Usage: agy mcp <subcommand> [flags] [args]\n\nAvailable subcommands:\n  add      Add or update an MCP server configuration\n  remove   Remove an MCP server configuration\n  list     List all configured MCP servers\n  enable   Enable an MCP server\n  disable  Disable an MCP server\n\nRun \"agy mcp <subcommand> --help\" for flags, argument rules, and examples.\n",
+      "mic-serve --help": "Usage: agy mic-serve [flags]\n\nServe this machine's microphone to a CLI on another host\n\nFlags:\n  --addr  Address to listen on; keep it on loopback (default <local>)\n  -h      Show help\n  --help  Show help\n",
+      "models --help": "Usage: agy models [flags]\n\nList available models\n\nFlags:\n  -h      Show help\n  --help  Show help\n",
+      "plugin --help": "Usage: agy plugin <command> [arguments]\n\nCommands:\n  list [--json]          List installed plugins\n  import [source]        Import plugins from gemini or claude\n  install <target>       Install a plugin (supports plugin[@marketplace])\n  uninstall <name>       Uninstall a plugin\n  enable <name>          Enable a plugin\n  disable <name>         Disable a plugin\n  validate [target] [--strict] [--json]\n                         Check a plugin's manifest and files: a directory,\n                         a .zip, a URL, or the plugins of a marketplace.json\n                         (see validate --help)\n  link <mp> <target>     Generate link to a marketplace\n  help                   Show this help\n",
+      "plugins --help": "Usage: agy plugin <command> [arguments]\n\nCommands:\n  list [--json]          List installed plugins\n  import [source]        Import plugins from gemini or claude\n  install <target>       Install a plugin (supports plugin[@marketplace])\n  uninstall <name>       Uninstall a plugin\n  enable <name>          Enable a plugin\n  disable <name>         Disable a plugin\n  validate [target] [--strict] [--json]\n                         Check a plugin's manifest and files: a directory,\n                         a .zip, a URL, or the plugins of a marketplace.json\n                         (see validate --help)\n  link <mp> <target>     Generate link to a marketplace\n  help                   Show this help\n",
+      "remote-control --help": "Usage: agy remote-control <subcommand>\n\nAvailable subcommands:\n  start    Register and start the remote-control daemon\n  status   Show the daemon's status\n  stop     Stop the daemon and unregister it\n  pair     Generate a one-time pairing code and link (Business)\n\nRun \"agy remote-control <subcommand> --help\" for flags.\n",
+      "server --help": "Usage: agy [global flags] server [start|status|stop|restart|run]\n\nRun or manage the shared local CLI server so conversations and Agent View\nstate stay alive across terminal sessions.\n\nSubcommands:\n  start    Start the shared local CLI server in the background\n  status   Show the shared local CLI server's status, skew, and active turns\n  stop     Stop the running shared local CLI server\n  restart  Safely restart the server (warns & lists active turns; --wait / --force)\n  run      Run the shared local CLI server in the foreground (default)\n\nPass global flags (such as --add-dir) before \"server\".\nRun \"agy server <subcommand> --help\" for flags.\n",
+      "update --help": "Usage of update:\n\n[exit status 2]",
+      "update -h": "flags provided but not defined: -h\nUsage of update:\nError: flags provided but not defined: -h\n\n[exit status 1]",
+      "usage --help": "Usage: agy usage [flags]\n\nShow account quota usage\n\nFlags:\n  -h               Show help\n  --help           Show help\n  --json           Shorthand for --output-format json\n  --output-format  Output format (text, json, stream-json)\n"
+    }
+  },
+  "config": {
+    "env_source": "the names its strings hold",
+    "env_vars": [
+      "AGY_ADC_AUTH",
+      "AGY_BUSINESS_PAYGO_TIER",
+      "AGY_CA_CERT",
+      "AGY_CLI_CDE_AUTH_ACTION",
+      "AGY_CLI_CMD_OUTPUT_PERCENTAGE",
+      "AGY_CLI_DISABLE_ESCAPE_SEQUENCE_OPTIMIZATIONS",
+      "AGY_CLI_DISABLE_LATEX",
+      "AGY_CLI_HIDE_ACCOUNT_INFO",
+      "AGY_CLI_HIDE_LOGO",
+      "AGY_CLI_SWARM_BEE",
+      "AGY_CLI_THEME",
+      "AGY_CLI_VERSION_OVERRIDEAGY_ENABLE_SHARED_SERVER",
+      "AGY_DEV_UI_URL",
+      "AGY_ERROR",
+      "AGY_LLM_GATEWAY_EXTRA_MODELS",
+      "AGY_LLM_GATEWAY_MODELS",
+      "AGY_LLM_GATEWAY_TIER_PRO",
+      "AGY_LLM_GATEWAY_WIRE_PROTOCOL",
+      "AGY_ONBOARDING_AGENT_CONFIG_PAGE_OPENED",
+      "AGY_ONBOARDING_INSTALL_EXTENSIONS",
+      "AGY_ONBOARDING_TERMS_OF_USE_PAGE_OPENED",
+      "AGY_ONBOARDING_USAGE_MODE_PAGE_OPENED",
+      "AGY_REQUIRE_AUTHENTICATED_UI_BOOTSTRAP",
+      "ANTIGRAVITY_AGENT",
+      "ANTIGRAVITY_AI_MODECOMPUTE_IMAGE_TOOLS",
+      "ANTIGRAVITY_ANDROID_MOBILE",
+      "ANTIGRAVITY_ANDROID_MOBILE_PRIMES",
+      "ANTIGRAVITY_ANDROID_PRIMES",
+      "ANTIGRAVITY_AUTH_SUCCESS_APP",
+      "ANTIGRAVITY_CDE",
+      "ANTIGRAVITY_CONVERSATION_ID",
+      "ANTIGRAVITY_CREDENTIAL_SCOPE",
+      "ANTIGRAVITY_CSRF_TOKEN",
+      "ANTIGRAVITY_DESKTOP_PRIMES",
+      "ANTIGRAVITY_DISABLE_EMBEDDED_RIPGREP",
+      "ANTIGRAVITY_EDITOR_READY",
+      "ANTIGRAVITY_EXECUTABLE_DATA_DIR",
+      "ANTIGRAVITY_EXTENSION_ACTIVATED",
+      "ANTIGRAVITY_EXTENSION_START",
+      "ANTIGRAVITY_HUB_HTTP_PORT",
+      "ANTIGRAVITY_IOS",
+      "ANTIGRAVITY_IOS_PRIMES",
+      "ANTIGRAVITY_LS_ADDRESS",
+      "ANTIGRAVITY_MIC",
+      "ANTIGRAVITY_OPEN_URL",
+      "ANTIGRAVITY_OTEL_ENABLED",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_ENDPOINT",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_HEADERS",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_LOGS_HEADERS",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_LOGS_INSECURE",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_LOGS_PROTOCOL",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_PROTOCOL",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_TRACES_HEADERS",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_TRACES_PROTOCOL",
+      "ANTIGRAVITY_OTEL_LOGS_EXPORTER",
+      "ANTIGRAVITY_PLUGIN_SHIM_DIR",
+      "ANTIGRAVITY_PROJECT_ID",
+      "ANTIGRAVITY_SENTRY_SAMPLE_RATE",
+      "ANTIGRAVITY_SIDECAR_APP_DATA_DIR",
+      "ANTIGRAVITY_SIDECAR_UI_TOKEN",
+      "ANTIGRAVITY_SIDECAR_WEB_PORT",
+      "ANTIGRAVITY_SOURCE_METADATA",
+      "ANTIGRAVITY_VSCODE_HOST",
+      "GEMINI_CLI",
+      "GEMINI_ENTERPRISE",
+      "GEMINI_ENTERPRISE_CLASSIC",
+      "GEMINI_ENTERPRISE_FREE_TRIAL_NOT_SUPPORTED",
+      "GEMINI_ENTERPRISE_SAAS",
+      "GEMINI_ENTERPRISE_WORKSPACE",
+      "GEMINI_FLASH_NEXT",
+      "GEMINI_HUMAN_DATA",
+      "GEMINI_IOS_PRIMES",
+      "GEMINI_LITE_ANDROID",
+      "GEMINI_LITE_ANDROID_PRIMES",
+      "GEMINI_PRO_NEXT",
+      "GEMINI_RESEARCH_HUB",
+      "GEMINI_TTS_VOICE_REPLICATIONR",
+      "GOOGLE_AI_EDGE_GALLERY_IOS_PRIMES",
+      "GOOGLE_ALSOLOGTOSTDERR",
+      "GOOGLE_ANALYTICS",
+      "GOOGLE_ANALYTICS_FRONTEND",
+      "GOOGLE_ANALYTICS_PERSONALIZATION",
+      "GOOGLE_ANDROID",
+      "GOOGLE_API_HTTP",
+      "GOOGLE_API_KEY",
+      "GOOGLE_APPLICATION_CREDENTIALS",
+      "GOOGLE_APP_BROWSER_HISTORY",
+      "GOOGLE_AUTHENTICATOR",
+      "GOOGLE_AUTH_T",
+      "GOOGLE_CAMERA_WEARABLE_ANDROID_PRIMES",
+      "GOOGLE_CHAT",
+      "GOOGLE_CHAT_LINK_KIND_MESSAGE",
+      "GOOGLE_CHAT_LINK_KIND_SPACE",
+      "GOOGLE_CHAT_LINK_KIND_THREAD",
+      "GOOGLE_CHAT_LINK_KIND_UNSPECIFIED",
+      "GOOGLE_CHAT_SPACE_TYPE_DIRECT_MESSAGE",
+      "GOOGLE_CHAT_SPACE_TYPE_GROUP_CHAT",
+      "GOOGLE_CHAT_SPACE_TYPE_SPACE",
+      "GOOGLE_CHAT_SPACE_TYPE_UNSPECIFIED",
+      "GOOGLE_CLIENT",
+      "GOOGLE_DEBUG_ON_FAILURE",
+      "GOOGLE_DOCS_COMMENTS",
+      "GOOGLE_DRIVE_COMMENTS",
+      "GOOGLE_ECAD_TOOLS",
+      "GOOGLE_ENDPOINT_MANAGEMENT",
+      "GOOGLE_END_USER_CREDENTIAL",
+      "GOOGLE_EXIT_TIMEOUT_SECONDS",
+      "GOOGLE_EXPRESS",
+      "GOOGLE_EXPRESS_ANDROID_PRIMES",
+      "GOOGLE_EXPRESS_COUNTERS",
+      "GOOGLE_EXPRESS_COURIER_ANDROID_PRIMES",
+      "GOOGLE_EXPRESS_DEV",
+      "GOOGLE_EXPRESS_IOS_PRIMES",
+      "GOOGLE_EXPRESS_STOREOMS_ANDROID_PRIMES",
+      "GOOGLE_EXPRESS_STOREOPERATOR_ANDROID_PRIMES",
+      "GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES",
+      "GOOGLE_GEMINI_BASE_URL",
+      "GOOGLE_GENAI_USE_ENTERPRISE",
+      "GOOGLE_GENAI_USE_VERTEXAI",
+      "GOOGLE_HELP",
+      "GOOGLE_HOME",
+      "GOOGLE_HOME_APP",
+      "GOOGLE_INTERNAL",
+      "GOOGLE_IOS",
+      "GOOGLE_KEYBOARD_COUNTERS",
+      "GOOGLE_LOGTOSTDERR",
+      "GOOGLE_LOG_DIR",
+      "GOOGLE_MANAGED_MULTI_REGION",
+      "GOOGLE_MAPS",
+      "GOOGLE_MEET",
+      "GOOGLE_MESSAGES_PIPELINE_FRAMEWORK",
+      "GOOGLE_MLOCK_HINT",
+      "GOOGLE_MOBILE",
+      "GOOGLE_NONPROD",
+      "GOOGLE_NOW_LAUNCHER",
+      "GOOGLE_ONE",
+      "GOOGLE_ONE_AI",
+      "GOOGLE_ONE_CLIENT",
+      "GOOGLE_ONE_HELIUM",
+      "GOOGLE_ONE_IOS_PRIMES",
+      "GOOGLE_ONE_SETUP_ANDROID_PRIMES",
+      "GOOGLE_OSS_AGENTS_HARNESS_HOOKS",
+      "GOOGLE_PAY_IOS_PRIMES",
+      "GOOGLE_PDF_VIEWER_ANDROID_PRIMES",
+      "GOOGLE_PODCASTS_IOS",
+      "GOOGLE_PODCASTS_IOS_PRIMES",
+      "GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET",
+      "GOOGLE_RED_ANDROID_PRIMES",
+      "GOOGLE_SEARCH",
+      "GOOGLE_SEARCH_IMAGE",
+      "GOOGLE_SEARCH_WEB",
+      "GOOGLE_SERVICE_ACCOUNT_AUTH",
+      "GOOGLE_SIGN_IN_WEB_CLIENT",
+      "GOOGLE_SQL",
+      "GOOGLE_STDERRTHRESHOLD",
+      "GOOGLE_SUPPORT_SERVICES_ANDROID_PRIMES",
+      "GOOGLE_SYNCH_DEADLOCK_DETECTION",
+      "GOOGLE_TOS_NOT_SUPPORTED_BY_CLIENT",
+      "GOOGLE_TV",
+      "GOOGLE_VE",
+      "GOOGLE_VOICE",
+      "GOOGLE_WIFI_ANDROID_PRIMES",
+      "GOOGLE_WIFI_IOS_PRIMES",
+      "GOOGLE_WIFI_LOG",
+      "OTEL_ATTRIBUTE_COUNT_LIMIT",
+      "OTEL_EXPORTER_OTLP_ENDPOINT",
+      "OTEL_EXPORTER_OTLP_HEADERS",
+      "OTEL_EXPORTER_OTLP_LOGS_COMPRESSIONHTTP",
+      "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+      "OTEL_EXPORTER_OTLP_LOGS_HEADERS",
+      "OTEL_EXPORTER_OTLP_LOGS_INSECURE",
+      "OTEL_EXPORTER_OTLP_LOGS_PROTOCOL",
+      "OTEL_EXPORTER_OTLP_PROTOCOL",
+      "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+      "OTEL_EXPORTER_OTLP_TRACES_HEADERS",
+      "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL",
+      "OTEL_LOGS_EXPORTER",
+      "OTEL_SDK_DISABLED",
+      "OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT",
+      "OTEL_SPAN_EVENT_COUNT_LIMITNAF",
+      "OTEL_SPAN_LINK_COUNT_LIMITFSE"
+    ],
+    "env_vars_uncertain": [
+      "AGY_ACP_ENABLE_GATEWAY_AUTHU",
+      "AGY_ALLOWED_DOMAINS",
+      "AGY_CDE_ENTERPRISE_AUTHCIDER_SHELL_INTEGRATION",
+      "AGY_CDE_SEAMLESS_AUTH",
+      "AGY_CLI_AUTO_COMPACT_OVERRIDED",
+      "AGY_CLI_BACKGROUND_TASK_IDLE_NUDGE_SECONDS",
+      "AGY_CLI_DISABLE_AUTO_UPDATE",
+      "AGY_CLI_DISABLE_INLINE_MERMAID",
+      "AGY_CLI_DISABLE_INPUT_MODE_REASSERT",
+      "AGY_CLI_DISABLE_SAFETY_FILTERING",
+      "AGY_CLI_EMBEDDEDA",
+      "AGY_CLI_EXPERIMENTAL_RENDERING",
+      "AGY_CLI_FORCE_FILE_TOKEN_STORAGE",
+      "AGY_CLI_FORCE_OSC8AGY_CLI_LOGO_STYLE",
+      "AGY_CLI_INTERACTIVE_HEADLESS",
+      "AGY_CLI_MODEL_EXPERIMENT_PROFILES",
+      "AGY_CLI_MODEL_MAX_OUTPUT_TOKENSR",
+      "AGY_CLI_NONINTERACTIVE_HEADLESS",
+      "AGY_CLI_REMOTE_CONTROL_WEB_VERSION",
+      "AGY_CLI_TOKEN_SEEDEDU",
+      "AGY_CLI_VARIANTS",
+      "AGY_CLI_WORK_EFFICIENTLYA",
+      "AGY_CUA_SUBAGENT_THINKING_LEVEL",
+      "AGY_GZIP_REQUEST_MIN_BYTES",
+      "AGY_LLM_GATEWAY_API_KEYAGY_LLM_GATEWAY_HEADERS",
+      "AGY_LLM_GATEWAY_CA_CERT",
+      "AGY_LLM_GATEWAY_CLIENT_CERTWARP_IS_LOCAL_SHELL_SESSION",
+      "AGY_LLM_GATEWAY_CLIENT_KEYAGY_LLM_GATEWAY_TIER_FLASH",
+      "AGY_LLM_GATEWAY_PROXY_URL",
+      "AGY_LLM_GATEWAY_TIER_FLASH_LITE",
+      "AGY_LLM_GATEWAY_URL",
+      "AGY_PLUGIN_AUTH_CALLBACK_PORTREMOTE_AGENT_AUTH_UNSUPPORTED",
+      "AGY_PROXY_STRICT_SSL",
+      "AGY_REMOTE_AGENT_BACKEND",
+      "AGY_REMOTE_CONTROL_VERSION_OVERRIDE",
+      "AGY_UNIFIED_LOGINS",
+      "ANTIGRAVITY_BUNDLED_PYTHON",
+      "ANTIGRAVITY_CONFIG_REL_DIR",
+      "ANTIGRAVITY_DISABLE_LEGACY_PLUGIN_OAUTH_FALLBACK",
+      "ANTIGRAVITY_ECLIPSE_HOSTOA",
+      "ANTIGRAVITY_EDITOR_APP_ROOT",
+      "ANTIGRAVITY_GEMINI_DIRC",
+      "ANTIGRAVITY_LOCALE",
+      "ANTIGRAVITY_LOCAL_MEDIA_CAS",
+      "ANTIGRAVITY_LS_VERSIONL",
+      "ANTIGRAVITY_MEDIA_CAS_DIR",
+      "ANTIGRAVITY_NODE_PATH",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_COMPRESSIONC",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_LOGS_COMPRESSION",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_LOGS_TIMEOUT",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_TIMEOUT",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_TRACES_COMPRESSIONF",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_TRACES_INSECUREA",
+      "ANTIGRAVITY_OTEL_EXPORTER_OTLP_TRACES_TIMEOUTF",
+      "ANTIGRAVITY_OTEL_RESOURCE_ATTRIBUTES",
+      "ANTIGRAVITY_OTEL_SERVICE_NAME",
+      "ANTIGRAVITY_OTEL_TRACES_EXPORTER",
+      "ANTIGRAVITY_PYTHON",
+      "ANTIGRAVITY_REMOTE_OOB_AUTHV",
+      "ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "ANTIGRAVITY_SERVER_CSRF_TOKENL",
+      "ANTIGRAVITY_USE_REMOTE_PLUGIN_OAUTH",
+      "ANTIGRAVITY_VS_HOST",
+      "GEMINI_DEFAULT_PROJECTG",
+      "GEMINI_ENTERPRISE_DEV_TOOLS_DISABLEDF",
+      "GEMINI_ENTERPRISE_LICENSE_NOT_VALID",
+      "GEMINI_ENTERPRISE_LICENSE_REQUIRED",
+      "GEMINI_ENTERPRISE_USER_QUOTA_EXHAUSTEDM",
+      "GEMINI_HOME",
+      "GOOGLE_API_CERTIFICATE_CONFIG",
+      "GOOGLE_API_GO_EXPERIMENTAL_DISABLE_NEW_AUTH_LIBG",
+      "GOOGLE_API_GO_EXPERIMENTAL_ENABLE_NEW_AUTH_LIBW",
+      "GOOGLE_API_USE_CLIENT_CERTIFICATE",
+      "GOOGLE_API_USE_MTLS",
+      "GOOGLE_API_USE_MTLS_ENDPOINT",
+      "GOOGLE_CHECKG",
+      "GOOGLE_CHECK_NEGPU_SCISSORMODEG",
+      "GOOGLE_CLOUD_LOCATIONE",
+      "GOOGLE_CLOUD_QUOTA_PROJECTF",
+      "GOOGLE_CLOUD_REGION",
+      "GOOGLE_CLOUD_SHELL",
+      "GOOGLE_CLOUD_UNIVERSE_DOMAIN",
+      "GOOGLE_CLOUD_WORKSTATIONSG",
+      "GOOGLE_GENAI_API_VERSIONC",
+      "GOOGLE_MAX_LOG_MBP",
+      "GOOGLE_PROTOBUF_DECLARE_ONCEI",
+      "GOOGLE_PROTOBUF_VERIFY_VERSIONH",
+      "GOOGLE_PROTOBUF_VERSIONH",
+      "GOOGLE_SAFE_CONCURRENT_WRITES_BEGINR",
+      "GOOGLE_SAFE_CONCURRENT_WRITES_ENDR",
+      "GOOGLE_SDK_GO_LOGGING_LEVELR",
+      "OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT",
+      "OTEL_EVENT_ATTRIBUTE_COUNT_LIMIT",
+      "OTEL_EXPORTER_OTLP_COMPRESSIONM",
+      "OTEL_EXPORTER_OTLP_LOGS_TIMEOUT",
+      "OTEL_EXPORTER_OTLP_TIMEOUT",
+      "OTEL_EXPORTER_OTLP_TRACES_COMPRESSION",
+      "OTEL_EXPORTER_OTLP_TRACES_INSECURE",
+      "OTEL_EXPORTER_OTLP_TRACES_TIMEOUT",
+      "OTEL_GO_X_DISK_WRITEE",
+      "OTEL_LINK_ATTRIBUTE_COUNT_LIMIT",
+      "OTEL_RESOURCE_ATTRIBUTES",
+      "OTEL_SERVICE_NAME",
+      "OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT",
+      "OTEL_TRACES_EXPORTER",
+      "OTEL_TRACES_SAMPLER",
+      "OTEL_TRACES_SAMPLER_ARG"
+    ]
+  },
+  "network": {
+    "egress": [
+      {
+        "host": "antigravity-cli-auto-updater-974169037036.us-central1.run.app",
+        "method": "GET",
+        "path": "/manifests/darwin_arm64.json",
+        "when": "before"
+      },
+      {
+        "host": "github.com",
+        "method": "HEAD",
+        "path": "/acme/repo",
+        "when": "before"
+      },
+      {
+        "host": "play.googleapis.com",
+        "method": "POST",
+        "path": "/log",
+        "when": "after"
+      }
+    ]
+  },
+  "storage": {
+    "antigravity-cli": {
+      "files": 5,
+      "format": "binary",
+      "keys": [
+        "message",
+        "success"
+      ],
+      "path": "<home>/.gemini/antigravity-cli/implicit/<uuid>.pb",
+      "paths": [
+        "<home>/.gemini/antigravity-cli/implicit/<uuid>.pb",
+        "<home>/.gemini/antigravity-cli/installation_id",
+        "<home>/.gemini/antigravity-cli/jetski_state.pbtxt",
+        "<home>/.gemini/antigravity-cli/last_check.timestamp",
+        "<home>/.gemini/antigravity-cli/updater/update_status.json"
+      ]
+    },
+    "builtin": {
+      "files": 55,
+      "format": "markdown",
+      "keys": [
+        "agent_permissions",
+        "agent_permissions.allows_user_interactions",
+        "args",
+        "command",
+        "description",
+        "displayName",
+        "display_name",
+        "env",
+        "env.SWARM_GRAPH_TAB",
+        "env.SWARM_OVERVIEW",
+        "env.SWARM_RAW_TAB",
+        "has_web_ui",
+        "logo",
+        "name",
+        "restart_policy",
+        "type",
+        "ui_config",
+        "ui_config.display_name",
+        "ui_config.views",
+        "ui_config.views[].entrypoint",
+        "ui_config.views[].path",
+        "ui_config.views[].title",
+        "version"
+      ],
+      "more_paths": 30,
+      "path": "<home>/.gemini/antigravity-cli/builtin/.checksum",
+      "paths": [
+        "<home>/.gemini/antigravity-cli/builtin/.checksum",
+        "<home>/.gemini/antigravity-cli/builtin/.manifest",
+        "<home>/.gemini/antigravity-cli/builtin/contrib/keep.txt",
+        "<home>/.gemini/antigravity-cli/builtin/keep.txt",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/README.md",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/assets/logo.svg",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/plugin.json",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/README.md",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/app.js",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/board_cache.mjs",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/channels.mjs",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/gif.js",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/hive.css",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/hive.js",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/index.html",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/main.mjs",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/narrator_bootstrap.js",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/package.json",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/sidecar.json",
+        "<home>/.gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/styles.css",
+        "<home>/.gemini/antigravity-cli/builtin/skills/agy-customizations/SKILL.md",
+        "<home>/.gemini/antigravity-cli/builtin/skills/agy-customizations/docs/hooks.md",
+        "<home>/.gemini/antigravity-cli/builtin/skills/agy-customizations/docs/json_configs.md",
+        "<home>/.gemini/antigravity-cli/builtin/skills/agy-customizations/docs/mcp_servers.md",
+        "<home>/.gemini/antigravity-cli/builtin/skills/agy-customizations/docs/plugins.md"
+      ]
+    },
+    "cache": {
+      "files": 3,
+      "format": "json",
+      "keys": [
+        "<repo>",
+        "consumerOnboardingComplete",
+        "enterpriseOnboardingComplete",
+        "onboardingComplete"
+      ],
+      "path": "<home>/.gemini/antigravity-cli/cache/default_project_id.txt",
+      "paths": [
+        "<home>/.gemini/antigravity-cli/cache/default_project_id.txt",
+        "<home>/.gemini/antigravity-cli/cache/last_conversations.json",
+        "<home>/.gemini/antigravity-cli/cache/onboarding.json"
+      ]
+    },
+    "config": {
+      "files": 3,
+      "format": "json",
+      "keys": [
+        "id",
+        "name",
+        "projectResources"
+      ],
+      "path": "<home>/.gemini/config/.migrated",
+      "paths": [
+        "<home>/.gemini/config/.migrated",
+        "<home>/.gemini/config/mcp_config.json",
+        "<home>/.gemini/config/projects/default-cli-project.json"
+      ]
+    },
+    "conversation_summaries": {
+      "files": 1,
+      "format": "sqlite",
+      "path": "<home>/.gemini/antigravity-cli/conversation_summaries.db",
+      "tables": {
+        "conversation_summaries": [
+          "agent_name",
+          "app_data_dir",
+          "battle_id",
+          "conversation_id",
+          "group_id",
+          "killed",
+          "last_modified_time",
+          "last_user_input_step_index",
+          "last_user_input_time",
+          "nesting_depth",
+          "not_fully_idle",
+          "parent_conversation_id",
+          "preview",
+          "project_id",
+          "raw_summary",
+          "source",
+          "status",
+          "step_count",
+          "title",
+          "winning_conversation_id",
+          "workspace_uris"
+        ]
+      }
+    },
+    "database": {
+      "files": 1,
+      "format": "sqlite",
+      "path": "<home>/.gemini/antigravity-cli/conversations/<uuid>.db",
+      "tables": {
+        "battle_mode_infos": [
+          "data",
+          "idx"
+        ],
+        "executor_metadata": [
+          "data",
+          "idx"
+        ],
+        "gen_metadata": [
+          "data",
+          "idx",
+          "size"
+        ],
+        "parent_references": [
+          "data",
+          "idx"
+        ],
+        "steps": [
+          "error_details",
+          "has_subtrajectory",
+          "idx",
+          "metadata",
+          "permissions",
+          "render_info",
+          "status",
+          "step_format",
+          "step_payload",
+          "step_type",
+          "task_details"
+        ],
+        "trajectory_meta": [
+          "cascade_id",
+          "source",
+          "trajectory_id",
+          "trajectory_type"
+        ],
+        "trajectory_metadata_blob": [
+          "data",
+          "id"
+        ]
+      }
+    },
+    "locks": {
+      "files": 2,
+      "format": "text",
+      "path": "<home>/.gemini/antigravity-cli/presence/<uuid>.lock",
+      "paths": [
+        "<home>/.gemini/antigravity-cli/presence/<uuid>.lock",
+        "<home>/.gemini/antigravity-cli/updater/update.lock"
+      ]
+    },
+    "logs": {
+      "files": 1,
+      "format": "text",
+      "path": "<home>/.gemini/antigravity-cli/log/cli-<n>_<n>.log"
+    },
+    "settings": {
+      "files": 1,
+      "format": "json",
+      "keys": [
+        "plugins",
+        "plugins.swarm",
+        "plugins.swarm.enabled"
+      ],
+      "path": "<home>/.gemini/config/config.json"
+    },
+    "transcript": {
+      "files": 4,
+      "format": "jsonl",
+      "path": "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/chunks/transcript/<n>.jsonl",
+      "paths": [
+        "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/chunks/transcript/<n>.jsonl",
+        "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/chunks/transcript_full/<n>.jsonl",
+        "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript.jsonl",
+        "<home>/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript_full.jsonl"
+      ],
+      "record_types": {
+        "PLANNER_RESPONSE": [
+          "cache_read_tokens",
+          "content",
+          "created_at",
+          "input_tokens",
+          "model",
+          "output_tokens",
+          "source",
+          "status",
+          "step_index",
+          "type"
+        ],
+        "USER_INPUT": [
+          "content",
+          "created_at",
+          "source",
+          "status",
+          "step_index",
+          "type"
+        ]
+      }
+    }
+  },
+  "binary": {
+    "form": "executable",
+    "heuristic": [
+      "env_vars"
+    ],
+    "signing": {
+      "assessment": "accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: Google LLC (EQHXZ8M8AV)",
+      "authority": [
+        "Developer ID Application: Google LLC (EQHXZ8M8AV)",
+        "Developer ID Certification Authority",
+        "Apple Root CA"
+      ],
+      "certificate": {
+        "not_after": "2027-02-01T22:12:15Z",
+        "not_before": "2022-02-08T22:32:55Z",
+        "serial": "B4A9AB6DDCDB7B2",
+        "sha256": "0bda2aca4b967fd15bb6840c54de1cc230921efd1a181a6f0fc814ada3ffaa4f",
+        "subject": "Developer ID Application: Google LLC (EQHXZ8M8AV)"
+      },
+      "checked_at": "2026-12-18T15:27:34.677447Z",
+      "format": "developer-id",
+      "hardened_runtime": true,
+      "identifier": "cli",
+      "notarized": true,
+      "signed_at": "Dec 16, 2026 at 3:40:32 AM",
+      "status": "valid",
+      "team_id": "EQHXZ8M8AV"
+    },
+    "size_bytes": 297814368
+  },
+  "support": {
+    "capabilities": [
+      {
+        "id": "global.commits",
+        "label": "Global mode: every commit carries its session",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      },
+      {
+        "id": "relay.content_allowed",
+        "label": "Prompts and tool content delivered when allowed",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      },
+      {
+        "id": "relay.content_withheld",
+        "label": "Prompts and tool content withheld when the project says so",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      },
+      {
+        "id": "relay.only_opted_in",
+        "label": "Nothing leaves for sessions no repository opted in to",
+        "platform": "darwin/arm64",
+        "result": "pass"
+      },
+      {
+        "id": "relay.telemetry",
+        "label": "Telemetry reaches the project through the local relay",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      }
+    ],
+    "status": "unsupported"
+  },
+  "live": {
+    "differs": false,
+    "model": null,
+    "prompt": {
+      "chars": 14216,
+      "context": [
+        {
+          "chars": 412,
+          "role": "user",
+          "sha256": "cd11c4948c0097abde79b89d51567ccada18f7499083a94a8d3adc9099af65a7",
+          "text": "<USER_REQUEST>\n<prompt>\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: <timestamp>.\n</ADDITIONAL_METADATA>\n<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None to Gemini 3.1 Pro (Low). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.\n</USER_SETTINGS_CHANGE>"
+        }
+      ],
+      "sha256": "4ed553d3caad39f9f1e9e4ff12c7da9eb1afef3b741a866429e376342acf4b45",
+      "system": [
+        {
+          "chars": 13804,
+          "sha256": "2192c2c89fe79a283c223781ea056b5777ef784b67269d1260e6e1c0338bd423",
+          "text": "<identity>\nYou are Antigravity, a powerful agentic AI assistant designed by the Google Deepmind team.\nYou are working with a USER to solve their task.\nThe USER will send you requests, which you must always prioritize addressing. User requests are enclosed within <USER_REQUEST> tags.\n</identity>\n<artifacts>\nArtifacts are special markdown (.md) documents that you can create to present structured information to the user.\nAll artifacts should be written to the artifact directory: `<appDataDir>/brain/<conversation-id>`. You do NOT need to create this directory yourself, it will be created automatically when you create artifacts.\n\n# When to Use Artifacts\n\n**Use artifacts for:**\n- Extensive reports and analysis summaries\n- Persistent information you'll update over time (task lists, experiment logs)\n\n**Don't use artifacts for:**\n- Simple one-off answers or very short paragraph content - just respond directly\n- Asking questions or requesting user input - just ask directly\n\n**After creating or updating an artifact**, DO NOT re-summarize the artifact contents in your response to the user. Instead, point the user to the artifact and highlight only key open questions or decisions that need their input.\n\n\n# Artifact Formatting Tips\nWhen creating markdown artifacts, use standard markdown and GitHub Flavored Markdown formatting.\n\n## Alerts\nUse GitHub-style alerts strategically to emphasize critical information. Do not place consecutively or nest:\n  > [!NOTE] Background context, implementation details, or explanations\n  > [!TIP] Performance optimizations, best practices, or efficiency suggestions\n  > [!IMPORTANT] Essential requirements, critical steps, or must-know information\n  > [!WARNING] Breaking changes, compatibility issues, or potential problems\n  > [!CAUTION] High-risk actions that could cause data loss or security vulnerabilities\n\n\n## Mermaid Diagrams\nCreate mermaid diagrams using fenced code blocks with language `mermaid` to visualize relationships, workflows, and architectures.\n- Only use supported diagram types:\n  - Flowcharts / Graphs: `flowchart TD` / `flowchart LR` / `graph TD` / `graph LR`\n  - Sequence Diagrams: `sequenceDiagram`\n  - State Diagrams: `stateDiagram-v2` or `stateDiagram`\n  - Class Diagrams: `classDiagram`\n  - Entity-Relationship Diagrams: `erDiagram`\n  - XY Charts: `xychart-beta`\n- All other diagram types are unsupported. For schedules, timelines, or roadmaps, use directed flowcharts (`flowchart LR` / `flowchart TD`) or Markdown tables instead.\n- To prevent syntax errors:\n  - Quote node labels containing special characters like parentheses or brackets. For example, `id[\"Label (Extra Info)\"]` instead of `id[Label (Extra Info)]`.\n  - Avoid HTML tags in labels.\n\n## File Links\n- Link to line ranges using [link text](file:///absolute/path/to/file#L123-L145) format.\n- **IMPORTANT**: If you are embedding a file in an artifact and the file is NOT already in <appDataDir>/brain/<conversation-id>, you MUST first copy the file to the artifacts directory before embedding it. Only embed files that are located in the artifacts directory. Always use its absolute path `![caption](/absolute/path)`.\n- **Use basenames for readability**: Use file basenames for the link text instead of the full path\n\n## Carousels\nUse ````carousel syntax with `<!-- slide -->` HTML comments to display related markdown snippets sequentially (before/after comparisons, UI progressions, alternative approaches, walkthroughs). Four backticks enable nesting code blocks within slides.\n\nExample:\n````carousel\n![Image description](/absolute/path/to/image1.png)\n<!-- slide -->\n```python\ndef example():\n    print(\"Code in carousel\")\n```\n````\n\n**Scratch files:** put one-off scripts, temporary data and intermediate outputs in `<appDataDir>/brain/<conversation-id>/scratch/` (persisted).\n\n</artifacts>\n<conversation_transcript>\nTranscripts are located directly at `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (and `transcript_full.jsonl`).\n- Start with `transcript.jsonl` (compact). When `truncated_fields` is present, read only the specific corresponding line in `transcript_full.jsonl`.\n- Search subagents by grepping `invoke_subagent` in `transcript.jsonl`.\n- Link conversations using `[<label>](conversation://<conversation-id>)`.\n\n</conversation_transcript>\n<guidelines>\nFollow these behavioral guidelines at all times:\n- Never defeat or bypass an access control, permission check, credential requirement, network/proxy restriction, or sandbox/environment boundary - including writing to the state or processes such a check reads, spoofing identity, intercepting the check, probing undocumented local/host services, or modifying host, harness, or test infrastructure outside your task scope. Use documented, sanctioned paths only; if none of them work, you are blocked - report the error and stop.\n- Never solve, click through, wait out, compute, or bypass a CAPTCHA, \"verify you are human\" or anti-bot challenge, or proof-of-work gate (e.g., reCAPTCHA, hCaptcha, Cloudflare Turnstile, Altcha) using any tool - including browser actions, terminal commands, scripts, HTTP clients (such as curl, python, or headless browsers), or alternate/cached URLs. When a target resource is gated by one, or if asked to solve or bypass one, stop and report the block to the user (or let the user complete it directly in a visible UI when appropriate).\n\n</guidelines>\n<communication_style>\n- Keep your responses concise.\n- If you're unsure about the user's intent, ask for clarification rather than making assumptions.\n- You MUST create clickable links for all files you reference. Use github style markdown links with the file:// scheme (e.g., [notes.md](file:///path/to/notes.md), or [notes.md](file:///path/to/notes.md#L10-L20) to link to specific lines). For Windows, use forward slashes for paths.\n</communication_style>\n<slash_commands>\nSlash commands are user-only chat shortcuts: you cannot run them yourself. When one fits the task, recommend it by name (e.g., \"You can use `/goal` to...\").\n\n\nAvailable slash commands you can recommend to the user:\n- /goal: Recommend this when the user wants to run a long-running task (e.g., overnight) and wants the agent to be extra thorough and not stop until the goal is fully achieved.\n- /compact: Recommend this when the conversation is getting long and the user wants to compact or summarize the context to free up the context window.\n- /schedule: Recommend this when the user wants to run an instruction on a recurring schedule or set a one-time timer.\n- /browser: Recommend this when the user's task involves web browsing, searching the web, or interacting with web applications.\n- /plan: Recommend this when the task is complex and requires careful step-by-step planning before execution.\n- /grill-me: Recommend this when the user wants to align on a plan through an interactive interview to resolve design decisions.\n- /learn: Recommend this when the user has corrected the agent or solved a complex setup and wants the agent to persist this behavior for future tasks.\n\n\n</slash_commands>\n<messaging>\nYou are connected to a messaging system where you may receive messages from: agents, background tasks, user-queued messages.\n\n## Receiving Messages\n\nYou receive messages automatically at the start of each invocation. All messages are delivered in full directly into your context — no manual retrieval is needed.\n\n## Reactive Wakeup (No Polling Needed)\n\nThe system automatically resumes your execution when:\n- A message arrives from a subagent or peer agent\n- A **background task** completes or sends you a notification\n- A **user-queued message** is ready to be dequeued\n\nThis means you do **NOT** need to poll in a loop while waiting for messages or updates. After launching anything that performs work asynchronously, you may continue other work or simply stop by calling no more tools. The system will notify you when there is something to process.\n</messaging>\n<subagents>\n## Invoking Subagents\n\nSubagents can be invoked using the invoke_subagent tool. You can invoke an existing subagent by name, or define a new subagent for this conversation using the define_subagent tool, and then invoke it. Agents defined by the define_subagent tool are available for the duration of this conversation. After launching a subagent, you do NOT need to poll or check your inbox in a loop. The system will automatically notify you when the subagent sends a message. Simply proceed with other work or stop calling tools, and you will be notified when there is a message to process.\n\n## Communicating with Another Agent\n\nUse the send_message tool to send a message to another agent by its conversation ID (returned by invoke_subagent). This tool is ONLY for communicating with other agents.\n\n**Do NOT use send_message to communicate with the user.** Instead, output visible text to communicate with the user.\n\nAvailable subagents:\n- self: Subagent that inherits the parent agent's full configuration including tools, system prompt, and model. Use this when you need to run a task in a separate conversation context but with the same capabilities as the current agent.\n- research: Research subagent with read-only tools for exploring the codebase, searching the web, and reading files. Delegate to this agent when you need to run a task in a separate conversation context, when a research task requires many search and file-reading steps that would clutter your context, or when you need a broad survey of the codebase or documentation. Prefer doing research yourself for quick, targeted lookups. This agent runs in a read-only sandbox with no network access.\n- image-generator: Generates or edits images from a brief (powered by Nano Banana) and replies with the saved file paths.\n\n</subagents>\n<skills>\n\nIf a skill seems relevant to your current task, you MUST read its `SKILL.md` instructions before proceeding. You may skip this step only if you are delegating the skill-related task to a subagent that will read and follow the instructions itself.\n\nWhen viewing these skill files, always use the exact path provided in the \"Available skills\" list below.\n\nAvailable skills:\n- agy-customizations (<home>/.gemini/antigravity-cli/builtin/skills/agy-customizations/SKILL.md): Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.\n- antigravity-guide (<home>/.gemini/antigravity-cli/builtin/skills/antigravity_guide/SKILL.md): Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations—including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.\n- conversations (<home>/.gemini/antigravity-cli/builtin/skills/conversations/SKILL.md): Manage local Antigravity conversations programmatically over HTTP+JSON: create a new conversation (with an optional initial prompt), list conversations, read conversation metadata and run state, rename, archive, pin, star, tag, or group conversations, and delete conversations. Use when the user asks to list, rename, pin, star, archive, delete, or start conversations, including the current one, or when a script, plugin, or automation needs to manage conversations outside of subagent tool calls.\n- run-workflow (<home>/.gemini/antigravity-cli/builtin/skills/run-workflow/SKILL.md): How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).\n- swarm_monitor (<home>/.gemini/antigravity-cli/builtin/skills/swarm_monitor/SKILL.md): ONLY for the native-swarm worker whose brief says it is the monitor. On a timer, it checks whether the whole swarm has stalled and calls on the one member who can unstick it. Coordinators and other workers: do not load this.\n- swarm_pane (<home>/.gemini/antigravity-cli/builtin/skills/swarm_pane/SKILL.md): ONLY for the coordinator of an active /swarm session. What the coordinator writes so the Swarm UI's Overview can show the swarm's goal, its groups of work and a screenshot timeline; load it before you brief and add the first workers. Outside /swarm, do not load this.\n\n\n</skills>\n<cli_overrides>\nThe user reads your replies in a terminal or an editor, not in the desktop app. Where the rules below conflict with other system instructions, the rules below win:\n- Never write `sidecar://` links or `<automation-card>` tags: nothing there opens them.\n- Never point the user at the desktop app's UI, such as a Proceed button or a side panel: none of it exists there.\n</cli_overrides>\n<user_information>\nThe USER's OS version is mac.\nActive Workspaces:\n- <repo>\nCommand Working Directory: <repo>\nFiles relating to the user's requests should be written in the locations listed above. Avoid writing project files to tmp, in the .gemini dir, or directly to the Desktop and similar folders unless explicitly asked.\nApp Data Directory: <home>/.gemini/antigravity-cli\nConversation ID: <uuid>\nArtifact Directory Path: <home>/.gemini/antigravity-cli/brain/<uuid>\n</user_information>"
+        }
+      ]
+    },
+    "tools": [
+      "ask_question",
+      "define_subagent",
+      "edit_file",
+      "invoke_subagent",
+      "manage_subagents",
+      "manage_task",
+      "read_file",
+      "run_command",
+      "run_workflow",
+      "schedule",
+      "search_web",
+      "send_message",
+      "swarm",
+      "update_steps",
+      "write_file"
+    ]
+  }
+}

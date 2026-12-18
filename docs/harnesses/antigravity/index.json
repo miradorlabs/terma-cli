@@ -9,9 +9,18 @@
     "changelog": "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
     "latest": "1.6.0",
     "support": "supported",
-    "versions_tracked": 1,
-    "first_tracked": "2026-12-17",
-    "last_change": null
+    "versions_tracked": 5,
+    "first_tracked": "2026-12-11",
+    "last_change": {
+      "from": "1.5.32",
+      "to": "1.6.0",
+      "at": "2026-12-18T15:17:30.631047756Z",
+      "released_at": "2026-12-17T16:26:21Z",
+      "changes": 5,
+      "categories": {
+        "support": 5
+      }
+    }
   },
   "versions": [
     {
@@ -22,6 +31,104 @@
         "darwin/arm64"
       ],
       "support": "supported",
+      "previous": "1.5.32",
+      "changes": 5,
+      "categories": {
+        "support": 5
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 5
+      },
+      "undocumented": 0,
+      "highlights": [
+        "Terma: Global mode: every commit carries its session now passes on darwin/arm64",
+        "Terma: Prompts and tool content delivered when allowed now passes on darwin/arm64",
+        "Terma: Prompts and tool content withheld when the project says so now passes on darwin/arm64"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T15:17:30.631047756Z",
+      "attempts": 1
+    },
+    {
+      "version": "1.5.32",
+      "released_at": "2026-12-16T06:48:42Z",
+      "captured_at": "2026-12-18T15:32:56.06336742Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "unsupported",
+      "previous": "1.5.31",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T15:32:56.06336742Z",
+      "attempts": 1
+    },
+    {
+      "version": "1.5.31",
+      "released_at": "2026-12-15T01:51:04Z",
+      "captured_at": "2026-12-18T15:32:56.06336742Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "unsupported",
+      "previous": "1.5.30",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T15:32:56.06336742Z",
+      "attempts": 1
+    },
+    {
+      "version": "1.5.30",
+      "released_at": "2026-12-12T08:02:08Z",
+      "captured_at": "2026-12-18T15:32:56.06336742Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "unsupported",
+      "previous": "1.5.29",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T15:32:56.06336742Z",
+      "attempts": 1
+    },
+    {
+      "version": "1.5.29",
+      "released_at": "2026-12-11T06:57:01Z",
+      "captured_at": "2026-12-18T15:32:56.06336742Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "unsupported",
       "previous": null,
       "changes": 0,
       "categories": {},
@@ -34,7 +141,7 @@
       "undocumented": null,
       "highlights": [],
       "signing": "valid",
-      "attempted_at": "2026-12-18T15:17:30.631047756Z",
+      "attempted_at": "2026-12-18T15:32:56.06336742Z",
       "attempts": 1
     }
   ]
