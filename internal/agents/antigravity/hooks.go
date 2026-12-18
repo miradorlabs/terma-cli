@@ -138,7 +138,7 @@ func hookLine(command string, windows bool) (string, error) {
 	}
 	line, ok := hookmgr.CmdWrap(command)
 	if !ok {
-		return "", fmt.Errorf("no Windows hook command for %q: agy runs hooks through cmd.exe, and terma's path holds a character cmd would not pass on as written", command)
+		return "", fmt.Errorf("no Windows hook command for %q: agy runs hooks through cmd.exe, and terma's path is not absolute or holds a character cmd would not pass on as written", command)
 	}
 	return line, nil
 }

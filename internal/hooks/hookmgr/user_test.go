@@ -3,6 +3,7 @@ package hookmgr
 import (
 	"encoding/json"
 	"maps"
+	"strings"
 	"testing"
 )
 
@@ -194,6 +195,14 @@ func TestWindowsHookCommandIsTermas(t *testing.T) {
 	if !SameHookEntry(entry, entry) || SameHookEntry(json.RawMessage(`{"command":`+jsonString(inner)+`}`), entry) {
 		t.Fatal("a Windows line must match itself and not the POSIX line it replaces")
 	}
+	other, _ := WindowsHookCommand(`D:\Windows\System32\cmd.exe`, inner)
+	if SameHookEntry(json.RawMessage(`{"command":`+jsonString(other)+`}`), entry) {
+		t.Fatal("a Windows line naming another cmd.exe matched; refresh would never rewrite it")
+	}
+	upper, _ := WindowsHookCommand(strings.ToUpper(cmd), inner)
+	if !SameHookEntry(json.RawMessage(`{"command":`+jsonString(upper)+`}`), entry) {
+		t.Fatal("the same cmd.exe in another case did not match")
+	}
 	for _, theirs := range []string{
 		cmd + ` /d /c if exist "C:\a\terma.exe" "C:\b\terma.exe" hook --user grok-stop ` + "`& exit 0",
 		cmd + ` /d /c if exist "C:\a\terma.exe" "C:\a\terma.exe" hook --user grok-stop & exit 0`,
@@ -217,6 +226,10 @@ func TestCmdBareWrapShapeAndOwnership(t *testing.T) {
 	}
 	if !ownedHookCommand(got) || !maps.Equal(TermaHookEnv([]byte(`{"c":`+jsonString(got)+`}`)), env) {
 		t.Fatalf("bare cmd line not read back as terma's with its env: %s", got)
+	}
+	x86 := UserHookCommandIn(terma, map[string]string{envConfigDir: `C:\Program Files (x86)\terma`})("muse-stop")
+	if line, ok := CmdBareWrap(x86); !ok || !ownedHookCommand(line) {
+		t.Fatalf("CmdBareWrap with a parenthesised folder = %q, %v", line, ok)
 	}
 	if plain, ok := CmdBareWrap(UserHookCommand(terma)("muse-stop")); !ok || plain != `if exist `+terma+` `+terma+` hook --user muse-stop & exit 0` || !ownedHookCommand(plain) {
 		t.Fatalf("CmdBareWrap without env = %q, %v", plain, ok)

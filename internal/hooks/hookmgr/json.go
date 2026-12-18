@@ -153,7 +153,7 @@ func sameHookCommand(existing, want string) bool {
 	}
 	_, wrapExisting := unwrapHook(existing)
 	_, wrapWant := unwrapHook(want)
-	if wrapExisting != wrapWant {
+	if wrapExisting != wrapWant || wrapExisting == wrapWindows && !strings.EqualFold(windowsHookShell(existing), windowsHookShell(want)) {
 		return false
 	}
 	binExisting, envExisting, evExisting, _, okExisting := parseUserHook(existing)

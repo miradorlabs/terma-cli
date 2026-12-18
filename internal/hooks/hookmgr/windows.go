@@ -68,8 +68,8 @@ func CmdBareWrap(command string) (string, bool) {
 }
 
 func cmdBare(s string, spaced bool) bool {
-	return s != "" && !strings.ContainsAny(s, "\"&|<>^%!()\r\n\t") && !strings.HasSuffix(s, " ") &&
-		(spaced || !strings.ContainsAny(s, " ,;="))
+	return s != "" && !strings.ContainsAny(s, "\"&|<>^%!\r\n\t") && !strings.HasSuffix(s, " ") &&
+		(spaced || !strings.ContainsAny(s, " ,;=()"))
 }
 
 func unwrapWindowsHook(command string) (string, hookWrap) {
@@ -96,6 +96,13 @@ func unwrapWindowsHook(command string) (string, hookWrap) {
 		}
 	}
 	return command, wrapNone
+}
+
+func windowsHookShell(command string) string {
+	if m := windowsHookShape().FindStringSubmatch(command); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 func shellSafe(path string) bool {
