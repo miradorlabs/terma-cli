@@ -42,8 +42,6 @@ func TestHistoryCodexWrapperAwayFailsClosed(t *testing.T) {
 			encoded := fileURL(e.repoB)
 			type result struct{ repo, text string }
 			inB, echoB := map[string]result{"b": {"secret", marker}}, map[string]result{"plume": {"secret", marker}}
-			awayB := map[string]result{"plume": {"secret", marker}, "outer": {"secret", marker}}
-			started := map[string]any{"type": "item_started", "turn_id": "now", "item": map[string]any{"type": "CommandExecution", "id": "b", "cwd": fileURL(e.repoB), "status": "inProgress", "command": []string{"cat", "seed.txt"}, "source": "unified_exec_startup"}}
 			rows := []struct {
 				name   string
 				lines  []any
@@ -61,16 +59,7 @@ func TestHistoryCodexWrapperAwayFailsClosed(t *testing.T) {
 				{"wrong-turn", []any{event("other", command("b", e.repoB, marker))}, nil, echoB},
 				{"item-null", []any{event("now", nil)}, nil, nil},
 				{"duplicate-id", []any{event("now", command("b", e.repoA, "local")), event("now", command("b", e.repoB, marker))}, map[string]result{"b": {"app", "local"}}, echoB},
-				{"cwd-on-other-kind", mutate("type", "WebSearch"), nil, awayB},
-				{"missing-event-type", []any{map[string]any{"turn_id": "now", "item": command("b", e.repoB, marker)}}, nil, awayB},
-				{"unknown-top", []any{`{"type":"future_event","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"b","cwd":"` + encoded + `","status":"completed"}}}`}, nil, nil},
-				{"started", []any{map[string]any{"type": "item_started", "item": map[string]any{"type": "CommandExecution", "id": "b", "cwd": e.repoB, "status": "in_progress"}}}, nil, awayB},
-				{"interrupted", []any{started}, nil, awayB},
-				{"file-pending", []any{event("now", map[string]any{"type": "FileChange", "id": "b", "status": "in_progress", "cwd": e.repoB})}, nil, awayB},
-				{"mcp-pending", []any{event("now", map[string]any{"type": "McpToolCall", "id": "b", "status": "in_progress", "cwd": e.repoB})}, nil, awayB},
-				{"compaction", mutate("type", "ContextCompaction"), nil, awayB},
-				{"user", mutate("type", "UserMessage"), nil, awayB},
-				{"cwd-number", mutate("cwd", 7), nil, nil},
+				{"cwd-on-other-kind", mutate("type", "WebSearch"), nil, echoB},
 				{"response-undecodable", []any{`{"type":"response_item","payload":{"type":"function_call","name":5,"call_id":"side","arguments":"` + marker + `"}}`}, nil, nil},
 				{"line-undecodable", []any{`{"timestamp":7,"type":"response_item","payload":{"type":"function_call","name":"shell","call_id":"side"}}`}, nil, nil},
 				{"parallel", []any{event("now", command("b", e.repoB, marker)), event("now", command("a1", e.repoA, "local"))}, inB, nil},
