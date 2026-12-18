@@ -2,7 +2,7 @@
   <a href="https://terma.ai">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terma-hero-dark.svg">
-      <img src="docs/assets/terma-hero-light.svg" alt="terma cli — Every agent session, connected to Terma." width="896">
+      <img src="docs/assets/terma-hero-light.svg" alt="terma cli: Every agent session, connected to Terma." width="896">
     </picture>
   </a>
 </p>
@@ -17,6 +17,7 @@
 
 <p align="center">
   <a href="#supported-agents">Agents</a> &middot;
+  <a href="#why">Why</a> &middot;
   <a href="#install">Install</a> &middot;
   <a href="#setup">Setup</a> &middot;
   <a href="#commands">Commands</a> &middot;
@@ -25,21 +26,28 @@
   <a href="https://terma.ai">terma.ai &#8599;</a>
 </p>
 
-Single static Go binary that connects coding agents to [Terma](https://terma.ai) via a local loopback relay and optional git commit trailers (`Agent-Session-Id` / `Agent-Tool`).
-
-> [!IMPORTANT]
-> `terma` 0.4.x+ routes session data to your personal organization's default project only (multi-org routing is not supported — use the latest `0.3.x` release if you need to record for other organizations). Upgrading from `0.3.x` requires re-running `terma setup`.
+`terma` is the open-source CLI for [Terma](https://terma.ai). Run `terma setup` once to connect the coding agents you already use across your whole machine, capturing each session's turns, tool calls, edited files, and token usage. Inside Terma, you can review and replay runs, see where a session went in circles, track your prompts, models, and tools, and keep an eye on plan limits. Terma's insights also score your sessions over time, highlight which prompts land on the first try, call out what to try differently (linked back to the exact turns), and suggest skills and MCP servers for instructions you keep repeating.
 
 ## Supported agents
 
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terma-agents-dark.svg">
-    <img src="docs/assets/terma-agents-light.svg" alt="Supported agents — macOS, Linux, Windows: Claude Code, Codex, GitHub Copilot, OMP. macOS, Linux: Antigravity (agy), Grok Build (grok), OpenCode, Pi, Muse Code." width="896">
+    <img src="docs/assets/terma-agents-light.svg" alt="Supported agents. macOS, Linux, Windows: Claude Code, Codex, GitHub Copilot, OMP. macOS, Linux: Antigravity (agy), Grok Build (grok), OpenCode, Pi, Muse Code." width="896">
   </picture>
 </p>
 
 <sub>Links: <a href="https://github.com/can1357/oh-my-pi">OMP</a> &middot; <a href="https://pi.dev">Pi</a></sub>
+
+## Why
+
+You used to learn from code review. Now coding agents write much of the code, and nobody reviews how you worked with them: where a session drifted, what burned tokens and retries, or which habits actually pay off. `terma` sends your real sessions to Terma in the background without changing how you work:
+
+- **A review after every session:** See what went well, where a session lost time and tokens, and what to do differently next time, linked back to the underlying turns so you don't have to reread whole transcripts.
+- **Spot what actually works:** Find which opening prompts land on the first try without corrections, catch instructions you keep repeating across sessions (with skill and MCP suggestions to match), and track how your workflow improves over time.
+- **Stay ahead of plan limits:** Follow usage, spend, and reset windows across connected plans in one place before a limit stops you mid-task.
+- **One setup across every agent:** Switch freely between Claude Code, Codex, GitHub Copilot, and the rest of the supported agents (or import past sessions with `terma history upload`), with no per-repo configuration.
+- **Fast, local, and reversible:** Uncollected repos are dropped locally before export, optional commit stamping runs in under 50 ms with zero network calls (leaving human-only commits untouched), and `terma teardown` undoes setup anytime.
 
 ## Install
 
@@ -73,7 +81,7 @@ nix profile add github:miradorlabs/nix-terma
 
 On Lix or Nix before 2.30, use `nix profile install github:miradorlabs/nix-terma`.
 
-**npm** (shim — adds Node startup overhead in git hooks; prefer a native binary when stamping commits):
+**npm** (shim that adds Node startup overhead in git hooks; prefer a native binary when stamping commits):
 
 ```bash
 npm install -g @miradorlabs/terma
@@ -89,7 +97,7 @@ terma setup
 
 `terma setup` authenticates via browser PKCE, binds your personal project, configures the selected agents, writes machine-wide hooks, and starts the local `127.0.0.1` relay. Restart any running agents afterward and verify with `terma doctor`.
 
-Non-interactive / CI setup (project server key with **Ingest only** scope — see the [headless setup guide](https://docs.terma.ai/cli/headless-setup)):
+Non-interactive / CI setup (project server key with **Ingest only** scope; see the [headless setup guide](https://docs.terma.ai/cli/headless-setup)):
 
 ```bash
 TERMA_API_KEY=ter_srv_… terma setup --yes --harness claude,codex
@@ -102,12 +110,39 @@ Useful setup flags: `--no-browser` (print login URL), `--device-auth` (on a remo
 ```bash
 terma setup                # sign in, select agents, and configure hooks/relay
 terma projects             # show your project and what its policy collects
-terma history              # upload past coding agent sessions
+terma history upload       # upload past sessions (also: status, pause, resume)
 terma doctor               # verify sign-in, hooks, relay, and delivery end to end
-terma update               # install the latest release (or refresh local hooks/services)
+terma update               # install the latest release or refresh hooks/services (--check, --auto)
 terma teardown             # undo setup on this machine (--sign-out also revokes sign-in)
-terma route explain [path] # check locally whether a repo/path is collected and why
 ```
+
+Additional commands (omitted from `terma --help`; run any with `--help` for flags):
+
+```bash
+terma status               # quick, offline view of sign-in, repo admission, hooks, and agents
+terma agents               # list recognized agents, OS support, and connection status (--json)
+terma route explain [path] # check locally whether a repo/path is collected and why
+terma tools <list|install> # inspect user-level skills/MCP servers or install skills
+terma notifications <cmd>  # on | off | snooze [1h|today|1w] | status (experimental)
+terma config <subcommand>  # manage profiles and config (profiles | show | use | set)
+terma spool flush          # deliver queued local events to Terma now
+terma version              # print the terma version (also terma --version)
+```
+
+### In-agent notifications (experimental)
+
+Terma can append short feedback notes (session scores, session insights, and prompt tips) to the end of agent replies in Claude Code, Codex, GitHub Copilot, OpenCode, OMP, Antigravity, and Grok Build. They are **off by default** and control only those notes, not session recording.
+
+Send any of these as a standalone message in an agent chat (applies machine-wide across all agents and sessions):
+
+```text
+terma on                   # opt in (or resume from snooze)
+terma off                  # opt out (also: terma stop, terma mute)
+terma snooze [1h|today|1w] # pause (default: until tomorrow)
+terma status               # check the current state
+```
+
+Notes that arrive while snoozed or off are dropped, not queued. From a terminal, run `terma notifications` with the same verbs (for example, `terma notifications on`), or set `TERMA_NOTIFICATIONS=off` to keep them off regardless of your saved setting.
 
 ## On your machine
 
@@ -123,4 +158,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as [SEC
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
