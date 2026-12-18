@@ -434,14 +434,3 @@ func decodeCodexOutput(raw json.RawMessage, name string) string {
 	}
 	return string(trimmed)
 }
-
-func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time.Time) error {
-	var pl struct {
-		Usage *codexUsageNumbers `json:"usage"`
-	}
-	if json.Unmarshal(raw, &pl) != nil || pl.Usage == nil {
-		return nil
-	}
-	p.seenUsageRecord = true
-	return p.emitModelCall(*pl.Usage, ts)
-}

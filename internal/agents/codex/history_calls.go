@@ -2,24 +2,8 @@ package codex
 
 import (
 	"crypto/sha256"
-	"errors"
 	"time"
 )
-
-var errUnplaced = errors.New("unplaced Codex rollout line")
-
-var codexItemKinds = map[string]bool{
-	"UserMessage": true, "FunctionCallOutput": true, "HookPrompt": true, "AgentMessage": true, "Plan": true,
-	"Reasoning": true, "CommandExecution": true, "DynamicToolCall": true, "CollabAgentToolCall": true,
-	"SubAgentActivity": true, "WebSearch": true, "ImageView": true, "Extension": true, "ImageGeneration": true,
-	"EnteredReviewMode": true, "ExitedReviewMode": true, "FileChange": true, "McpToolCall": true, "ContextCompaction": true,
-}
-
-func (p *codexHistoryParser) bindUnplaced() {
-	p.bindWrapperCwd("", false)
-	p.itemSeq++
-	p.itemCwd, p.singleLocationSince = "", p.itemSeq
-}
 
 func (p *codexHistoryParser) acceptCommand(id, turn string) bool {
 	if turn != "" && turn != p.turnID {
@@ -87,7 +71,7 @@ func (p *codexHistoryParser) placeItem(id, turn, raw string, ts time.Time) (bool
 			cwd = dest.cwd
 		}
 		if dest.cwd == "" || cwd != dest.cwd || len(p.pendingCalls) > 1 {
-			dest.cwd, ok = "", false
+			ok = false
 		}
 	}
 	if !accepted && ok && cwd == p.cwd {
