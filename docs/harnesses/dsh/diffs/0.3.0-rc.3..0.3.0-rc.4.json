@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "harness": "dsh",
+  "from": "0.3.0-rc.3",
+  "to": "0.3.0-rc.4",
+  "generated_at": "2026-12-18T09:01:22.698601375Z",
+  "source": {
+    "compare": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.3...dsh-v0.3.0-rc.4"
+  },
+  "changelog": {
+    "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4",
+    "text": "[中文](#cn-v0.3.0-rc.4) | [English](#en-v0.3.0-rc.4)\n\n<h3 id=\"cn-v0.3.0-rc.4\">体验优化</h3>\n\n- 优化 Bash 工具的参数兼容性，执行时支持省略 `description` 参数直接运行命令。 @koalazf99\n\n<h3 id=\"en-v0.3.0-rc.4\">Improvements</h3>\n\n- Improve Bash tool parameter compatibility so commands run directly when `description` is omitted at execution time. by @koalazf99\n\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.3...dsh-v0.3.0-rc.4"
+  },
+  "summary": {
+    "changes": 0,
+    "categories": {},
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 0
+    },
+    "undocumented": 0
+  },
+  "changes": []
+}

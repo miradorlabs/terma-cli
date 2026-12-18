@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T04:41:20.603961385Z",
+  "generated_at": "2026-12-18T09:01:22.698601375Z",
   "versions": [
     {
       "harness": "codex",
@@ -183,6 +183,31 @@
       "needs_checks": true,
       "attempted_at": "2026-12-18T04:41:20.603961385Z",
       "attempts": 3
+    },
+    {
+      "harness": "dsh",
+      "name": "DeepSeek Harness",
+      "version": "0.3.0-rc.4",
+      "released_at": "2026-12-17T12:17:16.542Z",
+      "captured_at": "2026-12-18T09:01:22.698601375Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.3.0-rc.3",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "attempted_at": "2026-12-18T09:01:22.698601375Z",
+      "attempts": 1
     },
     {
       "harness": "claude-desktop",
@@ -6305,30 +6330,6 @@
         "Interactive session's injected context changed (+268 −249 chars)",
         "Interactive system prompt changed (+97 −78 chars)"
       ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.294",
-      "released_at": "2026-10-08T03:42:57.084Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.293",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
       "signing": "valid"
     }
   ]

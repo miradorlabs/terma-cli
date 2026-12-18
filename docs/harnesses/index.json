@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T04:41:20.603961385Z",
+  "generated_at": "2026-12-18T09:01:22.698601375Z",
   "harnesses": [
     {
       "id": "claude",
@@ -149,20 +149,17 @@
         "language": "typescript"
       },
       "changelog": "https://github.com/deepseek-ai/deepseek-harness/releases",
-      "latest": "0.3.0-rc.3",
+      "latest": "0.3.0-rc.4",
       "support": "supported",
-      "versions_tracked": 8,
+      "versions_tracked": 9,
       "first_tracked": "2026-09-29",
       "last_change": {
-        "from": "0.3.0-rc.2",
-        "to": "0.3.0-rc.3",
-        "at": "2026-12-16T15:31:49.978520624Z",
-        "released_at": "2026-12-16T08:47:19.301Z",
-        "changes": 5,
-        "categories": {
-          "config": 4,
-          "model": 1
-        }
+        "from": "0.3.0-rc.3",
+        "to": "0.3.0-rc.4",
+        "at": "2026-12-18T09:01:22.698601375Z",
+        "released_at": "2026-12-17T12:17:16.542Z",
+        "changes": 0,
+        "categories": {}
       }
     },
     {

@@ -11,23 +11,43 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/deepseek-ai/deepseek-harness/releases",
-    "latest": "0.3.0-rc.3",
+    "latest": "0.3.0-rc.4",
     "support": "supported",
-    "versions_tracked": 8,
+    "versions_tracked": 9,
     "first_tracked": "2026-09-29",
     "last_change": {
-      "from": "0.3.0-rc.2",
-      "to": "0.3.0-rc.3",
-      "at": "2026-12-16T15:31:49.978520624Z",
-      "released_at": "2026-12-16T08:47:19.301Z",
-      "changes": 5,
-      "categories": {
-        "config": 4,
-        "model": 1
-      }
+      "from": "0.3.0-rc.3",
+      "to": "0.3.0-rc.4",
+      "at": "2026-12-18T09:01:22.698601375Z",
+      "released_at": "2026-12-17T12:17:16.542Z",
+      "changes": 0,
+      "categories": {}
     }
   },
   "versions": [
+    {
+      "version": "0.3.0-rc.4",
+      "released_at": "2026-12-17T12:17:16.542Z",
+      "captured_at": "2026-12-18T09:01:22.698601375Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.3.0-rc.3",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "attempted_at": "2026-12-18T09:01:22.698601375Z",
+      "attempts": 1
+    },
     {
       "version": "0.3.0-rc.3",
       "released_at": "2026-12-16T08:47:19.301Z",
