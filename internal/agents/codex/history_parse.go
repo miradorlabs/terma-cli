@@ -289,8 +289,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return nil
 			}
 			if ok, err := p.placeItem(item.ID, pl.TurnID, item.Cwd, ts); err != nil || !ok {
-				if err == nil && !p.scanOnly && p.wrapperLocation != nil && p.itemCwd == p.cwd &&
-					item.Type == "CommandExecution" && item.Status == "completed" && item.ExitCode != nil && *item.ExitCode == 0 {
+				if err == nil && !p.scanOnly && p.wrapperLocation != nil && p.itemCwd == p.cwd && item.Type == "CommandExecution" && item.succeeded(item.Status) {
 					p.addCommit(codexCommandText(item.Command), "", ts)
 					return p.maybeFlushSegmentChunk()
 				}

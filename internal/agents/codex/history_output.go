@@ -116,6 +116,10 @@ type codexCommand struct {
 	} `json:"duration"`
 }
 
+func (item codexCommand) succeeded(status string) bool {
+	return status == "completed" && item.ExitCode != nil && *item.ExitCode == 0
+}
+
 func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, call codexPendingCall, ts time.Time) error {
 	argsJSON, _ := json.Marshal(map[string]string{"cmd": codexCommandText(item.Command)})
 	body := cmp.Or(item.FormattedOutput, item.AggregatedOutput)
@@ -144,10 +148,8 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, c
 	}
 	const shortHeader = len("Wall time: 0.0000 seconds\nProcess exited with code 0\nOutput:\n")
 	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-len(header))
-	if status == "completed" && item.ExitCode != nil && *item.ExitCode == 0 {
-		if _, ok := p.commitInput(call.Arguments, p.itemCwd); call.Name != "exec_command" || ok {
-			p.addCommit(codexCommandText(item.Command), body, ts)
-		}
+	if _, ok := p.commitInput(call.Arguments, p.itemCwd); item.succeeded(status) && (call.Name != "exec_command" || ok) {
+		p.addCommit(codexCommandText(item.Command), body, ts)
 	}
 	if err := p.emitToolResult(id, "exec_command", string(argsJSON), header+body, limit, success, durMs, p.traceBytes, ts); err != nil {
 		return err
