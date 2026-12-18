@@ -55,13 +55,14 @@ type Call struct {
 
 type Session struct {
 	StateDir string
+	Account  string
 	Harness  string
 	ID       string
 	Now      time.Time
 	OptedIn  time.Time
 }
 
-func Open(stateDir string, getenv func(string) string, harness, id string, now time.Time) (Session, bool) {
+func Open(stateDir, account string, getenv func(string) string, harness, id string, now time.Time) (Session, bool) {
 	if stateDir == "" || !harnessName.MatchString(harness) || !session.ValidID(id) || EnvOff(getenv) {
 		return Session{}, false
 	}
@@ -69,7 +70,7 @@ func Open(stateDir string, getenv func(string) string, harness, id string, now t
 	if !on {
 		return Session{}, false
 	}
-	return Session{StateDir: stateDir, Harness: harness, ID: id, Now: now, OptedIn: at.UTC()}, true
+	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC()}, true
 }
 
 type pending struct {
@@ -80,8 +81,7 @@ type pending struct {
 }
 
 type state struct {
-	Version    int                 `json:"version"`
-	Pack       string              `json:"pack,omitempty"`
+	Guide      string              `json:"guide,omitempty"`
 	Compacted  bool                `json:"compacted,omitempty"`
 	OptedIn    time.Time           `json:"opted_in,omitzero"`
 	Sections   map[string]bool     `json:"sections,omitempty"`
@@ -163,8 +163,8 @@ func (s Session) prune() {
 func (s Session) Start(p Profile) string {
 	var out string
 	s.update(func(st *state) {
-		d := Load(s.StateDir)
-		st.Version, st.Pack, st.Compacted, st.OptedIn = d.Version, d.ID, false, s.OptedIn
+		d := s.load()
+		st.Guide, st.Compacted, st.OptedIn = d.key(), false, s.OptedIn
 		out = s.deliver(st, d, p, s.renderCore(d, p))
 	})
 	return out
@@ -177,8 +177,8 @@ func (s Session) Compacted() {
 func (s Session) Resume(p Profile) string {
 	var out string
 	s.update(func(st *state) {
-		d := Load(s.StateDir)
-		st.Version, st.Pack, st.Compacted, st.OptedIn, st.Sections = d.Version, d.ID, false, s.OptedIn, nil
+		d := s.load()
+		st.Guide, st.Compacted, st.OptedIn, st.Sections = d.key(), false, s.OptedIn, nil
 		out = s.deliver(st, d, p, s.renderCore(d, p))
 	})
 	return out
@@ -211,7 +211,7 @@ func (s Session) Tool(p Profile, scan func(offset int64) (int64, []Call), calls 
 		}
 		st.Batched = st.Batched || batch
 		if batch || !st.Batched {
-			d := Load(s.StateDir)
+			d := s.load()
 			out = s.deliver(st, d, p, s.core(st, d, p))
 		}
 	})
@@ -229,7 +229,7 @@ func (s Session) Interrupted() {
 func (s Session) Take(p Profile) string {
 	var out string
 	s.update(func(st *state) {
-		d := Load(s.StateDir)
+		d := s.load()
 		out = s.deliver(st, d, p, s.core(st, d, p))
 	})
 	return out
@@ -239,7 +239,7 @@ func (s Session) Prompt(p Profile, prompt string) string {
 	var out string
 	s.update(func(st *state) {
 		s.turn(st, prompt)
-		d := Load(s.StateDir)
+		d := s.load()
 		out = s.deliver(st, d, p, s.core(st, d, p))
 	})
 	return out
@@ -285,16 +285,21 @@ func (s Session) ObserveScan(scan func(offset int64) (int64, []Call)) {
 	})
 }
 
+func (s Session) load() Doc { return Load(s.StateDir, s.Account) }
+
 func (s Session) core(st *state, d Doc, p Profile) string {
 	switch {
-	case st.Version == 0 || st.Compacted || !st.OptedIn.Equal(s.OptedIn):
-	case st.Version != d.Version || st.Pack != d.ID:
-		st.Version, st.Pack = d.Version, d.ID
+	case st.Guide == "" || st.Compacted || !st.OptedIn.Equal(s.OptedIn):
+	case st.Guide != d.key():
+		st.Guide, st.Sections = d.key(), nil
+		if d.Source != SourceServer {
+			return s.renderCore(d, p)
+		}
 		return "Terma coach updated to v" + strconv.Itoa(d.Version) + ".\n" + s.renderCore(d, p)
 	default:
 		return ""
 	}
-	st.Version, st.Pack, st.Compacted, st.OptedIn = d.Version, d.ID, false, s.OptedIn
+	st.Guide, st.Compacted, st.OptedIn = d.key(), false, s.OptedIn
 	return s.renderCore(d, p)
 }
 
@@ -302,7 +307,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	parts := []string{}
 	if core != "" {
 		parts = append(parts, core)
-		s.record(Record{Event: EventInject, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version})
+		s.record(Record{Event: EventInject, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
 	}
 	if st.Sections == nil {
 		st.Sections = map[string]bool{}
@@ -324,7 +329,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 			}
 		}
 		parts = append(parts, text...)
-		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version,
+		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Source: d.Source,
 			InjectedTokens: EstimateTokens(strings.Join(text, "\n\n"))})
 	}
 	st.Pending = nil

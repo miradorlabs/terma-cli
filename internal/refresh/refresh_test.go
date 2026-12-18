@@ -337,17 +337,22 @@ func TestARefreshKeepsTheDataDirectoryAHookWasGiven(t *testing.T) {
 	}
 }
 
-func TestARefreshWritesTheCoachGuideQuietly(t *testing.T) {
+func TestOnlyTheFullRefreshSyncsTheCoachGuide(t *testing.T) {
 	state := t.TempDir()
-	r := Refresher{StateDir: state, Agents: agents.New()}
-	changed, _, err := r.Machine()
-	if err != nil || len(changed) != 0 {
-		t.Fatalf("Machine = %v, %v", changed, err)
+	calls := 0
+	r := Refresher{StateDir: state, Agents: agents.New(), CoachGuide: func(ctx context.Context) {
+		if ctx != t.Context() {
+			t.Error("lost refresh context")
+		}
+		calls++
+	}}
+	if changed, _, err := r.Machine(); err != nil || len(changed) != 0 || calls != 0 {
+		t.Fatalf("Machine = %v, %v, coach calls = %d", changed, err, calls)
 	}
-	if got := coach.Load(state); got.Version != coach.Embedded().Version {
-		t.Fatalf("coach guide version %d", got.Version)
+	if _, err := os.Stat(filepath.Join(state, coach.DirName)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected coach directory: %v", err)
 	}
-	if _, err := os.Stat(coach.LivePath(state)); err != nil {
-		t.Fatalf("coach guide not written: %v", err)
+	if changed, _, err := r.machine(t.Context()); err != nil || len(changed) != 0 || calls != 1 {
+		t.Fatalf("machine = %v, %v, coach calls = %d", changed, err, calls)
 	}
 }

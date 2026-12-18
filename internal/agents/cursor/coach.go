@@ -27,7 +27,7 @@ type promptBlock struct {
 }
 
 func openCoach(env hookrun.Env, in *cursorHookInput) (coach.Session, bool) {
-	return coach.Open(env.StateDir, env.Getenv, cursorTool, in.id(), env.Time())
+	return coach.Open(env.StateDir, env.Account, env.Getenv, cursorTool, in.id(), env.Time())
 }
 
 func coachStart(env hookrun.Env, in *cursorHookInput) {

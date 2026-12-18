@@ -43,6 +43,9 @@ func (app *App) relayDeps() daemon.Deps {
 		ActiveProfile:        app.activeProfileName,
 		LoadProfile:          app.loadProfileConfig,
 		Bind:                 app.bindRelay,
+		SyncCoachGuide: func(ctx context.Context, cfg *config.Config) error {
+			return pols.SyncCoachGuide(ctx, cfg, app.stateDir)
+		},
 	}
 }
 
@@ -51,7 +54,11 @@ func (app *App) policies() policy.Source {
 }
 
 func (app *App) globalMode() globalmode.Machine {
-	return globalmode.Machine{ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents, Terma: app.hookExecutable, ManagedRoot: app.managedRoot}
+	return globalmode.Machine{
+		ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents,
+		Terma: app.hookExecutable, ManagedRoot: app.managedRoot,
+		CoachGuide: func() { app.syncCoachGuide(context.Background()) },
+	}
 }
 
 func (app *App) relayHeartbeat(src *signInSource) func(context.Context, *logspb.LogsData) error {

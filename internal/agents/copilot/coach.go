@@ -23,7 +23,7 @@ type stopOutput struct {
 }
 
 func openCoach(env hookrun.Env, in *hookInput) (coach.Session, bool) {
-	return coach.Open(env.StateDir, env.Getenv, name, in.SessionID, env.Time())
+	return coach.Open(env.StateDir, env.Account, env.Getenv, name, in.SessionID, env.Time())
 }
 
 func coachStart(env hookrun.Env, in *hookInput) {

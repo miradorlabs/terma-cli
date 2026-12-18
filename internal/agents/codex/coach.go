@@ -18,7 +18,7 @@ func openCoach(env hookrun.Env, in *codexHookInput) (coach.Session, bool) {
 	if session.ValidID(in.AgentID) {
 		return coach.Session{}, false
 	}
-	return coach.Open(env.StateDir, env.Getenv, name, in.SessionID, env.Time())
+	return coach.Open(env.StateDir, env.Account, env.Getenv, name, in.SessionID, env.Time())
 }
 
 func coachStart(env hookrun.Env, in *codexHookInput) error {

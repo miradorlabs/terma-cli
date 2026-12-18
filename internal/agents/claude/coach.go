@@ -16,7 +16,7 @@ import (
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's CLAUDE.md or AGENTS.md"}
 
 func openCoach(env hookrun.Env, in *claudeHookInput) (coach.Session, bool) {
-	return coach.Open(env.StateDir, env.Getenv, name, in.SessionID, env.Time())
+	return coach.Open(env.StateDir, env.Account, env.Getenv, name, in.SessionID, env.Time())
 }
 
 func coachObserve(s coach.Session, in *claudeHookInput) {

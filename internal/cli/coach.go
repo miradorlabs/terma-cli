@@ -57,8 +57,8 @@ func (app *App) removeStaleCoachSkills(say func(string)) error {
 	return nil
 }
 
-func coachSummary(stateDir string, now time.Time, getenv func(string) string) string {
-	at, on := notifications.Active(stateDir, now)
+func (app *App) coachSummary(now time.Time, getenv func(string) string) string {
+	at, on := notifications.Active(app.stateDir, now)
 	switch {
 	case coach.EnvOff(getenv):
 		return "off (" + coach.OffEnv + "=off is set)"
@@ -67,7 +67,7 @@ func coachSummary(stateDir string, now time.Time, getenv func(string) string) st
 	case !on:
 		return "paused (type `terma on` to resume)"
 	}
-	return fmt.Sprintf("on, guide v%d (type `terma off` to turn it off)", coach.Load(stateDir).Version)
+	return fmt.Sprintf("on, guide v%d (type `terma off` to turn it off)", coach.Load(app.stateDir, app.coachAccount()).Version)
 }
 
 func (app *App) newCoachCommand() *cobra.Command {
@@ -87,25 +87,24 @@ func (app *App) newCoachCommand() *cobra.Command {
 			out := cmd.OutOrStdout()
 			switch {
 			case len(args) == 0:
-				d := coach.Load(app.stateDir)
-				fmt.Fprintf(out, "coach pack %s v%d\n", d.ID, d.Version)
-				return nil
 			case len(args) == 2 && args[0] == "use":
-				d, err := coach.UsePack(app.stateDir, args[1])
-				if err != nil {
+				if _, err := coach.UsePack(app.stateDir, args[1]); err != nil {
 					return fmt.Errorf("use coach pack: %w", err)
 				}
-				fmt.Fprintf(out, "coach pack %s v%d is active; new sessions pick it up.\n", d.ID, d.Version)
-				return nil
 			case len(args) == 1 && args[0] == "reset":
 				if err := coach.ResetPack(app.stateDir); err != nil {
 					return fmt.Errorf("reset coach pack: %w", err)
 				}
-				d := coach.Load(app.stateDir)
-				fmt.Fprintf(out, "coach pack %s v%d is active.\n", d.ID, d.Version)
-				return nil
+			default:
+				return fmt.Errorf("unknown pack command %q: use `pack`, `pack use <path>` or `pack reset`", strings.Join(args, " "))
 			}
-			return fmt.Errorf("unknown pack command %q: use `pack`, `pack use <path>` or `pack reset`", strings.Join(args, " "))
+			d := coach.Load(app.stateDir, app.coachAccount())
+			if len(args) == 0 {
+				fmt.Fprintf(out, "%s v%d\n", d.Source, d.Version)
+			} else {
+				fmt.Fprintf(out, "coach pack %s v%d is active.\n", d.Source, d.Version)
+			}
+			return nil
 		},
 	})
 	return cmd

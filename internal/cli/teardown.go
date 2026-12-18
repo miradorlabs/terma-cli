@@ -16,6 +16,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -294,6 +295,7 @@ func (app *App) signOut(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = coach.WipeServer(app.stateDir, "") }()
 	if cfg.APIKey != "" {
 		return errNoSessionWithAPIKey
 	}

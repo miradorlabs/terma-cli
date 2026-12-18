@@ -12,7 +12,7 @@ import (
 func sessionFor(t *testing.T, dir, id string) Session {
 	t.Helper()
 	optIn(t, dir, time.Unix(1_799_000_000, 0))
-	s, ok := Open(dir, func(string) string { return "" }, prof.Harness, id, time.Unix(1_800_000_000, 0))
+	s, ok := Open(dir, "", func(string) string { return "" }, prof.Harness, id, time.Unix(1_800_000_000, 0))
 	if !ok {
 		t.Fatal("Open refused a valid session")
 	}
@@ -25,11 +25,11 @@ func TestAPackOverridesTheGuideUntilReset(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dev, "coach.md"), liveDoc("5", "DEVPACK"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if d, err := UsePack(dir, dev); err != nil || d.Version != 5 || Load(dir).Version != 5 {
+	if d, err := UsePack(dir, dev); err != nil || d.Version != 5 || Load(dir, "").Version != 5 {
 		t.Fatalf("dev pack: %v", err)
 	}
-	if err := ResetPack(dir); err != nil || Load(dir).ID != DefaultID {
-		t.Fatalf("reset: %v %q", err, Load(dir).ID)
+	if err := ResetPack(dir); err != nil || Load(dir, "").ID != DefaultID {
+		t.Fatalf("reset: %v %q", err, Load(dir, "").ID)
 	}
 }
 

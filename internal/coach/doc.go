@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
@@ -43,6 +44,8 @@ var (
 type Doc struct {
 	ID       string
 	Version  int
+	Source   string
+	Rev      string
 	sections map[string]string
 }
 
@@ -61,7 +64,7 @@ func Parse(data []byte) (Doc, error) {
 	if err != nil || v < 1 {
 		return Doc{}, errors.New("coach doc has a bad version")
 	}
-	d := Doc{ID: DefaultID, Version: v, sections: map[string]string{}}
+	d := Doc{ID: DefaultID, Version: v, Rev: bodySum(string(data))[:16], sections: map[string]string{}}
 	cur := ""
 	var buf []string
 	flush := func() {
@@ -94,27 +97,33 @@ func Parse(data []byte) (Doc, error) {
 	return d, nil
 }
 
-func Embedded() Doc {
+var embeddedDoc = sync.OnceValue(func() Doc {
 	d, err := Parse(embedded)
 	if err != nil {
 		panic("embedded coach doc: " + err.Error())
 	}
+	d.Source = SourceEmbedded
 	return d
-}
+})
 
-func LivePath(stateDir string) string { return filepath.Join(stateDir, DirName, liveFile) }
+func Embedded() Doc { return embeddedDoc() }
+
+func (d Doc) key() string { return d.ID + "@" + strconv.Itoa(d.Version) + "#" + d.Rev }
 
 func PackPath(stateDir string) string { return filepath.Join(stateDir, DirName, packDir, liveFile) }
 
-func Load(stateDir string) Doc {
-	if stateDir != "" {
-		for _, path := range []string{PackPath(stateDir), LivePath(stateDir)} {
-			if data, err := readBounded(path); err == nil {
-				if d, err := Parse(data); err == nil {
-					return d
-				}
-			}
+func Load(stateDir, account string) Doc {
+	if stateDir == "" {
+		return Embedded()
+	}
+	if data, err := readBounded(PackPath(stateDir)); err == nil {
+		if d, err := Parse(data); err == nil {
+			d.Source = SourceOverride
+			return d
 		}
+	}
+	if _, d, ok := ReadEnvelope(stateDir, account); ok {
+		return d
 	}
 	return Embedded()
 }
@@ -134,6 +143,7 @@ func UsePack(stateDir, src string) (Doc, error) {
 	if err != nil {
 		return Doc{}, err
 	}
+	d.Source = SourceOverride
 	path := PackPath(stateDir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return Doc{}, err
@@ -157,29 +167,6 @@ func readBounded(path string) ([]byte, error) {
 		return nil, errors.New("coach doc is not a small regular file")
 	}
 	return os.ReadFile(path)
-}
-
-func WriteLive(stateDir string, data []byte) error {
-	if stateDir == "" {
-		return errors.New("no state directory")
-	}
-	if _, err := Parse(data); err != nil {
-		return err
-	}
-	path := LivePath(stateDir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	return config.WriteFileAtomic(path, data, 0o600)
-}
-
-func Sync(stateDir string) (bool, error) {
-	if data, err := readBounded(LivePath(stateDir)); err == nil {
-		if live, err := Parse(data); err == nil && live.Version >= Embedded().Version {
-			return false, nil
-		}
-	}
-	return true, WriteLive(stateDir, embedded)
 }
 
 func Remove(stateDir string) error {

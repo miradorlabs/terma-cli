@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
@@ -22,6 +21,7 @@ type Refresher struct {
 	Version      string
 	RelayService func(ctx context.Context) (path string, changed bool, err error)
 	Migrate      func(ctx context.Context) (wrote []string, err error)
+	CoachGuide   func(ctx context.Context)
 	Ready        func() bool
 	Background   bool
 }
@@ -44,6 +44,9 @@ func (r Refresher) machine(ctx context.Context) ([]string, []*config.ReadOnlyErr
 		if migrateErr != nil {
 			err = errors.Join(err, fmt.Errorf("state of an earlier version: %w", migrateErr))
 		}
+	}
+	if r.CoachGuide != nil {
+		r.CoachGuide(ctx)
 	}
 	return changed, readOnly, err
 }
@@ -79,9 +82,6 @@ func (r Refresher) Machine() (changed []string, readOnly []*config.ReadOnlyError
 		}
 		path, ok, err := r.refreshUserHooks(a)
 		note(a.Name(), path, ok, err)
-	}
-	if r.StateDir != "" {
-		_, _ = coach.Sync(r.StateDir)
 	}
 	return changed, readOnly, errors.Join(errs...)
 }

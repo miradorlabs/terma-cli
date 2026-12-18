@@ -14,7 +14,7 @@ func openCoach(env hookrun.Env, in *grokHookInput) (coach.Session, bool) {
 	if in.child() {
 		return coach.Session{}, false
 	}
-	return coach.Open(env.StateDir, env.Getenv, name, in.SessionID, env.Time())
+	return coach.Open(env.StateDir, env.Account, env.Getenv, name, in.SessionID, env.Time())
 }
 
 func coachTurn(env hookrun.Env, in *grokHookInput) {

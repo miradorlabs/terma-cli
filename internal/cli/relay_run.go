@@ -55,6 +55,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 			engine := deps.Engine(ctx, app.stateDir, cfg, daemon.SettingsFromEnv(), cmd.ErrOrStderr())
 			projectWorker, onRelay := daemon.BindProjects(deps, cfg, &engine)
 			notifyWorker := daemon.BindNotifications(deps, app.stateDir, engine.Router)
+			coachWorker := daemon.BindCoachSync(deps, app.stateDir)
 			engine.Warnf = log.Printf
 			install := app.installed()
 			engine.InstallMethod = install.Method
@@ -78,7 +79,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 					}
 					onRelay(r)
 				},
-				Workers: append([]func(context.Context){projectWorker, notifyWorker, app.sweepHookState}, onStart...),
+				Workers: append([]func(context.Context){projectWorker, notifyWorker, coachWorker, app.sweepHookState}, onStart...),
 				Updater: app.relayUpdater(install),
 				Listening: func(at net.Addr, hold time.Duration) {
 					if !quiet {

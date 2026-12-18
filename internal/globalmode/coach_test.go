@@ -1,25 +1,19 @@
 package globalmode
 
 import (
-	"strings"
 	"testing"
 
-	"github.com/miradorlabs/terma-cli/internal/coach"
+	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-func TestSetupWritesTheCoachGuideOnce(t *testing.T) {
-	m := Machine{StateDir: t.TempDir()}
-	var said []string
-	m.syncCoach(func(s string) { said = append(said, s) }, func(s string) { t.Errorf("then(%q)", s) })
-	if len(said) != 1 || !strings.Contains(said[0], "coach guide written") {
-		t.Fatalf("said = %q", said)
+func TestCoachGuideSyncsOnlyOnInstall(t *testing.T) {
+	calls := 0
+	m := Machine{Agents: agents.New(), Terma: func() (string, error) { return "terma", nil }, CoachGuide: func() { calls++ }}
+	quiet := func(s string) { t.Errorf("unexpected message %q", s) }
+	if _, err := m.Apply(nil, quiet, quiet, quiet); err != nil || calls != 1 {
+		t.Fatalf("install: %v, coach calls = %d", err, calls)
 	}
-	if coach.Load(m.StateDir).Version != coach.Embedded().Version {
-		t.Fatal("guide not readable")
-	}
-	said = nil
-	m.syncCoach(func(s string) { said = append(said, s) }, func(s string) { t.Errorf("then(%q)", s) })
-	if len(said) != 0 {
-		t.Fatalf("rewrote an up-to-date guide: %q", said)
+	if _, err := m.Remove(quiet); err != nil || calls != 1 {
+		t.Fatalf("remove: %v, coach calls = %d", err, calls)
 	}
 }

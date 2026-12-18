@@ -12,6 +12,7 @@ type Machine struct {
 	Agents      *agents.Registry
 	Terma       func() (string, error)
 	ManagedRoot string
+	CoachGuide  func()
 	Only        bool
 }
 
@@ -43,7 +44,7 @@ func (m Machine) apply(selected []string, install bool, said, approved, then fun
 		then(step)
 	}
 	if install {
-		m.syncCoach(said, then)
+		m.syncCoach()
 	}
 	return ro, nil
 }

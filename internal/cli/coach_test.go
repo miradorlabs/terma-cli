@@ -40,19 +40,20 @@ func TestStaleCoachSkillDirsAreOnlyTermaManagedCopies(t *testing.T) {
 }
 
 func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
-	dir := t.TempDir()
+	useConfigDir(t, t.TempDir())
+	dir := testApp.stateDir
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	none := func(string) string { return "" }
-	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "off (type `terma on`") {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "off (type `terma on`") {
 		t.Fatalf("before opt-in = %q", got)
 	}
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, false, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)) {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)) {
 		t.Fatalf("opted in = %q", got)
 	}
-	if got := coachSummary(dir, now, func(k string) string {
+	if got := testApp.coachSummary(now, func(k string) string {
 		if k == coach.OffEnv {
 			return "off"
 		}
@@ -63,7 +64,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, false, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := coachSummary(dir, now, none); !strings.HasPrefix(got, "paused") {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "paused") {
 		t.Fatalf("snoozed = %q", got)
 	}
 }
@@ -87,4 +88,47 @@ func TestTopLevelOnOffAndSnoozeSwitchTheCoach(t *testing.T) {
 	if out, err := runTerma(t, "off"); err != nil || !strings.Contains(out, "Terma coach is off") || notifications.Enabled(testApp.stateDir) {
 		t.Fatalf("off = %q, %v", out, err)
 	}
+}
+
+func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	dir := testApp.stateDir
+	if err := config.MarkStateReady(dir); err != nil {
+		t.Fatal(err)
+	}
+	cred := storedSession(f)
+	if err := saveSignIn(testApp.dir, cred); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string, args ...string) {
+		t.Helper()
+		out, err := runTerma(t, append([]string{"coach", "pack"}, args...)...)
+		if err != nil || out != want+"\n" {
+			t.Fatalf("pack %v = %q, %v, want %q", args, out, err, want)
+		}
+	}
+	fallback := "embedded v" + strconv.Itoa(coach.Embedded().Version)
+	check(fallback)
+	body := "<!-- terma-coach version: 4 -->\n"
+	for _, section := range coach.Sections {
+		body += "<!-- section: " + section + " -->\nexample\n"
+	}
+	env := coach.Envelope{Account: cred.Account(), GuideID: coach.DefaultID, Version: 4, FormatMajor: coach.FormatMajor, Body: body}
+	if err := coach.Publish(dir, env, nil); err != nil {
+		t.Fatal(err)
+	}
+	check("server v4")
+	path := filepath.Join(t.TempDir(), "coach.md")
+	if err := os.WriteFile(path, []byte(strings.Replace(body, "version: 4", "version: 5", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check("coach pack override v5 is active.", "use", path)
+	check("override v5")
+	check("coach pack server v4 is active.", "reset")
+	check("server v4")
+	if err := saveSignIn(testApp.dir, storedSessionOf(f, "u-2")); err != nil {
+		t.Fatal(err)
+	}
+	check(fallback)
 }

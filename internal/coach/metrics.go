@@ -34,6 +34,7 @@ type Record struct {
 	Pattern     string    `json:"pattern,omitempty"`
 	Pack        string    `json:"pack,omitempty"`
 	PackVersion int       `json:"pack_version,omitempty"`
+	Source      string    `json:"source,omitempty"`
 	Emitted     *bool     `json:"emitted,omitempty"`
 	Verb        string    `json:"verb,omitempty"`
 

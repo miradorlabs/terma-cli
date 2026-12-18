@@ -25,7 +25,7 @@ func optIn(t *testing.T, dir string, at time.Time) {
 func open(t *testing.T, dir string) Session {
 	t.Helper()
 	optIn(t, dir, time.Unix(1_799_000_000, 0))
-	s, ok := Open(dir, func(string) string { return "" }, prof.Harness, "sess-1", time.Unix(1_800_000_000, 0))
+	s, ok := Open(dir, "", func(string) string { return "" }, prof.Harness, "sess-1", time.Unix(1_800_000_000, 0))
 	if !ok {
 		t.Fatal("Open refused a valid session")
 	}
@@ -73,47 +73,6 @@ func liveDoc(version string, core string) []byte {
 		"<!-- section: core -->\n", "<!-- section: core -->\n"+core+"\n", 1))
 }
 
-func TestLoadFallsBackToEmbeddedWhenLiveIsMissingOrCorrupt(t *testing.T) {
-	dir := t.TempDir()
-	if got := Load(dir); got.Version != Embedded().Version {
-		t.Fatalf("missing live: version %d", got.Version)
-	}
-	if err := os.MkdirAll(dir+"/coach", 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(LivePath(dir), []byte("garbage"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got := Load(dir); got.Version != Embedded().Version {
-		t.Fatalf("corrupt live: version %d", got.Version)
-	}
-	if err := WriteLive(dir, []byte("garbage")); err == nil {
-		t.Fatal("WriteLive accepted a broken doc")
-	}
-	if err := WriteLive(dir, liveDoc("7", "LIVE7")); err != nil {
-		t.Fatal(err)
-	}
-	if got := Load(dir); got.Version != 7 || !strings.Contains(got.Section(SectionCore), "LIVE7") {
-		t.Fatalf("live doc not read: %d", got.Version)
-	}
-}
-
-func TestSyncWritesOnlyWhenEmbeddedIsNewer(t *testing.T) {
-	dir := t.TempDir()
-	if wrote, err := Sync(dir); err != nil || !wrote {
-		t.Fatalf("first sync wrote=%v err=%v", wrote, err)
-	}
-	if wrote, _ := Sync(dir); wrote {
-		t.Fatal("second sync rewrote an up-to-date doc")
-	}
-	if err := WriteLive(dir, liveDoc("9", "NEWER")); err != nil {
-		t.Fatal(err)
-	}
-	if wrote, _ := Sync(dir); wrote {
-		t.Fatal("sync downgraded a newer live doc")
-	}
-}
-
 func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 	s := open(t, t.TempDir())
 	if out := s.Start(prof); !strings.Contains(out, "Terma coach v3 is on") {
@@ -143,28 +102,6 @@ func TestCompactionReinjectsCoreOnce(t *testing.T) {
 	}
 	if out := s.Prompt(prof, "and then the next bit"); out != "" {
 		t.Fatalf("re-injected twice: %q", out)
-	}
-}
-
-func TestVersionChangeReinjectsOnce(t *testing.T) {
-	dir := t.TempDir()
-	s := open(t, dir)
-	s.Start(prof)
-	if err := WriteLive(dir, liveDoc("4", "V3CORE")); err != nil {
-		t.Fatal(err)
-	}
-	out := s.Prompt(prof, "next prompt in the session")
-	if !strings.HasPrefix(out, "Terma coach updated to v4.") || !strings.Contains(out, "V3CORE") {
-		t.Fatalf("update: %q", out)
-	}
-	if out := s.Prompt(prof, "another prompt in the session"); out != "" {
-		t.Fatalf("update announced twice: %q", out)
-	}
-	if err := WriteLive(dir, liveDoc("5", "V5CORE")); err != nil {
-		t.Fatal(err)
-	}
-	if out := s.Take(prof); !strings.HasPrefix(out, "Terma coach updated to v5.") {
-		t.Fatalf("mid-turn update for harnesses without a prompt hook: %q", out)
 	}
 }
 
@@ -241,14 +178,14 @@ func TestCoachFollowsTheNotificationsOptIn(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Unix(1_800_000_000, 0)
 	none := func(string) string { return "" }
-	if _, ok := Open(dir, none, "h", "sess-1", now); ok {
+	if _, ok := Open(dir, "", none, "h", "sess-1", now); ok {
 		t.Fatal("coach on before opt-in")
 	}
 	optIn(t, dir, now)
-	if _, ok := Open(dir, none, "h", "sess-1", now); !ok {
+	if _, ok := Open(dir, "", none, "h", "sess-1", now); !ok {
 		t.Fatal("coach off after opt-in")
 	}
-	if _, ok := Open(dir, func(k string) string {
+	if _, ok := Open(dir, "", func(k string) string {
 		if k == OffEnv {
 			return "off"
 		}
@@ -256,22 +193,22 @@ func TestCoachFollowsTheNotificationsOptIn(t *testing.T) {
 	}, "h", "sess-1", now); ok {
 		t.Fatal("TERMA_COACH=off ignored")
 	}
-	if _, ok := Open(dir, none, "h", "../evil", now); ok {
+	if _, ok := Open(dir, "", none, "h", "../evil", now); ok {
 		t.Fatal("unsafe session id accepted")
 	}
 	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, false, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := Open(dir, none, "h", "sess-1", now); ok {
+	if _, ok := Open(dir, "", none, "h", "sess-1", now); ok {
 		t.Fatal("coach on while snoozed")
 	}
-	if _, ok := Open(dir, none, "h", "sess-1", now.Add(2*time.Hour)); !ok {
+	if _, ok := Open(dir, "", none, "h", "sess-1", now.Add(2*time.Hour)); !ok {
 		t.Fatal("coach still off after the snooze ended")
 	}
 	if _, err := (notifications.Command{Verb: "off"}).Run(dir, now, false, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := Open(dir, none, "h", "sess-1", now); ok {
+	if _, ok := Open(dir, "", none, "h", "sess-1", now); ok {
 		t.Fatal("coach on after opt-out")
 	}
 }
@@ -285,7 +222,7 @@ func TestOptingBackInReinjectsCoreOnTheNextPrompt(t *testing.T) {
 	}
 	later := s.Now.Add(time.Hour)
 	optIn(t, dir, later)
-	s2, ok := Open(dir, func(string) string { return "" }, prof.Harness, "sess-1", later)
+	s2, ok := Open(dir, "", func(string) string { return "" }, prof.Harness, "sess-1", later)
 	if !ok {
 		t.Fatal("not on after opting back in")
 	}
@@ -379,6 +316,6 @@ var guideHashes = map[int]string{2: "67134950071a48960801a77fe44ab75fb9814fcb9e2
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
 	sum := sha256.Sum256(embedded)
 	if got := hex.EncodeToString(sum[:]); guideHashes[Embedded().Version] != got {
-		t.Fatalf("coach.md changed (sha256 %s) without a version bump: raise the version line so Sync reaches running machines, then add the new version and hash to guideHashes", got)
+		t.Fatalf("coach.md changed (sha256 %s) without a version bump: bump the version so sessions pick it up, then add the new version and hash to guideHashes", got)
 	}
 }
