@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -93,11 +92,9 @@ func TestReadLineBounded(t *testing.T) {
 }
 
 func TestRoots(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX paths")
-	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	for _, k := range []string{envAgentDir, envSessionDir, envConfigDir, "XDG_DATA_HOME"} {
 		t.Setenv(k, "")
 	}

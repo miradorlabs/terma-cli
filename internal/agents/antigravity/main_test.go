@@ -25,5 +25,6 @@ func runIsolated(m *testing.M) int {
 	_ = os.Unsetenv("T3CODE_HOME")
 	_ = os.Setenv(coach.OffEnv, "off")
 	versionAncestors = func() []int { return nil }
+	onWindows = false
 	return m.Run()
 }

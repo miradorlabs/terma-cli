@@ -3,8 +3,10 @@ package grok
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
@@ -54,15 +56,17 @@ func (Agent) PlanUserHooksStatic(dir string, command func(string) string, instal
 	return planUserHooks(dir, command, install)
 }
 
+var onWindows = runtime.GOOS == "windows"
+
 func planUserHooks(dir string, command func(event string) string, install bool) (hookmgr.Plan, error) {
-	own, err := grokEventHooks(command)
+	own, err := grokEventHooks(command, install && onWindows)
 	if err != nil {
 		return hookmgr.Plan{}, err
 	}
 	return hookmgr.MergeEventHooks(dir, hookmgr.HooksFile{Path: hooksFileName}, own, install)
 }
 
-func grokEventHooks(command func(event string) string) ([]hookmgr.EventHook, error) {
+func grokEventHooks(command func(event string) string, windows bool) ([]hookmgr.EventHook, error) {
 	type hookCmd struct {
 		Type    string `json:"type"`
 		Command string `json:"command"`
@@ -70,7 +74,14 @@ func grokEventHooks(command func(event string) string) ([]hookmgr.EventHook, err
 	}
 	own := make([]hookmgr.EventHook, 0, len(grokHooks))
 	for _, h := range grokHooks {
-		entry, err := hookmgr.Group(h.Event, h.Matcher, hookCmd{Type: "command", Command: command(h.Hook), Timeout: 10})
+		line := command(h.Hook)
+		if windows {
+			var ok bool
+			if line, ok = hookmgr.WindowsHookCommand(hookmgr.SystemCmd(), line); !ok {
+				return nil, fmt.Errorf("no Windows hook command for %q: grok runs hooks through PowerShell, and terma's path, or %s, holds a character PowerShell or cmd would not pass on as written", command(h.Hook), hookmgr.SystemCmd())
+			}
+		}
+		entry, err := hookmgr.Group(h.Event, h.Matcher, hookCmd{Type: "command", Command: line, Timeout: 10})
 		if err != nil {
 			return nil, err
 		}

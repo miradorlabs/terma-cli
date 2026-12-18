@@ -15,7 +15,8 @@ func (Agent) Name() string        { return "antigravity" }
 func (Agent) DisplayName() string { return "Antigravity" }
 
 func (a Agent) Surfaces() []agents.Surface {
-	return []agents.Surface{{Name: a.Name(), DisplayName: a.DisplayName() + " " + minimumVersion + "+ (beta)", Installed: a.Installed}}
+	need, _ := requiredVersion()
+	return []agents.Surface{{Name: a.Name(), DisplayName: a.DisplayName() + " " + need + "+ (beta)", Installed: a.Installed}}
 }
 
 func (Agent) Present() bool {

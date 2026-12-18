@@ -2,8 +2,10 @@ package muse
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
@@ -37,7 +39,24 @@ func configDir(getenv func(string) string) (string, error) {
 	return filepath.Join(home, ".config", museDataDirName), nil
 }
 
-func eventHooks(command func(event string) string) ([]hookmgr.EventHook, error) {
+var onWindows = runtime.GOOS == "windows"
+
+const unwritableNote = "Muse Code runs hooks through cmd.exe and escapes every quote, so terma's path must hold no spaces or characters cmd treats specially, and terma's folders none of & | < > ^ % ! ( ) \". Left Muse Code's hooks unwritten; move terma to such a folder and run `terma setup` again"
+
+var errUnwritable = errors.New("no quote-free cmd.exe line for terma's path")
+
+func hookLine(command string, windows bool) (string, error) {
+	if !windows {
+		return command, nil
+	}
+	line, ok := hookmgr.CmdBareWrap(command)
+	if !ok {
+		return "", errUnwritable
+	}
+	return line, nil
+}
+
+func eventHooks(command func(event string) string, windows bool) ([]hookmgr.EventHook, error) {
 	type handler struct {
 		Type    string `json:"type"`
 		Command string `json:"command"`
@@ -46,7 +65,11 @@ func eventHooks(command func(event string) string) ([]hookmgr.EventHook, error) 
 	}
 	own := make([]hookmgr.EventHook, 0, len(museHooks))
 	for _, h := range museHooks {
-		entry, err := hookmgr.Group(h.Event, "", handler{Type: "command", Command: command(h.Hook), Timeout: hookTimeout, Async: h.Async})
+		line, err := hookLine(command(h.Hook), windows)
+		if err != nil {
+			return nil, err
+		}
+		entry, err := hookmgr.Group(h.Event, "", handler{Type: "command", Command: line, Timeout: hookTimeout, Async: h.Async})
 		if err != nil {
 			return nil, err
 		}
@@ -58,7 +81,12 @@ func eventHooks(command func(event string) string) ([]hookmgr.EventHook, error) 
 var settingsDefaults = map[string]json.RawMessage{"schema_version": json.RawMessage("1")}
 
 func planHooks(dir string, command func(event string) string, install bool) (hookmgr.Plan, error) {
-	own, err := eventHooks(command)
+	own, err := eventHooks(command, install && onWindows)
+	if errors.Is(err, errUnwritable) {
+		plan, removeErr := planHooks(dir, command, false)
+		plan.Notes = append(plan.Notes, unwritableNote)
+		return plan, removeErr
+	}
 	if err != nil {
 		return hookmgr.Plan{}, err
 	}
@@ -66,7 +94,7 @@ func planHooks(dir string, command func(event string) string, install bool) (hoo
 }
 
 func renderHooks(command func(event string) string) ([]byte, error) {
-	own, err := eventHooks(command)
+	own, err := eventHooks(command, false)
 	if err != nil {
 		return nil, err
 	}

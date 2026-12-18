@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -39,9 +38,6 @@ type grokDiscovery struct {
 }
 
 func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
-	if runtime.GOOS == "windows" {
-		return nil, nil
-	}
 	dir, err := grokSessionsDir()
 	if err != nil {
 		return nil, err

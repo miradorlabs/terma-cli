@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/winpath"
 )
 
 var (
@@ -30,18 +32,6 @@ func normalizeUnicodeSpaces(s string) string {
 	}, s)
 }
 
-func stripWindowsExtendedPrefix(p string) string {
-	switch {
-	case len(p) >= 8 && strings.EqualFold(p[:8], `\\?\UNC\`):
-		return `\\` + p[8:]
-	case len(p) >= 8 && strings.EqualFold(p[:8], `//?/UNC/`):
-		return `//` + p[8:]
-	case strings.HasPrefix(p, `\\?\`) || strings.HasPrefix(p, `//?/`):
-		return p[4:]
-	}
-	return p
-}
-
 func normalizeOmpPath(raw string) string {
 	p := stripOuterDoubleQuotes(strings.TrimSpace(normalizeUnicodeSpaces(raw)))
 	if p == "" {
@@ -62,7 +52,7 @@ func normalizeOmpPath(raw string) string {
 			p = rest
 		}
 	}
-	return stripWindowsExtendedPrefix(p)
+	return winpath.StripExtended(p)
 }
 
 func decodeOmpPath(raw string) (string, bool) {
@@ -82,7 +72,7 @@ func decodeOmpPath(raw string) (string, bool) {
 		if len(decoded) >= 3 && decoded[0] == '/' && isASCIILetter(decoded[1]) && decoded[2] == ':' {
 			decoded = decoded[1:]
 		}
-		return stripWindowsExtendedPrefix(decoded), false
+		return winpath.StripExtended(decoded), false
 	}
 	if idx := strings.Index(p, "://"); idx > 0 && ompInternalURLRe.MatchString(p) {
 		switch strings.ToLower(p[:idx]) {

@@ -1,5 +1,3 @@
-//go:build !windows
-
 package opencode
 
 import (
@@ -10,7 +8,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,8 +50,18 @@ type ocFixture struct {
 	db   *sql.DB
 }
 
+func symlinkOrSkip(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlinks need Developer Mode or an elevated account on Windows: %v", err)
+		}
+		t.Fatal(err)
+	}
+}
+
 func writableDSN(path string) string {
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String()
+	return (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(path), "/")}).String()
 }
 
 func newFixture(t *testing.T, path string, ddl ...string) *ocFixture {

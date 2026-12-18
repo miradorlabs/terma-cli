@@ -84,7 +84,7 @@ var proxyEnvNames = []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_p
 func (sb *Sandbox) unproxyHooks() {
 	t := sb.T
 	t.Helper()
-	path := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma")
+	path := filepath.Join(sb.pathDir(), exeName("terma"))
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

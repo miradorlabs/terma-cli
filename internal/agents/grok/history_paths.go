@@ -49,7 +49,7 @@ func resolveGrokPath(home, base, raw string) (string, bool) {
 		}
 	case s == "~":
 		s = home
-	case strings.HasPrefix(s, "~/"):
+	case strings.HasPrefix(s, "~/") || filepath.Separator == '\\' && strings.HasPrefix(s, `~\`):
 		if home == "" {
 			return "", false
 		}
@@ -77,7 +77,14 @@ func grokFileURL(s string) (string, bool) {
 	if strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") || !strings.HasPrefix(u.Path, "/") {
 		return "", false
 	}
-	return u.Path, true
+	return windowsDrivePath(u.Path, filepath.Separator == '\\'), true
+}
+
+func windowsDrivePath(p string, windows bool) string {
+	if windows && len(p) >= 4 && p[0] == '/' && p[2] == ':' && p[3] == '/' && ('a' <= p[1]|0x20 && p[1]|0x20 <= 'z') {
+		return filepath.FromSlash(p[1:])
+	}
+	return p
 }
 
 var grokPathKeys = []string{"target_file", "file_path", "path", "files", "paths"}

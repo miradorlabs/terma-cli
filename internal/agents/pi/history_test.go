@@ -522,11 +522,9 @@ func TestPiResolvePathMatchesPi(t *testing.T) {
 }
 
 func TestPiDiscoverHistory(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Pi is not set up on Windows")
-	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 	t.Setenv("PI_CONFIG_DIR", "")
@@ -553,6 +551,7 @@ func TestPiDiscoverHistory(t *testing.T) {
 	put(filepath.Join(sessions, "--w--", "bad id.jsonl"), "bad id", piLine)
 	locked := put(filepath.Join(sessions, "--w--", "2026-11-27T15-00-00-000Z_locked.jsonl"), "locked", piLine)
 	_ = os.Chmod(locked, 0)
+	unreadable := os.Geteuid() != 0 && runtime.GOOS != "windows"
 	put(filepath.Join(home, ".omp", "agent", "sessions", "--w--", "2026-11-27T15-00-00-000Z_stale-pi.jsonl"), "stale-pi", piLine)
 	settingsDir := filepath.Join(home, "custom")
 	put(filepath.Join(settingsDir, "2026-11-27T15-00-00-000Z_set-1.jsonl"), "set-1")
@@ -575,14 +574,11 @@ func TestPiDiscoverHistory(t *testing.T) {
 		return out
 	}
 	got := ids()
-	want := []string{"pi-1", "hdr-only", "set-1", "late"}
-	if os.Geteuid() != 0 {
-		want = append(want, "locked")
-	}
+	want := []string{"pi-1", "hdr-only", "set-1", "late", "locked"}
 	if keys := slices.Sorted(maps.Keys(got)); !slices.Equal(keys, slices.Sorted(slices.Values(want))) {
 		t.Errorf("unshared: %v, want %v", keys, want)
 	}
-	if os.Geteuid() != 0 && got["locked"].CompanionReadError != locked {
+	if unreadable && got["locked"].CompanionReadError != locked {
 		t.Errorf("an unreadable transcript is reported: %+v", got["locked"])
 	}
 
@@ -612,7 +608,7 @@ func TestPiDiscoverHistory(t *testing.T) {
 	if _, ok := got["pi-1"]; !ok {
 		t.Errorf("a shared agent dir: Pi's own transcript was missed")
 	}
-	if _, ok := got["locked"]; ok {
+	if _, ok := got["locked"]; ok && unreadable {
 		t.Errorf("an unreadable transcript in OMP's project folder is OMP's to report")
 	}
 	if _, ok := got["late"]; ok {
@@ -624,7 +620,7 @@ func TestPiDiscoverHistory(t *testing.T) {
 	ompLocked := put(filepath.Join(ompSessions, "2026-11-27T15-00-00-000Z_omp-locked.jsonl"), "omp-locked", piLine)
 	_ = os.Chmod(ompLocked, 0)
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", ompSessions)
-	if os.Geteuid() != 0 {
+	if unreadable {
 		if f, ok := ids()["omp-locked"]; !ok || f.CompanionReadError != ompLocked {
 			t.Errorf("an unreadable transcript in a Pi folder that is OMP's sessions root, which OMP does not list: %+v", f)
 		}

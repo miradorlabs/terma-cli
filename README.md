@@ -33,7 +33,7 @@
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terma-agents-dark.svg">
-    <img src="docs/assets/terma-agents-light.svg" alt="Supported agents. macOS, Linux, Windows: Claude Code, Codex, GitHub Copilot, OMP. macOS, Linux: Antigravity (agy), Grok Build (grok), OpenCode, Pi, Muse Code." width="896">
+    <img src="docs/assets/terma-agents-light.svg" alt="Supported agents. macOS, Linux, Windows: Claude Code, Codex, GitHub Copilot, OMP, Antigravity (agy), Grok Build (grok), OpenCode, Pi, Muse Code." width="896">
   </picture>
 </p>
 

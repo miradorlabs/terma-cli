@@ -2,6 +2,7 @@ package pi
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -54,6 +55,7 @@ type replayOptions struct {
 	SlowToken                string
 	SlowMs                   int
 	FromV1                   bool
+	Home                     string
 }
 
 type hookCall struct {
@@ -196,7 +198,7 @@ exit 0
 		}
 		env = append(env, kv)
 	}
-	env = append(env, "HOME=/home/user", "TERMA_TEST_HOOK_LOG="+hookLog)
+	env = append(env, "HOME="+cmp.Or(o.Home, "/home/user"), "TERMA_TEST_HOOK_LOG="+hookLog)
 	if o.Parent != "" {
 		env = append(env, "TERMA_PI_PARENT="+o.Parent)
 	}

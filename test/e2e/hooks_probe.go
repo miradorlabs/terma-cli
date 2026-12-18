@@ -50,6 +50,7 @@ type HookControl struct {
 }
 
 func RunHookRecorder() {
+	runAsTermaShim()
 	if len(os.Args) >= 2 && os.Args[1] == hookMCPArg {
 		os.Exit(serveElicitingMCP(os.Stdin, os.Stdout))
 	}

@@ -44,7 +44,7 @@ func (sb *Sandbox) museData() string { return filepath.Join(sb.Dir, "muse-data")
 func (sb *Sandbox) UseMuse(b Binary) {
 	t := sb.T
 	t.Helper()
-	if err := os.Symlink(b.Path, filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "muse")); err != nil {
+	if err := os.Symlink(b.Path, filepath.Join(sb.pathDir(), "muse")); err != nil {
 		t.Fatal(err)
 	}
 	sb.ExtraEnv = append(sb.ExtraEnv, "META_API_KEY=synthetic", "MUSE_NO_AUTO_UPDATE=1", "XDG_DATA_HOME="+sb.museData())
@@ -55,7 +55,7 @@ func (sb *Sandbox) MuseRun(baseURL, dir, prompt string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "muse"),
+	cmd := exec.CommandContext(ctx, filepath.Join(sb.pathDir(), "muse"),
 		"exec", "--model", museModel, "--base-url", baseURL, "--yolo", "--disable-reminders", prompt)
 	cmd.Dir = dir
 	cmd.Env = sb.termaEnv()

@@ -1,5 +1,3 @@
-//go:build !windows
-
 package cli
 
 import (
@@ -8,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,7 +20,7 @@ func opencodeSessions(t *testing.T, dataDir, repoA, repoB string, old time.Time)
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Path: filepath.Join(dataDir, "opencode.db")}).String())
+	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(filepath.Join(dataDir, "opencode.db")), "/")}).String())
 	if err != nil {
 		t.Fatal(err)
 	}

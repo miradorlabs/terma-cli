@@ -16,8 +16,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/relay"
@@ -144,16 +142,10 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 	}
 	form := testApp.harnessSelectionForm(chosen)
 	wantOrder := []string{"claude", "cursor", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok", "muse", "hermes", "dsh"}
-	if !testApp.agents.IsSupported("antigravity") {
-		wantOrder = []string{"claude", "cursor", "codex", "copilot", "omp", "opencode", "pi", "hermes", "dsh", "antigravity", "grok", "muse"}
-	}
 	if len(form.Items) != len(wantOrder) {
 		t.Fatalf("picker has %d items, want %d", len(form.Items), len(wantOrder))
 	}
-	leading := []string{"Claude Code & Desktop", "Cursor", "Codex TUI & Desktop", "Copilot (beta)", "OMP 18.18.2+ (beta)"}
-	if testApp.agents.IsSupported("antigravity") {
-		leading = []string{"Claude Code & Desktop", "Cursor", "Codex TUI & Desktop", "Copilot (beta)", "OpenCode (beta)", "OMP 18.18.2+ (beta)", "Pi 1.5.0+ (beta)", "Antigravity 1.2.4+ (beta)", "Grok Build (beta)", "Muse Code 1.4.25+ (beta)"}
-	}
+	leading := []string{"Claude Code & Desktop", "Cursor", "Codex TUI & Desktop", "Copilot (beta)", "OpenCode (beta)", "OMP 18.18.2+ (beta)", "Pi 1.5.0+ (beta)", "Antigravity 1.2.4+ (beta)", "Grok Build (beta)", "Muse Code 1.4.25+ (beta)"}
 	for i, label := range leading {
 		if item := form.Items[i]; item.Label != label || item.Disabled || !testApp.agents.IsSelectable(wantOrder[i]) {
 			t.Errorf("picker row %d = %+v, want %q supported and selectable", i, item, label)
@@ -181,39 +173,6 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 	}
 }
 
-func TestHarnessSelectionAntigravityOnWindows(t *testing.T) {
-	app := New(func(dir string) *agents.Registry { return builtin.AgentsOn(dir, "windows") }, "dev")
-	app.binDirs = func() []string { return nil }
-	app.configure(t.TempDir(), t.TempDir())
-	form := app.harnessSelectionForm(map[string]bool{"antigravity": true, "grok": true, "opencode": true, "pi": true, "muse": true})
-	last := len(form.Items) - 3
-	for i, label := range []string{"Antigravity", "Grok Build", "Muse Code"} {
-		item := form.Items[last+i]
-		if item.Label != label || !item.Disabled || item.Selected || item.Reason != "Coming Soon" {
-			t.Fatalf("%s's row on Windows = %+v, want plain, disabled and Coming Soon", label, item)
-		}
-		for _, other := range form.Items[:last] {
-			if strings.Contains(other.Label, label) {
-				t.Fatalf("%s listed twice: %+v", label, other)
-			}
-		}
-	}
-	for _, label := range []string{"OpenCode", "Pi"} {
-		var rows []string
-		for _, item := range form.Items {
-			if item.Label == label || strings.HasPrefix(item.Label, label+" ") {
-				rows = append(rows, item.Label)
-				if item.Label != label || !item.Disabled || item.Selected || item.Reason != "Coming Soon" {
-					t.Fatalf("%s's row on Windows = %+v, want plain, disabled and Coming Soon", label, item)
-				}
-			}
-		}
-		if len(rows) != 1 {
-			t.Fatalf("%s rows on Windows = %v, want one", label, rows)
-		}
-	}
-}
-
 func TestHarnessSelectionFlags(t *testing.T) {
 	for _, name := range []string{"hermes", "dsh"} {
 		t.Run(name, func(t *testing.T) {
@@ -229,13 +188,9 @@ func TestHarnessSelectionFlags(t *testing.T) {
 	if got, err := testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: "omp,claude"}); err != nil || !slices.Equal(got, []string{"claude", "omp"}) {
 		t.Fatalf("--harness omp,claude = %v, %v", got, err)
 	}
-	for _, name := range []string{"antigravity", "grok", "opencode", "pi"} {
+	for _, name := range []string{"antigravity", "grok", "opencode", "pi", "muse"} {
 		got, err = testApp.chooseHarnesses(&cobra.Command{}, setupFlags{harnesses: name + ",claude"})
-		if !testApp.agents.IsSupported(name) {
-			if err == nil || !strings.Contains(err.Error(), "Coming Soon") {
-				t.Fatalf("%s on Windows: %v, %v", name, got, err)
-			}
-		} else if err != nil || !slices.Equal(got, []string{"claude", name}) {
+		if err != nil || !slices.Equal(got, []string{"claude", name}) {
 			t.Fatalf("%s selection = %v, %v", name, got, err)
 		}
 	}
@@ -306,9 +261,6 @@ func TestSetupRecordsTheRelayEnvironment(t *testing.T) {
 }
 
 func TestSetupWithAntigravityAloneTurnsHooksOn(t *testing.T) {
-	if !testApp.agents.IsSupported("antigravity") {
-		t.Skip("Antigravity is Coming Soon on Windows")
-	}
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	sandboxMachine(t)
@@ -351,9 +303,6 @@ func TestSetupWithAntigravityAloneTurnsHooksOn(t *testing.T) {
 }
 
 func TestSetupWritesAgyHooksIntoT3CodesHomes(t *testing.T) {
-	if !testApp.agents.IsSupported("antigravity") {
-		t.Skip("Antigravity is Coming Soon on Windows")
-	}
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	sandboxMachine(t)
@@ -394,8 +343,8 @@ func TestSetupWritesAgyHooksIntoT3CodesHomes(t *testing.T) {
 }
 
 func TestSetupRefusingAnOldPiTicksNoAgents(t *testing.T) {
-	if !testApp.agents.IsSupported("pi") || runtime.GOOS == "windows" {
-		t.Skip("Pi is Coming Soon on Windows")
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script stands in for pi")
 	}
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -416,8 +365,8 @@ func TestSetupRefusingAnOldPiTicksNoAgents(t *testing.T) {
 }
 
 func TestSetupRefusingAnOldPiKeepsTheEarlierSetup(t *testing.T) {
-	if !testApp.agents.IsSupported("pi") || runtime.GOOS == "windows" {
-		t.Skip("Pi is Coming Soon on Windows")
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script stands in for pi")
 	}
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -477,8 +426,8 @@ func TestSetupRefusingAnOldPiKeepsTheEarlierSetup(t *testing.T) {
 }
 
 func TestSetupWithAnOldAgyWritesT3CodesHomes(t *testing.T) {
-	if !testApp.agents.IsSupported("antigravity") || runtime.GOOS == "windows" {
-		t.Skip("Antigravity is Coming Soon on Windows")
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script stands in for agy")
 	}
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -671,9 +620,6 @@ func (h *recordingIngest) take() []otlpRequest {
 }
 
 func TestSetupAndTeardownPatchACommentedAgyHooksFile(t *testing.T) {
-	if !testApp.agents.IsSupported("antigravity") {
-		t.Skip("Antigravity is Coming Soon on Windows")
-	}
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	sandboxMachine(t)

@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -38,7 +37,7 @@ func TestRelayDaemon(t *testing.T) {
 		if first == 0 {
 			t.Fatal("no relay pid")
 		}
-		_ = syscall.Kill(first, syscall.SIGKILL)
+		_ = killProcess(first)
 		deadline := time.Now().Add(30 * time.Second)
 		for (sb.relayPID() == first || !sb.waitRelay(time.Second)) && time.Now().Before(deadline) {
 			time.Sleep(500 * time.Millisecond)

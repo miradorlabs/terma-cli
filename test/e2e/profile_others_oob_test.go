@@ -86,7 +86,7 @@ func TestAntigravityProfileEgress(t *testing.T) {
 			setup: func(sb *Sandbox, url string) {
 				sb.UseAntigravity(b, url)
 				sb.ExtraEnv = slices.DeleteFunc(sb.ExtraEnv, func(kv string) bool { return strings.HasPrefix(kv, "AGY_CLI_DISABLE_AUTO_UPDATE=") })
-				sb.setAntigravityHooks(filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma"))
+				sb.setAntigravityHooks(filepath.Join(sb.pathDir(), exeName("terma")))
 			},
 			run: func(t *testing.T, sb *Sandbox, b Binary) []string {
 				args := []string{"-p", profilePrompt, "--output-format", "json"}

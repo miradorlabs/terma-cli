@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 	"time"
 
@@ -12,11 +11,9 @@ import (
 )
 
 func TestPiForkParentIsInTheCacheTokenNotExtraPaths(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Pi is not set up on Windows")
-	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 	t.Setenv("PI_CONFIG_DIR", "")
@@ -33,7 +30,7 @@ func TestPiForkParentIsInTheCacheTokenNotExtraPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	child := filepath.Join(dir, "2026-11-27T15-00-00-000Z_fork-1.jsonl")
-	header := `{"type":"session","version":3,"id":"fork-1","timestamp":"2026-11-27T15:00:00Z","cwd":"/w","parentSession":"` + parent + `"}` + "\n"
+	header := `{"type":"session","version":3,"id":"fork-1","timestamp":"2026-11-27T15:00:00Z","cwd":"/w","parentSession":` + mustJSON(parent) + `}` + "\n"
 	if err := os.WriteFile(child, []byte(header+`{"type":"model_change","id":"m1","parentId":null,"provider":"p","modelId":"m"}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

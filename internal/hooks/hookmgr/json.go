@@ -93,7 +93,7 @@ func MarshalOrdered(m map[string]json.RawMessage) ([]byte, error) {
 
 func ownedHookCommand(command string) bool {
 	command = strings.TrimSpace(command)
-	command, _ = unwrapShellHook(command)
+	command, _ = unwrapHook(command)
 	return userHookShape().MatchString(command) || bareHookParts().MatchString(command)
 }
 
@@ -151,9 +151,9 @@ func sameHookCommand(existing, want string) bool {
 	if existing == want {
 		return true
 	}
-	_, wrapExisting := unwrapShellHook(existing)
-	_, wrapWant := unwrapShellHook(want)
-	if wrapExisting != wrapWant {
+	_, wrapExisting := unwrapHook(existing)
+	_, wrapWant := unwrapHook(want)
+	if wrapExisting != wrapWant || wrapExisting == wrapWindows && !strings.EqualFold(windowsHookShell(existing), windowsHookShell(want)) {
 		return false
 	}
 	binExisting, envExisting, evExisting, _, okExisting := parseUserHook(existing)

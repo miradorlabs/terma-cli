@@ -1,7 +1,6 @@
 package hookmgr
 
 import (
-	"cmp"
 	"errors"
 	"io/fs"
 	"os"
@@ -9,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 	"sync"
-	"unicode"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/project"
@@ -31,10 +29,6 @@ func userHookCommand(q string) func(event string) string {
 	}
 }
 
-var plainCommandPath = sync.OnceValue(func() *regexp.Regexp {
-	return regexp.MustCompile(`^[A-Za-z]:(\\[A-Za-z0-9._-]+)+$`)
-})
-
 const hookEnvParts = `((?:[A-Z_][A-Z0-9_]*='(?:[^']|'\\'')*' )*)`
 
 var userHookParts = sync.OnceValue(func() *regexp.Regexp {
@@ -53,16 +47,24 @@ func ShellWrap(command string) string {
 	return "sh -c " + shellQuote(command)
 }
 
-func unwrapShellHook(command string) (string, bool) {
-	m := shellWrapShape().FindStringSubmatch(command)
-	if m == nil {
-		return command, false
+type hookWrap int
+
+const (
+	wrapNone hookWrap = iota
+	wrapShell
+	wrapCmd
+	wrapWindows
+	wrapCmdBare
+)
+
+func unwrapHook(command string) (string, hookWrap) {
+	if m := shellWrapShape().FindStringSubmatch(command); m != nil {
+		inner := strings.ReplaceAll(m[1][1:len(m[1])-1], `'\''`, "'")
+		if ShellWrap(inner) == command {
+			return inner, wrapShell
+		}
 	}
-	inner := strings.ReplaceAll(m[1][1:len(m[1])-1], `'\''`, "'")
-	if ShellWrap(inner) != command {
-		return command, false
-	}
-	return inner, true
+	return unwrapWindowsHook(command)
 }
 
 func parseUserHookCommand(command string) (bin, event string, bare, ok bool) {
@@ -71,7 +73,7 @@ func parseUserHookCommand(command string) (bin, event string, bare, ok bool) {
 }
 
 func parseUserHook(command string) (bin string, env map[string]string, event string, bare, ok bool) {
-	command, _ = unwrapShellHook(command)
+	command, _ = unwrapHook(command)
 	m := userHookParts().FindStringSubmatch(command)
 	if m == nil {
 		m, bare = bareHookParts().FindStringSubmatch(command), true
@@ -88,32 +90,6 @@ func parseUserHook(command string) (bin string, env map[string]string, event str
 		return "", nil, "", false, false
 	}
 	return bin, env, m[4], bare, true
-}
-
-func SystemCmd() string {
-	return cmp.Or(os.Getenv("SystemRoot"), `C:\Windows`) + `\System32\cmd.exe`
-}
-
-func WindowsHookCommand(cmdPath, command string) (string, bool) {
-	terma, env, event, bare, ok := parseUserHook(command)
-	if !ok || bare || len(env) > 0 || !shellSafe(terma) || !plainCommandPath().MatchString(cmdPath) {
-		return "", false
-	}
-	q := `"` + terma + `"`
-	return cmdPath + " /d /c if exist " + q + " " + q + " hook --user " + event + " `& exit 0", true
-}
-
-func shellSafe(path string) bool {
-	spaced := strings.Contains(path, " ")
-	for _, r := range path {
-		switch {
-		case unicode.IsLetter(r), unicode.IsDigit(r), strings.ContainsRune(` \:._-'~+#@[]{}`, r):
-		case (r == '(' || r == ')') && spaced:
-		default:
-			return false
-		}
-	}
-	return true
 }
 
 type Change struct {
