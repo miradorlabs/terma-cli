@@ -90,6 +90,9 @@ func TestHistoryCommitClaudeUnverified(t *testing.T) {
 				st.Projects = st.Projects[2:]
 				st.Projects[0].Policy.GitHooks = true
 				id := confUUID("claude", "unverified-"+mode, 1)
+				if mode == "subagent-quiet" {
+					t.Setenv("GIT_COMMITTER_DATE", "2026-11-27T09:00:00Z")
+				}
 				hidden, _ := sampleCommit(t, e.repoA, "hidden")
 				out, later := sampleCommit(t, e.repoA, "later")
 				write := []any{map[string]any{"type": "tool_use", "id": "edit", "name": "Write", "input": map[string]any{"file_path": filepath.Join(e.repoA, "note.txt"), "content": "hidden\n"}}}

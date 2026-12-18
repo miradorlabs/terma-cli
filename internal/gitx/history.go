@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -78,4 +79,12 @@ func HistoryCommit(ctx context.Context, root, gitDir, short string) (Commit, boo
 	}
 	c := Commit{SHA: sha, Message: parts[1], Parents: strings.Fields(parts[2]), Files: parseNumstat(parts[3])}
 	return c, !c.IsMerge() && len(c.Files) > 0
+}
+
+func HistoryTouchedSince(ctx context.Context, root, sha string, since time.Time, paths []string) (bool, bool) {
+	ctx, cancel := context.WithTimeout(ctx, HistoryCommitTimeout)
+	defer cancel()
+	args := append([]string{"--literal-pathspecs", "log", "-1", "--full-history", "--no-ext-diff", "--format=%H", "--since=@" + strconv.FormatInt(since.Unix(), 10), sha + "^", "--"}, paths...)
+	out, ok := readCommitGit(ctx, root, "", args...)
+	return out != "", ok
 }

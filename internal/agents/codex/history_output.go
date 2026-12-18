@@ -148,8 +148,12 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, c
 	}
 	const shortHeader = len("Wall time: 0.0000 seconds\nProcess exited with code 0\nOutput:\n")
 	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-len(header))
-	if _, ok := p.commitInput(call.Arguments, p.itemCwd); item.succeeded(status) {
-		p.addCommit(codexCommandText(item.Command), body, call.Name != "exec_command" || ok, ts)
+	out, committed := body, item.succeeded(status)
+	if !committed {
+		out, committed = agents.CommitOutput(body)
+	}
+	if _, ok := p.commitInput(call.Arguments, p.itemCwd); committed {
+		p.addCommit(codexCommandText(item.Command), out, call.Name != "exec_command" || ok, ts)
 	}
 	if err := p.emitToolResult(id, "exec_command", string(argsJSON), header+body, limit, success, durMs, p.traceBytes, ts); err != nil {
 		return err
@@ -194,7 +198,9 @@ func (p *codexHistoryParser) emitMCP(raw json.RawMessage, id, status string, ms 
 func (p *codexHistoryParser) recordCommit(args, out string, ts time.Time) {
 	header, body, ok := strings.Cut(out, "\nOutput:\n")
 	if !ok || len(header) > 512 || !strings.Contains("\n"+header+"\n", "\nProcess exited with code 0\n") && !strings.HasPrefix(header+"\n", "Exit code: 0\n") {
-		return
+		if body, ok = agents.CommitOutput(body); !ok {
+			return
+		}
 	}
 	cmd, ok := p.commitInput(args, p.cwd)
 	p.addCommit(cmp.Or(cmd, args), body, ok, ts)

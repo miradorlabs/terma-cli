@@ -81,7 +81,6 @@ type claudeHistoryParser struct {
 	promptID          string
 	bytes             contexttelemetry.ByteTracker
 	subagentMeta      map[string]contexttelemetry.AgentIdentity
-	subagentFiles     map[string]string
 	lastModel         map[string]string
 	lastContextWindow map[string]int64
 

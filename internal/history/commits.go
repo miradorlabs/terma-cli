@@ -123,12 +123,17 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 		head, ok := gitx.HistoryCommit(ctx, r.Root, r.GitDir, summary.short)
 		if !ok && time.Since(start) >= gitx.HistoryCommitTimeout {
 			b.timedOut.Store(r.Root, true)
+			b.forgetEdits(r.Root)
+			continue
 		}
 		if !ok || !summary.matches(head) || gitx.RepositoryFS(r.GitDir) != r.Repository.Origin {
 			b.forgetEdits("")
 			continue
 		}
 		head.Branch = summary.branch
+		if b.committedElsewhere(ctx, r.Root, head, call.At) {
+			continue
+		}
 		owners, touches := b.consumeEdits(head, call, r.Root, seg.SessionID, summary.stageAll && toolContent)
 		if len(owners) == 0 {
 			continue
@@ -155,6 +160,34 @@ func (b *commitSession) enrich(ctx context.Context, seg *agents.HistorySegment, 
 			call.SetID(head.SHA)
 		}
 	}
+}
+
+func (b *commitSession) committedElsewhere(ctx context.Context, root string, head gitx.Commit, at time.Time) bool {
+	var since time.Time
+	var paths, keys []string
+	for _, f := range head.Files {
+		for _, name := range []string{f.Path, f.OldPath} {
+			if edit, found := b.edits[root][session.Normalize(name)]; found && name != "" && !edit.At.After(at) {
+				paths, keys = append(paths, name), append(keys, session.Normalize(name))
+				if since.IsZero() || edit.At.Before(since) {
+					since = edit.At
+				}
+			}
+		}
+	}
+	if len(paths) == 0 || len(head.Parents) == 0 {
+		return false
+	}
+	if stale, ok := gitx.HistoryTouchedSince(ctx, root, head.SHA, since, paths); ok && !stale {
+		return false
+	}
+	for _, key := range keys {
+		if _, found := b.edits[root][key]; found {
+			delete(b.edits[root], key)
+			b.pending--
+		}
+	}
+	return true
 }
 
 func (b *commitSession) consumeEdits(head gitx.Commit, call agents.HistoryGit, root, sid string, reportTouches bool) (map[string]session.Key, []spool.Event) {

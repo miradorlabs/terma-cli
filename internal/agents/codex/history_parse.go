@@ -430,7 +430,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		p.bytes.AddToolResult("", call.Name, int64(len(out)))
 		p.completeCommand(pl.CallID, out)
 		success := codexToolSuccess(call.Name, pl.Output, out)
-		if success && call.Name == "exec_command" {
+		if call.Name == "exec_command" {
 			p.recordCommit(call.Arguments, out, ts)
 		}
 		durMs := int64(-1)

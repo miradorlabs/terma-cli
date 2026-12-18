@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
@@ -152,6 +153,7 @@ func TestHistoryCommitSuppressedWrapper(t *testing.T) {
 				item(map[string]any{"type": "FileChange", "id": tag, "status": "completed", "cwd": root, "changes": map[string]any{filepath.Join(root, "note.txt"): map[string]string{"type": "update"}}})
 			}
 			commit := func(label string) string {
+				t.Setenv("GIT_COMMITTER_DATE", roll.at.Format(time.RFC3339))
 				hookruntest.WriteFile(t, root, "note.txt", label+"\n")
 				commitGit(t, root, "add", "note.txt")
 				out := commitGit(t, root, "-c", "user.name=Sample", "-c", "user.email=sample@example.test", "commit", "-m", label)
