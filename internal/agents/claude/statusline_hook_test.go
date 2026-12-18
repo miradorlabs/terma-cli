@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -470,7 +471,8 @@ func TestClaudeQuotaSiblingSessionFollowsLoginOnBucketShift(t *testing.T) {
 			t.Errorf("event[%d] account = %v, want %q", i, got, w)
 		}
 	}
-	if id, _ := sessionFunding(env, env.Cwd, p.SessionID, p.TranscriptPath, pinKeep).accountID(); id != "account-2" {
+	f, _ := sessionFunding(env, env.Cwd, p.SessionID, p.TranscriptPath, pinKeep)
+	if id, _ := f.accountID(); id != "account-2" {
 		t.Fatalf("persisted pin = %q, want account-2", id)
 	}
 }
@@ -493,28 +495,172 @@ func TestClaudeQuotaFirstObservationFollowsLatestLoginAfterIdleStart(t *testing.
 	}
 }
 
+func TestClaudeQuotaRepinGuardsContentionUnavailableCorruptAndRetention(t *testing.T) {
+	env, _, sp := statusEnv(t, quotaPayload)
+	claudeConfigDir(t, "account-1")
+	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+	writeAccount := func(raw string) {
+		t.Helper()
+		hookruntest.WriteFile(t, configDir, ".claude.json", raw)
+	}
+	var p statusLinePayload
+	if err := json.Unmarshal([]byte(quotaPayload), &p); err != nil {
+		t.Fatal(err)
+	}
+	setWindow := func(name string, pct float64, reset int64) {
+		w := p.RateLimits[name]
+		w.UsedPercentage = &pct
+		w.ResetsAt = &reset
+		p.RateLimits[name] = w
+	}
+
+	fiveReset := int64(1796819400)
+	sevenReset := int64(1796929200)
+	env.Now = time.Unix(fiveReset-3600, 0).UTC()
+	setWindow("five_hour", 4, fiveReset)
+	setWindow("seven_day", 87, sevenReset)
+	if !captureQuota(env, &p) {
+		t.Fatal("initial observation missing")
+	}
+
+	writeAccount(`{"oauthAccount":{"accountUuid":"account-2"}}`)
+	env.Now = time.Unix(fiveReset+60, 0).UTC()
+	setWindow("five_hour", 2, fiveReset+5*3600)
+	setWindow("seven_day", 88, sevenReset)
+	if !captureQuota(env, &p) {
+		t.Fatal("rollover observation missing")
+	}
+
+	saved := p.RateLimits
+	p.RateLimits = nil
+	env.Now = env.Now.Add(time.Minute)
+	if !captureQuota(env, &p) {
+		t.Fatal("unavailable observation missing")
+	}
+	p.RateLimits = saved
+	env.Now = env.Now.Add(time.Minute)
+	if !captureQuota(env, &p) {
+		t.Fatal("restored observation missing")
+	}
+
+	statePath := quotaStatePath(env.StateDir, p.SessionID)
+	threeDaysAgo := env.Now.Add(-72 * time.Hour)
+	if err := os.Chtimes(statePath, threeDaysAgo, threeDaysAgo); err != nil {
+		t.Fatal(err)
+	}
+	other := p
+	other.SessionID = "sess-other"
+	if !captureQuota(env, &other) {
+		t.Fatal("other session observation missing")
+	}
+	captureContextObservation(env, &other)
+	if _, err := os.Stat(statePath); err != nil {
+		t.Fatalf("72h-old quota state was pruned: %v", err)
+	}
+
+	if err := os.WriteFile(statePath, []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env.Now = env.Now.Add(hookrun.QuotaHeartbeat + time.Second)
+	if !captureQuota(env, &p) {
+		t.Fatal("post-corrupt observation missing")
+	}
+
+	pinPath := filepath.Join(env.StateDir, claudeAccountStateDir, hookrun.EvidenceID(p.SessionID)+".json")
+	unlock, err := hookrun.LockEvidence(pinPath + ".lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.Now = env.Now.Add(time.Minute)
+	setWindow("five_hour", 10, fiveReset+9*3600)
+	setWindow("seven_day", 40, sevenReset-24*3600)
+	if captureQuota(env, &p) {
+		unlock()
+		t.Fatal("contended pinFollow emitted and advanced state")
+	}
+	unlock()
+
+	writeAccount(`{bad`)
+	env.Now = env.Now.Add(time.Minute)
+	if captureQuota(env, &p) {
+		t.Fatal("malformed .claude.json emitted and advanced state")
+	}
+
+	writeAccount(`{"oauthAccount":{"accountUuid":"account-2","organizationUuid":"org-1"}}`)
+	env.Now = env.Now.Add(time.Minute)
+	if !captureQuota(env, &p) {
+		t.Fatal("retry after contention missing")
+	}
+
+	writeAccount(`{"oauthAccount":{"accountUuid":"account-2","organizationUuid":"org-2"}}`)
+	env.Now = env.Now.Add(time.Minute)
+	setWindow("seven_day", 12, sevenReset-48*3600)
+	if !captureQuota(env, &p) {
+		t.Fatal("org-only switch observation missing")
+	}
+
+	evs := hookruntest.Spooled(t, sp)
+	var gotAccounts []string
+	var lastOrg any
+	for _, ev := range evs {
+		if ev.SessionID != p.SessionID {
+			continue
+		}
+		gotAccounts = append(gotAccounts, ev.Attrs[semconv.TermaAccountIDKey].(string))
+		lastOrg = ev.Attrs[semconv.TermaAccountOrganizationIDKey]
+	}
+	want := []string{"account-1", "account-1", "account-1", "account-1", "account-1", "account-2", "account-2"}
+	if len(gotAccounts) != len(want) {
+		t.Fatalf("got %d events %v, want %v", len(gotAccounts), gotAccounts, want)
+	}
+	for i, w := range want {
+		if gotAccounts[i] != w {
+			t.Errorf("event[%d] account = %q, want %q", i, gotAccounts[i], w)
+		}
+	}
+	if lastOrg != "org-2" {
+		t.Fatalf("last org = %v, want org-2", lastOrg)
+	}
+}
+
 func TestQuotaShiftedBucketEdgeCases(t *testing.T) {
+	now := time.Unix(900, 0).UTC()
 	prev := quotaState{
 		Quota:  map[string]float64{"five_hour": 10},
 		Resets: map[string]int64{"five_hour": 1000},
 	}
+	dual := quotaState{
+		Quota:  map[string]float64{"five_hour": 10, "seven_day": 50},
+		Resets: map[string]int64{"five_hour": 1000, "seven_day": 100000},
+	}
 	cases := []struct {
 		name   string
+		state  quotaState
+		now    time.Time
 		quota  map[string]float64
 		resets map[string]int64
 		want   bool
 	}{
-		{name: "empty", want: false},
-		{name: "unchanged", quota: map[string]float64{"five_hour": 10}, resets: map[string]int64{"five_hour": 1000}, want: false},
-		{name: "monotonic within jitter", quota: map[string]float64{"five_hour": 12}, resets: map[string]int64{"five_hour": 1002}, want: false},
-		{name: "reset beyond jitter", quota: map[string]float64{"five_hour": 10}, resets: map[string]int64{"five_hour": 1003}, want: true},
-		{name: "usage decreased", quota: map[string]float64{"five_hour": 9}, resets: map[string]int64{"five_hour": 1000}, want: true},
-		{name: "disjoint window", quota: map[string]float64{"seven_day": 20}, resets: map[string]int64{"seven_day": 5000}, want: true},
+		{name: "empty", state: prev, now: now, want: false},
+		{name: "empty baseline", state: quotaState{}, now: now, quota: map[string]float64{"five_hour": 10}, want: false},
+		{name: "unchanged", state: prev, now: now, quota: map[string]float64{"five_hour": 10}, resets: map[string]int64{"five_hour": 1000}, want: false},
+		{name: "monotonic within jitter", state: prev, now: now, quota: map[string]float64{"five_hour": 12}, resets: map[string]int64{"five_hour": 1002}, want: false},
+		{name: "reset beyond jitter", state: prev, now: now, quota: map[string]float64{"five_hour": 10}, resets: map[string]int64{"five_hour": 1003}, want: true},
+		{name: "usage decreased", state: prev, now: now, quota: map[string]float64{"five_hour": 9}, resets: map[string]int64{"five_hour": 1000}, want: true},
+		{name: "disjoint window", state: prev, now: now, quota: map[string]float64{"seven_day": 20}, resets: map[string]int64{"seven_day": 5000}, want: true},
+		{name: "five_hour rollover with anchored seven_day", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": 1000 + 5*3600, "seven_day": 100001}, want: false},
+		{name: "five_hour jump before reset", state: dual, now: time.Unix(900, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": 1000 + 5*3600, "seven_day": 100000}, want: true},
+		{name: "five_hour short shift", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": 1000 + 3600, "seven_day": 100000}, want: true},
+		{name: "five_hour rollover with shifted seven_day", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 51}, resets: map[string]int64{"five_hour": 1000 + 5*3600, "seven_day": 100010}, want: true},
+		{name: "five_hour rollover with seven_day drop", state: dual, now: time.Unix(1000, 0).UTC(), quota: map[string]float64{"five_hour": 1, "seven_day": 49}, resets: map[string]int64{"five_hour": 1000 + 5*3600, "seven_day": 100000}, want: true},
 	}
 	for _, tc := range cases {
-		if got := quotaShiftedBucket(prev, tc.quota, tc.resets); got != tc.want {
+		if got := quotaShiftedBucket(tc.state, tc.quota, tc.resets, tc.now); got != tc.want {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
+	}
+	if got := resetDeltaSeconds(math.MaxInt64, math.MinInt64); got != math.MaxUint64 {
+		t.Errorf("resetDeltaSeconds max span = %d, want %d", got, uint64(math.MaxUint64))
 	}
 }
 

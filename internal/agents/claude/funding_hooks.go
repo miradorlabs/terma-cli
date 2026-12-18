@@ -34,7 +34,7 @@ func captureClaudeAccount(e hookrun.Env, r *hookrun.Repo, in *claudeHookInput) {
 	if in.Source == "startup" || in.Source == "resume" {
 		policy = pinReplace
 	}
-	f := sessionFunding(e, r.Root, in.SessionID, in.TranscriptPath, policy)
+	f, _ := sessionFunding(e, r.Root, in.SessionID, in.TranscriptPath, policy)
 	e.CaptureFunding(r, in.SessionID, claudeTool, semconv.TermaSessionAccountEvent, f.FundingEvidence)
 }
 
@@ -44,55 +44,112 @@ type accountPin struct {
 	At     time.Time      `json:"at"`
 }
 
+const (
+	accountPinLockWait = 100 * time.Millisecond
+	accountPinLockPoll = 5 * time.Millisecond
+)
+
 func canFollowPin(policy pinPolicy, f claudeFunding) bool {
 	return policy == pinFollow && f.oauthEffective && f.Attrs[semconv.TermaAccountIDKey] != nil
 }
 
-func sessionFunding(e hookrun.Env, root, sessionID, transcript string, policy pinPolicy) claudeFunding {
-	now := e.Time()
-	f := readFunding(root)
-	dir := filepath.Join(e.StateDir, claudeAccountStateDir)
-	path := filepath.Join(dir, hookrun.EvidenceID(sessionID)+".json")
+func isTransientFundingStatus(status string) bool {
+	return status == "unreadable" || status == "malformed" || status == "oversized"
+}
+
+func readAccountPin(path string) (accountPin, bool, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return accountPin{}, false, err
+	}
 	var pin accountPin
-	b, readErr := os.ReadFile(path)
-	if policy != pinReplace && readErr == nil && json.Unmarshal(b, &pin) == nil && pin.Attrs[semconv.TermaAccountIDKey] != nil {
+	if json.Unmarshal(b, &pin) != nil || pin.Attrs[semconv.TermaAccountIDKey] == nil {
+		return accountPin{}, false, nil
+	}
+	return pin, true, nil
+}
+
+func touchAccountPin(path string, now time.Time) {
+	if info, err := os.Stat(path); err == nil && now.Sub(info.ModTime()) > time.Hour {
+		_ = os.Chtimes(path, now, now)
+	}
+}
+
+func resolveAccountPin(f claudeFunding, path, sessionID, transcript string, now time.Time, policy pinPolicy) (claudeFunding, bool, bool, error) {
+	if policy == pinFollow && isTransientFundingStatus(f.Status) {
+		return f, true, false, nil
+	}
+	pin, hasPin, readErr := readAccountPin(path)
+	if policy != pinReplace && hasPin {
 		if sameAccount(pin.Attrs, f.Attrs) {
 			if now.Sub(pin.At) < time.Minute {
-				return f
+				return f, true, true, readErr
 			}
-		} else if !canFollowPin(policy, f) && !loggedInSince(transcript, sessionID, pin.At) {
-			if info, err := os.Stat(path); err == nil && now.Sub(info.ModTime()) > time.Hour {
-				_ = os.Chtimes(path, now, now)
-			}
+		} else if (!canFollowPin(policy, f) && !loggedInSince(transcript, sessionID, pin.At)) || (policy == pinFollow && pin.At.After(now)) {
+			touchAccountPin(path, now)
 			f.Status, f.Attrs = pin.Status, pin.Attrs
-			return f
+			return f, true, true, readErr
 		}
 	}
 	if f.Attrs[semconv.TermaAccountIDKey] == nil {
 		if policy == pinReplace {
 			_ = os.Remove(path)
 		}
-		return f
+		return f, true, true, readErr
+	}
+	return f, false, false, readErr
+}
+
+func lockAccountPin(path string, wait bool) (func(), error) {
+	lockPath := path + ".lock"
+	if !wait {
+		return hookrun.LockEvidence(lockPath)
+	}
+	deadline := time.Now().Add(accountPinLockWait)
+	for {
+		unlock, err := hookrun.LockEvidence(lockPath)
+		if err == nil || !time.Now().Before(deadline) {
+			return unlock, err
+		}
+		time.Sleep(accountPinLockPoll)
+	}
+}
+
+func sessionFunding(e hookrun.Env, root, sessionID, transcript string, policy pinPolicy) (claudeFunding, bool) {
+	dir := filepath.Join(e.StateDir, claudeAccountStateDir)
+	path := filepath.Join(dir, hookrun.EvidenceID(sessionID)+".json")
+	f := readFunding(root)
+	if resolved, done, ok, _ := resolveAccountPin(f, path, sessionID, transcript, e.Time(), policy); done {
+		return resolved, ok
 	}
 	if os.MkdirAll(dir, 0o700) != nil {
-		return f
+		return f, false
 	}
-	unlock, err := hookrun.LockEvidence(path + ".lock")
+	unlock, err := lockAccountPin(path, policy == pinFollow)
 	if err != nil {
-		return f
+		return f, false
 	}
 	defer unlock()
+	now := e.Time()
+	f = readFunding(root)
+	resolved, done, ok, readErr := resolveAccountPin(f, path, sessionID, transcript, now, policy)
+	if done {
+		return resolved, ok
+	}
 	stored := maps.Clone(f.Attrs)
 	delete(stored, semconv.UserEmailKey)
-	if b, err := json.Marshal(accountPin{Status: f.Status, Attrs: stored, At: now}); err == nil {
-		if err := hookrun.WriteState(path, b); err != nil {
-			e.Logf("claude account: %v", err)
-		}
+	b, err := json.Marshal(accountPin{Status: f.Status, Attrs: stored, At: now})
+	if err != nil {
+		return f, false
+	}
+	if err := hookrun.WriteState(path, b); err != nil {
+		e.Logf("claude account: %v", err)
+		return f, false
 	}
 	if os.IsNotExist(readErr) {
 		hookrun.PruneState(dir, now.Add(-spool.MaxAge))
 	}
-	return f
+	return f, true
 }
 
 func sameAccount(a, b map[string]any) bool {
@@ -171,7 +228,7 @@ func limitFromTranscript(env hookrun.Env, r *hookrun.Repo, in *claudeHookInput) 
 }
 
 func spoolLimit(env hookrun.Env, r *hookrun.Repo, in *claudeHookInput, kind, source string) bool {
-	funding := sessionFunding(env, r.Root, in.SessionID, in.TranscriptPath, pinKeep)
+	funding, _ := sessionFunding(env, r.Root, in.SessionID, in.TranscriptPath, pinKeep)
 	accountID, owned := funding.accountID()
 	env.CaptureFunding(r, in.SessionID, claudeTool, semconv.TermaSessionAccountEvent, funding.FundingEvidence)
 	switch kind {

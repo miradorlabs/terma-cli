@@ -24,15 +24,24 @@ var quotaWindows = []struct{ name, used, resets string }{
 }
 
 type quotaState struct {
-	Stream    string             `json:"stream,omitempty"`
-	Sequence  uint64             `json:"sequence,omitempty"`
-	ProjectID string             `json:"project_id,omitempty"`
-	EmittedAt time.Time          `json:"emitted_at"`
-	Quota     map[string]float64 `json:"quota"`
-	Model     string             `json:"model"`
-	Resets    map[string]int64   `json:"resets"`
-	AccountID string             `json:"account_id,omitempty"`
-	OrgID     string             `json:"organization_id,omitempty"`
+	Stream     string             `json:"stream,omitempty"`
+	Sequence   uint64             `json:"sequence,omitempty"`
+	ProjectID  string             `json:"project_id,omitempty"`
+	EmittedAt  time.Time          `json:"emitted_at"`
+	Quota      map[string]float64 `json:"quota"`
+	Model      string             `json:"model"`
+	Resets     map[string]int64   `json:"resets"`
+	LastQuota  map[string]float64 `json:"last_quota,omitempty"`
+	LastResets map[string]int64   `json:"last_resets,omitempty"`
+	AccountID  string             `json:"account_id,omitempty"`
+	OrgID      string             `json:"organization_id,omitempty"`
+}
+
+func (s quotaState) baseline() (map[string]float64, map[string]int64) {
+	if len(s.Quota) > 0 {
+		return s.Quota, s.Resets
+	}
+	return s.LastQuota, s.LastResets
 }
 
 func captureQuota(e hookrun.Env, p *statusLinePayload) bool {
@@ -67,17 +76,28 @@ func captureQuota(e hookrun.Env, p *statusLinePayload) bool {
 		return false
 	}
 	defer unlock()
-	prev := readQuotaState(statePath)
+	prev, absent := readQuotaState(statePath)
 	if len(quota) == 0 && prev == nil {
 		return false
 	}
 	projectID := r.ProjectID
 	policy := pinKeep
-	if prev == nil || quotaShiftedBucket(*prev, quota, resets) {
+	if prev == nil {
+		if absent {
+			policy = pinFollow
+		}
+	} else if quotaShiftedBucket(*prev, quota, resets, now) {
 		policy = pinFollow
 	}
-	accountID, orgID, _ := sessionFunding(e, r.Root, p.SessionID, p.TranscriptPath, policy).oauthAccount()
+	funding, pinOK := sessionFunding(e, r.Root, p.SessionID, p.TranscriptPath, policy)
+	if policy == pinFollow && !pinOK {
+		return false
+	}
+	accountID, orgID, _ := funding.oauthAccount()
 	next := quotaState{EmittedAt: now, Quota: quota, Model: p.Model.ID, Resets: resets, ProjectID: r.RouteKey(), AccountID: accountID, OrgID: orgID}
+	if len(quota) == 0 && prev != nil {
+		next.LastQuota, next.LastResets = prev.baseline()
+	}
 	if prev != nil && !quotaChanged(*prev, next) && now.Sub(prev.EmittedAt) < hookrun.QuotaHeartbeat {
 		return false
 	}
@@ -143,20 +163,58 @@ func quotaChanged(a, b quotaState) bool {
 	return false
 }
 
-const quotaResetJitterSeconds int64 = 2
+const (
+	quotaResetJitterSeconds uint64 = 2
+	fiveHourRolloverSeconds uint64 = 5 * 3600
+)
 
-func quotaShiftedBucket(prev quotaState, quota map[string]float64, resets map[string]int64) bool {
+func isWindowAnchored(name string, baseQuota map[string]float64, baseResets map[string]int64, quota map[string]float64, resets map[string]int64) bool {
+	prevPct, hadPct := baseQuota[name]
+	nextPct, hasPct := quota[name]
+	if !hadPct || !hasPct || nextPct < prevPct {
+		return false
+	}
+	prevReset, hadReset := baseResets[name]
+	nextReset, hasReset := resets[name]
+	return hadReset && hasReset && resetDeltaSeconds(prevReset, nextReset) <= quotaResetJitterSeconds
+}
+
+func isFiveHourRollover(name string, baseResets map[string]int64, resets map[string]int64, now time.Time, sevenDayAnchored bool) bool {
+	if name != "five_hour" || !sevenDayAnchored {
+		return false
+	}
+	prevReset, hadReset := baseResets[name]
+	nextReset, hasReset := resets[name]
+	if !hadReset || !hasReset || nextReset <= prevReset {
+		return false
+	}
+	if resetDeltaSeconds(nextReset, prevReset) < fiveHourRolloverSeconds-quotaResetJitterSeconds {
+		return false
+	}
+	earliest := time.Unix(prevReset, 0).Add(-time.Duration(quotaResetJitterSeconds) * time.Second)
+	return !now.Before(earliest)
+}
+
+func quotaShiftedBucket(prev quotaState, quota map[string]float64, resets map[string]int64, now time.Time) bool {
 	if len(quota) == 0 {
 		return false
 	}
+	baseQuota, baseResets := prev.baseline()
+	if len(baseQuota) == 0 {
+		return false
+	}
+	sevenDayAnchored := isWindowAnchored("seven_day", baseQuota, baseResets, quota, resets)
 	shared := false
 	for k, pct := range quota {
-		prevPct, hadPct := prev.Quota[k]
+		prevPct, hadPct := baseQuota[k]
 		if !hadPct {
 			continue
 		}
 		shared = true
-		prevReset, hadReset := prev.Resets[k]
+		if isFiveHourRollover(k, baseResets, resets, now, sevenDayAnchored) {
+			continue
+		}
+		prevReset, hadReset := baseResets[k]
 		nextReset, hasReset := resets[k]
 		if hadReset && hasReset && resetDeltaSeconds(prevReset, nextReset) > quotaResetJitterSeconds {
 			return true
@@ -168,11 +226,11 @@ func quotaShiftedBucket(prev quotaState, quota map[string]float64, resets map[st
 	return !shared
 }
 
-func resetDeltaSeconds(a, b int64) int64 {
+func resetDeltaSeconds(a, b int64) uint64 {
 	if a >= b {
-		return a - b
+		return uint64(a) - uint64(b)
 	}
-	return b - a
+	return uint64(b) - uint64(a)
 }
 
 func quotaStatePath(dir, sessionID string) string {
@@ -180,16 +238,16 @@ func quotaStatePath(dir, sessionID string) string {
 	return filepath.Join(dir, statusLineStateDir, hex.EncodeToString(sum[:])[:16]+".json")
 }
 
-func readQuotaState(path string) *quotaState {
+func readQuotaState(path string) (*quotaState, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return nil, os.IsNotExist(err)
 	}
 	var s quotaState
 	if json.Unmarshal(data, &s) != nil {
-		return nil
+		return nil, false
 	}
-	return &s
+	return &s, false
 }
 
 func writeQuotaState(path string, s quotaState) {
@@ -207,6 +265,6 @@ func writeQuotaState(path string, s quotaState) {
 	}
 	_ = hookrun.WriteState(path, data)
 	if fresh {
-		hookrun.PruneState(dir, s.EmittedAt.Add(-hookrun.SnapshotStateRetention))
+		hookrun.PruneState(dir, s.EmittedAt.Add(-spool.MaxAge))
 	}
 }

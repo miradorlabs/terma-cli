@@ -134,7 +134,7 @@ func captureContextObservation(e hookrun.Env, p *statusLinePayload) bool {
 		}
 		_ = hookrun.WriteState(statePath, data)
 		if fresh {
-			hookrun.PruneState(filepath.Dir(statePath), now.Add(-hookrun.SnapshotStateRetention))
+			hookrun.PruneState(filepath.Dir(statePath), now.Add(-spool.MaxAge))
 		}
 	}
 	return true
