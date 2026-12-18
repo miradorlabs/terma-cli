@@ -34,7 +34,7 @@ func TestRelayAntigravity(t *testing.T) {
 				target := filepath.Join(sb.Repo, "agy-new.txt")
 				provider := httptest.NewServer(antigravityProvider(&calls,
 					antigravityCall{name: "write_file", args: map[string]any{"Path": target, "Content": "TERMA_AGY_WRITE\n", "Overwrite": true}},
-					antigravityCall{name: "run_command", args: antigravityShellArgs("printf TERMA_AGY_TOOL_%s OUTPUT")},
+					antigravityCall{name: "run_command", args: antigravityShellArgs(printJoined("TERMA_AGY_TOOL_", "OUTPUT"))},
 				))
 				t.Cleanup(provider.Close)
 				sb.UseAntigravity(b, provider.URL)

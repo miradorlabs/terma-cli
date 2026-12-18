@@ -88,11 +88,11 @@ func TestRelayGrok(t *testing.T) {
 		}
 		hookEnv, toolEnv := filepath.Join(marks, "hook-env"), filepath.Join(marks, "tool-env")
 		var calls atomic.Int32
-		provider := httptest.NewServer(grokProvider(&calls, "env > "+toolEnv+"; printf ran"))
+		provider := httptest.NewServer(grokProvider(&calls, envDump(toolEnv)+"; "+printWord("ran")))
 		t.Cleanup(provider.Close)
 		sb.UseGrok(provider.URL)
 		sb.writeAbs(filepath.Join(sb.grokHome(), "hooks", "probe.json"),
-			`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"env > `+hookEnv+`"}]}]}}`+"\n")
+			`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":`+mustJSON(envDump(hookEnv))+`}]}]}}`+"\n")
 		sb.SetupAgents = append(sb.SetupAgents, "grok")
 		sb.RelayAgents = []string{"grok"}
 		out := sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())

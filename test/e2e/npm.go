@@ -19,7 +19,7 @@ func ensureNpmBuild(harness, pkg, bin string, env ...string) func(version string
 		}
 		dir := filepath.Join(versionsDir(), harness, version)
 		modules := filepath.Join(dir, "node_modules")
-		path := filepath.Join(modules, ".bin", bin)
+		path := filepath.Join(modules, ".bin", npmShim(bin))
 		if _, err := os.Stat(path); err == nil {
 			if npmPlatformInstalled(dir, pkg, runtime.GOOS, runtime.GOARCH) == nil {
 				return abs(path), nil

@@ -280,6 +280,65 @@ jobs:
             cat test/e2e/report/latest.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  # The same live scenarios on Windows, for the harnesses terma hooks there through cmd.exe,
+  # PowerShell or argv: real Grok Build, OpenCode, Pi and agy builds against the in-test
+  # providers and receiver, through `terma setup` and the local relay. Muse Code publishes
+  # no build to download, so it has no shard.
+  harness-telemetry-windows:
+    name: harness-telemetry-windows (${{ matrix.shard }})
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: grok
+            run: '^TestRelayGrok$'
+          - shard: opencode
+            run: '^(TestRelayOpenCode|TestRelayOpenCodeNegative|TestOpenCodeToolsAndEdit|TestOpenCodeResume|TestOpenCodeSubagent)$'
+          - shard: pi
+            run: '^(TestRelayPi|TestRelayWorkloadsPi|TestRelayPiResumeAndFork|TestPiExtensionRefreshedInPlace)$'
+          - shard: antigravity
+            run: '^(TestRelayAntigravity|TestRelayAntigravityOnlyOptedIn)$'
+    env:
+      TERMA_ENV: dev
+      TERMA_E2E: "1"
+      TERMA_E2E_ONLY: ${{ matrix.shard }}
+      TERMA_E2E_OPENCODE_VERSIONS: "1.16.0"
+      TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.0"
+      TERMA_E2E_GROK_VERSIONS: "1.0.92"
+      TERMA_E2E_PI_VERSIONS: "1.5.0"
+      TERMA_E2E_BINARY: ${{ github.workspace }}\test\e2e\bin\terma.exe
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: test/e2e/go.mod
+          cache-dependency-path: |
+            go.sum
+            test/e2e/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build Terma
+        run: go build -o test/e2e/bin/terma.exe ./cmd/terma
+      - name: Assert harness telemetry on Windows (no provider credentials)
+        working-directory: test/e2e
+        run: go test -v -count=1 -timeout=35m -run "${{ matrix.run }}" .
+      - name: Publish coverage summary
+        if: always()
+        run: |
+          if [ -f test/e2e/report/latest.md ]; then
+            cat test/e2e/report/latest.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   # The OpenCode plugin is one JavaScript file for OpenCode 1 and 2,
   # that setup writes into the user's plugins directory and that ships in the release
   # archives. `make test-plugin` skips it wherever bun is absent, so CI is where it is

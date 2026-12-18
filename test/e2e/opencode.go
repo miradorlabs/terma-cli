@@ -75,7 +75,7 @@ func opencodePlatform(version string) (pkg, tarball string) {
 
 func ensureOpenCode(version string) (string, error) {
 	dir := filepath.Join(versionsDir(), "opencode", version)
-	path := filepath.Join(dir, "opencode")
+	path := filepath.Join(dir, exeName("opencode"))
 	if _, err := os.Stat(path); err == nil {
 		return abs(path), nil
 	}
@@ -99,7 +99,7 @@ func ensureOpenCode(version string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if h.Typeflag != tar.TypeReg || h.Name != "package/bin/opencode" {
+		if h.Typeflag != tar.TypeReg || h.Name != "package/bin/"+exeName("opencode") {
 			continue
 		}
 		bin, err := io.ReadAll(io.LimitReader(tr, 512<<20))
@@ -181,12 +181,7 @@ func (sb *Sandbox) UseOpenCode(b Binary) string {
 	t := sb.T
 	t.Helper()
 	sb.isolateOpenCode()
-	link := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "opencode")
-	if _, err := os.Lstat(link); err != nil {
-		if err := os.Symlink(b.Path, link); err != nil {
-			t.Fatal(err)
-		}
-	}
+	sb.LinkHarness(b.Path, "opencode")
 	sb.SetupAgents = append(sb.SetupAgents, "opencode")
 	sb.RelayAgents = append(sb.RelayAgents, "opencode")
 	out := sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())

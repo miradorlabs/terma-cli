@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"cmp"
 	"compress/gzip"
@@ -139,10 +140,13 @@ func loadAntigravityReleases() ([]string, error) {
 }
 
 func antigravityAsset(goos, goarch string) (string, error) {
-	osName := map[string]string{"darwin": "mac", "linux": "linux"}[goos]
+	osName := map[string]string{"darwin": "mac", "linux": "linux", "windows": "windows"}[goos]
 	archName := map[string]string{"arm64": "arm64", "amd64": "x64"}[goarch]
 	if osName == "" || archName == "" {
 		return "", fmt.Errorf("unsupported platform %s/%s", goos, goarch)
+	}
+	if goos == "windows" {
+		return fmt.Sprintf("agy_cli_%s_%s.zip", osName, archName), nil
 	}
 	return fmt.Sprintf("agy_cli_%s_%s.tar.gz", osName, archName), nil
 }
@@ -151,7 +155,7 @@ func ensureAntigravity(version string) (string, error) {
 	if err := CheckPathName("antigravity version", version); err != nil {
 		return "", err
 	}
-	path := filepath.Join(versionsDir(), "antigravity", version, "agy")
+	path := filepath.Join(versionsDir(), "antigravity", version, exeName("agy"))
 	if _, err := os.Stat(path); err == nil {
 		return abs(path), nil
 	}
@@ -167,6 +171,9 @@ func ensureAntigravity(version string) (string, error) {
 	}
 	if err != nil {
 		return "", err
+	}
+	if strings.HasSuffix(asset, ".zip") {
+		return unzipAntigravity(version, url, path, data)
 	}
 	gz, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
@@ -202,15 +209,8 @@ func ensureAntigravity(version string) (string, error) {
 
 func (sb *Sandbox) UseAntigravity(b Binary, url string) {
 	sb.T.Helper()
-	binDir := strings.TrimSuffix(sb.binDir(), ":")
-	if err := os.MkdirAll(binDir, 0o755); err != nil {
-		sb.T.Fatal(err)
-	}
-	link := filepath.Join(binDir, "agy")
-	_ = os.Remove(link)
-	if err := os.Symlink(abs(b.Path), link); err != nil {
-		sb.T.Fatal(err)
-	}
+	_ = os.Remove(filepath.Join(sb.pathDir(), exeName("agy")))
+	sb.LinkHarness(b.Path, "agy")
 	sb.ExtraEnv = append(sb.ExtraEnv, "GEMINI_API_KEY=synthetic", "GOOGLE_GEMINI_BASE_URL="+url, "AGY_CLI_DISABLE_AUTO_UPDATE=1")
 	settingsPath := filepath.Join(sb.Home, ".gemini", "antigravity-cli", "settings.json")
 	if fileExists(settingsPath) {
@@ -331,4 +331,34 @@ func antigravityProvider(calls *atomic.Int32, steps ...antigravityCall) http.Han
 		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprintf(w, "data: %s\r\n\r\n", data)
 	})
+}
+
+func unzipAntigravity(version, url, path string, data []byte) (string, error) {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return "", err
+	}
+	for _, f := range zr.File {
+		base := strings.ToLower(filepath.Base(f.Name))
+		if f.FileInfo().IsDir() || (base != "antigravity.exe" && base != "agy.exe") {
+			continue
+		}
+		if f.UncompressedSize64 > maxDownloadBytes {
+			return "", fmt.Errorf("antigravity %s: binary exceeds %d bytes", version, maxDownloadBytes)
+		}
+		r, err := f.Open()
+		if err != nil {
+			return "", err
+		}
+		bin, err := io.ReadAll(io.LimitReader(r, maxDownloadBytes+1))
+		_ = r.Close()
+		if err != nil {
+			return "", err
+		}
+		if err := writeBuild(path, bin); err != nil {
+			return "", err
+		}
+		return abs(path), nil
+	}
+	return "", fmt.Errorf("antigravity %s: no binary in %s", version, url)
 }
