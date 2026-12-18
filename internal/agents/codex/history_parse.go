@@ -141,10 +141,16 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		err = p.handleEventMsg(rec.Payload, ts)
 	case "response_item":
 		err = p.handleResponseItem(rec.Payload, ts, offset)
+	case "world_state":
+	default:
+		err = errUnplaced
 	}
 	if errors.Is(err, errUnplaced) {
 		p.bindUnplaced()
 		return nil
+	}
+	if err == nil && len(p.pendingCalls) > 0 {
+		p.scanDirs(line)
 	}
 	return err
 }
@@ -300,11 +306,6 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return p.emitMCP(raw, item.ID, item.Status, ms, ts)
 			}
 			return p.emitCommand(item.ID, item.Status, item.codexCommand, ts)
-		default:
-			if pl.Item.Cwd != "" {
-				_, err := p.placeItem("", pl.TurnID, pl.Item.Cwd, ts)
-				return err
-			}
 		}
 	}
 	return nil

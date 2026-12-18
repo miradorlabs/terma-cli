@@ -1,7 +1,9 @@
 package codex
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -78,6 +80,41 @@ func (p *codexHistoryParser) bindWrapperCwd(cwd string, resolved bool) {
 
 func (p *codexHistoryParser) placeItem(id, turn, raw string, ts time.Time) (bool, error) {
 	accepted := p.acceptCommand(id, turn) && p.closeCall(id)
+	cwd, ok := p.observePlace(raw, accepted)
+	if !accepted || !ok {
+		return false, nil
+	}
+	p.ensureSegment(ts)
+	return true, p.selectSegment(cwd)
+}
+
+func (p *codexHistoryParser) scanDirs(line []byte) {
+	var v any
+	if bytes.Contains(line, []byte(`"cwd"`)) && json.Unmarshal(line, &v) == nil {
+		p.noteDirs(v)
+	}
+}
+
+func (p *codexHistoryParser) noteDirs(v any) {
+	switch v := v.(type) {
+	case map[string]any:
+		for k, x := range v {
+			if s, isText := x.(string); k != "cwd" {
+				p.noteDirs(x)
+			} else if !isText && x != nil {
+				p.bindUnplaced()
+			} else if cwd, ok := p.resultCwd(s); s != "" && (!ok || cwd != p.cwd || p.wrapperLocation != nil) {
+				p.observePlace(s, true)
+			}
+		}
+	case []any:
+		for _, x := range v {
+			p.noteDirs(x)
+		}
+	}
+}
+
+func (p *codexHistoryParser) observePlace(raw string, counted bool) (string, bool) {
 	cwd, ok := p.resultCwd(raw)
 	if p.wrapperLocation == nil && raw != "" && (!ok || cwd != p.cwd) {
 		p.bindWrapperCwd(cwd, ok)
@@ -90,22 +127,18 @@ func (p *codexHistoryParser) placeItem(id, turn, raw string, ts time.Time) (bool
 			dest.cwd, ok = "", false
 		}
 	}
-	if !accepted && ok && cwd == p.cwd {
-		return false, nil
+	if !counted && ok && cwd == p.cwd {
+		return cwd, ok
 	}
 	if cwd != p.itemCwd {
 		p.singleLocationSince = p.itemSeq
 	}
 	p.itemSeq++
 	p.itemCwd = cwd
-	if !accepted || !ok || cwd != p.cwd && len(p.pendingCalls) > 1 {
+	if !counted || !ok || cwd != p.cwd && len(p.pendingCalls) > 1 {
 		p.singleLocationSince = p.itemSeq
 	}
-	if !accepted || !ok {
-		return false, nil
-	}
-	p.ensureSegment(ts)
-	return true, p.selectSegment(cwd)
+	return cwd, ok
 }
 
 func (p *codexHistoryParser) selectResponseSegment(kind, id string) error {
