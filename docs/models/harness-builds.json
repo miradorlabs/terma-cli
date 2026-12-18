@@ -1,6 +1,15 @@
 {
   "schema_version": 1,
   "harnesses": {
+    "antigravity": {
+      "name": "Antigravity CLI",
+      "builds": {
+        "1.6.0": {
+          "captured_at": "2026-12-18T15:17:30.631047756Z",
+          "captured": true
+        }
+      }
+    },
     "claude": {
       "name": "Claude Code",
       "builds": {
