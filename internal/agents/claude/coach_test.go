@@ -127,6 +127,45 @@ func TestClaudePostToolUseDeliversPendingNudgeMidTurn(t *testing.T) {
 	if got := coachContext(t, out, "PostToolUse"); !strings.Contains(got, "has failed 3 times") {
 		t.Fatalf("context = %q", got)
 	}
+	var shown coachOutput
+	if err := json.Unmarshal(out.Bytes(), &shown); err != nil {
+		t.Fatal(err)
+	}
+	if shown.SystemMessage != "Terma coach: repeated tool failures — asked the agent to change approach" {
+		t.Fatalf("systemMessage = %q", shown.SystemMessage)
+	}
+	out.Reset()
+	env.Stdin = strings.NewReader(`{"session_id":"sess-1"}`)
+	statusLine(context.Background(), env, statusLineOptions{})
+	if out.String() != "coach: fail nudge\n" {
+		t.Fatalf("status line = %q", out.String())
+	}
+}
+
+func TestClaudeCoachShowsNoSystemMessageWithoutANudge(t *testing.T) {
+	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "source": "compact"})
+	if err := sessionStart(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() == 0 || strings.Contains(out.String(), "systemMessage") {
+		t.Fatalf("output = %q", out.String())
+	}
+}
+
+func TestStatusLineNoticeJoinsTheFirstRow(t *testing.T) {
+	for in, want := range map[string]string{
+		"":           "coach: fail nudge\n",
+		"model \n":   "model · coach: fail nudge\n",
+		"a\nb\n":     "a · coach: fail nudge\nb\n",
+		"no newline": "no newline · coach: fail nudge\n",
+	} {
+		if got := string(withNotice([]byte(in), "coach: fail nudge")); got != want {
+			t.Errorf("withNotice(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := string(withNotice([]byte("x\n"), "")); got != "x\n" {
+		t.Errorf("empty notice changed output: %q", got)
+	}
 }
 
 func TestCoachScanHoldsBackAnInFlightCall(t *testing.T) {

@@ -48,12 +48,12 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coached := coachPrompt(env, in)
+	coached, notice := coachPrompt(env, in)
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(claudeFiles, claudeAsk), d)
 	}
-	return emitCoach(env, "UserPromptSubmit", coach.Join(coached, note))
+	return emitCoach(env, "UserPromptSubmit", coach.Join(coached, note), notice)
 }
 
 func harnessTurn(prompt string) bool {

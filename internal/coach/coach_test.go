@@ -319,3 +319,31 @@ func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
 		t.Fatalf("coach.md changed (sha256 %s) without a version bump: bump the version so sessions pick it up, then add the new version and hash to guideHashes", got)
 	}
 }
+
+func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	s.Start(prof)
+	if n := s.Notice(); n != "" {
+		t.Fatalf("notice without a nudge: %q", n)
+	}
+	for _, in := range []string{"go test ./a", "go test ./b", "go test ./c"} {
+		s.Observe(Call{Tool: "Bash", Shape: "go test", Input: in, Failed: true})
+	}
+	s.Take(prof)
+	if n := s.Notice(); n != "Terma coach: repeated tool failures — asked the agent to change approach" {
+		t.Fatalf("notice = %q", n)
+	}
+	if s.Take(prof); s.Notice() != "" {
+		t.Fatalf("notice survived a delivery without nudges: %q", s.Notice())
+	}
+	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "coach: fail nudge" {
+		t.Fatalf("recent = %q", got)
+	}
+	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(NoticeWindow+time.Second)); got != "" {
+		t.Fatalf("stale recent = %q", got)
+	}
+	if got := RecentNudge(dir, prof.Harness, "other", s.Now); got != "" {
+		t.Fatalf("other session = %q", got)
+	}
+}

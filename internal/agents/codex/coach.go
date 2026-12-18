@@ -26,15 +26,16 @@ func coachStart(env hookrun.Env, in *codexHookInput) error {
 	if !ok {
 		return nil
 	}
-	return emitCoach(env, "SessionStart", s.Start(coachProfile))
+	return emitCoachFrom(env, "SessionStart", s, s.Start(coachProfile))
 }
 
-func coachPrompt(env hookrun.Env, in *codexHookInput) string {
+func coachPrompt(env hookrun.Env, in *codexHookInput) (string, string) {
 	s, ok := openCoach(env, in)
 	if !ok {
-		return ""
+		return "", ""
 	}
-	return s.Prompt(coachProfile, in.Prompt)
+	text := s.Prompt(coachProfile, in.Prompt)
+	return text, s.Notice()
 }
 
 func coachCall(in *codexHookInput, cwd string) coach.Call {
@@ -59,7 +60,7 @@ func coachAfterTool(env hookrun.Env, in *codexHookInput) error {
 	if !ok || in.ToolName == "" {
 		return nil
 	}
-	return emitCoach(env, "PostToolUse", s.Tool(coachProfile, nil, []coach.Call{coachCall(in, cmp.Or(in.Cwd, env.Cwd))}, false))
+	return emitCoachFrom(env, "PostToolUse", s, s.Tool(coachProfile, nil, []coach.Call{coachCall(in, cmp.Or(in.Cwd, env.Cwd))}, false))
 }
 
 func coachStop(env hookrun.Env, in *codexHookInput) error {
@@ -92,9 +93,20 @@ func recordCoachCommand(env hookrun.Env, in *codexHookInput) {
 	}
 }
 
-func emitCoach(env hookrun.Env, event, text string) error {
+// coachOutput adds the person-facing systemMessage notice next to the
+// agent's additionalContext.
+type coachOutput struct {
+	HookSpecificOutput promptContext `json:"hookSpecificOutput"`
+	SystemMessage      string        `json:"systemMessage,omitempty"`
+}
+
+func emitCoach(env hookrun.Env, event, text, notice string) error {
 	if text == "" || env.Stdout == nil {
 		return nil
 	}
-	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: event, AdditionalContext: text}})
+	return json.NewEncoder(env.Stdout).Encode(coachOutput{promptContext{HookEventName: event, AdditionalContext: text}, notice})
+}
+
+func emitCoachFrom(env hookrun.Env, event string, s coach.Session, text string) error {
+	return emitCoach(env, event, text, s.Notice())
 }

@@ -1,10 +1,14 @@
 package coach
 
 import (
+	"encoding/json"
+	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/notifications"
+	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 const (
@@ -79,4 +83,51 @@ func Join(parts ...string) string {
 		}
 	}
 	return strings.Join(keep, "\n\n")
+}
+
+// NoticeWindow is how long the status line keeps showing the last nudge.
+const NoticeWindow = 5 * time.Minute
+
+var noticePhrases = map[string]string{
+	kindFail:      "repeated tool failures — asked the agent to change approach",
+	kindLoop:      "repeated call — asked the agent to step back",
+	kindPrompt:    "repeated prompt — tip sent to the agent",
+	kindBigTurn:   "big turn — asked the agent for a check-in",
+	kindRevert:    "edit reverted — asked the agent to rethink",
+	kindInterrupt: "interruption noted — prompt tip sent to the agent",
+	kindNoTest:    "code changed without a test run — reminded the agent",
+}
+
+// Notice is a one-line, content-free message for the person naming the
+// first nudge this delivery carried, or "" when none fired.
+func (s Session) Notice() string {
+	if s.fired == nil {
+		return ""
+	}
+	for _, k := range *s.fired {
+		if p, ok := noticePhrases[k]; ok {
+			return "Terma coach: " + p
+		}
+	}
+	return ""
+}
+
+// RecentNudge returns "coach: <kind> nudge" when the session's last nudge
+// fired within NoticeWindow of now. It only reads the session file.
+func RecentNudge(stateDir, harness, id string, now time.Time) string {
+	if stateDir == "" || !harnessName.MatchString(harness) || !session.ValidID(id) {
+		return ""
+	}
+	data, err := os.ReadFile(Session{StateDir: stateDir, Harness: harness, ID: id}.path())
+	if err != nil {
+		return ""
+	}
+	var st state
+	if json.Unmarshal(data, &st) != nil || st.LastNudge == "" {
+		return ""
+	}
+	if age := now.Sub(st.NudgedAt); age < 0 || age > NoticeWindow {
+		return ""
+	}
+	return "coach: " + strings.ReplaceAll(st.LastNudge, "_", " ") + " nudge"
 }

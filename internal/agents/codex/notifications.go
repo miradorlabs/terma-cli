@@ -38,10 +38,10 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		return json.NewEncoder(env.Stdout).Encode(blockOutput{Decision: "block", Reason: msg})
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coached := coachPrompt(env, in)
+	coached, notice := coachPrompt(env, in)
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, codexSourceSystem, in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskInText), d)
 	}
-	return emitCoach(env, "UserPromptSubmit", coach.Join(coached, note))
+	return emitCoach(env, "UserPromptSubmit", coach.Join(coached, note), notice)
 }

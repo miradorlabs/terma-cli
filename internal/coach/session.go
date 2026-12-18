@@ -60,6 +60,7 @@ type Session struct {
 	ID       string
 	Now      time.Time
 	OptedIn  time.Time
+	fired    *[]string
 }
 
 func Open(stateDir, account string, getenv func(string) string, harness, id string, now time.Time) (Session, bool) {
@@ -70,7 +71,7 @@ func Open(stateDir, account string, getenv func(string) string, harness, id stri
 	if !on {
 		return Session{}, false
 	}
-	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC()}, true
+	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC(), fired: new([]string)}, true
 }
 
 type pending struct {
@@ -108,6 +109,8 @@ type state struct {
 	UsageLast  string              `json:"usage_last,omitempty"`
 	Nudged     map[string]bool     `json:"nudged,omitempty"`
 	Pending    []pending           `json:"pending,omitempty"`
+	LastNudge  string              `json:"last_nudge,omitempty"`
+	NudgedAt   time.Time           `json:"nudged_at,omitzero"`
 	Offset     int64               `json:"offset,omitempty"`
 	Updated    time.Time           `json:"updated"`
 }
@@ -307,7 +310,10 @@ func (s Session) core(st *state, d Doc, p Profile) string {
 }
 
 func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
-	parts := []string{}
+	if s.fired != nil {
+		*s.fired = (*s.fired)[:0]
+	}
+	parts, shown := []string{}, false
 	if core != "" {
 		parts = append(parts, core)
 		s.record(Record{Event: EventInject, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
@@ -332,6 +338,12 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 			}
 		}
 		parts = append(parts, text...)
+		if !shown {
+			st.LastNudge, st.NudgedAt, shown = n.Kind, s.Now.UTC(), true
+		}
+		if s.fired != nil {
+			*s.fired = append(*s.fired, n.Kind)
+		}
 		s.record(Record{Event: EventNudge, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Source: d.Source,
 			InjectedTokens: EstimateTokens(strings.Join(text, "\n\n"))})
 	}
