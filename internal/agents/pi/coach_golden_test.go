@@ -35,13 +35,13 @@ func TestPiCoachGolden(t *testing.T) {
 	t.Run("rules, a habit-free check-in and a once-per-turn backstop", func(t *testing.T) {
 		dir := t.TempDir()
 		hookruntest.CoachOn(t, dir)
-		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
+		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
 			t.Fatalf("rules = %q", got)
 		}
 		piCoachRun(t, dir, 2, "pi-coach-tool", bash("ls"))
 		piCoachRun(t, dir, 3, "pi-coach-tool", bash("pwd"))
 		got := piCoachRun(t, dir, 4, "pi-coach-tool", bash("git status"))
-		if !strings.Contains(got, "> **Terma check-in:**") || strings.Contains(got, "@theo normally") {
+		if !strings.Contains(got, "> **Terma check-in:**") {
 			t.Fatalf("bigturn = %q", got)
 		}
 		if got := piCoachRun(t, dir, 5, "pi-coach-stop", map[string]any{"reply": "Done."}); !strings.Contains(got, "has none") {

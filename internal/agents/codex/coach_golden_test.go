@@ -84,12 +84,12 @@ const codexCheckIn = "> **Terma check-in:**"
 
 func TestCodexCoachGoldenBigTurnAndHabits(t *testing.T) {
 	g := newCodexGolden(t)
-	if got := g.start(); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
+	if got := g.start(); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("rename the upload client")
 	got := g.patch("internal/upload/client.go")
-	if !strings.HasPrefix(got, "PostToolUse|") || !strings.Contains(got, codexCheckIn) || strings.Contains(got, "@theo normally") {
+	if !strings.HasPrefix(got, "PostToolUse|") || !strings.Contains(got, codexCheckIn) {
 		t.Fatalf("code edit = %s", got)
 	}
 }
@@ -183,7 +183,7 @@ func TestCodexCoachGoldenInterruptNudgesTheNextPrompt(t *testing.T) {
 	if got := g.run(interrupt, "Interrupt", nil); got != "" {
 		t.Fatalf("interrupt printed %s", got)
 	}
-	if got := g.prompt("no, only the download client"); !strings.Contains(got, "stopped your last turn") || strings.Contains(got, "@theo normally") {
+	if got := g.prompt("no, only the download client"); !strings.Contains(got, "stopped your last turn") {
 		t.Fatalf("next prompt = %s", got)
 	}
 }

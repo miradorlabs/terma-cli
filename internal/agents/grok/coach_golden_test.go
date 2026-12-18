@@ -85,11 +85,8 @@ func TestGrokCoachGoldenBigTurnAndRules(t *testing.T) {
 	g := newGrokGolden(t)
 	g.prompt("add a retry to the upload client")
 	got := g.bigTurn("a")
-	if !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, goldenCheckIn) {
+	if (!strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow")) || !strings.Contains(got, goldenCheckIn) {
 		t.Fatalf("first turn = %q", got)
-	}
-	if strings.Contains(got[strings.Index(got, "Terma coach: a big task"):], "@theo normally") {
-		t.Fatalf("bigturn nudge names a habit: %q", got)
 	}
 }
 

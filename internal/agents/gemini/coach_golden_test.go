@@ -78,11 +78,11 @@ const geminiCheckIn = "> **Terma check-in:**"
 
 func TestGeminiCoachGoldenBigTurnAndHabits(t *testing.T) {
 	g := newGeminiGolden(t)
-	if got := g.start(); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
+	if got := g.start(); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("rename the upload client")
-	if got := g.write("client.go"); !strings.HasPrefix(got, "AfterTool|") || !strings.Contains(got, geminiCheckIn) || strings.Contains(got, "@theo normally") {
+	if got := g.write("client.go"); !strings.HasPrefix(got, "AfterTool|") || !strings.Contains(got, geminiCheckIn) {
 		t.Fatalf("code edit = %s", got)
 	}
 	g = newGeminiGolden(t)

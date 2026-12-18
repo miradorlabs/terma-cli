@@ -41,8 +41,6 @@ var (
 )
 
 type Doc struct {
-	follows  []HabitProfile
-	budget   FollowConfig
 	ID       string
 	Version  int
 	sections map[string]string
@@ -109,10 +107,6 @@ func LivePath(stateDir string) string { return filepath.Join(stateDir, DirName, 
 func PackPath(stateDir string) string { return filepath.Join(stateDir, DirName, packDir, liveFile) }
 
 func Load(stateDir string) Doc {
-	return loadBase(stateDir).withFollows(stateDir)
-}
-
-func loadBase(stateDir string) Doc {
 	if stateDir != "" {
 		for _, path := range []string{PackPath(stateDir), LivePath(stateDir)} {
 			if data, err := readBounded(path); err == nil {

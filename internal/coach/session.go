@@ -336,7 +336,7 @@ func render(d Doc, p Profile, section string) string {
 }
 
 func (s Session) renderCore(d Doc, p Profile) string {
-	return fill(d, p, d.Section(SectionCore)+d.followsText(s.ID))
+	return fill(d, p, d.Section(SectionCore))
 }
 
 func fill(d Doc, p Profile, text string) string {

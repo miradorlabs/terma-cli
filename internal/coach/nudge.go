@@ -38,10 +38,6 @@ var kinds = map[string]kind{
 	kindNoTest:    {nil, false},
 }
 
-var habitKinds = map[string]bool{
-	kindFail: true, kindLoop: true, kindBigTurn: true, kindRevert: true, kindInterrupt: true, kindNoTest: true,
-}
-
 func nudgeSection(k string) string { return "nudge-" + strings.ReplaceAll(k, "_", "-") }
 
 func nudgeText(d Doc, p Profile, n pending, hint bool) string {
@@ -54,9 +50,6 @@ func nudgeText(d Doc, p Profile, n pending, hint bool) string {
 		h = "\n> " + MuteHint
 	}
 	text = strings.NewReplacer("{{tool}}", n.Tool, "{{count}}", strconv.Itoa(n.Count), "{{hint}}", h).Replace(text)
-	if len(d.follows) > 0 && habitKinds[n.Kind] {
-		text += habitClause
-	}
 	return fill(d, p, text)
 }
 

@@ -82,12 +82,12 @@ func (g *cursorGolden) bigTurn(prefix string) string {
 
 func TestCursorCoachGoldenBigTurnAndStartRules(t *testing.T) {
 	g := newCursorGolden(t)
-	if got := g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"}); !strings.Contains(got, "Habits from people you follow") {
+	if got := g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"}); !strings.Contains(got, "Terma coach v") || strings.Contains(got, "Habits from people you follow") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("add a retry to the upload client")
 	got := g.bigTurn("a")
-	if !strings.Contains(got, goldenCheckIn) || strings.Contains(got, "@theo normally") {
+	if !strings.Contains(got, goldenCheckIn) {
 		t.Fatalf("bigturn = %s", got)
 	}
 }
@@ -130,7 +130,7 @@ func TestCursorCoachGoldenAbortedStopIsAnInterrupt(t *testing.T) {
 		t.Fatalf("aborted stop = %q", got)
 	}
 	g.prompt("no, only the download client")
-	if got := g.shell("b1", "ls"); !strings.Contains(got, "stopped your last turn") || strings.Contains(got, "@theo normally") {
+	if got := g.shell("b1", "ls"); !strings.Contains(got, "stopped your last turn") {
 		t.Fatalf("after abort = %s", got)
 	}
 }

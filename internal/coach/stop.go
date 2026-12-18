@@ -45,7 +45,6 @@ func (s Session) Stop(reply string, active bool, scan UsageScan) string {
 		}
 		st.Replied, st.ReplyLines = false, ""
 		emitted := EstimateTokens(lines)
-		s.credit(lines)
 		if len(st.TurnNudges) == 0 {
 			if emitted > 0 {
 				yes := true
@@ -91,15 +90,6 @@ func (s Session) Replied(reply string) {
 			st.ReplyLines = strings.TrimSpace(st.ReplyLines + "\n" + lines)
 		}
 	})
-}
-
-func (s Session) credit(lines string) {
-	if lines == "" {
-		return
-	}
-	for _, c := range Load(s.StateDir).credits(lines) {
-		s.record(Record{Event: EventHabit, Author: c.Author, Habit: c.Habit, EmittedTokens: EstimateTokens(c.Line)})
-	}
 }
 
 func HasLine(reply string) bool { return TermaLines(reply) != "" }

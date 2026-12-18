@@ -2,7 +2,6 @@ package coach
 
 import (
 	"bufio"
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -21,7 +20,6 @@ const (
 	EventInject    = "inject"
 	EventUsage     = "usage"
 	EventBackstop  = "backstop"
-	EventHabit     = "habit"
 	metricsFile    = "metrics.jsonl"
 	maxMetricsSize = 8 << 20
 	MuteWindow     = 30 * time.Minute
@@ -34,8 +32,6 @@ type Record struct {
 	Session     string    `json:"session,omitempty"`
 	Kind        string    `json:"kind,omitempty"`
 	Pattern     string    `json:"pattern,omitempty"`
-	Author      string    `json:"author,omitempty"`
-	Habit       string    `json:"habit,omitempty"`
 	Pack        string    `json:"pack,omitempty"`
 	PackVersion int       `json:"pack_version,omitempty"`
 	Emitted     *bool     `json:"emitted,omitempty"`
@@ -135,16 +131,7 @@ type KindStats struct {
 	Measured  int
 }
 
-type HabitStats struct {
-	Author   string
-	Habit    string
-	Used     int
-	Silenced int
-	Tokens   int
-}
-
 type TokenStats struct {
-	Habits       []HabitStats
 	Sessions     int
 	Injected     int
 	Emitted      int
@@ -237,32 +224,6 @@ func Summarize(records []Record) ([]KindStats, TokenStats) {
 		}
 	}
 	tok.Sessions = len(sessions)
-	habits := map[string]*HabitStats{}
-	for _, r := range records {
-		if r.Event != EventHabit || r.Author == "" {
-			continue
-		}
-		key := r.Author + "\x00" + r.Habit
-		if habits[key] == nil {
-			habits[key] = &HabitStats{Author: r.Author, Habit: r.Habit}
-		}
-		h := habits[key]
-		h.Used++
-		h.Tokens += r.EmittedTokens
-		if silenced(r, mutes) {
-			h.Silenced++
-		}
-	}
-	for _, h := range habits {
-		tok.Habits = append(tok.Habits, *h)
-	}
-	sort.Slice(tok.Habits, func(i, j int) bool {
-		a, b := tok.Habits[i], tok.Habits[j]
-		if a.Author != b.Author {
-			return a.Author < b.Author
-		}
-		return a.Habit < b.Habit
-	})
 	out := make([]KindStats, 0, len(by))
 	for _, k := range by {
 		out = append(out, *k)
@@ -292,17 +253,6 @@ func FormatStats(stats []KindStats, tok TokenStats) string {
 	b.WriteString("kind       nudges  emitted          snoozed/off      helped           ~tokens/nudge\n")
 	for _, k := range stats {
 		fmt.Fprintf(&b, "%-10s %6d  %-16s %-16s %-16s %s\n", k.Kind, k.Nudges, rate(k.Emitted, k.Settled), rate(k.Silenced, k.Nudges), rate(k.Helped, k.Watched), per(k.Injected+k.Carryover+k.EmitTok, k.Measured))
-	}
-	if len(tok.Habits) > 0 {
-		b.WriteString("\nhabits used in replies     used  snoozed/off after  ~tokens\n")
-		author := ""
-		for _, h := range tok.Habits {
-			if h.Author != author {
-				author = h.Author
-				fmt.Fprintf(&b, "@%s\n", author)
-			}
-			fmt.Fprintf(&b, "  %-24s %4d  %-18s ~%d\n", cmp.Or(h.Habit, "(other)"), h.Used, rate(h.Silenced, h.Used), h.Tokens)
-		}
 	}
 	b.WriteString("\ntokens\n")
 	fmt.Fprintf(&b, "  ~injected %d, ~written in replies %d, ~carried in later calls %d, backstop turns %d (from usage)\n", tok.Injected, tok.Emitted, tok.Carryover, tok.Backstop.Total())

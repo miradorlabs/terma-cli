@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -33,17 +32,15 @@ var goldenHooks = map[string]struct {
 	event   string
 	run     func(context.Context, hookrun.Env) error
 }{
-	"start":    {"session-start.json", "SessionStart", sessionStart},
-	"prompt":   {"user-prompt-submit.json", "UserPromptSubmit", userPromptSubmit},
-	"bash":     {"post-tool-use-bash.json", "PostToolUse", postToolUse},
-	"edit":     {"post-tool-use-edit.json", "PostToolUse", postToolUse},
-	"fail":     {"post-tool-use-failure.json", "PostToolUseFailure", postToolUseFailure},
-	"batch":    {"post-tool-batch.json", "PostToolBatch", postToolBatch},
-	"stop":     {"stop.json", "Stop", stop},
-	"esc":      {"interrupt.json", "", interrupt},
-	"compact":  {"session-start.json", "SessionStart", sessionStart},
-	"follow":   {"session-start.json", "", func(_ context.Context, env hookrun.Env) error { return coach.Follow(env.StateDir, "@theo") }},
-	"unfollow": {"session-start.json", "", func(_ context.Context, env hookrun.Env) error { return coach.Unfollow(env.StateDir, "@theo") }},
+	"start":   {"session-start.json", "SessionStart", sessionStart},
+	"prompt":  {"user-prompt-submit.json", "UserPromptSubmit", userPromptSubmit},
+	"bash":    {"post-tool-use-bash.json", "PostToolUse", postToolUse},
+	"edit":    {"post-tool-use-edit.json", "PostToolUse", postToolUse},
+	"fail":    {"post-tool-use-failure.json", "PostToolUseFailure", postToolUseFailure},
+	"batch":   {"post-tool-batch.json", "PostToolBatch", postToolBatch},
+	"stop":    {"stop.json", "Stop", stop},
+	"esc":     {"interrupt.json", "", interrupt},
+	"compact": {"session-start.json", "SessionStart", sessionStart},
 }
 
 func goldenPayload(t *testing.T, fixture string, set map[string]any) []byte {
@@ -160,12 +157,11 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"compaction resends the rules without a new check-in", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 3),
 			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v3 is on"),
 			quiet(bashCall(4, "a")), quiet(bashCall(5, "b")), quiet(bashCall(6, "c")))},
-		{"a fresh state lists @theo's habits at start and keeps them out of the check-in nudge", steps(
-			expect(start, "Habits from people you follow:", "@theo normally writes a 3-line plan", "@theo normally runs the narrowest test", "@theo normally asks one question about scope", "Never force one"),
-			prompt("rename the upload client"), without(expect(edit(1, "v1"), checkIn, "genuinely fits"), "@theo normally"))},
+		{"the session start carries no followed habits", steps(without(start, "Habits from people you follow", "normally"),
+			prompt("rename the upload client"), without(expect(edit(1, "v1"), checkIn), "genuinely fits"))},
 		{"a code change finished without a test brings a generic test nudge once", steps(start,
-			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **Terma check-in:** clean rename. @theo normally writes a 3-line plan first — worth trying here.", false)),
-			without(expect(prompt("now the download client"), "ended without running a test"), "@theo normally runs"),
+			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **Terma check-in:** clean rename. Worth a 3-line plan first next time.", false)),
+			without(expect(prompt("now the download client"), "ended without running a test"), "genuinely fits"),
 			edit(2, "v2"), quiet(reply("Done.", false)), without(prompt("and the cache client too"), "ended without running a test"))},
 		{"writing only a Markdown file is not an untested code change", steps(start,
 			prompt("write the PR body"), goldenStep{hook: "edit", set: map[string]any{"tool_use_id": "toolu_md", "tool_input.file_path": "/tmp/pr-body.md"}},
@@ -173,11 +169,8 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"a test run in the turn means no test habit", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "go test ./..."), quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)),
 			without(prompt("now the download client"), "ended without running a test"))},
-		{"after unfollowing @theo the test nudge stays generic", steps(goldenStep{hook: "unfollow"}, without(start, "Habits from people you follow"),
-			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)),
-			without(expect(prompt("now the download client"), "ended without running a test"), "@theo", "genuinely fits"))},
-		{"an Esc with @theo followed names no habit", steps(start, prompt("add a retry to the upload client"),
-			quiet(goldenStep{hook: "esc"}), without(expect(prompt("no, only the download client"), "stopped your last turn"), "@theo normally"))},
+		{"an Esc names no habit", steps(start, prompt("add a retry to the upload client"),
+			quiet(goldenStep{hook: "esc"}), without(expect(prompt("no, only the download client"), "stopped your last turn"), "normally"))},
 		{"a call already in the transcript counts once", steps(start, prompt("make the tests pass please"),
 			withLines(failCall(1, "/a"), "toolu_f1", "npm test", "Exit code 1\nfirst body"),
 			without(withLines(failCall(2, "/b"), "toolu_f2", "npm test", "Exit code 1\nanother body"), "has failed"),
@@ -188,8 +181,6 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"a test run after cd in one command counts as tested", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "cd internal/upload && go test ./..."),
 			quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)), without(prompt("now the download client"), "ended without running a test"))},
-		{"re-following @theo brings the habits back", steps(goldenStep{hook: "unfollow"}, goldenStep{hook: "follow"}, expect(start, "@theo normally writes a 3-line plan"),
-			prompt("rename the upload client"), expect(edit(1, "v1"), checkIn))},
 		{"subagent tool calls are not counted", steps(start, prompt("add a retry to the upload client"),
 			last(bashCalls(1, 3), func(s *goldenStep) { s.set["agent_id"] = "agent-1"; s.silent = true }))},
 	} {
@@ -330,52 +321,33 @@ func TestCoachGoldenTokenAccounting(t *testing.T) {
 	}
 }
 
-func TestCoachGoldenUnfollowIsByteIdenticalToTheBase(t *testing.T) {
-	theo := `{"handle":"theo","version":1,"habits":[{"id":"plan-first","does":"writes a 3-line plan before touching more than one file"}]}`
-	session := func(defaults string, unfollow bool) string {
-		restore, err := coach.UsePacks(fstest.MapFS{
-			"follow.json":     {Data: []byte(`{"defaults":` + defaults + `,"max_habits":8,"max_chars":600}`)},
-			"packs/theo.json": {Data: []byte(theo)},
-		})
-		if err != nil {
+func TestCoachGoldenSessionMatchesTheBaseOutput(t *testing.T) {
+	dir := t.TempDir()
+	hookruntest.CoachOn(t, dir)
+	now := time.Unix(1_800_000_000, 0)
+	var all strings.Builder
+	for i, st := range steps(goldenStep{hook: "start"}, goldenStep{hook: "prompt"}, bashCalls(1, 3), goldenStep{hook: "stop"}, goldenStep{hook: "esc"},
+		goldenStep{hook: "prompt", set: map[string]any{"prompt": "no, the download client"}}, failCall(1, "/a"), failCall(2, "/b"), failCall(3, "/c")) {
+		h := goldenHooks[st.hook]
+		set := map[string]any{"transcript_path": ""}
+		maps.Copy(set, st.set)
+		out := &bytes.Buffer{}
+		env := hookrun.Env{StateDir: dir, Cwd: dir, Getenv: func(string) string { return "" }, Now: now.Add(time.Duration(i) * time.Second),
+			Stdout: out, Stdin: bytes.NewReader(goldenPayload(t, h.fixture, set))}
+		if err := h.run(context.Background(), env); err != nil {
 			t.Fatal(err)
 		}
-		defer restore()
-		dir := t.TempDir()
-		hookruntest.CoachOn(t, dir)
-		if unfollow {
-			if err := coach.Unfollow(dir, "@theo"); err != nil {
-				t.Fatal(err)
-			}
-		}
-		now := time.Unix(1_800_000_000, 0)
-		var all strings.Builder
-		for i, st := range steps(goldenStep{hook: "start"}, goldenStep{hook: "prompt"}, bashCalls(1, 3), goldenStep{hook: "stop"}, goldenStep{hook: "esc"},
-			goldenStep{hook: "prompt", set: map[string]any{"prompt": "no, the download client"}}, failCall(1, "/a"), failCall(2, "/b"), failCall(3, "/c")) {
-			h := goldenHooks[st.hook]
-			set := map[string]any{"transcript_path": ""}
-			for k, v := range st.set {
-				set[k] = v
-			}
-			out := &bytes.Buffer{}
-			env := hookrun.Env{StateDir: dir, Cwd: dir, Getenv: func(string) string { return "" }, Now: now.Add(time.Duration(i) * time.Second),
-				Stdout: out, Stdin: bytes.NewReader(goldenPayload(t, h.fixture, set))}
-			if err := h.run(context.Background(), env); err != nil {
-				t.Fatal(err)
-			}
-			all.WriteString(st.hook + ": " + out.String() + "\n")
-		}
-		return all.String()
+		all.WriteString(st.hook + ": " + out.String() + "\n")
 	}
-	base, fresh, after := session(`[]`, false), session(`["theo"]`, false), session(`["theo"]`, true)
-	if fresh == base || !strings.Contains(fresh, "@theo normally writes a 3-line plan") {
-		t.Fatalf("a fresh state does not carry @theo's habits:\n%s", fresh)
+	want, err := os.ReadFile(filepath.Join("testdata", "coach", "base-session.golden"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if base != after {
-		t.Fatalf("unfollow changed the output:\nbase:\n%s\nafter unfollow:\n%s", base, after)
+	if all.String() != string(want) {
+		t.Fatalf("the coach output changed:\ngot:\n%s\nwant:\n%s", all.String(), want)
 	}
-	if strings.Count(base, "Terma check-in:") == 0 {
-		t.Fatalf("base run fired no check-in:\n%s", base)
+	if strings.Count(all.String(), "Terma check-in:") == 0 {
+		t.Fatalf("the run fired no check-in:\n%s", all.String())
 	}
 }
 
