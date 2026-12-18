@@ -3,6 +3,220 @@
   "harness": "antigravity",
   "steps": [
     {
+      "version": "1.6.1",
+      "previous": "1.6.0",
+      "changes": [
+        {
+          "id": "tools.read_file.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "read_file tool description changed (+497 −114 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.read_file.input_schema.properties.AudioOptions",
+          "category": "tools",
+          "op": "added",
+          "title": "read_file tool parameter AudioOptions added",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.read_file.input_schema.properties.ByteOffset.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "read_file tool parameter ByteOffset: description changed (+166 −101 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.read_file.input_schema.properties.DocumentOptions",
+          "category": "tools",
+          "op": "added",
+          "title": "read_file tool parameter DocumentOptions added",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.read_file.input_schema.properties.EndLine.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "read_file tool parameter EndLine: description changed (+162 −97 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.read_file.input_schema.properties.ImageOptions",
+          "category": "tools",
+          "op": "added",
+          "title": "read_file tool parameter ImageOptions added",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.read_file.input_schema.properties.SpreadsheetOptions",
+          "category": "tools",
+          "op": "added",
+          "title": "read_file tool parameter SpreadsheetOptions added",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.read_file.input_schema.properties.StartLine.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "read_file tool parameter StartLine: description changed (+141 −76 chars)",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "tools.read_file.input_schema.properties.VideoOptions",
+          "category": "tools",
+          "op": "added",
+          "title": "read_file tool parameter VideoOptions added",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent changed (+145 −145 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "request.headers.x-goog-api-client",
+          "category": "request",
+          "op": "changed",
+          "title": "Header x-goog-api-client changed (+145 −145 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.agy remote-control unpair",
+          "category": "cli",
+          "op": "added",
+          "title": "New command: `agy remote-control unpair`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.remote-control --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `remote-control --help` changed (+71 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.env_vars.ANTIGRAVITY_LOCAL_MEDIA_CAS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: ANTIGRAVITY_LOCAL_MEDIA_CAS",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.ANTIGRAVITY_AI_MODECOMPUTE_IMAGE_TOOLS",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: ANTIGRAVITY_AI_MODECOMPUTE_IMAGE_TOOLS",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.GOOGLE_API_HTTP",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: GOOGLE_API_HTTP",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.AGY_CLI_EMBEDDED",
+          "category": "config",
+          "op": "added",
+          "title": "config.env_vars_uncertain.AGY_CLI_EMBEDDED added",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.AGY_CLI_OSC94N",
+          "category": "config",
+          "op": "added",
+          "title": "config.env_vars_uncertain.AGY_CLI_OSC94N added",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.AGY_DISABLE_IMG_SRC_CSP",
+          "category": "config",
+          "op": "added",
+          "title": "config.env_vars_uncertain.AGY_DISABLE_IMG_SRC_CSP added",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.ANTIGRAVITY_COMPLIANCE_MODE_MISMATCHF",
+          "category": "config",
+          "op": "added",
+          "title": "config.env_vars_uncertain.ANTIGRAVITY_COMPLIANCE_MODE_MISMATCHF added",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.ANTIGRAVITY_GEMINI_DIRIP",
+          "category": "config",
+          "op": "added",
+          "title": "config.env_vars_uncertain.ANTIGRAVITY_GEMINI_DIRIP added",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.AGY_CLI_EMBEDDEDA",
+          "category": "config",
+          "op": "removed",
+          "title": "config.env_vars_uncertain.AGY_CLI_EMBEDDEDA removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.ANTIGRAVITY_GEMINI_DIRC",
+          "category": "config",
+          "op": "removed",
+          "title": "config.env_vars_uncertain.ANTIGRAVITY_GEMINI_DIRC removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.ANTIGRAVITY_LOCAL_MEDIA_CAS",
+          "category": "config",
+          "op": "removed",
+          "title": "config.env_vars_uncertain.ANTIGRAVITY_LOCAL_MEDIA_CAS removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars_uncertain.ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+          "category": "config",
+          "op": "removed",
+          "title": "config.env_vars_uncertain.ANTIGRAVITY_SDK_TRIGGER_PROMPT removed",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "1.6.0",
       "previous": "1.5.32",
       "changes": [

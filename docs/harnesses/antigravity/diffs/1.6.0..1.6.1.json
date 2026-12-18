@@ -1,0 +1,688 @@
+{
+  "schema_version": 1,
+  "harness": "antigravity",
+  "from": "1.6.0",
+  "to": "1.6.1",
+  "generated_at": "2026-12-18T22:14:27.978215141Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
+    "text": "- Added support for loading Agent Plugins 1.1.0 plugins and their portable `hooks.json` files (previously rejected as an unsupported version), running `SessionStart`, `PreToolUse`, `PostToolUse`, and `Stop` hooks as well as `UserPromptSubmit` in local sessions (not `--remote-agent`); spec-format `hooks.json` entries are not listed in `/hooks`.\n- Added support for submitting and rendering image-only and other media-only prompts without text in interactive conversations, restoring attached media when recalling queued or undelivered mid-turn messages with `Up` or `Esc`, labeling them `\"(attached media)\"` in queued rows, `/rewind`, and sticky prompt headers, and including media-only turns in transcript rewind.\n- Added `Shift+Backspace` backward deletion in the prompt editor (including active selections and Vim Visual mode) and MCP auth code input on terminals using the Kitty keyboard protocol (such as Windows Terminal), while preserving custom `Shift+Backspace` keybindings.\n- Changed `read_file` to omit `<line>:` line-number prefixes from returned text by default (previously included on every line), including for subagents that do not override the setting, reducing token overhead and removing line-number prefixes from `read_file` tool output in `--output-format stream-json`.\n- Changed OSC 9;4 terminal progress bar auto-detection to turn on inside `tmux` by default, including SSH sessions started from a local `tmux` pane (previously disabled in all terminal multiplexers); `tmux` forwards the indicator when `progressbar` is enabled in `terminal-features` and drops it otherwise, and `AGY_CLI_OSC94=on` or `AGY_CLI_OSC94=off` still overrides it (set `AGY_CLI_OSC94=off` on iTerm2 older than 3.6.6 in `tmux -CC` mode to avoid desktop notifications).\n- Changed OSC 7501 terminal status reports to send the conversation title in the `title` field on every state (`idle`, `working`, `blocked`, `done`, and `error`) instead of only in the `msg` field of `working` reports (now empty), so terminals keep the title when reconnecting with `-c` or `/resume` and across state changes; `AGY_CLI_OSC7501_MESSAGES=brief` still omits the title.\n- Improved `read_file` with multimodal file reading options enabled by default on Linux, macOS, and Windows, supporting Office and OpenDocument documents and spreadsheets alongside images, PDFs, audio, and video (subject to the active model's supported formats) with per-type options for page ranges, sheets and cell ranges, time ranges, frame rates, content layers, and image resolution (`DocumentOptions`, `SpreadsheetOptions`, `VideoOptions`, `AudioOptions`, and `ImageOptions`). Default windowing and media slicing run on supported consumer Gemini routes, while routes without slicing support (such as Claude, Gemini Enterprise, and Vertex AI pay-as-you-go) skip default windowing, strip unsupported slice or content-layer options with a note, and pass the full file.\n- Improved Agent View startup availability by making Agent View, its keybindings (including `keybindings.json` remaps), and the `Agent View on Start` setting in `/config` active immediately at launch without waiting for feature flags to load, including when offline.\n- Improved subagent display by showing `type: role` labels on approval, question, and detail views (sanitizing control and bidirectional characters and truncating long headers to the terminal width), pluralizing the status-line count (`1 subagent` / `N subagents`) with a `/agents` hint, and clarifying the `/agents` description.\n- Improved CLI startup and plugin-update speed by skipping regular files and disabled, superseded, or already-enabled plugins before following symlinks or inspecting entries when syncing `plugin_data` (while keeping Windows NTFS directory junctions working), and reusing the already-loaded user config.\n- Improved conversation listing performance and reduced memory churn when multiple conversations are open (such as in long-lived, `agy server`, `--hub`, and Remote Control sessions) by reusing cached summaries for unchanged conversations instead of repeatedly scanning steps and cloning full histories.\n- Improved command permission security by requiring exact-command approval instead of matching prefix `command(...)` allow rules for additional inline environment variables that select programs, configs, or launchers across Mercurial (`HGMERGE`, `HG`, `CHGHG`), Perforce (such as `P4MERGE`, `P4EDITOR`, `P4PAGER`, and `P4CONFIG`, plus `DIFF`, `MERGE`, and `PWD`), Python (such as `PYTHONUSERBASE`, `PYTHONEXECUTABLE`, and `PYTHONBREAKPOINT`), and Bazel runfiles or Java launchers (such as `RUNFILES_DIR`, `JAVABIN`, and `JVM_FLAGS`).\n- Improved plugin security by confining workspace and cached plugin directories, `plugin.json` manifests, MCP configs (`mcp_config.json` and `mcp.json`), and auth configs (`auth.json` and `remote_auth.json`) to their allowed root so symlinks escaping outside it are ignored, while keeping in-workspace symlinks and trusted global plugins working.\n- Improved local plugin and MCP OAuth sign-in URL validation in the CLI before opening a browser by validating local plugin OAuth URLs for `https://` or strict loopback `http://`, rejecting embedded credentials, whitespace, control or format characters, and unencoded browser-launcher metacharacters on both plugin and MCP OAuth URLs, and omitting raw URLs from parse errors.\n- Improved local server security by preventing agent-spawned shell commands and plugin sidecars from starting plugin auth sign-in flows, modifying or signing out plugin auth accounts and credentials, or disconnecting remote plugins (while keeping sign-in initiation available to shimmed plugin CLIs).\n- Improved `agy server` lock-file safety by rejecting symlinked or non-regular `cli-server.lock` files (including Windows reparse points), preventing symlink following and hangs on named pipes.\n- Improved the built-in `run-workflow` skill to document the `with_budget`, `tokens_used`, and `BudgetExceeded` primitives for capping `run_workflow` scripts by token usage (including `cache_read_tokens`), distinct agents, and wall-clock time.\n- Improved plan management to make it easier to upgrade inside the CLI for consumer accounts, with the `/upgrade` command, a `PLAN` section in `/usage`, a `\"Run /upgrade to unlock.\"` hint on plan-locked models in `/model`, and interactive recovery menus (`\"Quota limit reached\"`, `\"Out of AI credits\"`, and `\"Upgrade to keep going\"`) that open upgrade links in a browser locally or print them over SSH. These surfaces are hidden for business, Google Cloud, API-key, and signed-out sessions, and Google Workspace accounts show only server-supplied info or admin-request links.\n- Improved plugin marketplace security in the Web UI and Remote Control browser view by restricting third-party catalog plugin `logo` URLs to `https://` and dropping `file://`, `http://`, `data:`, `javascript:`, and relative values.\n- Improved link-opening security in the Web UI and Remote Control browser view by validating integrated terminal links to `http://` and `https://`, showing destinations on hover and confirming OSC 8 hyperlinks, ignoring drags and double-clicks, and blocking loopback and unspecified-bind URLs (such as `localhost`, `127.0.0.1`, `0.0.0.0`, and `[::]`) from opening on the viewing device across terminal, Markdown, and UI links during Remote Control and cloud or still-loading conversations.\n- Improved image security in the `--hub` Web UI by serving an `img-src` Content-Security-Policy header that blocks cleartext non-loopback `http://` images while keeping same-origin, `https:`, `data:`, `blob:`, and loopback `http://` (`localhost`, `*.localhost`, and `127.0.0.1`) images working.\n- Fixed concurrent OAuth token refreshes on macOS across `agy`, `agy acp`, and the Antigravity desktop app signing out other sessions by retrying transient Keychain duplicate-item contention (`errSecDuplicateItem` / exit status 45) with backoff instead of disabling Keychain writes, falling back to file storage, and deleting the shared Keychain entry.\n- Fixed transient OS keyring read errors or timeouts (and credential-file read errors) falsely signing out active `--hub` sessions and `agy acp` browser sign-in during token sync or refresh, while continuing to clear sessions immediately on genuine sign-outs.\n- Fixed reading symlinked (and Windows NTFS-junctioned) skills and rules under `~/.gemini/config/skills`, `~/.gemini/config/rules`, and `~/.gemini/antigravity-cli/skills` (including when a parent directory is symlinked) being falsely blocked by the hardcoded system protection boundary rule, and symlinked `hooks.json` files hard-denying instead of prompting, while still enforcing permission checks on the resolved target.\n- Fixed queued follow-up messages that start the next turn (including mid-turn messages left undelivered when a turn exits, and messages queued until idle in the Web UI and Remote Control browser view) ignoring model or configuration changes such as switching away from a rate-limited model.\n- Fixed the CLI overwriting `settings.json` with defaults when reading the existing file fails due to an I/O or permission error; it now shows a warning and leaves both the file and in-memory settings unchanged.\n- Fixed `--add-dir` silently skipping relative and `~`-prefixed paths on interactive and print-mode launches by resolving them against the current working directory and warning when skipping missing or non-directory entries.\n- Fixed global `--version` and `-version` intercepting arguments after `--`, positional arguments, or subcommands (such as `mcp`, `acp`, and `remote-control`); version checks now run after flag parsing, so unknown flags before `--version` and `-p --version` exit with status 2 and `--version --help` prints help.\n- Fixed print mode (`-p`) leaving background and daemon tasks running and holding parent shell pipes open after cancellation or a stream error.\n- Fixed headless CLI modes (print mode, `agy models`, `agy agents`, and `agy usage`) opening `/dev/tty` and spawning `tmux` for terminal capability probes at startup.\n- Fixed `agy agents` (and `agy agent`) crashing when store initialization fails instead of printing the error to stderr and exiting with status 1, and ensured it closes the store and backend cleanly on exit.\n- Fixed standalone `agy plugin` commands failing to load organization policy under `AGY_ADC_AUTH` by resolving `GOOGLE_CLOUD_LOCATION` (defaulting to `global`).\n- Fixed `session/load` and `session/resume` in `agy acp` continuing to run shell commands in the original directory when loaded or resumed with a different `cwd`.\n- Fixed `agy acp --process-per-session` workers exiting prematurely shortly after startup when the front router runs as PID 1 (such as inside containers).\n- Fixed `/permissions` showing stale remote state and crashing when reopened after switching from a remote session to a local session.\n- Fixed a `/projects` crash and stale switch-confirmation overlay when the active project changes while the project action menu is open.\n- Fixed local project creation writing malformed two-slash `file://C:/...` URIs on Windows and leaving spaces, `#`, and `%` unencoded, and rejected non-absolute local paths before writing config.\n- Fixed `file://` Markdown links in chat responses truncating paths containing balanced parentheses, such as `app/(dashboard)/page.tsx` or `notes (1).md`.\n- Fixed pressing `Esc` while waiting for OAuth sign-in stalling the terminal UI; cancellation now runs asynchronously with a `\"Cancelling sign-in...\"` spinner and blocks racing retries or callbacks until it settles.\n- Fixed passive mouse movement triggering continuous scrolling on `rxvt` and `urxvt` terminals while keeping clicks, wheel scrolling, and drag selection working.\n- Fixed audio recording byte-swapping 16-bit PCM streams and falsely detecting speech after odd-sized capture reads (such as over pipes or TCP sockets).\n- Fixed stopping audio recording on Linux hanging indefinitely when the capture subprocess ignores `SIGINT` or blocks in PulseAudio or PipeWire by escalating to `SIGKILL` after a short grace period.\n- Fixed Windows commands routed through the local command-sandbox or plugin credential proxy failing TLS verification (`SEC_E_UNTRUSTED_ROOT`) in built-in `curl.exe` and Git for Windows using `http.sslBackend = schannel` (such as `git clone`, `gh repo clone`, and plugin CLI bootstrappers) by passing scoped temporary proxy CA settings via `CURL_HOME` and `GIT_CONFIG_PARAMETERS`.\n- Fixed unsandboxed plugin CLI commands injecting stored sign-in credentials into intentionally unauthenticated HTTP requests (such as pre-authenticated download redirects), which could also trigger spurious token refreshes or mark the account as needing sign-in on HTTP 401 responses.\n- Fixed remote Streamable HTTP MCP sessions failing to detect silently dropped HTTP/2 connections and hanging MCP refreshes or shutdown by adding HTTP/2 keepalive probes and bounded, abortable session teardown that avoids triggering blocking OAuth token refreshes on expired sessions.\n- Fixed `run_workflow` scripts hitting a `with_budget` limit directly inside the budgeted task canceling the first `await` inside `finally` or `async with` cleanup blocks.\n- Fixed retrying paste-code MCP OAuth sign-ins in the Web UI and Remote Control browser view repeatedly failing with `\"no pending auth state\"` by requesting a fresh or active sign-in flow instead of reopening a stale cached URL, coalescing duplicate clicks, and validating consent URLs before opening them.\n- Fixed a crash in the Web UI and Remote Control browser view when an account status refresh arrived after a mid-session plan change before the confirmation card was dismissed.\n- Fixed Workforce Identity Federation SSO sign-in in the `--hub` Web UI and `agy acp` browser sign-in failing with HTTP 400 when pasting a full sign-in URL, authorize URL, or IAM audience instead of the canonical `locations/<loc>/workforcePools/<pool>/providers/<id>` provider name."
+  },
+  "summary": {
+    "changes": 26,
+    "categories": {
+      "cli": 2,
+      "config": 13,
+      "request": 2,
+      "tools": 9
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 17,
+      "notable": 9
+    },
+    "undocumented": 13
+  },
+  "changes": [
+    {
+      "id": "tools.read_file.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "read_file",
+        "description"
+      ],
+      "title": "read_file tool description changed (+497 −114 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,7 @@\n-Read the contents of a text, image, pdf, video, or audio file. Each read returns at most 800 lines or 46080 bytes.\n+Read the contents of a file.\n+- Each read returns at most 800 lines or 46080 bytes.\n+- Files larger than 100 MB cannot be read.\n+- This tool supports text, image, document, spreadsheet, audio, and video files.\n+- See the options for each file type and their descriptions for their defaults, limits, and available parameters to more precisely control what is extracted from a file.\n+\n+Note: When the options for a binary file are omitted, this tool returns the first default window using the options' defaults.\n",
+      "stats": {
+        "added_chars": 497,
+        "removed_chars": 114
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "tools.read_file.input_schema.properties.AudioOptions",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "read_file",
+        "input_schema",
+        "properties",
+        "AudioOptions"
+      ],
+      "title": "read_file tool parameter AudioOptions added",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "additionalProperties": false,
+        "description": "Options for audio files (mp3, wav, m4a, aac, ogg, opus, flac). Default window size is 300000 ms (5 min), maximum window size is 1800000 ms (30 min).\n- Omitting both StartTime and EndTime returns the first 300000 ms (5 min).\n- Specifying only one of them returns the 300000 ms (5 min) starting (or ending) at that time.\n- Specifying both allows you to view up to 1800000 ms (30 min) at a time; longer ranges will be truncated.",
+        "properties": {
+          "EndTime": {
+            "description": "End time in milliseconds, exclusive. Set without StartTime to view the 300000 ms (5 min) ending here. Must be greater than StartTime.",
+            "type": "integer"
+          },
+          "StartTime": {
+            "description": "Start time in milliseconds, inclusive. Set without EndTime to view the next 300000 ms (5 min) starting here. Must be less than EndTime.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "tools.read_file.input_schema.properties.ByteOffset.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "read_file",
+        "input_schema",
+        "properties",
+        "ByteOffset",
+        "description"
+      ],
+      "title": "read_file tool parameter ByteOffset: description changed (+166 −101 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Byte offset into the line range. Use to continue reading when content is truncated by the byte limit.\n+Byte offset into the line range. Use to continue reading when content is truncated by the byte limit. Only valid for text files; do not set for binary or media files.\n",
+      "stats": {
+        "added_chars": 166,
+        "removed_chars": 101
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "tools.read_file.input_schema.properties.DocumentOptions",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "read_file",
+        "input_schema",
+        "properties",
+        "DocumentOptions"
+      ],
+      "title": "read_file tool parameter DocumentOptions added",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "additionalProperties": false,
+        "description": "Options for page-based documents (pdf, docx, doc, pptx, ppt, odt, odp). Default window size is 10 pages, maximum window size is 100 pages.\n- Omitting both StartPage and EndPage returns the first 10 pages.\n- Specifying only one of them returns the 10 pages starting (or ending) at that page.\n- Specifying both allows you to view up to 100 pages at a time; longer ranges will be truncated.",
+        "properties": {
+          "ContentLayers": {
+            "description": "How to present the file's content. Set both to get the text alongside the images.\n- \"page_text\": the extracted text of each page. More efficient but less detail, with no visual information.\n- \"page_image\": an image of each page as a user would see it. Less efficient but higher detail.\nDefaults to \"page_image\".",
+            "items": {
+              "description": "Content layer to extract from a page-based document.",
+              "enum": [
+                "page_image",
+                "page_text"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "EndPage": {
+            "description": "Last page to view, 1-indexed, inclusive. Set without StartPage to view the 10 pages ending here. Must be greater than or equal to StartPage.",
+            "type": "integer"
+          },
+          "MediaResolution": {
+            "description": "Level of detail to use when ContentLayers includes \"page_image\".\n- \"low\": less detail but more efficient.\n- \"medium\": balanced.\n- \"high\": more detail but less efficient.\nDefaults to \"medium\".",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "type": "string"
+          },
+          "StartPage": {
+            "description": "First page to view, 1-indexed, inclusive. Set without EndPage to view the next 10 pages starting here. Must be less than or equal to EndPage.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "tools.read_file.input_schema.properties.EndLine.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "read_file",
+        "input_schema",
+        "properties",
+        "EndLine",
+        "description"
+      ],
+      "title": "read_file tool parameter EndLine: description changed (+162 −97 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-End line to read (inclusive). Omit to read until the end of the file, within the per-read limits.\n+End line to read (inclusive). Omit to read until the end of the file, within the per-read limits. Only valid for text files; do not set for binary or media files.\n",
+      "stats": {
+        "added_chars": 162,
+        "removed_chars": 97
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "tools.read_file.input_schema.properties.ImageOptions",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "read_file",
+        "input_schema",
+        "properties",
+        "ImageOptions"
+      ],
+      "title": "read_file tool parameter ImageOptions added",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "additionalProperties": false,
+        "description": "Options for image files (png, jpeg, webp, heic, heif). The whole image is always returned; MediaResolution controls the level of detail.",
+        "properties": {
+          "MediaResolution": {
+            "description": "Level of detail of the image.\n- \"low\": less detail but more efficient.\n- \"medium\": balanced.\n- \"high\": more detail but less efficient.\nDefaults to \"high\".",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "tools.read_file.input_schema.properties.SpreadsheetOptions",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "read_file",
+        "input_schema",
+        "properties",
+        "SpreadsheetOptions"
+      ],
+      "title": "read_file tool parameter SpreadsheetOptions added",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "additionalProperties": false,
+        "description": "Options for spreadsheet files (xlsx, xls, ods). Default window size is 2,000 cells, maximum window size is 20,000 cells.\n- Omitting both SheetIndex and VisibleCells returns all sheets when the workbook fits within 2,000 cells, or the top rows of sheet 1 (up to 2,000 cells) with a summary of the workbook's sheets when larger.\n- Setting SheetIndex without VisibleCells returns the top rows of that sheet, up to 2,000 cells.\n- Specifying VisibleCells allows you to view up to 20,000 cells at a time; larger ranges will be truncated to whole rows.",
+        "properties": {
+          "ContentLayers": {
+            "description": "How to present the sheet's content.\n- \"data\": the cell values. Most efficient.\n- \"formulas\": adds the formula behind each cell.\n- \"visual\": an image of the sheet as a user would see it. Least efficient, but shows layout, formatting, inline images, and any inline charts, which \"data\" only marks by position.\nDefaults to \"data\".",
+            "items": {
+              "description": "Content layer to extract from a spreadsheet.",
+              "enum": [
+                "data",
+                "formulas",
+                "visual"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "MediaResolution": {
+            "description": "Level of detail to use when ContentLayers includes \"visual\".\n- \"low\": less detail but more efficient.\n- \"medium\": balanced.\n- \"high\": more detail but less efficient.\nDefaults to \"medium\".",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "type": "string"
+          },
+          "SheetIndex": {
+            "description": "Sheet to view, 1-indexed in workbook order. Omit (without VisibleCells) to view all sheets when the workbook fits within 2,000 cells, or sheet 1 with a summary of the workbook's sheets when larger. Defaults to 1 when VisibleCells is set.",
+            "type": "integer"
+          },
+          "VisibleCells": {
+            "description": "Cell range to view in A1 notation (e.g. \"A1:D10\"). Omit to view all sheets when the workbook fits within 2,000 cells, or the top rows of the selected sheet up to 2,000 cells.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "tools.read_file.input_schema.properties.StartLine.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "read_file",
+        "input_schema",
+        "properties",
+        "StartLine",
+        "description"
+      ],
+      "title": "read_file tool parameter StartLine: description changed (+141 −76 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Start line to read (inclusive). Omit to read from the beginning of the file.\n+Start line to read (inclusive). Omit to read from the beginning of the file. Only valid for text files; do not set for binary or media files.\n",
+      "stats": {
+        "added_chars": 141,
+        "removed_chars": 76
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "tools.read_file.input_schema.properties.VideoOptions",
+      "category": "tools",
+      "op": "added",
+      "path": [
+        "tools",
+        "read_file",
+        "input_schema",
+        "properties",
+        "VideoOptions"
+      ],
+      "title": "read_file tool parameter VideoOptions added",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "additionalProperties": false,
+        "description": "Options for video files (mp4, webm). The window is measured in frames: frames = (EndTime − StartTime) / 1000 × FPS (EndTime − StartTime must cover at least 1 frame at FPS). Default window size is 60 frames, maximum window size is 600 frames.\n- At the default 1 FPS: 60 frames = 1 min, 600 frames = 10 min.\n- At 0.2 FPS: 60 frames = 5 min, 600 frames = 50 min.\n- Omitting both StartTime and EndTime returns the first 60 frames.\n- Specifying only one of them returns the 60 frames starting (or ending) at that time.\n- Specifying both allows you to view up to 600 frames at a time; longer ranges will be truncated.",
+        "properties": {
+          "ContentLayers": {
+            "description": "How to present the video's content.\n- \"frames\": images sampled at FPS. Shows what is on screen.\n- \"audio\": the audio track.\n- \"transcript\": a timestamped transcript of the speech in the audio track. Cheaper than \"audio\" for skimming long videos.\nDefaults to \"frames\" and \"audio\".",
+            "items": {
+              "description": "Content layer to extract from a video.",
+              "enum": [
+                "frames",
+                "audio",
+                "transcript"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "EndTime": {
+            "description": "End time in milliseconds, exclusive. Set without StartTime to view the 60 frames ending here. Must be greater than StartTime.",
+            "type": "integer"
+          },
+          "FPS": {
+            "description": "Frames per second to extract. Must be in (0, 24], including fractions (e.g. 0.2 for one frame every 5 s). A lower FPS covers more time per window with less detail; a higher FPS covers less time with more detail. Defaults to 1.",
+            "type": "number"
+          },
+          "MediaResolution": {
+            "description": "Level of detail of each frame when ContentLayers includes \"frames\".\n- \"low\": less detail but more efficient.\n- \"medium\": balanced.\n- \"high\": more detail but less efficient.\nDefaults to \"low\".",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "type": "string"
+          },
+          "StartTime": {
+            "description": "Start time in milliseconds, inclusive. Set without EndTime to view the next 60 frames starting here. Must be less than EndTime.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "request.headers.user-agent",
+      "category": "request",
+      "op": "changed",
+      "path": [
+        "request",
+        "headers",
+        "user-agent"
+      ],
+      "title": "Header user-agent changed (+145 −145 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-google-genai-sdk/1.84.0 gl-go/go1.28-20261211-RC00 cl/1042562424 +8b66a5f510 X:fieldtrack,boringcrypto,nogolistexportnewformat,noruntimecgopurego\n+google-genai-sdk/1.85.0 gl-go/go1.28-20261211-RC00 cl/1042562424 +8b66a5f510 X:fieldtrack,boringcrypto,nogolistexportnewformat,noruntimecgopurego\n",
+      "stats": {
+        "added_chars": 145,
+        "removed_chars": 145
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "request.headers.x-goog-api-client",
+      "category": "request",
+      "op": "changed",
+      "path": [
+        "request",
+        "headers",
+        "x-goog-api-client"
+      ],
+      "title": "Header x-goog-api-client changed (+145 −145 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-google-genai-sdk/1.84.0 gl-go/go1.28-20261211-RC00 cl/1042562424 +8b66a5f510 X:fieldtrack,boringcrypto,nogolistexportnewformat,noruntimecgopurego\n+google-genai-sdk/1.85.0 gl-go/go1.28-20261211-RC00 cl/1042562424 +8b66a5f510 X:fieldtrack,boringcrypto,nogolistexportnewformat,noruntimecgopurego\n",
+      "stats": {
+        "added_chars": 145,
+        "removed_chars": 145
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.agy remote-control unpair",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "commands",
+        "agy remote-control unpair"
+      ],
+      "title": "New command: `agy remote-control unpair`",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Unpair a connected device by its number in status (Business)",
+        "helped": false
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.remote-control --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "remote-control --help"
+      ],
+      "title": "Full help text of `remote-control --help` changed (+71 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -5,6 +5,7 @@\n   status   Show the daemon's status\n   stop     Stop the daemon and unregister it\n   pair     Generate a one-time pairing code and link (Business)\n+  unpair   Unpair a connected device by its number in status (Business)\n \n Run \"agy remote-control <subcommand> --help\" for flags.\n \n",
+      "stats": {
+        "added_chars": 71,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "config.env_vars.ANTIGRAVITY_LOCAL_MEDIA_CAS",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "ANTIGRAVITY_LOCAL_MEDIA_CAS"
+      ],
+      "title": "New environment variable: ANTIGRAVITY_LOCAL_MEDIA_CAS",
+      "impact": "informational",
+      "before": null,
+      "after": "ANTIGRAVITY_LOCAL_MEDIA_CAS",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "ANTIGRAVITY_SDK_TRIGGER_PROMPT"
+      ],
+      "title": "New environment variable: ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "impact": "informational",
+      "before": null,
+      "after": "ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.ANTIGRAVITY_AI_MODECOMPUTE_IMAGE_TOOLS",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "ANTIGRAVITY_AI_MODECOMPUTE_IMAGE_TOOLS"
+      ],
+      "title": "Environment variable no longer read: ANTIGRAVITY_AI_MODECOMPUTE_IMAGE_TOOLS",
+      "impact": "informational",
+      "before": "ANTIGRAVITY_AI_MODECOMPUTE_IMAGE_TOOLS",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.GOOGLE_API_HTTP",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "GOOGLE_API_HTTP"
+      ],
+      "title": "Environment variable no longer read: GOOGLE_API_HTTP",
+      "impact": "informational",
+      "before": "GOOGLE_API_HTTP",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_CLI_EMBEDDED",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_CLI_EMBEDDED"
+      ],
+      "title": "config.env_vars_uncertain.AGY_CLI_EMBEDDED added",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_CLI_EMBEDDED",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_CLI_OSC94N",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_CLI_OSC94N"
+      ],
+      "title": "config.env_vars_uncertain.AGY_CLI_OSC94N added",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_CLI_OSC94N",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_DISABLE_IMG_SRC_CSP",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_DISABLE_IMG_SRC_CSP"
+      ],
+      "title": "config.env_vars_uncertain.AGY_DISABLE_IMG_SRC_CSP added",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_DISABLE_IMG_SRC_CSP",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.ANTIGRAVITY_COMPLIANCE_MODE_MISMATCHF",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "ANTIGRAVITY_COMPLIANCE_MODE_MISMATCHF"
+      ],
+      "title": "config.env_vars_uncertain.ANTIGRAVITY_COMPLIANCE_MODE_MISMATCHF added",
+      "impact": "informational",
+      "before": null,
+      "after": "ANTIGRAVITY_COMPLIANCE_MODE_MISMATCHF",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.ANTIGRAVITY_GEMINI_DIRIP",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "ANTIGRAVITY_GEMINI_DIRIP"
+      ],
+      "title": "config.env_vars_uncertain.ANTIGRAVITY_GEMINI_DIRIP added",
+      "impact": "informational",
+      "before": null,
+      "after": "ANTIGRAVITY_GEMINI_DIRIP",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_CLI_EMBEDDEDA",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_CLI_EMBEDDEDA"
+      ],
+      "title": "config.env_vars_uncertain.AGY_CLI_EMBEDDEDA removed",
+      "impact": "informational",
+      "before": "AGY_CLI_EMBEDDEDA",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.ANTIGRAVITY_GEMINI_DIRC",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "ANTIGRAVITY_GEMINI_DIRC"
+      ],
+      "title": "config.env_vars_uncertain.ANTIGRAVITY_GEMINI_DIRC removed",
+      "impact": "informational",
+      "before": "ANTIGRAVITY_GEMINI_DIRC",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.ANTIGRAVITY_LOCAL_MEDIA_CAS",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "ANTIGRAVITY_LOCAL_MEDIA_CAS"
+      ],
+      "title": "config.env_vars_uncertain.ANTIGRAVITY_LOCAL_MEDIA_CAS removed",
+      "impact": "informational",
+      "before": "ANTIGRAVITY_LOCAL_MEDIA_CAS",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "ANTIGRAVITY_SDK_TRIGGER_PROMPT"
+      ],
+      "title": "config.env_vars_uncertain.ANTIGRAVITY_SDK_TRIGGER_PROMPT removed",
+      "impact": "informational",
+      "before": "ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

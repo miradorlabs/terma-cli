@@ -18882,7 +18882,7 @@
         "read": false
       },
       "CLAUDE_CODE_AUTO_MODE_SERVER": {
-        "description": "Controls whether Claude Code asks the server to review auto mode actions. Set to `0` to stop asking the server. On a direct connection to the Anthropic API, requires v2.1.281 or later. The linked section lists which sessions ask the server when the variable is unset, and from which version. Requires Claude Code v2.1.271 or later. If your self-hosted runners run PR Steward, see what PR Steward needs from them",
+        "description": "Controls whether Claude Code asks the server to review auto mode actions. Set to `0` to stop asking the server. On a direct connection to the Anthropic API, requires v2.1.281 or later. From February 16, 2027, v2.1.345 or later ignores the `0` outside cloud sessions. Requires Claude Code v2.1.271 or later. If your self-hosted runners run PR Steward, see what PR Steward needs from them",
         "read": false
       },
       "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS": {
@@ -20326,7 +20326,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-18T19:18:05.057827786Z",
+    "fetched_at": "2026-12-18T22:14:27.978215141Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

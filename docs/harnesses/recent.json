@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T19:18:05.057827786Z",
+  "generated_at": "2026-12-18T22:14:27.978215141Z",
   "versions": [
+    {
+      "harness": "antigravity",
+      "name": "Antigravity CLI",
+      "version": "1.6.1",
+      "released_at": "2026-12-18T21:59:11Z",
+      "captured_at": "2026-12-18T22:14:27.978215141Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.0",
+      "changes": 26,
+      "categories": {
+        "cli": 2,
+        "config": 13,
+        "request": 2,
+        "tools": 9
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 17,
+        "notable": 9
+      },
+      "undocumented": 13,
+      "highlights": [
+        "read_file tool description changed (+497 −114 chars)",
+        "read_file tool parameter AudioOptions added",
+        "read_file tool parameter ByteOffset: description changed (+166 −101 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T22:14:27.978215141Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -6304,39 +6338,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.301",
-      "released_at": "2026-10-15T14:34:23.33Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "unsupported",
-      "previous": "2.1.300",
-      "changes": 12,
-      "categories": {
-        "config": 4,
-        "filesystem": 3,
-        "hooks": 1,
-        "support": 4
-      },
-      "impact": {
-        "breaking": 4,
-        "degrading": 0,
-        "informational": 8,
-        "notable": 0
-      },
-      "undocumented": 7,
-      "highlights": [
-        "Terma: Prompts and tool content withheld when the project says so now fails on linux/amd64",
-        "Terma: A session resumed outside the repository stays out now fails on linux/amd64",
-        "Terma: Telemetry reaches the project through the local relay now fails on linux/amd64"
-      ],
-      "signing": "valid"
     }
   ]
 }

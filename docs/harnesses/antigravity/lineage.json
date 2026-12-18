@@ -3,8 +3,8 @@
   "harness": "antigravity",
   "window": {
     "oldest": "1.5.29",
-    "newest": "1.6.0",
-    "builds": 5
+    "newest": "1.6.1",
+    "builds": 6
   },
   "items": {
     "cli.commands.agy acp": {
@@ -1063,6 +1063,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.agy remote-control unpair": {
+      "kind": "subcommand",
+      "ranges": [
+        {
+          "since": "1.6.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.agy server": {
       "kind": "subcommand",
       "ranges": [
@@ -1816,8 +1827,8 @@
       "ranges": [
         {
           "since": "1.5.29",
-          "until": null,
-          "removed": null
+          "until": "1.6.0",
+          "removed": "1.6.1"
         }
       ],
       "since_bounded": false
@@ -2009,6 +2020,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.ANTIGRAVITY_LOCAL_MEDIA_CAS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.6.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.ANTIGRAVITY_LS_ADDRESS": {
       "kind": "env_var",
       "ranges": [
@@ -2195,6 +2217,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.ANTIGRAVITY_SDK_TRIGGER_PROMPT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.6.1",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.ANTIGRAVITY_SENTRY_SAMPLE_RATE": {
       "kind": "env_var",
@@ -2487,8 +2520,8 @@
       "ranges": [
         {
           "since": "1.5.29",
-          "until": null,
-          "removed": null
+          "until": "1.6.0",
+          "removed": "1.6.1"
         }
       ],
       "since_bounded": false
