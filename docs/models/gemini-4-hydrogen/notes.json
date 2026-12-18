@@ -8,6 +8,11 @@
   ],
   "changelog": [
     {
+      "date": "2026-12-18",
+      "url": "https://ai.google.dev/gemini-api/docs/changelog",
+      "text": "*   **Gemini Helium (`gemini-helium`) generally available (GA)**: Released\n    [Gemini Helium](/docs/models/gemini-helium) (`gemini-helium`) on both\n    the free and paid tiers in Google AI Studio and the Gemini API (across both\n    the Interactions API and `generateContent`). Succeeding `gemini-4-hydrogen`,\n    Helium delivers best-in-class intelligence with speed and efficiency for\n    high-volume workloads, parallel subagents, computer use, coding, and complex\n    everyday tasks. It provides a unified 1M-token context window (with a 64K-token per-request\n    default), five configurable\n    [thinking levels](/docs/thinking) (`minimal` for near-off thinking, `low`,\n    `medium`, `high` default, and `xhigh`), default `\"auto\"` video processing,\n    and streamlined default PDF page-image extraction (`page_image` only by\n    default; set `content_layers` to `[\"page_image\", \"page_text\"]` to include\n    extracted text alongside page images—passing `[\"page_text\"]` alone omits\n    rendered page images, and explicitly requesting `page_text` bills extracted\n    text tokens). See\n    [What's new in Gemini Helium](/docs/whats-new-gemini-helium),\n    [Pricing](/docs/pricing#gemini-helium), and\n    [Batch API rate limits](/docs/rate-limits#batch-api)."
+    },
+    {
       "date": "2026-12-03",
       "url": "https://ai.google.dev/gemini-api/docs/changelog",
       "text": "*   **Mid-conversation system instructions (Public Preview)**: The Interactions\n    API now supports `system_input` steps (`v1beta`). Send new system\n    instructions or update function tools (`added_tools` and `removed_tools`)\n    mid-conversation without invalidating the prompt cache.\n\n    Mid-conversation system instructions work with Gemini 4 models\n    (`gemini-4-carbon`, `gemini-4-neon`, and `gemini-4-hydrogen`) in the\n    Interactions API. See the\n    [Mid-conversation system instructions](/docs/mid-conversation-instructions)\n    guide."
