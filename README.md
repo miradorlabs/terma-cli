@@ -17,6 +17,7 @@
 
 <p align="center">
   <a href="#supported-agents">Agents</a> &middot;
+  <a href="#why">Why</a> &middot;
   <a href="#install">Install</a> &middot;
   <a href="#setup">Setup</a> &middot;
   <a href="#commands">Commands</a> &middot;
@@ -25,10 +26,7 @@
   <a href="https://terma.ai">terma.ai &#8599;</a>
 </p>
 
-Single static Go binary that connects coding agents to [Terma](https://terma.ai) via a local loopback relay and optional git commit trailers (`Agent-Session-Id` / `Agent-Tool`).
-
-> [!IMPORTANT]
-> `terma` 0.4.x+ routes session data to your personal organization's default project only (multi-org routing is not supported — use the latest `0.3.x` release if you need to record for other organizations). Upgrading from `0.3.x` requires re-running `terma setup`.
+`terma` is the open-source CLI that connects your coding agents to [Terma](https://terma.ai). Run `terma setup` once and it records sessions from the agents you already use — token usage, tool calls, and edited files, plus prompts and replies when your content policy enables them — and optionally stamps commits so changes trace back to the session that produced them. Everything is filtered locally before leaving your machine, with no per-repo setup and nothing committed to your repositories.
 
 ## Supported agents
 
@@ -40,6 +38,16 @@ Single static Go binary that connects coding agents to [Terma](https://terma.ai)
 </p>
 
 <sub>Links: <a href="https://github.com/can1357/oh-my-pi">OMP</a> &middot; <a href="https://pi.dev">Pi</a></sub>
+
+## Why
+
+You used to learn from code review. Now coding agents write much of the code, and nobody reviews how you worked with them — where a session drifted, what burned tokens and retries, or which habits actually pay off. `terma` sends your real sessions to Terma in the background without changing how you work:
+
+- **A review after every session:** See what went well, where a session lost time and tokens, and what to do differently next time, linked back to the underlying turns so you don't have to reread whole transcripts.
+- **Spot what actually works:** Find which opening prompts land on the first try without corrections, catch instructions you keep repeating across sessions (with skill and MCP suggestions to match), and track how your workflow improves over time.
+- **Stay ahead of plan limits:** Follow usage, spend, and reset windows across connected plans in one place before a limit stops you mid-task.
+- **One setup across every agent:** Switch freely between Claude Code, Codex, GitHub Copilot, and the rest of the supported agents — or import past sessions with `terma history` — with no per-repo configuration.
+- **Fast, local, and reversible:** Uncollected repos are dropped locally before export, optional commit stamping runs in under 50 ms with zero network calls (leaving human-only commits untouched), and `terma teardown` undoes setup anytime.
 
 ## Install
 
