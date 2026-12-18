@@ -147,7 +147,7 @@ func TestRelayAntigravityOnlyOptedIn(t *testing.T) {
 				if !stopSeen {
 					t.Errorf("agy Stop hook did not fire for %s, so the control proves nothing (stops=%d)", sid, len(stops))
 				}
-				sb.terma(sb.Repo, "spool", "flush", "--quiet")
+				sb.terma(sb.Repo, "spool", "flush", "--force")
 				for _, l := range sb.Receiver.Logs() {
 					if l.Resource["service.name"] == "terma-cli" && l.Attrs["session.id"] == sid {
 						t.Errorf("antigravity in %s reached upstream: %s %v", place, l.EventName, l.Attrs)
