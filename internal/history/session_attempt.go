@@ -98,13 +98,14 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 		MaxRecordTime: e.resumeMax,
 		AdmitPath:     e.resolver.admitPath(b.project.EnrollmentID),
 	}
+	commits := commitSession{timedOut: q.opts.slowCheckouts}
 	streamErr := e.sp.source.ReadHistory(ctx, e.sp.file, readOpts, func(seg agents.HistorySegment) error {
 		if q.opts.PlanFirst {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
 		}
-		if seg.RecordCount == 0 {
+		if seg.RecordCount == 0 && len(seg.Git) == 0 {
 			return nil
 		}
 		target, ok := e.resolver.resolvePlanned(ctx, seg, e.sp.unknownCwds)
@@ -114,8 +115,10 @@ func (q *sessionQueue) runAttempt(ctx context.Context, e *attemptEnv, cp checkpo
 			}
 		}
 		if !ok || target.Project.EnrollmentID != b.project.EnrollmentID {
+			commits.enrich(ctx, &seg, RouteTarget{}, e.resumeMax)
 			return nil
 		}
+		commits.enrich(ctx, &seg, target, e.resumeMax)
 		a.offsets = maxOffsets(a.offsets, seg.StreamOffsets)
 		prepared, n := prepareSegmentForUpload(seg, q.opts.Filter, e.policy, buildStampOptions(stampOpts, target), e.resumeMax)
 		if n == 0 || prepared.Empty() {

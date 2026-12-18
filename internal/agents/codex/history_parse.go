@@ -74,6 +74,7 @@ type codexHistoryParser struct {
 	segHasStart    bool
 	segCount       int
 	segNative      []*logspb.LogRecord
+	segGit         []agents.HistoryGit
 	segSupplements []*logspb.LogRecord
 	multiCwd       bool
 	emittedAny     bool
@@ -288,6 +289,10 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 				return nil
 			}
 			if ok, err := p.placeItem(item.ID, pl.TurnID, item.Cwd, ts); err != nil || !ok {
+				if err == nil && !p.scanOnly && item.Type == "CommandExecution" && item.succeeded(item.Status) {
+					p.addCommit(codexCommandText(item.Command), "", false, ts)
+					return p.maybeFlushSegmentChunk()
+				}
 				return err
 			}
 			if p.scanOnly {
@@ -303,7 +308,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			case "McpToolCall":
 				return p.emitMCP(raw, item.ID, item.Status, ms, ts)
 			}
-			return p.emitCommand(item.ID, item.Status, item.codexCommand, ts)
+			return p.emitCommand(item.ID, item.Status, item.codexCommand, call, ts)
 		}
 	}
 	return nil
@@ -406,7 +411,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 	case "custom_tool_call_output", "function_call_output":
 		call, hadCall := p.pendingCalls[pl.CallID]
 		if !p.closeCall(pl.CallID) || !hadCall || call.Cwd != p.cwd {
-			return nil
+			return p.dropResult(call, hadCall, ts)
 		}
 		if p.scanOnly {
 			p.ensureSegment(ts)
@@ -425,6 +430,9 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		p.bytes.AddToolResult("", call.Name, int64(len(out)))
 		p.completeCommand(pl.CallID, out)
 		success := codexToolSuccess(call.Name, pl.Output, out)
+		if call.Name == "exec_command" {
+			p.recordCommit(call.Arguments, out, ts)
+		}
 		durMs := int64(-1)
 		if !call.At.IsZero() && !ts.IsZero() && !ts.Before(call.At) {
 			durMs = ts.Sub(call.At).Milliseconds()

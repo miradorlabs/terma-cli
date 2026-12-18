@@ -151,6 +151,11 @@ func PostCommit(ctx context.Context, env Env) error {
 			env.Logf("consume manifest: %v", err)
 		}
 	}
+	env.emitRecord(r, CommitEvent(r, head, stamped, owners), accounts)
+	return nil
+}
+
+func CommitEvent(r *Repo, head gitx.Commit, stamped []trailer.Trailer, owners map[string]session.Key) spool.Event {
 	attrs := commitAttrs(r, head)
 	attrs[semconv.TermaCommitSessionIDsKey] = sessionIDs(stamped)
 	attrs[semconv.TermaCommitSessionsKey] = sessionsAttr(stamped)
@@ -159,8 +164,7 @@ func PostCommit(ctx context.Context, env Env) error {
 		attrs[semconv.GenAIMainAgentNameKey] = agent
 	}
 	addFileStats(attrs, head.Files, owners)
-	env.emitRecord(r, spool.Event{Name: semconv.TermaCommitEvent, SessionID: stamped[0].SessionID, Attrs: attrs}, accounts)
-	return nil
+	return spool.Event{Name: semconv.TermaCommitEvent, SessionID: stamped[0].SessionID, Attrs: attrs}
 }
 
 func loadStampedManifests(env Env, store *session.Store, stamped []trailer.Trailer) (map[string]session.Key, []string) {

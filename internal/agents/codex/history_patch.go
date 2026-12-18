@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
 type codexFileChange struct {
@@ -28,6 +30,15 @@ func (p *codexHistoryParser) emitFileChange(raw json.RawMessage, id, status stri
 	var args string
 	var synthesized bool
 	if json.Unmarshal(raw, &pl) == nil {
+		if status == "completed" && len(pl.Item.Changes) > 0 {
+			paths := slices.Sorted(maps.Keys(pl.Item.Changes))
+			for _, path := range paths {
+				if dest := pl.Item.Changes[path].Move; dest != "" {
+					paths = append(paths, dest)
+				}
+			}
+			p.segGit = append(p.segGit, agents.HistoryGit{Tool: codexTool, Edits: paths, At: ts, CallID: id, Name: "apply_patch"})
+		}
 		if call.Name == "apply_patch" {
 			args = call.Arguments
 			if durationMs < 0 && !call.At.IsZero() && !ts.Before(call.At) {

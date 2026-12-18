@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"time"
 
@@ -49,7 +50,28 @@ type HistoryReadOptions struct {
 	AdmitPath           func(cwd, target string, isDir bool) bool
 }
 
+var commitSummaryLine = regexp.MustCompile(`(?m)^\[[^\]\n]+ [0-9a-f]{7,64}\] `)
+
+func CommitOutput(out string) (string, bool) {
+	loc := commitSummaryLine.FindStringIndex(out)
+	if loc == nil {
+		return "", false
+	}
+	return out[loc[0]:], true
+}
+
+type HistoryGit struct {
+	CallID, Name string
+	Edits        []string
+	Tool         string
+	Command      string
+	Output       string
+	At           time.Time
+	SetID        func(string)
+}
+
 type HistorySegment struct {
+	Git                []HistoryGit
 	SourceSystem       string
 	SessionID          string
 	Cwd                string

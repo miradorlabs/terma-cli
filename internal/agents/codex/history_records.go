@@ -267,7 +267,7 @@ func (p *codexHistoryParser) emitAssistantReply(msgID, text, phase string, ts ti
 }
 
 func (p *codexHistoryParser) maybeFlushSegmentChunk() error {
-	if p.segCount >= codexMaxSegRecords {
+	if p.segCount >= codexMaxSegRecords || len(p.segGit) >= codexMaxSegRecords {
 		return p.flushSegmentWithReset(false)
 	}
 	return nil
@@ -300,7 +300,7 @@ func (p *codexHistoryParser) flushSegment() error {
 }
 
 func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
-	if p.segCount == 0 {
+	if p.segCount == 0 && len(p.segGit) == 0 {
 		if reset {
 			p.segStarted = false
 			p.segHasStart = false
@@ -308,6 +308,8 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 		return nil
 	}
 	p.command = nil
+	commits := p.segGit
+	p.segGit = nil
 	nativeRecs := p.segNative
 	suppRecs := p.segSupplements
 	count := p.segCount
@@ -318,6 +320,7 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 	}
 
 	seg := agents.HistorySegment{
+		Git:          commits,
 		SourceSystem: codexSourceSystem,
 		SessionID:    p.sessionID,
 		Cwd:          cwd,

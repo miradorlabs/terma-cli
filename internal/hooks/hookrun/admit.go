@@ -88,3 +88,26 @@ func present(target string, isDir bool) bool {
 	info, err := os.Stat(filepath.Dir(target))
 	return err == nil && info.IsDir()
 }
+
+func (r *Repo) AdmittedEdit(cwd, path string) string {
+	abs, ok := absTarget(cwd, path)
+	if !ok || strings.Contains("/"+filepath.ToSlash(path)+"/", "/../") {
+		return ""
+	}
+	parent, name := filepath.Split(abs)
+	dir, err := filepath.EvalSymlinks(parent)
+	if err != nil || name == "" || name == "." {
+		return ""
+	}
+	file := filepath.Join(dir, name)
+	rel := EditedPath(r.Root, file)
+	if rel == "" || !AdmitExistingTarget(cwd, dir, true, func(gitDir, origin string) bool {
+		return gitDir == r.GitDir && origin == r.Repository.Origin
+	}) {
+		return ""
+	}
+	if info, err := os.Lstat(file); !os.IsNotExist(err) && (err != nil || !info.Mode().IsRegular()) {
+		return ""
+	}
+	return rel
+}

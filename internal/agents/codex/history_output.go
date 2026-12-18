@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
 func codexCommandText(argv []string) string {
@@ -113,7 +116,11 @@ type codexCommand struct {
 	} `json:"duration"`
 }
 
-func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, ts time.Time) error {
+func (item codexCommand) succeeded(status string) bool {
+	return status == "completed" && item.ExitCode != nil && *item.ExitCode == 0
+}
+
+func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, call codexPendingCall, ts time.Time) error {
 	argsJSON, _ := json.Marshal(map[string]string{"cmd": codexCommandText(item.Command)})
 	body := cmp.Or(item.FormattedOutput, item.AggregatedOutput)
 	success := status == "completed"
@@ -141,6 +148,13 @@ func (p *codexHistoryParser) emitCommand(id, status string, item codexCommand, t
 	}
 	const shortHeader = len("Wall time: 0.0000 seconds\nProcess exited with code 0\nOutput:\n")
 	limit := codexContentLimit - missingLabels - tokenDigits - max(0, shortHeader-len(header))
+	out, committed := body, item.succeeded(status)
+	if !committed {
+		out, committed = agents.CommitOutput(body)
+	}
+	if _, ok := p.commitInput(call.Arguments, p.itemCwd); committed {
+		p.addCommit(codexCommandText(item.Command), out, call.Name != "exec_command" || ok, ts)
+	}
 	if err := p.emitToolResult(id, "exec_command", string(argsJSON), header+body, limit, success, durMs, p.traceBytes, ts); err != nil {
 		return err
 	}
@@ -179,4 +193,50 @@ func (p *codexHistoryParser) emitMCP(raw json.RawMessage, id, status string, ms 
 	p.bytes.AddTools("", int64(len(item.Arguments)))
 	p.bytes.AddToolResult("", item.Tool, int64(len(body)))
 	return p.emitToolResult(id, item.Tool, string(item.Arguments), out, codexContentLimit, status == "completed", ms, p.traceBytes, ts, cStrKV("mcp_server", item.Server), cStrKV("tool_namespace", "mcp__"+item.Server))
+}
+
+func (p *codexHistoryParser) recordCommit(args, out string, ts time.Time) {
+	header, body, ok := strings.Cut(out, "\nOutput:\n")
+	if !ok || len(header) > 512 || !strings.Contains("\n"+header+"\n", "\nProcess exited with code 0\n") && !strings.HasPrefix(header+"\n", "Exit code: 0\n") {
+		if body, ok = agents.CommitOutput(body); !ok {
+			return
+		}
+	}
+	cmd, ok := p.commitInput(args, p.cwd)
+	p.addCommit(cmp.Or(cmd, args), body, ok, ts)
+}
+
+func (p *codexHistoryParser) dropResult(call codexPendingCall, hadCall bool, ts time.Time) error {
+	if hadCall && call.Name == "exec_command" && !p.scanOnly {
+		p.addCommit(call.Arguments, "", false, ts)
+	}
+	return nil
+}
+
+func (p *codexHistoryParser) commitInput(args, cwd string) (string, bool) {
+	var input struct {
+		Cmd     string `json:"cmd"`
+		Workdir string `json:"workdir"`
+	}
+	if json.Unmarshal([]byte(args), &input) != nil || ambiguousCodexCwd(input.Workdir) {
+		return "", false
+	}
+	if input.Workdir == "" {
+		return input.Cmd, true
+	}
+	if filepath.IsLocal(input.Workdir) && !strings.HasPrefix(input.Workdir, "file://") {
+		input.Workdir = filepath.Join(p.cwd, input.Workdir)
+	}
+	location := codexHistoryParser{cwd: p.cwd}
+	dir, ok := location.resultCwd(input.Workdir)
+	return input.Cmd, ok && dir == cwd
+}
+
+func (p *codexHistoryParser) addCommit(cmd, body string, verified bool, ts time.Time) {
+	if !verified {
+		body = ""
+	}
+	if strings.Contains(cmd, "commit") {
+		p.segGit = append(p.segGit, agents.HistoryGit{Tool: codexTool, Command: cmd, Output: body, At: ts})
+	}
 }
