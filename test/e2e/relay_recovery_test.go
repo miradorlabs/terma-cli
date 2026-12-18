@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -25,7 +24,7 @@ type relayDisruption struct {
 
 var relayDisruptions = []relayDisruption{
 	{"killed", func(t *testing.T, _ *Sandbox, pid int) {
-		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
+		if err := killProcess(pid); err != nil {
 			t.Errorf("kill relay %d: %v", pid, err)
 		}
 	}},

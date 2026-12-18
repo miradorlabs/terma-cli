@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -30,7 +29,7 @@ func TestUpgradeFrom033(t *testing.T) {
 		sb, legacy, newBuild, pristine := installRelease033(t, claude)
 		before := snapshot(sb)
 		oldRelay := recordedPID(filepath.Join(sb.TermaConfig, "relay"))
-		if oldRelay <= 0 || syscall.Kill(oldRelay, 0) != nil {
+		if oldRelay <= 0 || !processAlive(oldRelay) {
 			t.Fatalf("terma %s's relay is not running (pid %d)", releasedTerma, oldRelay)
 		}
 		sb.Receiver.Reset()
@@ -42,7 +41,7 @@ func TestUpgradeFrom033(t *testing.T) {
 			t.Fatalf("terma setup over %s: %v\n%s", releasedTerma, err, out)
 		}
 		sb.Receiver.Down(false)
-		if syscall.Kill(oldRelay, 0) == nil {
+		if processAlive(oldRelay) {
 			t.Errorf("terma %s's relay (pid %d) still runs after setup", releasedTerma, oldRelay)
 		}
 		if legacy.cliRevokes.Load() == 0 {

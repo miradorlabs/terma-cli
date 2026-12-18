@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -273,7 +272,7 @@ func (sb *Sandbox) StopRelay() {
 			}
 			continue
 		}
-		if syscall.Kill(pid, syscall.SIGTERM) != nil {
+		if stopProcess(pid) != nil {
 			return
 		}
 		for until := time.Now().Add(10 * time.Second); recordedPID(dir) == pid && time.Now().Before(until); {
@@ -288,11 +287,7 @@ func relayLocked(dir string) bool {
 		return false
 	}
 	defer f.Close()
-	if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
-		return true
-	}
-	_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
-	return false
+	return lockHeld(f)
 }
 
 func recordedPID(dir string) int {

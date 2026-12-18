@@ -20,8 +20,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 type DesktopApp struct {
@@ -417,12 +415,12 @@ func (r *RunningApp) Quit() {
 	r.once.Do(func() {
 		_ = desktopCmd("osascript", "-e", fmt.Sprintf("tell application id %q to quit", r.App.BundleID)).Run()
 		deadline := time.Now().Add(20 * time.Second)
-		for time.Now().Before(deadline) && unix.Kill(r.PID, 0) == nil {
+		for time.Now().Before(deadline) && processAlive(r.PID) {
 			time.Sleep(500 * time.Millisecond)
 		}
-		_ = unix.Kill(r.PID, unix.SIGKILL)
+		_ = killProcess(r.PID)
 		for _, p := range descendants(r.PID) {
-			_ = unix.Kill(p.PID, unix.SIGKILL)
+			_ = killProcess(p.PID)
 		}
 	})
 }
