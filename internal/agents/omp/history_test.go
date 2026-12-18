@@ -203,8 +203,7 @@ func TestOmpDiscoverHistorySubagentsForksContinuationsAndOrphans(t *testing.T) {
 		t.Errorf("orphan1 should carry ParentSessionID=goneparent for fail-closed handling, got %+v", orph)
 	}
 
-	futurePath := filepath.Join(agentDir, "sessions", proj, "2026-11-26T13-00-00-000Z_future1.jsonl")
-	writeFile(futurePath, `{"type":"session","id":"future1","cwd":"/work/repo-a"}`+"\n", now.Add(time.Hour))
+	writeFile(filepath.Join(proj, "2026-11-26T13-00-00-000Z_future1.jsonl"), `{"type":"session","id":"future1","cwd":"/work/repo-a"}`+"\n", now.Add(time.Hour))
 	zeroFiles, err := (Agent{}).DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{
 		Since: now.Add(-90 * 24 * time.Hour),
 		Now:   now,
