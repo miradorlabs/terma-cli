@@ -3,8 +3,8 @@
   "harness": "codex-desktop",
   "window": {
     "oldest": "26.1029.70936",
-    "newest": "26.1215.22330",
-    "builds": 26
+    "newest": "26.1215.40051",
+    "builds": 27
   },
   "items": {
     "cli.commands.codex-desktop agents": {

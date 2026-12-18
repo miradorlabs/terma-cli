@@ -1,7 +1,42 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T16:33:27.303426054Z",
+  "generated_at": "2026-12-18T17:18:33.657834853Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1215.40051",
+      "released_at": "2026-12-18T17:08:56Z",
+      "captured_at": "2026-12-18T17:18:33.657834853Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "26.1215.22330",
+      "changes": 10,
+      "categories": {
+        "binary": 1,
+        "cli": 4,
+        "network": 2,
+        "prompt": 2,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 8
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+1798 −1798 chars)",
+        "System prompt changed (+180 −180 chars)",
+        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-18T17:18:33.657834853Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -6294,29 +6329,6 @@
         "Setting no longer read: entries"
       ],
       "signing": "valid"
-    },
-    {
-      "harness": "gemini",
-      "name": "Gemini CLI",
-      "version": "0.64.0",
-      "released_at": "2026-10-13T20:48:24.183Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "0.63.0",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
     }
   ]
 }

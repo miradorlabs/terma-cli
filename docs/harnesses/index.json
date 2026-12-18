@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-18T16:33:27.303426054Z",
+  "generated_at": "2026-12-18T17:18:33.657834853Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -113,25 +113,22 @@
       "vendor": "OpenAI",
       "homepage": "https://openai.com/codex",
       "source": null,
-      "latest": "26.1215.22330",
+      "latest": "26.1215.40051",
       "support": "supported",
-      "versions_tracked": 26,
+      "versions_tracked": 27,
       "first_tracked": "2026-11-04",
       "last_change": {
-        "from": "26.1212.42035",
-        "to": "26.1215.22330",
-        "at": "2026-12-17T17:46:47.052490238Z",
-        "released_at": "2026-12-17T17:29:11Z",
-        "changes": 41,
+        "from": "26.1215.22330",
+        "to": "26.1215.40051",
+        "at": "2026-12-18T17:18:33.657834853Z",
+        "released_at": "2026-12-18T17:08:56Z",
+        "changes": 10,
         "categories": {
-          "binary": 2,
-          "cli": 15,
-          "config": 9,
-          "network": 3,
-          "prompt": 3,
-          "request": 1,
-          "side_requests": 4,
-          "storage": 4
+          "binary": 1,
+          "cli": 4,
+          "network": 2,
+          "prompt": 2,
+          "storage": 1
         }
       }
     },

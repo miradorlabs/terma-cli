@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "harness": "codex-desktop",
+  "from": "26.1215.22330",
+  "to": "26.1215.40051",
+  "generated_at": "2026-12-18T17:18:33.657834853Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 10,
+    "categories": {
+      "binary": 1,
+      "cli": 4,
+      "network": 2,
+      "prompt": 2,
+      "storage": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 2,
+      "notable": 8
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "prompt.context.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "0",
+        "text"
+      ],
+      "title": "Injected context changed (+1798 −1798 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,5 +1,5 @@\n <environment_context>\n   <cwd><home>/Documents/Codex/<date>/say-hello-terma-profile</cwd>\n   <shell>zsh</shell>\n-  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/17/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/17/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n+  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/18/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/18/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/18/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/18/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/18/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/18/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n </environment_context>\n",
+      "stats": {
+        "added_chars": 1798,
+        "removed_chars": 1798
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.system.3.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "3",
+        "text"
+      ],
+      "title": "System prompt changed (+180 −180 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -16,5 +16,5 @@\n # request_permissions Tool\n \n The built-in `request_permissions` tool is available in this session. Invoke it when you need to request additional `network` or `file_system` permissions before later shell-like commands need them. Request only the specific permissions required for the task.\n- The writable roots are `<codex-home>/visualizations/2026/12/17/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n+ The writable roots are `<codex-home>/visualizations/2026/12/18/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n </permissions instructions>\n",
+      "stats": {
+        "added_chars": 180,
+        "removed_chars": 180
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CODEX_MCP_PARENT_BINDING"
+      ],
+      "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":2608}]\n+[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":2619}]\n",
+      "stats": {
+        "added_chars": 135,
+        "removed_chars": 135
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CODEX_MCP_PARENT_PID"
+      ],
+      "title": "The app's agent's CODEX_MCP_PARENT_PID: 2647 → 2663",
+      "impact": "notable",
+      "before": "2647",
+      "after": "2663",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --subproc-heap-profiling --shared-files --metrics-shmem-handle=1752395122,r,13088656277256982516,605684966304913820,524288 --field-trial-handle=1718379636,r,7322117586879573946,191827300048273972,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,6962497096146410646,17617631841613610734,4 --trace-process-track-uuid=3190708992871164437",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "launch",
+        "parents",
+        "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --subproc-heap-profiling --shared-files --metrics-shmem-handle=1752395122,r,13088656277256982516,605684966304913820,524288 --field-trial-handle=1718379636,r,7322117586879573946,191827300048273972,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,6962497096146410646,17617631841613610734,4 --trace-process-track-uuid=3190708992871164437"
+      ],
+      "title": "The processes between the app and its agent added",
+      "impact": "notable",
+      "before": null,
+      "after": "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --subproc-heap-profiling --shared-files --metrics-shmem-handle=1752395122,r,13088656277256982516,605684966304913820,524288 --field-trial-handle=1718379636,r,7322117586879573946,191827300048273972,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,6962497096146410646,17617631841613610734,4 --trace-process-track-uuid=3190708992871164437",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6222895181953572168,16168871875372630308,524288 --field-trial-handle=1718379636,r,6664955080305236983,10994388887950610071,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,15258866125781039785,7715429125222063211,4 --trace-process-track-uuid=3190708992871164437",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "launch",
+        "parents",
+        "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6222895181953572168,16168871875372630308,524288 --field-trial-handle=1718379636,r,6664955080305236983,10994388887950610071,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,15258866125781039785,7715429125222063211,4 --trace-process-track-uuid=3190708992871164437"
+      ],
+      "title": "The processes between the app and its agent removed",
+      "impact": "notable",
+      "before": "<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,6222895181953572168,16168871875372630308,524288 --field-trial-handle=1718379636,r,6664955080305236983,10994388887950610071,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,15258866125781039785,7715429125222063211,4 --trace-process-track-uuid=3190708992871164437",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.CONNECT chatgpt.com",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "egress",
+        "CONNECT chatgpt.com"
+      ],
+      "title": "Network request no longer made: CONNECT chatgpt.com",
+      "impact": "notable",
+      "before": {
+        "error": "tls: read tcp <local>-><local>: read: connection reset by peer",
+        "host": "chatgpt.com",
+        "method": "CONNECT",
+        "path": "",
+        "when": "before"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.POST chatgpt.com/ces/statsc/flush",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "egress",
+        "POST chatgpt.com/ces/statsc/flush"
+      ],
+      "title": "New network request: POST chatgpt.com/ces/statsc/flush",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "body_keys": [
+          "client_type",
+          "counters",
+          "histograms"
+        ],
+        "host": "chatgpt.com",
+        "method": "POST",
+        "path": "/ces/statsc/flush",
+        "when": "after"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "storage.memories.format",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "memories",
+        "format"
+      ],
+      "title": "On-disk memories format changed: \"\" → \"sqlite-shm\"",
+      "impact": "informational",
+      "before": "",
+      "after": "sqlite-shm",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.app.build",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "app",
+        "build"
+      ],
+      "title": "Binary app.build: 43690 → 44273",
+      "impact": "informational",
+      "before": "43690",
+      "after": "44273",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}
