@@ -163,7 +163,7 @@ func TestCmdBareWrapRunsUnderCmdWithItsQuotesEscaped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(t.TempDir(), "terma-dev")
+	dir := filepath.Join(t.TempDir(), "terma-dév")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestCmdBareWrapRunsUnderCmdWithItsQuotesEscaped(t *testing.T) {
 		t.Fatal(err)
 	}
 	const payload = `{"session_id":"s-1","hook_event_name":"Stop"}`
-	configDir := filepath.Join(t.TempDir(), "Jo O'Neil", "terma")
+	configDir := filepath.Join(t.TempDir(), "José O'Neil", "terma")
 	run := func(line string) (string, error) {
 		c := exec.Command(os.Getenv("COMSPEC"), "/d", "/c", line)
 		c.Stdin = strings.NewReader(payload)
