@@ -196,10 +196,7 @@ func (e Env) checkouts(r *Repo, paths []string) []touched {
 		if repo == nil {
 			continue
 		}
-		rel := gitx.Relativize(repo.Root, p)
-		if rel == "" {
-			rel = gitx.Relativize(resolved(repo.Root), filepath.Join(resolved(dir), filepath.Base(p)))
-		}
+		rel := EditedPath(repo.Root, p)
 		if rel == "" {
 			continue
 		}
@@ -253,6 +250,13 @@ func sameRepository(a, b *Repo) bool {
 
 func samePath(a, b string) bool {
 	return a == b || resolved(a) == resolved(b)
+}
+
+func EditedPath(root, path string) string {
+	if rel := gitx.Relativize(root, path); rel != "" {
+		return rel
+	}
+	return gitx.Relativize(resolved(root), filepath.Join(resolved(filepath.Dir(path)), filepath.Base(path)))
 }
 
 func resolved(p string) string {

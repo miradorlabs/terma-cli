@@ -135,6 +135,7 @@ func policyContentMatches(a, b config.Policy) bool {
 	ap, at := a.Content()
 	bp, bt := b.Content()
 	return ap == bp && at == bt &&
+		a.GitHooks == b.GitHooks &&
 		a.CollectsNothing == b.CollectsNothing &&
 		a.Unset == b.Unset &&
 		a.Mode == b.Mode &&

@@ -55,6 +55,9 @@ func HookShapes(dir string) map[string]*HookShape {
 		}
 		event, _ := payload["hook_event_name"].(string)
 		if event == "" {
+			event, _ = payload["hookEventName"].(string)
+		}
+		if event == "" {
 			_, event, _ = strings.Cut(strings.TrimSuffix(e.Name(), ".json"), "-")
 		}
 		s := out[event]

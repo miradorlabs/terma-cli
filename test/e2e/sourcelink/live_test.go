@@ -25,14 +25,6 @@ var liveCases = []liveCase{
 		textIn: "codex-rs/core/gpt_5_codex_prompt.md",
 	},
 	{
-		harness: "gemini", version: "0.66.0",
-		needles: []string{"gemini_cli.api_request", "gemini_cli.tool_call", "read_file", "run_shell_command", "GEMINI_API_KEY"},
-		text: "# Core Mandates\n\n## Security & System Integrity\n- **Credential Protection:** Never log, print, or commit " +
-			"secrets, API keys, or sensitive credentials. Rigorously protect `.env` files, `.git`, and system configuration " +
-			"folders.\n- **Source Control:** Do not stage or commit changes unless specifically requested by the user.",
-		textIn: "packages/core/src/prompts/snippets.ts",
-	},
-	{
 		harness: "opencode", version: "1.19.5",
 		needles: []string{"webfetch", "OPENCODE_CONFIG_DIR", "bash"},
 		text: "You are OpenCode, the best coding agent on the planet.\n\nYou are an interactive CLI tool that helps users " +

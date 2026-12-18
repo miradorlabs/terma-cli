@@ -22,10 +22,6 @@ func TestHookEventsInOffline(t *testing.T) {
 	if got := CodexHookEventsIn(codex); !slices.Equal(got, []string{"PreToolUse", "Stop"}) {
 		t.Errorf("Codex = %v", got)
 	}
-	gemini := []byte(`HookEventName2["BeforeTool"] = "BeforeTool"; HookEventName2["SessionStart"] = "SessionStart"; Other["X"] = "X";`)
-	if got := GeminiHookEventsIn(gemini); !slices.Equal(got, []string{"BeforeTool", "SessionStart"}) {
-		t.Errorf("Gemini CLI = %v", got)
-	}
 	copilot := []byte(`"HookType": { "type": "string", "enum": [ "preToolUse", "sessionStart" ], "description": "Hook event name.", "title": "HookType" }` +
 		`"Other": { "enum": [ "nope" ], "title": "Other" }`)
 	if got := CopilotHookEventsIn(copilot); !slices.Equal(got, []string{"preToolUse", "sessionStart"}) {

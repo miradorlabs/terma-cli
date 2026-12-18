@@ -1384,3 +1384,44 @@ func TestCaptureWholeness(t *testing.T) {
 		})
 	}
 }
+
+func TestAntigravityMeta(t *testing.T) {
+	m := metaOf("antigravity")
+	if m.source() != nil || m.compare("1.5.32", "1.6.0") != "" {
+		t.Errorf("closed-source harness should have nil source and empty compare: %+v", m)
+	}
+	savedLink, saved := linkFetcher, fetcher
+	t.Cleanup(func() { linkFetcher, fetcher = savedLink, saved })
+	page1 := "https://api.github.com/repos/google-antigravity/antigravity-cli/releases?per_page=100"
+	page2 := page1 + "&page=2"
+	linkFetcher = func(url string) ([]byte, string, error) {
+		switch url {
+		case page1:
+			return []byte(`[
+				{"tag_name":"1.7.0","draft":true,"prerelease":false,"published_at":"2026-12-18T00:00:00Z"},
+				{"tag_name":"1.6.1-rc.1","draft":false,"prerelease":true,"published_at":"2026-12-17T12:00:00Z"},
+				{"tag_name":"1.6.0","draft":false,"prerelease":false,"published_at":"2026-12-17T00:00:00Z"}
+			]`), page2, nil
+		case page2:
+			return []byte(`[
+				{"tag_name":"v1.5.32","draft":false,"prerelease":false,"published_at":"2026-12-16T00:00:00Z"}
+			]`), "", nil
+		}
+		return nil, "", os.ErrNotExist
+	}
+	fetcher = func(url string) ([]byte, error) {
+		if url == m.changelogRaw {
+			return []byte("# Changelog\n\n## 1.6.0\n\n- Added --no-server.\n\n## 1.5.32\n\n- Bug fixes.\n"), nil
+		}
+		return nil, os.ErrNotExist
+	}
+	dates := releaseDates(m)
+	if len(dates) != 2 || !dates["1.6.0"].Equal(time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)) ||
+		!dates["1.5.32"].Equal(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("releaseDates = %v", dates)
+	}
+	var cl changelogs
+	if note := cl.of("antigravity", "1.6.0"); note == nil || !strings.Contains(note.Text, "--no-server") {
+		t.Errorf("changelog 1.6.0 = %+v", note)
+	}
+}

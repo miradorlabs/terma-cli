@@ -419,7 +419,6 @@ var coachStopEvent = map[string]string{
 	"codex":       "codex-stop",
 	"copilot":     "copilot-stop",
 	"cursor":      "cursor-stop",
-	"gemini":      "gemini-after-agent",
 	"grok":        "grok-stop",
 	"agy":         "antigravity-stop",
 	"antigravity": "antigravity-stop",

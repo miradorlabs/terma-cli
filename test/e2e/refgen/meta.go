@@ -18,6 +18,7 @@ type harnessMeta struct {
 	name, vendor, homepage string
 	npm                    string
 	npmNext                string
+	githubReleases         string
 	repo, language, tag    string
 	changelog              string
 	changelogRaw           string
@@ -34,8 +35,13 @@ var harnesses = map[string]harnessMeta{
 	"codex": {name: "Codex CLI", vendor: "OpenAI", homepage: "https://github.com/openai/codex", npm: "@openai/codex",
 		repo: "openai/codex", language: "rust", tag: "rust-v%s", changelog: "https://github.com/openai/codex/releases"},
 	"codex-desktop": {name: "Codex app", vendor: "OpenAI", homepage: "https://openai.com/codex", feed: "codex-desktop", requiredChecks: []string{"relay.desktop", "relay.resumed_elsewhere"}},
-	"gemini": {name: "Gemini CLI", vendor: "Google", homepage: "https://github.com/google-gemini/gemini-cli", npm: "@google/gemini-cli",
-		repo: "google-gemini/gemini-cli", language: "typescript", tag: "v%s", changelog: "https://github.com/google-gemini/gemini-cli/releases"},
+	"gemini": {name: "Gemini CLI", vendor: "Google", homepage: "https://github.com/google-gemini/gemini-cli",
+		repo: "google-gemini/gemini-cli", language: "typescript", changelog: "https://github.com/google-gemini/gemini-cli/releases"},
+	"antigravity": {name: "Antigravity CLI", vendor: "Google", homepage: "https://antigravity.google/product/antigravity-cli",
+		githubReleases: "google-antigravity/antigravity-cli",
+		changelog:      "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
+		changelogRaw:   "https://raw.githubusercontent.com/google-antigravity/antigravity-cli/main/CHANGELOG.md",
+		requiredChecks: []string{"relay.telemetry"}},
 	"opencode": {name: "OpenCode", vendor: "Anomaly", homepage: "https://opencode.ai", npm: "opencode-ai", npmNext: "@opencode/cli",
 		repo: "anomalyco/opencode", language: "typescript", tag: "v%s", changelog: "https://github.com/anomalyco/opencode/releases"},
 	"pi": {name: "Pi", vendor: "Earendil", homepage: "https://github.com/earendil-works/pi", npm: "@earendil-works/pi-coding-agent",
@@ -78,10 +84,18 @@ func (m harnessMeta) compare(from, to string) string {
 
 func versionLess(a, b string) bool { return refdiff.VersionLess(a, b) }
 
-var fetcher = func(url string) ([]byte, error) {
+var (
+	linkFetcher = fetchPage
+	fetcher     = func(url string) ([]byte, error) {
+		body, _, err := fetchPage(url)
+		return body, err
+	}
+)
+
+func fetchPage(url string) ([]byte, string, error) {
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" && strings.HasPrefix(url, "https://api.github.com/") {
 		req.Header.Set("Authorization", "Bearer "+tok)
@@ -89,18 +103,29 @@ var fetcher = func(url string) ([]byte, error) {
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", url, resp.Status)
+		return nil, "", fmt.Errorf("%s: %s", url, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	const maxBytes = 64 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if int64(len(body)) > maxBytes {
+		return nil, "", fmt.Errorf("%s: response exceeds %d bytes", url, maxBytes)
+	}
+	return body, e2e.NextLink(strings.Join(resp.Header.Values("Link"), ", ")), nil
 }
 
 func releaseDates(m harnessMeta) map[string]time.Time {
 	if m.feed != "" {
 		return feedDates(m.feed)
+	}
+	if m.githubReleases != "" {
+		return githubReleaseDates(m.githubReleases)
 	}
 	if m.npm == "" {
 		return nil
@@ -115,6 +140,46 @@ func releaseDates(m harnessMeta) map[string]time.Time {
 		}
 	}
 	return dates
+}
+
+const maxGitHubReleasePages = 50
+
+func githubReleaseDates(repo string) map[string]time.Time {
+	out := map[string]time.Time{}
+	next := "https://api.github.com/repos/" + repo + "/releases?per_page=100"
+	seen := map[string]bool{}
+	for page := 0; next != "" && page < maxGitHubReleasePages && !seen[next]; page++ {
+		seen[next] = true
+		data, nextURL, err := linkFetcher(next)
+		if err != nil {
+			if page == 0 {
+				return nil
+			}
+			break
+		}
+		var rels []struct {
+			TagName     string    `json:"tag_name"`
+			Draft       bool      `json:"draft"`
+			Prerelease  bool      `json:"prerelease"`
+			PublishedAt time.Time `json:"published_at"`
+		}
+		if json.Unmarshal(data, &rels) != nil {
+			if page == 0 {
+				return nil
+			}
+			break
+		}
+		for _, r := range rels {
+			if r.Draft || r.Prerelease || r.PublishedAt.IsZero() {
+				continue
+			}
+			if v := strings.TrimPrefix(r.TagName, "v"); v != "" {
+				out[v] = r.PublishedAt
+			}
+		}
+		next = nextURL
+	}
+	return out
 }
 
 func npmDates(pkg string) map[string]time.Time {

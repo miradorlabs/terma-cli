@@ -38,9 +38,10 @@ var Capabilities = []Capability{
 }
 
 var Harnesses = []struct{ ID, Name string }{
-	{"claude", "Claude Code"}, {"codex", "Codex CLI"}, {"opencode", "OpenCode"}, {"gemini", "Gemini CLI"},
-	{"omp", "OMP"}, {"grok", "Grok Build"}, {"pi", "Pi"}, {"hermes", "Hermes"}, {"dsh", "DeepSeek Harness"},
-	{"t3", "T3 Code"}, {"cursor", "Cursor"}, {"claude-desktop", "Claude Desktop"}, {"codex-desktop", "Codex Desktop"},
+	{"claude", "Claude Code"}, {"codex", "Codex CLI"}, {"opencode", "OpenCode"},
+	{"antigravity", "Antigravity CLI"}, {"omp", "OMP"}, {"grok", "Grok Build"}, {"pi", "Pi"}, {"hermes", "Hermes"},
+	{"dsh", "DeepSeek Harness"}, {"t3", "T3 Code"}, {"cursor", "Cursor"}, {"claude-desktop", "Claude Desktop"},
+	{"codex-desktop", "Codex Desktop"},
 }
 
 type CompatRow struct {

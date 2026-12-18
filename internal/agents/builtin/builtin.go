@@ -10,7 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/copilot"
 	"github.com/miradorlabs/terma-cli/internal/agents/cursor"
 	"github.com/miradorlabs/terma-cli/internal/agents/dsh"
-	"github.com/miradorlabs/terma-cli/internal/agents/gemini"
 	"github.com/miradorlabs/terma-cli/internal/agents/grok"
 	"github.com/miradorlabs/terma-cli/internal/agents/hermes"
 	"github.com/miradorlabs/terma-cli/internal/agents/muse"
@@ -39,7 +38,6 @@ func AgentsOn(configDir, goos string) *agents.Registry {
 		ompAgent,
 		piAgent,
 		hermes.Agent{},
-		gemini.Agent{},
 		dsh.Agent{},
 		agy,
 		grokBuild,

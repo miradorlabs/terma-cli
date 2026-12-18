@@ -148,7 +148,6 @@ func TestUserHooksInstallIdempotentlyAndRemoveCleanly(t *testing.T) {
 		"claude":      `{"env":{"A":"1"},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
 		"codex":       `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
 		"cursor":      `{"version":1,"hooks":{"stop":[{"command":"say done"}]}}`,
-		"gemini":      `{"ui":{"theme":"dark"},"hooks":{"AfterAgent":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
 		"copilot":     `{"version":1,"hooks":{"Stop":[{"type":"command","bash":"say done"}]}}`,
 		"antigravity": `{"notify":{"Stop":[{"type":"command","command":"say done"}]}}`,
 		"grok":        `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,

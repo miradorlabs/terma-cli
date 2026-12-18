@@ -84,7 +84,7 @@ func claudeConfPath(e *confEnv, tag, id string, rel ...string) string {
 
 func claudeConformanceDriver() conformanceDriver {
 	return conformanceDriver{
-		caps:  conformanceCaps{signals: []string{sigNativeLogs}, exactPass1Count: true, fork: true, subagent: true, multiCwd: true},
+		caps:  conformanceCaps{signals: []string{sigNativeLogs, sigNativeTraces}, exactPass1Count: true, fork: true, subagent: true, multiCwd: true},
 		calls: logCallSpec("api_request by (session.id, request_id || client_request_id)", "api_request", "output_tokens", "request_id", "client_request_id"),
 		session: func(e *confEnv, tag, repo string) confSession {
 			id := confID(tag, 1)
@@ -92,14 +92,14 @@ func claudeConformanceDriver() conformanceDriver {
 			e.write(claudeConfPath(e, tag, id)+".jsonl", confLines(
 				claudeConfUser(id, repo, "2026-11-27T10:00:00Z", c+"PROMPT"),
 				claudeConfAssistant(id, repo, "2026-11-27T10:00:01Z", "req-"+tag+"-1", "tool_use", 11, claudeConfToolUse("tu-1", "echo "+c+"TOOLARG")),
-				claudeConfUser(id, repo, "2026-11-27T10:00:02Z", claudeConfResult("tu-1", c+"TOOLRES")),
+				claudeConfUser(id, repo, "2026-11-27T10:00:02Z", claudeConfResult("tu-1", c+"TOOLRES"), claudeConfLine{"toolUseResult": map[string]any{"stdout": c + "STDOUT"}}),
 				claudeConfAssistant(id, repo, "2026-11-27T10:00:03Z", "req-"+tag+"-2", "end_turn", 23, claudeConfText(c+"REPLY")),
 				claudeConfUser(id, repo, "2026-11-27T10:00:04Z", "<command-message>"+c+"CMD</command-message>\n<command-name>/"+c+"CMD</command-name>\n<command-args>"+c+"ARG</command-args>"),
 				claudeConfUser(id, repo, "2026-11-27T10:00:05Z", "<local-command-stdout>"+c+"LOCAL</local-command-stdout>"),
 				claudeConfUser(id, repo, "2026-11-27T10:00:06Z", "<bash-stdout>"+c+"BASH</bash-stdout><bash-stderr></bash-stderr><bash-exit-code>1</bash-exit-code>"),
 				claudeConfUser(id, repo, "2026-11-27T10:00:07Z", "<command-name>/compact</command-name>\n<command-args>"+c+"BUILTIN</command-args>"),
 			))
-			return confSession{id: id, prompt: []string{c + "PROMPT", c + "REPLY", c + "CMD", c + "ARG"}, tool: []string{c + "TOOLARG"}, never: []string{c + "TOOLRES", c + "LOCAL", c + "BASH", c + "BUILTIN"}, tokens: []int64{11, 23}}
+			return confSession{id: id, prompt: []string{c + "PROMPT", c + "REPLY", c + "CMD", c + "ARG"}, tool: []string{c + "TOOLARG", c + "STDOUT"}, never: []string{c + "TOOLRES", c + "LOCAL", c + "BASH", c + "BUILTIN"}, tokens: []int64{11, 23}}
 		},
 		fork: func(e *confEnv, tag string) confFork {
 			orig, fork := confID(tag, 1), confID(tag, 2)

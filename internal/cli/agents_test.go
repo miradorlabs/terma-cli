@@ -123,7 +123,6 @@ func isolateAgentEnv(t *testing.T, homeDir, pathDir string) string {
 	t.Setenv("GROK_HOME", filepath.Join(homeDir, ".grok"))
 	t.Setenv("COPILOT_HOME", filepath.Join(homeDir, ".copilot"))
 	t.Setenv("VSCODE_APPDATA", filepath.Join(homeDir, ".vscode-data"))
-	t.Setenv("GEMINI_CLI_HOME", homeDir)
 	t.Setenv("T3CODE_HOME", filepath.Join(homeDir, ".t3"))
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("PI_CONFIG_DIR", "")
@@ -132,7 +131,7 @@ func isolateAgentEnv(t *testing.T, homeDir, pathDir string) string {
 
 var canaryBinaries = []string{
 	"claude", "codex", "copilot", "opencode", "omp", "pi",
-	"agy", "grok", "muse", "cursor", "hermes", "gemini", "dsh",
+	"agy", "grok", "muse", "cursor", "hermes", "dsh",
 }
 
 func writeCanaryBinaries(t *testing.T, binDir, markerPath string) {

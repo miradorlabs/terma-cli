@@ -2,12 +2,14 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,15 +45,18 @@ func TestNewBuilds(t *testing.T) {
 	releases := []string{"1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.1.0-beta.1"}
 	afterFour := func(e map[string]any) []map[string]any { return append(whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"), e) }
 	for _, c := range []struct {
-		name    string
-		harness string
-		index   []map[string]any
-		down    bool
-		env     []string
-		extra   []string
-		builds  map[string]string
-		pkgs    map[string][]string
-		want    string
+		name       string
+		harness    string
+		index      []map[string]any
+		down       bool
+		broken     bool
+		env        []string
+		extra      []string
+		builds     map[string]string
+		pkgs       map[string][]string
+		ghReleases []map[string]any
+		ghPages    [][]map[string]any
+		want       string
 	}{
 		{name: "never published: the newest release alone", want: "claude=1.0.5"},
 		{name: "the newest five not published, a late backport among them",
@@ -82,6 +87,8 @@ func TestNewBuilds(t *testing.T) {
 		{name: "an attempt time that does not parse is an old one",
 			index: afterFour(partial("1.0.5", "yesterday")), want: "claude=1.0.5"},
 		{name: "a reference that cannot be read is no build to capture", down: true},
+		{name: "a reference that does not parse stops the run", broken: true},
+		{name: "a github harness's reference that does not parse stops the run", harness: "antigravity", broken: true},
 		{name: "a desktop app never published: its feed's newest", harness: "claude-desktop", want: "claude-desktop=1.2.0"},
 		{name: "a desktop app's newest published", harness: "claude-desktop", index: whole("1.2.0")},
 		{name: "a desktop app's partial newest, attempted long ago", harness: "claude-desktop",
@@ -98,6 +105,26 @@ func TestNewBuilds(t *testing.T) {
 			extra: []string{"1.0.5-darwin-arm64", "1.0.5-linux-x64"}, builds: aliasedBuilds("1.0.5"), want: "claude=1.0.5"},
 		{name: "a waiting release does not hold back an older one", index: whole("1.0.1", "1.0.2", "1.0.4"),
 			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{macBuild: {"1.0.3"}, linuxBuild: {"1.0.3"}}, want: "claude=1.0.3"},
+		{name: "github release never published: newest non-draft non-prerelease", harness: "antigravity", want: "antigravity=1.6.0"},
+		{name: "github release missing a platform asset waits without holding back older", harness: "antigravity",
+			index: whole("1.5.31"),
+			ghReleases: []map[string]any{
+				ghRelease("1.6.1", false, false, "agy_cli_mac_arm64.tar.gz"),
+				ghRelease("1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+				ghRelease("1.5.31", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+			}, want: "antigravity=1.6.0"},
+		{name: "github release partial newest is retried and v-prefix stripped", harness: "antigravity",
+			index: []map[string]any{published("1.5.31"), partial("1.6.0", stamp(7))},
+			ghReleases: []map[string]any{
+				ghRelease("v1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+			}, want: "antigravity=1.6.0"},
+		{name: "github release follows Link next pagination", harness: "antigravity",
+			ghPages: [][]map[string]any{
+				{ghRelease("1.7.0", true, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz")},
+				{ghRelease("1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz")},
+			}, want: "antigravity=1.6.0"},
+		{name: "github release unknown capture platform waits", harness: "antigravity",
+			env: []string{"TERMA_REFERENCE_PLATFORMS=darwin-arm64 plan9-386"}, want: ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			harness := c.harness
@@ -126,6 +153,33 @@ func TestNewBuilds(t *testing.T) {
 						versions[v] = map[string]any{}
 					}
 					_ = json.NewEncoder(w).Encode(map[string]any{"versions": versions})
+				case "/github/repos/google-antigravity/antigravity-cli/releases":
+					if len(c.ghPages) > 0 {
+						page := 1
+						if p := r.URL.Query().Get("page"); p != "" {
+							n, err := strconv.Atoi(p)
+							if err != nil || n < 1 || n > len(c.ghPages) {
+								http.NotFound(w, r)
+								return
+							}
+							page = n
+						}
+						if page < len(c.ghPages) {
+							w.Header().Set("Link", fmt.Sprintf(`<http://%s%s?per_page=100&page=%d>; rel="next"`, r.Host, r.URL.Path, page+1))
+						}
+						_ = json.NewEncoder(w).Encode(c.ghPages[page-1])
+						return
+					}
+					rels := c.ghReleases
+					if rels == nil {
+						rels = []map[string]any{
+							ghRelease("1.7.0", true, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+							ghRelease("1.6.1-rc.1", false, true, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+							ghRelease("1.6.0", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+							ghRelease("1.5.32", false, false, "agy_cli_mac_arm64.tar.gz", "agy_cli_linux_x64.tar.gz"),
+						}
+					}
+					_ = json.NewEncoder(w).Encode(rels)
 				case "/feeds/claude-desktop":
 					_ = json.NewEncoder(w).Encode(map[string]any{"releases": []any{
 						map[string]any{"updateTo": map[string]string{"version": "1.1.0"}},
@@ -134,6 +188,8 @@ func TestNewBuilds(t *testing.T) {
 					switch {
 					case c.down:
 						http.Error(w, "down", http.StatusInternalServerError)
+					case c.broken:
+						_, _ = w.Write([]byte(`{"versions":[`))
 					case c.index == nil:
 						http.NotFound(w, r)
 					default:
@@ -146,9 +202,15 @@ func TestNewBuilds(t *testing.T) {
 			defer srv.Close()
 			cmd := exec.Command("bash", "reference/new-builds.sh")
 			cmd.Env = append(cmd.Environ(), "TERMA_REFERENCE_HARNESSES="+harness, "TERMA_NPM_REGISTRY="+srv.URL+"/registry",
-				"TERMA_REFERENCE_FEEDS_URL="+srv.URL+"/feeds", "TERMA_REFERENCE_URL="+srv.URL+"/reference")
+				"TERMA_GITHUB_API="+srv.URL+"/github", "TERMA_REFERENCE_FEEDS_URL="+srv.URL+"/feeds", "TERMA_REFERENCE_URL="+srv.URL+"/reference")
 			cmd.Env = append(cmd.Env, c.env...)
 			out, err := cmd.Output()
+			if c.broken {
+				if err == nil {
+					t.Fatalf("new-builds.sh read a broken index and went on: %s", out)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("new-builds.sh: %v\n%s", err, out)
 			}
@@ -174,6 +236,14 @@ func aliasedBuilds(version string) map[string]string {
 		out["@anthropic-ai/claude-code-"+p] = "npm:@anthropic-ai/claude-code@" + version + "-" + p
 	}
 	return out
+}
+
+func ghRelease(tag string, draft, prerelease bool, assets ...string) map[string]any {
+	list := make([]map[string]string, 0, len(assets))
+	for _, name := range assets {
+		list = append(list, map[string]string{"name": name})
+	}
+	return map[string]any{"tag_name": tag, "draft": draft, "prerelease": prerelease, "assets": list}
 }
 
 func TestCaptureArgs(t *testing.T) {
@@ -236,7 +306,7 @@ func TestCaptureArgs(t *testing.T) {
 	}
 	runs := t.TempDir()
 	capture(filepath.Join(runs, "capture-claude"), "claude", "2.1.1")
-	capture(filepath.Join(runs, "capture-gemini"), "gemini", "0.9.0")
+	capture(filepath.Join(runs, "capture-antigravity"), "antigravity", "1.6.0")
 	capture(filepath.Join(runs, "profiles-claude-desktop-1.1.0"), "claude-desktop", "1.1.0")
 	capture(filepath.Join(runs, "profiles-codex-desktop-26.1106.1"), "codex-desktop", "26.1106.1")
 	write(filepath.Join(runs, "compat-linux"), "compat.json", []CompatRow{
@@ -244,7 +314,7 @@ func TestCaptureArgs(t *testing.T) {
 		{Harness: "codex", Version: "0.199.0", Platform: "linux/amd64"},
 	})
 	cmd := exec.Command("bash", "reference/capture-args.sh", runs)
-	cmd.Env = append(cmd.Environ(), "BUILDS=claude=2.1.1\ngemini=0.9.0\ncodex=0.200.0\nclaude-desktop=1.1.0,1.2.0\ncodex-desktop=26.1106.1",
+	cmd.Env = append(cmd.Environ(), "BUILDS=claude=2.1.1\nantigravity=1.6.0\ncodex=0.200.0\nclaude-desktop=1.1.0,1.2.0\ncodex-desktop=26.1106.1",
 		"CLAUDE_BUILDS=2.1.1", "CODEX_BUILDS=0.200.0")
 	out, err := cmd.Output()
 	if err != nil {
@@ -253,7 +323,7 @@ func TestCaptureArgs(t *testing.T) {
 	got := strings.Split(strings.TrimSpace(string(out)), "\n")
 	want := []string{
 		"-attempted", "claude=2.1.1",
-		"-attempted", "gemini=0.9.0",
+		"-attempted", "antigravity=1.6.0",
 		"-attempted", "codex=0.200.0", "-unfinished", "codex=0.200.0",
 		"-attempted", "claude-desktop=1.1.0,1.2.0", "-unfinished", "claude-desktop=1.2.0",
 		"-attempted", "codex-desktop=26.1106.1",
@@ -281,7 +351,7 @@ func TestCapturePlan(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "outputs")
 	cmd := exec.Command("bash", "reference/capture-plan.sh", out)
-	cmd.Stdin = strings.NewReader("claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.41730,26.1212.42035\nt3=0.1.9\n../etc=1\ncodex=0.2;rm\ngemini=latest\ndsh=0.2.2,last1\n")
+	cmd.Stdin = strings.NewReader("claude=2.1.1,2.1.2\nclaude-desktop=1.2.0\ncodex-desktop=26.1212.41730,26.1212.42035\nt3=0.1.9\n../etc=1\ncodex=0.2;rm\nantigravity=latest\ndsh=0.2.2,last1\n")
 	taken, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("capture-plan.sh: %v", err)

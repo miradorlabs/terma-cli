@@ -131,12 +131,12 @@ func TestDigestSaysAnUncensusedHarnessThatRanIsMissing(t *testing.T) {
 	now := time.Date(2026, 10, 10, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
 	ran := censusRan([]e2e.CensusRun{
-		{Harness: "gemini", Version: "0.64.0", Failed: true},
+		{Harness: "antigravity", Version: "1.6.0", Failed: true},
 		{Harness: "codex", Version: "0.162.0"},
 	})
 	noCensus, missing, _ := fieldDrift(cat, []e2e.FieldRow{field("0.162.0", "logs/codex.api_request", "model", "safe", now)}, ran, now)
 	d := Drift{NoCensus: noCensus, Missing: missing}
-	if !slices.Equal(missing, []string{"Gemini CLI"}) || d.Quiet() {
+	if !slices.Equal(missing, []string{"Antigravity CLI"}) || d.Quiet() {
 		t.Errorf("missing %v, quiet %v", missing, d.Quiet())
 	}
 }

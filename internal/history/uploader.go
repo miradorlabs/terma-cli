@@ -69,6 +69,7 @@ type routeCarry struct {
 }
 
 func Upload(ctx context.Context, opts Options) (sum Summary, err error) {
+	opts.slowCheckouts = &sync.Map{}
 	sum = newSummary(opts.DryRun)
 	if opts.Now == nil {
 		opts.Now = time.Now

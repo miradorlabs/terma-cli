@@ -54,6 +54,7 @@ type claudeTranscriptLine struct {
 	ID                        string                 `json:"id"`
 	Params                    json.RawMessage        `json:"params"`
 	Message                   claudeMessageField     `json:"message"`
+	ToolUseResult             claudeToolResult       `json:"toolUseResult"`
 	PermissionDecision        *struct {
 		Decision string `json:"decision"`
 		Source   string `json:"source"`

@@ -271,17 +271,17 @@ func TestASecondTeardownFinishesWhatAReadOnlyFileHeldBack(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	sandboxMachine(t)
-	geminiHome := t.TempDir()
-	t.Setenv("GEMINI_CLI_HOME", geminiHome)
+	claudeDir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
 	signInTo(t, gateway, orgA())
 	markReady(t, testApp.stateDir)
-	if out, err := runTerma(t, "relay", "setup", "--harness", "gemini", "--no-start"); err != nil {
+	if out, err := runTerma(t, "relay", "setup", "--harness", "claude", "--no-start"); err != nil {
 		t.Fatalf("relay setup: %v\n%s", err, out)
 	}
-	settings := filepath.Join(geminiHome, ".gemini", "settings.json")
+	settings := filepath.Join(claudeDir, "settings.json")
 	pointed, err := os.ReadFile(settings)
-	if err != nil || !strings.Contains(string(pointed), "otlpEndpoint") {
-		t.Fatalf("Gemini was not pointed at the relay: %v\n%s", err, pointed)
+	if err != nil || !strings.Contains(string(pointed), "OTEL_EXPORTER_OTLP_ENDPOINT") {
+		t.Fatalf("Claude was not pointed at the relay: %v\n%s", err, pointed)
 	}
 	storeLink(t, settings, pointed)
 	out, err := runTerma(t, "teardown", "--yes")
@@ -297,7 +297,7 @@ func TestASecondTeardownFinishesWhatAReadOnlyFileHeldBack(t *testing.T) {
 	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
 		t.Fatalf("second teardown: %v\n%s", err, out)
 	}
-	if data, _ := os.ReadFile(settings); strings.Contains(string(data), "otlpEndpoint") {
+	if data, _ := os.ReadFile(settings); strings.Contains(string(data), "OTEL_EXPORTER_OTLP_ENDPOINT") {
 		t.Fatalf("the second teardown left terma's telemetry settings:\n%s", data)
 	}
 	if claim.Enabled(testApp.stateDir) {

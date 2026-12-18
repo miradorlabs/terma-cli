@@ -113,6 +113,11 @@ func stampSupplemental(msg *logspb.LogsData, opts relay.StampOptions) {
 			}
 			var keptLR []*logspb.LogRecord
 			for _, lr := range sl.GetLogRecords() {
+				if lr.GetEventName() == semconv.TermaCommitEvent {
+					rl.Resource.Attributes = slices.DeleteFunc(rl.Resource.Attributes, func(kv *commonpb.KeyValue) bool {
+						return kv.GetKey() == semconv.TermaRepositoryWorktreeLinkedKey || kv.GetKey() == semconv.VCSRefHeadNameKey || kv.GetKey() == semconv.VCSRefHeadTypeKey
+					})
+				}
 				if lr.GetEventName() == semconv.TermaFilesTouchedEvent {
 					keptLR = append(keptLR, normalizeFilesTouched(lr, opts.Checkout)...)
 					continue

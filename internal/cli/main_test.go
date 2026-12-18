@@ -55,7 +55,6 @@ func runIsolated(m *testing.M) int {
 		"GROK_HOME":                   home + "/.grok",
 		"TERMA_CONFIG_DIR":            home + "/.config/terma",
 		"TERMA_STATE_DIR":             home + "/.local/state/terma",
-		"GEMINI_CLI_HOME":             home,
 		"T3CODE_HOME":                 home + "/.t3",
 		"COPILOT_HOME":                home + "/.copilot",
 		"VSCODE_APPDATA":              home + "/.vscode-data",

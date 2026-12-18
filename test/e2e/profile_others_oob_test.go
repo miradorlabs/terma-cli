@@ -2,7 +2,6 @@ package e2e
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -74,67 +73,36 @@ func runProfileCommand(t *testing.T, b Binary, dir string, env []string, args ..
 	}
 }
 
-func editJSON(t *testing.T, path string, edit func(doc map[string]any)) {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := map[string]any{}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		t.Fatal(err)
-	}
-	edit(doc)
-	data, _ = json.MarshalIndent(doc, "", "  ")
-	if err := os.WriteFile(path, append(data, '\n'), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func isChatCompletion(r *http.Request) bool {
 	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/chat/completions")
 }
 
-func TestGeminiProfileEgress(t *testing.T) {
-	forEachGemini(t, func(t *testing.T, b Binary) {
+func TestAntigravityProfileEgress(t *testing.T) {
+	forEachAntigravity(t, func(t *testing.T, b Binary) {
 		profileOtherOutOfBand(t, b, otherProfile{
-			program:     "gemini",
+			program:     "agy",
 			isModelCall: func(r *http.Request) bool { return strings.Contains(r.URL.Path, "enerateContent") },
-			provider:    func(calls *atomic.Int32) http.Handler { return geminiProvider(calls, "", nil) },
+			provider:    func(calls *atomic.Int32) http.Handler { return antigravityProvider(calls) },
 			setup: func(sb *Sandbox, url string) {
-				sb.UseGemini(url)
-				editJSON(t, filepath.Join(sb.Home, ".gemini", "settings.json"), func(doc map[string]any) {
-					delete(doc, "privacy")
-					delete(doc, "general")
-				})
-				sb.geminiHooksExtension()
+				sb.UseAntigravity(b, url)
+				sb.ExtraEnv = slices.DeleteFunc(sb.ExtraEnv, func(kv string) bool { return strings.HasPrefix(kv, "AGY_CLI_DISABLE_AUTO_UPDATE=") })
+				sb.setAntigravityHooks(filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma"))
 			},
 			run: func(t *testing.T, sb *Sandbox, b Binary) []string {
 				args := []string{"-p", profilePrompt, "--output-format", "json"}
 				runProfileCommand(t, b, sb.Repo, sb.termaEnv(), args...)
 				return []string{"--output-format", "json"}
 			},
-			exclude: []string{"<home>/.gemini/settings.json", "<home>/.gemini/trustedFolders.json"},
+			exclude: []string{"<home>/.gemini/antigravity-cli/settings.json", "<home>/.gemini/config/hooks.json"},
 			kinds: []StorageKind{
-				{regexp.MustCompile(`/chats/`), "transcript"},
-				{regexp.MustCompile(`^<home>/\.gemini/tmp/[^/]+/logs\.json$`), "history"},
+				{regexp.MustCompile(`^<home>/\.gemini/antigravity-cli/brain/<uuid>/\.system_generated/logs/(?:chunks/)?transcript`), "transcript"},
+				{regexp.MustCompile(`^<home>/\.gemini/antigravity-cli/conversations/.*\.db`), "database"},
+				{regexp.MustCompile(`^<home>/\.gemini/antigravity-cli/builtin/`), "builtin"},
 			},
-			rewrite: []StorageRewrite{{regexp.MustCompile(`^(session-<time>-)[0-9a-f]{8}(\.jsonl?)$`), "${1}<id>${2}"}},
-			hooks:   true,
+			hooks: true,
 		})
+		RecordSigning(t, b)
 	})
-}
-
-func (sb *Sandbox) geminiHooksExtension() {
-	shim := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma")
-	hooks := map[string]any{}
-	for _, e := range [][2]string{{"SessionStart", "gemini-session-start"}, {"BeforeAgent", "gemini-prompt"}, {"AfterTool", "gemini-after-tool"}, {"SessionEnd", "gemini-session-end"}} {
-		hooks[e[0]] = []any{map[string]any{"matcher": "*", "hooks": []any{map[string]any{"type": "command", "command": "'" + shim + "' 'hook' " + e[1]}}}}
-	}
-	data, _ := json.Marshal(map[string]any{"hooks": hooks})
-	ext := filepath.Join(sb.Home, ".gemini", "extensions", "terma")
-	sb.writeAbs(filepath.Join(ext, "hooks", "hooks.json"), string(data)+"\n")
-	sb.writeAbs(filepath.Join(ext, "gemini-extension.json"), `{"name":"terma","version":"1.0.0"}`+"\n")
 }
 
 func TestOpenCodeProfileEgress(t *testing.T) {
@@ -294,28 +262,4 @@ func TestCopilotProfileBinary(t *testing.T) {
 			Placeholder(t, b, home, "<home>")
 		})
 	}
-}
-
-func TestGeminiProfileTelemetry(t *testing.T) {
-	forEachGemini(t, func(t *testing.T, b Binary) {
-		track(t)
-		sb := New(t, Isolated)
-		front := TimeReceiver(t, sb.Receiver)
-		var hold HoldFirst
-		var calls atomic.Int32
-		isModelCall := func(r *http.Request) bool { return strings.Contains(r.URL.Path, "enerateContent") }
-		provider := httptest.NewServer(hold.Wrap(telemetryHold, isModelCall, geminiProvider(&calls, "", nil)))
-		defer provider.Close()
-		sb.UseGemini(provider.URL)
-		sb.UseGeminiDirect()
-		repointExporter(t, filepath.Join(sb.Home, ".gemini", "settings.json"), sb.Receiver.URL(), front.URL)
-		PlaceSandbox(t, b, sb)
-		Placeholder(t, b, provider.URL, "<provider>")
-		Placeholder(t, b, front.URL, "<receiver>")
-		args := []string{"--output-format", "json"}
-		RecordCommand(t, b, args)
-		runProfileCommand(t, b, sb.Repo, sb.termaEnv(), append([]string{"-p", profilePrompt}, args...)...)
-		time.Sleep(egressSettle)
-		RecordTelemetry(t, b, front, hold.Answered())
-	})
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/e2e"
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
@@ -126,6 +127,39 @@ func TestItemizeClap(t *testing.T) {
 	}
 	if c.Arguments["PROMPT"] == nil || cmds["codex exec resume"] == nil || cmds["codex exec help"] != nil {
 		t.Errorf("arguments %v, commands %v", c.Arguments, cmds)
+	}
+}
+
+func TestItemizeGoFlag(t *testing.T) {
+	help := "Usage of agy:\n  -p             Short alias for --print\n  --print        Run non-interactively\n  --no-server    Run embedded server\n\nAvailable subcommands:\n  acp            Start ACP\n  mcp            Manage MCP\n\nRun \"agy <subcommand> --help\" for flags.\n"
+	helpMap := map[string]string{"--help": help}
+	if got := programOf("antigravity", helpMap); got != "agy" {
+		t.Fatalf("programOf = %q, want agy", got)
+	}
+	var snap Snapshot
+	deriveCLI(&snap, e2e.Profile{Harness: "antigravity", Help: helpMap})
+	rawCmds, _ := snap.CLI["commands"].(map[string]any)
+	if rawCmds["agy"] == nil || rawCmds["agy acp"] == nil || rawCmds["antigravity"] != nil {
+		t.Fatalf("deriveCLI commands = %v", rawCmds)
+	}
+	cmds := itemizeCLI("agy", helpMap)
+	c := cmds["agy"]
+	if c == nil || len(c.Usage) != 1 || c.Usage[0] != "Usage of agy:" || c.Description != "" {
+		t.Fatalf("agy = %+v", c)
+	}
+	if c.Options["--print"] == nil || c.Options["--no-server"] == nil || c.Options["-p"] == nil {
+		t.Errorf("options = %v", c.Options)
+	}
+	if cmds["agy acp"] == nil || cmds["agy mcp"] == nil || len(cmds) != 3 {
+		t.Errorf("subcommands = %v, want agy acp and agy mcp alone", cmds)
+	}
+	pathHelp := map[string]string{"--help": "Usage of /opt/bin/my-tool_v2.1:\n  --flag  Enable flag\n"}
+	if got := programOf("antigravity", pathHelp); got != "my-tool_v2.1" {
+		t.Errorf("programOf(path) = %q, want my-tool_v2.1", got)
+	}
+	pathCmds := itemizeCLI(programOf("antigravity", pathHelp), pathHelp)
+	if pathCmds["my-tool_v2.1"] == nil || pathCmds["my-tool_v2.1"].Options["--flag"] == nil {
+		t.Errorf("path commands = %+v", pathCmds)
 	}
 }
 

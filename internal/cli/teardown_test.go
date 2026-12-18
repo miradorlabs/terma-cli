@@ -189,14 +189,12 @@ func TestTeardownThenSetupKeepsTheTokenForTheSameSignIn(t *testing.T) {
 func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 	relaySandbox(t)
 	home := os.Getenv("HOME")
-	t.Setenv("GEMINI_CLI_HOME", home)
-	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", freeAddr(t), "--harness", "pi,dsh,gemini"); err != nil {
+	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", freeAddr(t), "--harness", "pi,dsh"); err != nil {
 		t.Fatalf("relay setup: %v\n%s", err, out)
 	}
 	plugins := []string{
 		filepath.Join(home, ".pi", "agent", "extensions", "terma.ts"),
 		filepath.Join(home, ".dsh", "plugins", "terma-relay.mjs"),
-		filepath.Join(home, ".gemini", "extensions", "terma"),
 	}
 	for _, p := range plugins {
 		if _, err := os.Stat(p); err != nil {
@@ -212,10 +210,7 @@ func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 			t.Errorf("%s survived teardown: %v", p, err)
 		}
 	}
-	if settings, _ := os.ReadFile(filepath.Join(home, ".gemini", "settings.json")); strings.Contains(string(settings), "otlpEndpoint") {
-		t.Errorf("Gemini CLI still exports to the relay:\n%s", settings)
-	}
-	if !strings.Contains(out, "Gemini CLI no longer sends to the local relay") {
+	if !strings.Contains(out, "DeepSeek Harness no longer sends to the local relay") {
 		t.Errorf("teardown did not say what it removed:\n%s", out)
 	}
 }

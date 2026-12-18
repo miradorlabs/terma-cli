@@ -24,21 +24,22 @@ import (
 func TestHookShapesOffline(t *testing.T) {
 	dir := t.TempDir()
 	for name, payload := range map[string]string{
-		"1730000000N-session-start.json":  `{"hook_event_name":"SessionStart","session_id":"s","source":"startup"}`,
-		"1730000001N-stop.json":           `{"hook_event_name":"Stop","effort":{"level":"high"},"session_id":"s"}`,
-		"1730000002N-stop.json":           `{"hook_event_name":"Stop","stop_hook_active":false}`,
-		"1730000003N-pi-prompt.json":      `{"prompt":"hi"}`,
-		"1730000004N-session-end.json":    ``,
-		"1730000005N-gemini-prompt.json":  `not json`,
-		"1730000006N-user-prompt.json":    `{"hook_event_name":"UserPromptSubmit","tool_input":[{"a":1}]}`,
-		"1730000007N-session-start2.json": `{"hook_event_name":"SessionStart","model":"m"}`,
+		"1730000000N-session-start.json":    `{"hook_event_name":"SessionStart","session_id":"s","source":"startup"}`,
+		"1730000001N-stop.json":             `{"hook_event_name":"Stop","effort":{"level":"high"},"session_id":"s"}`,
+		"1730000002N-stop.json":             `{"hook_event_name":"Stop","stop_hook_active":false}`,
+		"1730000003N-pi-prompt.json":        `{"prompt":"hi"}`,
+		"1730000004N-session-end.json":      ``,
+		"1730000005N-gemini-prompt.json":    `not json`,
+		"1730000006N-user-prompt.json":      `{"hook_event_name":"UserPromptSubmit","tool_input":[{"a":1}]}`,
+		"1730000007N-session-start2.json":   `{"hook_event_name":"SessionStart","model":"m"}`,
+		"1730000008N-antigravity-stop.json": `{"hookEventName":"Stop","conversationId":"c"}`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(payload), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	got := HookShapes(dir)
-	if s := got["Stop"]; s == nil || s.Count != 2 || !slices.Equal(s.Keys, []string{"effort", "effort.level", "hook_event_name", "session_id", "stop_hook_active"}) {
+	if s := got["Stop"]; s == nil || s.Count != 3 || !slices.Equal(s.Keys, []string{"conversationId", "effort", "effort.level", "hookEventName", "hook_event_name", "session_id", "stop_hook_active"}) {
 		t.Errorf("Stop = %+v", s)
 	}
 	if s := got["SessionStart"]; s == nil || s.Count != 2 || !slices.Equal(s.Keys, []string{"hook_event_name", "model", "session_id", "source"}) {
