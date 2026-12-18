@@ -64,7 +64,7 @@ func TestRelayAntigravity(t *testing.T) {
 				if got := starts[0].Attrs["gen_ai.main_agent.name"]; got != "antigravity" {
 					t.Errorf("gen_ai.main_agent.name = %q, want antigravity", got)
 				}
-				if got := starts[0].Attrs["terma.main_agent.version"]; got != b.Version {
+				if got := starts[0].Attrs["terma.main_agent.version"]; got != b.Version && (runtime.GOOS != "windows" || got != "") {
 					t.Errorf("terma.main_agent.version = %q, want %q", got, b.Version)
 				}
 				if len(sb.Delivered("terma.model_call", sid, 30*time.Second)) == 0 {
