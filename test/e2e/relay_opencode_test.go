@@ -632,7 +632,7 @@ func TestOpenCodeSetup(t *testing.T) {
 		if !ok || json.Unmarshal([]byte(line), &cfg) != nil {
 			t.Fatalf("the plugin's CONFIG is not setup's: %q", line)
 		}
-		shim := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma")
+		shim := filepath.Join(sb.pathDir(), exeName("terma"))
 		if len(cfg.HookCommand) != 2 || cfg.HookCommand[0] != shim || cfg.HookCommand[1] != "hook" {
 			t.Errorf("the plugin runs %q, want %s hook", cfg.HookCommand, shim)
 		}

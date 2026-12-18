@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -155,7 +154,7 @@ func TestAgentsBuiltinAllImplementPresent(t *testing.T) {
 
 func TestAgentsContractMatchesEncoderAndBuiltin(t *testing.T) {
 	c := loadAgentsContract(t)
-	reg := builtin.AgentsOn(t.TempDir(), "darwin")
+	reg := builtin.Agents(t.TempDir())
 	var wantMeta []agentRow
 	for _, supported := range []bool{true, false} {
 		for _, a := range reg.All() {
@@ -218,7 +217,7 @@ func TestAgentsContractMatchesEncoderAndBuiltin(t *testing.T) {
 				}
 			}
 			if !reflect.DeepEqual(gotMeta, wantMeta) {
-				t.Errorf("fixture agent metadata differs from builtin.AgentsOn(darwin)\n got: %+v\nwant: %+v", gotMeta, wantMeta)
+				t.Errorf("fixture agent metadata differs from builtin.Agents\n got: %+v\nwant: %+v", gotMeta, wantMeta)
 			}
 		})
 	}
@@ -1079,37 +1078,5 @@ func TestAgentsTableAndOutputFlag(t *testing.T) {
 
 	if _, err := run("agents", "-o", "yaml"); err == nil {
 		t.Error("-o yaml succeeded, want error")
-	}
-}
-
-func TestAgentsWindowsSupportSemantics(t *testing.T) {
-	reg := builtin.AgentsOn(t.TempDir(), "windows")
-	app := New(func(string) *agents.Registry { return reg }, "dev")
-	app.managedRoot = t.TempDir()
-	app.configure(filepath.Join(t.TempDir(), "no-cfg"), filepath.Join(t.TempDir(), "no-state"))
-	v := app.discoverAgents()
-
-	var supportedNames []string
-	byName := map[string]agentRow{}
-	for _, r := range v.Agents {
-		byName[r.Name] = r
-		if r.Supported {
-			supportedNames = append(supportedNames, r.Name)
-			if r.SetupFlag != r.Name {
-				t.Errorf("windows supported %s: setup_flag=%q", r.Name, r.SetupFlag)
-			}
-		} else {
-			if r.SetupFlag != "" || r.Connected || r.History {
-				t.Errorf("windows unsupported %s: want empty setup_flag and false connected/history, got %+v", r.Name, r)
-			}
-		}
-	}
-	wantSupported := []string{"claude", "codex", "copilot", "omp"}
-	if !slices.Equal(supportedNames, wantSupported) {
-		t.Errorf("windows supported = %v, want %v", supportedNames, wantSupported)
-	}
-	museRow, ok := byName["muse"]
-	if !ok || museRow.Supported || museRow.History || museRow.SetupFlag != "" || museRow.DisplayName != "Muse Code" {
-		t.Errorf("windows muse = %+v (present=%v), want unsupported Muse Code with empty setup_flag and history=false", museRow, ok)
 	}
 }

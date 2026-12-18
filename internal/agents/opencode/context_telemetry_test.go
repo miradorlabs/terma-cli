@@ -1,5 +1,3 @@
-//go:build !windows
-
 package opencode
 
 import (
@@ -263,8 +261,8 @@ func TestOpenCodeLivePluginContextTelemetryViaNode(t *testing.T) {
 	defer srv.Close()
 
 	dir := t.TempDir()
-	hookScript := filepath.Join(dir, "noop-hook.sh")
-	if err := os.WriteFile(hookScript, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+	hookScript := filepath.Join(dir, "noop-hook.mjs")
+	if err := os.WriteFile(hookScript, []byte("for await (const _ of process.stdin) {}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	rendered, err := renderPlugin(opencodeConfig{
@@ -272,7 +270,7 @@ func TestOpenCodeLivePluginContextTelemetryViaNode(t *testing.T) {
 		Signals:            []string{"traces", "logs"},
 		IncludePrompts:     false,
 		IncludeToolContent: false,
-		HookCommand:        []string{hookScript},
+		HookCommand:        []string{nodeBin, hookScript},
 	})
 	if err != nil {
 		t.Fatal(err)

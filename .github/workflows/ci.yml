@@ -98,7 +98,7 @@ jobs:
   # writes and hooks read, on Windows paths. Also vets the whole module for Windows, so nothing Unix-only creeps back in.
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -120,9 +120,26 @@ jobs:
       # The Codex adapter on Windows paths: its hooks file, approval hashes, rollouts and relay.
       - name: Codex on Windows
         run: go test ./internal/agents/codex/... -count=1 -timeout=5m
-      # Antigravity's conversation_summaries.db read through SQLite on drive-letter paths.
-      - name: Antigravity summaries database on Windows
-        run: go test ./internal/sqliteread/ ./internal/agents/antigravity/ -run "SummariesDB|SummariesPB|DSN|ReadOpens" -count=1 -timeout=5m -v
+      # Antigravity's conversation_summaries.db read through SQLite on drive-letter paths, and
+      # its hooks files: the cmd.exe line agy runs on Windows, and their refresh across homes.
+      - name: Antigravity summaries database and hooks on Windows
+        run: go test ./internal/sqliteread/ ./internal/agents/antigravity/ -run "SummariesDB|SummariesPB|DSN|ReadOpens|Windows|Refresh" -count=1 -timeout=5m -v
+      # Grok on Windows: the PowerShell-safe hook line it runs, and its session history on drive-letter paths.
+      - name: Grok hooks and history on Windows
+        run: go test ./internal/agents/grok/ ./internal/history/ -run "Windows|FileURL|GrokHistory|GrokPersonal" -count=1 -timeout=5m -v
+      # Muse Code on Windows: the quote-free cmd line it runs, and workspace roots with the \\?\ prefix.
+      - name: Muse Code hooks on Windows
+        run: go test ./internal/agents/muse/ ./internal/agents/internal/winpath/ -run "Windows|WorkspaceRoot|StripExtended" -count=1 -timeout=5m -v
+      # Pi and OMP on Windows: Pi's session roots and history, with tool paths resolved by Windows rules.
+      - name: Pi history on Windows
+        run: go test ./internal/agents/pi/ ./internal/agents/internal/pisession/ ./internal/agents/omp/ -run "Resolve|WindowsEdits|DiscoverHistory|ForkParent|Roots|History" -count=1 -timeout=5m -v
+      # OpenCode on Windows: the plugin running terma with its windows hidden, and its history read from opencode.db.
+      - name: OpenCode plugin and history on Windows
+        run: go test ./internal/agents/opencode/... -count=1 -timeout=5m
+      - name: OpenCode history conformance on Windows
+        run: go test ./internal/history/ -run 'OpenCode|^TestHistoryConformance$/^opencode$|^TestScanOnlyMatchesFullRead$' -count=1 -timeout=5m -v
+      - name: OpenCode history consent on Windows
+        run: go test ./internal/cli/ -run 'TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive' -count=1 -timeout=10m
       # Sign-in tokens and server keys in the Credential Manager, through the real store.
       - name: Credentials in the Windows Credential Manager
         env:
@@ -256,6 +273,65 @@ jobs:
           run=$(./scripts/e2e-shard.sh "$SHARD" "$E2E_TESTS")
           echo "shard $SHARD: $run"
           cd test/e2e && go test -v -count=1 -timeout=25m -run "$run" .
+      - name: Publish coverage summary
+        if: always()
+        run: |
+          if [ -f test/e2e/report/latest.md ]; then
+            cat test/e2e/report/latest.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # The same live scenarios on Windows, for the harnesses terma hooks there through cmd.exe,
+  # PowerShell or argv: real Grok Build, OpenCode, Pi and agy builds against the in-test
+  # providers and receiver, through `terma setup` and the local relay. Muse Code publishes
+  # no build to download, so it has no shard.
+  harness-telemetry-windows:
+    name: harness-telemetry-windows (${{ matrix.shard }})
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: grok
+            run: '^TestRelayGrok$'
+          - shard: opencode
+            run: '^(TestRelayOpenCode|TestRelayOpenCodeNegative|TestOpenCodeToolsAndEdit|TestOpenCodeResume|TestOpenCodeSubagent)$'
+          - shard: pi
+            run: '^(TestRelayPi|TestRelayWorkloadsPi|TestRelayPiResumeAndFork|TestPiExtensionRefreshedInPlace)$'
+          - shard: antigravity
+            run: '^(TestRelayAntigravity|TestRelayAntigravityOnlyOptedIn)$'
+    env:
+      TERMA_ENV: dev
+      TERMA_E2E: "1"
+      TERMA_E2E_ONLY: ${{ matrix.shard }}
+      TERMA_E2E_OPENCODE_VERSIONS: "1.16.0"
+      TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.0"
+      TERMA_E2E_GROK_VERSIONS: "1.0.92"
+      TERMA_E2E_PI_VERSIONS: "1.5.0"
+      TERMA_E2E_BINARY: ${{ github.workspace }}\test\e2e\bin\terma.exe
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: test/e2e/go.mod
+          cache-dependency-path: |
+            go.sum
+            test/e2e/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build Terma
+        run: go build -o test/e2e/bin/terma.exe ./cmd/terma
+      - name: Assert harness telemetry on Windows (no provider credentials)
+        working-directory: test/e2e
+        run: go test -v -count=1 -timeout=35m -run "${{ matrix.run }}" .
       - name: Publish coverage summary
         if: always()
         run: |

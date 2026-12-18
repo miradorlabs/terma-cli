@@ -3,7 +3,6 @@ package grok
 import (
 	"context"
 	"os"
-	"runtime"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/histmeta"
@@ -13,9 +12,6 @@ import (
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	emit = histmeta.Emit(opts, emit)
-	if runtime.GOOS == "windows" {
-		return nil
-	}
 	rootPath, err := grokSessionsDir()
 	if err != nil {
 		return err

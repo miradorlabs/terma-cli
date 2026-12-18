@@ -54,9 +54,6 @@ func (Agent) PlanUserHooksStatic(dir string, command func(string) string, instal
 }
 
 func (a Agent) refreshHooks(includeBare bool) (string, bool, error) {
-	if runtime.GOOS == "windows" {
-		return "", false, nil
-	}
 	paths, err := a.UserHooksPaths()
 	if err != nil {
 		return "", false, err
@@ -133,10 +130,27 @@ type antigravityHandler struct {
 	Timeout int    `json:"timeout"`
 }
 
-func ownEntries(command func(event string) string) (map[string]json.RawMessage, error) {
+var onWindows = runtime.GOOS == "windows"
+
+func hookLine(command string, windows bool) (string, error) {
+	if !windows {
+		return hookmgr.ShellWrap(command), nil
+	}
+	line, ok := hookmgr.CmdWrap(command)
+	if !ok {
+		return "", fmt.Errorf("no Windows hook command for %q: agy runs hooks through cmd.exe, and terma's path is not absolute or holds a character cmd would not pass on as written", command)
+	}
+	return line, nil
+}
+
+func ownEntries(command func(event string) string, windows bool) (map[string]json.RawMessage, error) {
 	own := map[string]json.RawMessage{}
 	for _, h := range antigravityHooks {
-		var entry any = antigravityHandler{Type: "command", Command: hookmgr.ShellWrap(command(h.Hook)), Timeout: 10}
+		line, err := hookLine(command(h.Hook), windows)
+		if err != nil {
+			return nil, err
+		}
+		var entry any = antigravityHandler{Type: "command", Command: line, Timeout: 10}
 		if h.Grouped {
 			entry = struct {
 				Matcher string `json:"matcher"`
@@ -173,20 +187,20 @@ func planHooks(dir string, command func(event string) string, mode planMode) (ho
 	if err != nil {
 		return hookmgr.Plan{}, err
 	}
-	return planHooksData(before, full, command, mode)
+	return planHooksData(before, full, command, mode, onWindows)
 }
 
 const hooksName = "hooks.json"
 
 func renderAntigravityHooks(command func(event string) string) ([]byte, error) {
-	p, err := planHooksData(nil, hooksName, command, modeInstall)
+	p, err := planHooksData(nil, hooksName, command, modeInstall, false)
 	if err != nil || len(p.Changes) == 0 {
 		return nil, err
 	}
 	return p.Changes[0].After, nil
 }
 
-func planHooksData(before []byte, full string, command func(event string) string, mode planMode) (hookmgr.Plan, error) {
+func planHooksData(before []byte, full string, command func(event string) string, mode planMode, windows bool) (hookmgr.Plan, error) {
 	const path = hooksName
 	p := hookmgr.Plan{}
 	doc, top, err := parseHooks(before)
@@ -207,9 +221,11 @@ func planHooksData(before []byte, full string, command func(event string) string
 		}
 	}
 	read := maps.Clone(member)
-	own, err := ownEntries(command)
-	if err != nil {
-		return p, err
+	var own map[string]json.RawMessage
+	if mode != modeRemove {
+		if own, err = ownEntries(command, windows); err != nil {
+			return p, err
+		}
 	}
 	changed, switchedOn, theirs := false, false, false
 	if raw, ok := member["enabled"]; mode == modeInstall && ok && string(bytes.TrimSpace(raw)) == "false" {

@@ -875,7 +875,16 @@ func TestReplayToolInputAsRun(t *testing.T) {
 
 func TestReplayPathTable(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile(filepath.Join("testdata", "resolve_paths.json"))
+	for _, c := range []struct{ file, platform string }{{"resolve_paths.json", "linux"}, {"resolve_paths_windows.json", "win32"}} {
+		t.Run(c.platform, func(t *testing.T) {
+			t.Parallel()
+			replayPathTable(t, c.file, c.platform)
+		})
+	}
+}
+
+func replayPathTable(t *testing.T, file, platform string) {
+	data, err := os.ReadFile(filepath.Join("testdata", file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -890,9 +899,6 @@ func TestReplayPathTable(t *testing.T) {
 	if err := json.Unmarshal(data, &table); err != nil {
 		t.Fatal(err)
 	}
-	if table.Home != "/home/user" {
-		t.Fatalf("table home %q", table.Home)
-	}
 	const sid = "01a21daf-0000-7000-8000-000000000001"
 	ctx := map[string]any{"sessionId": sid, "leafId": nil, "mode": "print", "modelProvider": "fake", "modelId": "m", "cwd": table.Cwd, "oauth": false}
 	at := 1795793600000.0
@@ -901,7 +907,7 @@ func TestReplayPathTable(t *testing.T) {
 		return line{"e": name, "t": at, "event": event, "ctx": ctx}
 	}
 	lines := []line{
-		{"e": "_process", "pid": 1.0, "ppid": 1.0, "argv": []any{}, "version": "1.6.1", "inheritedParent": nil},
+		{"e": "_process", "pid": 1.0, "ppid": 1.0, "argv": []any{}, "version": "1.6.1", "inheritedParent": nil, "platform": platform},
 		{"e": "_session", "sessionId": sid, "sessionFile": "", "header": map[string]any{"type": "session", "id": sid, "cwd": table.Cwd}},
 		ev("session_start", map[string]any{"reason": "startup"}),
 	}
@@ -924,7 +930,7 @@ func TestReplayPathTable(t *testing.T) {
 			"stopReason": "toolUse", "timestamp": at, "durationMs": 1.0, "content": []any{}}}),
 		ev("session_shutdown", map[string]any{"reason": "quit"}),
 	)
-	r := replay(t, writeLines(t, lines), replayOptions{})
+	r := replay(t, writeLines(t, lines), replayOptions{Home: table.Home})
 	edits := r.hooks("pi-file-edit")
 	if len(edits) != len(files) {
 		t.Fatalf("file edits = %d, want %d", len(edits), len(files))

@@ -48,10 +48,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 	if err != nil {
 		return nil, err
 	}
-	var piRoots []pisession.Root
-	if runtime.GOOS != "windows" {
-		piRoots, _ = pisession.PiSessionRoots()
-	}
+	piRoots, _ := pisession.PiSessionRoots()
 	now := opts.Now
 	if now.IsZero() {
 		now = time.Now()

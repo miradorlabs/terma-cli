@@ -1,9 +1,6 @@
-//go:build !windows
-
 package opencode
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -185,9 +182,7 @@ func TestOpenCodeV1MovedSessionRoutesEachTurnAndDropsTheTitle(t *testing.T) {
 	}
 
 	alias := filepath.Join(t.TempDir(), "alias")
-	if err := osSymlink(repoA, alias); err != nil {
-		t.Fatal(err)
-	}
+	symlinkOrSkip(t, repoA, alias)
 	g := newFixture(t, filepath.Join(dataDir, "opencode-alias.db"), ddlV1)
 	g.v1Session("ses_alias", "", repoA, "Aliased", t0)
 	g.v1Msg("ses_alias", "u1", at, userMsg(at))
@@ -357,5 +352,3 @@ func TestOpenCodeSanitizesAndTruncatesLikeTheLivePlugin(t *testing.T) {
 		t.Errorf("title = %v", ti)
 	}
 }
-
-func osSymlink(target, link string) error { return os.Symlink(target, link) }

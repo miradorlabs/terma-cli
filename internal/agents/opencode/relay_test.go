@@ -39,9 +39,6 @@ type relayRig struct {
 
 func newRelayRig(t *testing.T, version string) *relayRig {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake opencode is a shell script")
-	}
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(dir, "data"))
@@ -53,6 +50,9 @@ func newRelayRig(t *testing.T, version string) *relayRig {
 		logs:   filepath.Join(dir, "data", "opencode", "log"),
 		terma:  filepath.Join(dir, "terma", "bin", "terma"),
 	}
+	if runtime.GOOS == "windows" {
+		r.terma += ".exe"
+	}
 	writeExec(t, r.terma, "#!/bin/sh\nexit 0\n")
 	r.opencode(t, version)
 	t.Setenv("PATH", r.bin)
@@ -61,6 +61,10 @@ func newRelayRig(t *testing.T, version string) *relayRig {
 
 func (r *relayRig) opencode(t *testing.T, version string) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		writeExec(t, filepath.Join(r.bin, "opencode.bat"), "@echo "+version+"\r\n")
+		return
+	}
 	writeExec(t, filepath.Join(r.bin, "opencode"), "#!/bin/sh\necho "+version+"\n")
 }
 
@@ -237,6 +241,9 @@ func TestRelayProblemEachCheckAlone(t *testing.T) {
 			"OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example.com", "unset it", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			if c.name == "terma not executable" && runtime.GOOS == "windows" {
+				t.Skip("Windows has no execute bit")
+			}
 			r := newRelayRig(t, "1.19.6")
 			r.setup(t)
 			c.fault(t, r)

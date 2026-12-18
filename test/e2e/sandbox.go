@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -195,15 +196,12 @@ func (sb *Sandbox) Setup(env []string, args ...string) string {
 func (sb *Sandbox) trySetup(env []string, args ...string) (string, error) {
 	t := sb.T
 	t.Helper()
-	shim := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma")
+	shim := filepath.Join(sb.pathDir(), exeName("terma"))
 	data, err := os.ReadFile(sb.Terma)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(shim+".tmp", data, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(shim+".tmp", shim); err != nil {
+	if err := replaceExecutable(shim, data); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -267,16 +265,17 @@ func (sb *Sandbox) termaConfigEnv() []string {
 func (sb *Sandbox) gitConfigGlobal() string { return filepath.Join(sb.Dir, "gitconfig") }
 
 func (sb *Sandbox) baseEnv() []string {
-	path := sb.binDir()
+	dirs := []string{sb.pathDir()}
 	if sb.Terma != "" {
-		path += filepath.Dir(sb.Terma) + ":"
+		dirs = append(dirs, filepath.Dir(sb.Terma))
 	}
-	path += "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-	for p := range strings.SplitSeq(os.Getenv("PATH"), ":") {
-		if p != "" && !strings.Contains(path, p) {
-			path += ":" + p
+	dirs = append(dirs, systemPath...)
+	for p := range strings.SplitSeq(os.Getenv("PATH"), string(os.PathListSeparator)) {
+		if p != "" && !slices.Contains(dirs, p) {
+			dirs = append(dirs, p)
 		}
 	}
+	path := strings.Join(dirs, string(os.PathListSeparator))
 	var env []string
 	if sb.Mode == RealLogin {
 		for _, kv := range os.Environ() {
@@ -290,7 +289,7 @@ func (sb *Sandbox) baseEnv() []string {
 			env = append(env, kv)
 		}
 	} else {
-		env = []string{"HOME=" + sb.Home, "LANG=en_US.UTF-8", "TMPDIR=" + os.TempDir()}
+		env = append([]string{"HOME=" + sb.Home, "LANG=en_US.UTF-8", "TMPDIR=" + os.TempDir()}, hostEnv(sb.Home)...)
 		switch {
 		case sb.cleanRoom:
 			env = append(env, "SHELL="+cleanRoomShell())
@@ -310,13 +309,13 @@ func (sb *Sandbox) baseEnv() []string {
 	return append(env, sb.ExtraEnv...)
 }
 
-func (sb *Sandbox) binDir() string {
+func (sb *Sandbox) pathDir() string {
 	dir := filepath.Join(sb.Dir, "path")
 	if _, err := os.Stat(dir); err != nil {
 		_ = os.MkdirAll(dir, 0o755)
 		for _, b := range []Binary{sb.Claude, sb.Codex} {
 			if b.Path != "" && filepath.IsAbs(b.Path) {
-				_ = os.Symlink(b.Path, filepath.Join(dir, b.Harness))
+				_ = linkBinary(b.Path, dir, b.Harness)
 			}
 		}
 		if !sb.cleanRoom {
@@ -324,22 +323,14 @@ func (sb *Sandbox) binDir() string {
 			sb.writeShim()
 		}
 	}
-	return dir + ":"
+	return dir
 }
 
-func (sb *Sandbox) writeShim() {
-	shim := "#!/bin/sh\n" +
-		"# Records a hook's stdin, then runs terma with it. Written by the live suite.\n" +
-		"if [ \"$1\" = hook ]; then\n" +
-		"  e=\"$2\"; [ \"$e\" = --user ] && e=\"$3\"\n" +
-		"  f=\"" + sb.payloadDir() + "/$(date +%s%N)-$e.json\"\n" +
-		"  cat > \"$f\"\n" +
-		"  exec \"" + sb.Terma + "\" \"$@\" < \"$f\"\n" +
-		"fi\n" +
-		"exec \"" + sb.Terma + "\" \"$@\"\n"
-	path := filepath.Join(sb.Dir, "path", "terma")
-	_ = os.WriteFile(path+".tmp", []byte(shim), 0o755)
-	_ = os.Rename(path+".tmp", path)
+func (sb *Sandbox) LinkHarness(target, name string) {
+	sb.T.Helper()
+	if err := linkBinary(abs(target), sb.pathDir(), name); err != nil {
+		sb.T.Fatal(err)
+	}
 }
 
 func (sb *Sandbox) payloadDir() string { return filepath.Join(sb.Dir, "hook-payloads") }

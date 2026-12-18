@@ -18,6 +18,7 @@ func TestMain(m *testing.M) {
 	if out := os.Getenv("TERMA_STUB_OUT"); out != "" {
 		in, _ := io.ReadAll(os.Stdin)
 		_ = os.WriteFile(out, []byte(strings.Join(os.Args[1:], " ")+"\n"+string(in)), 0o600)
+		_ = os.WriteFile(out+".env", []byte(os.Getenv("TERMA_CONFIG_DIR")), 0o600)
 		os.Exit(2)
 	}
 	os.Exit(m.Run())
@@ -102,5 +103,112 @@ func TestWindowsHookCommandRunsUnderCodexShells(t *testing.T) {
 				t.Fatalf("with terma gone: %v, output %q", err, output.String())
 			}
 		})
+	}
+}
+
+func TestCmdWrapRunsUnderCmd(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "Jo O'Neil (dev) é")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	terma := filepath.Join(dir, "terma.exe")
+	data, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(terma, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const payload = `{"conversationId":"c-1","hook_event_name":"Stop"}`
+	comspec := os.Getenv("COMSPEC")
+	run := func(line string) (string, error) {
+		c := exec.Command(comspec)
+		c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `"` + comspec + `" /d /s /c "` + line + `"`}
+		c.Stdin = strings.NewReader(payload)
+		var output bytes.Buffer
+		c.Stdout, c.Stderr = &output, &output
+		err := c.Run()
+		return output.String(), err
+	}
+
+	out := filepath.Join(t.TempDir(), "stub.out")
+	t.Setenv("TERMA_STUB_OUT", out)
+	line, ok := CmdWrap(UserHookCommand(terma)("antigravity-stop"))
+	if !ok {
+		t.Fatal("no cmd line")
+	}
+	if output, err := run(line); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("terma did not run: %v", err)
+	}
+	if args, stdin, _ := strings.Cut(string(got), "\n"); args != "hook --user antigravity-stop" || stdin != payload {
+		t.Fatalf("terma got %q", got)
+	}
+
+	gone, _ := CmdWrap(UserHookCommand(filepath.Join(dir, "gone.exe"))("antigravity-stop"))
+	if output, err := run(gone); err != nil || output != "" {
+		t.Fatalf("with terma gone: %v, output %q", err, output)
+	}
+}
+
+func TestCmdBareWrapRunsUnderCmdWithItsQuotesEscaped(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "terma-dév")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	terma := filepath.Join(dir, "terma.exe")
+	data, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(terma, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const payload = `{"session_id":"s-1","hook_event_name":"Stop"}`
+	configDir := filepath.Join(t.TempDir(), "José O'Neil", "terma")
+	run := func(line string) (string, error) {
+		c := exec.Command(os.Getenv("COMSPEC"), "/d", "/c", line)
+		c.Stdin = strings.NewReader(payload)
+		c.Env = append(os.Environ(), "TERMA_CONFIG_DIR=")
+		var output bytes.Buffer
+		c.Stdout, c.Stderr = &output, &output
+		err := c.Run()
+		return output.String(), err
+	}
+
+	out := filepath.Join(t.TempDir(), "stub.out")
+	t.Setenv("TERMA_STUB_OUT", out)
+	line, ok := CmdBareWrap(UserHookCommandIn(terma, map[string]string{envConfigDir: configDir})("muse-stop"))
+	if !ok {
+		t.Fatal("no bare cmd line")
+	}
+	if output, err := run(line); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("terma did not run: %v", err)
+	}
+	if args, stdin, _ := strings.Cut(string(got), "\n"); args != "hook --user muse-stop" || stdin != payload {
+		t.Fatalf("terma got %q", got)
+	}
+	if env, _ := os.ReadFile(out + ".env"); string(env) != configDir {
+		t.Fatalf("terma got TERMA_CONFIG_DIR=%q, want %q", env, configDir)
+	}
+
+	gone, _ := CmdBareWrap(UserHookCommand(filepath.Join(dir, "gone.exe"))("muse-stop"))
+	if output, err := run(gone); err != nil || output != "" {
+		t.Fatalf("with terma gone: %v, output %q", err, output)
 	}
 }

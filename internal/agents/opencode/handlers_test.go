@@ -2,6 +2,7 @@ package opencode
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,15 +30,15 @@ func TestOpenCodeSessionIsStampedOnItsCommit(t *testing.T) {
 		return hookrun.Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Version: "test"}
 	}
 
-	if err := sessionStart(ctx, env(`{"session_id":"ses_abc123","cwd":"`+root+`"}`)); err != nil {
+	if err := sessionStart(ctx, env(`{"session_id":"ses_abc123","cwd":`+jsonText(root)+`}`)); err != nil {
 		t.Fatal(err)
 	}
 	hookruntest.WriteFile(t, root, "src/a.go", "package src\n")
 	hookruntest.WriteFile(t, root, "src/b.go", "package src\n")
-	if err := fileEdit(ctx, env(`{"session_id":"ses_abc123","cwd":"`+root+`","file":"`+filepath.Join(root, "src", "a.go")+`","tool":"edit"}`)); err != nil {
+	if err := fileEdit(ctx, env(`{"session_id":"ses_abc123","cwd":`+jsonText(root)+`,"file":`+jsonText(filepath.Join(root, "src", "a.go"))+`,"tool":"edit"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := fileEdit(ctx, env(`{"session_id":"ses_abc123","cwd":"`+root+`","file":"src/b.go"}`)); err != nil {
+	if err := fileEdit(ctx, env(`{"session_id":"ses_abc123","cwd":`+jsonText(root)+`,"file":"src/b.go"}`)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -54,7 +55,7 @@ func TestOpenCodeSessionIsStampedOnItsCommit(t *testing.T) {
 		t.Fatalf("commit not stamped for OpenCode:\n%s", data)
 	}
 
-	if err := sessionEnd(ctx, env(`{"session_id":"ses_abc123","cwd":"`+root+`","reason":"deleted"}`)); err != nil {
+	if err := sessionEnd(ctx, env(`{"session_id":"ses_abc123","cwd":`+jsonText(root)+`,"reason":"deleted"}`)); err != nil {
 		t.Fatal(err)
 	}
 	events, _, _ := sp.Pending()
@@ -88,13 +89,13 @@ func TestOpenCodeChildSessionNamesItsParent(t *testing.T) {
 	env := func(stdin string) hookrun.Env {
 		return hookrun.Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Stdin: strings.NewReader(stdin), Spool: sp, Version: "test"}
 	}
-	if err := sessionStart(ctx, env(`{"session_id":"ses_child","cwd":"`+root+`","parent_session_id":"ses_parent"}`)); err != nil {
+	if err := sessionStart(ctx, env(`{"session_id":"ses_child","cwd":`+jsonText(root)+`,"parent_session_id":"ses_parent"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := sessionStart(ctx, env(`{"session_id":"ses_root","cwd":"`+root+`"}`)); err != nil {
+	if err := sessionStart(ctx, env(`{"session_id":"ses_root","cwd":`+jsonText(root)+`}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := sessionStart(ctx, env(`{"session_id":"ses_odd","cwd":"`+root+`","parent_session_id":"../etc"}`)); err != nil {
+	if err := sessionStart(ctx, env(`{"session_id":"ses_odd","cwd":`+jsonText(root)+`,"parent_session_id":"../etc"}`)); err != nil {
 		t.Fatal(err)
 	}
 	events := hookruntest.Spooled(t, sp)
@@ -116,10 +117,10 @@ func TestOpenCodeChildSessionNeverBecomesTheActiveOne(t *testing.T) {
 	env := func(stdin string, args ...string) hookrun.Env {
 		return hookrun.Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Version: "test"}
 	}
-	if err := sessionStart(ctx, env(`{"session_id":"ses_person","cwd":"`+root+`"}`)); err != nil {
+	if err := sessionStart(ctx, env(`{"session_id":"ses_person","cwd":`+jsonText(root)+`}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := sessionStart(ctx, env(`{"session_id":"ses_child","cwd":"`+root+`","parent_session_id":"ses_person"}`)); err != nil {
+	if err := sessionStart(ctx, env(`{"session_id":"ses_child","cwd":`+jsonText(root)+`,"parent_session_id":"ses_person"}`)); err != nil {
 		t.Fatal(err)
 	}
 	active, _ := hookruntest.Store(t, root).Active(time.Now(), 0)
@@ -130,4 +131,9 @@ func TestOpenCodeChildSessionNeverBecomesTheActiveOne(t *testing.T) {
 	if len(events) != 2 || events[1].SessionID != "ses_child" || events[1].Attrs[semconv.TermaSessionParentIDKey] != "ses_person" {
 		t.Fatalf("events: %+v", events)
 	}
+}
+
+func jsonText(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

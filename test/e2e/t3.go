@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -98,7 +97,7 @@ func (sb *Sandbox) StartT3(b Binary, env ...string) *T3 {
 	x.cmd.Dir = sb.Repo
 	x.cmd.Env = x.env
 	x.cmd.Stdout, x.cmd.Stderr = &x.out, &x.out
-	x.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	x.cmd.SysProcAttr = ownGroup()
 	x.cmd.WaitDelay = 5 * time.Second
 	if err := x.cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -215,16 +214,16 @@ func (x *T3) Stop() {
 			return
 		}
 		pgid := x.cmd.Process.Pid
-		_ = syscall.Kill(-pgid, syscall.SIGINT)
+		interruptGroup(pgid)
 		done := make(chan struct{})
 		go func() { _ = x.cmd.Wait(); close(done) }()
 		select {
 		case <-done:
 		case <-time.After(15 * time.Second):
-			_ = syscall.Kill(-pgid, syscall.SIGKILL)
+			killGroup(pgid)
 			<-done
 		}
-		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		killGroup(pgid)
 	})
 }
 

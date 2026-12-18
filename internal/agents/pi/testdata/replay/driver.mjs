@@ -7,6 +7,7 @@ const lines = readFileSync(opts.recording, "utf8").split("\n").filter(Boolean).m
 mkdirSync(opts.out, { recursive: true })
 
 const proc = lines.find((l) => l.e === "_process") ?? {}
+if (proc.platform) Object.defineProperty(process, "platform", { value: proc.platform })
 const extDir = dirname(opts.ext)
 function fakeModule(name, source) {
   const dir = join(extDir, "node_modules", ...name.split("/"))

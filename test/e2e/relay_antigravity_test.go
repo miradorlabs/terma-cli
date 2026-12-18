@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -34,7 +35,7 @@ func TestRelayAntigravity(t *testing.T) {
 				target := filepath.Join(sb.Repo, "agy-new.txt")
 				provider := httptest.NewServer(antigravityProvider(&calls,
 					antigravityCall{name: "write_file", args: map[string]any{"Path": target, "Content": "TERMA_AGY_WRITE\n", "Overwrite": true}},
-					antigravityCall{name: "run_command", args: antigravityShellArgs("printf TERMA_AGY_TOOL_%s OUTPUT")},
+					antigravityCall{name: "run_command", args: antigravityShellArgs(printJoined("TERMA_AGY_TOOL_", "OUTPUT"))},
 				))
 				t.Cleanup(provider.Close)
 				sb.UseAntigravity(b, provider.URL)
@@ -49,7 +50,7 @@ func TestRelayAntigravity(t *testing.T) {
 					t.Fatalf("terma setup wrote no agy hooks: %v\n%s", err, hooks)
 				}
 				settings, err := os.ReadFile(filepath.Join(sb.Home, ".gemini", "antigravity-cli", "settings.json"))
-				if err != nil || !strings.Contains(string(settings), `"modelProvider"`) || !strings.Contains(string(settings), "antigravity-statusline") {
+				if err != nil || !strings.Contains(string(settings), `"modelProvider"`) || runtime.GOOS != "windows" && !strings.Contains(string(settings), "antigravity-statusline") {
 					t.Fatalf("agy settings after setup: %v\n%s", err, settings)
 				}
 				sid := sb.AntigravityRun(b, sb.Repo, "Make the change. TERMA_AGY_PROMPT")
@@ -63,7 +64,7 @@ func TestRelayAntigravity(t *testing.T) {
 				if got := starts[0].Attrs["gen_ai.main_agent.name"]; got != "antigravity" {
 					t.Errorf("gen_ai.main_agent.name = %q, want antigravity", got)
 				}
-				if got := starts[0].Attrs["terma.main_agent.version"]; got != b.Version {
+				if got := starts[0].Attrs["terma.main_agent.version"]; got != b.Version && (runtime.GOOS != "windows" || got != "") {
 					t.Errorf("terma.main_agent.version = %q, want %q", got, b.Version)
 				}
 				if len(sb.Delivered("terma.model_call", sid, 30*time.Second)) == 0 {

@@ -476,8 +476,8 @@ func TestPiBelowTheMinimum(t *testing.T) {
 	}
 	skipUnlessSelected(t, "pi")
 	sb := New(t, Isolated)
-	sb.writeAbs(filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "pi"), "#!/bin/sh\necho 1.4.9\n")
-	if err := os.Chmod(filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "pi"), 0o755); err != nil {
+	sb.writeAbs(filepath.Join(sb.pathDir(), "pi"), "#!/bin/sh\necho 1.4.9\n")
+	if err := os.Chmod(filepath.Join(sb.pathDir(), "pi"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	recorded := sb.recordedHarnesses()

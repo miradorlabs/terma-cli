@@ -17,7 +17,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -84,7 +83,7 @@ func sshOptions(via []string) []string {
 func (l *esLauncher) command(ctx context.Context, args ...string) *exec.Cmd {
 	argv := append(append(slices.Clone(l.prefix), "sudo", "-n", "/usr/bin/eslogger"), args...)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = ownGroup()
 	cmd.Cancel = func() error { return nil }
 	cmd.WaitDelay = 15 * time.Second
 	return cmd

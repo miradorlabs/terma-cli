@@ -173,19 +173,17 @@ func TestEveryToolLabelIsASessionKey(t *testing.T) {
 	}
 }
 
-func TestAntigravityIsComingSoonOnWindows(t *testing.T) {
+func TestShippedHarnessesAreSupported(t *testing.T) {
 	t.Parallel()
-	for goos, want := range map[string]bool{"linux": true, "darwin": true, "windows": false} {
-		r := AgentsOn("", goos)
-		for _, name := range []string{"antigravity", "grok", "pi", "muse"} {
-			if got := r.IsSupported(name); got != want {
-				t.Errorf("%s: %s supported = %v, want %v", goos, name, got, want)
-			}
+	r := Agents("")
+	for _, name := range []string{"claude", "codex", "copilot", "omp", "antigravity", "grok", "opencode", "pi", "muse"} {
+		if !r.IsSupported(name) {
+			t.Errorf("%s is not supported", name)
 		}
-		for _, name := range []string{"claude", "codex", "copilot"} {
-			if !r.IsSupported(name) {
-				t.Errorf("%s: %s should stay supported", goos, name)
-			}
+	}
+	for _, name := range []string{"cursor", "hermes", "dsh"} {
+		if r.IsSupported(name) {
+			t.Errorf("%s is supported, want Coming Soon", name)
 		}
 	}
 }

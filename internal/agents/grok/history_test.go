@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -185,7 +186,7 @@ func TestGrokHistoryDiscovery(t *testing.T) {
 	if f := got[sessD]; len(f.ExtraPaths) != 2 || !strings.HasSuffix(f.ExtraPaths[1], grokCwdName) {
 		t.Errorf("a session that relies on .cwd = %+v", f)
 	}
-	if os.Getuid() != 0 {
+	if runtime.GOOS != "windows" && os.Geteuid() != 0 {
 		if f := got[sessB]; f.CompanionReadError == "" || !f.ModTime.IsZero() || f.OutsideSince || f.Active {
 			t.Errorf("unreadable session = %+v", f)
 		}

@@ -42,7 +42,7 @@ func forEachCopilot(t *testing.T, run func(t *testing.T, b Binary)) {
 func (sb *Sandbox) UseCopilot(b Binary) {
 	t := sb.T
 	t.Helper()
-	if err := os.Symlink(b.Path, filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "copilot")); err != nil {
+	if err := os.Symlink(b.Path, filepath.Join(sb.pathDir(), "copilot")); err != nil {
 		t.Fatal(err)
 	}
 	sb.ExtraEnv = append(sb.ExtraEnv, "COPILOT_GITHUB_TOKEN="+os.Getenv("COPILOT_GITHUB_TOKEN"),
@@ -84,7 +84,7 @@ func (sb *Sandbox) CopilotRun(dir, prompt string) (session, output string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
 	defer cancel()
-	terma := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma")
+	terma := filepath.Join(sb.pathDir(), exeName("terma"))
 	cmd := exec.CommandContext(ctx, terma, "launch", "copilot", "--", "-p", prompt, "--allow-all-tools", "--no-color")
 	cmd.Dir = dir
 	cmd.Env = sb.termaEnv()

@@ -70,12 +70,7 @@ func piCall(id, name string, args map[string]any) openCodeStep {
 func (sb *Sandbox) UsePi(b Binary) string {
 	t := sb.T
 	t.Helper()
-	link := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "pi")
-	if _, err := os.Lstat(link); err != nil {
-		if err := os.Symlink(b.Path, link); err != nil {
-			t.Fatal(err)
-		}
-	}
+	sb.LinkHarness(b.Path, "pi")
 	sb.SetupAgents = append(sb.SetupAgents, "pi")
 	sb.RelayAgents = append(sb.RelayAgents, "pi")
 	out := sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())

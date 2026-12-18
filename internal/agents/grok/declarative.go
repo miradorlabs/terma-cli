@@ -6,7 +6,7 @@ import (
 )
 
 func (Agent) DeclarativeConfig(req agents.DeclarativeRequest) (agents.DeclarativeConfig, error) {
-	own, err := grokEventHooks(hookmgr.UserHookCommand(req.Terma))
+	own, err := grokEventHooks(hookmgr.UserHookCommand(req.Terma), false)
 	if err != nil {
 		return agents.DeclarativeConfig{}, err
 	}
