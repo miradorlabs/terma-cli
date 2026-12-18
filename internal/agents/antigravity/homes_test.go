@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -143,9 +142,6 @@ type refreshHome struct {
 
 func newRefreshHome(t *testing.T) refreshHome {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("terma does not refresh Antigravity's hooks on Windows")
-	}
 	home := isolatedHome(t)
 	t.Setenv("PATH", t.TempDir())
 	t3 := filepath.Join(home, ".t3")

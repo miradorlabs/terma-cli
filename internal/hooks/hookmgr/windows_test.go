@@ -104,3 +104,55 @@ func TestWindowsHookCommandRunsUnderCodexShells(t *testing.T) {
 		})
 	}
 }
+
+func TestCmdWrapRunsUnderCmd(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "Jo O'Neil (dev) é")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	terma := filepath.Join(dir, "terma.exe")
+	data, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(terma, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const payload = `{"conversationId":"c-1","hook_event_name":"Stop"}`
+	comspec := os.Getenv("COMSPEC")
+	run := func(line string) (string, error) {
+		c := exec.Command(comspec)
+		c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `"` + comspec + `" /d /s /c "` + line + `"`}
+		c.Stdin = strings.NewReader(payload)
+		var output bytes.Buffer
+		c.Stdout, c.Stderr = &output, &output
+		err := c.Run()
+		return output.String(), err
+	}
+
+	out := filepath.Join(t.TempDir(), "stub.out")
+	t.Setenv("TERMA_STUB_OUT", out)
+	line, ok := CmdWrap(UserHookCommand(terma)("antigravity-stop"))
+	if !ok {
+		t.Fatal("no cmd line")
+	}
+	if output, err := run(line); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("terma did not run: %v", err)
+	}
+	if args, stdin, _ := strings.Cut(string(got), "\n"); args != "hook --user antigravity-stop" || stdin != payload {
+		t.Fatalf("terma got %q", got)
+	}
+
+	gone, _ := CmdWrap(UserHookCommand(filepath.Join(dir, "gone.exe"))("antigravity-stop"))
+	if output, err := run(gone); err != nil || output != "" {
+		t.Fatalf("with terma gone: %v, output %q", err, output)
+	}
+}

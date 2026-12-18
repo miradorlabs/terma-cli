@@ -133,3 +133,46 @@ func TestShellWrapRoundTripAndOwnership(t *testing.T) {
 		t.Fatalf("WithoutTerma(user sh -c) = %s, %v, %v", rest, removed, err)
 	}
 }
+
+func TestCmdWrapShapeAndOwnership(t *testing.T) {
+	t.Parallel()
+	terma := `C:\Users\Jo O'Neil\terma (dev)\terma.exe`
+	inner := UserHookCommand(terma)("antigravity-stop")
+	got, ok := CmdWrap(inner)
+	if want := `if exist "` + terma + `" "` + terma + `" hook --user antigravity-stop & exit 0`; !ok || got != want {
+		t.Fatalf("CmdWrap = %q, %v; want %q", got, ok, want)
+	}
+	if !ownedHookCommand(got) {
+		t.Fatalf("cmd line not recognized as terma's: %s", got)
+	}
+	if paths := TermaPaths([]byte(`{"terma":{"Stop":[{"command":` + jsonString(got) + `}]}}`)); len(paths) != 1 || paths[0] != terma {
+		t.Fatalf("TermaPaths = %q", paths)
+	}
+	cmdEntry := json.RawMessage(`{"type":"command","command":` + jsonString(got) + `}`)
+	shEntry := json.RawMessage(`{"type":"command","command":` + jsonString(ShellWrap(inner)) + `}`)
+	if !SameHookEntry(cmdEntry, cmdEntry) || SameHookEntry(shEntry, cmdEntry) {
+		t.Fatal("a cmd line must match itself and not the sh -c line it replaces")
+	}
+	if rest, removed, err := WithoutTerma(cmdEntry); err != nil || !removed || rest != nil {
+		t.Fatalf("WithoutTerma(cmd line) = %s, %v, %v", rest, removed, err)
+	}
+	for _, other := range []string{
+		UserHookCommand("terma")("antigravity-stop"),
+		UserHookCommandIn(terma, map[string]string{envTermaEnv: "dev"})("antigravity-stop"),
+		UserHookCommand(`C:\Users\100%\terma.exe`)("antigravity-stop"),
+		UserHookCommand(`C:\a&b\terma.exe`)("antigravity-stop"),
+	} {
+		if line, ok := CmdWrap(other); ok {
+			t.Fatalf("a cmd line %q made from %q", line, other)
+		}
+	}
+	for _, theirs := range []string{
+		`if exist "C:\a\terma.exe" "C:\b\terma.exe" hook --user antigravity-stop & exit 0`,
+		`if exist "C:\a\terma.exe" "C:\a\terma.exe" hook --user antigravity-stop & del x & exit 0`,
+		`if exist "C:\a&b\terma.exe" "C:\a&b\terma.exe" hook --user antigravity-stop & exit 0`,
+	} {
+		if ownedHookCommand(theirs) {
+			t.Fatalf("claimed as terma's: %s", theirs)
+		}
+	}
+}

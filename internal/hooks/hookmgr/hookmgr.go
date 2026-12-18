@@ -53,16 +53,41 @@ func ShellWrap(command string) string {
 	return "sh -c " + shellQuote(command)
 }
 
-func unwrapShellHook(command string) (string, bool) {
-	m := shellWrapShape().FindStringSubmatch(command)
-	if m == nil {
-		return command, false
+var cmdWrapShape = sync.OnceValue(func() *regexp.Regexp {
+	return regexp.MustCompile(`^if exist "([^"]+)" "([^"]+)" hook --user ([a-z0-9-]+) & exit 0$`)
+})
+
+func CmdWrap(command string) (string, bool) {
+	terma, env, event, bare, ok := parseUserHook(command)
+	if !ok || bare || len(env) > 0 || !shellSafe(terma) {
+		return "", false
 	}
-	inner := strings.ReplaceAll(m[1][1:len(m[1])-1], `'\''`, "'")
-	if ShellWrap(inner) != command {
-		return command, false
+	q := `"` + terma + `"`
+	return "if exist " + q + " " + q + " hook --user " + event + " & exit 0", true
+}
+
+type hookWrap int
+
+const (
+	wrapNone hookWrap = iota
+	wrapShell
+	wrapCmd
+)
+
+func unwrapHook(command string) (string, hookWrap) {
+	if m := shellWrapShape().FindStringSubmatch(command); m != nil {
+		inner := strings.ReplaceAll(m[1][1:len(m[1])-1], `'\''`, "'")
+		if ShellWrap(inner) == command {
+			return inner, wrapShell
+		}
 	}
-	return inner, true
+	if m := cmdWrapShape().FindStringSubmatch(command); m != nil && m[1] == m[2] {
+		inner := UserHookCommand(m[1])(m[3])
+		if wrapped, ok := CmdWrap(inner); ok && wrapped == command {
+			return inner, wrapCmd
+		}
+	}
+	return command, wrapNone
 }
 
 func parseUserHookCommand(command string) (bin, event string, bare, ok bool) {
@@ -71,7 +96,7 @@ func parseUserHookCommand(command string) (bin, event string, bare, ok bool) {
 }
 
 func parseUserHook(command string) (bin string, env map[string]string, event string, bare, ok bool) {
-	command, _ = unwrapShellHook(command)
+	command, _ = unwrapHook(command)
 	m := userHookParts().FindStringSubmatch(command)
 	if m == nil {
 		m, bare = bareHookParts().FindStringSubmatch(command), true
