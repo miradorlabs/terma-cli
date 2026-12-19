@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -25,12 +26,20 @@ func publishGuide(t *testing.T, dir string, e Envelope) {
 	}
 }
 
-func TestLoadSelectsOverrideThenAccountGuideThenEmbedded(t *testing.T) {
+func TestLoadWithoutGuideHasNoFollows(t *testing.T) {
+	for _, dir := range []string{"", t.TempDir()} {
+		if d := Load(dir, firstAccount); d.Loaded() || len(d.follows) != 0 || d.followID != "" {
+			t.Fatalf("unexpected guide for %q: %+v", dir, d)
+		}
+	}
+}
+
+func TestLoadSelectsOverrideThenAccountGuide(t *testing.T) {
 	noFollows(t)
 	dir := t.TempDir()
-	publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+	publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	for _, account := range []string{"", secondAccount} {
-		if d := Load(dir, account); d.Source != SourceEmbedded || d.key() != Embedded().key() {
+		if d := Load(dir, account); d.Loaded() {
 			t.Fatalf("account %q got %s", account, d.Source)
 		}
 	}
@@ -38,7 +47,7 @@ func TestLoadSelectsOverrideThenAccountGuideThenEmbedded(t *testing.T) {
 		t.Fatalf("guide = %s v%d", d.Source, d.Version)
 	}
 	path := filepath.Join(t.TempDir(), "coach.md")
-	if err := os.WriteFile(path, liveDoc("5", "OVERRIDE"), 0o600); err != nil {
+	if err := os.WriteFile(path, liveDoc(t, "5", "OVERRIDE"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := UsePack(dir, path); err != nil {
@@ -55,7 +64,7 @@ func TestLoadSelectsOverrideThenAccountGuideThenEmbedded(t *testing.T) {
 	}
 }
 
-func TestLoadFallsBackWhenTheServerEnvelopeIsInvalid(t *testing.T) {
+func TestLoadRejectsInvalidServerEnvelope(t *testing.T) {
 	for name, change := range map[string]func(*Envelope){
 		"account":     func(e *Envelope) { e.Account = secondAccount },
 		"format":      func(e *Envelope) { e.FormatMajor++ },
@@ -67,7 +76,7 @@ func TestLoadFallsBackWhenTheServerEnvelopeIsInvalid(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			noFollows(t)
 			dir := t.TempDir()
-			publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+			publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 			e, _, ok := ReadEnvelope(dir, firstAccount)
 			if !ok {
 				t.Fatal("valid envelope missing")
@@ -80,7 +89,7 @@ func TestLoadFallsBackWhenTheServerEnvelopeIsInvalid(t *testing.T) {
 			if err := os.WriteFile(ServerPath(dir, firstAccount), data, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if d := Load(dir, firstAccount); d.Source != SourceEmbedded || d.key() != Embedded().key() {
+			if d := Load(dir, firstAccount); d.Loaded() {
 				t.Fatalf("used invalid guide: %s v%d", d.Source, d.Version)
 			}
 		})
@@ -89,7 +98,7 @@ func TestLoadFallsBackWhenTheServerEnvelopeIsInvalid(t *testing.T) {
 
 func TestPublishRefusesASupersededAccount(t *testing.T) {
 	dir := t.TempDir()
-	err := Publish(dir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")), func() bool { return false })
+	err := Publish(dir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")), func() bool { return false })
 	if !errors.Is(err, ErrSuperseded) {
 		t.Fatalf("publish: %v", err)
 	}
@@ -101,7 +110,7 @@ func TestPublishRefusesASupersededAccount(t *testing.T) {
 func TestWipeServerKeepsOnlyTheSpecifiedAccount(t *testing.T) {
 	dir := t.TempDir()
 	for _, account := range []string{firstAccount, secondAccount} {
-		publishGuide(t, dir, guideEnvelope(account, liveDoc("4", "SERVER")))
+		publishGuide(t, dir, guideEnvelope(account, liveDoc(t, "4", "SERVER")))
 	}
 	server := filepath.Dir(ServerPath(dir, firstAccount))
 	other := filepath.Join(server, "other.txt")
@@ -143,7 +152,7 @@ func TestWipeServerKeepsOnlyTheSpecifiedAccount(t *testing.T) {
 		if _, err := os.Lstat(link); err != nil {
 			t.Errorf("removed symlink: %v", err)
 		}
-		publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+		publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 		linkedDir := t.TempDir()
 		if err := os.Mkdir(filepath.Join(linkedDir, DirName), 0o700); err != nil {
 			t.Fatal(err)
@@ -162,15 +171,60 @@ func TestWipeServerKeepsOnlyTheSpecifiedAccount(t *testing.T) {
 
 func serverSession(t *testing.T) Session {
 	t.Helper()
-	s := open(t, t.TempDir())
+	s := openSession(t, t.TempDir())
 	s.Account = firstAccount
 	return s
+}
+
+func TestSessionWaitsForGuideAndKeepsLocalMetrics(t *testing.T) {
+	s := serverSession(t)
+	silent := func(out string) {
+		t.Helper()
+		if out != "" || len(s.Nudges()) != 0 {
+			t.Fatalf("delivery without guide: %q, %+v", out, s.Nudges())
+		}
+	}
+	silent(s.Start(prof))
+	silent(s.Prompt(prof, "fix the failing test"))
+	fail := Call{Tool: "Bash", Input: "test", Failed: true}
+	silent(s.Tool(prof, nil, []Call{fail, fail, fail}, false))
+	s.update(func(st *state) {
+		if st.Calls != 3 || st.KindAt[kindFail] != 3 || len(st.Pending) != 1 || st.LastNudge != "" || st.Guide != "" {
+			t.Fatalf("unexpected tool state: %+v", st)
+		}
+	})
+	silent(s.Stop("> **:: Terma tip:** @theo normally runs tests.", false, func(c UsageCursor, _ time.Time) (UsageCursor, Usage) {
+		return c, Usage{Calls: 1, Input: 10}
+	}))
+	var usage, outcome bool
+	for _, r := range ReadRecords(s.StateDir) {
+		switch r.Event {
+		case EventInject, EventNudge, EventHabit:
+			t.Fatalf("unexpected record without guide: %+v", r)
+		case EventUsage:
+			usage = true
+		case EventOutcome:
+			outcome = true
+		}
+	}
+	if !usage || !outcome {
+		t.Fatalf("usage=%v outcome=%v", usage, outcome)
+	}
+
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
+	out := s.Prompt(prof, "continue")
+	if got := s.Nudges(); !strings.Contains(out, "SERVER") || strings.Contains(out, "updated") || len(got) != 2 || got[0].Kind != kindCore || got[1].Kind != kindFail {
+		t.Fatalf("first prompt with guide: %q, %+v", out, got)
+	}
+	if out := s.Take(prof); out != "" {
+		t.Fatalf("repeated core: %q", out)
+	}
 }
 
 func TestLegacySessionResendsCoreAndCheckIns(t *testing.T) {
 	noFollows(t)
 	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	if err := os.MkdirAll(filepath.Dir(s.path()), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +246,7 @@ func TestLegacySessionResendsCoreAndCheckIns(t *testing.T) {
 
 func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {
 	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "FIRST")))
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "FIRST")))
 	if out := s.Start(prof); !strings.Contains(out, "FIRST") || strings.Contains(out, "updated to") {
 		t.Fatalf("start: %q", out)
 	}
@@ -200,11 +254,11 @@ func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {
 		s.Prompt(prof, prompt)
 		return s.Prompt(prof, prompt)
 	}
-	section := render(Embedded(), prof, SectionLoops, "")
+	section := render(testGuide(t), prof, SectionLoops, "")
 	if out := repeat("first repeated prompt"); !strings.Contains(out, section) {
 		t.Fatalf("first section missing: %q", out)
 	}
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SECOND")))
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SECOND")))
 	if out := s.Take(prof); !strings.HasPrefix(out, "Terma coach updated to v4.\n") || !strings.Contains(out, "SECOND") {
 		t.Fatalf("revision: %q", out)
 	}
@@ -214,7 +268,7 @@ func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {
 	if out := repeat("second repeated prompt"); !strings.Contains(out, section) {
 		t.Fatalf("section not reset: %q", out)
 	}
-	next := guideEnvelope(firstAccount, liveDoc("5", "THIRD"))
+	next := guideEnvelope(firstAccount, liveDoc(t, "5", "THIRD"))
 	next.Version = 5
 	publishGuide(t, s.StateDir, next)
 	if out := s.Prompt(prof, "next"); !strings.HasPrefix(out, "Terma coach updated to v5.\n") || !strings.Contains(out, "THIRD") {
@@ -225,28 +279,29 @@ func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {
 	}
 }
 
-func TestServerFallbackResendsCoreSilently(t *testing.T) {
+func TestWipingServerGuideStopsDelivery(t *testing.T) {
 	noFollows(t)
 	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	s.Start(prof)
 	if err := WipeServer(s.StateDir, ""); err != nil {
 		t.Fatal(err)
 	}
-	if out := s.Take(prof); out != render(Embedded(), prof, SectionCore, "") {
-		t.Fatalf("fallback: %q", out)
-	}
-	if out := s.Take(prof); out != "" {
-		t.Fatalf("repeated fallback: %q", out)
+	if out := s.Take(prof); out != "" || len(s.Nudges()) != 0 {
+		t.Fatalf("after wipe: %q, %+v", out, s.Nudges())
 	}
 }
 
 func TestIdenticalServerCopyDoesNotReinject(t *testing.T) {
 	s := serverSession(t)
+	installGuide(t, s.StateDir)
 	s.Start(prof)
-	e := guideEnvelope(firstAccount, embedded)
-	e.Version = Embedded().Version
+	e := guideEnvelope(firstAccount, guideData(t))
+	e.Version = testGuide(t).Version
 	publishGuide(t, s.StateDir, e)
+	if err := ResetPack(s.StateDir); err != nil {
+		t.Fatal(err)
+	}
 	if d := Load(s.StateDir, firstAccount); d.Source != SourceServer {
 		t.Fatal("server copy missing")
 	}
@@ -257,7 +312,7 @@ func TestIdenticalServerCopyDoesNotReinject(t *testing.T) {
 
 func TestInjectAndNudgeRecordTheirGuideSource(t *testing.T) {
 	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	s.Start(prof)
 	s.Interrupted()
 	s.Take(prof)
@@ -282,14 +337,14 @@ func TestInjectAndNudgeRecordTheirGuideSource(t *testing.T) {
 
 func TestStartAfterARevisionResetsSections(t *testing.T) {
 	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "FIRST")))
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "FIRST")))
 	s.Start(prof)
-	section := render(Embedded(), prof, SectionLoops, "")
+	section := render(testGuide(t), prof, SectionLoops, "")
 	s.Prompt(prof, "first repeated prompt")
 	if out := s.Prompt(prof, "first repeated prompt"); !strings.Contains(out, section) {
 		t.Fatalf("first section missing: %q", out)
 	}
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SECOND")))
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SECOND")))
 	if out := s.Start(prof); !strings.Contains(out, "SECOND") {
 		t.Fatalf("start: %q", out)
 	}
@@ -302,7 +357,7 @@ func TestStartAfterARevisionResetsSections(t *testing.T) {
 func TestFollowChangeResendsCoreWithoutAnnouncingAServerUpdate(t *testing.T) {
 	usePacks(t, FollowConfig{Defaults: []string{"ada"}, MaxHabits: 8, MaxChars: 600}, adaLin)
 	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "SERVER")))
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	if out := s.Start(prof); !strings.Contains(out, "@ada normally") {
 		t.Fatalf("start: %q", out)
 	}

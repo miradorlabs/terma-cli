@@ -37,6 +37,7 @@ func TestNudgeEventExactAttributes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, dir, sp := hookruntest.Project(t)
+			d := hookruntest.CoachGuide(t, dir)
 			env := hookrun.Env{
 				Cwd:      root,
 				StateDir: dir,
@@ -55,9 +56,9 @@ func TestNudgeEventExactAttributes(t *testing.T) {
 				Count:        3,
 				Text:         "Try another tool after mcp/server:read-v1.0",
 				HabitID:      tc.habitID,
-				GuideID:      "default",
-				GuideVersion: 4,
-				GuideSource:  coach.SourceEmbedded,
+				GuideID:      d.ID,
+				GuideVersion: d.Version,
+				GuideSource:  d.Source,
 			}
 			env.EmitNudges(t.Context(), "testharness", "s1", "PostToolUse", "turn", []coach.Nudge{n})
 			events := hookruntest.Spooled(t, sp)
@@ -89,7 +90,8 @@ func TestEmitNudgesThroughSpoolAndOTLP(t *testing.T) {
 	env := hookrun.Env{Cwd: root, StateDir: dir, Spool: sp, Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID}
 	n := coach.Nudge{Kind: semconv.TermaNudgeKindFail, Tool: "run", Count: 3, Text: "Try another approach.\n" + coach.MuteHint, HabitID: "theo/narrow-test", GuideID: "rules", GuideVersion: 17, GuideSource: coach.SourceServer}
 	env.EmitNudges(t.Context(), "testharness", "s1", "PostToolUse", "turn", []coach.Nudge{n, n})
-	core := coach.Nudge{Kind: semconv.TermaNudgeKindCore, Text: "Core", GuideID: "default", GuideVersion: 4, GuideSource: coach.SourceEmbedded}
+	d := hookruntest.CoachGuide(t, dir)
+	core := coach.Nudge{Kind: semconv.TermaNudgeKindCore, Text: "Core", GuideID: d.ID, GuideVersion: d.Version, GuideSource: d.Source}
 	env.EmitNudges(t.Context(), "testharness", "s1", "SessionStart", "", []coach.Nudge{core, {Kind: "self"}, {Kind: semconv.TermaNudgeKindBackstop}})
 	events := hookruntest.Spooled(t, sp)
 	if len(events) != 3 {

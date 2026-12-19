@@ -457,8 +457,6 @@ const (
 	TermaCompactionTriggerManual = "manual"
 	// TermaGuideSourceServer is terma.guide.source server: The guide supplied by the server.
 	TermaGuideSourceServer = "server"
-	// TermaGuideSourceEmbedded is terma.guide.source embedded: The guide bundled with the CLI.
-	TermaGuideSourceEmbedded = "embedded"
 	// TermaGuideSourceOverride is terma.guide.source override: A locally selected guide.
 	TermaGuideSourceOverride = "override"
 	// TermaInstallMethodScript is terma.install.method script: A release binary terma replaces itself, from the install script or a release archive downloaded by hand.

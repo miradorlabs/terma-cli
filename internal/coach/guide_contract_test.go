@@ -117,8 +117,8 @@ func checkTermaLines(t *testing.T, text string) (kinds, habits map[string]bool, 
 	return kinds, habits, mutes
 }
 
-func TestEmbeddedGuideLineContract(t *testing.T) {
-	seen, habits, _ := checkTermaLines(t, string(embedded))
+func TestGuideLineContract(t *testing.T) {
+	seen, habits, _ := checkTermaLines(t, string(guideData(t)))
 	for _, kind := range []string{"check-in", "suggestion", "tip"} {
 		if !seen[kind] {
 			t.Errorf("missing %q template", kind)
@@ -136,7 +136,7 @@ func TestEmbeddedGuideLineContract(t *testing.T) {
 }
 
 func TestRenderedNudgeLineContract(t *testing.T) {
-	d := Load(t.TempDir(), "")
+	d := testGuide(t).withFollows(t.TempDir())
 	for section := range d.sections {
 		if suffix, ok := strings.CutPrefix(section, "nudge-"); ok {
 			if _, known := kinds[strings.ReplaceAll(suffix, "-", "_")]; !known {
@@ -146,7 +146,8 @@ func TestRenderedNudgeLineContract(t *testing.T) {
 	}
 	for k, spec := range kinds {
 		t.Run(k, func(t *testing.T) {
-			if d.Section(nudgeSection(k)) == "" {
+			template := d.Section(nudgeSection(k))
+			if template == "" {
 				t.Fatal("missing template")
 			}
 			habit, ok := d.nudgeHabit(k, nil, "")
@@ -155,7 +156,7 @@ func TestRenderedNudgeLineContract(t *testing.T) {
 			}
 			n := pending{Kind: k, Tool: "Bash", Count: 3}
 			for _, hint := range []bool{false, true} {
-				text := nudgeText(d, Profile{RulesFile: "AGENTS.md"}, n, hint, habitLine(habit), "")
+				text := nudgeText(d, Profile{RulesFile: "AGENTS.md"}, n, hint, habitLine(habit), template)
 				if !strings.Contains(text, "Followed habit: @theo normally ") || contractTemplateTokenRe.MatchString(text) {
 					t.Errorf("incomplete rendering: %q", text)
 				}

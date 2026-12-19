@@ -40,20 +40,10 @@ var adaLin = map[string][]byte{
 	"lin": packJSON("lin", 3, Habit{ID: "read-logs", Does: "reads the newest log lines before guessing"}),
 }
 
-func sessionFor(t *testing.T, dir, id string) Session {
-	t.Helper()
-	optIn(t, dir, time.Unix(1_799_000_000, 0))
-	s, ok := Open(dir, "", func(string) string { return "" }, prof.Harness, id, time.Unix(1_800_000_000, 0))
-	if !ok {
-		t.Fatal("Open refused a valid session")
-	}
-	return s
-}
-
 func TestFollowAddsHabitsAndUnfollowRestoresTheBase(t *testing.T) {
 	usePacks(t, FollowConfig{MaxHabits: 8, MaxChars: 600}, adaLin)
 	dir := t.TempDir()
-	s := sessionFor(t, dir, "sess-1")
+	s := open(t, dir)
 	base := s.renderCore(Load(dir, ""), prof)
 	if err := Follow(dir, "@Ada"); err != nil {
 		t.Fatal(err)
@@ -81,13 +71,13 @@ func TestFollowAddsHabitsAndUnfollowRestoresTheBase(t *testing.T) {
 		t.Fatalf("unfollow: %v", err)
 	}
 	dev := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dev, "coach.md"), liveDoc("5", "DEVPACK"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dev, "coach.md"), liveDoc(t, "5", "DEVPACK"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if d, err := UsePack(dir, dev); err != nil || d.Version != 5 || Load(dir, "").Version != 5 {
 		t.Fatalf("dev pack: %v", err)
 	}
-	if err := ResetPack(dir); err != nil || Load(dir, "").ID != DefaultID {
+	if err := ResetPack(dir); err != nil || Load(dir, "").Loaded() {
 		t.Fatalf("reset: %v %q", err, Load(dir, "").ID)
 	}
 }
@@ -123,7 +113,7 @@ func TestNudgeRecordsCarryThePackAndOutcome(t *testing.T) {
 		t.Fatalf("stats = %+v (records %+v)", fails, recs)
 	}
 	for _, r := range recs {
-		if r.Event == EventNudge && (r.Pack != DefaultID || r.PackVersion != Embedded().Version) {
+		if r.Event == EventNudge && (r.Pack != DefaultID || r.PackVersion != testGuide(t).Version) {
 			t.Fatalf("nudge record lacks the pack: %+v", r)
 		}
 	}
@@ -158,9 +148,9 @@ func TestNudgeRecordCarriesItsOwnInjectedTokens(t *testing.T) {
 
 func TestTheoIsFollowedByDefaultUntilUnfollowed(t *testing.T) {
 	dir := t.TempDir()
-	s := sessionFor(t, dir, "sess-1")
+	s := open(t, dir)
 	withDefault := Load(dir, "")
-	if got := Following(dir); len(got) != 1 || got[0] != "theo" || withDefault.key() == Embedded().key() {
+	if got := Following(dir); len(got) != 1 || got[0] != "theo" || withDefault.key() == testGuide(t).key() {
 		t.Fatalf("fresh state follows %v, pack %q", got, withDefault.ID)
 	}
 	if err := os.MkdirAll(filepath.Dir(followPath(dir)), 0o700); err != nil {
@@ -184,7 +174,7 @@ func TestTheoIsFollowedByDefaultUntilUnfollowed(t *testing.T) {
 	if err := Unfollow(dir, "@theo"); err != nil {
 		t.Fatal(err)
 	}
-	if got := Following(dir); len(got) != 0 || Load(dir, "").key() != Embedded().key() {
+	if got := Following(dir); len(got) != 0 || Load(dir, "").key() != testGuide(t).key() {
 		t.Fatalf("after unfollow: %v %q", got, Load(dir, "").key())
 	}
 	if data, _ := os.ReadFile(followPath(dir)); string(data) != "-theo\n" {
@@ -247,7 +237,7 @@ var fitPacks = map[string][]byte{
 func TestEveryNudgeCarriesOneFollowedHabit(t *testing.T) {
 	usePacks(t, FollowConfig{Defaults: []string{"ada", "lin"}, MaxHabits: 8, MaxChars: 600}, fitPacks)
 	dir := t.TempDir()
-	s := sessionFor(t, dir, "sess-1")
+	s := open(t, dir)
 	s.Start(prof)
 	s.Prompt(prof, "rename the upload client")
 	for _, f := range []string{"/a.go", "/b.go", "/c.go"} {
@@ -274,7 +264,7 @@ func TestEveryNudgeCarriesOneFollowedHabit(t *testing.T) {
 
 func TestNudgeHabitMatchesTheKind(t *testing.T) {
 	usePacks(t, FollowConfig{Defaults: []string{"ada", "lin"}, MaxHabits: 8, MaxChars: 600}, fitPacks)
-	d := Load(t.TempDir(), "")
+	d := testGuide(t).withFollows(t.TempDir())
 	for kind, want := range map[string]string{
 		kindBigTurn:   "ada/plan-first",
 		kindNoTest:    "ada/narrow-test",
@@ -288,14 +278,14 @@ func TestNudgeHabitMatchesTheKind(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", kind, r.key(), want)
 		}
 	}
-	if _, ok := Load(t.TempDir(), "").nudgeHabit(kindFail, nil, ""); !ok {
+	if _, ok := testGuide(t).withFollows(t.TempDir()).nudgeHabit(kindFail, nil, ""); !ok {
 		t.Fatal("no habit with defaults")
 	}
 }
 
 func TestNudgeHabitsRotateWithinASession(t *testing.T) {
 	usePacks(t, FollowConfig{Defaults: []string{"ada", "lin"}, MaxHabits: 8, MaxChars: 600}, fitPacks)
-	d := Load(t.TempDir(), "")
+	d := testGuide(t).withFollows(t.TempDir())
 	var st state
 	pick := func(kind string) string {
 		r, _ := d.nudgeHabit(kind, st.HabitUsed, st.LastHabit)
@@ -320,7 +310,7 @@ func TestNudgeHabitsRotateWithinASession(t *testing.T) {
 		t.Fatalf("a lone matching habit repeated: %q", r.key())
 	}
 	dir := t.TempDir()
-	s := sessionFor(t, dir, "sess-1")
+	s := open(t, dir)
 	s.Start(prof)
 	var habits []string
 	for i, prompt := range []string{"rename the upload client", "now the download client", "and the cache client"} {
@@ -345,7 +335,7 @@ func TestNudgeHabitsRotateWithinASession(t *testing.T) {
 func TestAnyFollowedHandleCreditsItsHabit(t *testing.T) {
 	usePacks(t, FollowConfig{Defaults: []string{"ada", "lin"}, MaxHabits: 8, MaxChars: 600}, adaLin)
 	dir := t.TempDir()
-	s := sessionFor(t, dir, "sess-1")
+	s := open(t, dir)
 	s.Start(prof)
 	s.Prompt(prof, "fix the upload crash")
 	s.Stop("Fixed.\n\n> **:: Terma check-in:** clean fix. @ada normally reproduces the bug in a failing test before fixing it — worth it here.", false, nil)
@@ -377,6 +367,7 @@ func TestHundredsOfFollowsStayWithinTheBudgetAndRotate(t *testing.T) {
 	if len(Following(dir)) != 200 {
 		t.Fatalf("following %d", len(Following(dir)))
 	}
+	installGuide(t, dir)
 	d := Load(dir, "")
 	seen := map[string]bool{}
 	for _, id := range []string{"sess-1", "sess-2", "sess-3", "sess-4"} {
@@ -421,7 +412,7 @@ func TestOnlyCodeEditsCountAsUntested(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			s := sessionFor(t, dir, "sess-1")
+			s := open(t, dir)
 			s.Start(prof)
 			s.Prompt(prof, "update the thing")
 			s.Observe(tc.calls...)

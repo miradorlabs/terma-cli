@@ -76,7 +76,7 @@ func TestLevelDeliveryMatrix(t *testing.T) {
 		}
 		c := Call{Tool: "Edit", Input: "same edit"}
 		s.Observe(c, c, c)
-		want := render(Embedded(), prof, SectionLoops, notifications.NudgesQuiet)
+		want := render(testGuide(t), prof, SectionLoops, notifications.NudgesQuiet)
 		if out := s.Take(prof); !strings.Contains(out, want) {
 			t.Fatalf("loop nudge lacked loops section: %q", out)
 		}
@@ -86,6 +86,7 @@ func TestLevelDeliveryMatrix(t *testing.T) {
 func TestQuietSuppressionDoesNotConsumeMarkers(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Unix(1_800_000_000, 0)
+	installGuide(t, dir)
 	optIn(t, dir, now)
 	if err := notifications.SetNudges(dir, notifications.NudgesQuiet); err != nil {
 		t.Fatal(err)
@@ -341,7 +342,7 @@ func TestOpenResolvesNudgesLevel(t *testing.T) {
 }
 
 func TestPerLevelSectionVariants(t *testing.T) {
-	variantDoc := string(embedded) + strings.Join([]string{
+	variantDoc := string(guideData(t)) + strings.Join([]string{
 		"",
 		"<!-- section: core@quiet -->",
 		"QUIET CORE v{{version}} for {{rules_file}}.",
@@ -433,7 +434,7 @@ func TestPerLevelSectionVariants(t *testing.T) {
 	})
 
 	t.Run("core@guide over CoreLimit is rejected", func(t *testing.T) {
-		oversized := string(embedded) + "\n<!-- section: core@guide -->\n" + strings.Repeat("x", CoreLimit+1) + "\n"
+		oversized := string(guideData(t)) + "\n<!-- section: core@guide -->\n" + strings.Repeat("x", CoreLimit+1) + "\n"
 		if _, err := Parse([]byte(oversized)); err == nil || !strings.Contains(err.Error(), "core@guide") {
 			t.Fatalf("Parse oversized core@guide = %v, want size cap error", err)
 		}

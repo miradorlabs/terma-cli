@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -50,8 +49,14 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)+", nudges: Balanced") {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, no guide (not downloaded yet), nudges: Balanced") {
 		t.Fatalf("opted in = %q", got)
+	}
+	if _, err := coach.UsePack(dir, "../coach/testdata/coach.md"); err != nil {
+		t.Fatal(err)
+	}
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v5, nudges: Balanced") {
+		t.Fatalf("with guide = %q", got)
 	}
 	if got := testApp.coachSummary(now, func(k string) string {
 		if k == coach.OffEnv {
@@ -91,6 +96,10 @@ func TestTopLevelOnOffAndSnoozeSwitchTheCoach(t *testing.T) {
 }
 
 func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
+	path, err := filepath.Abs("../coach/testdata/coach.md")
+	if err != nil {
+		t.Fatal(err)
+	}
 	f := newFakeAuth(t)
 	authSandbox(t, f)
 	dir := testApp.stateDir
@@ -108,8 +117,7 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 			t.Fatalf("pack %v = %q, %v, want %q", args, out, err, want)
 		}
 	}
-	fallback := "embedded v" + strconv.Itoa(coach.Embedded().Version)
-	check(fallback)
+	check("no guide (not downloaded yet)")
 	body := "<!-- terma-coach version: 4 -->\n"
 	for _, section := range coach.Sections {
 		body += "<!-- section: " + section + " -->\nexample\n"
@@ -119,10 +127,6 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("server v4")
-	path := filepath.Join(t.TempDir(), "coach.md")
-	if err := os.WriteFile(path, []byte(strings.Replace(body, "version: 4", "version: 5", 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	check("coach pack override v5 is active.", "use", path)
 	check("override v5")
 	check("coach pack server v4 is active.", "reset")
@@ -130,7 +134,9 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 	if err := saveSignIn(testApp.dir, storedSessionOf(f, "u-2")); err != nil {
 		t.Fatal(err)
 	}
-	check(fallback)
+	check("no guide (not downloaded yet)")
+	check("coach pack override v5 is active.", "use", path)
+	check("coach pack reset; no guide (not downloaded yet).", "reset")
 }
 
 func TestCoachNudgesSubcommand(t *testing.T) {

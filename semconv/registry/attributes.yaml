@@ -241,10 +241,6 @@ attributes:
           value: server
           brief: The guide supplied by the server.
           stability: development
-        - id: embedded
-          value: embedded
-          brief: The guide bundled with the CLI.
-          stability: development
         - id: override
           value: override
           brief: A locally selected guide.

@@ -60,7 +60,7 @@ func TestClaudeSessionStartInjectsCoachCore(t *testing.T) {
 	}
 	attrs := evs[0].Attrs
 	if attrs[semconv.GenAIMainAgentNameKey] != claudeTool || attrs[semconv.TermaTurnIDKey] != "prompt-1" || attrs[semconv.TermaHookEventKey] != "SessionStart" ||
-		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindCore || attrs[semconv.TermaGuideSourceKey] != coach.SourceEmbedded || attrs[semconv.TermaGuideVersionKey] != float64(5) {
+		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindCore || attrs[semconv.TermaGuideSourceKey] != coach.SourceOverride || attrs[semconv.TermaGuideVersionKey] != float64(5) {
 		t.Fatalf("unexpected core attributes: %+v", attrs)
 	}
 	if _, ok := attrs[semconv.TermaNudgeHabitIDKey]; ok {
@@ -83,6 +83,7 @@ func TestClaudeCoachStaysSilentUntilOptInAndUnderTheEnvOverride(t *testing.T) {
 		t.Fatalf("TERMA_COACH=off printed %q", out.String())
 	}
 	env.Getenv, env.StateDir = func(string) string { return "" }, t.TempDir()
+	hookruntest.CoachGuide(t, env.StateDir)
 	env.Stdin = bytes.NewReader([]byte(`{"session_id":"sess-1"}`))
 	if err := sessionStart(context.Background(), env); err != nil {
 		t.Fatal(err)
@@ -258,6 +259,7 @@ func TestCoachUsageSkipsOversizedLine(t *testing.T) {
 
 func TestClaudePromptSpoolsOnlyCoachText(t *testing.T) {
 	env, root, out := promptEnv(t, true)
+	hookruntest.CoachGuide(t, env.StateDir)
 	env.Agents, env.ConsentForTool = []string{name}, agents.New(Agent{}).ConsentForTool
 	env.Getenv = func(string) string { return "" }
 	sp, err := hookruntest.OpenSpool(t.TempDir())

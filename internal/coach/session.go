@@ -333,6 +333,9 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	if s.fired != nil {
 		*s.fired = (*s.fired)[:0]
 	}
+	if !d.Loaded() {
+		return ""
+	}
 	parts, shown := []string{}, false
 	if core != "" {
 		parts = append(parts, core)
@@ -348,12 +351,16 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		if !ok || !lv.allows(n.Kind) {
 			continue
 		}
+		template := d.sectionFor(nudgeSection(n.Kind), s.Level)
+		if template == "" {
+			continue
+		}
 		habit, label, habitID := "", "", ""
 		if r, ok := d.nudgeHabit(n.Kind, st.HabitUsed, st.LastHabit); ok {
 			st.useHabit(r)
 			habit, label, habitID = habitLine(r), r.label(), r.key()
 		}
-		text := []string{nudgeText(d, p, n, k.line && !st.Hinted, habit, s.Level)}
+		text := []string{nudgeText(d, p, n, k.line && !st.Hinted, habit, template)}
 		if k.line {
 			st.Hinted = true
 			st.TurnNudges = append(st.TurnNudges, turnNudge{Kind: n.Kind, Line: true})
@@ -387,7 +394,12 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	return strings.Join(parts, "\n\n")
 }
 
-func (s Session) guideKey(d Doc) string { return d.key() + variantSuffixes[s.Level] }
+func (s Session) guideKey(d Doc) string {
+	if !d.Loaded() {
+		return ""
+	}
+	return d.key() + variantSuffixes[s.Level]
+}
 
 func guideOf(key string) string {
 	for _, suffix := range variantSuffixes {

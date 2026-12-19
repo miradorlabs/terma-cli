@@ -1,7 +1,6 @@
 package coach
 
 import (
-	_ "embed"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,14 +8,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
-
-//go:embed coach.md
-var embedded []byte
 
 const (
 	SectionCore         = "core"
@@ -58,6 +53,8 @@ type Doc struct {
 	Rev      string
 	sections map[string]string
 }
+
+func (d Doc) Loaded() bool { return d.Version > 0 }
 
 func (d Doc) Section(name string) string { return d.sections[name] }
 
@@ -142,17 +139,6 @@ func Parse(data []byte) (Doc, error) {
 	return d, nil
 }
 
-var embeddedDoc = sync.OnceValue(func() Doc {
-	d, err := Parse(embedded)
-	if err != nil {
-		panic("embedded coach doc: " + err.Error())
-	}
-	d.Source = SourceEmbedded
-	return d
-})
-
-func Embedded() Doc { return embeddedDoc() }
-
 func (d Doc) guideKey() string { return d.ID + "@" + strconv.Itoa(d.Version) + "#" + d.Rev }
 
 func (d Doc) key() string { return d.guideKey() + d.followID }
@@ -160,12 +146,16 @@ func (d Doc) key() string { return d.guideKey() + d.followID }
 func PackPath(stateDir string) string { return filepath.Join(stateDir, DirName, packDir, liveFile) }
 
 func Load(stateDir, account string) Doc {
-	return loadBase(stateDir, account).withFollows(stateDir)
+	d := loadBase(stateDir, account)
+	if !d.Loaded() {
+		return Doc{}
+	}
+	return d.withFollows(stateDir)
 }
 
 func loadBase(stateDir, account string) Doc {
 	if stateDir == "" {
-		return Embedded()
+		return Doc{}
 	}
 	if data, err := readBounded(PackPath(stateDir)); err == nil {
 		if d, err := Parse(data); err == nil {
@@ -176,7 +166,7 @@ func loadBase(stateDir, account string) Doc {
 	if _, d, ok := ReadEnvelope(stateDir, account); ok {
 		return d
 	}
-	return Embedded()
+	return Doc{}
 }
 
 func UsePack(stateDir, src string) (Doc, error) {

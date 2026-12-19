@@ -90,12 +90,7 @@ func (s Session) recordDelivery(d Doc, n pending, text, habit, habitID string) {
 	}
 }
 
-func nudgeText(d Doc, p Profile, n pending, hint bool, habit, level string) string {
-	sec := nudgeSection(n.Kind)
-	text := d.sectionFor(sec, level)
-	if text == "" {
-		text = Embedded().sectionFor(sec, level)
-	}
+func nudgeText(d Doc, p Profile, n pending, hint bool, habit, text string) string {
 	h := ""
 	if hint {
 		h = "\n> " + MuteHint

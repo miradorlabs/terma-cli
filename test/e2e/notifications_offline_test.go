@@ -51,8 +51,16 @@ func TestClaudePromptHookCoachesOfflineWithoutServerNotes(t *testing.T) {
 	if out := prompt("terma on"); !strings.Contains(out, `"decision":"block"`) || !strings.Contains(out, "Terma coach is on (experimental)") {
 		t.Fatalf("terma on printed %q", out)
 	}
+	if out := prompt("hi"); out != "" {
+		t.Fatalf("a prompt without a guide printed %q", out)
+	}
+	guide, err := filepath.Abs("../../internal/coach/testdata/coach.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb.terma(sb.Repo, "coach", "pack", "use", guide)
 	if out := prompt("hi"); !strings.Contains(out, "Terma coach v") || strings.Contains(out, "### **:: Terma**") {
-		t.Fatalf("the first prompt after opting in printed %q, want only the coach rules", out)
+		t.Fatalf("the first prompt with an override printed %q, want only the coach rules", out)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); !os.IsNotExist(err) {
 		t.Fatalf("the prompt hook subscribed to server notifications, which this build keeps off: %v", err)

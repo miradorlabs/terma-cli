@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -22,7 +21,41 @@ func optIn(t *testing.T, dir string, at time.Time) {
 	}
 }
 
+const guidePath = "testdata/coach.md"
+
+func guideData(t testing.TB) []byte {
+	t.Helper()
+	data, err := os.ReadFile(guidePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func testGuide(t testing.TB) Doc {
+	t.Helper()
+	d, err := Parse(guideData(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Source = SourceOverride
+	return d
+}
+
+func installGuide(t testing.TB, dir string) {
+	t.Helper()
+	if _, err := UsePack(dir, guidePath); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func open(t *testing.T, dir string) Session {
+	t.Helper()
+	installGuide(t, dir)
+	return openSession(t, dir)
+}
+
+func openSession(t *testing.T, dir string) Session {
 	t.Helper()
 	optIn(t, dir, time.Unix(1_799_000_000, 0))
 	s, ok := Open(dir, "", func(string) string { return "" }, prof.Harness, "sess-1", time.Unix(1_800_000_000, 0))
@@ -32,8 +65,8 @@ func open(t *testing.T, dir string) Session {
 	return s
 }
 
-func TestEmbeddedDocParsesWithEverySectionAndSmallCore(t *testing.T) {
-	d := Embedded()
+func TestGuideParsesWithEverySectionAndSmallCore(t *testing.T) {
+	d := testGuide(t)
 	if d.Version < 1 {
 		t.Fatalf("version = %d", d.Version)
 	}
@@ -68,8 +101,10 @@ func TestParseRejectsBrokenDocs(t *testing.T) {
 	}
 }
 
-func liveDoc(version string, core string) []byte {
-	return []byte(strings.Replace(strings.Replace(string(embedded), "version: "+strconv.Itoa(Embedded().Version)+" -->", "version: "+version+" -->", 1),
+func liveDoc(t testing.TB, version, core string) []byte {
+	t.Helper()
+	_, body, _ := strings.Cut(string(guideData(t)), "\n")
+	return []byte("<!-- terma-coach version: " + version + " -->\n" + strings.Replace(body,
 		"<!-- section: core -->\n", "<!-- section: core -->\n"+core+"\n", 1))
 }
 
@@ -332,8 +367,8 @@ var guideHashes = map[int]string{
 }
 
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
-	sum := sha256.Sum256(embedded)
-	if got := hex.EncodeToString(sum[:]); guideHashes[Embedded().Version] != got {
+	sum := sha256.Sum256(guideData(t))
+	if got := hex.EncodeToString(sum[:]); guideHashes[testGuide(t).Version] != got {
 		t.Fatalf("coach.md changed (sha256 %s) without a version bump: bump the version so sessions pick it up, then add the new version and hash to guideHashes", got)
 	}
 }

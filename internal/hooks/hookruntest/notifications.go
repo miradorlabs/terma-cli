@@ -1,11 +1,12 @@
 package hookruntest
 
 import (
-	"github.com/miradorlabs/terma-cli/internal/coach"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -68,9 +69,33 @@ func Getenv(on bool) func(string) string {
 
 func CoachOn(t *testing.T, stateDir string) {
 	t.Helper()
+	CoachGuide(t, stateDir)
 	if _, err := (notifications.Command{Verb: "on"}).Run(stateDir, time.Now(), nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func CoachGuide(t *testing.T, stateDir string) coach.Doc {
+	t.Helper()
+	dir, err := os.Getwd()
+	for err == nil {
+		if _, statErr := os.Stat(filepath.Join(dir, "go.mod")); statErr == nil {
+			break
+		}
+		if parent := filepath.Dir(dir); parent != dir {
+			dir = parent
+		} else {
+			t.Fatal("no go.mod above the test directory")
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := coach.UsePack(stateDir, filepath.Join(dir, "internal", "coach", "testdata", "coach.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
 }
 
 func ServerNotes(t *testing.T) {

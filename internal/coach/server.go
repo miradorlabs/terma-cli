@@ -19,7 +19,6 @@ import (
 const (
 	SourceOverride  = semconv.TermaGuideSourceOverride
 	SourceServer    = semconv.TermaGuideSourceServer
-	SourceEmbedded  = semconv.TermaGuideSourceEmbedded
 	FormatMajor     = 1
 	serverDir       = "server"
 	maxEnvelopeSize = 512 << 10

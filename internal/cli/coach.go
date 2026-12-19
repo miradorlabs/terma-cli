@@ -16,7 +16,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-const staleCoachSkill = "terma-coach"
+const (
+	staleCoachSkill = "terma-coach"
+	noCoachGuide    = "no guide (not downloaded yet)"
+)
 
 func staleCoachSkillDirs(discovered []agents.AgentTools, home string) []string {
 	seen := map[string]bool{}
@@ -68,7 +71,11 @@ func (app *App) coachSummary(now time.Time, getenv func(string) string) string {
 	case !on:
 		return "paused (type `terma on` to resume)"
 	}
-	return fmt.Sprintf("on, guide v%d, nudges: %s (type `terma off` to turn it off)", coach.Load(app.stateDir, app.coachAccount()).Version, notifications.NudgesLabel(notifications.Nudges(app.stateDir, getenv)))
+	guide := noCoachGuide
+	if d := coach.Load(app.stateDir, app.coachAccount()); d.Loaded() {
+		guide = fmt.Sprintf("guide v%d", d.Version)
+	}
+	return fmt.Sprintf("on, %s, nudges: %s (type `terma off` to turn it off)", guide, notifications.NudgesLabel(notifications.Nudges(app.stateDir, getenv)))
 }
 
 func (app *App) newCoachCommand() *cobra.Command {
@@ -126,9 +133,14 @@ func (app *App) newCoachCommand() *cobra.Command {
 				return fmt.Errorf("unknown pack command %q: use `pack`, `pack use <path>` or `pack reset`", strings.Join(args, " "))
 			}
 			d := coach.Load(app.stateDir, app.coachAccount())
-			if len(args) == 0 {
+			switch {
+			case !d.Loaded() && len(args) == 1:
+				fmt.Fprintf(out, "coach pack reset; %s.\n", noCoachGuide)
+			case !d.Loaded():
+				fmt.Fprintln(out, noCoachGuide)
+			case len(args) == 0:
 				fmt.Fprintf(out, "%s v%d\n", d.Source, d.Version)
-			} else {
+			default:
 				fmt.Fprintf(out, "coach pack %s v%d is active.\n", d.Source, d.Version)
 			}
 			return nil

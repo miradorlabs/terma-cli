@@ -13,7 +13,7 @@ import (
 func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	s := open(t, t.TempDir())
 	core := s.Start(prof)
-	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 5, GuideSource: SourceEmbedded}
+	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 5, GuideSource: SourceOverride}
 	if got := s.Nudges(); len(got) != 1 || got[0] != want || s.Notice() != "" {
 		t.Fatalf("start nudges = %+v, notice = %q", got, s.Notice())
 	}
@@ -27,7 +27,7 @@ func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	}
 
 	path := filepath.Join(t.TempDir(), "coach.md")
-	body := strings.Replace(string(liveDoc("7", "Local rules")), "pack: default", "pack: local", 1)
+	body := strings.Replace(string(liveDoc(t, "7", "Local rules")), "pack: default", "pack: local", 1)
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +53,36 @@ func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	}
 	if got[2].Tool != "Bash" || got[2].Count != 3 || got[2].HabitID != "theo/narrow-test" || !strings.Contains(got[2].Text, "Followed habit: @theo") || !strings.Contains(got[2].Text, "fixing repeated tool failures") || !strings.Contains(got[1].Text, MuteHint) {
 		t.Fatalf("missing rendered details: %+v", got)
+	}
+}
+
+func TestMissingNudgeSectionSkipsOnlyThatNudge(t *testing.T) {
+	s := serverSession(t)
+	body := strings.Replace(string(liveDoc(t, "4", "SERVER")), "section: nudge-fail", "section: unused", 1)
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, []byte(body)))
+	s.Start(prof)
+	fail := Call{Tool: "Bash", Input: "test", Failed: true}
+	if out := s.Tool(prof, nil, []Call{fail, fail, fail}, false); out != "" || len(s.Nudges()) != 0 {
+		t.Fatalf("missing section delivered: %q, %+v", out, s.Nudges())
+	}
+	s.update(func(st *state) {
+		if st.Hinted || len(st.TurnNudges) != 0 || len(st.Sections) != 0 || st.LastNudge != "" || st.HabitSeq != 0 || len(st.Pending) != 0 {
+			t.Fatalf("skipped nudge changed delivery state: %+v", st)
+		}
+		st.Pending = []pending{{Kind: kindFail}, {Kind: kindLoop, Tool: "Read", Count: 3}}
+	})
+	out := s.Take(prof)
+	if got := s.Nudges(); len(got) != 1 || got[0].Kind != kindLoop || got[0].Text != out || !strings.Contains(out, MuteHint) {
+		t.Fatalf("loop delivery: %q, %+v", out, got)
+	}
+	var nudges []string
+	for _, r := range ReadRecords(s.StateDir) {
+		if r.Event == EventNudge {
+			nudges = append(nudges, r.Kind)
+		}
+	}
+	if len(nudges) != 1 || nudges[0] != kindLoop {
+		t.Fatalf("recorded nudges: %v", nudges)
 	}
 }
 
