@@ -21647,6 +21647,17 @@
   },
   {
     "harness": "t3",
+    "version": "0.1.17",
+    "platform": "darwin/arm64",
+    "capability": "relay.telemetry",
+    "result": "pass",
+    "last_run": "2026-12-19T03:17:36.58406Z",
+    "first_passed": "2026-12-19T03:17:36.58406Z",
+    "terma": "terma version dev",
+    "test": "TestRelayT3/v0.1.17"
+  },
+  {
+    "harness": "t3",
     "version": "0.1.1",
     "platform": "darwin/arm64",
     "capability": "relay.telemetry",

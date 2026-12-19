@@ -3,8 +3,251 @@
   "harness": "t3",
   "window": {
     "oldest": "0.0.45",
-    "newest": "0.1.16",
-    "builds": 13
+    "newest": "0.1.17",
+    "builds": 14
   },
-  "items": {}
+  "items": {
+    "cli.commands.t3 serve": {
+      "kind": "subcommand",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.APPIMAGE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.APP_VERSION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.ELECTRON_RUN_AS_NODE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NO_COLOR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_CLERK_PUBLISHABLE_KEY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_CLI_ASSET_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_PACK_EXE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_PACK_EXE_TARGET": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_RELAY_URL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_STARTUP_PROFILE_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3CODE_TELEMETRY_CHANNEL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3_ACP_MCP_AUTHORIZATION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3_ACP_MCP_ENDPOINT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.T3_ACP_MCP_TOOL_EXPOSURE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.TERM": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.USERDOMAIN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.USERNAME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.XDG_CACHE_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.17",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    }
+  }
 }
