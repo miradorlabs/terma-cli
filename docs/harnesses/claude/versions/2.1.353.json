@@ -3,7 +3,7 @@
   "harness": "claude",
   "version": "2.1.353",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-18T17:54:25.148761055Z",
+  "captured_at": "2026-12-19T00:08:18.212221964Z",
   "capture": {
     "command": [
       "claude",
@@ -20,25 +20,25 @@
       "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live."
     ],
     "sections": {
-      "behavior": "2026-12-18T17:54:25.148761055Z",
-      "binary": "2026-12-18T17:54:25.148761055Z",
+      "behavior": "2026-12-19T00:08:18.212221964Z",
+      "binary": "2026-12-19T00:08:18.212221964Z",
       "caching": "2026-12-18T17:54:25.148761055Z",
-      "cli": "2026-12-18T17:54:25.148761055Z",
+      "cli": "2026-12-19T00:08:18.212221964Z",
       "config": "2026-12-18T17:54:25.148761055Z",
-      "filesystem": "2026-12-18T17:54:25.148761055Z",
-      "hooks": "2026-12-18T17:54:25.148761055Z",
+      "filesystem": "2026-12-19T00:08:18.212221964Z",
+      "hooks": "2026-12-19T00:08:18.212221964Z",
       "model": "2026-12-18T17:54:25.148761055Z",
-      "network": "2026-12-18T17:54:25.148761055Z",
+      "network": "2026-12-19T00:08:18.212221964Z",
       "prompt": "2026-12-18T17:54:25.148761055Z",
       "request": "2026-12-18T17:54:25.148761055Z",
       "side_requests": "2026-12-18T17:54:25.148761055Z",
-      "storage": "2026-12-18T17:54:25.148761055Z",
+      "storage": "2026-12-19T00:08:18.212221964Z",
       "support": "2026-12-18T17:54:25.148761055Z",
       "telemetry": "2026-12-18T17:54:25.148761055Z",
       "tools": "2026-12-18T17:54:25.148761055Z"
     },
-    "attempted_at": "2026-12-18T17:54:25.148761055Z",
-    "attempts": 1,
+    "attempted_at": "2026-12-19T00:08:18.212221964Z",
+    "attempts": 2,
     "announcement_pending": true
   },
   "model": {
@@ -822,9 +822,9 @@
         "429": {
           "attempts": 4,
           "backoff_ms": [
-            2453,
-            2239,
-            2301
+            2303,
+            2476,
+            2266
           ],
           "failed": 3,
           "failed_first": 3,
@@ -836,8 +836,8 @@
         "529": {
           "attempts": 3,
           "backoff_ms": [
-            2528,
-            2304
+            2238,
+            2080
           ],
           "error": "API Error: Repeated 529 Overloaded errors. The API is at capacity — this is usually temporary. Try again in a moment. If it persists, check your inference gateway (<local>).",
           "failed": 3,
@@ -3790,7 +3790,7 @@
             "context_window_size": 1000000
           },
           "cwd": "<repo>/sub",
-          "duration_ms": 1075,
+          "duration_ms": 873,
           "effort": {
             "level": "medium"
           },
@@ -3809,7 +3809,7 @@
           "tool_name": "Agent",
           "tool_response": {
             "adviceNotes": [],
-            "agentId": "a5711860be7a628fe",
+            "agentId": "a0a1c902ff8a537b1",
             "agentType": "general-purpose",
             "canContinueAgent": true,
             "content": [
@@ -3836,7 +3836,7 @@
             "toolsUsed": [
               "Read"
             ],
-            "totalDurationMs": 1075,
+            "totalDurationMs": 873,
             "totalTokens": 16,
             "totalToolUseCount": 1,
             "usage": {
@@ -4206,7 +4206,7 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "a5521cc1dbd2c2052",
+          "agent_id": "aa4918a7a5dd72155",
           "agent_type": "general-purpose",
           "context_window": {
             "context_window_size": 1000000
@@ -4717,7 +4717,7 @@
           "background_tasks": [
             {
               "description": "teammate check",
-              "id": "t4ol7wibr",
+              "id": "twec06uft",
               "status": "running",
               "type": "teammate"
             }
@@ -4916,7 +4916,7 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "a5521cc1dbd2c2052",
+          "agent_id": "aa4918a7a5dd72155",
           "agent_type": "general-purpose",
           "cwd": "<repo>/sub",
           "hook_event_name": "SubagentStart",
@@ -4991,14 +4991,14 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "a5521cc1dbd2c2052",
-          "agent_transcript_path": "<claude-config>/projects/<project>/<session>/subagents/agent-a5521cc1dbd2c2052.jsonl",
+          "agent_id": "aa4918a7a5dd72155",
+          "agent_transcript_path": "<claude-config>/projects/<project>/<session>/subagents/agent-aa4918a7a5dd72155.jsonl",
           "agent_type": "general-purpose",
           "background_tasks": [
             {
               "agent_type": "general-purpose",
               "description": "check",
-              "id": "a5521cc1dbd2c2052",
+              "id": "aa4918a7a5dd72155",
               "status": "running",
               "type": "subagent"
             }
@@ -5990,6 +5990,7 @@
         ]
       },
       "claude logs": {
+        "description": "Print a background session's recent terminal output",
         "helped": true,
         "usage": [
           "Usage: claude logs <id|name>"
@@ -6183,6 +6184,7 @@
         ]
       },
       "claude rm": {
+        "description": "If it's safe, remove a background session from the list and delete its worktree. Its conversation is kept: `claude --resume` lists it. Works on sessions that have already exited",
         "helped": true,
         "usage": [
           "Usage: claude rm <id> [--discard-unpushed <commit>@<worktree-id>] [--force-remove-worktree <worktree-id>]"
@@ -6205,6 +6207,7 @@
         ]
       },
       "claude stop": {
+        "description": "Stop a background session. Its conversation is kept: `claude attach <id>` opens it again, `claude --resume` works once it is stopped",
         "helped": true,
         "usage": [
           "Usage: claude stop <id>"
@@ -6630,7 +6633,7 @@
             ]
           },
           "tengu_attachment_compute_duration": {
-            "count": 1,
+            "count": 2,
             "fields": [
               "additional_metadata",
               "betas",
@@ -7176,7 +7179,7 @@
             ]
           },
           "tengu_feature_ok": {
-            "count": 52,
+            "count": 51,
             "fields": [
               "additional_metadata",
               "betas",
@@ -8765,6 +8768,10 @@
       "format": "json",
       "keys": [
         "cachedExperimentData",
+        "cachedExperimentData.tengu_robust_treehouse",
+        "cachedExperimentData.tengu_robust_treehouse.experimentId",
+        "cachedExperimentData.tengu_robust_treehouse.value",
+        "cachedExperimentData.tengu_robust_treehouse.variationId",
         "cachedExperimentFeatures",
         "cachedFeatureFlags",
         "cachedFeatureFlags.*",
@@ -9460,12 +9467,12 @@
           "purpose": "reads a process's start time",
           "role": "harness"
         },
-        "/bin/zsh -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh\n      \n      # No user config file to source\n      \n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n      \n\n      \n\n      \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ": {
+        "/bin/zsh -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh\n      \n      # No user config file to source\n      \n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n      \n\n      \n\n      \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ": {
           "argv": [
             "/bin/zsh",
             "-c",
             "-l",
-            "\n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh\n      \n      # No user config file to source\n      \n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n      \n\n      \n\n      \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    "
+            "\n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh\n      \n      # No user config file to source\n      \n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n      \n\n      \n\n      \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    "
           ],
           "by": "claude",
           "count": 1,
@@ -9491,11 +9498,11 @@
           "purpose": "the spawn-env probe: reads the environment a shell the build starts has, beside the shell snapshot's",
           "role": "harness"
         },
-        "/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd": {
+        "/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd": {
           "argv": [
             "/bin/zsh",
             "-c",
-            "source <claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd"
+            "source <claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd"
           ],
           "by": "claude",
           "count": 1,
@@ -9513,7 +9520,7 @@
           "by": "zsh",
           "count": 1,
           "parents": [
-            "/bin/zsh -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh\n      \n      # No user config file to source\n      \n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n      \n\n      \n\n      \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    "
+            "/bin/zsh -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh\n      \n      # No user config file to source\n      \n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n      \n\n      \n\n      \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    "
           ],
           "phases": [
             "turn"
@@ -10089,7 +10096,7 @@
           "by": "zsh",
           "count": 1,
           "parents": [
-            "/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd"
+            "/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd"
           ],
           "phases": [
             "turn"
@@ -10105,7 +10112,7 @@
           "by": "zsh",
           "count": 1,
           "parents": [
-            "/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd"
+            "/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd"
           ],
           "phases": [
             "turn"
@@ -10935,8 +10942,7 @@
             "write"
           ],
           "phases": [
-            "startup",
-            "turn"
+            "startup"
           ]
         },
         "<claude-config>/.claude.json.lock": {
@@ -11558,7 +11564,7 @@
             "turn"
           ]
         },
-        "<claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh": {
+        "<claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh": {
           "ops": [
             "stat",
             "read",
@@ -11574,7 +11580,7 @@
             "zsh"
           ]
         },
-        "<claude-config>/shell-snapshots/snapshot-zsh-iybveaghooks.sh.zwc": {
+        "<claude-config>/shell-snapshots/snapshot-zsh-vwtaurgbmsdy.sh.zwc": {
           "ops": [
             "probe"
           ],
@@ -14049,23 +14055,23 @@
       "dropped": {
         "dev": 30,
         "helpers": 14,
-        "hooks": 306,
+        "hooks": 303,
         "libraries": 323,
         "machine": 13,
         "path-search": 75,
-        "proc": 378,
+        "proc": 382,
         "self": 2,
         "sys": 18,
         "system": 631,
         "test": 10
       },
       "exec": {
-        "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-fdbeqaqtstdp.sh\n      \n      # No user config file to source\n…": {
+        "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-ibzerhhaxodk.sh\n      \n      # No user config file to source\n…": {
           "argv": [
             "/bin/bash",
             "-c",
             "-l",
-            "\n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-fdbeqaqtstdp.sh\n      \n      # No user config file to source\n…"
+            "\n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-ibzerhhaxodk.sh\n      \n      # No user config file to source\n…"
           ],
           "by": "claude",
           "count": 1,
@@ -14076,11 +14082,11 @@
           "purpose": "the shell snapshot: captures the login shell's environment for the shell tool",
           "role": "harness"
         },
-        "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-fdbeqaqtstdp.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …": {
+        "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-ibzerhhaxodk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …": {
           "argv": [
             "/bin/bash",
             "-c",
-            "source <claude-config>/shell-snapshots/snapshot-bash-fdbeqaqtstdp.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
+            "source <claude-config>/shell-snapshots/snapshot-bash-ibzerhhaxodk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
           ],
           "by": "claude",
           "count": 1,
@@ -14671,7 +14677,7 @@
           "by": "bash",
           "count": 1,
           "parents": [
-            "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-fdbeqaqtstdp.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
+            "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-ibzerhhaxodk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
           ],
           "phases": [
             "turn"
@@ -14688,7 +14694,7 @@
           "by": "bash",
           "count": 1,
           "parents": [
-            "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-fdbeqaqtstdp.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
+            "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-ibzerhhaxodk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
           ],
           "phases": [
             "turn"
@@ -14704,7 +14710,7 @@
           "by": "bash",
           "count": 1,
           "parents": [
-            "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-fdbeqaqtstdp.sh\n      \n      # No user config file to source\n…"
+            "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-ibzerhhaxodk.sh\n      \n      # No user config file to source\n…"
           ],
           "phases": [
             "turn"
@@ -15676,7 +15682,7 @@
             "turn"
           ]
         },
-        "<claude-config>/shell-snapshots/snapshot-bash-fdbeqaqtstdp.sh": {
+        "<claude-config>/shell-snapshots/snapshot-bash-ibzerhhaxodk.sh": {
           "ops": [
             "stat",
             "read",
@@ -17828,7 +17834,7 @@
             "role": "provider"
           },
           "tcp <proxy>": {
-            "count": 4,
+            "count": 3,
             "phases": [
               "startup",
               "exit"
@@ -17874,7 +17880,7 @@
         "sha256": "80871fc96487042b473ff3e7340af22d12ab6507cb9690f24d1203a3646f968e",
         "subject": "Developer ID Application: Anthropic PBC (Q6L2SF6YDW)"
       },
-      "checked_at": "2026-12-18T17:42:41.878269Z",
+      "checked_at": "2026-12-18T23:57:09.187115Z",
       "format": "developer-id",
       "hardened_runtime": true,
       "identifier": "com.anthropic.claude-code",
@@ -20326,7 +20332,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-18T22:14:27.978215141Z",
+    "fetched_at": "2026-12-19T00:08:18.212221964Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"
