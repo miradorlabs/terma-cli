@@ -67,15 +67,40 @@ func (app *App) coachSummary(now time.Time, getenv func(string) string) string {
 	case !on:
 		return "paused (type `terma on` to resume)"
 	}
-	return fmt.Sprintf("on, guide v%d (type `terma off` to turn it off)", coach.Load(app.stateDir, app.coachAccount()).Version)
+	return fmt.Sprintf("on, guide v%d, nudges %s (type `terma off` to turn it off)", coach.Load(app.stateDir, app.coachAccount()).Version, notifications.Nudges(app.stateDir, getenv))
 }
 
 func (app *App) newCoachCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    "coach",
 		Hidden: true,
-		Short:  "Show, switch or reset the Terma coach pack",
+		Short:  "Show, switch or reset the Terma coach pack and nudge frequency",
 	}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "nudges [high|medium|low]",
+		Short: "Show or set the coach nudge frequency (high, medium, low)",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !app.stateReady() {
+				return errTornDown
+			}
+			out := cmd.OutOrStdout()
+			if len(args) == 0 {
+				lv := notifications.Nudges(app.stateDir, os.Getenv)
+				if _, ok := notifications.NudgesOverride(os.Getenv); ok {
+					fmt.Fprintf(out, "%s (overridden by %s)\n", lv, notifications.NudgesEnv)
+				} else {
+					fmt.Fprintln(out, lv)
+				}
+				return nil
+			}
+			if err := notifications.SetNudges(app.stateDir, args[0]); err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "Terma coach nudges: %s.\n", notifications.Nudges(app.stateDir, nil))
+			return nil
+		},
+	})
 	cmd.AddCommand(&cobra.Command{
 		Use:   "pack [use <path>|reset]",
 		Short: "Show, switch or reset the coach pack (a coach.md file or a folder holding one)",

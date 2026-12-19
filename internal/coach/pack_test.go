@@ -137,7 +137,9 @@ func TestNudgeRecordCarriesItsOwnInjectedTokens(t *testing.T) {
 	s := open(t, dir)
 	s.Start(prof)
 	s.Prompt(prof, "rename the upload client")
-	s.Observe(Call{Tool: "Edit", Shape: "/a.go", Edit: true})
+	for _, f := range []string{"/a.go", "/b.go", "/c.go"} {
+		s.Observe(Call{Tool: "Edit", Shape: f, Input: f, Edit: true})
+	}
 	out := s.Take(prof)
 	for _, r := range ReadRecords(dir) {
 		if r.Event == EventNudge && r.Kind == kindBigTurn {
@@ -248,7 +250,9 @@ func TestEveryNudgeCarriesOneFollowedHabit(t *testing.T) {
 	s := sessionFor(t, dir, "sess-1")
 	s.Start(prof)
 	s.Prompt(prof, "rename the upload client")
-	s.Observe(Call{Tool: "Edit", Shape: "/a.go", Edit: true})
+	for _, f := range []string{"/a.go", "/b.go", "/c.go"} {
+		s.Observe(Call{Tool: "Edit", Shape: f, Input: f, Edit: true})
+	}
 	out := s.Take(prof)
 	if !strings.Contains(out, "Terma check-in") || !strings.Contains(out, "Followed habit: @ada normally writes a short plan first") ||
 		!strings.Contains(out, `open your Terma line with "@ada normally …"`) || strings.Count(out, "Followed habit:") != 1 {
@@ -321,7 +325,9 @@ func TestNudgeHabitsRotateWithinASession(t *testing.T) {
 	var habits []string
 	for i, prompt := range []string{"rename the upload client", "now the download client", "and the cache client"} {
 		s.Prompt(prof, prompt)
-		s.Observe(Call{Tool: "Bash", Shape: "ls " + strconv.Itoa(i)})
+		for _, f := range []string{"/a.go", "/b.go", "/c.go"} {
+			s.Observe(Call{Tool: "Edit", Shape: f, Input: strconv.Itoa(i) + f, Edit: true})
+		}
 		out := s.Take(prof)
 		at := strings.Index(out, "Followed habit: ")
 		if at < 0 {

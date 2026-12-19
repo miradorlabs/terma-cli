@@ -93,7 +93,11 @@ func (g *copilotGolden) reply(text string, active bool) string {
 }
 
 func (g *copilotGolden) bigTurn() string {
-	return g.bash("ls") + g.bash("pwd") + g.bash("git status")
+	var out string
+	for _, cmd := range []string{"ls", "pwd", "git status", "git diff", "git log -1", "go version", "go env GOVERSION", "uname"} {
+		out += g.bash(cmd)
+	}
+	return out
 }
 
 func TestCopilotCoachGoldenBigTurnAndStartRules(t *testing.T) {

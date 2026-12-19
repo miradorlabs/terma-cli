@@ -47,10 +47,10 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 		t.Fatalf("third failure = %q", got)
 	}
 	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
-	if len(evs) != 3 || evs[2].SessionID != "s1" {
+	if len(evs) != 2 || evs[1].SessionID != "s1" {
 		t.Fatalf("nudges = %+v", evs)
 	}
-	attrs := evs[2].Attrs
+	attrs := evs[1].Attrs
 	if attrs[semconv.GenAIMainAgentNameKey] != codexTool || attrs[semconv.TermaTurnIDKey] != "turn-1" || attrs[semconv.TermaHookEventKey] != "PostToolUse" ||
 		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindFail || attrs[semconv.TermaNudgeToolKey] != "Bash" || attrs[semconv.TermaNudgeCountKey] != float64(3) ||
 		attrs[semconv.TermaNudgeTextKey] != strings.SplitN(got, "|", 3)[2] || attrs[semconv.TermaGuideIDKey] != "default" || attrs[semconv.TermaGuideVersionKey] != float64(4) {

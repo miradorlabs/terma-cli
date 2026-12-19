@@ -75,7 +75,11 @@ func (g *cursorGolden) stop(status string, loops int) string {
 }
 
 func (g *cursorGolden) bigTurn(prefix string) string {
-	return g.shell(prefix+"1", "ls") + g.shell(prefix+"2", "pwd") + g.shell(prefix+"3", "git status")
+	var out string
+	for i, cmd := range []string{"ls", "pwd", "git status", "git diff", "git log -1", "go version", "go env GOVERSION", "uname"} {
+		out += g.shell(prefix+string(rune('1'+i)), cmd)
+	}
+	return out
 }
 
 func TestCursorCoachGoldenBigTurnAndStartRules(t *testing.T) {

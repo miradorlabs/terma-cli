@@ -33,6 +33,9 @@ func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	if _, err := UsePack(s.StateDir, path); err != nil {
 		t.Fatal(err)
 	}
+	for _, in := range []string{"a", "b", "c"} {
+		s.Observe(Call{Tool: "Edit", Input: in, Edit: true})
+	}
 	fail := Call{Tool: "Bash", Input: "x", Failed: true}
 	s.Observe(fail, fail, fail)
 	output := s.Resume(prof)

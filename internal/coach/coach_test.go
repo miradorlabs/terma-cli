@@ -158,7 +158,8 @@ func TestRepeatedPromptInjectsLoopsSection(t *testing.T) {
 func TestBigTurnInjectsCheckInsOncePerTurn(t *testing.T) {
 	s := open(t, t.TempDir())
 	s.Start(prof)
-	for i := range BigTurnEdits {
+	edits := levelFor(notifications.NudgesMedium).bigTurnEdits
+	for i := range edits {
 		s.Observe(Call{Tool: "Edit", Input: string(rune('a' + i)), Edit: true})
 	}
 	out := s.Take(prof)
@@ -170,7 +171,7 @@ func TestBigTurnInjectsCheckInsOncePerTurn(t *testing.T) {
 		t.Fatalf("check-ins twice in one turn: %q", out)
 	}
 	s.Prompt(prof, "now the next big job")
-	for i := range BigTurnEdits {
+	for i := range edits {
 		s.Observe(Call{Tool: "Edit", Input: string(rune('k' + i)), Edit: true})
 	}
 	if out := s.Take(prof); !strings.Contains(out, "Terma check-in") || strings.Contains(out, "check-in due") {
@@ -343,7 +344,9 @@ func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
 	if n := s.Notice(); n != "" {
 		t.Fatalf("notice without a nudge: %q", n)
 	}
-	s.Observe(Call{Tool: "Bash", Shape: "ls", Input: "ls"})
+	for _, in := range []string{"a", "b", "c"} {
+		s.Observe(Call{Tool: "Edit", Input: in, Edit: true})
+	}
 	s.Take(prof)
 	if n := s.Notice(); n != "Terma coach: big turn — asked the agent for a check-in (habit: @theo plans before multi-file edits)" {
 		t.Fatalf("bigturn notice = %q", n)

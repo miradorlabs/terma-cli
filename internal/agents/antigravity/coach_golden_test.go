@@ -102,7 +102,7 @@ func TestAntigravityCoachGolden(t *testing.T) {
 		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Habits from people you follow") {
 			t.Fatalf("rules = %q", got)
 		}
-		for i := range 3 {
+		for i := range 8 {
 			g.tool("run_command", map[string]any{"CommandLine": "ls " + strconv.Itoa(i)})
 		}
 		got := g.invoke()
@@ -127,7 +127,7 @@ func TestAntigravityCoachGolden(t *testing.T) {
 		t.Run("prompt "+tc.prompt, func(t *testing.T) {
 			g := newAgyGolden(t)
 			g.prompt(tc.prompt)
-			for i := range 3 {
+			for i := range 8 {
 				g.tool("run_command", map[string]any{"CommandLine": "ls " + strconv.Itoa(i)})
 			}
 			if got := g.invoke(); (got == "") != tc.muted {

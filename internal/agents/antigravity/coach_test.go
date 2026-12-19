@@ -49,9 +49,11 @@ func TestAntigravityCoachReusesInvocationTurn(t *testing.T) {
 	if err := preInvocation(t.Context(), env); err != nil {
 		t.Fatal(err)
 	}
-	env.Stdin = strings.NewReader(`{"conversationId":"c1","toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}`)
-	if err := postToolUse(t.Context(), env); err != nil {
-		t.Fatal(err)
+	for _, arg := range []string{"0", "1", "2", "3", "4", "5", "6", "7"} {
+		env.Stdin = strings.NewReader(`{"conversationId":"c1","toolCall":{"name":"run_command","args":{"CommandLine":"ls ` + arg + `"}}}`)
+		if err := postToolUse(t.Context(), env); err != nil {
+			t.Fatal(err)
+		}
 	}
 	env.Stdin = strings.NewReader(`{"conversationId":"c1","invocationNum":1,"initialNumSteps":10}`)
 	if err := preInvocation(t.Context(), env); err != nil {

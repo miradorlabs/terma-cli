@@ -182,7 +182,9 @@ func TestLegacySessionResendsCoreAndCheckIns(t *testing.T) {
 	if out := s.Take(prof); out != render(d, prof, SectionCore) {
 		t.Fatalf("first core resend: %q", out)
 	}
-	s.Observe(Call{Tool: "Edit", Shape: "/a.go", Edit: true})
+	for _, f := range []string{"/a.go", "/b.go", "/c.go"} {
+		s.Observe(Call{Tool: "Edit", Shape: f, Input: f, Edit: true})
+	}
 	if out := s.Take(prof); !strings.Contains(out, render(d, prof, SectionCheckIns)) {
 		t.Fatal("check-ins missing after legacy core resend")
 	}

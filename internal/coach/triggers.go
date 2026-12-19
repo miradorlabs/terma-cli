@@ -14,6 +14,7 @@ func (s Session) observe(st *state, calls []Call) {
 	if st.Fails == nil {
 		st.Fails = map[string]int{}
 	}
+	lv := levelFor(s.Level)
 	for _, c := range calls {
 		tool := toolLabel(c.Tool)
 		if tool == "" || st.seen(c.ID) {
@@ -54,7 +55,7 @@ func (s Session) observe(st *state, calls []Call) {
 		if st.Repeat >= LoopThreshold && st.KindAt[kindFail] != st.Calls {
 			s.trigger(st, pending{Kind: kindLoop, Tool: tool, Count: st.Repeat, Pattern: in})
 		}
-		if (st.TurnCalls >= BigTurnCalls || st.TurnEdits >= BigTurnEdits) && st.BigTurnAt != st.Turn+1 {
+		if lv.bigTurn && (st.TurnCalls >= lv.bigTurnCalls || st.TurnEdits >= lv.bigTurnEdits) && st.BigTurnAt != st.Turn+1 {
 			st.BigTurnAt = st.Turn + 1
 			st.queue(pending{Kind: kindBigTurn, Count: st.TurnCalls}, maxPending)
 		}

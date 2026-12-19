@@ -61,12 +61,15 @@ func (g *ocGolden) stop(reply string, active bool) string {
 }
 
 func TestOpenCodeCoachGolden(t *testing.T) {
-	t.Run("rules list habits and the first call checks in naming one", func(t *testing.T) {
+	t.Run("rules list habits and a big turn checks in naming one", func(t *testing.T) {
 		g := newOCGolden(t)
 		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Habits from people you follow") {
 			t.Fatalf("rules = %q", got)
 		}
-		got := g.tool("bash", map[string]any{"command": "ls"})
+		var got string
+		for i := range 8 {
+			got += g.tool("bash", map[string]any{"command": "ls " + strconv.Itoa(i)})
+		}
 		if !strings.Contains(got, "> **Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
 			t.Fatalf("bigturn = %q", got)
 		}
@@ -82,7 +85,7 @@ func TestOpenCodeCoachGolden(t *testing.T) {
 	t.Run("a subagent is not coached", func(t *testing.T) {
 		g := newOCGolden(t)
 		g.prompt("add a retry to the upload client")
-		for i := range 3 {
+		for i := range 8 {
 			if got := g.run(eventCoachTool, map[string]any{"tool": "bash", "parent_session_id": "ses_parent", "args": map[string]any{"command": "ls " + strconv.Itoa(i)}}); got != "" {
 				t.Fatalf("subagent call printed %q", got)
 			}
@@ -96,7 +99,10 @@ func TestOpenCodeCoachGolden(t *testing.T) {
 			g := newOCGolden(t)
 			g.prompt("start the session")
 			g.prompt(tc.prompt)
-			got := g.tool("bash", map[string]any{"command": "ls 0"})
+			var got string
+			for i := range 8 {
+				got += g.tool("bash", map[string]any{"command": "ls " + strconv.Itoa(i)})
+			}
 			if (got == "") != tc.muted {
 				t.Fatalf("muted = %v, want %v: %q", got == "", tc.muted, got)
 			}

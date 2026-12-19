@@ -76,9 +76,11 @@ func (g *grokGolden) reply(text string, active bool) string {
 }
 
 func (g *grokGolden) bigTurn(prefix string) string {
-	first := g.shell(prefix+"1", "ls")
-	g.shell(prefix+"2", "pwd")
-	return first + g.shell(prefix+"3", "git status")
+	var out string
+	for i, cmd := range []string{"ls", "pwd", "git status", "git diff", "git log -1", "go version", "go env GOVERSION", "uname"} {
+		out += g.shell(prefix+string(rune('1'+i)), cmd)
+	}
+	return out
 }
 
 func TestGrokCoachGoldenBigTurnAndRules(t *testing.T) {

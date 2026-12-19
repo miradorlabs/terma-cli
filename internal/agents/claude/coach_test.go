@@ -145,13 +145,13 @@ func TestClaudePostToolUseDeliversPendingNudgeMidTurn(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &shown); err != nil {
 		t.Fatal(err)
 	}
-	if shown.SystemMessage != "Terma coach: big turn — asked the agent for a check-in (habit: @theo plans before multi-file edits)" {
+	if shown.SystemMessage != "Terma coach: repeated tool failures — asked the agent to change approach (habit: @theo runs the narrowest test before saying done)" {
 		t.Fatalf("systemMessage = %q", shown.SystemMessage)
 	}
 	out.Reset()
 	env.Stdin = strings.NewReader(`{"session_id":"sess-1"}`)
 	statusLine(context.Background(), env, statusLineOptions{})
-	if out.String() != "coach: bigturn nudge\n" {
+	if out.String() != "coach: fail nudge\n" {
 		t.Fatalf("status line = %q", out.String())
 	}
 }

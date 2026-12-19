@@ -88,7 +88,9 @@ func TestCodexCoachGoldenBigTurnAndHabits(t *testing.T) {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("rename the upload client")
-	got := g.patch("internal/upload/client.go")
+	g.patch("internal/upload/client1.go")
+	g.patch("internal/upload/client2.go")
+	got := g.patch("internal/upload/client3.go")
 	if !strings.HasPrefix(got, "PostToolUse|") || !strings.Contains(got, codexCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
 		t.Fatalf("code edit = %s", got)
 	}
@@ -98,8 +100,13 @@ func TestCodexCoachGoldenFirstShellCallChecksInOncePerTurn(t *testing.T) {
 	g := newCodexGolden(t)
 	g.start()
 	g.prompt("add a retry to the upload client")
-	if got := g.shell("ls"); !strings.Contains(got, codexCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
-		t.Fatalf("first call = %s", got)
+	for i := range 7 {
+		if got := g.shell("ls " + strconv.Itoa(i)); got != "" {
+			t.Fatalf("call %d printed %s", i+1, got)
+		}
+	}
+	if got := g.shell("ls 7"); !strings.Contains(got, codexCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
+		t.Fatalf("eighth call = %s", got)
 	}
 	if got := g.shell("pwd") + g.shell("go vet ./..."); got != "" {
 		t.Fatalf("later calls printed %s", got)
@@ -122,7 +129,11 @@ func TestCodexCoachGoldenMutes(t *testing.T) {
 			if blocked(got) != tc.muted {
 				t.Fatalf("prompt = %s", got)
 			}
-			out := g.shell("ls") + g.shell("pwd") + g.shell("go vet ./...") + g.stop("Done.", false)
+			var out string
+			for i := range 8 {
+				out += g.shell("ls " + strconv.Itoa(i))
+			}
+			out += g.stop("Done.", false)
 			if tc.muted && out != "" {
 				t.Fatalf("muted coach printed %s", out)
 			}

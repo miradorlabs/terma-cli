@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -39,14 +40,17 @@ func TestPiCoachGolden(t *testing.T) {
 		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
 			t.Fatalf("rules = %q", got)
 		}
-		got := piCoachRun(t, dir, 2, "pi-coach-tool", bash("ls"))
+		var got string
+		for i := range 8 {
+			got += piCoachRun(t, dir, 2+i, "pi-coach-tool", bash("ls "+strconv.Itoa(i)))
+		}
 		if !strings.Contains(got, "> **Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
 			t.Fatalf("bigturn = %q", got)
 		}
-		if again := piCoachRun(t, dir, 3, "pi-coach-tool", bash("pwd")); strings.Contains(again, "> **Terma check-in:**") {
+		if again := piCoachRun(t, dir, 10, "pi-coach-tool", bash("pwd")); strings.Contains(again, "> **Terma check-in:**") {
 			t.Fatalf("second bigturn in one turn = %q", again)
 		}
-		if got := piCoachRun(t, dir, 5, "pi-coach-stop", map[string]any{"reply": "Done."}); got != "" {
+		if got := piCoachRun(t, dir, 11, "pi-coach-stop", map[string]any{"reply": "Done."}); got != "" {
 			t.Fatalf("stop = %q", got)
 		}
 	})
@@ -73,9 +77,12 @@ func TestPiCoachGolden(t *testing.T) {
 			if (answered != "") != mutes {
 				t.Fatalf("%q answered %q", cmd, answered)
 			}
-			got := piCoachRun(t, dir, 3, "pi-coach-tool", bash("a"))
+			var got string
+			for i := range 8 {
+				got += piCoachRun(t, dir, 3+i, "pi-coach-tool", bash("ls "+strconv.Itoa(i)))
+			}
 			if (got == "") != mutes {
-				t.Fatalf("%q: first call printed %q", cmd, got)
+				t.Fatalf("%q: big turn printed %q", cmd, got)
 			}
 		}
 	})
@@ -86,24 +93,30 @@ func TestPiCoachRoutesToSessionCwd(t *testing.T) {
 	hookruntest.CoachOn(t, dir)
 	env := hookrun.Env{StateDir: dir, Cwd: hookruntest.InitRepo(t), Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }, Stdout: &bytes.Buffer{}}
 	for _, event := range []string{eventCoachPrompt, eventCoachTool} {
-		fields := map[string]string{"cwd": root, "session_id": "pi-1"}
+		n := 1
 		if event == eventCoachTool {
-			fields["tool"], fields["turn_id"] = "bash", "entry_1"
+			n = 8
 		}
-		payload, err := json.Marshal(fields)
-		if err != nil {
-			t.Fatal(err)
-		}
-		env.Stdin = bytes.NewReader(payload)
-		if err := (Agent{}).Events()[event](t.Context(), env); err != nil {
-			t.Fatal(err)
+		for i := range n {
+			fields := map[string]any{"cwd": root, "session_id": "pi-1"}
+			if event == eventCoachTool {
+				fields["tool"], fields["turn_id"], fields["input"] = "bash", "entry_1", map[string]any{"command": "ls " + strconv.Itoa(i)}
+			}
+			payload, err := json.Marshal(fields)
+			if err != nil {
+				t.Fatal(err)
+			}
+			env.Stdin = bytes.NewReader(payload)
+			if err := (Agent{}).Events()[event](t.Context(), env); err != nil {
+				t.Fatal(err)
+			}
 		}
 		evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
 		if len(evs) != 1 || evs[0].Attrs[semconv.TermaHookEventKey] != event {
 			t.Fatalf("%s nudges = %+v", event, evs)
 		}
 		turn, present := evs[0].Attrs[semconv.TermaTurnIDKey]
-		if present != (event == eventCoachTool) || present && turn != fields["turn_id"] {
+		if present != (event == eventCoachTool) || present && turn != "entry_1" {
 			t.Fatalf("%s turn = %v", event, turn)
 		}
 	}

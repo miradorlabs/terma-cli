@@ -122,6 +122,8 @@ terma teardown             # undo setup on this machine (--sign-out also revokes
 
 Type `terma on` in an agent or run `terma notifications on` in a terminal. Both use the same machine-wide opt-in. If you previously enabled notifications, the coach is already enabled. Set `TERMA_NOTIFICATIONS=off` or `TERMA_COACH=off` to keep it off without changing your saved preference. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
 
+Use `terma coach nudges [high|medium|low]` or `TERMA_COACH_NUDGES` to adjust nudge frequency (default `medium`).
+
 Selecting Cursor installs hooks without configuring a separate relay exporter. Cursor hooks still record events such as tool calls and completed subagents under the project's collection policy.
 
 The coach watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it. The habits of people you follow are listed in the session-start rules, within a small fixed budget that rotates across sessions when you follow many people. Every coach hint also names one followed habit that matches its signal (a plan habit for a big turn, a narrow-test habit for a failure or an untested change), rotating so the same habit isn't repeated turn after turn, and the visible notice names it too. When it plausibly fits, the Terma line opens with it, e.g. "@theo normally writes a 3-line plan before touching more than one file — worth trying here." `terma stats` counts a habit as used when a reply credits it that way.

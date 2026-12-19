@@ -50,7 +50,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)) {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)+", nudges medium") {
 		t.Fatalf("opted in = %q", got)
 	}
 	if got := testApp.coachSummary(now, func(k string) string {
@@ -131,4 +131,37 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(fallback)
+}
+
+func TestCoachNudgesSubcommand(t *testing.T) {
+	useConfigDir(t, t.TempDir())
+	t.Setenv(notifications.NudgesEnv, "")
+	if _, err := runTerma(t, "coach", "nudges"); err == nil || err.Error() != errTornDown.Error() {
+		t.Fatalf("before setup = %v; want %q", err, errTornDown)
+	}
+	if err := config.MarkStateReady(testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != "medium\n" {
+		t.Fatalf("default nudges = %q, %v", out, err)
+	}
+	if out, err := runTerma(t, "coach", "nudges", "high"); err != nil || out != "Terma coach nudges: high.\n" {
+		t.Fatalf("set high = %q, %v", out, err)
+	}
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != "high\n" {
+		t.Fatalf("after set high = %q, %v", out, err)
+	}
+	if out, err := runTerma(t, "coach", "nudges", "low"); err != nil || out != "Terma coach nudges: low.\n" {
+		t.Fatalf("set low = %q, %v", out, err)
+	}
+	if _, err := runTerma(t, "coach", "nudges", "bogus"); err == nil || !strings.Contains(err.Error(), "high") || !strings.Contains(err.Error(), "medium") || !strings.Contains(err.Error(), "low") {
+		t.Fatalf("invalid level err = %v", err)
+	}
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != "low\n" {
+		t.Fatalf("after invalid level = %q, %v", out, err)
+	}
+	t.Setenv(notifications.NudgesEnv, "high")
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != "high (overridden by TERMA_COACH_NUDGES)\n" {
+		t.Fatalf("with env override = %q, %v", out, err)
+	}
 }

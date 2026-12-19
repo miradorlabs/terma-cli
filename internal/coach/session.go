@@ -21,8 +21,6 @@ import (
 const (
 	FailThreshold    = 3
 	LoopThreshold    = 3
-	BigTurnCalls     = 1
-	BigTurnEdits     = 1
 	Retention        = 48 * time.Hour
 	sessionsDir      = "sessions"
 	lockWait         = 300 * time.Millisecond
@@ -60,6 +58,7 @@ type Session struct {
 	Account  string
 	Harness  string
 	ID       string
+	Level    string
 	Now      time.Time
 	OptedIn  time.Time
 	fired    *[]Nudge
@@ -73,7 +72,7 @@ func Open(stateDir, account string, getenv func(string) string, harness, id stri
 	if !on {
 		return Session{}, false
 	}
-	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC(), fired: new([]Nudge)}, true
+	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Level: notifications.Nudges(stateDir, getenv), Now: now, OptedIn: at.UTC(), fired: new([]Nudge)}, true
 }
 
 type pending struct {
@@ -85,41 +84,42 @@ type pending struct {
 
 type state struct {
 	UsageCursor
-	Guide      string              `json:"guide,omitempty"`
-	Compacted  bool                `json:"compacted,omitempty"`
-	OptedIn    time.Time           `json:"opted_in,omitzero"`
-	Sections   map[string]bool     `json:"sections,omitempty"`
-	Fails      map[string]int      `json:"fails,omitempty"`
-	Last       string              `json:"last,omitempty"`
-	FailHook   string              `json:"failure_hook,omitempty"`
-	Repeat     int                 `json:"repeat,omitempty"`
-	Prompts    []string            `json:"prompts,omitempty"`
-	Turn       int                 `json:"turn,omitempty"`
-	BigTurnAt  int                 `json:"big_turn_at,omitempty"`
-	TurnCalls  int                 `json:"turn_calls,omitempty"`
-	TurnEdits  int                 `json:"turn_edits,omitempty"`
-	TurnCode   int                 `json:"turn_code,omitempty"`
-	Replied    bool                `json:"replied,omitempty"`
-	ReplyLines string              `json:"reply_lines,omitempty"`
-	TurnNudges []turnNudge         `json:"turn_nudges,omitempty"`
-	TurnTested bool                `json:"turn_tested,omitempty"`
-	Hinted     bool                `json:"hinted,omitempty"`
-	Blocked    bool                `json:"blocked,omitempty"`
-	Seen       []string            `json:"seen,omitempty"`
-	Calls      int                 `json:"calls,omitempty"`
-	KindAt     map[string]int      `json:"kind_at,omitempty"`
-	Edits      map[string][]string `json:"edits,omitempty"`
-	Batched    bool                `json:"batched,omitempty"`
-	Since      time.Time           `json:"since,omitzero"`
-	Nudged     map[string]bool     `json:"nudged,omitempty"`
-	Pending    []pending           `json:"pending,omitempty"`
-	LastNudge  string              `json:"last_nudge,omitempty"`
-	LastHabit  string              `json:"last_habit,omitempty"`
-	HabitUsed  map[string]int      `json:"habit_used,omitempty"`
-	HabitSeq   int                 `json:"habit_seq,omitempty"`
-	NudgedAt   time.Time           `json:"nudged_at,omitzero"`
-	Offset     int64               `json:"offset,omitempty"`
-	Updated    time.Time           `json:"updated"`
+	Guide        string              `json:"guide,omitempty"`
+	Compacted    bool                `json:"compacted,omitempty"`
+	OptedIn      time.Time           `json:"opted_in,omitzero"`
+	Sections     map[string]bool     `json:"sections,omitempty"`
+	Fails        map[string]int      `json:"fails,omitempty"`
+	Last         string              `json:"last,omitempty"`
+	FailHook     string              `json:"failure_hook,omitempty"`
+	Repeat       int                 `json:"repeat,omitempty"`
+	Prompts      []string            `json:"prompts,omitempty"`
+	Turn         int                 `json:"turn,omitempty"`
+	BigTurnAt    int                 `json:"big_turn_at,omitempty"`
+	FallbackTurn int                 `json:"fallback_turn,omitempty"`
+	TurnCalls    int                 `json:"turn_calls,omitempty"`
+	TurnEdits    int                 `json:"turn_edits,omitempty"`
+	TurnCode     int                 `json:"turn_code,omitempty"`
+	Replied      bool                `json:"replied,omitempty"`
+	ReplyLines   string              `json:"reply_lines,omitempty"`
+	TurnNudges   []turnNudge         `json:"turn_nudges,omitempty"`
+	TurnTested   bool                `json:"turn_tested,omitempty"`
+	Hinted       bool                `json:"hinted,omitempty"`
+	Blocked      bool                `json:"blocked,omitempty"`
+	Seen         []string            `json:"seen,omitempty"`
+	Calls        int                 `json:"calls,omitempty"`
+	KindAt       map[string]int      `json:"kind_at,omitempty"`
+	Edits        map[string][]string `json:"edits,omitempty"`
+	Batched      bool                `json:"batched,omitempty"`
+	Since        time.Time           `json:"since,omitzero"`
+	Nudged       map[string]bool     `json:"nudged,omitempty"`
+	Pending      []pending           `json:"pending,omitempty"`
+	LastNudge    string              `json:"last_nudge,omitempty"`
+	LastHabit    string              `json:"last_habit,omitempty"`
+	HabitUsed    map[string]int      `json:"habit_used,omitempty"`
+	HabitSeq     int                 `json:"habit_seq,omitempty"`
+	NudgedAt     time.Time           `json:"nudged_at,omitzero"`
+	Offset       int64               `json:"offset,omitempty"`
+	Updated      time.Time           `json:"updated"`
 }
 
 func (s Session) path() string {
@@ -337,9 +337,10 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	if st.Sections == nil {
 		st.Sections = map[string]bool{}
 	}
+	lv := levelFor(s.Level)
 	for _, n := range st.Pending {
 		k, ok := kinds[n.Kind]
-		if !ok {
+		if !ok || !lv.allows(n.Kind) {
 			continue
 		}
 		habit, label := "", ""
@@ -368,6 +369,16 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 			InjectedTokens: EstimateTokens(rendered)})
 	}
 	st.Pending = nil
+	if len(parts) == 0 && lv.fallback && st.Turn > 0 && st.FallbackTurn != st.Turn {
+		if fb := s.renderCore(d, p); fb != "" {
+			parts = append(parts, fb)
+			s.recordDelivery(d, pending{Kind: kindCore}, fb, "")
+			s.record(Record{Event: EventInject, Turn: st.Turn, Kind: "rules", InjectedTokens: EstimateTokens(fb), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
+		}
+	}
+	if len(parts) > 0 && st.Turn > 0 {
+		st.FallbackTurn = st.Turn
+	}
 	return strings.Join(parts, "\n\n")
 }
 
