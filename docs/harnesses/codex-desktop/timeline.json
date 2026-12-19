@@ -3,6 +3,92 @@
   "harness": "codex-desktop",
   "steps": [
     {
+      "version": "26.1215.41732",
+      "previous": "26.1215.40051",
+      "changes": [
+        {
+          "id": "prompt.context.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+1798 −1798 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.3.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+180 −180 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CODEX_MCP_PARENT_PID: 2663 → 2504",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,8089950051880888466,14230433494087231905,524288 --field-trial-handle=1718379636,r,1833500807236343478,17690202687111175104,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,5511989616685154700,11633648782062178858,4 --trace-process-track-uuid=3190708992871164437",
+          "category": "cli",
+          "op": "added",
+          "title": "The processes between the app and its agent added",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --subproc-heap-profiling --shared-files --metrics-shmem-handle=1752395122,r,13088656277256982516,605684966304913820,524288 --field-trial-handle=1718379636,r,7322117586879573946,191827300048273972,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,6962497096146410646,17617631841613610734,4 --trace-process-track-uuid=3190708992871164437",
+          "category": "cli",
+          "op": "removed",
+          "title": "The processes between the app and its agent removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.POST chatgpt.com/ces/statsc/flush",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: POST chatgpt.com/ces/statsc/flush",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT clients2.google.com.error",
+          "category": "network",
+          "op": "changed",
+          "title": "Network request CONNECT clients2.google.com error changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT chatgpt.com",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: CONNECT chatgpt.com",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "binary.app.build",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary app.build: 44273 → 45005",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "26.1215.40051",
       "previous": "26.1215.22330",
       "changes": [
