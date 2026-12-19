@@ -58,7 +58,7 @@ func TestClaudePromptHookCoachesOfflineWithoutServerNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sb.terma(sb.Repo, "coach", "pack", "use", guide)
+	sb.terma(sb.Repo, "coach", "guide", "use", guide)
 	if out := prompt("hi"); !strings.Contains(out, "Terma coach v") || strings.Contains(out, "### **:: Terma**") {
 		t.Fatalf("the first prompt with an override printed %q, want only the coach rules", out)
 	}

@@ -115,7 +115,7 @@ func TestCoachSyncSkipsInactiveAndServerKeyProfiles(t *testing.T) {
 	worker.Pass(t.Context())
 }
 
-func TestCoachSyncRemovesTheOldMetricsLog(t *testing.T) {
+func TestCoachSyncRemovesLegacyCoachState(t *testing.T) {
 	dir := t.TempDir()
 	legacy := filepath.Join(dir, coach.DirName, "metrics.jsonl")
 	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {

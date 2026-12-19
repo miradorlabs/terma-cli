@@ -5,10 +5,13 @@ import (
 	"path/filepath"
 )
 
-const legacyMetricsFile = "metrics.jsonl"
+var legacyCoachState = []string{"metrics.jsonl", liveFile, "following"}
 
-func RemoveLegacyMetrics(stateDir string) {
-	if stateDir != "" {
-		_ = os.Remove(filepath.Join(stateDir, DirName, legacyMetricsFile))
+func RemoveLegacyCoachState(stateDir string) {
+	if stateDir == "" {
+		return
+	}
+	for _, name := range legacyCoachState {
+		_ = os.RemoveAll(filepath.Join(stateDir, DirName, name))
 	}
 }

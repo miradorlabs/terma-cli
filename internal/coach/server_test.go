@@ -289,28 +289,49 @@ func TestIdenticalServerCopyDoesNotReinject(t *testing.T) {
 	}
 }
 
-func TestCoachKeepsNoLocalMetricsAndRemovesTheOldLog(t *testing.T) {
+func TestCoachKeepsNoLocalMetricsAndRemovesLegacyState(t *testing.T) {
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
-	legacy := filepath.Join(s.StateDir, DirName, legacyMetricsFile)
+	coachDir := filepath.Join(s.StateDir, DirName)
+	metrics := filepath.Join(coachDir, "metrics.jsonl")
 	s.Start(prof)
 	s.Interrupted()
 	if got := s.Take(prof); got == "" || len(s.Nudges()) != 1 || s.Nudges()[0].GuideSource != SourceServer {
 		t.Fatalf("interrupt nudge = %q, %+v", got, s.Nudges())
 	}
 	s.Stop("> **:: Terma tip:** run the narrowest test first.", false)
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatalf("coach wrote %s: %v", legacy, err)
+	if _, err := os.Stat(metrics); !os.IsNotExist(err) {
+		t.Fatalf("coach wrote %s: %v", metrics, err)
 	}
-	if err := os.WriteFile(legacy, []byte("{}\n"), 0o600); err != nil {
+	override := filepath.Join(t.TempDir(), "coach.md")
+	if err := os.WriteFile(override, liveDoc(t, "7", "LOCAL"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	RemoveLegacyMetrics(s.StateDir)
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatalf("old metrics log left behind: %v", err)
+	if _, err := UseGuide(s.StateDir, override); err != nil {
+		t.Fatal(err)
 	}
-	RemoveLegacyMetrics(s.StateDir)
-	RemoveLegacyMetrics("")
+	legacy := []string{metrics, filepath.Join(coachDir, "coach.md"), filepath.Join(coachDir, "following", "list")}
+	for _, p := range legacy {
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("old\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	RemoveLegacyCoachState(s.StateDir)
+	for _, p := range []string{metrics, filepath.Join(coachDir, "coach.md"), filepath.Join(coachDir, "following")} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Fatalf("%s left behind: %v", p, err)
+		}
+	}
+	for _, p := range []string{filepath.Join(coachDir, sessionsDir), OverridePath(s.StateDir), filepath.Join(coachDir, serverDir, firstAccount+".json")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("%s removed: %v", p, err)
+		}
+	}
+	RemoveLegacyCoachState(s.StateDir)
+	RemoveLegacyCoachState("")
 }
 
 func TestStartAfterARevisionResetsSections(t *testing.T) {
