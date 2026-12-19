@@ -53,6 +53,9 @@ func (Agent) Events() map[string]agents.Handler {
 	events[eventPrompt] = ext.VerifyPrompt
 	events[eventIdle] = hookrun.TurnStart
 	events[eventNotify] = notify
+	events[eventCoachTool] = coachTool
+	events[eventCoachStop] = coachStop
+	events[eventCoachInterrupt] = coachInterrupt
 	return events
 }
 

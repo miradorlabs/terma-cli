@@ -19,6 +19,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -132,6 +133,7 @@ func (app *App) nateSignOut(cmd *cobra.Command) {
 		}
 	}
 	wg.Wait()
+	_ = coach.WipeServer(app.stateDir, "")
 
 	revoked := false
 	for _, item := range pending {

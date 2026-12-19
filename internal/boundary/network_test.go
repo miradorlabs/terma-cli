@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-var offline = []string{"internal/hooks", "internal/spool", "internal/agents"}
+var offline = []string{"internal/hooks", "internal/spool", "internal/agents", "internal/coach"}
 
 func TestHooksNeverReachTheNetwork(t *testing.T) {
 	t.Parallel()

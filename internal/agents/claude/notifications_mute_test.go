@@ -30,14 +30,14 @@ func TestClaudeBlocksTheMutePhraseAndDropsWhatArrivesWhileMuted(t *testing.T) {
 		t.Fatalf("%v: %q", err, out.String())
 	}
 	if got.Decision != "block" || got.HookSpecificOutput.HookEventName != "UserPromptSubmit" || !got.HookSpecificOutput.SuppressOriginalPrompt ||
-		got.Reason != "Terma notifications are off. If you ever want them back, type `terma on`." {
+		got.Reason != "Terma coach is off. If you ever want it back, type `terma on`. TERMA_COACH=off is set here, so the coach stays off until it is removed." {
 		t.Errorf("block = %+v", got)
 	}
 	if send("hi"); out.Len() != 0 {
 		t.Errorf("a muted prompt printed %q", out.String())
 	}
 	env.Now = env.Now.Add(time.Minute)
-	if send("terma on"); !strings.Contains(out.String(), "Terma notifications are on (experimental)") {
+	if send("terma on"); !strings.Contains(out.String(), "Terma coach is on (experimental)") {
 		t.Errorf("on printed %q", out.String())
 	}
 	if send("hi"); out.Len() != 0 {
@@ -65,7 +65,7 @@ func TestClaudeShowsNothingUntilTheMachineOptsIn(t *testing.T) {
 		switch {
 		case p == "hi" && out.Len() != 0:
 			t.Errorf("an opted-out prompt printed %q", out.String())
-		case p != "hi" && got.Reason != "Terma notifications are off (experimental). Type `terma on` to turn them on.":
+		case p != "hi" && !strings.HasPrefix(got.Reason, "Terma coach is off (experimental). Type `terma on` to turn it on."):
 			t.Errorf("%s = %q", p, out.String())
 		}
 	}

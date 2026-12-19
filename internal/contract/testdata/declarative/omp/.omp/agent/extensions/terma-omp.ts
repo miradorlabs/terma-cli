@@ -368,8 +368,11 @@ export default async function (omp: any) {
   omp.on("before_agent_start", async (event: any, ctx: any) => {
     try {
       const s = sessionOf(ctx)
-      const notes = s && ctx?.agent?.kind === "main" ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd }, PROMPT_TIMEOUT_MS) : Promise.resolve("")
-      const skills = extractPromptSkills(event?.prompt)
+      const prompt = typeof event?.prompt === "string" ? event.prompt : ""
+      const notes = coached(ctx) && !continued.has(s)
+        ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd, prompt }, PROMPT_TIMEOUT_MS)
+        : Promise.resolve("")
+      const skills = extractPromptSkills(prompt)
       if (skills.length > 0 && s) {
         void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skills, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
       }
@@ -386,7 +389,7 @@ export default async function (omp: any) {
       if (event?.source !== "interactive" || ctx?.agent?.kind !== "main") return undefined
       const text = typeof event?.text === "string" ? event.text : ""
       if (text.length > 64 || !/^\s*["'`]?\s*terma\s+\S/i.test(text)) return undefined
-      const msg = await hookOutput("omp-command", { text }, PROMPT_TIMEOUT_MS)
+      const msg = await hookOutput("omp-command", { text, session_id: sessionOf(ctx) || undefined }, PROMPT_TIMEOUT_MS)
       if (!msg) return undefined
       try {
         ctx?.ui?.notify?.(msg, "info")
@@ -397,11 +400,36 @@ export default async function (omp: any) {
     }
   })
 
-  omp.on("agent_end", (_event: any, ctx: any) => {
+  const coached = (ctx: any): string => (ctx?.agent?.kind === "main" && !parentOf(ctx) ? sessionOf(ctx) : "")
+  const textOf = (content: any): string =>
+    Array.isArray(content) ? content.filter((c: any) => c?.type === "text" && typeof c.text === "string").map((c: any) => c.text).join("\n") : typeof content === "string" ? content : ""
+  const continued = new Set<string>()
+
+  const coachEnd = async (event: any, ctx: any) => {
+    const s = coached(ctx)
+    if (!s || event?.willContinue === true) return
+    const messages = Array.isArray(event?.messages) ? event.messages : []
+    let last: any
+    for (let i = messages.length - 1; i >= 0 && !last; i--) if (messages[i]?.role === "assistant") last = messages[i]
+    const active = continued.delete(s)
+    if (event?.aborted === true || last?.stopReason === "aborted") {
+      await termaHook("omp-interrupt", { session_id: s, cwd: ctx?.cwd }, true, HOOK_TIMEOUT_MS)
+      return
+    }
+    const reason = await hookOutput("omp-stop", { session_id: s, cwd: ctx?.cwd, reply: textOf(last?.content).slice(0, MAX_PROMPT_OUTPUT), active }, PROMPT_TIMEOUT_MS)
+    if (!reason || typeof omp.sendMessage !== "function") return
+    continued.add(s)
+    omp.sendMessage({ customType: "terma", content: reason, display: true }, { triggerTurn: true })
+  }
+
+  omp.on("agent_end", async (event: any, ctx: any) => {
     sendTitle(ctx)
+    try {
+      await coachEnd(event, ctx)
+    } catch {}
   })
 
-  omp.on("tool_result", (event: any, ctx: any) => {
+  omp.on("tool_result", async (event: any, ctx: any) => {
     const s = sessionOf(ctx)
     const parent = parentOf(ctx) || undefined
     if (event?.isError !== true) {
@@ -428,6 +456,25 @@ export default async function (omp: any) {
         tool_call_id: event?.toolCallId,
         parent_session_id: parent,
       })
+    }
+    const main = coached(ctx)
+    if (!main) return undefined
+    try {
+      const failed = event?.isError === true
+      const text = await hookOutput("omp-tool", {
+        session_id: main,
+        cwd: ctx?.cwd,
+        tool: String(event?.toolName ?? ""),
+        tool_call_id: event?.toolCallId,
+        input: event?.input,
+        files,
+        failed,
+        error: failed ? textOf(event?.content).slice(0, 2000) : undefined,
+      }, HOOK_TIMEOUT_MS)
+      if (!text) return undefined
+      return { content: [...(Array.isArray(event?.content) ? event.content : []), { type: "text", text }] }
+    } catch {
+      return undefined
     }
   })
 }

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -162,7 +164,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			sp.Start(text)
 		}
 	}
+	scoped := strings.TrimSpace(f.harnesses) != ""
 	steps := setup.Steps{
+		Scoped: scoped,
 		SignIn: func(ctx context.Context, cfg *config.Config) (*config.Config, error) {
 			var (
 				err  error
@@ -234,7 +238,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 					return err
 				}
 			}
-			err := app.connectMachineRelay(ctx, names, f.relayService, relayReport{
+			err := app.connectMachineRelay(ctx, slices.DeleteFunc(slices.Clone(names), func(n string) bool { return !app.agents.IsSupported(n) }), f.relayService, scoped, relayReport{
 				ok: func(label, what string) {
 					if label == "Relay" {
 						ui.Summary(label, what)
@@ -255,7 +259,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 		MachineHooks: func(_ context.Context, names []string) error {
 			phase("Writing agent hooks…")
-			ro, err := app.globalMode().Apply(names, func(what string) { ui.OK("Machine", what) },
+			machine := app.globalMode()
+			machine.Only = scoped
+			ro, err := machine.Apply(names, func(what string) { ui.OK("Machine", what) },
 				func(what string) { ui.Summary("Machine", what) }, ui.Then)
 			for _, h := range ro {
 				if h.Removing {
@@ -267,7 +273,12 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			if err != nil {
 				return err
 			}
-			return app.setupStatusLine(stopFirst{sp, cmd.ErrOrStderr()}, ui, names)
+			for _, name := range names {
+				if a, ok := app.agents.Find[agents.CoachLimited](name); ok {
+					ui.Caution(a.DisplayName(), "no Terma coach: "+a.CoachUnsupported())
+				}
+			}
+			return app.setupStatusLine(stopFirst{sp, cmd.ErrOrStderr()}, ui, names, scoped)
 		},
 		CheckIn: func(ctx context.Context) {
 			phase("Checking in…")

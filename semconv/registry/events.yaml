@@ -487,6 +487,28 @@ events:
         note: async_launched, completed or unknown.
       - ref: terma.operation.duration_ms
 
+  - name: terma.nudge
+    stability: development
+    requirement_level: recommended
+    brief: One coach nudge delivered to an agent.
+    attributes:
+      - ref: session.id
+        requirement_level: required
+      - ref: gen_ai.main_agent.name
+        requirement_level: required
+      - ref: terma.observation.id
+        requirement_level: required
+      - ref: terma.turn.id
+      - ref: terma.hook.event
+        requirement_level: required
+      - ref: terma.nudge.kind
+        requirement_level: required
+      - ref: terma.nudge.tool
+      - ref: terma.nudge.count
+      - ref: terma.guide.id
+      - ref: terma.guide.version
+      - ref: terma.guide.source
+
   - name: terma.session.observation
     stability: development
     requirement_level: recommended

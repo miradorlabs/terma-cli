@@ -26,7 +26,7 @@ func TestCopilotPassesTheMutePhraseThroughWithANote(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatalf("%v: %q", err, out.String())
 	}
-	if want := notifications.CommandNote("Terma notifications are off. If you ever want them back, type `terma on`."); len(got) != 1 || got["additionalContext"] != want {
+	if want := notifications.CommandNote("Terma coach is off. If you ever want it back, type `terma on`."); len(got) != 1 || got["additionalContext"] != want {
 		t.Errorf("printed %v, want the note %q", got, want)
 	}
 }

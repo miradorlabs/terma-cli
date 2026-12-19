@@ -24,10 +24,12 @@ type relayReport struct {
 	teardown bool
 }
 
-func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, r relayReport) error {
+func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, scoped bool, r relayReport) error {
 	targets := app.agents.RelayTargets(agents)
-	if err := app.releaseDeselected(ctx, targets, r); err != nil {
-		return err
+	if !scoped {
+		if err := app.releaseDeselected(ctx, targets, r); err != nil {
+			return err
+		}
 	}
 	if len(agents) == 0 {
 		return nil

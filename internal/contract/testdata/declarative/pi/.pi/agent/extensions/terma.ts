@@ -1452,6 +1452,117 @@ async function hostVersion(): Promise<string> {
   return atLeast(version, MIN_PI) ? version : ""
 }
 
+const COACH_MAX_OUTPUT = 64 * 1024
+const coachContinued = new Set<string>()
+
+function coachHook(event: string, payload: Record<string, unknown>): Promise<string> {
+  const cfg = st.config
+  if (!cfg) return Promise.resolve("")
+  return new Promise<string>((done) => {
+    const out: Buffer[] = []
+    let size = 0
+    let child: ReturnType<typeof spawn> | null = null
+    const timer: any = setTimeout(() => {
+      try {
+        child?.kill("SIGKILL")
+      } catch {}
+      done("")
+    }, HOOK_TIMEOUT_MS)
+    timer?.unref?.()
+    try {
+      const [cmd, ...args] = cfg.hookCommand
+      child = spawn(cmd, [...args, AGENT + "-" + event], { stdio: ["pipe", "pipe", "ignore"], detached: false })
+      child.stdout?.on("data", (chunk: Buffer) => {
+        size += chunk.length
+        if (size <= COACH_MAX_OUTPUT) out.push(chunk)
+      })
+      child.stdout?.on("error", () => {})
+      child.on("error", () => {
+        clearTimeout(timer)
+        done("")
+      })
+      child.on("close", (code: number | null) => {
+        clearTimeout(timer)
+        done(code === 0 && size <= COACH_MAX_OUTPUT ? Buffer.concat(out).toString("utf8").trim() : "")
+      })
+      child.stdin?.on("error", () => {})
+      child.stdin?.end(JSON.stringify(payload))
+    } catch {
+      clearTimeout(timer)
+      done("")
+    }
+  })
+}
+
+function lastAssistant(messages: unknown) {
+  if (!Array.isArray(messages)) return undefined
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m: any = messages[i]
+    if (m?.role === "assistant") return m
+  }
+  return undefined
+}
+
+function coach(pi: any) {
+  const guard = (fn: (event: any, ctx: any) => Promise<unknown>) => async (event: any, ctx: any) => {
+    try {
+      return await fn(event, ctx)
+    } catch {
+      return undefined
+    }
+  }
+  pi.on("input", guard(async (event, ctx) => {
+    const text = typeof event?.text === "string" ? event.text : ""
+    if (text.length > 64 || !/^\s*["'`]?\s*terma\s+\S/i.test(text)) return undefined
+    const msg = await coachHook("command", { text, session_id: sessionIdOf(ctx), cwd: cwdOf(ctx) })
+    if (!msg) return undefined
+    try {
+      ctx?.ui?.notify?.(msg, "info")
+    } catch {}
+    return { action: "handled", handled: true }
+  }))
+  pi.on("before_agent_start", guard(async (event, ctx) => {
+    const id = sessionIdOf(ctx)
+    if (!id || coachContinued.has(id)) return undefined
+    const text = await coachHook("coach-prompt", { session_id: id, cwd: cwdOf(ctx), prompt: typeof event?.prompt === "string" ? event.prompt : "" })
+    return text ? { message: { customType: "terma", content: text, display: false } } : undefined
+  }))
+  pi.on("tool_result", guard(async (event, ctx) => {
+    const id = sessionIdOf(ctx)
+    const tool = str(event?.toolName)
+    if (!id || !tool) return undefined
+    const s = st.sessions.get(id)
+    const call = str(event?.toolCallId)
+    const entry = s?.tools.get(call)?.entry
+    const cwd = cwdOf(ctx)
+    const text = await coachHook("coach-tool", {
+      session_id: id,
+      cwd,
+      turn_id: s && entry ? turnOf(s, ctx, entry) || undefined : undefined,
+      tool,
+      tool_call_id: call || undefined,
+      input: event?.input,
+      is_error: event?.isError === true,
+      files: filesOf(tool, event?.input, cwd) ?? undefined,
+    })
+    if (!text) return undefined
+    const content = Array.isArray(event?.content) ? event.content : []
+    return { content: [...content, { type: "text", text }] }
+  }))
+  pi.on("agent_end", guard(async (event, ctx) => {
+    const id = sessionIdOf(ctx)
+    if (!id) return undefined
+    const active = coachContinued.delete(id)
+    const last = lastAssistant(event?.messages)
+    if (event?.aborted === true || last?.stopReason === "aborted") return undefined
+    const reason = await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: textOf(last?.content), active })
+    if (!reason || active || typeof pi.sendMessage !== "function") return undefined
+    coachContinued.add(id)
+    pi.sendMessage({ customType: "terma", content: reason, display: false }, { triggerTurn: true })
+    return undefined
+  }))
+}
+
 export default async function (pi: any) {
   if (!CONFIG) return
   if (!pi || typeof pi.on !== "function") return
@@ -1459,6 +1570,7 @@ export default async function (pi: any) {
   if (!version) return
   st.config = CONFIG
   st.version = version
+  coach(pi)
 
   const on = (name: string, fn: (event: any, ctx: any) => unknown) =>
     pi.on(name, (event: any, ctx: any) => {

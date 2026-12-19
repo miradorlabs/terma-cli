@@ -36,10 +36,10 @@ func antigravityCommand(env hookrun.Env, prompt string) string {
 	return notifications.CommandNote(msg)
 }
 
-func antigravityRespond(env hookrun.Env, model string) {
+func antigravityRespond(env hookrun.Env, model string) bool {
 	if model == "" || env.Stdout == nil {
 		antigravityAck(env)
-		return
+		return false
 	}
-	_ = json.NewEncoder(env.Stdout).Encode(antigravityInjection{InjectSteps: []antigravityInjectedStep{{SystemMessage: antigravitySystemMessage{SystemMessage: model}}}})
+	return json.NewEncoder(env.Stdout).Encode(antigravityInjection{InjectSteps: []antigravityInjectedStep{{SystemMessage: antigravitySystemMessage{SystemMessage: model}}}}) == nil
 }

@@ -20,7 +20,7 @@ func (app *App) historyHarnessList(given bool, raw []string) (map[string]bool, e
 	if !given {
 		return nil, nil
 	}
-	want := joinNames(app.availableAgentNames())
+	want := joinNames(app.supportedAgentNames())
 	chosen := map[string]bool{}
 	for _, arg := range raw {
 		for item := range strings.SplitSeq(arg, ",") {

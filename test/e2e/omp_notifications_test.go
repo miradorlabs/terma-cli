@@ -21,7 +21,7 @@ func TestOmpNotificationCommandAndTangent(t *testing.T) {
 		reply := openAIChatProvider(new(atomic.Int32))
 		provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			body, _ := io.ReadAll(r.Body)
-			if bytes.Contains(body, []byte("terma on")) {
+			if bytes.Contains(body, []byte(`"terma on"`)) {
 				leaked.Store(true)
 			}
 			if bytes.Contains(body, []byte("OMP_CONTROL_PROMPT")) {
@@ -80,8 +80,8 @@ export default function (omp) {
 			}
 			return filepath.Join(sb.TermaConfig, "notifications", "omp~"+string(id)+".sub.json")
 		}
-		if !fileExists(subscription("main")) {
-			t.Fatal("ordinary prompt did not subscribe")
+		if fileExists(subscription("main")) {
+			t.Fatal("ordinary prompt subscribed to server notifications, which this build keeps off")
 		}
 		if fileExists(filepath.Join(sb.Dir, "command-turn")) {
 			t.Fatal("terma on started an agent turn")

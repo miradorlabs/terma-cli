@@ -23,7 +23,7 @@ var grokHooks = []struct {
 }{
 	{"SessionStart", "", eventSessionStart},
 	{"UserPromptSubmit", "", eventUserPromptSubmit},
-	{"PostToolUse", "search_replace|write|spawn_subagent|get_command_or_subagent_output|kill_command_or_subagent", eventPostToolUse},
+	{"PostToolUse", "search_replace|write|run_terminal_command|spawn_subagent|get_command_or_subagent_output|kill_command_or_subagent", eventPostToolUse},
 	{"SubagentStart", "", eventSubagentStart},
 	{"Stop", "", eventStop},
 	{"SessionEnd", "", eventSessionEnd},

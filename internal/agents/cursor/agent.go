@@ -43,6 +43,8 @@ func (Agent) Events() map[string]agents.Handler {
 	}
 }
 
+func (Agent) CoachOnly() {}
+
 func (Agent) FlushAfter() []string {
 	return []string{"cursor-session-end", "cursor-after-agent-response", "cursor-stop"}
 }

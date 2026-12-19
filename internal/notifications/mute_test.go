@@ -14,6 +14,8 @@ func TestParseCommandMatchesOnlyTheWholePrompt(t *testing.T) {
 		"terma off":                      {Verb: "off"},
 		"  Terma ON \n":                  {Verb: "on"},
 		"terma status":                   {Verb: "status"},
+		"terma stats":                    {},
+		"terma stats please":             {},
 		"terma stop":                     {Verb: "off"},
 		"Terma Mute":                     {Verb: "off"},
 		"terma mute 1h":                  {},
@@ -50,13 +52,13 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	dir := t.TempDir()
 	run := func(c Command, now time.Time) string {
 		t.Helper()
-		msg, err := c.Run(dir, now, false, InAgent)
+		msg, err := c.Run(dir, now, nil, InAgent)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return msg
 	}
-	const off = "Terma notifications are off (experimental). Type `terma on` to turn them on."
+	const off = "Terma coach is off (experimental). Type `terma on` to turn it on."
 	if got := run(Command{Verb: "status"}, at); got != off {
 		t.Errorf("status before opting in = %q", got)
 	}
@@ -66,13 +68,13 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	if _, err := os.Stat(mutePath(dir)); !os.IsNotExist(err) {
 		t.Errorf("a snooze before opting in wrote the mute file: %v", err)
 	}
-	if got := run(Command{Verb: "on"}, at); got != "Terma notifications are on (experimental): Terma adds feedback on your session at the end of agent replies. Type `terma snooze` (until tomorrow) to pause them or `terma off` to turn them off." || !Enabled(dir) {
+	if got := run(Command{Verb: "on"}, at); got != "Terma coach is on (experimental): short coaching lines in your agent's replies, from this machine only. Type `terma snooze` (until tomorrow) to pause it or `terma off` to turn it off." || !Enabled(dir) {
 		t.Errorf("on = %q, enabled %v", got, Enabled(dir))
 	}
-	if got := run(Command{Verb: "status"}, at); got != "Terma notifications are on (experimental). To pause them, type `terma snooze` (until tomorrow), or `terma off` to turn them off." {
+	if got := run(Command{Verb: "status"}, at); got != "Terma coach is on (experimental). To pause it, type `terma snooze` (until tomorrow), or `terma off` to turn it off. Nudges: Balanced." {
 		t.Errorf("status = %q", got)
 	}
-	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != "Terma notifications muted until Wed Dec 9 00:00. Type `terma on` to resume sooner." {
+	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != "Terma coach paused until Wed Dec 9 00:00. Type `terma on` to resume sooner." {
 		t.Errorf("snooze = %q", got)
 	}
 	if m := ReadMute(dir); !m.Active(at.Add(11*time.Hour)) || m.Active(at.Add(12*time.Hour)) {
@@ -81,19 +83,19 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	if got := run(Command{Verb: "snooze", Snooze: "1h"}, at.Add(time.Minute)); !strings.Contains(got, "until Tue Dec 8 13:01") {
 		t.Errorf("a second snooze = %q, %+v", got, ReadMute(dir))
 	}
-	if got := run(Command{Verb: "status"}, at.Add(2*time.Minute)); !strings.Contains(got, "muted until Tue Dec 8 13:01") {
+	if got := run(Command{Verb: "status"}, at.Add(2*time.Minute)); !strings.Contains(got, "paused until Tue Dec 8 13:01") {
 		t.Errorf("status while snoozed = %q", got)
 	}
-	if got := run(Command{Verb: "on"}, at.Add(30*time.Minute)); !strings.HasPrefix(got, "Terma notifications are on (experimental)") {
+	if got := run(Command{Verb: "on"}, at.Add(30*time.Minute)); !strings.HasPrefix(got, "Terma coach is on (experimental)") {
 		t.Errorf("on while snoozed = %q", got)
 	}
 	if m := ReadMute(dir); m.Active(at.Add(30*time.Minute)) || !m.silenced(at.Add(29*time.Minute)) {
 		t.Errorf("after on = %+v; want the snooze over and what came before it silenced", m)
 	}
-	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); got != "Terma notifications are off. If you ever want them back, type `terma on`." || Enabled(dir) {
+	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); got != "Terma coach is off. If you ever want it back, type `terma on`." || Enabled(dir) {
 		t.Errorf("off = %q, enabled %v", got, Enabled(dir))
 	}
-	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); !strings.HasPrefix(got, "Terma notifications are off.") {
+	if got := run(Command{Verb: "off"}, at.Add(time.Hour)); !strings.HasPrefix(got, "Terma coach is off.") {
 		t.Errorf("off twice = %q", got)
 	}
 	if got := run(Command{Verb: "status"}, at.Add(time.Hour)); got != off {
@@ -102,10 +104,10 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	if got := run(Command{Verb: "snooze", Snooze: "1w"}, at.Add(time.Hour)); got != off {
 		t.Errorf("snooze after opting out = %q", got)
 	}
-	if got, _ := (Command{Verb: "status"}).Run(dir, at, true, InAgent); !strings.Contains(got, MuteEnv+"=off is set") {
+	if got, _ := (Command{Verb: "status"}).Run(dir, at, func(string) string { return "off" }, InAgent); !strings.Contains(got, CoachEnv+"=off is set") {
 		t.Errorf("status with the env override = %q", got)
 	}
-	if got, _ := (Command{Verb: "on"}).Run(dir, at, true, InAgent); !strings.Contains(got, "stay off until it is removed") {
+	if got, _ := (Command{Verb: "on"}).Run(dir, at, func(string) string { return "off" }, InAgent); !strings.Contains(got, "stays off until it is removed") {
 		t.Errorf("on with the env override = %q", got)
 	}
 }
@@ -148,7 +150,7 @@ func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
-	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, false, InAgent); err != nil {
+	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	deliver := func(n Notification) {
@@ -162,7 +164,7 @@ func TestMuteDropsCardsInsteadOfHoldingThem(t *testing.T) {
 		t.Fatalf("showed while muted: %+v", d)
 	}
 	deliver(cards("while-idle", -10*time.Minute, Insight{Title: "Idle", Recommendation: "r"}))
-	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), false, InAgent); err != nil {
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); ok {
@@ -194,7 +196,7 @@ func TestAMutedTakeKeepsOnlyRunsStillInTheInbox(t *testing.T) {
 	if _, ok := Take(dir, s, acct, at); ok {
 		t.Fatal("a fresh session showed notifications")
 	}
-	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, false, InAgent); err != nil {
+	if _, err := (Command{Verb: "snooze", Snooze: "1w"}).Run(dir, at, nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 5 {
@@ -216,7 +218,7 @@ func TestAnIdleSessionGetsNothingFromAnEarlierMute(t *testing.T) {
 	}
 	run := func(c Command, now time.Time) {
 		t.Helper()
-		if _, err := c.Run(dir, now, false, InAgent); err != nil {
+		if _, err := c.Run(dir, now, nil, InAgent); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -244,7 +246,7 @@ func TestTheFirstSectionOnAMachineGetsTheWelcomeOnce(t *testing.T) {
 	if d, ok := Take(dir, a, acct, at); ok || d.Welcome {
 		t.Fatalf("an empty inbox took the welcome: %+v", d)
 	}
-	if _, err := (Command{Verb: "off"}).Run(dir, at, false, InAgent); err != nil {
+	if _, err := (Command{Verb: "off"}).Run(dir, at, nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if err := Deliver(dir, a, acct, []Notification{score("muted", 60, nil, -time.Minute)}); err != nil {
@@ -253,7 +255,7 @@ func TestTheFirstSectionOnAMachineGetsTheWelcomeOnce(t *testing.T) {
 	if d, ok := Take(dir, a, acct, at.Add(2*time.Minute)); ok || d.Welcome {
 		t.Fatalf("a muted take took the welcome: %+v", d)
 	}
-	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(3*time.Minute), false, InAgent); err != nil {
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(3*time.Minute), nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	for i, s := range []Session{a, b} {
@@ -295,10 +297,103 @@ func TestOnWhileAlreadyOnKeepsUnseenCards(t *testing.T) {
 	if err := Deliver(dir, s, acct, []Notification{score("waiting", 70, nil, -time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), false, InAgent); err != nil {
+	if _, err := (Command{Verb: "on"}).Run(dir, at.Add(time.Hour), nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); !ok || !strings.Contains(d.Context, "Session score 70") {
 		t.Errorf("a second terma on dropped an unseen card: %+v, %v", d, ok)
+	}
+}
+
+func TestNudgesSettingAndEnv(t *testing.T) {
+	dir := t.TempDir()
+	none := func(string) string { return "" }
+	if got := Nudges(dir, none); got != NudgesBalanced {
+		t.Fatalf("default Nudges = %q, want %q", got, NudgesBalanced)
+	}
+	for in, want := range map[string]string{
+		NudgesGuide:    "Guide me",
+		NudgesBalanced: "Balanced",
+		NudgesQuiet:    "Quiet",
+		"":             "Balanced",
+		"unknown":      "Balanced",
+	} {
+		if got := NudgesLabel(in); got != want {
+			t.Errorf("NudgesLabel(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if err := SetNudges(dir, "bogus"); err == nil || !strings.Contains(err.Error(), NudgesGuide) || !strings.Contains(err.Error(), NudgesBalanced) || !strings.Contains(err.Error(), NudgesQuiet) {
+		t.Fatalf("SetNudges(bogus) = %v", err)
+	}
+	if err := SetNudges(dir, " GUIDE "); err != nil {
+		t.Fatalf("SetNudges(GUIDE) = %v", err)
+	}
+	if got := Nudges(dir, nil); got != NudgesGuide {
+		t.Fatalf("stored Nudges = %q, want %q", got, NudgesGuide)
+	}
+	env := func(v string) func(string) string {
+		return func(k string) string {
+			if k == NudgesEnv {
+				return v
+			}
+			return ""
+		}
+	}
+	if got := Nudges(dir, env(" quiet ")); got != NudgesQuiet {
+		t.Fatalf("env override = %q, want %q", got, NudgesQuiet)
+	}
+	if lv, ok := NudgesOverride(env(" QUIET ")); !ok || lv != NudgesQuiet {
+		t.Fatalf("NudgesOverride(QUIET) = %q, %v", lv, ok)
+	}
+	if lv, ok := NudgesOverride(env("nope")); ok || lv != "" {
+		t.Fatalf("NudgesOverride(nope) = %q, %v", lv, ok)
+	}
+	if got := Nudges(dir, env("nope")); got != NudgesGuide {
+		t.Fatalf("invalid env with valid file = %q, want %q", got, NudgesGuide)
+	}
+
+	for alias, canonical := range map[string]string{"high": NudgesGuide, "medium": NudgesBalanced, "low": NudgesQuiet} {
+		if lv, ok := NudgesOverride(env(alias)); !ok || lv != canonical {
+			t.Errorf("env alias %q = %q, %v; want %q", alias, lv, ok, canonical)
+		}
+		if err := os.WriteFile(nudgesPath(dir), []byte(`{"level":"`+alias+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := Nudges(dir, none); got != canonical {
+			t.Errorf("file alias %q = %q, want %q", alias, got, canonical)
+		}
+		if err := SetNudges(dir, alias); err != nil {
+			t.Fatalf("SetNudges(%q) = %v", alias, err)
+		}
+		data, err := os.ReadFile(nudgesPath(dir))
+		if err != nil || !strings.Contains(string(data), `"`+canonical+`"`) {
+			t.Errorf("SetNudges(%q) stored %q, want %q", alias, data, canonical)
+		}
+	}
+
+	if err := os.WriteFile(nudgesPath(dir), []byte(`{"level":"unknown"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Nudges(dir, env("nope")); got != NudgesBalanced {
+		t.Fatalf("invalid file and invalid env = %q, want %q", got, NudgesBalanced)
+	}
+	if err := os.WriteFile(nudgesPath(dir), []byte(`{bad`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Nudges(dir, none); got != NudgesBalanced {
+		t.Fatalf("corrupt file = %q, want %q", got, NudgesBalanced)
+	}
+
+	if _, err := (Command{Verb: "on"}).Run(dir, at, nil, InAgent); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetNudges(dir, NudgesQuiet); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := (Command{Verb: "status"}).Run(dir, at, nil, InAgent); err != nil || !strings.HasSuffix(got, " Nudges: Quiet.") {
+		t.Fatalf("status with stored quiet = %q, %v", got, err)
+	}
+	if got, err := (Command{Verb: "status"}).Run(dir, at, env("guide"), InAgent); err != nil || !strings.HasSuffix(got, " Nudges: Guide me.") {
+		t.Fatalf("status with env guide = %q, %v", got, err)
 	}
 }

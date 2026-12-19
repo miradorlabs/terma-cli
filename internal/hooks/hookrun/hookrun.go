@@ -39,7 +39,8 @@ type Env struct {
 	Getenv    func(string) string
 	Detach    func(dir string, args ...string)
 
-	HistoryDone func(enrollment, source, sessionID string) (map[string]int64, bool)
+	ConsentForTool func(string, Consent) bool
+	HistoryDone    func(enrollment, source, sessionID string) (map[string]int64, bool)
 
 	Policy    config.Policy
 	Account   string
@@ -51,6 +52,13 @@ type Env struct {
 	pushWalk  int
 
 	parent string
+}
+
+func (e Env) CoachAccount() string {
+	if e.ServerKey || (e.Routing != nil && e.Routing.WithholdNotifications) {
+		return ""
+	}
+	return e.Account
 }
 
 func (e Env) Time() time.Time {

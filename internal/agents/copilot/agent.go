@@ -35,11 +35,12 @@ func (a Agent) Surfaces() []agents.Surface {
 
 func (Agent) Events() map[string]agents.Handler {
 	return map[string]agents.Handler{
-		"copilot-session-start": sessionStart,
-		"copilot-prompt":        prompt,
-		"copilot-post-tool-use": postToolUse,
-		"copilot-stop":          stop,
-		"copilot-session-end":   sessionEnd,
+		"copilot-session-start":         sessionStart,
+		"copilot-prompt":                prompt,
+		"copilot-post-tool-use":         postToolUse,
+		"copilot-post-tool-use-failure": postToolUseFailure,
+		"copilot-stop":                  stop,
+		"copilot-session-end":           sessionEnd,
 	}
 }
 

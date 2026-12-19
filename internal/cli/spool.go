@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/delivery"
 
@@ -190,14 +189,7 @@ func (app *App) delivery() delivery.Router {
 		Version:      app.version,
 		OTLPPinned:   app.flags.otlpURL != "" || os.Getenv("TERMA_OTLP_URL") != "",
 		EnrolledUser: app.enrolledUser,
-		Consent: func(tool string, c hookrun.Consent) bool {
-			a, ok := app.agents.ForTool(tool)
-			if !ok {
-				return false
-			}
-			consent, ok := a.(agents.ContentConsent)
-			return ok && consent.ContentConsented(c)
-		},
+		Consent:      app.agents.ConsentForTool,
 	}
 }
 

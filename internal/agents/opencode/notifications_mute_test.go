@@ -23,7 +23,7 @@ func TestOpenCodePassesTheMutePhraseThroughWithANote(t *testing.T) {
 	if err := (Agent{}).Events()[eventNotify](context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
-	if want := notifications.CommandNote("Terma notifications are off. If you ever want them back, type `terma on`."); out.String() != want {
+	if want := notifications.CommandNote("Terma coach is off. If you ever want it back, type `terma on`."); out.String() != want {
 		t.Errorf("printed %q, want %q", out.String(), want)
 	}
 }

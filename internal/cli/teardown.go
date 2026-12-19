@@ -16,6 +16,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
@@ -149,6 +150,9 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	}
 	if err != nil {
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
+	}
+	if err := app.removeStaleCoachSkills(say); err != nil {
+		warn("Terma coach", err.Error())
 	}
 	if len(warned) > 0 {
 		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", len(warned))
@@ -291,6 +295,7 @@ func (app *App) signOut(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = coach.WipeServer(app.stateDir, "") }()
 	if cfg.APIKey != "" {
 		return errNoSessionWithAPIKey
 	}
