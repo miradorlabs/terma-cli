@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	goldenCheckIn = "> **Terma check-in:**"
+	goldenCheckIn = "> **:: Terma check-in:**"
 	goldenNoTest  = "without running a test"
 )
 
@@ -119,7 +119,7 @@ func TestGrokCoachGoldenOnlyCodeEditsAskForATest(t *testing.T) {
 			g := newGrokGolden(t)
 			g.prompt("change the upload client")
 			g.write("w1", path)
-			g.reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)
+			g.reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)
 			g.prompt("next thing")
 			if got := strings.Contains(g.shell("r1", "ls"), goldenNoTest); got != nudge {
 				t.Fatalf("no-test nudge = %v, want %v", got, nudge)
@@ -133,7 +133,7 @@ func TestGrokCoachGoldenShellTestRunCounts(t *testing.T) {
 	g.prompt("change the upload client")
 	g.write("w1", "/tmp/repo/upload.go")
 	g.shell("t1", "go test ./internal/upload/...")
-	g.reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)
+	g.reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)
 	g.prompt("next thing")
 	if got := g.shell("r1", "ls"); strings.Contains(got, goldenNoTest) {
 		t.Fatalf("tested turn nudged: %q", got)

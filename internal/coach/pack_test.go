@@ -102,7 +102,7 @@ func TestNudgeRecordsCarryThePackAndOutcome(t *testing.T) {
 	if out := s.Take(prof); !strings.Contains(out, "has failed 3 times") || !strings.Contains(out, MuteHint) {
 		t.Fatalf("nudge = %q", out)
 	}
-	if reason := s.Stop("> **Terma suggestion · Fix repeated tool failures:** add x", false, nil); reason != "" {
+	if reason := s.Stop("> **:: Terma suggestion · Fix repeated tool failures:** add x", false, nil); reason != "" {
 		t.Fatalf("stop = %q", reason)
 	}
 	s.Observe(fail)
@@ -266,7 +266,7 @@ func TestEveryNudgeCarriesOneFollowedHabit(t *testing.T) {
 	}
 	s.Interrupted()
 	if out := s.Prompt(prof, "no, only the download client"); !strings.Contains(out, "stopped your last turn") || strings.Count(out, "Followed habit:") != 2 ||
-		!strings.Contains(out, "without running a test. If a check would have caught something here, you may add one line to your next reply: > **Terma tip:** <the narrowest test that fits that change>. Otherwise add none.\nFollowed habit: @ada normally runs the narrowest test.") ||
+		!strings.Contains(out, "without running a test. If a check would have caught something here, you may add one line to your next reply: > **:: Terma tip:** <the narrowest test that fits that change>. Otherwise add none.\nFollowed habit: @ada normally runs the narrowest test.") ||
 		!strings.Contains(out, "otherwise add none.\nFollowed habit: @lin normally asks one scope question.") {
 		t.Fatalf("interrupt nudge = %q", out)
 	}
@@ -335,7 +335,7 @@ func TestNudgeHabitsRotateWithinASession(t *testing.T) {
 		}
 		line, _, _ := strings.Cut(out[at:], ".")
 		habits = append(habits, line)
-		s.Stop("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false, nil)
+		s.Stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false, nil)
 	}
 	if habits[0] == habits[1] || habits[1] == habits[2] {
 		t.Fatalf("the same habit repeated on consecutive turns: %q", habits)
@@ -348,9 +348,9 @@ func TestAnyFollowedHandleCreditsItsHabit(t *testing.T) {
 	s := sessionFor(t, dir, "sess-1")
 	s.Start(prof)
 	s.Prompt(prof, "fix the upload crash")
-	s.Stop("Fixed.\n\n> **Terma check-in:** clean fix. @ada normally reproduces the bug in a failing test before fixing it — worth it here.", false, nil)
+	s.Stop("Fixed.\n\n> **:: Terma check-in:** clean fix. @ada normally reproduces the bug in a failing test before fixing it — worth it here.", false, nil)
 	s.Prompt(prof, "and the download crash")
-	s.Stop("Fixed.\n\n> **Terma tip:** @lin normally reads the newest log lines first; @nobody normally guesses.", false, nil)
+	s.Stop("Fixed.\n\n> **:: Terma tip:** @lin normally reads the newest log lines first; @nobody normally guesses.", false, nil)
 	RecordCommand(dir, prof.Harness, s.ID, "snooze", s.Now.Add(time.Minute))
 	_, tok := Summarize(ReadRecords(dir))
 	if len(tok.Habits) != 2 || tok.Habits[0].Author != "ada" || tok.Habits[0].Habit != "repro-first" || tok.Habits[1].Author != "lin" ||
@@ -426,7 +426,7 @@ func TestOnlyCodeEditsCountAsUntested(t *testing.T) {
 			s.Prompt(prof, "update the thing")
 			s.Observe(tc.calls...)
 			s.Take(prof)
-			s.Stop("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false, nil)
+			s.Stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false, nil)
 			out := s.Prompt(prof, "next thing please")
 			if got := strings.Contains(out, "without running a test"); got != tc.nudge {
 				t.Fatalf("no-test nudge = %v, want %v:\n%s", got, tc.nudge, out)

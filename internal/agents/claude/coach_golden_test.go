@@ -103,7 +103,7 @@ func last(s []goldenStep, edit func(*goldenStep)) []goldenStep {
 	return s
 }
 
-const checkIn = "> **Terma check-in:**"
+const checkIn = "> **:: Terma check-in:**"
 
 func TestCoachGoldenTriggers(t *testing.T) {
 	start := goldenStep{hook: "start"}
@@ -157,23 +157,23 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"after a batch, tool calls wait for the batch to deliver", steps(start, prompt("read the two clients"), bashCalls(1, 6), expect(goldenStep{hook: "batch"}, checkIn),
 			prompt("now the next two"), quiet(edit(1, "v1")), quiet(edit(2, "v2")), quiet(edit(3, "v3")), expect(goldenStep{hook: "batch", set: map[string]any{"tool_calls": []any{}}}, checkIn))},
 		{"compaction resends the rules without a new check-in", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 8),
-			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v4 is on"),
+			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v5 is on"),
 			quiet(bashCall(9, "a")), quiet(bashCall(10, "b")), quiet(bashCall(11, "c")))},
 		{"a fresh state lists @theo's habits at start and names one in the check-in nudge", steps(
 			without(expect(start, "Habits from people you follow:", "@theo normally writes a 3-line plan", "@theo normally runs the narrowest test", "@theo normally asks one question about scope", "plausibly fits"), "most turns it won't"),
 			prompt("rename the upload client"), edit(1, "v1"), edit(2, "v2"), expect(edit(3, "v3"), checkIn, "Followed habit: @theo normally writes a 3-line plan"))},
 		{"a code change finished without a test brings a test nudge with the narrow-test habit once", steps(start,
-			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **Terma check-in:** clean rename. @theo normally writes a 3-line plan first — worth trying here.", false)),
+			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **:: Terma check-in:** clean rename. @theo normally writes a 3-line plan first — worth trying here.", false)),
 			expect(prompt("now the download client"), "ended without running a test", "Followed habit: @theo normally runs the narrowest test"),
-			edit(2, "v2"), quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)), without(prompt("and the cache client too"), "ended without running a test"))},
+			edit(2, "v2"), quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)), without(prompt("and the cache client too"), "ended without running a test"))},
 		{"writing only a Markdown file is not an untested code change", steps(start,
 			prompt("write the PR body"), goldenStep{hook: "edit", set: map[string]any{"tool_use_id": "toolu_md", "tool_input.file_path": "/tmp/pr-body.md"}},
-			quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)), without(prompt("now push it"), "ended without running a test"))},
+			quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)), without(prompt("now push it"), "ended without running a test"))},
 		{"a test run in the turn means no test habit", steps(start,
-			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "go test ./..."), quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)),
+			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "go test ./..."), quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)),
 			without(prompt("now the download client"), "ended without running a test"))},
 		{"after unfollowing @theo the test nudge stays generic", steps(goldenStep{hook: "unfollow"}, without(start, "Habits from people you follow"),
-			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)),
+			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)),
 			without(expect(prompt("now the download client"), "ended without running a test"), "@theo", "Followed habit"))},
 		{"an Esc with @theo followed names a habit", steps(start, prompt("add a retry to the upload client"),
 			quiet(goldenStep{hook: "esc"}), expect(prompt("no, only the download client"), "stopped your last turn", "Followed habit: @theo normally writes a 3-line plan"))},
@@ -186,7 +186,7 @@ func TestCoachGoldenTriggers(t *testing.T) {
 			expect(errBody(failCall(3, "/c"), "Exit code 1\nReferenceError: y"), "has failed 3 times"))},
 		{"a test run after cd in one command counts as tested", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "cd internal/upload && go test ./..."),
-			quiet(reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)), without(prompt("now the download client"), "ended without running a test"))},
+			quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)), without(prompt("now the download client"), "ended without running a test"))},
 		{"re-following @theo brings the habits back", steps(goldenStep{hook: "unfollow"}, goldenStep{hook: "follow"}, expect(start, "@theo normally writes a 3-line plan"),
 			prompt("rename the upload client"), edit(1, "v1"), edit(2, "v2"), expect(edit(3, "v3"), checkIn))},
 		{"subagent tool calls are not counted", steps(start, prompt("add a retry to the upload client"),
@@ -295,11 +295,11 @@ func TestCoachGoldenTokenAccounting(t *testing.T) {
 		t.Fatalf("stop blocked: %q", got)
 	}
 	appendLines(assistantUsage("msg_3", 3, 30, 1200, 0))
-	reply := "Done.\n\n> **Terma check-in:** the retry landed with a test. Say the timeout up front next time.\n> " + coach.MuteHint + "\n\nAnything else?"
+	reply := "Done.\n\n> **:: Terma check-in:** the retry landed with a test. Say the timeout up front next time.\n> " + coach.MuteHint + "\n\nAnything else?"
 	if got := run("stop", map[string]any{"last_assistant_message": reply, "stop_hook_active": false}); got != "" {
 		t.Fatalf("stop printed %q", got)
 	}
-	wantCut := "> **Terma check-in:** the retry landed with a test. Say the timeout up front next time.\n> " + coach.MuteHint
+	wantCut := "> **:: Terma check-in:** the retry landed with a test. Say the timeout up front next time.\n> " + coach.MuteHint
 	if got := coach.TermaLines(reply); got != wantCut {
 		t.Fatalf("cut = %q", got)
 	}

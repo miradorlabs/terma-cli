@@ -179,13 +179,13 @@ func TestLegacySessionResendsCoreAndCheckIns(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := s.load()
-	if out := s.Take(prof); out != render(d, prof, SectionCore) {
+	if out := s.Take(prof); out != render(d, prof, SectionCore, "") {
 		t.Fatalf("first core resend: %q", out)
 	}
 	for _, f := range []string{"/a.go", "/b.go", "/c.go"} {
 		s.Observe(Call{Tool: "Edit", Shape: f, Input: f, Edit: true})
 	}
-	if out := s.Take(prof); !strings.Contains(out, render(d, prof, SectionCheckIns)) {
+	if out := s.Take(prof); !strings.Contains(out, render(d, prof, SectionCheckIns, "")) {
 		t.Fatal("check-ins missing after legacy core resend")
 	}
 }
@@ -200,7 +200,7 @@ func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {
 		s.Prompt(prof, prompt)
 		return s.Prompt(prof, prompt)
 	}
-	section := render(Embedded(), prof, SectionLoops)
+	section := render(Embedded(), prof, SectionLoops, "")
 	if out := repeat("first repeated prompt"); !strings.Contains(out, section) {
 		t.Fatalf("first section missing: %q", out)
 	}
@@ -233,7 +233,7 @@ func TestServerFallbackResendsCoreSilently(t *testing.T) {
 	if err := WipeServer(s.StateDir, ""); err != nil {
 		t.Fatal(err)
 	}
-	if out := s.Take(prof); out != render(Embedded(), prof, SectionCore) {
+	if out := s.Take(prof); out != render(Embedded(), prof, SectionCore, "") {
 		t.Fatalf("fallback: %q", out)
 	}
 	if out := s.Take(prof); out != "" {
@@ -284,7 +284,7 @@ func TestStartAfterARevisionResetsSections(t *testing.T) {
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc("4", "FIRST")))
 	s.Start(prof)
-	section := render(Embedded(), prof, SectionLoops)
+	section := render(Embedded(), prof, SectionLoops, "")
 	s.Prompt(prof, "first repeated prompt")
 	if out := s.Prompt(prof, "first repeated prompt"); !strings.Contains(out, section) {
 		t.Fatalf("first section missing: %q", out)

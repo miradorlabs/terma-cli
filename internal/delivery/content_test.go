@@ -14,9 +14,9 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 	}
 	userText := []string{semconv.TermaMessageTextKey, semconv.TermaMessageTruncatedKey}
 	args := []string{semconv.GenAIToolCallArgumentsKey, semconv.TermaSkillNameKey}
-	nudgeText := []string{semconv.TermaNudgeTextKey}
 	skillName := []string{semconv.TermaSkillNameKey}
 	kept := want{keep: true}
+	legacyNudge := want{true, []string{legacyNudgeTextKey}}
 	policies := []struct {
 		name           string
 		prompts, tools bool
@@ -39,7 +39,7 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 		semconv.TermaSubagentCallEvent:     {kept, kept, kept, kept, kept},
 		semconv.TermaSubagentEndEvent:      {kept, kept, kept, kept, kept},
 		semconv.TermaCompactionEvent:       {kept, kept, kept, kept, kept},
-		semconv.TermaNudgeEvent:            {{true, nudgeText}, {true, nudgeText}, {true, nudgeText}, kept, {true, nudgeText}},
+		semconv.TermaNudgeEvent:            {legacyNudge, legacyNudge, legacyNudge, legacyNudge, legacyNudge},
 		semconv.TermaSkillLoadedEvent:      {{true, skillName}, {true, skillName}, {true, skillName}, kept, {true, skillName}},
 	}
 	for event, wants := range matrix {
@@ -55,7 +55,7 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 					t.Errorf("%s under %s keeps %s", event, p.name, k)
 				}
 			}
-			for _, k := range slices.Concat(userText, args, nudgeText) {
+			for _, k := range slices.Concat(userText, args) {
 				if rule.Keep && !slices.Contains(w.strip, k) && slices.Contains(rule.StripKeys, k) {
 					t.Errorf("%s under %s strips %s", event, p.name, k)
 				}

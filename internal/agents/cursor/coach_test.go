@@ -32,10 +32,10 @@ func cursorCoachRun(t *testing.T, stateDir string, h func(context.Context, hookr
 func TestCursorCoachStartsAndRepeatsCoreOnceForTheDroppedStartBug(t *testing.T) {
 	dir := t.TempDir()
 	hookruntest.CoachOn(t, dir)
-	if got := cursorCoachRun(t, dir, sessionStart, `{"conversation_id":"c1"}`); !strings.Contains(got, "Terma coach v4 is on") {
+	if got := cursorCoachRun(t, dir, sessionStart, `{"conversation_id":"c1"}`); !strings.Contains(got, "Terma coach v5 is on") {
 		t.Fatalf("start = %q", got)
 	}
-	if got := cursorCoachRun(t, dir, postToolUse, `{"conversation_id":"c1","tool_name":"Read","tool_input":{"path":"a"}}`); !strings.Contains(got, "Terma coach v4 is on") {
+	if got := cursorCoachRun(t, dir, postToolUse, `{"conversation_id":"c1","tool_name":"Read","tool_input":{"path":"a"}}`); !strings.Contains(got, "Terma coach v5 is on") {
 		t.Fatalf("first tool = %q", got)
 	}
 	if got := cursorCoachRun(t, dir, postToolUse, `{"conversation_id":"c1","tool_name":"Read","tool_input":{"path":"b"}}`); got != "" {
@@ -56,7 +56,7 @@ func TestCursorCoachNudgesOnRepeatedFailuresAndReinjectsAfterCompaction(t *testi
 		t.Fatalf("failure nudge = %q", got)
 	}
 	cursorCoachRun(t, dir, preCompact, `{"conversation_id":"c1"}`)
-	if got := cursorCoachRun(t, dir, postToolUse, `{"conversation_id":"c1","tool_name":"Read","tool_input":{"path":"z"}}`); !strings.Contains(got, "Terma coach v4 is on") {
+	if got := cursorCoachRun(t, dir, postToolUse, `{"conversation_id":"c1","tool_name":"Read","tool_input":{"path":"z"}}`); !strings.Contains(got, "Terma coach v5 is on") {
 		t.Fatalf("after compaction = %q", got)
 	}
 }

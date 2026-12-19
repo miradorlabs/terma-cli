@@ -50,7 +50,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)+", nudges medium") {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v"+strconv.Itoa(coach.Embedded().Version)+", nudges: Balanced") {
 		t.Fatalf("opted in = %q", got)
 	}
 	if got := testApp.coachSummary(now, func(k string) string {
@@ -142,26 +142,29 @@ func TestCoachNudgesSubcommand(t *testing.T) {
 	if err := config.MarkStateReady(testApp.stateDir); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != "medium\n" {
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != ":: Terma coach nudges: Balanced\n" {
 		t.Fatalf("default nudges = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "coach", "nudges", "high"); err != nil || out != "Terma coach nudges: high.\n" {
-		t.Fatalf("set high = %q, %v", out, err)
+	if out, err := runTerma(t, "coach", "nudges", "guide"); err != nil || out != ":: Terma coach nudges set to Guide me.\n" {
+		t.Fatalf("set guide = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != "high\n" {
-		t.Fatalf("after set high = %q, %v", out, err)
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != ":: Terma coach nudges: Guide me\n" {
+		t.Fatalf("after set guide = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "coach", "nudges", "low"); err != nil || out != "Terma coach nudges: low.\n" {
-		t.Fatalf("set low = %q, %v", out, err)
+	if out, err := runTerma(t, "coach", "nudges", "quiet"); err != nil || out != ":: Terma coach nudges set to Quiet.\n" {
+		t.Fatalf("set quiet = %q, %v", out, err)
 	}
-	if _, err := runTerma(t, "coach", "nudges", "bogus"); err == nil || !strings.Contains(err.Error(), "high") || !strings.Contains(err.Error(), "medium") || !strings.Contains(err.Error(), "low") {
+	if out, err := runTerma(t, "coach", "nudges", "high"); err != nil || out != ":: Terma coach nudges set to Guide me.\n" {
+		t.Fatalf("set legacy alias = %q, %v", out, err)
+	}
+	if _, err := runTerma(t, "coach", "nudges", "bogus"); err == nil || !strings.Contains(err.Error(), "guide") || !strings.Contains(err.Error(), "balanced") || !strings.Contains(err.Error(), "quiet") {
 		t.Fatalf("invalid level err = %v", err)
 	}
-	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != "low\n" {
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != ":: Terma coach nudges: Guide me\n" {
 		t.Fatalf("after invalid level = %q, %v", out, err)
 	}
-	t.Setenv(notifications.NudgesEnv, "high")
-	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != "high (overridden by TERMA_COACH_NUDGES)\n" {
+	t.Setenv(notifications.NudgesEnv, "quiet")
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != ":: Terma coach nudges: Quiet (overridden by TERMA_COACH_NUDGES)\n" {
 		t.Fatalf("with env override = %q, %v", out, err)
 	}
 }

@@ -9,18 +9,18 @@ import (
 )
 
 const (
-	MuteEnv      = "TERMA_NOTIFICATIONS"
-	CoachEnv     = "TERMA_COACH"
-	NudgesEnv    = "TERMA_COACH_NUDGES"
-	NudgesHigh   = "high"
-	NudgesMedium = "medium"
-	NudgesLow    = "low"
-	MuteHint     = "Not useful? Type `terma snooze` (until tomorrow) or `terma off`."
-	Welcome      = "New (experimental): the Terma coach adds short coaching lines to your agent's replies. Type `terma snooze` (until tomorrow) to pause it, `terma off` to turn it off, or `terma status`."
-	muteFile     = "mute"
-	welcomeFile  = "welcomed"
-	enabledFile  = "enabled"
-	nudgesFile   = "nudges"
+	MuteEnv        = "TERMA_NOTIFICATIONS"
+	CoachEnv       = "TERMA_COACH"
+	NudgesEnv      = "TERMA_COACH_NUDGES"
+	NudgesGuide    = "guide"
+	NudgesBalanced = "balanced"
+	NudgesQuiet    = "quiet"
+	MuteHint       = "Not useful? Type `terma snooze` (until tomorrow) or `terma off`."
+	Welcome        = "New (experimental): the Terma coach adds short coaching lines to your agent's replies. Type `terma snooze` (until tomorrow) to pause it, `terma off` to turn it off, or `terma status`."
+	muteFile       = "mute"
+	welcomeFile    = "welcomed"
+	enabledFile    = "enabled"
+	nudgesFile     = "nudges"
 )
 
 type nudgesSetting struct {
@@ -31,14 +31,26 @@ func nudgesPath(stateDir string) string { return filepath.Join(Dir(stateDir), nu
 
 func parseNudges(v string) (string, bool) {
 	switch strings.ToLower(strings.TrimSpace(v)) {
-	case NudgesHigh:
-		return NudgesHigh, true
-	case NudgesMedium:
-		return NudgesMedium, true
-	case NudgesLow:
-		return NudgesLow, true
+	case NudgesGuide, "high":
+		return NudgesGuide, true
+	case NudgesBalanced, "medium":
+		return NudgesBalanced, true
+	case NudgesQuiet, "low":
+		return NudgesQuiet, true
 	}
 	return "", false
+}
+
+func NudgesLabel(level string) string {
+	lv, _ := parseNudges(level)
+	switch lv {
+	case NudgesGuide:
+		return "Guide me"
+	case NudgesQuiet:
+		return "Quiet"
+	default:
+		return "Balanced"
+	}
 }
 
 func NudgesOverride(getenv func(string) string) (string, bool) {
@@ -58,13 +70,13 @@ func Nudges(stateDir string, getenv func(string) string) string {
 			return lv
 		}
 	}
-	return NudgesMedium
+	return NudgesBalanced
 }
 
 func SetNudges(stateDir, level string) error {
 	lv, ok := parseNudges(level)
 	if !ok {
-		return fmt.Errorf("invalid nudges level %q: valid values are %s, %s, %s", level, NudgesHigh, NudgesMedium, NudgesLow)
+		return fmt.Errorf("invalid nudges level %q: valid values are %s, %s, %s", level, NudgesGuide, NudgesBalanced, NudgesQuiet)
 	}
 	return write(nudgesPath(stateDir), nudgesSetting{Level: lv})
 }
@@ -247,7 +259,7 @@ func status(stateDir string, m Mute, enabled bool, now time.Time, envOff string,
 	case m.Active(now):
 		return "Terma coach is paused until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04") + ". Type " + f.cmd("on") + " to resume sooner."
 	}
-	return "Terma coach is on (experimental). To pause it, type " + f.cmd("snooze") + " (until tomorrow), or " + f.cmd("off") + " to turn it off. Nudges: " + Nudges(stateDir, getenv) + "."
+	return "Terma coach is on (experimental). To pause it, type " + f.cmd("snooze") + " (until tomorrow), or " + f.cmd("off") + " to turn it off. Nudges: " + NudgesLabel(Nudges(stateDir, getenv)) + "."
 }
 
 func envNote(envOff string) string {

@@ -37,7 +37,7 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	env := hookrun.Env{StateDir: dir, Cwd: root, Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }}
 	env.Agents, env.ConsentForTool = []string{name}, agents.New(Agent{}).ConsentForTool
 	got := codexCoachRun(t, env, sessionStart, `{"session_id":"s1","hook_event_name":"SessionStart","source":"compact"}`)
-	if !strings.HasPrefix(got, "SessionStart||Terma coach v4 is on") || !strings.Contains(got, "AGENTS.md") {
+	if !strings.HasPrefix(got, "SessionStart||Terma coach v5 is on") || !strings.Contains(got, "AGENTS.md") {
 		t.Fatalf("start = %q", got)
 	}
 	for _, cmd := range []string{"go test ./a", "go test ./b", "go test ./c"} {
@@ -53,7 +53,7 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	attrs := evs[1].Attrs
 	if attrs[semconv.GenAIMainAgentNameKey] != codexTool || attrs[semconv.TermaTurnIDKey] != "turn-1" || attrs[semconv.TermaHookEventKey] != "PostToolUse" ||
 		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindFail || attrs[semconv.TermaNudgeToolKey] != "Bash" || attrs[semconv.TermaNudgeCountKey] != float64(3) ||
-		attrs[semconv.TermaNudgeTextKey] != strings.SplitN(got, "|", 3)[2] || attrs[semconv.TermaGuideIDKey] != "default" || attrs[semconv.TermaGuideVersionKey] != float64(4) {
+		attrs[semconv.TermaNudgeHabitIDKey] != "theo/narrow-test" || attrs[semconv.TermaGuideIDKey] != "default" || attrs[semconv.TermaGuideVersionKey] != float64(5) {
 		t.Fatalf("unexpected failure attributes: %+v", attrs)
 	}
 }

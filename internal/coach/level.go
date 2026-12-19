@@ -10,26 +10,26 @@ type levelConfig struct {
 	fallback     bool
 }
 
-var lowAllowed = map[string]bool{
+var quietAllowed = map[string]bool{
 	kindFail:   true,
 	kindLoop:   true,
 	kindRevert: true,
 }
 
 var levels = map[string]levelConfig{
-	notifications.NudgesHigh: {
+	notifications.NudgesGuide: {
 		bigTurn:      true,
 		bigTurnCalls: 1,
 		bigTurnEdits: 1,
 		fallback:     true,
 	},
-	notifications.NudgesMedium: {
+	notifications.NudgesBalanced: {
 		bigTurn:      true,
 		bigTurnCalls: 8,
 		bigTurnEdits: 3,
 	},
-	notifications.NudgesLow: {
-		allow: lowAllowed,
+	notifications.NudgesQuiet: {
+		allow: quietAllowed,
 	},
 }
 
@@ -37,7 +37,7 @@ func levelFor(name string) levelConfig {
 	if lv, ok := levels[name]; ok {
 		return lv
 	}
-	return levels[notifications.NudgesMedium]
+	return levels[notifications.NudgesBalanced]
 }
 
 func (l levelConfig) allows(kind string) bool {

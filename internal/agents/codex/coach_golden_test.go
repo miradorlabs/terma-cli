@@ -80,7 +80,7 @@ func (g *codexGolden) stop(reply string, active bool) string {
 
 func blocked(out string) bool { return strings.HasPrefix(out, "block|") && len(out) > len("block|") }
 
-const codexCheckIn = "> **Terma check-in:**"
+const codexCheckIn = "> **:: Terma check-in:**"
 
 func TestCodexCoachGoldenBigTurnAndHabits(t *testing.T) {
 	g := newCodexGolden(t)
@@ -151,7 +151,7 @@ func TestCodexCoachGoldenOnlyCodeEditsAreUntested(t *testing.T) {
 			g.start()
 			g.prompt("update the upload client")
 			g.patch(file)
-			g.stop("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)
+			g.stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)
 			if got := g.prompt("now the download client"); strings.Contains(got, "without running a test") != nudge {
 				t.Fatalf("next prompt = %s", got)
 			}

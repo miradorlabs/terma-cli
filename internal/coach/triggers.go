@@ -85,6 +85,9 @@ func (s Session) revert(st *state, c Call) {
 }
 
 func (s Session) trigger(st *state, n pending) {
+	if !levelFor(s.Level).allows(n.Kind) {
+		return
+	}
 	key := n.Kind + ":" + n.Pattern
 	if st.Nudged[key] {
 		if st.nudgeOnce("recur:" + key) {

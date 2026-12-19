@@ -222,13 +222,10 @@ attributes:
     type: int
     stability: development
     brief: The number of occurrences that triggered the nudge, or zero when inapplicable.
-  - key: terma.nudge.text
+  - key: terma.nudge.habit_id
     type: string
     stability: development
-    brief: The rendered coaching text delivered to the agent.
-    note: Sent only with consent and collection of both prompts and tool content.
-    annotations:
-      content: prompts
+    brief: The followed habit the nudge suggested, as <handle>/<habit id>; absent when none.
   - key: terma.guide.id
     type: string
     stability: development

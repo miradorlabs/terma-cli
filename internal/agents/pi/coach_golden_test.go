@@ -44,10 +44,10 @@ func TestPiCoachGolden(t *testing.T) {
 		for i := range 8 {
 			got += piCoachRun(t, dir, 2+i, "pi-coach-tool", bash("ls "+strconv.Itoa(i)))
 		}
-		if !strings.Contains(got, "> **Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
+		if !strings.Contains(got, "> **:: Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
 			t.Fatalf("bigturn = %q", got)
 		}
-		if again := piCoachRun(t, dir, 10, "pi-coach-tool", bash("pwd")); strings.Contains(again, "> **Terma check-in:**") {
+		if again := piCoachRun(t, dir, 10, "pi-coach-tool", bash("pwd")); strings.Contains(again, "> **:: Terma check-in:**") {
 			t.Fatalf("second bigturn in one turn = %q", again)
 		}
 		if got := piCoachRun(t, dir, 11, "pi-coach-stop", map[string]any{"reply": "Done."}); got != "" {
@@ -61,7 +61,7 @@ func TestPiCoachGolden(t *testing.T) {
 			path := filepath.Join(dir, file)
 			piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "change the upload client"})
 			piCoachRun(t, dir, 2, "pi-coach-tool", map[string]any{"tool": "write", "input": map[string]any{"path": path}, "files": []string{path}})
-			piCoachRun(t, dir, 3, "pi-coach-stop", map[string]any{"reply": "Done.\n\n> **Terma check-in:** ok. Nothing to change."})
+			piCoachRun(t, dir, 3, "pi-coach-stop", map[string]any{"reply": "Done.\n\n> **:: Terma check-in:** ok. Nothing to change."})
 			got := piCoachRun(t, dir, 4, "pi-coach-prompt", map[string]any{"prompt": "now the download client"})
 			if strings.Contains(got, "without running a test") != want {
 				t.Fatalf("%s: next prompt = %q", file, got)

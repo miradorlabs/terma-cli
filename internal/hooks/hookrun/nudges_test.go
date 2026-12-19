@@ -1,54 +1,84 @@
 package hookrun_test
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
-	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/delivery"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-func testConsent(tool string, c hookrun.Consent) bool {
-	return c.Global || slices.Contains(c.Agents, tool)
-}
-
-func TestNudgeCaptureContent(t *testing.T) {
-	root, dir, sp := hookruntest.Project(t)
+func TestNudgeEventExactAttributes(t *testing.T) {
+	baseKeys := []string{
+		hookrun.AttrProjectID,
+		semconv.GenAIMainAgentNameKey,
+		semconv.TermaGuideIDKey,
+		semconv.TermaGuideSourceKey,
+		semconv.TermaGuideVersionKey,
+		semconv.TermaHookEventKey,
+		semconv.TermaNudgeCountKey,
+		semconv.TermaNudgeKindKey,
+		semconv.TermaNudgeToolKey,
+		semconv.TermaObservationIDKey,
+		semconv.TermaTurnIDKey,
+	}
 	for _, tc := range []struct {
-		name                                   string
-		prompts, tools, selected, global, want bool
+		name    string
+		habitID string
 	}{
-		{"selected", true, true, true, false, true},
-		{"global", true, true, false, true, true},
-		{"unselected", true, true, false, false, false},
-		{"no prompts", false, true, true, false, false},
-		{"no tools", true, false, true, false, false},
-		{"global without tools", true, false, false, true, false},
+		{"with habit", "theo/narrow-test"},
+		{"without habit", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			env := hookrun.Env{Cwd: root, StateDir: dir, Spool: sp, Policy: hookruntest.Admitting(root), ConsentForTool: testConsent}
-			env.Policy.IncludePrompts, env.Policy.IncludeToolContent = tc.prompts, tc.tools
-			if tc.global {
-				env.Policy.Mode = config.ModeGlobal
+			root, dir, sp := hookruntest.Project(t)
+			env := hookrun.Env{
+				Cwd:      root,
+				StateDir: dir,
+				Spool:    sp,
+				Policy:   hookruntest.Admitting(root),
+				Project:  hookruntest.ProjectID,
+				Agents:   []string{"testharness"},
+				ConsentForTool: func(tool string, c hookrun.Consent) bool {
+					return c.Global || slices.Contains(c.Agents, tool)
+				},
 			}
-			if tc.selected {
-				env.Agents = []string{"testharness"}
+			env.Policy.IncludePrompts, env.Policy.IncludeToolContent = true, true
+			n := coach.Nudge{
+				Kind:         semconv.TermaNudgeKindFail,
+				Tool:         "mcp/server:read-v1.0",
+				Count:        3,
+				Text:         "Try another tool after mcp/server:read-v1.0",
+				HabitID:      tc.habitID,
+				GuideID:      "default",
+				GuideVersion: 4,
+				GuideSource:  coach.SourceEmbedded,
 			}
-			n := coach.Nudge{Kind: semconv.TermaNudgeKindFail, Tool: "mcp/server:read-v1.0", Text: "Try another tool after mcp/server:read-v1.0"}
 			env.EmitNudges(t.Context(), "testharness", "s1", "PostToolUse", "turn", []coach.Nudge{n})
 			events := hookruntest.Spooled(t, sp)
-			if len(events) != 1 || events[0].Attrs[semconv.TermaNudgeToolKey] != "mcp_server:read-v1.0" {
-				t.Fatalf("nudge metadata = %+v", events)
+			if len(events) != 1 {
+				t.Fatalf("spooled %d events, want 1", len(events))
 			}
-			text, ok := events[0].Attrs[semconv.TermaNudgeTextKey]
-			if ok != tc.want || ok && text != n.Text {
-				t.Fatalf("text present = %v, want %v, text = %v", ok, tc.want, text)
+			attrs := events[0].Attrs
+			wantKeys := slices.Clone(baseKeys)
+			if tc.habitID != "" {
+				wantKeys = append(wantKeys, semconv.TermaNudgeHabitIDKey)
+			}
+			slices.Sort(wantKeys)
+			gotKeys := slices.Sorted(maps.Keys(attrs))
+			if !slices.Equal(gotKeys, wantKeys) {
+				t.Fatalf("attr keys = %v, want %v", gotKeys, wantKeys)
+			}
+			if attrs[semconv.TermaNudgeToolKey] != "mcp_server:read-v1.0" {
+				t.Fatalf("tool = %v, want mcp_server:read-v1.0", attrs[semconv.TermaNudgeToolKey])
+			}
+			if tc.habitID != "" && attrs[semconv.TermaNudgeHabitIDKey] != tc.habitID {
+				t.Fatalf("habit_id = %v, want %q", attrs[semconv.TermaNudgeHabitIDKey], tc.habitID)
 			}
 		})
 	}
@@ -56,8 +86,8 @@ func TestNudgeCaptureContent(t *testing.T) {
 
 func TestEmitNudgesThroughSpoolAndOTLP(t *testing.T) {
 	root, dir, sp := hookruntest.Project(t)
-	env := hookrun.Env{Cwd: root, StateDir: dir, Spool: sp, Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID, Agents: []string{"testharness"}, ConsentForTool: testConsent}
-	n := coach.Nudge{Kind: semconv.TermaNudgeKindFail, Tool: "run", Count: 3, Text: "Try another approach.\n" + coach.MuteHint, GuideID: "rules", GuideVersion: 17, GuideSource: coach.SourceServer}
+	env := hookrun.Env{Cwd: root, StateDir: dir, Spool: sp, Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID}
+	n := coach.Nudge{Kind: semconv.TermaNudgeKindFail, Tool: "run", Count: 3, Text: "Try another approach.\n" + coach.MuteHint, HabitID: "theo/narrow-test", GuideID: "rules", GuideVersion: 17, GuideSource: coach.SourceServer}
 	env.EmitNudges(t.Context(), "testharness", "s1", "PostToolUse", "turn", []coach.Nudge{n, n})
 	core := coach.Nudge{Kind: semconv.TermaNudgeKindCore, Text: "Core", GuideID: "default", GuideVersion: 4, GuideSource: coach.SourceEmbedded}
 	env.EmitNudges(t.Context(), "testharness", "s1", "SessionStart", "", []coach.Nudge{core, {Kind: "self"}, {Kind: semconv.TermaNudgeKindBackstop}})
@@ -93,6 +123,9 @@ func TestEmitNudgesThroughSpoolAndOTLP(t *testing.T) {
 			if _, ok := attrs[semconv.TermaTurnIDKey]; ok {
 				t.Error("unexpected turn")
 			}
+			if _, ok := attrs[semconv.TermaNudgeHabitIDKey]; ok {
+				t.Error("unexpected habit_id")
+			}
 		}
 		for k, want := range map[string]string{
 			semconv.GenAIMainAgentNameKey: "testharness",
@@ -101,7 +134,7 @@ func TestEmitNudgesThroughSpoolAndOTLP(t *testing.T) {
 			semconv.TermaTurnIDKey:        turn,
 			semconv.TermaNudgeKindKey:     wantNudge.Kind,
 			semconv.TermaNudgeToolKey:     wantNudge.Tool,
-			semconv.TermaNudgeTextKey:     wantNudge.Text,
+			semconv.TermaNudgeHabitIDKey:  wantNudge.HabitID,
 			semconv.TermaGuideIDKey:       wantNudge.GuideID,
 			semconv.TermaGuideSourceKey:   wantNudge.GuideSource,
 		} {

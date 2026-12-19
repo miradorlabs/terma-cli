@@ -71,7 +71,7 @@ func TestNotificationCommandsOptInAndOut(t *testing.T) {
 	if got := run(Command{Verb: "on"}, at); got != "Terma coach is on (experimental): short coaching lines in your agent's replies, from this machine only. Type `terma snooze` (until tomorrow) to pause it or `terma off` to turn it off." || !Enabled(dir) {
 		t.Errorf("on = %q, enabled %v", got, Enabled(dir))
 	}
-	if got := run(Command{Verb: "status"}, at); got != "Terma coach is on (experimental). To pause it, type `terma snooze` (until tomorrow), or `terma off` to turn it off. Nudges: medium." {
+	if got := run(Command{Verb: "status"}, at); got != "Terma coach is on (experimental). To pause it, type `terma snooze` (until tomorrow), or `terma off` to turn it off. Nudges: Balanced." {
 		t.Errorf("status = %q", got)
 	}
 	if got := run(Command{Verb: "snooze", Snooze: "today"}, at); got != "Terma coach paused until Wed Dec 9 00:00. Type `terma on` to resume sooner." {
@@ -308,17 +308,28 @@ func TestOnWhileAlreadyOnKeepsUnseenCards(t *testing.T) {
 func TestNudgesSettingAndEnv(t *testing.T) {
 	dir := t.TempDir()
 	none := func(string) string { return "" }
-	if got := Nudges(dir, none); got != NudgesMedium {
-		t.Fatalf("default Nudges = %q, want %q", got, NudgesMedium)
+	if got := Nudges(dir, none); got != NudgesBalanced {
+		t.Fatalf("default Nudges = %q, want %q", got, NudgesBalanced)
 	}
-	if err := SetNudges(dir, "bogus"); err == nil || !strings.Contains(err.Error(), NudgesHigh) || !strings.Contains(err.Error(), NudgesMedium) || !strings.Contains(err.Error(), NudgesLow) {
+	for in, want := range map[string]string{
+		NudgesGuide:    "Guide me",
+		NudgesBalanced: "Balanced",
+		NudgesQuiet:    "Quiet",
+		"":             "Balanced",
+		"unknown":      "Balanced",
+	} {
+		if got := NudgesLabel(in); got != want {
+			t.Errorf("NudgesLabel(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if err := SetNudges(dir, "bogus"); err == nil || !strings.Contains(err.Error(), NudgesGuide) || !strings.Contains(err.Error(), NudgesBalanced) || !strings.Contains(err.Error(), NudgesQuiet) {
 		t.Fatalf("SetNudges(bogus) = %v", err)
 	}
-	if err := SetNudges(dir, " HIGH "); err != nil {
-		t.Fatalf("SetNudges(HIGH) = %v", err)
+	if err := SetNudges(dir, " GUIDE "); err != nil {
+		t.Fatalf("SetNudges(GUIDE) = %v", err)
 	}
-	if got := Nudges(dir, nil); got != NudgesHigh {
-		t.Fatalf("stored Nudges = %q, want %q", got, NudgesHigh)
+	if got := Nudges(dir, nil); got != NudgesGuide {
+		t.Fatalf("stored Nudges = %q, want %q", got, NudgesGuide)
 	}
 	env := func(v string) func(string) string {
 		return func(k string) string {
@@ -328,42 +339,61 @@ func TestNudgesSettingAndEnv(t *testing.T) {
 			return ""
 		}
 	}
-	if got := Nudges(dir, env(" low ")); got != NudgesLow {
-		t.Fatalf("env override = %q, want %q", got, NudgesLow)
+	if got := Nudges(dir, env(" quiet ")); got != NudgesQuiet {
+		t.Fatalf("env override = %q, want %q", got, NudgesQuiet)
 	}
-	if lv, ok := NudgesOverride(env(" LOW ")); !ok || lv != NudgesLow {
-		t.Fatalf("NudgesOverride(LOW) = %q, %v", lv, ok)
+	if lv, ok := NudgesOverride(env(" QUIET ")); !ok || lv != NudgesQuiet {
+		t.Fatalf("NudgesOverride(QUIET) = %q, %v", lv, ok)
 	}
 	if lv, ok := NudgesOverride(env("nope")); ok || lv != "" {
 		t.Fatalf("NudgesOverride(nope) = %q, %v", lv, ok)
 	}
-	if got := Nudges(dir, env("nope")); got != NudgesHigh {
-		t.Fatalf("invalid env with valid file = %q, want %q", got, NudgesHigh)
+	if got := Nudges(dir, env("nope")); got != NudgesGuide {
+		t.Fatalf("invalid env with valid file = %q, want %q", got, NudgesGuide)
+	}
+
+	for alias, canonical := range map[string]string{"high": NudgesGuide, "medium": NudgesBalanced, "low": NudgesQuiet} {
+		if lv, ok := NudgesOverride(env(alias)); !ok || lv != canonical {
+			t.Errorf("env alias %q = %q, %v; want %q", alias, lv, ok, canonical)
+		}
+		if err := os.WriteFile(nudgesPath(dir), []byte(`{"level":"`+alias+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := Nudges(dir, none); got != canonical {
+			t.Errorf("file alias %q = %q, want %q", alias, got, canonical)
+		}
+		if err := SetNudges(dir, alias); err != nil {
+			t.Fatalf("SetNudges(%q) = %v", alias, err)
+		}
+		data, err := os.ReadFile(nudgesPath(dir))
+		if err != nil || !strings.Contains(string(data), `"`+canonical+`"`) {
+			t.Errorf("SetNudges(%q) stored %q, want %q", alias, data, canonical)
+		}
 	}
 
 	if err := os.WriteFile(nudgesPath(dir), []byte(`{"level":"unknown"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := Nudges(dir, env("nope")); got != NudgesMedium {
-		t.Fatalf("invalid file and invalid env = %q, want %q", got, NudgesMedium)
+	if got := Nudges(dir, env("nope")); got != NudgesBalanced {
+		t.Fatalf("invalid file and invalid env = %q, want %q", got, NudgesBalanced)
 	}
 	if err := os.WriteFile(nudgesPath(dir), []byte(`{bad`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := Nudges(dir, none); got != NudgesMedium {
-		t.Fatalf("corrupt file = %q, want %q", got, NudgesMedium)
+	if got := Nudges(dir, none); got != NudgesBalanced {
+		t.Fatalf("corrupt file = %q, want %q", got, NudgesBalanced)
 	}
 
 	if _, err := (Command{Verb: "on"}).Run(dir, at, nil, InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetNudges(dir, NudgesLow); err != nil {
+	if err := SetNudges(dir, NudgesQuiet); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := (Command{Verb: "status"}).Run(dir, at, nil, InAgent); err != nil || !strings.HasSuffix(got, " Nudges: low.") {
-		t.Fatalf("status with stored low = %q, %v", got, err)
+	if got, err := (Command{Verb: "status"}).Run(dir, at, nil, InAgent); err != nil || !strings.HasSuffix(got, " Nudges: Quiet.") {
+		t.Fatalf("status with stored quiet = %q, %v", got, err)
 	}
-	if got, err := (Command{Verb: "status"}).Run(dir, at, env("high"), InAgent); err != nil || !strings.HasSuffix(got, " Nudges: high.") {
-		t.Fatalf("status with env high = %q, %v", got, err)
+	if got, err := (Command{Verb: "status"}).Run(dir, at, env("guide"), InAgent); err != nil || !strings.HasSuffix(got, " Nudges: Guide me.") {
+		t.Fatalf("status with env guide = %q, %v", got, err)
 	}
 }

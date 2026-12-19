@@ -51,7 +51,7 @@ func TestClaudeSessionStartInjectsCoachCore(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := coachContext(t, out, "SessionStart")
-	if !strings.Contains(got, "Terma coach v4 is on") || !strings.Contains(got, "CLAUDE.md or AGENTS.md") {
+	if !strings.Contains(got, "Terma coach v5 is on") || !strings.Contains(got, "CLAUDE.md or AGENTS.md") {
 		t.Fatalf("context = %q", got)
 	}
 	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
@@ -60,8 +60,11 @@ func TestClaudeSessionStartInjectsCoachCore(t *testing.T) {
 	}
 	attrs := evs[0].Attrs
 	if attrs[semconv.GenAIMainAgentNameKey] != claudeTool || attrs[semconv.TermaTurnIDKey] != "prompt-1" || attrs[semconv.TermaHookEventKey] != "SessionStart" ||
-		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindCore || attrs[semconv.TermaNudgeTextKey] != got || attrs[semconv.TermaGuideSourceKey] != coach.SourceEmbedded || attrs[semconv.TermaGuideVersionKey] != float64(4) {
+		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindCore || attrs[semconv.TermaGuideSourceKey] != coach.SourceEmbedded || attrs[semconv.TermaGuideVersionKey] != float64(5) {
 		t.Fatalf("unexpected core attributes: %+v", attrs)
+	}
+	if _, ok := attrs[semconv.TermaNudgeHabitIDKey]; ok {
+		t.Fatalf("core nudge carried habit_id: %+v", attrs)
 	}
 }
 
@@ -116,7 +119,7 @@ func TestClaudePromptNudgesAfterRepeatedTranscriptFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := coachContext(t, out, "UserPromptSubmit")
-	if !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(got, "Terma coach v4 is on") {
+	if !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(got, "Terma coach v5 is on") {
 		t.Fatalf("context = %q", got)
 	}
 	env.Stdin = bytes.NewReader([]byte(`{"session_id":"sess-1","transcript_path":"` + tr + `","prompt":"and more"}`))
@@ -270,9 +273,8 @@ func TestClaudePromptSpoolsOnlyCoachText(t *testing.T) {
 	if len(events) != 1 || events[0].Account != env.Account || events[0].Enrollment == "" {
 		t.Fatalf("missing routed nudge: %+v", events)
 	}
-	core, _ := events[0].Attrs[semconv.TermaNudgeTextKey].(string)
-	if core == "" || !strings.HasPrefix(text, core) || !strings.Contains(text[len(core):], "Session score 71") || strings.Contains(core, "<terma_data>") {
-		t.Fatal("coach text and notification were not separated")
+	if !strings.Contains(text, "Terma coach v5 is on") || !strings.Contains(text, "Session score 71") || events[0].Attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindCore {
+		t.Fatalf("coach text and notification were not separated: %+v", events[0].Attrs)
 	}
 }
 

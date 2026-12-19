@@ -122,7 +122,7 @@ terma teardown             # undo setup on this machine (--sign-out also revokes
 
 Type `terma on` in an agent or run `terma notifications on` in a terminal. Both use the same machine-wide opt-in. If you previously enabled notifications, the coach is already enabled. Set `TERMA_NOTIFICATIONS=off` or `TERMA_COACH=off` to keep it off without changing your saved preference. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
 
-Use `terma coach nudges [high|medium|low]` or `TERMA_COACH_NUDGES` to adjust nudge frequency (default `medium`).
+Use `terma coach nudges [guide|balanced|quiet]` or `TERMA_COACH_NUDGES` to adjust nudge frequency (default `balanced`).
 
 Selecting Cursor installs hooks without configuring a separate relay exporter. Cursor hooks still record events such as tool calls and completed subagents under the project's collection policy.
 

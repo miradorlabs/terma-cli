@@ -13,6 +13,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
+	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
 const staleCoachSkill = "terma-coach"
@@ -67,7 +68,7 @@ func (app *App) coachSummary(now time.Time, getenv func(string) string) string {
 	case !on:
 		return "paused (type `terma on` to resume)"
 	}
-	return fmt.Sprintf("on, guide v%d, nudges %s (type `terma off` to turn it off)", coach.Load(app.stateDir, app.coachAccount()).Version, notifications.Nudges(app.stateDir, getenv))
+	return fmt.Sprintf("on, guide v%d, nudges: %s (type `terma off` to turn it off)", coach.Load(app.stateDir, app.coachAccount()).Version, notifications.NudgesLabel(notifications.Nudges(app.stateDir, getenv)))
 }
 
 func (app *App) newCoachCommand() *cobra.Command {
@@ -77,27 +78,28 @@ func (app *App) newCoachCommand() *cobra.Command {
 		Short:  "Show, switch or reset the Terma coach pack and nudge frequency",
 	}
 	cmd.AddCommand(&cobra.Command{
-		Use:   "nudges [high|medium|low]",
-		Short: "Show or set the coach nudge frequency (high, medium, low)",
+		Use:   "nudges [guide|balanced|quiet]",
+		Short: "Show or set the coach nudge frequency (guide, balanced, quiet)",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !app.stateReady() {
 				return errTornDown
 			}
 			out := cmd.OutOrStdout()
+			brand := style.For(out).Brand(":: Terma")
 			if len(args) == 0 {
-				lv := notifications.Nudges(app.stateDir, os.Getenv)
+				label := notifications.NudgesLabel(notifications.Nudges(app.stateDir, os.Getenv))
 				if _, ok := notifications.NudgesOverride(os.Getenv); ok {
-					fmt.Fprintf(out, "%s (overridden by %s)\n", lv, notifications.NudgesEnv)
+					fmt.Fprintf(out, "%s coach nudges: %s (overridden by %s)\n", brand, label, notifications.NudgesEnv)
 				} else {
-					fmt.Fprintln(out, lv)
+					fmt.Fprintf(out, "%s coach nudges: %s\n", brand, label)
 				}
 				return nil
 			}
 			if err := notifications.SetNudges(app.stateDir, args[0]); err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "Terma coach nudges: %s.\n", notifications.Nudges(app.stateDir, nil))
+			fmt.Fprintf(out, "%s coach nudges set to %s.\n", brand, notifications.NudgesLabel(notifications.Nudges(app.stateDir, nil)))
 			return nil
 		},
 	})

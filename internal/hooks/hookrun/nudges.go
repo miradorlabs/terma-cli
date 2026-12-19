@@ -21,8 +21,6 @@ func (e Env) EmitNudges(ctx context.Context, agent, sessionID, hook, turnID stri
 	if !ok {
 		return
 	}
-	prompts, tools := e.PolicyFor(r).Content()
-	includeText := prompts && tools && e.ConsentForTool != nil && e.ConsentForTool(agent, e.Consent(r))
 	for _, n := range nudges {
 		if !n.Deliverable() {
 			continue
@@ -38,8 +36,8 @@ func (e Env) EmitNudges(ctx context.Context, agent, sessionID, hook, turnID stri
 			semconv.TermaGuideVersionKey:  n.GuideVersion,
 			semconv.TermaGuideSourceKey:   n.GuideSource,
 		}
-		if includeText {
-			attrs[semconv.TermaNudgeTextKey] = n.Text
+		if n.HabitID != "" {
+			attrs[semconv.TermaNudgeHabitIDKey] = n.HabitID
 		}
 		BoundedAttr(attrs, semconv.TermaTurnIDKey, turnID)
 		e.EmitForSession(r, spool.Event{Name: semconv.TermaNudgeEvent, SessionID: sessionID, Attrs: attrs})

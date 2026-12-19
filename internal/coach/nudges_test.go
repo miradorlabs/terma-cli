@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
@@ -12,7 +13,7 @@ import (
 func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	s := open(t, t.TempDir())
 	core := s.Start(prof)
-	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 4, GuideSource: SourceEmbedded}
+	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 5, GuideSource: SourceEmbedded}
 	if got := s.Nudges(); len(got) != 1 || got[0] != want || s.Notice() != "" {
 		t.Fatalf("start nudges = %+v, notice = %q", got, s.Notice())
 	}
@@ -50,14 +51,38 @@ func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	if len(got) != 3 || got[0].Kind != kindCore || got[1].Kind != kindBigTurn || got[2].Kind != kindFail || strings.Join(parts, "\n\n") != output {
 		t.Fatalf("nudges do not reconstruct output: %+v", got)
 	}
-	if got[2].Tool != "Bash" || got[2].Count != 3 || !strings.Contains(got[2].Text, "Followed habit: @theo") || !strings.Contains(got[2].Text, "fixing repeated tool failures") || !strings.Contains(got[1].Text, MuteHint) {
+	if got[2].Tool != "Bash" || got[2].Count != 3 || got[2].HabitID != "theo/narrow-test" || !strings.Contains(got[2].Text, "Followed habit: @theo") || !strings.Contains(got[2].Text, "fixing repeated tool failures") || !strings.Contains(got[1].Text, MuteHint) {
 		t.Fatalf("missing rendered details: %+v", got)
+	}
+}
+
+func TestNudgeHabitIDTruncatedAt120Bytes(t *testing.T) {
+	for name, tc := range map[string]struct{ id, want string }{
+		"ascii":     {strings.Repeat("h", 140), ("ada/" + strings.Repeat("h", 140))[:120]},
+		"multibyte": {strings.Repeat("h", 115) + "ééé", "ada/" + strings.Repeat("h", 115)},
+	} {
+		t.Run(name, func(t *testing.T) { checkHabitIDCap(t, tc.id, tc.want) })
+	}
+}
+
+func checkHabitIDCap(t *testing.T, longID, want string) {
+	usePacks(t, FollowConfig{Defaults: []string{"ada"}, MaxHabits: 8, MaxChars: 600}, map[string][]byte{
+		"ada": packJSON("ada", 1, Habit{ID: longID, Does: "runs the narrowest test", Fits: []string{kindFail}}),
+	})
+	s := open(t, t.TempDir())
+	s.Start(prof)
+	fail := Call{Tool: "Bash", Input: "x", Failed: true}
+	s.Observe(fail, fail, fail)
+	s.Take(prof)
+	got := s.Nudges()
+	if len(got) != 1 || got[0].HabitID != want || !utf8.ValidString(got[0].HabitID) {
+		t.Fatalf("HabitID = %+v, want %q", got, want)
 	}
 }
 
 func TestNudgesExcludeOutcomesAndUnsupportedKinds(t *testing.T) {
 	s := open(t, t.TempDir())
-	s.Stop("> **Terma tip:** Sample.", false, nil)
+	s.Stop("> **:: Terma tip:** Sample.", false, nil)
 	if got := s.Nudges(); len(got) != 0 {
 		t.Fatalf("self-reported line was a delivery: %+v", got)
 	}

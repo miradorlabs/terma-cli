@@ -51,7 +51,7 @@ func TestClaudePromptHookCoachesOfflineWithoutServerNotes(t *testing.T) {
 	if out := prompt("terma on"); !strings.Contains(out, `"decision":"block"`) || !strings.Contains(out, "Terma coach is on (experimental)") {
 		t.Fatalf("terma on printed %q", out)
 	}
-	if out := prompt("hi"); !strings.Contains(out, "Terma coach v") || strings.Contains(out, "∴ Terma") {
+	if out := prompt("hi"); !strings.Contains(out, "Terma coach v") || strings.Contains(out, "### **:: Terma**") {
 		t.Fatalf("the first prompt after opting in printed %q, want only the coach rules", out)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); !os.IsNotExist(err) {

@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	goldenCheckIn = "> **Terma check-in:**"
+	goldenCheckIn = "> **:: Terma check-in:**"
 	goldenNoTest  = "without running a test"
 )
 
@@ -142,7 +142,7 @@ func TestCursorCoachGoldenOnlyCodeEditsAskForATest(t *testing.T) {
 			g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"})
 			g.prompt("change the upload client")
 			g.write("w1", path)
-			g.reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.")
+			g.reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.")
 			g.stop("completed", 0)
 			g.prompt("next thing")
 			if got := strings.Contains(g.shell("r1", "ls"), goldenNoTest); got != nudge {
@@ -158,7 +158,7 @@ func TestCursorCoachGoldenATestRunMeansNoTestNudge(t *testing.T) {
 	g.prompt("change the upload client")
 	g.write("w1", "/tmp/repo/upload.go")
 	g.shell("t1", "cd internal/upload && go test ./...")
-	g.reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.")
+	g.reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.")
 	g.stop("completed", 0)
 	g.prompt("next thing")
 	if got := g.shell("r1", "ls"); strings.Contains(got, goldenNoTest) {

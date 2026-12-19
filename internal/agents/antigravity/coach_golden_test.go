@@ -106,7 +106,7 @@ func TestAntigravityCoachGolden(t *testing.T) {
 			g.tool("run_command", map[string]any{"CommandLine": "ls " + strconv.Itoa(i)})
 		}
 		got := g.invoke()
-		if !strings.Contains(got, "> **Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
+		if !strings.Contains(got, "> **:: Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
 			t.Fatalf("bigturn = %q", got)
 		}
 	})
@@ -148,7 +148,7 @@ func TestAntigravityCoachGolden(t *testing.T) {
 				g.tool("run_command", map[string]any{"CommandLine": tc.test})
 			}
 			g.invoke()
-			g.reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.")
+			g.reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.")
 			g.stop("NO_TOOL_CALL", false)
 			if got := strings.Contains(g.prompt("next thing please"), "without running a test"); got != nudge {
 				t.Fatalf("no-test nudge = %v, want %v", got, nudge)

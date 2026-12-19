@@ -63,7 +63,7 @@ func (s Session) Stop(reply string, active bool, scan UsageScan) string {
 				}
 			}
 		}
-		if st.TurnCode > 0 && !st.TurnTested && !active && st.nudgeOnce(kindNoTest) {
+		if st.TurnCode > 0 && !st.TurnTested && !active && levelFor(s.Level).allows(kindNoTest) && st.nudgeOnce(kindNoTest) {
 			st.queue(pending{Kind: kindNoTest}, maxPending)
 		}
 		lines := TermaLines(reply)
@@ -122,13 +122,17 @@ func (s Session) credit(lines string) {
 
 func HasLine(reply string) bool { return TermaLines(reply) != "" }
 
+func isTermaLine(t string) bool {
+	return strings.HasPrefix(t, LinePrefix) || strings.HasPrefix(t, legacyLinePrefix)
+}
+
 func TermaLines(reply string) string {
 	var keep []string
 	in := false
 	for _, l := range strings.Split(reply, "\n") {
 		t := strings.TrimSpace(l)
 		switch {
-		case strings.HasPrefix(t, LinePrefix):
+		case isTermaLine(t):
 			in = true
 			keep = append(keep, t)
 		case in && strings.HasPrefix(t, ">"):

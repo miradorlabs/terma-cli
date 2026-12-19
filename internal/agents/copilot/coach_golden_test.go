@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	goldenCheckIn = "> **Terma check-in:**"
+	goldenCheckIn = "> **:: Terma check-in:**"
 	goldenNoTest  = "without running a test"
 )
 
@@ -135,7 +135,7 @@ func TestCopilotCoachGoldenOnlyCodeEditsAskForATest(t *testing.T) {
 			g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"})
 			g.prompt("change the upload client")
 			g.create(path)
-			g.reply("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)
+			g.reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)
 			if got := strings.Contains(g.prompt("next thing"), goldenNoTest); got != nudge {
 				t.Fatalf("no-test nudge = %v, want %v", got, nudge)
 			}

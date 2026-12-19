@@ -13,7 +13,7 @@ declared_exceptions := {"mirador.project.id"}
 
 # Keys that carry what was said or a tool's input and output.
 content_keys := {
-	"terma.message.text", "terma.nudge.text", "terma.approval.reason", "terma.session.title",
+	"terma.message.text", "terma.approval.reason", "terma.session.title",
 	"gen_ai.tool.call.arguments", "gen_ai.tool.call.result", "terma.repository.root",
 	"terma.working_directory", "terma.repository.worktree.name",
 }

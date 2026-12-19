@@ -9,9 +9,9 @@ import (
 
 var (
 	newlineReplacer = strings.NewReplacer("\r\n", "\n", "\r", "\n")
-	termaLineRe     = regexp.MustCompile(`^>[ \t]*\*\*Terma (check-in|suggestion|tip)(?:[ \t]*` + "\u00b7" + `[ \t]*(?P<habit>[^:*\n]{1,60}))?:\*\*[ \t]*(?P<text>\S.*)$`)
+	termaLineRe     = regexp.MustCompile(`^>[ \t]*\*\*(?:::[ \t]+)?Terma (check-in|suggestion|tip)(?:[ \t]*` + "\u00b7" + `[ \t]*(?P<habit>[^:*\n]{1,60}))?:\*\*[ \t]*(?P<text>\S.*)$`)
 	muteLineRe      = regexp.MustCompile(`^>[ \t]*(Not useful\? Type .*)$`)
-	malformedRe     = regexp.MustCompile(`^>[ \t]*\*\*Terma`)
+	malformedRe     = regexp.MustCompile(`^>[ \t]*\*\*(?:::[ \t]+)?Terma`)
 	placeholderRe   = regexp.MustCompile(`<[^<>\n]{1,80}>`)
 )
 
@@ -90,7 +90,10 @@ func checkTermaLines(t *testing.T, text string) (kinds, habits map[string]bool, 
 	kinds, habits = map[string]bool{}, map[string]bool{}
 	for i, raw := range strings.Split(newlineReplacer.Replace(text), "\n") {
 		fragment := raw
-		idx := strings.Index(raw, "> **Terma ")
+		idx := strings.Index(raw, "> **:: Terma ")
+		if idx < 0 {
+			idx = strings.Index(raw, "> **Terma ")
+		}
 		if idx >= 0 {
 			fragment = raw[idx:]
 		}
@@ -126,6 +129,10 @@ func TestEmbeddedGuideLineContract(t *testing.T) {
 			t.Errorf("missing suggestion habit %q", habit)
 		}
 	}
+	legacySeen, _, _ := checkTermaLines(t, "> **Terma check-in:** legacy format still parses.")
+	if !legacySeen["check-in"] {
+		t.Error("legacy Terma line not recognised")
+	}
 }
 
 func TestRenderedNudgeLineContract(t *testing.T) {
@@ -148,7 +155,7 @@ func TestRenderedNudgeLineContract(t *testing.T) {
 			}
 			n := pending{Kind: k, Tool: "Bash", Count: 3}
 			for _, hint := range []bool{false, true} {
-				text := nudgeText(d, Profile{RulesFile: "AGENTS.md"}, n, hint, habitLine(habit))
+				text := nudgeText(d, Profile{RulesFile: "AGENTS.md"}, n, hint, habitLine(habit), "")
 				if !strings.Contains(text, "Followed habit: @theo normally ") || contractTemplateTokenRe.MatchString(text) {
 					t.Errorf("incomplete rendering: %q", text)
 				}

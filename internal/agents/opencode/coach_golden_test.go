@@ -70,7 +70,7 @@ func TestOpenCodeCoachGolden(t *testing.T) {
 		for i := range 8 {
 			got += g.tool("bash", map[string]any{"command": "ls " + strconv.Itoa(i)})
 		}
-		if !strings.Contains(got, "> **Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
+		if !strings.Contains(got, "> **:: Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
 			t.Fatalf("bigturn = %q", got)
 		}
 	})
@@ -119,7 +119,7 @@ func TestOpenCodeCoachGolden(t *testing.T) {
 			if tc.test != "" {
 				g.tool("bash", map[string]any{"command": tc.test})
 			}
-			g.stop("Done.\n\n> **Terma check-in:** ok. Nothing to change.", false)
+			g.stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)
 			if got := strings.Contains(g.prompt("next thing please"), "without running a test"); got != tc.nudge {
 				t.Fatalf("no-test nudge = %v, want %v", got, tc.nudge)
 			}

@@ -174,10 +174,10 @@ func (s Session) Start(p Profile) string {
 	var out string
 	s.update(func(st *state) {
 		d := s.load()
-		if st.Guide != d.key() {
+		if st.Guide != s.guideKey(d) {
 			st.Sections = nil
 		}
-		st.Guide, st.Compacted, st.OptedIn = d.key(), false, s.OptedIn
+		st.Guide, st.Compacted, st.OptedIn = s.guideKey(d), false, s.OptedIn
 		out = s.deliver(st, d, p, s.renderCore(d, p))
 	})
 	return out
@@ -191,7 +191,7 @@ func (s Session) Resume(p Profile) string {
 	var out string
 	s.update(func(st *state) {
 		d := s.load()
-		st.Guide, st.Compacted, st.OptedIn, st.Sections = d.key(), false, s.OptedIn, nil
+		st.Guide, st.Compacted, st.OptedIn, st.Sections = s.guideKey(d), false, s.OptedIn, nil
 		out = s.deliver(st, d, p, s.renderCore(d, p))
 	})
 	return out
@@ -237,6 +237,9 @@ func (s Session) Tool(p Profile, scan func(offset int64) (int64, []Call), calls 
 }
 
 func (s Session) Interrupted() {
+	if !levelFor(s.Level).allows(kindInterrupt) {
+		return
+	}
 	s.update(func(st *state) {
 		if st.nudgeOnce("interrupt") {
 			st.queue(pending{Kind: kindInterrupt}, maxPending)
@@ -278,10 +281,12 @@ func (s Session) turn(st *state, prompt string) {
 		return
 	}
 	h := hash("prompt", norm)
-	for _, prev := range st.Prompts {
-		if prev == h && st.nudgeOnce("p"+h) {
-			st.queue(pending{Kind: kindPrompt}, maxPending)
-			break
+	if levelFor(s.Level).allows(kindPrompt) {
+		for _, prev := range st.Prompts {
+			if prev == h && st.nudgeOnce("p"+h) {
+				st.queue(pending{Kind: kindPrompt}, maxPending)
+				break
+			}
 		}
 	}
 	st.Prompts = append(st.Prompts, h)
@@ -308,7 +313,7 @@ func (s Session) ObserveScan(scan func(offset int64) (int64, []Call)) {
 func (s Session) load() Doc { return Load(s.StateDir, s.Account) }
 
 func (s Session) core(st *state, d Doc, p Profile) string {
-	key := d.key()
+	key := s.guideKey(d)
 	resend := st.Guide == "" || st.Compacted || !st.OptedIn.Equal(s.OptedIn)
 	if st.Guide != key {
 		st.Sections = nil
@@ -331,7 +336,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	parts, shown := []string{}, false
 	if core != "" {
 		parts = append(parts, core)
-		s.recordDelivery(d, pending{Kind: kindCore}, core, "")
+		s.recordDelivery(d, pending{Kind: kindCore}, core, "", "")
 		s.record(Record{Event: EventInject, Turn: st.Turn, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
 	}
 	if st.Sections == nil {
@@ -343,12 +348,12 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		if !ok || !lv.allows(n.Kind) {
 			continue
 		}
-		habit, label := "", ""
+		habit, label, habitID := "", "", ""
 		if r, ok := d.nudgeHabit(n.Kind, st.HabitUsed, st.LastHabit); ok {
 			st.useHabit(r)
-			habit, label = habitLine(r), r.label()
+			habit, label, habitID = habitLine(r), r.label(), r.key()
 		}
-		text := []string{nudgeText(d, p, n, k.line && !st.Hinted, habit)}
+		text := []string{nudgeText(d, p, n, k.line && !st.Hinted, habit, s.Level)}
 		if k.line {
 			st.Hinted = true
 			st.TurnNudges = append(st.TurnNudges, turnNudge{Kind: n.Kind, Line: true})
@@ -356,7 +361,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		for _, sec := range k.sections {
 			if !st.Sections[sec] {
 				st.Sections[sec] = true
-				text = append(text, render(d, p, sec))
+				text = append(text, render(d, p, sec, s.Level))
 			}
 		}
 		rendered := strings.Join(text, "\n\n")
@@ -364,7 +369,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		if !shown {
 			st.LastNudge, st.NudgedAt, shown = n.Kind, s.Now.UTC(), true
 		}
-		s.recordDelivery(d, n, rendered, label)
+		s.recordDelivery(d, n, rendered, label, habitID)
 		s.record(Record{Event: EventNudge, Turn: st.Turn, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Source: d.Source,
 			InjectedTokens: EstimateTokens(rendered)})
 	}
@@ -372,7 +377,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	if len(parts) == 0 && lv.fallback && st.Turn > 0 && st.FallbackTurn != st.Turn {
 		if fb := s.renderCore(d, p); fb != "" {
 			parts = append(parts, fb)
-			s.recordDelivery(d, pending{Kind: kindCore}, fb, "")
+			s.recordDelivery(d, pending{Kind: kindCore}, fb, "", "")
 			s.record(Record{Event: EventInject, Turn: st.Turn, Kind: "rules", InjectedTokens: EstimateTokens(fb), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
 		}
 	}
@@ -382,17 +387,22 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	return strings.Join(parts, "\n\n")
 }
 
+func (s Session) guideKey(d Doc) string { return d.key() + variantSuffixes[s.Level] }
+
 func guideOf(key string) string {
+	for _, suffix := range variantSuffixes {
+		key = strings.TrimSuffix(key, suffix)
+	}
 	base, _, _ := strings.Cut(key, followSep)
 	return base
 }
 
-func render(d Doc, p Profile, section string) string {
-	return fill(d, p, d.Section(section))
+func render(d Doc, p Profile, section, level string) string {
+	return fill(d, p, d.sectionFor(section, level))
 }
 
 func (s Session) renderCore(d Doc, p Profile) string {
-	return fill(d, p, d.Section(SectionCore)+d.followsText(s.ID))
+	return fill(d, p, d.sectionFor(SectionCore, s.Level)+d.followsText(s.ID))
 }
 
 func fill(d Doc, p Profile, text string) string {

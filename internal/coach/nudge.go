@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -26,8 +27,10 @@ const (
 )
 
 const (
-	MuteHint   = notifications.MuteHint
-	LinePrefix = "> **Terma"
+	MuteHint         = notifications.MuteHint
+	LinePrefix       = "> **:: Terma"
+	legacyLinePrefix = "> **Terma"
+	maxHabitIDBytes  = 120
 )
 
 type kind struct {
@@ -52,6 +55,7 @@ type Nudge struct {
 	Tool         string
 	Count        int
 	Text         string
+	HabitID      string
 	GuideID      string
 	GuideVersion int
 	GuideSource  string
@@ -70,19 +74,27 @@ func (s Session) Nudges() []Nudge {
 	return slices.Clone(*s.fired)
 }
 
-func (s Session) recordDelivery(d Doc, n pending, text, habit string) {
+func (s Session) recordDelivery(d Doc, n pending, text, habit, habitID string) {
+	if len(habitID) > maxHabitIDBytes {
+		cut := maxHabitIDBytes
+		for cut > 0 && !utf8.RuneStart(habitID[cut]) {
+			cut--
+		}
+		habitID = habitID[:cut]
+	}
 	if s.fired != nil {
 		*s.fired = append(*s.fired, Nudge{
-			Kind: n.Kind, Tool: n.Tool, Count: n.Count, Text: text, habit: habit,
+			Kind: n.Kind, Tool: n.Tool, Count: n.Count, Text: text, HabitID: habitID, habit: habit,
 			GuideID: d.ID, GuideVersion: d.Version, GuideSource: d.Source,
 		})
 	}
 }
 
-func nudgeText(d Doc, p Profile, n pending, hint bool, habit string) string {
-	text := d.Section(nudgeSection(n.Kind))
+func nudgeText(d Doc, p Profile, n pending, hint bool, habit, level string) string {
+	sec := nudgeSection(n.Kind)
+	text := d.sectionFor(sec, level)
 	if text == "" {
-		text = Embedded().Section(nudgeSection(n.Kind))
+		text = Embedded().sectionFor(sec, level)
 	}
 	h := ""
 	if hint {

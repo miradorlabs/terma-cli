@@ -6,11 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 //go:embed coach.md
@@ -36,9 +38,14 @@ const (
 )
 
 var (
-	versionLine = regexp.MustCompile(`^<!-- terma-coach version: ([0-9]{1,9}) -->$`)
-	sectionLine = regexp.MustCompile(`^<!-- section: ([a-z-]{1,32}) -->$`)
-	packLine    = regexp.MustCompile(`^<!-- terma-coach pack: ([a-z0-9][a-z0-9._-]{0,63}) -->$`)
+	versionLine     = regexp.MustCompile(`^<!-- terma-coach version: ([0-9]{1,9}) -->$`)
+	sectionLine     = regexp.MustCompile(`^<!-- section: (.*) -->$`)
+	sectionName     = regexp.MustCompile(`^([a-z-]{1,32})(?:@([a-z0-9_-]{1,32}))?$`)
+	packLine        = regexp.MustCompile(`^<!-- terma-coach pack: ([a-z0-9][a-z0-9._-]{0,63}) -->$`)
+	variantSuffixes = map[string]string{
+		notifications.NudgesGuide: "@" + notifications.NudgesGuide,
+		notifications.NudgesQuiet: "@" + notifications.NudgesQuiet,
+	}
 )
 
 type Doc struct {
@@ -53,6 +60,28 @@ type Doc struct {
 }
 
 func (d Doc) Section(name string) string { return d.sections[name] }
+
+func (d Doc) sectionFor(name, level string) string {
+	if suffix := variantSuffixes[level]; suffix != "" {
+		if s := d.sections[name+suffix]; s != "" {
+			return s
+		}
+	}
+	return d.sections[name]
+}
+
+func isKnownSection(name string) bool {
+	if slices.Contains(Sections, name) {
+		return true
+	}
+	if suffix, ok := strings.CutPrefix(name, "nudge-"); ok {
+		k := strings.ReplaceAll(suffix, "-", "_")
+		if _, ok := kinds[k]; ok && nudgeSection(k) == name {
+			return true
+		}
+	}
+	return false
+}
 
 func Parse(data []byte) (Doc, error) {
 	if len(data) == 0 || len(data) > maxDocSize {
@@ -69,6 +98,7 @@ func Parse(data []byte) (Doc, error) {
 	}
 	d := Doc{ID: DefaultID, Version: v, Rev: bodySum(string(data))[:16], sections: map[string]string{}}
 	cur := ""
+	seenSection := false
 	var buf []string
 	flush := func() {
 		if cur != "" {
@@ -77,13 +107,23 @@ func Parse(data []byte) (Doc, error) {
 		buf = buf[:0]
 	}
 	for _, l := range lines[1:] {
-		if p := packLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && cur == "" {
+		if p := packLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && !seenSection {
 			d.ID = p[1]
 			continue
 		}
-		if s := sectionLine.FindStringSubmatch(strings.TrimSpace(l)); s != nil {
+		if h := sectionLine.FindStringSubmatch(strings.TrimSpace(l)); h != nil {
 			flush()
-			cur = s[1]
+			seenSection = true
+			switch s := sectionName.FindStringSubmatch(h[1]); {
+			case s == nil:
+				cur = ""
+			case s[2] == "":
+				cur = s[1]
+			case isKnownSection(s[1]) && variantSuffixes[s[2]] != "":
+				cur = s[1] + "@" + s[2]
+			default:
+				cur = ""
+			}
 			continue
 		}
 		buf = append(buf, l)
@@ -94,8 +134,10 @@ func Parse(data []byte) (Doc, error) {
 			return Doc{}, errors.New("coach doc is missing the " + name + " section")
 		}
 	}
-	if len(d.sections[SectionCore]) > CoreLimit {
-		return Doc{}, errors.New("coach doc's core section is over the size cap")
+	for _, name := range []string{SectionCore, SectionCore + "@" + notifications.NudgesGuide, SectionCore + "@" + notifications.NudgesQuiet} {
+		if len(d.sections[name]) > CoreLimit {
+			return Doc{}, errors.New("coach doc's " + name + " section is over the size cap")
+		}
 	}
 	return d, nil
 }
