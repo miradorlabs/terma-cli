@@ -6,9 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
-	"slices"
 	"strings"
-	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 )
@@ -178,68 +176,4 @@ func coachCall(b coachBlock) coach.Call {
 		shape = coach.CommandShape(in.Command)
 	}
 	return coach.Call{ID: b.ID, Tool: b.Name, Shape: shape, Input: coach.CanonicalInput(b.Input), Edit: coachEditTools[b.Name], Command: in.Command}
-}
-
-type coachUsageLine struct {
-	Type      string    `json:"type"`
-	Timestamp time.Time `json:"timestamp"`
-	Message   struct {
-		ID    string `json:"id"`
-		Usage struct {
-			Input         int `json:"input_tokens"`
-			Output        int `json:"output_tokens"`
-			CacheRead     int `json:"cache_read_input_tokens"`
-			CacheCreation int `json:"cache_creation_input_tokens"`
-		} `json:"usage"`
-	} `json:"message"`
-}
-
-func scanCoachUsage(path string, cursor coach.UsageCursor, since time.Time) (coach.UsageCursor, coach.Usage) {
-	var u coach.Usage
-	buf, offset, reset := readCoachWindow(path, cursor.UsageAt)
-	if reset {
-		cursor = coach.UsageCursor{}
-	}
-	prior := cursor
-	cursor.UsageRecent = slices.Clone(prior.UsageRecent)
-	byID := map[string]coach.Usage{}
-	pos := 0
-	for {
-		i := bytes.IndexByte(buf[pos:], '\n')
-		if i < 0 {
-			break
-		}
-		line := buf[pos : pos+i]
-		pos += i + 1
-		if !bytes.Contains(line, []byte(`"usage"`)) {
-			continue
-		}
-		var l coachUsageLine
-		if json.Unmarshal(line, &l) != nil || l.Type != "assistant" || l.Message.ID == "" {
-			continue
-		}
-		if !l.Timestamp.IsZero() && l.Timestamp.Before(since) {
-			continue
-		}
-		id, mu := l.Message.ID, l.Message.Usage
-		prev, seen := byID[id]
-		if !seen {
-			prev, seen = prior.PreviousUsage(id)
-		}
-		if !seen {
-			u.Calls++
-		}
-		next := coach.Usage{
-			Input: max(prev.Input, mu.Input), Output: max(prev.Output, mu.Output),
-			CacheRead: max(prev.CacheRead, mu.CacheRead), CacheCreation: max(prev.CacheCreation, mu.CacheCreation),
-		}
-		u.Input += next.Input - prev.Input
-		u.Output += next.Output - prev.Output
-		u.CacheRead += next.CacheRead - prev.CacheRead
-		u.CacheCreation += next.CacheCreation - prev.CacheCreation
-		byID[id] = next
-		cursor.RememberUsage(id, next)
-	}
-	cursor.UsageAt = coachScanEnd(buf, offset, int64(pos))
-	return cursor, u
 }

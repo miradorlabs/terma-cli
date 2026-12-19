@@ -7,7 +7,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 var coachProfile = coach.Profile{Harness: cursorTool, RulesFile: "the project's AGENTS.md (or a .cursor/rules file)"}
@@ -80,7 +79,7 @@ func coachStop(env hookrun.Env, s coach.Session, in *cursorHookInput) {
 		return
 	}
 	loops, _, _ := hookrun.JSONNumber(in.LoopCount, true)
-	reason := s.Stop("", loops > 0, nil)
+	reason := s.Stop("", loops > 0)
 	if reason != "" && env.Stdout != nil {
 		_ = json.NewEncoder(env.Stdout).Encode(stopOutput{FollowupMessage: reason})
 	}
@@ -90,9 +89,6 @@ func coachCommand(env hookrun.Env, in *cursorHookInput) bool {
 	msg, ok := env.NotificationCommand(in.Prompt)
 	if !ok {
 		return false
-	}
-	if c, ok := notifications.ParseCommand(in.Prompt); ok {
-		coach.RecordCommand(env.StateDir, cursorTool, in.id(), c.Verb, env.Time())
 	}
 	if env.Stdout != nil {
 		_ = json.NewEncoder(env.Stdout).Encode(promptBlock{Continue: false, UserMessage: msg})

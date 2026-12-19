@@ -53,7 +53,6 @@ func promptCommand(_ context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	recordCoachCommand(env, in.SessionID, in.Text)
 	if env.Stdout == nil {
 		return nil
 	}

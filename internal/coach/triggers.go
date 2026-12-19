@@ -90,9 +90,6 @@ func (s Session) trigger(st *state, n pending) {
 	}
 	key := n.Kind + ":" + n.Pattern
 	if st.Nudged[key] {
-		if st.nudgeOnce("recur:" + key) {
-			s.record(Record{Event: EventRecur, Kind: n.Kind, Pattern: n.Pattern})
-		}
 		return
 	}
 	if at, ok := st.KindAt[n.Kind]; ok && st.Calls-at < KindCooldown {

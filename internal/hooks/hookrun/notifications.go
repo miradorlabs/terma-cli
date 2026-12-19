@@ -3,7 +3,6 @@ package hookrun
 import (
 	"context"
 
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
@@ -41,9 +40,6 @@ func (e Env) NotificationCommand(prompt string) (string, bool) {
 	c, ok := notifications.ParseCommand(prompt)
 	if !ok || e.StateDir == "" {
 		return "", false
-	}
-	if c.Verb == "stats" {
-		return coach.FormatStats(coach.Summarize(coach.ReadRecords(e.StateDir))), true
 	}
 	msg, err := c.Run(e.StateDir, e.Time().Local(), e.Getenv, notifications.InAgent)
 	if err != nil {

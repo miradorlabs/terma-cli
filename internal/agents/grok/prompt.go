@@ -22,7 +22,6 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 	}
 	if !in.child() && in.SubagentID == "" {
 		if msg, ok := env.NotificationCommand(in.Prompt); ok {
-			recordCoachCommand(env, in)
 			return blockPrompt(env, msg)
 		}
 	}

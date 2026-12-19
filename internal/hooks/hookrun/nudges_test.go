@@ -3,6 +3,7 @@ package hookrun_test
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -28,67 +29,56 @@ func TestNudgeEventExactAttributes(t *testing.T) {
 		semconv.TermaObservationIDKey,
 		semconv.TermaTurnIDKey,
 	}
-	for _, tc := range []struct {
-		name    string
-		habitID string
-	}{
-		{"with habit", "theo/narrow-test"},
-		{"without habit", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			root, dir, sp := hookruntest.Project(t)
-			d := hookruntest.CoachGuide(t, dir)
-			env := hookrun.Env{
-				Cwd:      root,
-				StateDir: dir,
-				Spool:    sp,
-				Policy:   hookruntest.Admitting(root),
-				Project:  hookruntest.ProjectID,
-				Agents:   []string{"testharness"},
-				ConsentForTool: func(tool string, c hookrun.Consent) bool {
-					return c.Global || slices.Contains(c.Agents, tool)
-				},
-			}
-			env.Policy.IncludePrompts, env.Policy.IncludeToolContent = true, true
-			n := coach.Nudge{
-				Kind:         semconv.TermaNudgeKindFail,
-				Tool:         "mcp/server:read-v1.0",
-				Count:        3,
-				Text:         "Try another tool after mcp/server:read-v1.0",
-				HabitID:      tc.habitID,
-				GuideID:      d.ID,
-				GuideVersion: d.Version,
-				GuideSource:  d.Source,
-			}
-			env.EmitNudges(t.Context(), "testharness", "s1", "PostToolUse", "turn", []coach.Nudge{n})
-			events := hookruntest.Spooled(t, sp)
-			if len(events) != 1 {
-				t.Fatalf("spooled %d events, want 1", len(events))
-			}
-			attrs := events[0].Attrs
-			wantKeys := slices.Clone(baseKeys)
-			if tc.habitID != "" {
-				wantKeys = append(wantKeys, semconv.TermaNudgeHabitIDKey)
-			}
-			slices.Sort(wantKeys)
-			gotKeys := slices.Sorted(maps.Keys(attrs))
-			if !slices.Equal(gotKeys, wantKeys) {
-				t.Fatalf("attr keys = %v, want %v", gotKeys, wantKeys)
-			}
-			if attrs[semconv.TermaNudgeToolKey] != "mcp_server:read-v1.0" {
-				t.Fatalf("tool = %v, want mcp_server:read-v1.0", attrs[semconv.TermaNudgeToolKey])
-			}
-			if tc.habitID != "" && attrs[semconv.TermaNudgeHabitIDKey] != tc.habitID {
-				t.Fatalf("habit_id = %v, want %q", attrs[semconv.TermaNudgeHabitIDKey], tc.habitID)
-			}
-		})
+	root, dir, sp := hookruntest.Project(t)
+	d := hookruntest.CoachGuide(t, dir)
+	env := hookrun.Env{
+		Cwd:      root,
+		StateDir: dir,
+		Spool:    sp,
+		Policy:   hookruntest.Admitting(root),
+		Project:  hookruntest.ProjectID,
+		Agents:   []string{"testharness"},
+		ConsentForTool: func(tool string, c hookrun.Consent) bool {
+			return c.Global || slices.Contains(c.Agents, tool)
+		},
+	}
+	env.Policy.IncludePrompts, env.Policy.IncludeToolContent = true, true
+	const text = "Try another tool after the third failure"
+	n := coach.Nudge{
+		Kind:         semconv.TermaNudgeKindFail,
+		Tool:         "mcp/server:read-v1.0",
+		Count:        3,
+		Text:         text,
+		GuideID:      d.ID,
+		GuideVersion: d.Version,
+		GuideSource:  d.Source,
+	}
+	env.EmitNudges(t.Context(), "testharness", "s1", "PostToolUse", "turn", []coach.Nudge{n})
+	events := hookruntest.Spooled(t, sp)
+	if len(events) != 1 {
+		t.Fatalf("spooled %d events, want 1", len(events))
+	}
+	attrs := events[0].Attrs
+	wantKeys := slices.Clone(baseKeys)
+	slices.Sort(wantKeys)
+	gotKeys := slices.Sorted(maps.Keys(attrs))
+	if !slices.Equal(gotKeys, wantKeys) {
+		t.Fatalf("attr keys = %v, want %v", gotKeys, wantKeys)
+	}
+	if attrs[semconv.TermaNudgeToolKey] != "mcp_server:read-v1.0" {
+		t.Fatalf("tool = %v, want mcp_server:read-v1.0", attrs[semconv.TermaNudgeToolKey])
+	}
+	for k, v := range attrs {
+		if s, ok := v.(string); ok && strings.Contains(s, "Try another tool") {
+			t.Fatalf("%s carries the nudge text: %q", k, s)
+		}
 	}
 }
 
 func TestEmitNudgesThroughSpoolAndOTLP(t *testing.T) {
 	root, dir, sp := hookruntest.Project(t)
 	env := hookrun.Env{Cwd: root, StateDir: dir, Spool: sp, Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID}
-	n := coach.Nudge{Kind: semconv.TermaNudgeKindFail, Tool: "run", Count: 3, Text: "Try another approach.\n" + coach.MuteHint, HabitID: "theo/narrow-test", GuideID: "rules", GuideVersion: 17, GuideSource: coach.SourceServer}
+	n := coach.Nudge{Kind: semconv.TermaNudgeKindFail, Tool: "run", Count: 3, Text: "Try another approach.\n" + coach.MuteHint, GuideID: "rules", GuideVersion: 17, GuideSource: coach.SourceServer}
 	env.EmitNudges(t.Context(), "testharness", "s1", "PostToolUse", "turn", []coach.Nudge{n, n})
 	d := hookruntest.CoachGuide(t, dir)
 	core := coach.Nudge{Kind: semconv.TermaNudgeKindCore, Text: "Core", GuideID: d.ID, GuideVersion: d.Version, GuideSource: d.Source}
@@ -125,9 +115,6 @@ func TestEmitNudgesThroughSpoolAndOTLP(t *testing.T) {
 			if _, ok := attrs[semconv.TermaTurnIDKey]; ok {
 				t.Error("unexpected turn")
 			}
-			if _, ok := attrs[semconv.TermaNudgeHabitIDKey]; ok {
-				t.Error("unexpected habit_id")
-			}
 		}
 		for k, want := range map[string]string{
 			semconv.GenAIMainAgentNameKey: "testharness",
@@ -136,7 +123,6 @@ func TestEmitNudgesThroughSpoolAndOTLP(t *testing.T) {
 			semconv.TermaTurnIDKey:        turn,
 			semconv.TermaNudgeKindKey:     wantNudge.Kind,
 			semconv.TermaNudgeToolKey:     wantNudge.Tool,
-			semconv.TermaNudgeHabitIDKey:  wantNudge.HabitID,
 			semconv.TermaGuideIDKey:       wantNudge.GuideID,
 			semconv.TermaGuideSourceKey:   wantNudge.GuideSource,
 		} {

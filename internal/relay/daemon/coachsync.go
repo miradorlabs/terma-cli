@@ -27,6 +27,7 @@ func BindCoachSync(d Deps, stateDir string) func(context.Context) {
 }
 
 func (s *CoachSync) Run(ctx context.Context) {
+	coach.RemoveLegacyMetrics(s.StateDir)
 	if s.Deps.SyncCoachGuide == nil || s.Deps.LoadConfig == nil {
 		return
 	}

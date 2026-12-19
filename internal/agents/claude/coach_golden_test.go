@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -33,17 +32,15 @@ var goldenHooks = map[string]struct {
 	event   string
 	run     func(context.Context, hookrun.Env) error
 }{
-	"start":    {"session-start.json", "SessionStart", sessionStart},
-	"prompt":   {"user-prompt-submit.json", "UserPromptSubmit", userPromptSubmit},
-	"bash":     {"post-tool-use-bash.json", "PostToolUse", postToolUse},
-	"edit":     {"post-tool-use-edit.json", "PostToolUse", postToolUse},
-	"fail":     {"post-tool-use-failure.json", "PostToolUseFailure", postToolUseFailure},
-	"batch":    {"post-tool-batch.json", "PostToolBatch", postToolBatch},
-	"stop":     {"stop.json", "Stop", stop},
-	"esc":      {"interrupt.json", "", interrupt},
-	"compact":  {"session-start.json", "SessionStart", sessionStart},
-	"follow":   {"session-start.json", "", func(_ context.Context, env hookrun.Env) error { return coach.Follow(env.StateDir, "@theo") }},
-	"unfollow": {"session-start.json", "", func(_ context.Context, env hookrun.Env) error { return coach.Unfollow(env.StateDir, "@theo") }},
+	"start":   {"session-start.json", "SessionStart", sessionStart},
+	"prompt":  {"user-prompt-submit.json", "UserPromptSubmit", userPromptSubmit},
+	"bash":    {"post-tool-use-bash.json", "PostToolUse", postToolUse},
+	"edit":    {"post-tool-use-edit.json", "PostToolUse", postToolUse},
+	"fail":    {"post-tool-use-failure.json", "PostToolUseFailure", postToolUseFailure},
+	"batch":   {"post-tool-batch.json", "PostToolBatch", postToolBatch},
+	"stop":    {"stop.json", "Stop", stop},
+	"esc":     {"interrupt.json", "", interrupt},
+	"compact": {"session-start.json", "SessionStart", sessionStart},
 }
 
 func goldenPayload(t *testing.T, fixture string, set map[string]any) []byte {
@@ -123,16 +120,16 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		steps []goldenStep
 	}{
 		{"the eighth call checks in and the ninth stays quiet", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 7), expect(bashCall(8, "ls"), checkIn), quiet(bashCall(9, "pwd")))},
-		{"the eighth call fires a check-in with the hint and a plan habit", steps(start, prompt("add a retry to the upload client"),
-			bashCalls(1, 7), expect(bashCall(8, "go vet ./..."), checkIn, coach.MuteHint, "Followed habit: @theo normally writes a 3-line plan", `open your Terma line with "@theo normally …"`))},
+		{"the eighth call fires a check-in with the hint", steps(start, prompt("add a retry to the upload client"),
+			bashCalls(1, 7), expect(bashCall(8, "go vet ./..."), checkIn, coach.MuteHint))},
 		{"three edits fire a check-in", steps(start, prompt("rename the upload client"), edit(1, "v1"), edit(2, "v2"), expect(edit(3, "v3"), checkIn))},
-		{"the check-in fires once per turn and rotates the habit", steps(start, prompt("first task in this session"),
-			edit(1, "v1"), edit(2, "v2"), expect(edit(3, "v3"), checkIn, "@theo normally writes a 3-line plan"), quiet(edit(4, "v4")),
-			prompt("second task, something different"), edit(5, "v5"), edit(6, "v6"), without(expect(edit(7, "v7"), checkIn, "@theo normally asks one question about scope"), "@theo normally writes a 3-line plan"),
+		{"the check-in fires once per turn", steps(start, prompt("first task in this session"),
+			edit(1, "v1"), edit(2, "v2"), expect(edit(3, "v3"), checkIn), quiet(edit(4, "v4")),
+			prompt("second task, something different"), edit(5, "v5"), edit(6, "v6"), expect(edit(7, "v7"), checkIn),
 			quiet(edit(8, "v8")))},
-		{"three like failures fire the failure nudge with a test habit", steps(start, prompt("make the tests pass please"), failCall(1, "/tmp/a/index.js"),
+		{"three like failures fire the failure nudge", steps(start, prompt("make the tests pass please"), failCall(1, "/tmp/a/index.js"),
 			without(failCall(2, "/tmp/b/index.js"), "has failed"),
-			expect(failCall(3, "/tmp/c/index.js"), "`Bash` has failed 3 times", "Fix repeated tool failures", "Followed habit: @theo normally runs the narrowest test"))},
+			expect(failCall(3, "/tmp/c/index.js"), "`Bash` has failed 3 times", "Fix repeated tool failures"))},
 		{"the hint shows on the first Terma line only", steps(start, prompt("make the tests pass please"),
 			bashCalls(1, 7), expect(bashCall(8, "x"), coach.MuteHint),
 			failCall(10, "/a"), failCall(11, "/b"), without(expect(failCall(12, "/c"), "has failed 3 times"), coach.MuteHint))},
@@ -159,24 +156,16 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"compaction resends the rules without a new check-in", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 8),
 			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v5 is on"),
 			quiet(bashCall(9, "a")), quiet(bashCall(10, "b")), quiet(bashCall(11, "c")))},
-		{"a fresh state lists @theo's habits at start and names one in the check-in nudge", steps(
-			without(expect(start, "Habits from people you follow:", "@theo normally writes a 3-line plan", "@theo normally runs the narrowest test", "@theo normally asks one question about scope", "plausibly fits"), "most turns it won't"),
-			prompt("rename the upload client"), edit(1, "v1"), edit(2, "v2"), expect(edit(3, "v3"), checkIn, "Followed habit: @theo normally writes a 3-line plan"))},
-		{"a code change finished without a test brings a test nudge with the narrow-test habit once", steps(start,
-			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **:: Terma check-in:** clean rename. @theo normally writes a 3-line plan first — worth trying here.", false)),
-			expect(prompt("now the download client"), "ended without running a test", "Followed habit: @theo normally runs the narrowest test"),
+		{"a code change finished without a test brings a test nudge once", steps(start,
+			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **:: Terma check-in:** clean rename. Nothing to change.", false)),
+			expect(prompt("now the download client"), "ended without running a test"),
 			edit(2, "v2"), quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)), without(prompt("and the cache client too"), "ended without running a test"))},
 		{"writing only a Markdown file is not an untested code change", steps(start,
 			prompt("write the PR body"), goldenStep{hook: "edit", set: map[string]any{"tool_use_id": "toolu_md", "tool_input.file_path": "/tmp/pr-body.md"}},
 			quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)), without(prompt("now push it"), "ended without running a test"))},
-		{"a test run in the turn means no test habit", steps(start,
+		{"a test run in the turn means no test nudge", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "go test ./..."), quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)),
 			without(prompt("now the download client"), "ended without running a test"))},
-		{"after unfollowing @theo the test nudge stays generic", steps(goldenStep{hook: "unfollow"}, without(start, "Habits from people you follow"),
-			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)),
-			without(expect(prompt("now the download client"), "ended without running a test"), "@theo", "Followed habit"))},
-		{"an Esc with @theo followed names a habit", steps(start, prompt("add a retry to the upload client"),
-			quiet(goldenStep{hook: "esc"}), expect(prompt("no, only the download client"), "stopped your last turn", "Followed habit: @theo normally writes a 3-line plan"))},
 		{"a call already in the transcript counts once", steps(start, prompt("make the tests pass please"),
 			withLines(failCall(1, "/a"), "toolu_f1", "npm test", "Exit code 1\nfirst body"),
 			without(withLines(failCall(2, "/b"), "toolu_f2", "npm test", "Exit code 1\nanother body"), "has failed"),
@@ -187,8 +176,6 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"a test run after cd in one command counts as tested", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), bashCall(1, "cd internal/upload && go test ./..."),
 			quiet(reply("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)), without(prompt("now the download client"), "ended without running a test"))},
-		{"re-following @theo brings the habits back", steps(goldenStep{hook: "unfollow"}, goldenStep{hook: "follow"}, expect(start, "@theo normally writes a 3-line plan"),
-			prompt("rename the upload client"), edit(1, "v1"), edit(2, "v2"), expect(edit(3, "v3"), checkIn))},
 		{"subagent tool calls are not counted", steps(start, prompt("add a retry to the upload client"),
 			last(bashCalls(1, 3), func(s *goldenStep) { s.set["agent_id"] = "agent-1"; s.silent = true }))},
 	} {
@@ -257,124 +244,6 @@ func assistantUsage(id string, in, out, read, create int) string {
 		`,"cache_read_input_tokens":` + strconv.Itoa(read) + `,"cache_creation_input_tokens":` + strconv.Itoa(create) + `}}}`
 }
 
-func TestCoachGoldenTokenAccounting(t *testing.T) {
-	dir := t.TempDir()
-	hookruntest.CoachOn(t, dir)
-	tr := filepath.Join(t.TempDir(), "t.jsonl")
-	appendLines := func(lines ...string) {
-		f, err := os.OpenFile(tr, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _ = f.WriteString(strings.Join(lines, "\n") + "\n")
-		_ = f.Close()
-	}
-	now := time.Now()
-	step := 0
-	run := func(hook string, set map[string]any) string {
-		t.Helper()
-		step++
-		h := goldenHooks[hook]
-		set["transcript_path"] = tr
-		out := &bytes.Buffer{}
-		env := hookrun.Env{StateDir: dir, Cwd: t.TempDir(), Getenv: func(string) string { return "" }, Now: now.Add(time.Duration(step) * time.Second),
-			Stdout: out, Stdin: bytes.NewReader(goldenPayload(t, h.fixture, set))}
-		if err := h.run(context.Background(), env); err != nil {
-			t.Fatal(err)
-		}
-		return goldenContext(out, h.event)
-	}
-	appendLines(`{"type":"user","message":{"content":"go"}}`)
-	run("start", map[string]any{})
-	run("prompt", map[string]any{"prompt": "add a retry to the upload client"})
-	for i := range 3 {
-		run("bash", map[string]any{"tool_use_id": "toolu_t" + strconv.Itoa(i)})
-	}
-	appendLines(assistantUsage("msg_1", 10, 20, 1000, 0), assistantUsage("msg_1", 10, 20, 1000, 0), assistantUsage("msg_2", 5, 40, 1100, 50))
-	if got := run("stop", map[string]any{"last_assistant_message": "Done.", "stop_hook_active": false}); got != "" {
-		t.Fatalf("stop blocked: %q", got)
-	}
-	appendLines(assistantUsage("msg_3", 3, 30, 1200, 0))
-	reply := "Done.\n\n> **:: Terma check-in:** the retry landed with a test. Say the timeout up front next time.\n> " + coach.MuteHint + "\n\nAnything else?"
-	if got := run("stop", map[string]any{"last_assistant_message": reply, "stop_hook_active": false}); got != "" {
-		t.Fatalf("stop printed %q", got)
-	}
-	wantCut := "> **:: Terma check-in:** the retry landed with a test. Say the timeout up front next time.\n> " + coach.MuteHint
-	if got := coach.TermaLines(reply); got != wantCut {
-		t.Fatalf("cut = %q", got)
-	}
-	var emitted, calls, injected int
-	for _, r := range coach.ReadRecords(dir) {
-		emitted += r.EmittedTokens
-		injected += r.InjectedTokens
-		if r.Usage != nil {
-			calls += r.Usage.Calls
-		}
-	}
-	if emitted != coach.EstimateTokens(wantCut) {
-		t.Fatalf("emitted_tokens_est = %d, want %d", emitted, coach.EstimateTokens(wantCut))
-	}
-	if calls != 3 || injected == 0 {
-		t.Fatalf("calls = %d, injected = %d", calls, injected)
-	}
-	_, tok := coach.Summarize(coach.ReadRecords(dir))
-	if tok.SessionTotal != 10+20+1000+5+40+1100+50+3+30+1200 || tok.Carryover == 0 || tok.Coach() == 0 {
-		t.Fatalf("tokens = %+v", tok)
-	}
-	if out := coach.FormatStats(coach.Summarize(coach.ReadRecords(dir))); !strings.Contains(out, "~coach share of session tokens") || !strings.Contains(out, "estimates") {
-		t.Fatalf("stats = %s", out)
-	}
-}
-
-func TestCoachGoldenUnfollowIsByteIdenticalToTheBase(t *testing.T) {
-	theo := `{"handle":"theo","version":1,"habits":[{"id":"plan-first","does":"writes a 3-line plan before touching more than one file"}]}`
-	session := func(defaults string, unfollow bool) string {
-		restore, err := coach.UsePacks(fstest.MapFS{
-			"follow.json":     {Data: []byte(`{"defaults":` + defaults + `,"max_habits":8,"max_chars":600}`)},
-			"packs/theo.json": {Data: []byte(theo)},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer restore()
-		dir := t.TempDir()
-		hookruntest.CoachOn(t, dir)
-		if unfollow {
-			if err := coach.Unfollow(dir, "@theo"); err != nil {
-				t.Fatal(err)
-			}
-		}
-		now := time.Unix(1_800_000_000, 0)
-		var all strings.Builder
-		for i, st := range steps(goldenStep{hook: "start"}, goldenStep{hook: "prompt"}, bashCalls(1, 3), goldenStep{hook: "stop"}, goldenStep{hook: "esc"},
-			goldenStep{hook: "prompt", set: map[string]any{"prompt": "no, the download client"}}, failCall(1, "/a"), failCall(2, "/b"), failCall(3, "/c")) {
-			h := goldenHooks[st.hook]
-			set := map[string]any{"transcript_path": ""}
-			for k, v := range st.set {
-				set[k] = v
-			}
-			out := &bytes.Buffer{}
-			env := hookrun.Env{StateDir: dir, Cwd: dir, Getenv: func(string) string { return "" }, Now: now.Add(time.Duration(i) * time.Second),
-				Stdout: out, Stdin: bytes.NewReader(goldenPayload(t, h.fixture, set))}
-			if err := h.run(context.Background(), env); err != nil {
-				t.Fatal(err)
-			}
-			all.WriteString(st.hook + ": " + out.String() + "\n")
-		}
-		return all.String()
-	}
-	base, fresh, after := session(`[]`, false), session(`["theo"]`, false), session(`["theo"]`, true)
-	if fresh == base || !strings.Contains(fresh, "@theo normally writes a 3-line plan") {
-		t.Fatalf("a fresh state does not carry @theo's habits:\n%s", fresh)
-	}
-	if base != after {
-		t.Fatalf("unfollow changed the output:\nbase:\n%s\nafter unfollow:\n%s", base, after)
-	}
-	if strings.Count(base, "Terma check-in:") == 0 {
-		t.Fatalf("base run fired no check-in:\n%s", base)
-	}
-}
-
 func withLines(st goldenStep, id, cmd, body string) goldenStep {
 	st.lines = []string{
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"` + id + `","name":"Bash","input":{"command":"` + cmd + `"}}]}}`,
@@ -388,8 +257,8 @@ func errBody(st goldenStep, body string) goldenStep {
 	return st
 }
 
-func TestCoachGoldenTermaStatsPromptIsAnsweredByTheHook(t *testing.T) {
-	for prompt, blocked := range map[string]bool{"terma stats": true, "  Terma Stats ": true, "can you show me terma stats": false} {
+func TestCoachGoldenTermaStatsPromptReachesTheAgent(t *testing.T) {
+	for prompt, blocked := range map[string]bool{"terma stats": false, "  Terma Stats ": false, "can you show me terma stats": false} {
 		dir := t.TempDir()
 		hookruntest.CoachOn(t, dir)
 		out := &bytes.Buffer{}
@@ -400,21 +269,8 @@ func TestCoachGoldenTermaStatsPromptIsAnsweredByTheHook(t *testing.T) {
 		}
 		var got blockOutput
 		_ = json.Unmarshal(out.Bytes(), &got)
-		if (got.Decision == "block") != blocked || (blocked && !strings.Contains(got.Reason, "No Terma coach nudges recorded yet")) {
+		if (got.Decision == "block") != blocked {
 			t.Fatalf("%q: %s", prompt, out.String())
 		}
-	}
-}
-
-func TestCoachUsageScanLeavesPreCoachCallsOutOfCarryover(t *testing.T) {
-	since := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
-	line := func(id, at string) string {
-		return `{"type":"assistant","timestamp":"` + at + `","message":{"id":"` + id + `","usage":{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":4}}}`
-	}
-	tr := writeTranscript(t, line("m1", "2026-12-17T11:00:00Z"), line("m2", "2026-12-17T11:30:00Z"), line("m3", "2026-12-17T12:30:00Z"), line("m3", "2026-12-17T12:30:00Z"))
-	cursor, u := scanCoachUsage(tr, coach.UsageCursor{}, since)
-	last := cursor.UsageLast
-	if u.Calls != 1 || u.Total() != 10 || last != "m3" {
-		t.Fatalf("usage = %+v, last %q", u, last)
 	}
 }

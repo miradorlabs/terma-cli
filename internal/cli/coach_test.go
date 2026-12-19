@@ -52,7 +52,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, no guide (not downloaded yet), nudges: Balanced") {
 		t.Fatalf("opted in = %q", got)
 	}
-	if _, err := coach.UsePack(dir, "../coach/testdata/coach.md"); err != nil {
+	if _, err := coach.UseGuide(dir, "../coach/testdata/coach.md"); err != nil {
 		t.Fatal(err)
 	}
 	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v5, nudges: Balanced") {
@@ -112,9 +112,9 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 	}
 	check := func(want string, args ...string) {
 		t.Helper()
-		out, err := runTerma(t, append([]string{"coach", "pack"}, args...)...)
+		out, err := runTerma(t, append([]string{"coach", "guide"}, args...)...)
 		if err != nil || out != want+"\n" {
-			t.Fatalf("pack %v = %q, %v, want %q", args, out, err, want)
+			t.Fatalf("guide %v = %q, %v, want %q", args, out, err, want)
 		}
 	}
 	check("no guide (not downloaded yet)")
@@ -127,16 +127,16 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("server v4")
-	check("coach pack override v5 is active.", "use", path)
+	check("coach guide override v5 is active.", "use", path)
 	check("override v5")
-	check("coach pack server v4 is active.", "reset")
+	check("coach guide server v4 is active.", "reset")
 	check("server v4")
 	if err := saveSignIn(testApp.dir, storedSessionOf(f, "u-2")); err != nil {
 		t.Fatal(err)
 	}
 	check("no guide (not downloaded yet)")
-	check("coach pack override v5 is active.", "use", path)
-	check("coach pack reset; no guide (not downloaded yet).", "reset")
+	check("coach guide override v5 is active.", "use", path)
+	check("coach guide reset; no guide (not downloaded yet).", "reset")
 }
 
 func TestCoachNudgesSubcommand(t *testing.T) {

@@ -24,19 +24,19 @@ const (
 var Sections = []string{SectionCore, SectionToolFailures, SectionLoops, SectionPromptHabits, SectionCheckIns}
 
 const (
-	DirName    = "coach"
-	liveFile   = "coach.md"
-	packDir    = "pack"
-	DefaultID  = "default"
-	maxDocSize = 64 << 10
-	CoreLimit  = 4000
+	DirName     = "coach"
+	liveFile    = "coach.md"
+	overrideDir = "pack"
+	DefaultID   = "default"
+	maxDocSize  = 64 << 10
+	CoreLimit   = 4000
 )
 
 var (
 	versionLine     = regexp.MustCompile(`^<!-- terma-coach version: ([0-9]{1,9}) -->$`)
 	sectionLine     = regexp.MustCompile(`^<!-- section: (.*) -->$`)
 	sectionName     = regexp.MustCompile(`^([a-z-]{1,32})(?:@([a-z0-9_-]{1,32}))?$`)
-	packLine        = regexp.MustCompile(`^<!-- terma-coach pack: ([a-z0-9][a-z0-9._-]{0,63}) -->$`)
+	guideLine       = regexp.MustCompile(`^<!-- terma-coach guide: ([a-z0-9][a-z0-9._-]{0,63}) -->$`)
 	variantSuffixes = map[string]string{
 		notifications.NudgesGuide: "@" + notifications.NudgesGuide,
 		notifications.NudgesQuiet: "@" + notifications.NudgesQuiet,
@@ -44,9 +44,6 @@ var (
 )
 
 type Doc struct {
-	follows  []HabitProfile
-	budget   FollowConfig
-	followID string
 	ID       string
 	Version  int
 	Source   string
@@ -104,7 +101,7 @@ func Parse(data []byte) (Doc, error) {
 		buf = buf[:0]
 	}
 	for _, l := range lines[1:] {
-		if p := packLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && !seenSection {
+		if p := guideLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && !seenSection {
 			d.ID = p[1]
 			continue
 		}
@@ -141,23 +138,21 @@ func Parse(data []byte) (Doc, error) {
 
 func (d Doc) guideKey() string { return d.ID + "@" + strconv.Itoa(d.Version) + "#" + d.Rev }
 
-func (d Doc) key() string { return d.guideKey() + d.followID }
+func (d Doc) key() string { return d.guideKey() }
 
-func PackPath(stateDir string) string { return filepath.Join(stateDir, DirName, packDir, liveFile) }
+func OverridePath(stateDir string) string {
+	return filepath.Join(stateDir, DirName, overrideDir, liveFile)
+}
 
 func Load(stateDir, account string) Doc {
-	d := loadBase(stateDir, account)
-	if !d.Loaded() {
-		return Doc{}
-	}
-	return d.withFollows(stateDir)
+	return loadBase(stateDir, account)
 }
 
 func loadBase(stateDir, account string) Doc {
 	if stateDir == "" {
 		return Doc{}
 	}
-	if data, err := readBounded(PackPath(stateDir)); err == nil {
+	if data, err := readBounded(OverridePath(stateDir)); err == nil {
 		if d, err := Parse(data); err == nil {
 			d.Source = SourceOverride
 			return d
@@ -169,7 +164,7 @@ func loadBase(stateDir, account string) Doc {
 	return Doc{}
 }
 
-func UsePack(stateDir, src string) (Doc, error) {
+func UseGuide(stateDir, src string) (Doc, error) {
 	if stateDir == "" {
 		return Doc{}, errors.New("no state directory")
 	}
@@ -185,18 +180,18 @@ func UsePack(stateDir, src string) (Doc, error) {
 		return Doc{}, err
 	}
 	d.Source = SourceOverride
-	path := PackPath(stateDir)
+	path := OverridePath(stateDir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return Doc{}, err
 	}
 	return d, config.WriteFileAtomic(path, data, 0o600)
 }
 
-func ResetPack(stateDir string) error {
+func ResetGuide(stateDir string) error {
 	if stateDir == "" {
 		return nil
 	}
-	return os.RemoveAll(filepath.Dir(PackPath(stateDir)))
+	return os.RemoveAll(filepath.Dir(OverridePath(stateDir)))
 }
 
 func readBounded(path string) ([]byte, error) {

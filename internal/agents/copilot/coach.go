@@ -12,7 +12,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md or .github/copilot-instructions.md"}
@@ -39,12 +38,6 @@ func coachPrompt(env hookrun.Env, in *hookInput) (string, coach.Session) {
 		return s.Prompt(coachProfile, in.Prompt), s
 	}
 	return "", coach.Session{}
-}
-
-func recordCoachCommand(env hookrun.Env, in *hookInput) {
-	if c, ok := notifications.ParseCommand(in.Prompt); ok {
-		coach.RecordCommand(env.StateDir, name, in.SessionID, c.Verb, env.Time())
-	}
 }
 
 func coachTool(ctx context.Context, env hookrun.Env, in *hookInput, hook string) {
@@ -81,7 +74,7 @@ func coachStop(env hookrun.Env, in *hookInput) {
 	if !ok {
 		return
 	}
-	reason := s.Stop(lastReply(in.transcript()), in.StopHookActive, nil)
+	reason := s.Stop(lastReply(in.transcript()), in.StopHookActive)
 	if reason != "" && env.Stdout != nil {
 		_ = json.NewEncoder(env.Stdout).Encode(stopOutput{Decision: "block", Reason: reason})
 	}

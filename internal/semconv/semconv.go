@@ -207,8 +207,6 @@ const (
 	TermaModelParamThinkingKey = "terma.model_param.thinking"
 	// TermaNudgeCountKey is terma.nudge.count: The number of occurrences that triggered the nudge, or zero when inapplicable.
 	TermaNudgeCountKey = "terma.nudge.count"
-	// TermaNudgeHabitIDKey is terma.nudge.habit_id: The followed habit the nudge suggested, as <handle>/<habit id>; absent when none.
-	TermaNudgeHabitIDKey = "terma.nudge.habit_id"
 	// TermaNudgeKindKey is terma.nudge.kind: The kind of coaching delivered to the agent.
 	TermaNudgeKindKey = "terma.nudge.kind"
 	// TermaNudgeToolKey is terma.nudge.tool: The tool that triggered the nudge, if any.

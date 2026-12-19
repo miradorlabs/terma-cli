@@ -185,7 +185,7 @@ func ParseCommand(prompt string) (Command, bool) {
 	switch {
 	case len(f) == 2 && (f[1] == "off" || f[1] == "stop" || f[1] == "mute"):
 		return Command{Verb: "off"}, true
-	case len(f) == 2 && (f[1] == "on" || f[1] == "status" || f[1] == "stats"):
+	case len(f) == 2 && (f[1] == "on" || f[1] == "status"):
 		return Command{Verb: f[1]}, true
 	case f[1] == "snooze" && len(f) == 2:
 		return Command{Verb: "snooze", Snooze: "today"}, true
@@ -205,8 +205,6 @@ func (c Command) Run(stateDir string, now time.Time, getenv func(string) string,
 	switch c.Verb {
 	case "status":
 		return status(stateDir, ReadMute(stateDir), enabled, now, envOff, getenv, f), nil
-	case "stats":
-		return "Run `terma stats` in a terminal to see the coach's numbers.", nil
 	case "off":
 		if err := os.Remove(enabledPath(stateDir)); err != nil && !os.IsNotExist(err) {
 			return "", fmt.Errorf("save the Terma coach setting: %w", err)

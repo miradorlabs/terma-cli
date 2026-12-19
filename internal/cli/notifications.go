@@ -8,7 +8,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
@@ -35,7 +34,6 @@ it off regardless of this setting. The coach works from this machine only.`,
 			if err != nil {
 				return err
 			}
-			coach.RecordCommand(app.stateDir, "", "", c.Verb, time.Now())
 			fmt.Fprintln(cmd.OutOrStdout(), msg)
 			return nil
 		},
@@ -57,7 +55,6 @@ func (app *App) newOptInCommand(verb, short string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			coach.RecordCommand(app.stateDir, "", "", c.Verb, time.Now())
 			fmt.Fprintln(cmd.OutOrStdout(), msg)
 			return nil
 		},

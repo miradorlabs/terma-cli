@@ -36,9 +36,6 @@ func (e Env) EmitNudges(ctx context.Context, agent, sessionID, hook, turnID stri
 			semconv.TermaGuideVersionKey:  n.GuideVersion,
 			semconv.TermaGuideSourceKey:   n.GuideSource,
 		}
-		if n.HabitID != "" {
-			attrs[semconv.TermaNudgeHabitIDKey] = n.HabitID
-		}
 		BoundedAttr(attrs, semconv.TermaTurnIDKey, turnID)
 		e.EmitForSession(r, spool.Event{Name: semconv.TermaNudgeEvent, SessionID: sessionID, Attrs: attrs})
 	}

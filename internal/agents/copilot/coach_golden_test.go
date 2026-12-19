@@ -102,11 +102,11 @@ func (g *copilotGolden) bigTurn() string {
 
 func TestCopilotCoachGoldenBigTurnAndStartRules(t *testing.T) {
 	g := newCopilotGolden(t)
-	if got, _ := g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"}); !strings.Contains(got, "Habits from people you follow") {
+	if got, _ := g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"}); !strings.Contains(got, "Terma coach v5 is on") {
 		t.Fatalf("start = %q", got)
 	}
 	g.prompt("add a retry to the upload client")
-	if got := g.bigTurn(); !strings.Contains(got, goldenCheckIn) || !strings.Contains(got, "Followed habit: @theo normally") {
+	if got := g.bigTurn(); !strings.Contains(got, goldenCheckIn) {
 		t.Fatalf("bigturn = %q", got)
 	}
 }

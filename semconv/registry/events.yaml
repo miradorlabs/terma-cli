@@ -505,7 +505,6 @@ events:
         requirement_level: required
       - ref: terma.nudge.tool
       - ref: terma.nudge.count
-      - ref: terma.nudge.habit_id
       - ref: terma.guide.id
       - ref: terma.guide.version
       - ref: terma.guide.source

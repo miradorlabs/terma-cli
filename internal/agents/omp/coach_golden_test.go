@@ -61,16 +61,16 @@ func (g *ompGolden) stop(reply string, active bool) string {
 }
 
 func TestOMPCoachGolden(t *testing.T) {
-	t.Run("rules list habits and a big turn checks in naming one", func(t *testing.T) {
+	t.Run("rules and a big-turn check-in", func(t *testing.T) {
 		g := newOMPGolden(t)
-		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Habits from people you follow") {
+		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Terma coach v5 is on") {
 			t.Fatalf("rules = %q", got)
 		}
 		var got string
 		for i := range 8 {
 			got += g.tool("bash", map[string]any{"command": "ls " + strconv.Itoa(i)})
 		}
-		if !strings.Contains(got, "> **:: Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
+		if !strings.Contains(got, "> **:: Terma check-in:**") {
 			t.Fatalf("bigturn = %q", got)
 		}
 	})

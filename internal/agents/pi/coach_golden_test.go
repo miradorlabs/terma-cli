@@ -34,17 +34,17 @@ func TestPiCoachGolden(t *testing.T) {
 	bash := func(cmd string) map[string]any {
 		return map[string]any{"tool": "bash", "input": map[string]any{"command": cmd}}
 	}
-	t.Run("rules, a check-in naming a habit, and a stop that never blocks", func(t *testing.T) {
+	t.Run("rules, a check-in, and a stop that never blocks", func(t *testing.T) {
 		dir := t.TempDir()
 		hookruntest.CoachOn(t, dir)
-		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Habits from people you follow") || !strings.Contains(got, "@theo normally") {
+		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Terma coach v5 is on") {
 			t.Fatalf("rules = %q", got)
 		}
 		var got string
 		for i := range 8 {
 			got += piCoachRun(t, dir, 2+i, "pi-coach-tool", bash("ls "+strconv.Itoa(i)))
 		}
-		if !strings.Contains(got, "> **:: Terma check-in:**") || !strings.Contains(got, "Followed habit: @theo normally") {
+		if !strings.Contains(got, "> **:: Terma check-in:**") {
 			t.Fatalf("bigturn = %q", got)
 		}
 		if again := piCoachRun(t, dir, 10, "pi-coach-tool", bash("pwd")); strings.Contains(again, "> **:: Terma check-in:**") {

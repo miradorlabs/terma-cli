@@ -6,11 +6,9 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
@@ -95,13 +93,7 @@ func coachStop(env hookrun.Env, in *claudeHookInput) {
 	if !ok {
 		return
 	}
-	var scan coach.UsageScan
-	if in.TranscriptPath != "" {
-		scan = func(cursor coach.UsageCursor, since time.Time) (coach.UsageCursor, coach.Usage) {
-			return scanCoachUsage(in.TranscriptPath, cursor, since)
-		}
-	}
-	s.Stop(in.LastAssistantMessage, in.StopHookActive, scan)
+	s.Stop(in.LastAssistantMessage, in.StopHookActive)
 }
 
 func coachAfterFailure(ctx context.Context, env hookrun.Env, in *claudeHookInput) error {
@@ -174,12 +166,6 @@ func interrupt(_ context.Context, env hookrun.Env) error {
 		s.Interrupted()
 	}
 	return nil
-}
-
-func recordCoachCommand(env hookrun.Env, in *claudeHookInput) {
-	if c, ok := notifications.ParseCommand(in.Prompt); ok {
-		coach.RecordCommand(env.StateDir, name, in.SessionID, c.Verb, env.Time())
-	}
 }
 
 type coachOutput struct {

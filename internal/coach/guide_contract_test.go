@@ -136,7 +136,7 @@ func TestGuideLineContract(t *testing.T) {
 }
 
 func TestRenderedNudgeLineContract(t *testing.T) {
-	d := testGuide(t).withFollows(t.TempDir())
+	d := testGuide(t)
 	for section := range d.sections {
 		if suffix, ok := strings.CutPrefix(section, "nudge-"); ok {
 			if _, known := kinds[strings.ReplaceAll(suffix, "-", "_")]; !known {
@@ -150,14 +150,10 @@ func TestRenderedNudgeLineContract(t *testing.T) {
 			if template == "" {
 				t.Fatal("missing template")
 			}
-			habit, ok := d.nudgeHabit(k, nil, "")
-			if !ok || habit.Author != "theo" {
-				t.Fatal("missing default habit")
-			}
 			n := pending{Kind: k, Tool: "Bash", Count: 3}
 			for _, hint := range []bool{false, true} {
-				text := nudgeText(d, Profile{RulesFile: "AGENTS.md"}, n, hint, habitLine(habit), template)
-				if !strings.Contains(text, "Followed habit: @theo normally ") || contractTemplateTokenRe.MatchString(text) {
+				text := nudgeText(d, Profile{RulesFile: "AGENTS.md"}, n, hint, template)
+				if contractTemplateTokenRe.MatchString(text) {
 					t.Errorf("incomplete rendering: %q", text)
 				}
 				lines, _, mutes := checkTermaLines(t, text)

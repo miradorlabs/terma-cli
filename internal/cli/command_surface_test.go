@@ -18,7 +18,7 @@ var primaryCommands = []string{
 }
 
 var advancedCommands = []string{
-	"agents", "auth", "coach", "config", "follow", "hook", "launch", "nate", "notifications", "off", "on", "relay", "route", "snooze", "spool", "stats", "status", "tools", "unfollow", "version",
+	"agents", "auth", "coach", "config", "hook", "launch", "nate", "notifications", "off", "on", "relay", "route", "snooze", "spool", "status", "tools", "version",
 }
 
 func commandNamed(root *cobra.Command, name string) *cobra.Command {

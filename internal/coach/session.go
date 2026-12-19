@@ -83,7 +83,6 @@ type pending struct {
 }
 
 type state struct {
-	UsageCursor
 	Guide        string              `json:"guide,omitempty"`
 	Compacted    bool                `json:"compacted,omitempty"`
 	OptedIn      time.Time           `json:"opted_in,omitzero"`
@@ -101,22 +100,16 @@ type state struct {
 	TurnCode     int                 `json:"turn_code,omitempty"`
 	Replied      bool                `json:"replied,omitempty"`
 	ReplyLines   string              `json:"reply_lines,omitempty"`
-	TurnNudges   []turnNudge         `json:"turn_nudges,omitempty"`
 	TurnTested   bool                `json:"turn_tested,omitempty"`
 	Hinted       bool                `json:"hinted,omitempty"`
-	Blocked      bool                `json:"blocked,omitempty"`
 	Seen         []string            `json:"seen,omitempty"`
 	Calls        int                 `json:"calls,omitempty"`
 	KindAt       map[string]int      `json:"kind_at,omitempty"`
 	Edits        map[string][]string `json:"edits,omitempty"`
 	Batched      bool                `json:"batched,omitempty"`
-	Since        time.Time           `json:"since,omitzero"`
 	Nudged       map[string]bool     `json:"nudged,omitempty"`
 	Pending      []pending           `json:"pending,omitempty"`
 	LastNudge    string              `json:"last_nudge,omitempty"`
-	LastHabit    string              `json:"last_habit,omitempty"`
-	HabitUsed    map[string]int      `json:"habit_used,omitempty"`
-	HabitSeq     int                 `json:"habit_seq,omitempty"`
 	NudgedAt     time.Time           `json:"nudged_at,omitzero"`
 	Offset       int64               `json:"offset,omitempty"`
 	Updated      time.Time           `json:"updated"`
@@ -135,9 +128,6 @@ func (s Session) update(fn func(*state)) {
 		if fresh {
 			st = state{}
 			s.prune()
-		}
-		if st.Since.IsZero() {
-			st.Since = s.Now.UTC()
 		}
 		fn(&st)
 		st.Updated = s.Now.UTC()
@@ -271,10 +261,9 @@ func (s Session) Turn(prompt string) {
 }
 
 func (s Session) turn(st *state, prompt string) {
-	s.settle(st, "", 0)
 	st.Turn++
 	st.FailHook = ""
-	st.TurnCalls, st.TurnEdits, st.TurnCode, st.Blocked, st.TurnTested = 0, 0, 0, false, false
+	st.TurnCalls, st.TurnEdits, st.TurnCode, st.TurnTested = 0, 0, 0, false
 	st.Replied, st.ReplyLines = false, ""
 	norm := normalize(prompt)
 	if len(norm) < minRepeatPrompt {
@@ -339,8 +328,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	parts, shown := []string{}, false
 	if core != "" {
 		parts = append(parts, core)
-		s.recordDelivery(d, pending{Kind: kindCore}, core, "", "")
-		s.record(Record{Event: EventInject, Turn: st.Turn, Kind: "rules", InjectedTokens: EstimateTokens(core), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
+		s.recordDelivery(d, pending{Kind: kindCore}, core)
 	}
 	if st.Sections == nil {
 		st.Sections = map[string]bool{}
@@ -355,15 +343,9 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		if template == "" {
 			continue
 		}
-		habit, label, habitID := "", "", ""
-		if r, ok := d.nudgeHabit(n.Kind, st.HabitUsed, st.LastHabit); ok {
-			st.useHabit(r)
-			habit, label, habitID = habitLine(r), r.label(), r.key()
-		}
-		text := []string{nudgeText(d, p, n, k.line && !st.Hinted, habit, template)}
+		text := []string{nudgeText(d, p, n, k.line && !st.Hinted, template)}
 		if k.line {
 			st.Hinted = true
-			st.TurnNudges = append(st.TurnNudges, turnNudge{Kind: n.Kind, Line: true})
 		}
 		for _, sec := range k.sections {
 			if !st.Sections[sec] {
@@ -376,16 +358,13 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 		if !shown {
 			st.LastNudge, st.NudgedAt, shown = n.Kind, s.Now.UTC(), true
 		}
-		s.recordDelivery(d, n, rendered, label, habitID)
-		s.record(Record{Event: EventNudge, Turn: st.Turn, Kind: n.Kind, Pattern: n.Pattern, Pack: d.ID, PackVersion: d.Version, Source: d.Source,
-			InjectedTokens: EstimateTokens(rendered)})
+		s.recordDelivery(d, n, rendered)
 	}
 	st.Pending = nil
 	if len(parts) == 0 && lv.fallback && st.Turn > 0 && st.FallbackTurn != st.Turn {
 		if fb := s.renderCore(d, p); fb != "" {
 			parts = append(parts, fb)
-			s.recordDelivery(d, pending{Kind: kindCore}, fb, "", "")
-			s.record(Record{Event: EventInject, Turn: st.Turn, Kind: "rules", InjectedTokens: EstimateTokens(fb), Pack: d.ID, PackVersion: d.Version, Source: d.Source})
+			s.recordDelivery(d, pending{Kind: kindCore}, fb)
 		}
 	}
 	if len(parts) > 0 && st.Turn > 0 {
@@ -405,8 +384,7 @@ func guideOf(key string) string {
 	for _, suffix := range variantSuffixes {
 		key = strings.TrimSuffix(key, suffix)
 	}
-	base, _, _ := strings.Cut(key, followSep)
-	return base
+	return key
 }
 
 func render(d Doc, p Profile, section, level string) string {
@@ -414,7 +392,7 @@ func render(d Doc, p Profile, section, level string) string {
 }
 
 func (s Session) renderCore(d Doc, p Profile) string {
-	return fill(d, p, d.sectionFor(SectionCore, s.Level)+d.followsText(s.ID))
+	return fill(d, p, d.sectionFor(SectionCore, s.Level))
 }
 
 func fill(d Doc, p Profile, text string) string {

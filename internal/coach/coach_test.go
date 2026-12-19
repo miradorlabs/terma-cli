@@ -44,7 +44,7 @@ func testGuide(t testing.TB) Doc {
 
 func installGuide(t testing.TB, dir string) {
 	t.Helper()
-	if _, err := UsePack(dir, guidePath); err != nil {
+	if _, err := UseGuide(dir, guidePath); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -363,7 +363,7 @@ var guideHashes = map[int]string{
 	2: "67134950071a48960801a77fe44ab75fb9814fcb9e2f10ef65950c90b349fd4b",
 	3: "a098c0b1a3faace2ebfc6bc8bf4cd2584126ef5c0bbf34390db9101d3883dfa0",
 	4: "0e0d1955d09a9a3554c7cc3b82e5d9358a770a018828e43ed9c4450da9652feb",
-	5: "2f51c09dfa158e6b0bd2ddef7e0e9480c892f2d81afeaaecaac6a45fe3db2a2a",
+	5: "7d214a9c7bd080d2b2349ca3f62e90e9b4ed9640ba18228eb8b1f61930f9cf88",
 }
 
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
@@ -384,14 +384,14 @@ func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
 		s.Observe(Call{Tool: "Edit", Input: in, Edit: true})
 	}
 	s.Take(prof)
-	if n := s.Notice(); n != "Terma coach: big turn — asked the agent for a check-in (habit: @theo plans before multi-file edits)" {
+	if n := s.Notice(); n != "Terma coach: big turn — asked the agent for a check-in" {
 		t.Fatalf("bigturn notice = %q", n)
 	}
 	for _, in := range []string{"go test ./a", "go test ./b", "go test ./c"} {
 		s.Observe(Call{Tool: "Bash", Shape: "go test", Input: in, Failed: true})
 	}
 	s.Take(prof)
-	if n := s.Notice(); n != "Terma coach: repeated tool failures — asked the agent to change approach (habit: @theo runs the narrowest test before saying done)" {
+	if n := s.Notice(); n != "Terma coach: repeated tool failures — asked the agent to change approach" {
 		t.Fatalf("notice = %q", n)
 	}
 	if s.Take(prof); s.Notice() != "" {
@@ -408,27 +408,6 @@ func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
 	}
 }
 
-func TestSessionCostsUseMeasuredSessionsAndLaterTurns(t *testing.T) {
-	now := time.Unix(1800000000, 0)
-	records := []Record{
-		{Event: EventInject, Turn: 1, Harness: "a", Session: "1", At: now, InjectedTokens: 10},
-		{Event: EventNudge, Turn: 1, Harness: "a", Session: "1", At: now, Kind: kindFail, Pattern: "test", InjectedTokens: 5},
-		{Event: EventUsage, Turn: 1, Harness: "a", Session: "1", At: now.Add(time.Second), Usage: &Usage{Calls: 4, Input: 300}},
-		{Event: EventOutcome, Harness: "a", Session: "1", Kind: kindFail, EmittedTokens: 2},
-		{Event: EventUsage, Turn: 1, Harness: "a", Session: "1", At: now.Add(2 * time.Second), Usage: &Usage{Calls: 1, Input: 100}},
-		{Event: EventUsage, Turn: 2, Harness: "a", Session: "1", At: now.Add(time.Minute), Usage: &Usage{Calls: 2, Input: 600}},
-		{Event: EventInject, Harness: "b", Session: "1", InjectedTokens: 80},
-		{Event: EventNudge, Harness: "a", Session: "2", Kind: kindFail, Pattern: "test", InjectedTokens: 20},
-		{Event: EventOutcome, Harness: "b", Session: "1", Kind: kindFail, EmittedTokens: 8},
-	}
-	stats, tok := Summarize(records)
-	got := FormatStats(stats, tok)
-	if len(stats) != 1 || stats[0].Nudges != 2 || stats[0].Helped != 2 || !strings.Contains(got, "~coach tokens per session: ~47 over 1 sessions with usage") ||
-		!strings.Contains(got, "~coach share of session tokens: ~4.7%") || !strings.Contains(got, "~tokens per helped nudge: ~47") {
-		t.Fatalf("stats = %s", got)
-	}
-}
-
 func TestTermaLinesRecognizesCurrentAndLegacyPrefixes(t *testing.T) {
 	for name, prefix := range map[string]string{
 		"current": "> **:: Terma check-in:** good work.",
@@ -441,5 +420,15 @@ func TestTermaLinesRecognizesCurrentAndLegacyPrefixes(t *testing.T) {
 				t.Fatalf("TermaLines = %q, want %q", TermaLines(reply), want)
 			}
 		})
+	}
+}
+
+func TestGuideMarkerNamesTheGuide(t *testing.T) {
+	body := string(liveDoc(t, "7", "Rules"))
+	for marker, want := range map[string]string{"guide: local": "local", "pack: local": DefaultID} {
+		d, err := Parse([]byte(strings.Replace(body, "guide: default", marker, 1)))
+		if err != nil || d.ID != want {
+			t.Fatalf("%s: id %q, %v; want %q", marker, d.ID, err, want)
+		}
 	}
 }

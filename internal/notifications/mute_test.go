@@ -14,7 +14,7 @@ func TestParseCommandMatchesOnlyTheWholePrompt(t *testing.T) {
 		"terma off":                      {Verb: "off"},
 		"  Terma ON \n":                  {Verb: "on"},
 		"terma status":                   {Verb: "status"},
-		"terma stats":                    {Verb: "stats"},
+		"terma stats":                    {},
 		"terma stats please":             {},
 		"terma stop":                     {Verb: "off"},
 		"Terma Mute":                     {Verb: "off"},

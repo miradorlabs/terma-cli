@@ -10,7 +10,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 var coachProfile = coach.Profile{Harness: antigravityTool, RulesFile: "the project's AGENTS.md or GEMINI.md"}
@@ -85,7 +84,7 @@ func coachStop(env hookrun.Env, in *antigravityHookInput) string {
 		return ""
 	}
 	active := in.ContinuationActive != nil && *in.ContinuationActive
-	return s.Stop(lastAntigravityReply(antigravityTranscript(in)), active, nil)
+	return s.Stop(lastAntigravityReply(antigravityTranscript(in)), active)
 }
 
 func antigravityStopOutput(env hookrun.Env, reason string) {
@@ -136,11 +135,5 @@ func lastAntigravityReply(path string) string {
 		if err != nil {
 			return reply
 		}
-	}
-}
-
-func recordAntigravityCommand(env hookrun.Env, in *antigravityHookInput) {
-	if c, ok := notifications.ParseCommand(in.LastUserInput); ok {
-		coach.RecordCommand(env.StateDir, antigravityTool, in.id(), c.Verb, env.Time())
 	}
 }

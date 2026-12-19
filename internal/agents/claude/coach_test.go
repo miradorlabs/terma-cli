@@ -63,9 +63,6 @@ func TestClaudeSessionStartInjectsCoachCore(t *testing.T) {
 		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindCore || attrs[semconv.TermaGuideSourceKey] != coach.SourceOverride || attrs[semconv.TermaGuideVersionKey] != float64(5) {
 		t.Fatalf("unexpected core attributes: %+v", attrs)
 	}
-	if _, ok := attrs[semconv.TermaNudgeHabitIDKey]; ok {
-		t.Fatalf("core nudge carried habit_id: %+v", attrs)
-	}
 }
 
 func TestClaudeCoachStaysSilentUntilOptInAndUnderTheEnvOverride(t *testing.T) {
@@ -149,7 +146,7 @@ func TestClaudePostToolUseDeliversPendingNudgeMidTurn(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &shown); err != nil {
 		t.Fatal(err)
 	}
-	if shown.SystemMessage != "Terma coach: repeated tool failures — asked the agent to change approach (habit: @theo runs the narrowest test before saying done)" {
+	if shown.SystemMessage != "Terma coach: repeated tool failures — asked the agent to change approach" {
 		t.Fatalf("systemMessage = %q", shown.SystemMessage)
 	}
 	out.Reset()
@@ -238,22 +235,8 @@ func TestCoachScansLeaveShortPartialLinesForNextRead(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{}\n"+assistantUsage("a", 7, 5, 0, 0)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	next, _ := scanCoachTranscript(path, 3)
-	cursor, u := scanCoachUsage(path, coach.UsageCursor{UsageAt: 3}, time.Time{})
-	if next != 3 || cursor.UsageAt != 3 || u != (coach.Usage{}) {
-		t.Fatalf("partial line advanced transcript to %d, usage to %d (%+v)", next, cursor.UsageAt, u)
-	}
-}
-
-func TestCoachUsageSkipsOversizedLine(t *testing.T) {
-	path := writeTranscript(t, strings.Repeat(" ", coachScanMax)+assistantUsage("large", 50, 20, 0, 0), assistantUsage("a", 7, 5, 0, 0))
-	cursor, u := scanCoachUsage(path, coach.UsageCursor{}, time.Time{})
-	if cursor.UsageAt != coachScanMax || u != (coach.Usage{}) {
-		t.Fatalf("first scan at %d, usage = %+v", cursor.UsageAt, u)
-	}
-	_, u = scanCoachUsage(path, cursor, time.Time{})
-	if u != (coach.Usage{Calls: 1, Input: 7, Output: 5}) {
-		t.Fatalf("resumed usage = %+v", u)
+	if next, _ := scanCoachTranscript(path, 3); next != 3 {
+		t.Fatalf("partial line advanced transcript to %d", next)
 	}
 }
 
@@ -280,28 +263,6 @@ func TestClaudePromptSpoolsOnlyCoachText(t *testing.T) {
 	}
 }
 
-func TestCoachUsageScanCountsCumulativeMessagesOnce(t *testing.T) {
-	line := func(id string, tokens int) string { return assistantUsage(id, 7, tokens, 0, 0) }
-	path := writeTranscript(t, line("a", 5), line("b", 3), line("a", 42), line("a", 12))
-	_, got := scanCoachUsage(path, coach.UsageCursor{}, time.Time{})
-	if got != (coach.Usage{Calls: 2, Input: 14, Output: 45}) {
-		t.Fatalf("usage = %+v", got)
-	}
-}
-
-func TestCoachUsageKeepsPriorMaximaThroughoutScan(t *testing.T) {
-	lines := []string{assistantUsage("a", 7, 5, 0, 0), assistantUsage("b", 3, 2, 0, 0)}
-	cursor, _ := scanCoachUsage(writeTranscript(t, lines...), coach.UsageCursor{}, time.Time{})
-	for i := range 100 {
-		lines = append(lines, assistantUsage(fmt.Sprint(i), 1, 1, 0, 0))
-	}
-	lines = append(lines, assistantUsage("a", 7, 42, 0, 0))
-	_, got := scanCoachUsage(writeTranscript(t, lines...), cursor, time.Time{})
-	if got != (coach.Usage{Calls: 100, Input: 100, Output: 137}) {
-		t.Fatalf("usage = %+v", got)
-	}
-}
-
 func TestPostToolBatchPreservesScannedFailure(t *testing.T) {
 	tr := writeTranscript(t,
 		toolUse("a", "go test ./x"), toolResult("a", true),
@@ -316,33 +277,5 @@ func TestPostToolBatchPreservesScannedFailure(t *testing.T) {
 	}
 	if got := coachContext(t, out, "PostToolBatch"); !strings.Contains(got, "has failed 3 times") {
 		t.Fatal("batch lost the third failure or its error text")
-	}
-}
-
-func TestCoachUsageUpdatesAcrossStops(t *testing.T) {
-	tr := writeTranscript(t, assistantUsage("a", 7, 5, 0, 0), assistantUsage("b", 3, 2, 0, 0))
-	env, _ := coachEnv(t, nil)
-	in := &claudeHookInput{SessionID: "s1", TranscriptPath: tr}
-	coachStop(env, in)
-	f, err := os.OpenFile(tr, os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = fmt.Fprintln(f, assistantUsage("a", 7, 42, 0, 0))
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	coachStop(env, in)
-	var total coach.Usage
-	for _, r := range coach.ReadRecords(env.StateDir) {
-		if r.Usage != nil {
-			total.Add(*r.Usage)
-		}
-	}
-	if total != (coach.Usage{Calls: 2, Input: 10, Output: 44}) {
-		t.Fatalf("usage = %+v", total)
 	}
 }

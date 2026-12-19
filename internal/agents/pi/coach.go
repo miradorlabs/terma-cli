@@ -10,7 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md"}
@@ -92,7 +91,7 @@ func coachStop(_ context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	return say(env, s.Stop(in.Reply, in.Active, nil))
+	return say(env, s.Stop(in.Reply, in.Active))
 }
 
 func coachCommand(_ context.Context, env hookrun.Env) error {
@@ -104,9 +103,6 @@ func coachCommand(_ context.Context, env hookrun.Env) error {
 	msg, ok := env.NotificationCommand(in.Text)
 	if !ok {
 		return nil
-	}
-	if c, ok := notifications.ParseCommand(in.Text); ok {
-		coach.RecordCommand(env.StateDir, name, in.SessionID, c.Verb, env.Time())
 	}
 	return say(env, msg)
 }

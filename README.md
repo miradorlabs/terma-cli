@@ -126,14 +126,7 @@ Use `terma coach nudges [guide|balanced|quiet]` or `TERMA_COACH_NUDGES` to adjus
 
 Selecting Cursor installs hooks without configuring a separate relay exporter. Cursor hooks still record events such as tool calls and completed subagents under the project's collection policy.
 
-The coach watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it. The habits of people you follow are listed in the session-start rules, within a small fixed budget that rotates across sessions when you follow many people. Every coach hint also names one followed habit that matches its signal (a plan habit for a big turn, a narrow-test habit for a failure or an untested change), rotating so the same habit isn't repeated turn after turn, and the visible notice names it too. When it plausibly fits, the Terma line opens with it, e.g. "@theo normally writes a 3-line plan before touching more than one file — worth trying here." `terma stats` counts a habit as used when a reply credits it that way.
-
-```bash
-terma follow         # list who you follow; the default follows come from the habit packs (today the demo developer @theo)
-terma unfollow @theo # back to the base coach (remembered)
-terma follow @theo   # follow @theo again (the bare handle `theo` works too)
-terma stats          # nudges, how often the line was written, snoozes, helped rate, ~token cost
-```
+The coach watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it.
 
 Additional commands (omitted from `terma --help`; run any with `--help` for flags):
 

@@ -111,9 +111,6 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 	first := (!invocationKnown || invocation == 0) && (!stepsKnown || steps <= 1)
 	if !acp && invocationKnown && invocation == 0 {
 		inject = antigravityCommand(env, in.LastUserInput)
-		if inject != "" {
-			recordAntigravityCommand(env, in)
-		}
 	}
 	if inject == "" {
 		coached, s = coachInvocation(env, in, !acp && invocationKnown && invocation == 0)

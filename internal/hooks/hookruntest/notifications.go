@@ -91,7 +91,7 @@ func CoachGuide(t *testing.T, stateDir string) coach.Doc {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := coach.UsePack(stateDir, filepath.Join(dir, "internal", "coach", "testdata", "coach.md"))
+	d, err := coach.UseGuide(stateDir, filepath.Join(dir, "internal", "coach", "testdata", "coach.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,7 +18,7 @@ import (
 )
 
 func testGuide() api.CoachGuide {
-	body := "<!-- terma-coach version: 4 -->\n<!-- terma-coach pack: example -->\n"
+	body := "<!-- terma-coach version: 4 -->\n<!-- terma-coach guide: example -->\n"
 	for _, name := range coach.Sections {
 		body += "<!-- section: " + name + " -->\n" + name + " text\n"
 	}

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 const (
@@ -26,16 +25,15 @@ func publishGuide(t *testing.T, dir string, e Envelope) {
 	}
 }
 
-func TestLoadWithoutGuideHasNoFollows(t *testing.T) {
+func TestLoadWithoutGuideIsEmpty(t *testing.T) {
 	for _, dir := range []string{"", t.TempDir()} {
-		if d := Load(dir, firstAccount); d.Loaded() || len(d.follows) != 0 || d.followID != "" {
+		if d := Load(dir, firstAccount); d.Loaded() {
 			t.Fatalf("unexpected guide for %q: %+v", dir, d)
 		}
 	}
 }
 
 func TestLoadSelectsOverrideThenAccountGuide(t *testing.T) {
-	noFollows(t)
 	dir := t.TempDir()
 	publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	for _, account := range []string{"", secondAccount} {
@@ -50,13 +48,13 @@ func TestLoadSelectsOverrideThenAccountGuide(t *testing.T) {
 	if err := os.WriteFile(path, liveDoc(t, "5", "OVERRIDE"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := UsePack(dir, path); err != nil {
+	if _, err := UseGuide(dir, path); err != nil {
 		t.Fatal(err)
 	}
 	if d := Load(dir, firstAccount); d.Source != SourceOverride || d.Version != 5 {
 		t.Fatalf("guide = %s v%d", d.Source, d.Version)
 	}
-	if err := ResetPack(dir); err != nil {
+	if err := ResetGuide(dir); err != nil {
 		t.Fatal(err)
 	}
 	if d := Load(dir, firstAccount); d.Source != SourceServer {
@@ -74,7 +72,6 @@ func TestLoadRejectsInvalidServerEnvelope(t *testing.T) {
 		"version":     func(e *Envelope) { e.Version++ },
 	} {
 		t.Run(name, func(t *testing.T) {
-			noFollows(t)
 			dir := t.TempDir()
 			publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 			e, _, ok := ReadEnvelope(dir, firstAccount)
@@ -193,23 +190,7 @@ func TestSessionWaitsForGuideAndKeepsLocalMetrics(t *testing.T) {
 			t.Fatalf("unexpected tool state: %+v", st)
 		}
 	})
-	silent(s.Stop("> **:: Terma tip:** @theo normally runs tests.", false, func(c UsageCursor, _ time.Time) (UsageCursor, Usage) {
-		return c, Usage{Calls: 1, Input: 10}
-	}))
-	var usage, outcome bool
-	for _, r := range ReadRecords(s.StateDir) {
-		switch r.Event {
-		case EventInject, EventNudge, EventHabit:
-			t.Fatalf("unexpected record without guide: %+v", r)
-		case EventUsage:
-			usage = true
-		case EventOutcome:
-			outcome = true
-		}
-	}
-	if !usage || !outcome {
-		t.Fatalf("usage=%v outcome=%v", usage, outcome)
-	}
+	silent(s.Stop("> **:: Terma tip:** run the narrowest test first.", false))
 
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	out := s.Prompt(prof, "continue")
@@ -222,7 +203,6 @@ func TestSessionWaitsForGuideAndKeepsLocalMetrics(t *testing.T) {
 }
 
 func TestLegacySessionResendsCoreAndCheckIns(t *testing.T) {
-	noFollows(t)
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	if err := os.MkdirAll(filepath.Dir(s.path()), 0o700); err != nil {
@@ -280,7 +260,6 @@ func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {
 }
 
 func TestWipingServerGuideStopsDelivery(t *testing.T) {
-	noFollows(t)
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	s.Start(prof)
@@ -299,7 +278,7 @@ func TestIdenticalServerCopyDoesNotReinject(t *testing.T) {
 	e := guideEnvelope(firstAccount, guideData(t))
 	e.Version = testGuide(t).Version
 	publishGuide(t, s.StateDir, e)
-	if err := ResetPack(s.StateDir); err != nil {
+	if err := ResetGuide(s.StateDir); err != nil {
 		t.Fatal(err)
 	}
 	if d := Load(s.StateDir, firstAccount); d.Source != SourceServer {
@@ -310,29 +289,28 @@ func TestIdenticalServerCopyDoesNotReinject(t *testing.T) {
 	}
 }
 
-func TestInjectAndNudgeRecordTheirGuideSource(t *testing.T) {
+func TestCoachKeepsNoLocalMetricsAndRemovesTheOldLog(t *testing.T) {
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
+	legacy := filepath.Join(s.StateDir, DirName, legacyMetricsFile)
 	s.Start(prof)
 	s.Interrupted()
-	s.Take(prof)
-	var injected, nudged bool
-	for _, r := range ReadRecords(s.StateDir) {
-		switch r.Event {
-		case EventInject:
-			injected = true
-		case EventNudge:
-			nudged = true
-		default:
-			continue
-		}
-		if r.Source != SourceServer {
-			t.Errorf("%s source = %q", r.Event, r.Source)
-		}
+	if got := s.Take(prof); got == "" || len(s.Nudges()) != 1 || s.Nudges()[0].GuideSource != SourceServer {
+		t.Fatalf("interrupt nudge = %q, %+v", got, s.Nudges())
 	}
-	if !injected || !nudged {
-		t.Fatalf("injected=%v nudged=%v", injected, nudged)
+	s.Stop("> **:: Terma tip:** run the narrowest test first.", false)
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("coach wrote %s: %v", legacy, err)
 	}
+	if err := os.WriteFile(legacy, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	RemoveLegacyMetrics(s.StateDir)
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("old metrics log left behind: %v", err)
+	}
+	RemoveLegacyMetrics(s.StateDir)
+	RemoveLegacyMetrics("")
 }
 
 func TestStartAfterARevisionResetsSections(t *testing.T) {
@@ -351,23 +329,5 @@ func TestStartAfterARevisionResetsSections(t *testing.T) {
 	s.Prompt(prof, "second repeated prompt")
 	if out := s.Prompt(prof, "second repeated prompt"); !strings.Contains(out, section) {
 		t.Fatalf("section not reset by start: %q", out)
-	}
-}
-
-func TestFollowChangeResendsCoreWithoutAnnouncingAServerUpdate(t *testing.T) {
-	usePacks(t, FollowConfig{Defaults: []string{"ada"}, MaxHabits: 8, MaxChars: 600}, adaLin)
-	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
-	if out := s.Start(prof); !strings.Contains(out, "@ada normally") {
-		t.Fatalf("start: %q", out)
-	}
-	if err := Follow(s.StateDir, "lin"); err != nil {
-		t.Fatal(err)
-	}
-	if out := s.Take(prof); strings.Contains(out, "updated to") || !strings.Contains(out, "@lin normally") {
-		t.Fatalf("follow change: %q", out)
-	}
-	if out := s.Take(prof); out != "" {
-		t.Fatalf("repeated resend: %q", out)
 	}
 }

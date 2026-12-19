@@ -222,10 +222,6 @@ attributes:
     type: int
     stability: development
     brief: The number of occurrences that triggered the nudge, or zero when inapplicable.
-  - key: terma.nudge.habit_id
-    type: string
-    stability: development
-    brief: The followed habit the nudge suggested, as <handle>/<habit id>; absent when none.
   - key: terma.guide.id
     type: string
     stability: development

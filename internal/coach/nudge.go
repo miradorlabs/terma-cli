@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -30,7 +29,6 @@ const (
 	MuteHint         = notifications.MuteHint
 	LinePrefix       = "> **:: Terma"
 	legacyLinePrefix = "> **Terma"
-	maxHabitIDBytes  = 120
 )
 
 type kind struct {
@@ -55,11 +53,9 @@ type Nudge struct {
 	Tool         string
 	Count        int
 	Text         string
-	HabitID      string
 	GuideID      string
 	GuideVersion int
 	GuideSource  string
-	habit        string
 }
 
 func (n Nudge) Deliverable() bool {
@@ -74,29 +70,22 @@ func (s Session) Nudges() []Nudge {
 	return slices.Clone(*s.fired)
 }
 
-func (s Session) recordDelivery(d Doc, n pending, text, habit, habitID string) {
-	if len(habitID) > maxHabitIDBytes {
-		cut := maxHabitIDBytes
-		for cut > 0 && !utf8.RuneStart(habitID[cut]) {
-			cut--
-		}
-		habitID = habitID[:cut]
-	}
+func (s Session) recordDelivery(d Doc, n pending, text string) {
 	if s.fired != nil {
 		*s.fired = append(*s.fired, Nudge{
-			Kind: n.Kind, Tool: n.Tool, Count: n.Count, Text: text, HabitID: habitID, habit: habit,
+			Kind: n.Kind, Tool: n.Tool, Count: n.Count, Text: text,
 			GuideID: d.ID, GuideVersion: d.Version, GuideSource: d.Source,
 		})
 	}
 }
 
-func nudgeText(d Doc, p Profile, n pending, hint bool, habit, text string) string {
+func nudgeText(d Doc, p Profile, n pending, hint bool, text string) string {
 	h := ""
 	if hint {
 		h = "\n> " + MuteHint
 	}
 	text = strings.NewReplacer("{{tool}}", n.Tool, "{{count}}", strconv.Itoa(n.Count), "{{hint}}", h).Replace(text)
-	return fill(d, p, text+habit)
+	return fill(d, p, text)
 }
 
 func CommandShape(command string) string {
@@ -145,9 +134,6 @@ func (s Session) Notice() string {
 	}
 	for _, f := range *s.fired {
 		if p, ok := noticePhrases[f.Kind]; ok {
-			if f.habit != "" {
-				p += " (habit: " + f.habit + ")"
-			}
 			return "Terma coach: " + p
 		}
 	}

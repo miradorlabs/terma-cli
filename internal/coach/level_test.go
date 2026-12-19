@@ -37,10 +37,8 @@ func TestLevelDeliveryMatrix(t *testing.T) {
 				s.update(func(st *state) {
 					st.Pending = append(st.Pending, pending{Kind: k, Tool: "Bash", Count: 3})
 				})
-				before := len(ReadRecords(dir))
 				out := s.Take(prof)
 				nudges := s.Nudges()
-				after := ReadRecords(dir)
 				var st state
 				s.update(func(cur *state) { st = *cur })
 
@@ -48,17 +46,11 @@ func TestLevelDeliveryMatrix(t *testing.T) {
 					if out == "" || len(nudges) != 1 || nudges[0].Kind != k {
 						t.Fatalf("expected %s delivered at %q: out=%q nudges=%+v", k, level, out, nudges)
 					}
-					if len(after) <= before || after[len(after)-1].Event != EventNudge || after[len(after)-1].Kind != k {
-						t.Fatalf("expected nudge telemetry for %s at %q: %+v", k, level, after[before:])
-					}
 				} else {
 					if out != "" || len(nudges) != 0 {
 						t.Fatalf("expected %s suppressed at %q: out=%q nudges=%+v", k, level, out, nudges)
 					}
-					if len(after) != before {
-						t.Fatalf("suppressed %s emitted telemetry: %+v", k, after[before:])
-					}
-					if st.Hinted || len(st.Pending) != 0 || st.LastNudge != "" || len(st.TurnNudges) != 0 || len(st.HabitUsed) != 0 || len(st.Sections) != 0 {
+					if st.Hinted || len(st.Pending) != 0 || st.LastNudge != "" || len(st.Sections) != 0 {
 						t.Fatalf("suppressed %s mutated delivery state: %+v", k, st)
 					}
 				}
@@ -114,7 +106,7 @@ func TestQuietSuppressionDoesNotConsumeMarkers(t *testing.T) {
 		t.Fatalf("quiet interrupt = %q, %+v", out, s.Nudges())
 	}
 	s.Observe(Call{Tool: "Edit", Shape: "main.go", Input: "edit 1", Edit: true})
-	s.Stop("Done.", false, nil)
+	s.Stop("Done.", false)
 	if out := s.Take(prof); out != "" || len(s.Nudges()) != 0 {
 		t.Fatalf("quiet untested stop = %q, %+v", out, s.Nudges())
 	}
@@ -137,7 +129,7 @@ func TestQuietSuppressionDoesNotConsumeMarkers(t *testing.T) {
 		t.Fatalf("balanced interrupt = %q", out)
 	}
 	s.Observe(Call{Tool: "Edit", Shape: "main.go", Input: "edit 2", Edit: true})
-	s.Stop("Done.", false, nil)
+	s.Stop("Done.", false)
 	if out := s.Take(prof); !strings.Contains(out, "ended without running a test") {
 		t.Fatalf("balanced untested stop = %q", out)
 	}
@@ -236,11 +228,6 @@ func TestGuideFallbackFiresOncePerTurn(t *testing.T) {
 		nudges := s.Nudges()
 		if !strings.Contains(out, "Terma coach v5 is on") || len(nudges) != 1 || nudges[0].Kind != kindCore {
 			t.Fatalf("turn 1 fallback = %q, nudges = %+v", out, nudges)
-		}
-		recs := ReadRecords(dir)
-		last := recs[len(recs)-1]
-		if last.Event != EventInject || last.Kind != "rules" || last.Turn != 1 {
-			t.Fatalf("fallback record = %+v", last)
 		}
 
 		if out := s.Take(prof); out != "" || len(s.Nudges()) != 0 {
@@ -371,13 +358,13 @@ func TestPerLevelSectionVariants(t *testing.T) {
 		t.Fatalf("ignored variant leaked into preceding section: %q", d.Section("tool-failures@guide"))
 	}
 
-	useVariantPack := func(t *testing.T, s Session) {
+	useVariantGuide := func(t *testing.T, s Session) {
 		t.Helper()
 		path := filepath.Join(t.TempDir(), "coach.md")
 		if err := os.WriteFile(path, []byte(variantDoc), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := UsePack(s.StateDir, path); err != nil {
+		if _, err := UseGuide(s.StateDir, path); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -385,7 +372,7 @@ func TestPerLevelSectionVariants(t *testing.T) {
 	t.Run("guide delivers nudge-fail@guide and tool-failures@guide", func(t *testing.T) {
 		s := open(t, t.TempDir())
 		s.Level = notifications.NudgesGuide
-		useVariantPack(t, s)
+		useVariantGuide(t, s)
 		s.Start(prof)
 		fail := Call{Tool: "Bash", Shape: "go test", Input: "x", Failed: true}
 		s.Observe(fail, fail, fail)
@@ -399,7 +386,7 @@ func TestPerLevelSectionVariants(t *testing.T) {
 		t.Run(level+" falls back to base nudge-fail", func(t *testing.T) {
 			s := open(t, t.TempDir())
 			s.Level = level
-			useVariantPack(t, s)
+			useVariantGuide(t, s)
 			s.Start(prof)
 			fail := Call{Tool: "Bash", Shape: "go test", Input: "x", Failed: true}
 			s.Observe(fail, fail, fail)
@@ -413,7 +400,7 @@ func TestPerLevelSectionVariants(t *testing.T) {
 	t.Run("quiet uses core@quiet on SessionStart", func(t *testing.T) {
 		s := open(t, t.TempDir())
 		s.Level = notifications.NudgesQuiet
-		useVariantPack(t, s)
+		useVariantGuide(t, s)
 		out := s.Start(prof)
 		if !strings.Contains(out, "QUIET CORE v5 for RULES.md.") || strings.Contains(out, "Terma coach v5 is on") {
 			t.Fatalf("quiet start = %q", out)
@@ -422,7 +409,7 @@ func TestPerLevelSectionVariants(t *testing.T) {
 
 	t.Run("a level change re-sends core in the new variant", func(t *testing.T) {
 		s := open(t, t.TempDir())
-		useVariantPack(t, s)
+		useVariantGuide(t, s)
 		s.Start(prof)
 		s.Level = notifications.NudgesQuiet
 		if out := s.Take(prof); !strings.HasPrefix(out, "QUIET CORE v5") {

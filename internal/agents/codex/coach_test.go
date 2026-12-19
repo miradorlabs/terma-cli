@@ -43,7 +43,7 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	for _, cmd := range []string{"go test ./a", "go test ./b", "go test ./c"} {
 		got = codexCoachRun(t, env, postToolUse, `{"session_id":"s1","turn_id":"turn-1","tool_name":"Bash","tool_input":{"command":"`+cmd+`"},"tool_response":{"exit_code":1,"output":"x"}}`)
 	}
-	if !strings.Contains(got, "PostToolUse|Terma coach: repeated tool failures — asked the agent to change approach (habit: @theo runs the narrowest test before saying done)|") || !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") {
+	if !strings.Contains(got, "PostToolUse|Terma coach: repeated tool failures — asked the agent to change approach|") || !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") {
 		t.Fatalf("third failure = %q", got)
 	}
 	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
@@ -53,7 +53,7 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	attrs := evs[1].Attrs
 	if attrs[semconv.GenAIMainAgentNameKey] != codexTool || attrs[semconv.TermaTurnIDKey] != "turn-1" || attrs[semconv.TermaHookEventKey] != "PostToolUse" ||
 		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindFail || attrs[semconv.TermaNudgeToolKey] != "Bash" || attrs[semconv.TermaNudgeCountKey] != float64(3) ||
-		attrs[semconv.TermaNudgeHabitIDKey] != "theo/narrow-test" || attrs[semconv.TermaGuideIDKey] != "default" || attrs[semconv.TermaGuideVersionKey] != float64(5) {
+		attrs[semconv.TermaGuideIDKey] != "default" || attrs[semconv.TermaGuideVersionKey] != float64(5) {
 		t.Fatalf("unexpected failure attributes: %+v", attrs)
 	}
 }

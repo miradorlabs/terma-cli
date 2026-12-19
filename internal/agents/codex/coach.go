@@ -8,7 +8,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
@@ -68,7 +67,7 @@ func coachStop(env hookrun.Env, in *codexHookInput) error {
 	if !ok {
 		return nil
 	}
-	reason := s.Stop(in.LastMessage, in.StopHookActive, nil)
+	reason := s.Stop(in.LastMessage, in.StopHookActive)
 	if reason == "" || env.Stdout == nil {
 		return nil
 	}
@@ -85,12 +84,6 @@ func interrupt(_ context.Context, env hookrun.Env) error {
 		s.Interrupted()
 	}
 	return nil
-}
-
-func recordCoachCommand(env hookrun.Env, in *codexHookInput) {
-	if c, ok := notifications.ParseCommand(in.Prompt); ok && !session.ValidID(in.AgentID) {
-		coach.RecordCommand(env.StateDir, name, in.SessionID, c.Verb, env.Time())
-	}
 }
 
 type coachOutput struct {
