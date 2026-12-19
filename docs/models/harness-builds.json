@@ -24592,6 +24592,30 @@
           "captured_at": "2026-12-12T12:26:05.854814349Z",
           "captured": false
         },
+        "0.1.17": {
+          "captured_at": "2026-12-19T03:18:21.121919729Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-5.1-codex",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": true,
+                "reasoning": {
+                  "summary": "auto"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-5.1-codex",
+              "role": "side_request"
+            }
+          ]
+        },
         "0.1.5": {
           "captured_at": "2026-11-13T14:02:26.572801989Z",
           "captured": false
