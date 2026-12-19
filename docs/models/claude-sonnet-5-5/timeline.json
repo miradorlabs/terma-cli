@@ -3,6 +3,33 @@
   "id": "claude-sonnet-5-5",
   "steps": [
     {
+      "at": "2026-12-19T02:52:14.470836581Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+89 −81 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -183,7 +183,7 @@\n * **Safeguard categories.** The model’s safeguards can decline a request in five [`stop_details` categories](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#refusal-response).\n `\"cyber\"` means the request could enable cyber harm.\n `\"bio\"` means it could enable biological harm.\n-`\"frontier_llm\"` means it could help with the development of competing AI models.\n+`\"frontier_llm\"` means it might involve work that could speed up frontier AI development.\n `\"reasoning_extraction\"` means it asks the model to reproduce its internal reasoning in the response text.\n `\"general_harms\"` means it falls under another usage-policy area.\n See [Refusals, fallback, and billing](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#refusals-fallback-and-billing).\n",
+          "stats": {
+            "added_chars": 89,
+            "removed_chars": 81
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-18T17:24:00.203801596Z",
       "event": "changed",
       "changes": [
