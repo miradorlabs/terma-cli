@@ -3,6 +3,7 @@ package hookruntest
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,6 +74,9 @@ func CoachOn(t *testing.T, stateDir string) {
 	if _, err := (notifications.Command{Verb: "on"}).Run(stateDir, time.Now(), nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
+	if err := notifications.SetNudges(stateDir, notifications.NudgesBalanced); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func CoachGuide(t *testing.T, stateDir string) coach.Doc {
@@ -103,4 +107,12 @@ func ServerNotes(t *testing.T) {
 	prev := notifications.ServerNotes
 	notifications.ServerNotes = true
 	t.Cleanup(func() { notifications.ServerNotes = prev })
+}
+
+func CommandReply(note string) string {
+	i, j := strings.Index(note, "<<<\n"), strings.LastIndex(note, "\n>>>")
+	if !strings.HasPrefix(note, "The person's message just above is a Terma command") || i < 0 || j < i {
+		return ""
+	}
+	return note[i+4 : j]
 }

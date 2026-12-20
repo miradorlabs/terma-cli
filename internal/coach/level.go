@@ -37,7 +37,7 @@ func levelFor(name string) levelConfig {
 	if lv, ok := levels[name]; ok {
 		return lv
 	}
-	return levels[notifications.NudgesBalanced]
+	return levels[notifications.NudgesGuide]
 }
 
 func (l levelConfig) allows(kind string) bool {

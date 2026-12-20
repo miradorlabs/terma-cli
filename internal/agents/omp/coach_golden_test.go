@@ -85,7 +85,7 @@ func TestOMPCoachGolden(t *testing.T) {
 	for _, tc := range []struct {
 		prompt string
 		muted  bool
-	}{{"terma snooze", true}, {"terma off", true}, {"what does typing terma off do in the docs?", false}} {
+	}{{"terma coach snooze", true}, {"terma coach off", true}, {"what does typing terma coach off do in the docs?", false}} {
 		t.Run("prompt "+tc.prompt, func(t *testing.T) {
 			g := newOMPGolden(t)
 			g.prompt("start the session")

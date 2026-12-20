@@ -110,9 +110,9 @@ func TestCursorCoachGoldenAbortedStopIsAnInterrupt(t *testing.T) {
 
 func TestCursorCoachGoldenMuteCommands(t *testing.T) {
 	for prompt, muted := range map[string]bool{
-		"terma snooze": true,
-		"terma off":    true,
-		"the docs say type terma off to stop it, is that right?": false,
+		"terma coach snooze": true,
+		"terma coach off":    true,
+		"the docs say type terma coach off to stop it, is that right?": false,
 	} {
 		t.Run(prompt, func(t *testing.T) {
 			g := newCursorGolden(t)

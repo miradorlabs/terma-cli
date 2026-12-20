@@ -28,6 +28,7 @@ func BindCoachSync(d Deps, stateDir string) func(context.Context) {
 
 func (s *CoachSync) Run(ctx context.Context) {
 	coach.RemoveLegacyCoachState(s.StateDir)
+	_ = notifications.DefaultOn(s.StateDir, s.now())
 	if s.Deps.SyncCoachGuide == nil || s.Deps.LoadConfig == nil {
 		return
 	}

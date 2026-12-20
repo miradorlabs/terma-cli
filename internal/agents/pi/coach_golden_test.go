@@ -68,8 +68,8 @@ func TestPiCoachGolden(t *testing.T) {
 			}
 		}
 	})
-	t.Run("whole-prompt terma off and snooze mute; the phrase inside a prompt does not", func(t *testing.T) {
-		for cmd, mutes := range map[string]bool{"terma off": true, "terma snooze": true, "the docs say type terma off to stop it, is that right?": false} {
+	t.Run("whole-prompt terma coach off and snooze mute; the phrase inside a prompt does not", func(t *testing.T) {
+		for cmd, mutes := range map[string]bool{"terma coach off": true, "terma coach snooze": true, "the docs say type terma coach off to stop it, is that right?": false} {
 			dir := t.TempDir()
 			hookruntest.CoachOn(t, dir)
 			piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"})

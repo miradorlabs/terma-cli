@@ -115,15 +115,15 @@ func TestTheEnvOverrideDropsWhatArrives(t *testing.T) {
 func TestThePhraseWorksWithoutARoutedProject(t *testing.T) {
 	stateDir := t.TempDir()
 	env := Env{StateDir: stateDir, Cwd: t.TempDir(), Routing: NewRouting("", nil), Now: time.Now()}
-	msg, ok := env.NotificationCommand("terma on")
+	msg, ok := env.NotificationCommand("terma coach on")
 	if !ok || !strings.HasPrefix(msg, "Terma coach is on (experimental)") || !notifications.Enabled(stateDir) {
 		t.Fatalf("on = %q, %v; enabled %v", msg, ok, notifications.Enabled(stateDir))
 	}
-	msg, ok = env.NotificationCommand("terma off")
-	if !ok || msg != "Terma coach is off. If you ever want it back, type `terma on`." || notifications.Enabled(stateDir) {
+	msg, ok = env.NotificationCommand("terma coach off")
+	if !ok || msg != "Terma coach is off. Type `terma coach on` to turn it back on." || notifications.Enabled(stateDir) {
 		t.Fatalf("off = %q, %v; enabled %v", msg, ok, notifications.Enabled(stateDir))
 	}
-	for _, p := range []string{"terma off now", "terminal on", "terminal off"} {
+	for _, p := range []string{"terma coach off now", "terminal on", "terminal off"} {
 		if _, ok := env.NotificationCommand(p); ok {
 			t.Errorf("handled %q, which is not a command", p)
 		}

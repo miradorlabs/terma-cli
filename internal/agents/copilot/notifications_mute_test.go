@@ -17,7 +17,7 @@ func TestCopilotPassesTheMutePhraseThroughWithANote(t *testing.T) {
 	root, stateDir := hookruntest.InitRepo(t), t.TempDir()
 	st := hookruntest.NotifyingState(t, stateDir, root, now)
 	out := &bytes.Buffer{}
-	payload, _ := json.Marshal(map[string]string{"session_id": notifySession, "cwd": root, "prompt": "terma off"})
+	payload, _ := json.Marshal(map[string]string{"session_id": notifySession, "cwd": root, "prompt": "terma coach off"})
 	env := hookrun.Env{StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st), Now: now, Stdout: out, Stdin: bytes.NewReader(payload)}
 	if err := prompt(context.Background(), env); err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func TestCopilotPassesTheMutePhraseThroughWithANote(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatalf("%v: %q", err, out.String())
 	}
-	if want := notifications.CommandNote("Terma coach is off. If you ever want it back, type `terma on`."); len(got) != 1 || got["additionalContext"] != want {
+	if want := notifications.CommandNote("Terma coach is off. Type `terma coach on` to turn it back on."); len(got) != 1 || got["additionalContext"] != want {
 		t.Errorf("printed %v, want the note %q", got, want)
 	}
 }

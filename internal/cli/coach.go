@@ -13,7 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
-	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
 const (
@@ -62,58 +61,56 @@ func (app *App) removeStaleCoachSkills(say func(string)) error {
 }
 
 func (app *App) coachSummary(now time.Time, getenv func(string) string) string {
-	at, on := notifications.Active(app.stateDir, now)
-	switch off := notifications.CoachOffEnv(getenv); {
-	case off != "":
-		return "off (" + off + "=off is set)"
-	case at.IsZero():
-		return "off (type `terma on` in an agent, or run `terma notifications on`)"
-	case !on:
-		return "paused (type `terma on` to resume)"
+	state := notifications.State(app.stateDir, now, getenv)
+	if _, on := notifications.Active(app.stateDir, now); on && notifications.CoachOffEnv(getenv) == "" {
+		guide := noCoachGuide
+		if d := coach.Load(app.stateDir, app.coachAccount()); d.Loaded() {
+			guide = fmt.Sprintf("guide v%d", d.Version)
+		}
+		state += ", " + guide
 	}
-	guide := noCoachGuide
-	if d := coach.Load(app.stateDir, app.coachAccount()); d.Loaded() {
-		guide = fmt.Sprintf("guide v%d", d.Version)
+	return state + " (type `terma coach` for options)"
+}
+
+func (app *App) runCoachCommand(cmd *cobra.Command, args []string) error {
+	if !app.stateReady() {
+		return errTornDown
 	}
-	return fmt.Sprintf("on, %s, nudges: %s (type `terma off` to turn it off)", guide, notifications.NudgesLabel(notifications.Nudges(app.stateDir, getenv)))
+	c, ok := notifications.ParseCommand("terma coach " + strings.Join(args, " "))
+	if !ok {
+		return fmt.Errorf("unknown coach command %q: run `terma coach` to see the options", strings.Join(args, " "))
+	}
+	msg, err := c.Run(app.stateDir, time.Now(), os.Getenv, notifications.InShell)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(cmd.OutOrStdout(), msg)
+	return nil
 }
 
 func (app *App) newCoachCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:    "coach",
+		Use:    "coach [on|off|snooze|nudges <level>]",
 		Hidden: true,
-		Short:  "Show, switch or reset the Terma coach guide and nudge frequency",
+		Short:  "Turn the Terma coach on or off, snooze it, or set how often it nudges",
+		Args:   cobra.ArbitraryArgs,
+		RunE:   app.runCoachCommand,
 	}
-	cmd.AddCommand(&cobra.Command{
-		Use:   "nudges [guide|balanced|quiet]",
-		Short: "Show or set the coach nudge frequency (guide, balanced, quiet)",
-		Args:  cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if !app.stateReady() {
-				return errTornDown
-			}
-			out := cmd.OutOrStdout()
-			brand := style.For(out).Brand(":: Terma")
-			if len(args) == 0 {
-				label := notifications.NudgesLabel(notifications.Nudges(app.stateDir, os.Getenv))
-				if _, ok := notifications.NudgesOverride(os.Getenv); ok {
-					fmt.Fprintf(out, "%s coach nudges: %s (overridden by %s)\n", brand, label, notifications.NudgesEnv)
-				} else {
-					fmt.Fprintf(out, "%s coach nudges: %s\n", brand, label)
-				}
-				return nil
-			}
-			if err := notifications.SetNudges(app.stateDir, args[0]); err != nil {
-				return err
-			}
-			fmt.Fprintf(out, "%s coach nudges set to %s.\n", brand, notifications.NudgesLabel(notifications.Nudges(app.stateDir, nil)))
-			return nil
-		},
+	defaultHelp := cmd.HelpFunc()
+	cmd.SetHelpFunc(func(c *cobra.Command, args []string) {
+		if c != cmd {
+			defaultHelp(c, args)
+			return
+		}
+		if err := app.runCoachCommand(c, nil); err != nil {
+			fmt.Fprintln(c.ErrOrStderr(), err)
+		}
 	})
 	cmd.AddCommand(&cobra.Command{
-		Use:   "guide [use <path>|reset]",
-		Short: "Show the coach guide, override it with a local one (a coach.md file or a folder holding one), or reset to the server guide",
-		Args:  cobra.RangeArgs(0, 2),
+		Use:    "guide [use <path>|reset]",
+		Hidden: true,
+		Short:  "Show the coach guide, override it with a local one (a coach.md file or a folder holding one), or reset to the server guide",
+		Args:   cobra.RangeArgs(0, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !app.stateReady() {
 				return errTornDown

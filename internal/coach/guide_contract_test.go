@@ -26,7 +26,7 @@ func substituteGuideTemplate(s string) string {
 		"{{hint}}", "",
 		"{{tool}}", "Bash",
 		"{{count}}", "3",
-		"{{mute_hint}}", "Not useful? Type `terma snooze` (until tomorrow) or `terma off`.",
+		"{{mute_hint}}", "Not useful? Type `terma coach snooze` (until tomorrow) or `terma coach off`.",
 		"{{version}}", "4",
 	)
 	out := replacer.Replace(s)

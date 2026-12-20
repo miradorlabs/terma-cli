@@ -120,13 +120,21 @@ terma teardown             # undo setup on this machine (--sign-out also revokes
 
 ## Coach (experimental)
 
-Type `terma on` in an agent or run `terma notifications on` in a terminal. Both use the same machine-wide opt-in. If you previously enabled notifications, the coach is already enabled. Set `TERMA_NOTIFICATIONS=off` or `TERMA_COACH=off` to keep it off without changing your saved preference. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
+The coach is on by default: `terma setup` and `terma update` turn it on unless you turned it off. It watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
 
-Use `terma coach nudges [guide|balanced|quiet]` or `TERMA_COACH_NUDGES` to adjust nudge frequency (default `balanced`).
+Type these as a whole message in any agent, or run them in a terminal. The words are the same in both places and apply machine-wide:
+
+```text
+terma coach                   # show the state and these options
+terma coach on                # turn it on, or resume from a snooze
+terma coach snooze            # pause until tomorrow
+terma coach off               # turn it off; it stays off across updates
+terma coach nudges <level>    # how often it nudges: guide (default), balanced, quiet
+```
+
+Set `TERMA_COACH=off` to keep it off in one environment without changing the saved setting.
 
 Selecting Cursor installs hooks without configuring a separate relay exporter. Cursor hooks still record events such as tool calls and completed subagents under the project's collection policy.
-
-The coach watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Type `terma snooze` or `terma off` as a whole message to pause or stop it.
 
 Additional commands (omitted from `terma --help`; run any with `--help` for flags):
 
@@ -135,26 +143,11 @@ terma status               # quick, offline view of sign-in, repo admission, hoo
 terma agents               # list recognized agents, OS support, and connection status (--json)
 terma route explain [path] # check locally whether a repo/path is collected and why
 terma tools <list|install> # inspect user-level skills/MCP servers or install skills
-terma notifications <cmd>  # on | off | snooze [1h|today|1w] | status (experimental)
+terma coach [on|off|snooze|nudges <level>] # the coach (experimental)
 terma config <subcommand>  # manage profiles and config (profiles | show | use | set)
 terma spool flush          # deliver queued local events to Terma now
 terma version              # print the terma version (also terma --version)
 ```
-
-### In-agent notifications (experimental)
-
-While server notes are paused, these commands control the coach. Session recording follows your project's collection policy independently.
-
-Send any of these as a standalone message in an agent chat (applies machine-wide across all agents and sessions):
-
-```text
-terma on                   # opt in (or resume from snooze)
-terma off                  # opt out (also: terma stop, terma mute)
-terma snooze [1h|today|1w] # pause (default: until tomorrow)
-terma status               # check the current state
-```
-
-From a terminal, use the same verbs with `terma notifications`, for example `terma notifications snooze 1h`.
 
 ## On your machine
 

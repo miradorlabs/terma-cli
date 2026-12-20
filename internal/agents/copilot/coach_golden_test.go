@@ -112,7 +112,7 @@ func TestCopilotCoachGoldenBigTurnAndStartRules(t *testing.T) {
 }
 
 func TestCopilotCoachGoldenMuteCommands(t *testing.T) {
-	for text, muted := range map[string]bool{"terma snooze": true, "terma off": true, "the docs say type terma off to stop it, is that right?": false} {
+	for text, muted := range map[string]bool{"terma coach snooze": true, "terma coach off": true, "the docs say type terma coach off to stop it, is that right?": false} {
 		t.Run(text, func(t *testing.T) {
 			g := newCopilotGolden(t)
 			g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"})

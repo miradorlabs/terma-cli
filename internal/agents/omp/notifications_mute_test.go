@@ -14,9 +14,9 @@ func TestOmpCommandAnswersOnlyTheMutePhrase(t *testing.T) {
 	env, _, out := ompPromptEnv(t, true)
 	run := Agent{}.Events()["omp-command"]
 	for _, c := range [][2]string{
-		{`{"text":"terma status"}`, "Terma coach is off: TERMA_COACH=off is set."},
-		{`{"text":"terma off"}`, "Terma coach is off. If you ever want it back, type `terma on`."},
-		{`{"text":"terma off please"}`, ""},
+		{`{"text":"terma coach"}`, "Terma coach is off: TERMA_COACH=off is set here"},
+		{`{"text":"terma coach off"}`, "Terma coach is off. Type `terma coach on` to turn it back on."},
+		{`{"text":"terma coach off please"}`, ""},
 		{`{"text":"hello"}`, ""},
 	} {
 		text, want := c[0], c[1]
@@ -54,14 +54,14 @@ func TestExtensionHandlesTheMutePhraseWithoutATurn(t *testing.T) {
 const notes = []
 const ctx = { agent: { kind: "main" }, cwd: "/work", sessionManager: { getSessionId: () => "s1" }, ui: { notify: (m, l) => notes.push(l + ":" + m) } }
 for (const source of ["extension", "rpc", undefined]) {
-  if (await h.input({ text: "terma on", source }, ctx)) throw Error("handled non-interactive input")
+  if (await h.input({ text: "terma coach on", source }, ctx)) throw Error("handled non-interactive input")
 }
-const a = await h.input({ text: " terma off ", source: "interactive" }, ctx)
+const a = await h.input({ text: " terma coach off ", source: "interactive" }, ctx)
 const b = await h.input({ text: "hello", source: "interactive" }, ctx)
 const c = await h.input({ text: "\"Terma off.\"", source: "interactive" }, ctx)
 const d = await h.input({ text: "terminal off", source: "interactive" }, ctx)
 ctx.ui.notify = () => { throw Error("UI closed") }
-if (!(await h.input({ text: "terma on", source: "interactive" }, ctx))?.handled) throw Error("forwarded a handled command")
+if (!(await h.input({ text: "terma coach on", source: "interactive" }, ctx))?.handled) throw Error("forwarded a handled command")
 console.log(JSON.stringify([a, b === undefined ? "undefined" : b, c, d === undefined ? "undefined" : d, notes]))`
 	out, err := exec.Command(node, "--input-type=module", "-e", drive, ext).CombinedOutput()
 	if err != nil {
@@ -70,7 +70,7 @@ console.log(JSON.stringify([a, b === undefined ? "undefined" : b, c, d === undef
 	if got, want := strings.TrimSpace(string(out)), `[{"handled":true},"undefined",{"handled":true},"undefined",["info:Terma coach is off.","info:Terma coach is off."]]`; got != want {
 		t.Errorf("input returned %s, want %s", got, want)
 	}
-	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \",\"session_id\":\"s1\"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\",\"session_id\":\"s1\"}\nomp-command {\"text\":\"terma on\",\"session_id\":\"s1\"}\n" {
+	if got := read(t, calls); got != "omp-command {\"text\":\" terma coach off \",\"session_id\":\"s1\"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\",\"session_id\":\"s1\"}\nomp-command {\"text\":\"terma coach on\",\"session_id\":\"s1\"}\n" {
 		t.Errorf("hook calls = %q, want one omp-command for the phrase only", got)
 	}
 }

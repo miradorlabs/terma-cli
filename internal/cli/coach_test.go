@@ -43,19 +43,19 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	dir := testApp.stateDir
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	none := func(string) string { return "" }
-	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "off (type `terma on`") {
+	if got := testApp.coachSummary(now, none); got != "off (type `terma coach` for options)" {
 		t.Fatalf("before opt-in = %q", got)
 	}
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, no guide (not downloaded yet), nudges: Balanced") {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, nudges: Guide me, no guide (not downloaded yet)") {
 		t.Fatalf("opted in = %q", got)
 	}
 	if _, err := coach.UseGuide(dir, "../coach/testdata/coach.md"); err != nil {
 		t.Fatal(err)
 	}
-	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, guide v5, nudges: Balanced") {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, nudges: Guide me, guide v5") {
 		t.Fatalf("with guide = %q", got)
 	}
 	if got := testApp.coachSummary(now, func(k string) string {
@@ -63,35 +63,14 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 			return "off"
 		}
 		return ""
-	}); !strings.HasPrefix(got, "off (TERMA_COACH") {
+	}); !strings.HasPrefix(got, "off: TERMA_COACH=off is set") {
 		t.Fatalf("env off = %q", got)
 	}
-	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, nil, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "snooze"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "paused") {
 		t.Fatalf("snoozed = %q", got)
-	}
-}
-
-func TestTopLevelOnOffAndSnoozeSwitchTheCoach(t *testing.T) {
-	useConfigDir(t, t.TempDir())
-	if _, err := runTerma(t, "on"); err == nil || err.Error() != errTornDown.Error() {
-		t.Fatalf("before setup = %v; want %q", err, errTornDown)
-	}
-	if err := config.MarkStateReady(testApp.stateDir); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(notifications.MuteEnv, "")
-	t.Setenv(coach.OffEnv, "")
-	if out, err := runTerma(t, "on"); err != nil || !strings.Contains(out, "Terma coach is on") || !notifications.Enabled(testApp.stateDir) {
-		t.Fatalf("on = %q, %v", out, err)
-	}
-	if out, err := runTerma(t, "snooze"); err != nil || !strings.Contains(out, "Terma coach paused until") {
-		t.Fatalf("snooze = %q, %v", out, err)
-	}
-	if out, err := runTerma(t, "off"); err != nil || !strings.Contains(out, "Terma coach is off") || notifications.Enabled(testApp.stateDir) {
-		t.Fatalf("off = %q, %v", out, err)
 	}
 }
 
@@ -139,38 +118,47 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 	check("coach guide reset; no guide (not downloaded yet).", "reset")
 }
 
-func TestCoachNudgesSubcommand(t *testing.T) {
+func TestCoachCommand(t *testing.T) {
 	useConfigDir(t, t.TempDir())
-	t.Setenv(notifications.NudgesEnv, "")
+	t.Setenv(notifications.CoachEnv, "")
 	if _, err := runTerma(t, "coach", "nudges"); err == nil || err.Error() != errTornDown.Error() {
 		t.Fatalf("before setup = %v; want %q", err, errTornDown)
 	}
 	if err := config.MarkStateReady(testApp.stateDir); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != ":: Terma coach nudges: Balanced\n" {
-		t.Fatalf("default nudges = %q, %v", out, err)
+	for _, args := range [][]string{{"coach"}, {"coach", "help"}, {"coach", "--help"}} {
+		out, err := runTerma(t, args...)
+		if err != nil || !strings.HasPrefix(out, "Terma coach is off.\n\n  terma coach on ") || !strings.Contains(out, "terma coach nudges <level>") {
+			t.Errorf("%v = %q, %v; want the menu", args, out, err)
+		}
 	}
-	if out, err := runTerma(t, "coach", "nudges", "guide"); err != nil || out != ":: Terma coach nudges set to Guide me.\n" {
-		t.Fatalf("set guide = %q, %v", out, err)
+	if out, err := runTerma(t, "coach", "on"); err != nil || out != "Terma coach is on (experimental). Type `terma coach` to see its options.\n" || !notifications.Enabled(testApp.stateDir) {
+		t.Fatalf("on = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != ":: Terma coach nudges: Guide me\n" {
-		t.Fatalf("after set guide = %q, %v", out, err)
+	if out, err := runTerma(t, "coach"); err != nil || !strings.HasPrefix(out, "Terma coach is on, nudges: Guide me.\n") {
+		t.Fatalf("menu when on = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "coach", "nudges", "quiet"); err != nil || out != ":: Terma coach nudges set to Quiet.\n" {
+	if out, err := runTerma(t, "coach", "nudges"); err != nil || !strings.HasPrefix(out, "Terma coach nudges: Guide me.\n") {
+		t.Fatalf("nudges = %q, %v", out, err)
+	}
+	if out, err := runTerma(t, "coach", "nudges", "quiet"); err != nil || out != "Terma coach nudges set to Quiet.\n" {
 		t.Fatalf("set quiet = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "coach", "nudges", "high"); err != nil || out != ":: Terma coach nudges set to Guide me.\n" {
-		t.Fatalf("set legacy alias = %q, %v", out, err)
+	if out, err := runTerma(t, "coach", "snooze"); err != nil || !strings.HasPrefix(out, "Terma coach paused until ") {
+		t.Fatalf("snooze = %q, %v", out, err)
 	}
-	if _, err := runTerma(t, "coach", "nudges", "bogus"); err == nil || !strings.Contains(err.Error(), "guide") || !strings.Contains(err.Error(), "balanced") || !strings.Contains(err.Error(), "quiet") {
-		t.Fatalf("invalid level err = %v", err)
+	if out, err := runTerma(t, "coach", "off"); err != nil || !strings.HasPrefix(out, "Terma coach is off.") || notifications.Enabled(testApp.stateDir) {
+		t.Fatalf("off = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != ":: Terma coach nudges: Guide me\n" {
-		t.Fatalf("after invalid level = %q, %v", out, err)
+	for _, args := range [][]string{{"coach", "nudges", "high"}, {"coach", "stop"}, {"coach", "snooze", "1h"}} {
+		if _, err := runTerma(t, args...); err == nil || !strings.Contains(err.Error(), "run `terma coach` to see the options") {
+			t.Errorf("%v = %v; want an unknown-command error", args, err)
+		}
 	}
-	t.Setenv(notifications.NudgesEnv, "quiet")
-	if out, err := runTerma(t, "coach", "nudges"); err != nil || out != ":: Terma coach nudges: Quiet (overridden by TERMA_COACH_NUDGES)\n" {
-		t.Fatalf("with env override = %q, %v", out, err)
+	for _, gone := range []string{"on", "off", "snooze", "notifications"} {
+		if _, err := runTerma(t, gone); err == nil {
+			t.Errorf("`terma %s` still runs", gone)
+		}
 	}
 }

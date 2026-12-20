@@ -165,7 +165,7 @@ func TestBigTurnThresholdsPerLevel(t *testing.T) {
 		}
 	})
 
-	for _, level := range []string{notifications.NudgesBalanced, ""} {
+	for _, level := range []string{notifications.NudgesBalanced} {
 		t.Run("balanced_"+level+"_calls", func(t *testing.T) {
 			s := open(t, t.TempDir())
 			s.Level = level
@@ -284,23 +284,17 @@ func TestOpenResolvesNudgesLevel(t *testing.T) {
 
 	dir := t.TempDir()
 	optIn(t, dir, now)
-	if got := openWith(dir, none).Level; got != notifications.NudgesBalanced {
-		t.Fatalf("default level = %q", got)
-	}
-	if err := notifications.SetNudges(dir, notifications.NudgesGuide); err != nil {
+	if err := os.Remove(filepath.Join(notifications.Dir(dir), "nudges")); err != nil {
 		t.Fatal(err)
 	}
 	if got := openWith(dir, none).Level; got != notifications.NudgesGuide {
-		t.Fatalf("stored guide level = %q", got)
+		t.Fatalf("default level = %q", got)
 	}
-	envQuiet := func(k string) string {
-		if k == notifications.NudgesEnv {
-			return " QUIET "
-		}
-		return ""
+	if err := notifications.SetNudges(dir, notifications.NudgesQuiet); err != nil {
+		t.Fatal(err)
 	}
-	if got := openWith(dir, envQuiet).Level; got != notifications.NudgesQuiet {
-		t.Fatalf("env override level = %q", got)
+	if got := openWith(dir, none).Level; got != notifications.NudgesQuiet {
+		t.Fatalf("stored quiet level = %q", got)
 	}
 
 	badDir := t.TempDir()
@@ -308,23 +302,14 @@ func TestOpenResolvesNudgesLevel(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(notifications.Dir(badDir), "nudges"), []byte(`{"level":"bogus"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := openWith(badDir, none).Level; got != notifications.NudgesBalanced {
+	if got := openWith(badDir, none).Level; got != notifications.NudgesGuide {
 		t.Fatalf("invalid stored level = %q", got)
 	}
 	if err := os.WriteFile(filepath.Join(notifications.Dir(badDir), "nudges"), []byte(`not json`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := openWith(badDir, none).Level; got != notifications.NudgesBalanced {
+	if got := openWith(badDir, none).Level; got != notifications.NudgesGuide {
 		t.Fatalf("unreadable stored level = %q", got)
-	}
-	envBad := func(k string) string {
-		if k == notifications.NudgesEnv {
-			return "extreme"
-		}
-		return ""
-	}
-	if got := openWith(badDir, envBad).Level; got != notifications.NudgesBalanced {
-		t.Fatalf("invalid env level = %q", got)
 	}
 }
 

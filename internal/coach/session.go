@@ -72,7 +72,7 @@ func Open(stateDir, account string, getenv func(string) string, harness, id stri
 	if !on {
 		return Session{}, false
 	}
-	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Level: notifications.Nudges(stateDir, getenv), Now: now, OptedIn: at.UTC(), fired: new([]Nudge)}, true
+	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Level: notifications.Nudges(stateDir), Now: now, OptedIn: at.UTC(), fired: new([]Nudge)}, true
 }
 
 type pending struct {

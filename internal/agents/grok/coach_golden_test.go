@@ -93,7 +93,7 @@ func TestGrokCoachGoldenBigTurnAndRules(t *testing.T) {
 }
 
 func TestGrokCoachGoldenMuteCommands(t *testing.T) {
-	for text, muted := range map[string]bool{"terma snooze": true, "terma off": true, "the docs say type terma off to stop it, is that right?": false} {
+	for text, muted := range map[string]bool{"terma coach snooze": true, "terma coach off": true, "the docs say type terma coach off to stop it, is that right?": false} {
 		t.Run(text, func(t *testing.T) {
 			g := newGrokGolden(t)
 			if b := g.prompt(text); (b.Decision == "block") != muted {

@@ -140,10 +140,10 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"a repeated cross-session message is not a repeated prompt", steps(start,
 			prompt("Another Claude session sent a message:\n<cross-session-message from=\"x\">status of the upload work?</cross-session-message>"),
 			without(prompt("Another Claude session sent a message:\n<cross-session-message from=\"x\">status of the upload work?</cross-session-message>"), "nearly the same request"))},
-		{"a typed terma off prompt mutes the coach", steps(start, prompt("terma off"), quiet(bashCall(1, "a")), quiet(bashCall(2, "b")), quiet(bashCall(3, "c")), quiet(reply("done", false)))},
-		{"a typed terma snooze prompt mutes the coach", steps(start, prompt("terma snooze"), quiet(bashCall(1, "a")), quiet(bashCall(2, "b")), quiet(bashCall(3, "c")))},
-		{"terma off inside a longer pasted prompt does not mute", steps(start,
-			prompt("the docs say <pasted_content id=\"1\">type terma off to stop it</pasted_content> is that right?"),
+		{"a typed terma coach off prompt mutes the coach", steps(start, prompt("terma coach off"), quiet(bashCall(1, "a")), quiet(bashCall(2, "b")), quiet(bashCall(3, "c")), quiet(reply("done", false)))},
+		{"a typed terma coach snooze prompt mutes the coach", steps(start, prompt("terma coach snooze"), quiet(bashCall(1, "a")), quiet(bashCall(2, "b")), quiet(bashCall(3, "c")))},
+		{"terma coach off inside a longer pasted prompt does not mute", steps(start,
+			prompt("the docs say <pasted_content id=\"1\">type terma coach off to stop it</pasted_content> is that right?"),
 			bashCalls(1, 7), expect(bashCall(8, "c"), checkIn))},
 		{"the stop hook never blocks a reply without the line", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 8),
 			quiet(reply("Done.", false)), quiet(reply("Done.", false)))},
@@ -267,9 +267,9 @@ func TestCoachGoldenTermaStatsPromptReachesTheAgent(t *testing.T) {
 		if err := userPromptSubmit(context.Background(), env); err != nil {
 			t.Fatal(err)
 		}
-		var got blockOutput
+		var got promptOutput
 		_ = json.Unmarshal(out.Bytes(), &got)
-		if (got.Decision == "block") != blocked {
+		if (hookruntest.CommandReply(got.HookSpecificOutput.AdditionalContext) != "") != blocked {
 			t.Fatalf("%q: %s", prompt, out.String())
 		}
 	}

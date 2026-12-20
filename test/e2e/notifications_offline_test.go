@@ -48,8 +48,8 @@ func TestClaudePromptHookCoachesOfflineWithoutServerNotes(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); !os.IsNotExist(err) {
 		t.Fatalf("the prompt hook subscribed the session before opting in: %v", err)
 	}
-	if out := prompt("terma on"); !strings.Contains(out, `"decision":"block"`) || !strings.Contains(out, "Terma coach is on (experimental)") {
-		t.Fatalf("terma on printed %q", out)
+	if out := prompt("terma coach on"); !strings.Contains(out, `"decision":"block"`) || !strings.Contains(out, "Terma coach is on (experimental)") {
+		t.Fatalf("terma coach on printed %q", out)
 	}
 	if out := prompt("hi"); out != "" {
 		t.Fatalf("a prompt without a guide printed %q", out)
@@ -68,10 +68,10 @@ func TestClaudePromptHookCoachesOfflineWithoutServerNotes(t *testing.T) {
 	if again := prompt("hi"); again != "" {
 		t.Fatalf("the next prompt printed the rules again: %q", again)
 	}
-	if out := prompt("terma off"); !strings.Contains(out, `"decision":"block"`) {
-		t.Fatalf("terma off printed %q", out)
+	if out := prompt("terma coach off"); !strings.Contains(out, `"decision":"block"`) {
+		t.Fatalf("terma coach off printed %q", out)
 	}
 	if out := prompt("fix the flaky upload retry test please"); out != "" {
-		t.Fatalf("a prompt after terma off printed %q", out)
+		t.Fatalf("a prompt after terma coach off printed %q", out)
 	}
 }

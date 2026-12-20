@@ -19,6 +19,9 @@ func optIn(t *testing.T, dir string, at time.Time) {
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, at, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
+	if err := notifications.SetNudges(dir, notifications.NudgesBalanced); err != nil {
+		t.Fatal(err)
+	}
 }
 
 const guidePath = "testdata/coach.md"
@@ -79,7 +82,7 @@ func TestGuideParsesWithEverySectionAndSmallCore(t *testing.T) {
 	if len(core) >= CoreLimit {
 		t.Errorf("core is %d chars", len(core))
 	}
-	for _, brand := range []string{"**:: Terma suggestion", "**:: Terma tip", "**:: Terma check-in:**", "RULES.md", "terma off"} {
+	for _, brand := range []string{"**:: Terma suggestion", "**:: Terma tip", "**:: Terma check-in:**", "RULES.md", "terma coach off"} {
 		if !strings.Contains(core, brand) {
 			t.Errorf("core lacks %q", brand)
 		}
@@ -238,19 +241,19 @@ func TestCoachFollowsTheNotificationsOptIn(t *testing.T) {
 			return "off"
 		}
 		return ""
-	}, "h", "sess-1", now); ok {
-		t.Fatal("TERMA_NOTIFICATIONS=off ignored")
+	}, "h", "sess-1", now); !ok {
+		t.Fatal("TERMA_NOTIFICATIONS=off turned the coach off; it only mutes server notes")
 	}
 	if _, ok := Open(dir, "", none, "h", "../evil", now); ok {
 		t.Fatal("unsafe session id accepted")
 	}
-	if _, err := (notifications.Command{Verb: "snooze", Snooze: "1h"}).Run(dir, now, nil, notifications.InAgent); err != nil {
+	if _, err := (notifications.Command{Verb: "snooze"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := Open(dir, "", none, "h", "sess-1", now); ok {
 		t.Fatal("coach on while snoozed")
 	}
-	if _, ok := Open(dir, "", none, "h", "sess-1", now.Add(2*time.Hour)); !ok {
+	if _, ok := Open(dir, "", none, "h", "sess-1", now.Add(25*time.Hour)); !ok {
 		t.Fatal("coach still off after the snooze ended")
 	}
 	if _, err := (notifications.Command{Verb: "off"}).Run(dir, now, nil, notifications.InAgent); err != nil {
@@ -363,7 +366,7 @@ var guideHashes = map[int]string{
 	2: "67134950071a48960801a77fe44ab75fb9814fcb9e2f10ef65950c90b349fd4b",
 	3: "a098c0b1a3faace2ebfc6bc8bf4cd2584126ef5c0bbf34390db9101d3883dfa0",
 	4: "0e0d1955d09a9a3554c7cc3b82e5d9358a770a018828e43ed9c4450da9652feb",
-	5: "7d214a9c7bd080d2b2349ca3f62e90e9b4ed9640ba18228eb8b1f61930f9cf88",
+	5: "c039583f6a88c13d6d5ed776b04df22b6196f342b3c38969d52bb545185cd231",
 }
 
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {

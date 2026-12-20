@@ -78,7 +78,9 @@ func (g *codexGolden) stop(reply string, active bool) string {
 	return g.run(stop, "Stop", map[string]any{"last_assistant_message": reply, "stop_hook_active": active})
 }
 
-func blocked(out string) bool { return strings.HasPrefix(out, "block|") && len(out) > len("block|") }
+func blocked(out string) bool {
+	return strings.HasPrefix(out, "UserPromptSubmit|The person's message just above is a Terma command")
+}
 
 const codexCheckIn = "> **:: Terma check-in:**"
 
@@ -118,9 +120,9 @@ func TestCodexCoachGoldenMutes(t *testing.T) {
 		prompt string
 		muted  bool
 	}{
-		{"terma snooze", true},
-		{"terma off", true},
-		{"the docs say type terma off to stop it, is that right?", false},
+		{"terma coach snooze", true},
+		{"terma coach off", true},
+		{"the docs say type terma coach off to stop it, is that right?", false},
 	} {
 		t.Run(tc.prompt, func(t *testing.T) {
 			g := newCodexGolden(t)

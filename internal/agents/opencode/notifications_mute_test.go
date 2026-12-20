@@ -18,12 +18,12 @@ func TestOpenCodePassesTheMutePhraseThroughWithANote(t *testing.T) {
 	st := hookruntest.NotifyingState(t, stateDir, root, now)
 	hookruntest.SeedInbox(t, stateDir, name, "ses_1", hookruntest.NotifyAccount, now)
 	out := &bytes.Buffer{}
-	payload, _ := json.Marshal(map[string]string{"session_id": "ses_1", "cwd": root, "prompt": "terma off"})
+	payload, _ := json.Marshal(map[string]string{"session_id": "ses_1", "cwd": root, "prompt": "terma coach off"})
 	env := hookrun.Env{StateDir: stateDir, Cwd: root, Account: hookruntest.NotifyAccount, Routing: hookrun.NewRouting("default", &st), Now: now, Stdout: out, Stdin: bytes.NewReader(payload)}
 	if err := (Agent{}).Events()[eventNotify](context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
-	if want := notifications.CommandNote("Terma coach is off. If you ever want it back, type `terma on`."); out.String() != want {
+	if want := notifications.CommandNote("Terma coach is off. Type `terma coach on` to turn it back on."); out.String() != want {
 		t.Errorf("printed %q, want %q", out.String(), want)
 	}
 }

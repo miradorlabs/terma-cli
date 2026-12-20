@@ -19,11 +19,6 @@ type promptOutput struct {
 	HookSpecificOutput promptContext `json:"hookSpecificOutput"`
 }
 
-type blockOutput struct {
-	Decision string `json:"decision"`
-	Reason   string `json:"reason"`
-}
-
 func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 	in, err := readCodexHookInput(env.Stdin)
 	if err != nil {
@@ -34,7 +29,7 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		if env.Stdout == nil {
 			return nil
 		}
-		return json.NewEncoder(env.Stdout).Encode(blockOutput{Decision: "block", Reason: msg})
+		return json.NewEncoder(env.Stdout).Encode(promptOutput{HookSpecificOutput: promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.CommandNote(msg)}})
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	coached, s := coachPrompt(env, in)

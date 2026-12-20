@@ -12,7 +12,7 @@ import (
 
 func TestGrokBlocksTheMutePhrase(t *testing.T) {
 	r := newNotifyRig(t, true)
-	body, _ := json.Marshal(map[string]any{"session_id": sessA, "cwd": r.root, "hook_event_name": "UserPromptSubmit", "prompt": "terma off"})
+	body, _ := json.Marshal(map[string]any{"session_id": sessA, "cwd": r.root, "hook_event_name": "UserPromptSubmit", "prompt": "terma coach off"})
 	env := r.env
 	env.Stdin = bytes.NewReader(body)
 	if err := userPromptSubmit(context.Background(), env); err != nil {
@@ -22,7 +22,7 @@ func TestGrokBlocksTheMutePhrase(t *testing.T) {
 	if err := json.Unmarshal(r.out.Bytes(), &got); err != nil {
 		t.Fatalf("%v: %q", err, r.out.String())
 	}
-	if got.Decision != "block" || got.Reason != "Terma coach is off. If you ever want it back, type `terma on`. TERMA_COACH=off is set here, so the coach stays off until it is removed." {
+	if got.Decision != "block" || got.Reason != "Terma coach is off. Type `terma coach on` to turn it back on. TERMA_COACH=off is set here, so the coach stays off until it is removed." {
 		t.Errorf("block = %+v", got)
 	}
 }
@@ -31,7 +31,7 @@ func TestGrokChildCannotEnableNotifications(t *testing.T) {
 	for _, field := range []string{"subagentType", "subagentId"} {
 		out := &bytes.Buffer{}
 		env := hookrun.Env{StateDir: t.TempDir(), Cwd: t.TempDir(), Stdout: out}
-		body, _ := json.Marshal(map[string]string{"session_id": sessA, "cwd": env.Cwd, field: "scout", "prompt": "terma on"})
+		body, _ := json.Marshal(map[string]string{"session_id": sessA, "cwd": env.Cwd, field: "scout", "prompt": "terma coach on"})
 		env.Stdin = bytes.NewReader(body)
 		if err := userPromptSubmit(t.Context(), env); err != nil {
 			t.Fatal(err)

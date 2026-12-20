@@ -444,6 +444,6 @@ func TestNotifierQueuedFetchesStopWhenTheMachineOptsOut(t *testing.T) {
 		return notifications.Response{}, nil
 	}
 	if n := rig.pass(time.Second); n != notificationsFetches {
-		t.Errorf("fetched %d times; want %d, then none after terma off", n, notificationsFetches)
+		t.Errorf("fetched %d times; want %d, then none after terma coach off", n, notificationsFetches)
 	}
 }
