@@ -702,6 +702,7 @@ function newSession(id, owner) {
     doneCalls: new Set(),
     doneTools: new Set(),
     coachArgs: new Map(),
+    uncoached: new Map(),
     asked: new Map(),
     rejected: new Set(),
     pendingTitle: null,
@@ -722,6 +723,7 @@ function sight(sessionID, { record, fetch, owner } = {}) {
     if (record) s.latest = record
     s.first = run(s, () => firstSight(s, fetch))
   } else {
+    s.uncoached ??= new Map()
     state.sessions.delete(sessionID)
     state.sessions.set(sessionID, s)
     if (record) {
@@ -1006,7 +1008,9 @@ function call(s, c) {
 function tool(s, t) {
   const p = policyOf(s)
   const id = qualify(t.messageID, t.callID)
-  const output = str(t.output)
+  const kept = s.uncoached.get(t.callID)
+  s.uncoached.delete(t.callID)
+  const output = t.status === "completed" && kept !== undefined ? kept : str(t.output)
   const files = Array.isArray(t.files) ? t.files.filter((f) => typeof f === "string" && f) : []
   const rawInput = t.input === undefined ? "" : JSON.stringify(t.input)
   if (FILE_READ_TOOLS.has(str(t.name).toLowerCase())) {
@@ -1524,7 +1528,9 @@ async function server(input) {
       const failed = Number.isInteger(exit) && exit !== 0
       const error = failed ? truncate(str(out?.output), MAX_COACH_ERROR) || undefined : undefined
       const text = await hookText("opencode-tool", { ...base(s), turn_id: turn, observe_only: observeOnly || undefined, tool: inp.tool, call_id: inp.callID, args, failed, error })
-      if (text && !observeOnly) out.output += "\n\n" + text
+      if (!text || observeOnly) return
+      remember(s.uncoached, inp.callID, out.output, MAX_SMALL)
+      out.output += "\n\n" + text
     }),
 
     "chat.params": guard(async (inp) => {
@@ -1911,7 +1917,10 @@ async function coachTool2(s, input) {
   })
   if (!payload?.tool) return
   const text = await hookText("opencode-tool", payload)
-  if (text && !payload.observe_only) input.result.content = [...content2(input.result), { type: "text", text }]
+  if (!text || payload.observe_only) return
+  const content = content2(input.result)
+  remember(s.uncoached, input.id, texts2(content), MAX_SMALL)
+  input.result.content = [...content, { type: "text", text }]
 }
 
 async function coachEnd2(s, event) {

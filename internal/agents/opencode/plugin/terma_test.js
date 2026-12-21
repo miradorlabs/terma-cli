@@ -3089,6 +3089,44 @@ describe("coach", () => {
     await hooks.dispose()
   })
 
+  test("the coach's text reaches the model but never the exported tool result", async () => {
+    const mark = "Terma coach: COACH-MARKER-1"
+    const { r, hooks } = await start({}, { terma: { replies: { "opencode-tool": mark } } })
+    await hooks.event(sessionCreated("ses_leak"))
+    await hooks["chat.message"]({ sessionID: "ses_leak" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "run it" }] })
+    await hooks.event(assistantDone("ses_leak", "msg_a", { parentID: "msg_u", time: { created: 2000 } }))
+    await hooks.event(toolPart("ses_leak", "msg_a", "c1", "bash", { status: "running" }))
+    const out = { title: "t", output: "ok", metadata: { exit: 0 } }
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_leak", callID: "c1" }, out)
+    expect(out.output).toContain(mark)
+    await hooks.event(toolPart("ses_leak", "msg_a", "c1", "bash", done({ command: "ls" }, out.output, { metadata: { exit: 0 } })))
+    await hooks.dispose()
+    const [t] = tools(r.spans())
+    expect(A(t)["gen_ai.tool.call.result"]).toBe("ok")
+    expect(A(t)["opencode.tool.output_bytes"]).toBe(2)
+    expect(JSON.stringify(r.requests())).not.toContain("COACH-MARKER-1")
+  })
+
+  test("OpenCode 2: the coach's text reaches the model but never the exported tool result", async () => {
+    const mark = "Terma coach: COACH-MARKER-2"
+    const { r, oc, close } = await start2({}, { terma: { replies: { "opencode-tool": mark } } })
+    await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_u", prompt: { text: "run it" } })
+    await oc.event(e2("session.inbox.delivered", 1100, { inboxID: "msg_u" }))
+    await oc.event(e2("session.step.started", 1200, { assistantMessageID: "msg_s1", agent: "build", model: { id: "m1", providerID: "p1" }, started: 1200 }))
+    await oc.event(e2("session.tool.input.started", 1300, { assistantMessageID: "msg_s1", id: "c1", name: "bash" }))
+    await oc.event(e2("session.tool.called", 1310, { assistantMessageID: "msg_s1", id: "c1", input: { command: "ls" } }))
+    const input = { sessionID: sid2, messageID: "msg_s1", id: "c1", tool: "bash", input: { command: "ls" }, status: "completed", result: { content: [{ type: "text", text: "ok" }], metadata: {} } }
+    await oc.hook("tool.execute.after", input)
+    expect(input.result.content.map((p) => p.text)).toEqual(["ok", mark])
+    await oc.event(e2("session.tool.success", 1320, { assistantMessageID: "msg_s1", id: "c1", content: input.result.content, metadata: {} }))
+    await oc.event(e2("session.step.ended", 1400, { assistantMessageID: "msg_s1", finish: "tool-calls", cost: 0.001, tokens: ZERO_TOKENS }))
+    await close()
+    const [t] = tools(r.spans())
+    expect(A(t)["gen_ai.tool.call.result"]).toBe("ok")
+    expect(A(t)["opencode.tool.output_bytes"]).toBe(2)
+    expect(JSON.stringify(r.requests())).not.toContain("COACH-MARKER-2")
+  })
+
   test("a tool error is observed without requesting a delivery", async () => {
     const { r, hooks } = await start({})
     await hooks.event(sessionCreated("ses_err"))

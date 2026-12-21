@@ -90,6 +90,7 @@ type Tool = {
   start: number
   entry: string
   files: string[] | null
+  uncoached?: string
 }
 
 type Held = {
@@ -1532,7 +1533,8 @@ function coach(pi: any) {
     if (!id || !tool || link()) return undefined
     const s = st.sessions.get(id)
     const call = str(event?.toolCallId)
-    const entry = s?.tools.get(call)?.entry
+    const t = s?.tools.get(call)
+    const entry = t?.entry
     const cwd = cwdOf(ctx)
     const text = await coachHook("coach-tool", {
       session_id: id,
@@ -1547,6 +1549,7 @@ function coach(pi: any) {
     })
     if (!text) return undefined
     const content = Array.isArray(event?.content) ? event.content : []
+    if (t) t.uncoached = textOf(content)
     return { content: [...content, { type: "text", text }] }
   }))
   pi.on("agent_end", guard(async (event, ctx) => {
@@ -1743,7 +1746,7 @@ export default async function (pi: any) {
     const mcp = toolName.startsWith("mcp__") || MCP_RESOURCE_TOOLS.has(toolName)
     const server = mcp ? r.details?.server : undefined
     const mcpTool = mcp ? r.details?.tool : undefined
-    const rawResult = textOf(r.content)
+    const rawResult = t?.uncoached ?? textOf(r.content)
     const rawArgs = t && t.args !== undefined ? (() => {
       try {
         return JSON.stringify(t.args)
