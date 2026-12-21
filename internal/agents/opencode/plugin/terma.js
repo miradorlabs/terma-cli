@@ -701,7 +701,7 @@ function newSession(id, owner) {
     texts: new Map(),
     doneCalls: new Set(),
     doneTools: new Set(),
-    coachArgs: new Map(),
+    coachStarts: new Map(),
     uncoached: new Map(),
     asked: new Map(),
     rejected: new Set(),
@@ -724,6 +724,7 @@ function sight(sessionID, { record, fetch, owner } = {}) {
     s.first = run(s, () => firstSight(s, fetch))
   } else {
     s.uncoached ??= new Map()
+    s.coachStarts ??= new Map()
     state.sessions.delete(sessionID)
     state.sessions.set(sessionID, s)
     if (record) {
@@ -873,9 +874,9 @@ function repoPolicy(directory) {
   }
 }
 
-function policyOf(s) {
+function policyOf(s, policy = s.policy) {
   const c = state.config
-  const p = s.policy ?? {}
+  const p = policy ?? {}
   return {
     signals: p.signals ?? c.signals,
     includePrompts: p.includePrompts ?? c.includePrompts,
@@ -889,6 +890,10 @@ function isRealTitle(t) {
 
 function base(s) {
   return { session_id: s.id, cwd: s.directory, parent_session_id: s.parentID || undefined }
+}
+
+function coachable(s, begun) {
+  return !begun || begun.directory === s.directory
 }
 
 function common(s) {
@@ -905,13 +910,13 @@ function common(s) {
   return out
 }
 
-function emitSpan(s, span) {
-  if (!state.config.endpoint || !policyOf(s).signals.includes("traces")) return
+function emitSpan(s, span, policy) {
+  if (!state.config.endpoint || !policyOf(s, policy).signals.includes("traces")) return
   exportItem("spans", { traceId: traceId(s.id), ...span })
 }
 
-function emitRecord(s, name, body, extra, time) {
-  if (!state.config.endpoint || !policyOf(s).signals.includes("logs")) return
+function emitRecord(s, name, body, extra, time, policy) {
+  if (!state.config.endpoint || !policyOf(s, policy).signals.includes("logs")) return
   exportItem("records", {
     timeUnixNano: nanos(time),
     severityNumber: 9,
@@ -1006,7 +1011,7 @@ function call(s, c) {
 }
 
 function tool(s, t) {
-  const p = policyOf(s)
+  const p = policyOf(s, t.policy)
   const id = qualify(t.messageID, t.callID)
   const kept = s.uncoached.get(t.callID)
   s.uncoached.delete(t.callID)
@@ -1050,7 +1055,7 @@ function tool(s, t) {
     endTimeUnixNano: nanos(t.end),
     attributes: attrs({ ...a, ...common(s) }),
     status: t.status === "completed" ? { code: 1 } : { code: 2 },
-  })
+  }, t.policy)
   if (skillName) {
     emitRecord(s, "terma.skill.loaded", "", {
       "gen_ai.main_agent.name": "opencode",
@@ -1062,7 +1067,7 @@ function tool(s, t) {
       "terma.turn.id": t.turn,
       "gen_ai.tool.call.id": id,
       "gen_ai.tool.name": t.name,
-    }, t.end ?? t.start)
+    }, t.end ?? t.start, t.policy)
   }
   if (EDIT_TOOLS.has(t.name) && t.status === "completed" && files.length > 0) {
     runHook(s, "opencode-file-edit", { ...base(s), tool: t.name, tool_call_id: id, files })
@@ -1283,10 +1288,14 @@ function onToolPart1(s, part, servers) {
   const id = qualify(part.messageID, part.callID)
   const { subagents, coachTurns } = entry1(s)
   const turn = turnOf1(s, s.messages.get(part.messageID)?.parentID)
+  let begun
   if (st.status === "pending" || st.status === "running") {
-    if (turn) remember(coachTurns, part.callID, turn, MAX_SMALL)
+    remember(coachTurns, part.callID, { messageID: part.messageID, turn }, MAX_SMALL)
   } else {
-    coachTurns.delete(part.callID)
+    if (coachTurns.get(part.callID)?.messageID === part.messageID) coachTurns.delete(part.callID)
+    begun = s.coachStarts.get(part.callID)
+    if (begun?.messageID && begun.messageID !== part.messageID) begun = undefined
+    if (begun) s.coachStarts.delete(part.callID)
   }
   if (part.tool === "task" && typeof st.metadata?.sessionId === "string") remember(subagents, id, st.metadata.sessionId, MAX_SMALL)
   if (st.status !== "completed" && st.status !== "error") return
@@ -1310,8 +1319,9 @@ function onToolPart1(s, part, servers) {
       status = "error"
     }
   }
-  if (status === "error" && !s.parentID) {
-    void hookText("opencode-tool", { ...base(s), observe_only: true, tool: str(part.tool), call_id: part.callID, args: st.input, failed: true, error: truncate(str(st.error), MAX_COACH_ERROR) })
+  if (status === "error" && !s.parentID && coachable(s, begun)) {
+    const payload = { ...base(s), observe_only: true, tool: str(part.tool), call_id: part.callID, args: st.input, failed: true, error: truncate(str(st.error), MAX_COACH_ERROR) }
+    run(s, () => hookText("opencode-tool", payload))
   }
   tool(s, {
     messageID: part.messageID,
@@ -1514,20 +1524,30 @@ async function server(input) {
     "tool.execute.before": guard(async (inp, out) => {
       const s = see(inp?.sessionID)
       if (!s || s.parentID || typeof inp?.callID !== "string") return
-      remember(s.coachArgs, inp.callID, out?.args, MAX_SMALL)
+      const args = out?.args
+      run(s, () => {
+        const messageID = entry1(s).coachTurns.get(inp.callID)?.messageID
+        remember(s.coachStarts, inp.callID, { args, directory: s.directory, messageID }, MAX_SMALL)
+      })
     }),
 
     "tool.execute.after": guard(async (inp, out) => {
       const s = see(inp?.sessionID)
       if (!s || s.parentID || blocked(s) || typeof inp?.tool !== "string") return
-      const args = inp.args ?? s.coachArgs.get(inp.callID)
-      s.coachArgs.delete(inp.callID)
       const exit = out?.metadata?.exit
-      const turn = entry1(s).coachTurns.get(inp.callID)
       const observeOnly = typeof out?.output !== "string"
       const failed = Number.isInteger(exit) && exit !== 0
       const error = failed ? truncate(str(out?.output), MAX_COACH_ERROR) || undefined : undefined
-      const text = await hookText("opencode-tool", { ...base(s), turn_id: turn, observe_only: observeOnly || undefined, tool: inp.tool, call_id: inp.callID, args, failed, error })
+      let payload
+      await run(s, () => {
+        const begun = s.coachStarts.get(inp.callID)
+        s.coachStarts.delete(inp.callID)
+        if (s.parentID || !coachable(s, begun)) return
+        const turn = entry1(s).coachTurns.get(inp.callID)?.turn
+        payload = { ...base(s), turn_id: turn, observe_only: observeOnly || undefined, tool: inp.tool, call_id: inp.callID, args: inp.args ?? begun?.args, failed, error }
+      })
+      if (!payload) return
+      const text = await hookText("opencode-tool", payload)
       if (!text || observeOnly) return
       remember(s.uncoached, inp.callID, out.output, MAX_SMALL)
       out.output += "\n\n" + text
@@ -1834,11 +1854,13 @@ function endTool2(s, e, event) {
   const t = e.tools.get(q)
   e.tools.delete(q)
   const asked = e.asked.delete(q)
+  const begun = e.code.get(q)
+  e.code.delete(q)
   if (!t?.name) return
   const ok = event.type === "session.tool.success"
   const end = num(event.created)
   const status = ok ? "completed" : d.error?.type === "permission.rejected" ? "denied" : "error"
-  if (status === "error" && !s.parentID) {
+  if (status === "error" && !s.parentID && coachable(s, begun)) {
     const payload = { ...base(s), turn_id: t.turn || undefined, observe_only: true, tool: t.name, call_id: t.callID, args: t.input, failed: true, error: truncate(str(d.error?.message), MAX_COACH_ERROR) }
     run(s, () => hookText("opencode-tool", payload))
   }
@@ -1871,8 +1893,7 @@ function codeCall2(s, input, at) {
   }
   if (s.doneTools.has(q)) return
   remember(s.doneTools, q)
-  const start = e.code.get(q)
-  e.code.delete(q)
+  const begun = e.code.get(q)
   const turn = e.steps.get(input.messageID)?.turn ?? e.turn
   const ok = input.status === "completed"
   tool(s, {
@@ -1880,12 +1901,13 @@ function codeCall2(s, input, at) {
     callID: str(input.id),
     name: str(input.tool),
     turn: turn || undefined,
-    start: begun2(e, turn, start ?? at),
+    start: begun2(e, turn, begun?.at ?? at),
     end: begun2(e, turn, at),
     status: ok ? "completed" : "error",
     input: input.input,
     output: ok ? (typeof input.result?.output === "string" ? input.result.output : texts2(input.result?.content)) : str(input.error?.message),
     mcp,
+    policy: begun?.policy,
   })
 }
 
@@ -1900,8 +1922,8 @@ async function coachTool2(s, input) {
   if (input.status !== "completed" || !input.result) return
   let payload
   await run(s, () => {
-    if (s.parentID) return
     const e = data2(s)
+    if (s.parentID || !coachable(s, e.code.get(qualify(input.messageID, input.id)))) return
     const exit = input.result.metadata?.exit
     const failed = Number.isInteger(exit) && exit !== 0
     payload = {
@@ -2089,7 +2111,8 @@ async function setup(ctx) {
       "execute.before": async (input) => {
         const s = see(input.sessionID)
         if (!s || typeof input.id !== "string") return
-        if (input.codemode === true) remember(data2(s).code, qualify(input.messageID, input.id), Date.now(), MAX_SMALL)
+        const at = Date.now()
+        run(s, () => remember(data2(s).code, qualify(input.messageID, input.id), { at, directory: s.directory, policy: s.policy }, MAX_SMALL))
       },
       "execute.after": async (input) => {
         if (typeof input.id !== "string") return
@@ -2100,6 +2123,7 @@ async function setup(ctx) {
           run(s, () => codeCall2(s, input, at))
         }
         await coachTool2(s, input)
+        if (input.codemode === true) run(s, () => data2(s).code.delete(qualify(input.messageID, input.id)))
       },
     },
   }

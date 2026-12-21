@@ -3127,6 +3127,88 @@ describe("coach", () => {
     expect(JSON.stringify(r.requests())).not.toContain("COACH-MARKER-2")
   })
 
+  test("a denied call is retired, so its ID coaches again in the next repository, and one that spans a move does not", async () => {
+    const { r, hooks } = await start({})
+    const id = "ses_reuse"
+    const before = (callID, command) => hooks["tool.execute.before"]({ tool: "bash", sessionID: id, callID }, { args: { command } })
+    const after = (callID) => hooks["tool.execute.after"]({ tool: "bash", sessionID: id, callID }, { title: "t", output: "ok", metadata: { exit: 0 } })
+    const denied = (messageID) => toolPart(id, messageID, "call_0", "bash", done({}, "", { status: "error", error: RULE_ERROR }))
+    await hooks.event(sessionCreated(id, { directory: "/repo-a" }))
+    await hooks.event(toolPart(id, "msg_1", "call_0", "bash", { status: "running" }))
+    await before("call_0", "cat secret")
+    await hooks.event(denied("msg_1"))
+    await before("call_1", "spans the move")
+    await hooks.event(moved(id, "/repo-b"))
+    await after("call_1")
+    for (const n of [2, 3, 4]) {
+      await hooks.event(toolPart(id, "msg_" + n, "call_0", "bash", { status: "running" }))
+      await before("call_0", "run " + n)
+      await after("call_0")
+    }
+    await hooks.dispose()
+    const seen = r.terma.calls().filter((c) => c.event === "opencode-tool").map((c) => [c.payload.cwd, c.payload.args.command])
+    expect(seen).toEqual([["/repo-b", "run 2"], ["/repo-b", "run 3"], ["/repo-b", "run 4"]])
+  })
+
+  test("a late denial leaves another message's call with the same ID in flight", async () => {
+    const { r, hooks } = await start({})
+    const id = "ses_late"
+    const running = (messageID) => toolPart(id, messageID, "call_0", "bash", { status: "running" })
+    await hooks.event(sessionCreated(id, { directory: "/repo-a" }))
+    await hooks.event(running("msg_1"))
+    await hooks["tool.execute.before"]({ tool: "bash", sessionID: id, callID: "call_0" }, { args: { command: "one" } })
+    await hooks.event(running("msg_2"))
+    await hooks["tool.execute.before"]({ tool: "bash", sessionID: id, callID: "call_0" }, { args: { command: "two" } })
+    await hooks.event(toolPart(id, "msg_1", "call_0", "bash", done({}, "", { status: "error", error: RULE_ERROR })))
+    await hooks.event(moved(id, "/repo-b"))
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: id, callID: "call_0" }, { title: "t", output: "ok", metadata: {} })
+    await hooks.dispose()
+    expect(r.terma.calls().filter((c) => c.event === "opencode-tool")).toEqual([])
+  })
+
+  for (const codemode of [true, false]) {
+    test("OpenCode 2: a " + (codemode ? "nested" : "direct") + " call that spans a move is not coached in the new repository and keeps its one span", async () => {
+      const { r, oc, close } = await start2({}, { directory: "/repo-a", get: (id) => record2({ id, location: { directory: "/repo-a" } }) })
+      const call = (id, extra = {}) => ({ sessionID: sid2, messageID: "msg_s1", id, tool: "bash", codemode, input: { command: id }, ...extra })
+      const end = (id) => call(id, { status: "completed", result: { output: "ok", content: [{ type: "text", text: "ok" }], metadata: {} } })
+      const live = async (id, type, extra) => codemode || (await oc.event(e2(type, 1300, { assistantMessageID: "msg_s1", id, ...extra })))
+      const begin = async (id) => {
+        await live(id, "session.tool.input.started", { name: "bash" })
+        await live(id, "session.tool.called", { input: { command: id } })
+        await oc.hook("tool.execute.before", call(id))
+      }
+      const finish = async (id) => {
+        await oc.hook("tool.execute.after", end(id))
+        await live(id, "session.tool.success", { content: [{ type: "text", text: "ok" }], metadata: {} })
+      }
+      await begin("spans")
+      await oc.event(e2("session.moved", 1500, { location: { directory: "/repo-b" }, subpath: "" }, "/repo-a"))
+      await finish("spans")
+      await begin("inside")
+      await finish("inside")
+      await close()
+      expect(r.terma.calls().filter((c) => c.event === "opencode-tool").map((c) => [c.payload.cwd, c.payload.args.command])).toEqual([["/repo-b", "inside"]])
+      expect(tools(r.spans()).map((sp) => A(sp)["gen_ai.tool.call.id"])).toEqual(["msg_s1:spans", "msg_s1:inside"])
+    })
+  }
+
+  for (const [name, policy, want] of [["content off", { includeToolContent: false }, [undefined]], ["traces off", { signals: ["logs"] }, []]]) {
+    test("OpenCode 2: a nested call that spans a move is exported under the policy it began in: " + name, async () => {
+      const quiet = mkdtempSync(join(root, "quiet-"))
+      mkdirSync(join(quiet, ".git"))
+      mkdirSync(join(quiet, ".opencode"))
+      writeFileSync(join(quiet, ".opencode", "terma.json"), JSON.stringify(policy))
+      const { r, oc, close } = await start2({}, { directory: quiet, get: (id) => record2({ id, location: { directory: quiet } }) })
+      const call = { sessionID: sid2, messageID: "msg_s1", id: "n1", tool: "echo", codemode: true, input: { text: "x" } }
+      await oc.hook("tool.execute.before", call)
+      await oc.event(e2("session.moved", 1500, { location: { directory: "/repo-b" }, subpath: "" }, quiet))
+      await oc.hook("tool.execute.after", { ...call, status: "completed", result: { output: "PRIVATE" } })
+      await close()
+      expect(tools(r.spans()).map((sp) => A(sp)["gen_ai.tool.call.result"])).toEqual(want)
+      expect(JSON.stringify(r.requests())).not.toContain("PRIVATE")
+    })
+  }
+
   test("a tool error is observed without requesting a delivery", async () => {
     const { r, hooks } = await start({})
     await hooks.event(sessionCreated("ses_err"))
