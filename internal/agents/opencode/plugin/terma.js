@@ -1399,6 +1399,11 @@ async function server(input) {
         void coachIdle(s)
         return
       }
+      case "session.compacted": {
+        const s = see(p.sessionID)
+        if (s && !s.parentID && !blocked(s)) run(s, () => hookText("opencode-compact", base(s)))
+        return
+      }
       case "session.error": {
         const s = see(p.sessionID)
         if (s && !s.parentID && !blocked(s) && p.error?.name === "MessageAbortedError") {
@@ -1805,7 +1810,7 @@ function handle2(s, event) {
         error: failed ? { type: d.error?.type, message: d.error?.message } : undefined,
         compactionReason: str(d.reason) || c.reason,
       })
-      return
+      return failed || s.parentID ? undefined : hookText("opencode-compact", base(s))
     }
     case "session.execution.succeeded":
     case "session.execution.failed":

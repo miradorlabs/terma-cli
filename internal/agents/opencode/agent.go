@@ -56,6 +56,7 @@ func (Agent) Events() map[string]agents.Handler {
 	events[eventCoachTool] = coachTool
 	events[eventCoachStop] = coachStop
 	events[eventCoachInterrupt] = coachInterrupt
+	events[eventCoachCompact] = coachCompact
 	return events
 }
 

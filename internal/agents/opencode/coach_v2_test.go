@@ -64,6 +64,12 @@ await settle()
 await call("ses_p", "c2", { status: "error", error: { error: "Tool.Error", message: "File not found: notes.txt" } })
 await call("ses_p", "c4", { status: "error", error: { error: "Tool.Error", message: "Unable to execute command" } })
 await call("ses_c", "c3", { status: "completed", result: { content: [{ type: "text", text: "ok" }], metadata: {} } })
+ev("session.compaction.started", "ses_p", { reason: "manual", inputID: "in_1" })
+ev("session.compaction.failed", "ses_p", { reason: "manual", inputID: "in_1", error: { type: "provider", message: "overloaded" } })
+ev("session.compaction.started", "ses_p", { reason: "auto", inputID: "in_2" })
+ev("session.compaction.ended", "ses_p", { reason: "auto", text: "## Objective", tokens: {} })
+ev("session.compaction.ended", "ses_p", { reason: "auto", inputID: "in_2", text: "## Objective", tokens: {} })
+ev("session.compaction.ended", "ses_c", { reason: "auto", text: "## Objective", tokens: {} })
 ev("session.text.ended", "ses_p", { assistantMessageID: "msg_a", ordinal: 0, text: "Done." })
 ev("session.step.ended", "ses_p", { assistantMessageID: "msg_a", finish: "stop", cost: 0, tokens: {} })
 ev("session.execution.succeeded", "ses_p")
@@ -90,7 +96,7 @@ func TestOpenCode2DeliversCoaching(t *testing.T) {
 	hook := filepath.Join(dir, "hook.sh")
 	script := `#!/bin/sh
 case "$1" in
-  opencode-notify|opencode-tool|opencode-stop|opencode-interrupt) ;;
+  opencode-notify|opencode-tool|opencode-stop|opencode-interrupt|opencode-compact) ;;
   *) exit 0 ;;
 esac
 printf '%s %s\n' "$1" "$(cat)" >> "$0.log"
@@ -150,7 +156,7 @@ exit 0
 		events = append(events, event)
 		payloads[event] = append(payloads[event], p)
 	}
-	want := []string{eventNotify, eventNotify, eventCoachTool, eventCoachTool, eventCoachStop, eventCoachStop, eventCoachInterrupt, eventCoachStop}
+	want := []string{eventNotify, eventNotify, eventCoachTool, eventCoachTool, eventCoachCompact, eventCoachStop, eventCoachStop, eventCoachInterrupt, eventCoachStop}
 	if strings.Join(events, ",") != strings.Join(want, ",") {
 		t.Fatalf("hooks = %v, want %v", events, want)
 	}

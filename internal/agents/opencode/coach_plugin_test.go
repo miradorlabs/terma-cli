@@ -1,6 +1,7 @@
 package opencode
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -8,6 +9,10 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
 type pluginHook struct {
@@ -90,5 +95,42 @@ await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_x", callID: "c
 	}
 	if _, ok := tools[1]["error"]; ok || tools[1]["failed"] != false {
 		t.Errorf("successful shell payload = %v", tools[1])
+	}
+}
+
+func TestOpenCodePluginForwardsACompactionToTheCoach(t *testing.T) {
+	hooks := runPluginV1(t, `
+await hooks.event(created("ses_x"))
+await hooks.event(created("ses_child", "ses_x"))
+await hooks.event({ event: { type: "session.compacted", properties: { sessionID: "ses_x" } } })
+await hooks.event({ event: { type: "session.compacted", properties: { sessionID: "ses_child" } } })
+`)
+	got := pluginHooks(hooks, eventCoachCompact)
+	if len(got) != 1 || got[0]["session_id"] != "ses_x" {
+		t.Fatalf("compact hooks = %v", got)
+	}
+}
+
+func TestOpenCodeCoachResendsTheGuideAfterCompaction(t *testing.T) {
+	dir := t.TempDir()
+	hookruntest.CoachOn(t, dir)
+	run := func(event string) string {
+		t.Helper()
+		out := &bytes.Buffer{}
+		env := hookrun.Env{StateDir: dir, Cwd: dir, Getenv: func(string) string { return "" }, Now: time.Now(), Stdout: out, Stdin: strings.NewReader(`{"session_id":"ses_1"}`)}
+		if err := (Agent{}).Events()[event](t.Context(), env); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	if got := run(eventNotify); !strings.Contains(got, "Terma coach v8 is on") {
+		t.Fatalf("first = %q", got)
+	}
+	if got := run(eventNotify); got != "" {
+		t.Fatalf("second = %q", got)
+	}
+	run(eventCoachCompact)
+	if got := run(eventNotify); !strings.Contains(got, "Terma coach v8 is on") {
+		t.Fatalf("after compaction = %q", got)
 	}
 }

@@ -16,6 +16,7 @@ const (
 	eventCoachTool      = "opencode-tool"
 	eventCoachStop      = "opencode-stop"
 	eventCoachInterrupt = "opencode-interrupt"
+	eventCoachCompact   = "opencode-compact"
 )
 
 var coachEditTools = map[string]bool{"write": true, "edit": true, "patch": true, "apply_patch": true, "multiedit": true}
@@ -92,6 +93,15 @@ func coachStop(_ context.Context, env hookrun.Env) error {
 	}
 	if s, ok := openCoach(env, in); ok {
 		s.Stop(in.Reply, false)
+	}
+	return nil
+}
+
+func coachCompact(_ context.Context, env hookrun.Env) error {
+	if in, ok := readCoachInput(env); ok {
+		if s, ok := openCoach(env, in); ok {
+			s.Compacted()
+		}
 	}
 	return nil
 }
