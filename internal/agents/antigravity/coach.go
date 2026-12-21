@@ -34,6 +34,15 @@ func coachInvocation(env hookrun.Env, in *antigravityHookInput, userTurn bool) (
 	return s.Take(coachProfile), s
 }
 
+func coachTurn(env hookrun.Env, in *antigravityHookInput, content string) {
+	if s, ok := openCoach(env, in); ok {
+		if prompt, found := antigravityPrompt(content); found {
+			content = prompt
+		}
+		s.Turn(content)
+	}
+}
+
 func coachObserve(env hookrun.Env, in *antigravityHookInput) {
 	s, ok := openCoach(env, in)
 	if !ok || in.ToolCall == nil || in.ToolCall.Name == "" {

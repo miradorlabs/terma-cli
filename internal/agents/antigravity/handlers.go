@@ -226,7 +226,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	coachObserve(env, in)
+	defer coachObserve(env, in)
 	env.Cwd = in.cwd(env.Cwd)
 	id := in.id()
 	sess := session.Session{ID: id, Tool: antigravityTool, Model: in.ModelName}
