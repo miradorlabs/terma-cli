@@ -9,6 +9,7 @@ import (
 const (
 	KindCooldown = 5
 	maxEditHist  = 3
+	failedMark   = "!"
 )
 
 func (s Session) observe(st *state, calls []Call) {
@@ -18,7 +19,13 @@ func (s Session) observe(st *state, calls []Call) {
 	lv := levelFor(s.Level)
 	for _, c := range calls {
 		tool := toolLabel(c.Tool)
-		if tool == "" || st.seen(c.ID) {
+		if tool == "" {
+			continue
+		}
+		if dup, upgrade := st.seen(c); dup {
+			if upgrade {
+				s.lateFailure(st, c, tool)
+			}
 			continue
 		}
 		in := hash("call", tool, c.Input)
@@ -40,13 +47,7 @@ func (s Session) observe(st *state, calls []Call) {
 			st.TurnTested = true
 		}
 		if c.Failed {
-			f := hash("fail", tool, c.Shape, NormalizeError(c.Error))
-			if _, ok := st.Fails[f]; ok || len(st.Fails) < maxKeys {
-				st.Fails[f]++
-			}
-			if st.Fails[f] >= FailThreshold {
-				s.trigger(st, pending{Kind: kindFail, Tool: tool, Count: st.Fails[f], Pattern: f})
-			}
+			s.failure(st, c, tool)
 		}
 		if in == st.Last {
 			st.Repeat++
@@ -61,6 +62,26 @@ func (s Session) observe(st *state, calls []Call) {
 			st.queue(pending{Kind: kindBigTurn, Count: st.TurnCalls}, maxPending)
 		}
 	}
+}
+
+func (s Session) failure(st *state, c Call, tool string) {
+	f := hash("fail", tool, c.Shape, NormalizeError(c.Error))
+	if _, ok := st.Fails[f]; ok || len(st.Fails) < maxKeys {
+		st.Fails[f]++
+	}
+	if st.Fails[f] >= FailThreshold {
+		s.trigger(st, pending{Kind: kindFail, Tool: tool, Count: st.Fails[f], Pattern: f})
+	}
+}
+
+func (s Session) lateFailure(st *state, c Call, tool string) {
+	if c.Edit {
+		st.TurnEdits = max(0, st.TurnEdits-1)
+		if codeEdit(c) {
+			st.TurnCode = max(0, st.TurnCode-1)
+		}
+	}
+	s.failure(st, c, tool)
 }
 
 func (s Session) revert(st *state, c Call) {
@@ -106,19 +127,27 @@ func (s Session) trigger(st *state, n pending) {
 	st.queue(n, maxPending)
 }
 
-func (st *state) seen(id string) bool {
-	if id == "" {
-		return false
+func (st *state) seen(c Call) (dup, upgrade bool) {
+	if c.ID == "" {
+		return false, false
 	}
-	h := hash("id", id)
-	if slices.Contains(st.Seen, h) {
-		return true
+	h := hash("id", c.ID)
+	mark := h
+	if c.Failed {
+		mark = h + failedMark
 	}
-	st.Seen = append(st.Seen, h)
+	if i := slices.IndexFunc(st.Seen, func(v string) bool { return strings.TrimSuffix(v, failedMark) == h }); i >= 0 {
+		if c.Failed && st.Seen[i] == h {
+			st.Seen[i] = mark
+			return true, true
+		}
+		return true, false
+	}
+	st.Seen = append(st.Seen, mark)
 	if len(st.Seen) > maxSeen {
 		st.Seen = st.Seen[len(st.Seen)-maxSeen:]
 	}
-	return false
+	return false, false
 }
 
 func (st *state) nudgeOnce(key string) bool {
