@@ -104,7 +104,7 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 	}
 	notice := ""
 	if payload != nil && !opts.CaptureOnly {
-		notice = coach.RecentNudge(env.StateDir, name, payload.SessionID, env.Time())
+		notice = coach.RecentNudge(env.StateDir, env.CoachAccount(), env.Getenv, name, payload.SessionID, env.Time())
 	}
 
 	var render *exec.Cmd

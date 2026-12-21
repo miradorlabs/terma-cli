@@ -421,25 +421,25 @@ func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
 	if s.Take(prof); s.Notice() != "" {
 		t.Fatalf("notice survived a delivery without nudges: %q", s.Notice())
 	}
-	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "" {
+	if got := RecentNudge(dir, "", noEnv, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "" {
 		t.Fatalf("recent before the state dir is ready = %q", got)
 	}
 	if err := config.MarkStateReady(dir); err != nil {
 		t.Fatal(err)
 	}
-	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "coach: fail nudge" {
+	if got := RecentNudge(dir, "", noEnv, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "coach: fail nudge" {
 		t.Fatalf("recent = %q", got)
 	}
-	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(NoticeWindow+time.Second)); got != "" {
+	if got := RecentNudge(dir, "", noEnv, prof.Harness, "sess-1", s.Now.Add(NoticeWindow+time.Second)); got != "" {
 		t.Fatalf("stale recent = %q", got)
 	}
-	if got := RecentNudge(dir, prof.Harness, "other", s.Now); got != "" {
+	if got := RecentNudge(dir, "", noEnv, prof.Harness, "other", s.Now); got != "" {
 		t.Fatalf("other session = %q", got)
 	}
 	if _, err := (notifications.Command{Verb: "off"}).Run(dir, s.Now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "" {
+	if got := RecentNudge(dir, "", noEnv, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "" {
 		t.Fatalf("recent after terma coach off = %q", got)
 	}
 }

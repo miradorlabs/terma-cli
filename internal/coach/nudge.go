@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
-	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 const (
@@ -141,19 +140,17 @@ func (s Session) Notice() string {
 	return ""
 }
 
-func RecentNudge(stateDir, harness, id string, now time.Time) string {
-	if stateDir == "" || !harnessName.MatchString(harness) || !session.ValidID(id) || !config.StateReady(stateDir) {
+func RecentNudge(stateDir, account string, getenv func(string) string, harness, id string, now time.Time) string {
+	s, ok := Open(stateDir, account, getenv, harness, id, now)
+	if !ok || !config.StateReady(stateDir) {
 		return ""
 	}
-	if _, on := notifications.Active(stateDir, now); !on {
-		return ""
-	}
-	data, err := os.ReadFile(Session{StateDir: stateDir, Harness: harness, ID: id}.path())
+	data, err := os.ReadFile(s.path())
 	if err != nil {
 		return ""
 	}
 	var st state
-	if json.Unmarshal(data, &st) != nil || st.LastNudge == "" {
+	if json.Unmarshal(data, &st) != nil || st.Account != account || st.LastNudge == "" {
 		return ""
 	}
 	if age := now.Sub(st.NudgedAt); age < 0 || age > NoticeWindow {
