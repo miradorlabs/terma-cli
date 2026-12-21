@@ -1,7 +1,16 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T20:12:33.297969719Z",
+  "generated_at": "2026-12-21T20:24:22.544401347Z",
   "events": [
+    {
+      "at": "2026-12-21T20:24:22.544401347Z",
+      "model": "gpt-6.2-cyber",
+      "vendor": "openai",
+      "name": "GPT-6.2 Cyber",
+      "event": "listed",
+      "changes": 0,
+      "highlights": []
+    },
     {
       "at": "2026-12-21T20:12:33.297969719Z",
       "model": "claude-sonnet-5-6",
@@ -2475,18 +2484,6 @@
       "highlights": [
         "Name: GPT-6-Cyber → GPT-6 Cyber",
         "Model page changed (+426 −426 chars)"
-      ]
-    },
-    {
-      "at": "2026-11-12T22:38:32.071670157Z",
-      "model": "gpt-5.4-mini",
-      "vendor": "openai",
-      "name": "GPT-5.4 mini",
-      "event": "changed",
-      "changes": 2,
-      "highlights": [
-        "Name: GPT-5.4 Mini → GPT-5.4 mini",
-        "Model page changed (+399 −399 chars)"
       ]
     }
   ]

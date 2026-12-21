@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "gpt-6.2-cyber",
+  "vendor": "openai",
+  "name": "GPT-6.2 Cyber",
+  "family": "gpt-cyber",
+  "first_seen": "2026-12-21T20:24:22.544401347Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1050000,
+    "description": "Investigate vulnerabilities in code and binaries, then verify fixes.",
+    "endpoints": [
+      "v1/responses"
+    ],
+    "features": [
+      "structured_outputs",
+      "prompt_caching"
+    ],
+    "input_modalities": [
+      "text"
+    ],
+    "max_input": 922000,
+    "max_output": 128000,
+    "name": "GPT-6.2 Cyber",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "structured_outputs": true,
+    "tool_calling": false
+  },
+  "provenance": {
+    "context_window": {
+      "openai-docs": 1050000
+    },
+    "description": {
+      "openai-docs": "Investigate vulnerabilities in code and binaries, then verify fixes."
+    },
+    "endpoints": {
+      "openai-docs": [
+        "v1/responses"
+      ]
+    },
+    "features": {
+      "openai-docs": [
+        "structured_outputs",
+        "prompt_caching"
+      ]
+    },
+    "input_modalities": {
+      "openai-docs": [
+        "text"
+      ]
+    },
+    "max_input": {
+      "openai-docs": 922000
+    },
+    "max_output": {
+      "openai-docs": 128000
+    },
+    "name": {
+      "openai-docs": "GPT-6.2 Cyber"
+    },
+    "output_modalities": {
+      "openai-docs": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openai-docs": true
+    },
+    "structured_outputs": {
+      "openai-docs": true
+    },
+    "tool_calling": {
+      "openai-docs": false
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.2-cyber"
+  },
+  "docs": {
+    "overview": {
+      "title": "Model page",
+      "url": "https://developers.openai.com/api/docs/models/gpt-6.2-cyber",
+      "text": "# GPT-6.2 Cyber\n\n> For the complete documentation index, see [llms.txt](/llms.txt). Markdown versions of documentation pages are available by appending `.md` to the page URL.\n\n> Investigate vulnerabilities in code and binaries, then verify fixes.\n\nModel ID: `gpt-6.2-cyber`\n\nGPT-6.2 Cyber is a reasoning model for authorized security research. For example, you can give it a patch and a failing test and ask which inputs could still trigger the vulnerability.\n\nYour API organization needs Daybreak Red and approval for GPT-6.2 Cyber. [Check your project and credentials](/api/docs/guides/daybreak#set-up-gpt-62-cyber) before you send a request.\n\nIn the Responses API, set `model` to `gpt-6.2-cyber` and `access_programs.cyber` to `daybreak_red`.\n\n## Model details\n\n- Input modalities: text\n- Output modalities: text\n- 1,050,000 context window\n- Maximum input tokens: 922,000\n- 128,000 max output tokens\n- Reasoning token support\n- [PSP required for ZDR](/api/docs/guides/private-safety-processing#models-that-require-psp)\n\n## Pricing\n\nPrices are per 1M tokens. See the [pricing page](/api/docs/pricing) for processing tiers and billing details.\n\n### Text tokens\n\n| Metric | Price | Unit |\n| --- | ---: | --- |\n| Input | $40 | 1M tokens |\n| Cached input | $2 | 1M tokens |\n| Cache writes | $50 | 1M tokens |\n| Output | $200 | 1M tokens |\n\n### Pricing notes\n\n- The table shows Standard prices for up to 272,000 input tokens. Cache writes cost $50 per million tokens for 30 minutes or $100 for 12 hours.\n- Above 272,000 input tokens, the rates per million tokens are $80 for input, $4 for cached input, and $300 for output. Cache writes cost $100 for 30 minutes or $200 for 12 hours.\n\n## Endpoints\n\n| Endpoint | Route | Support |\n| --- | --- | --- |\n| Responses | `v1/responses` | Supported |\n\n## Supported features\n\n- structured_outputs\n- prompt_caching\n\n## Model IDs\n\n- `gpt-6.2-cyber`\n"
+    }
+  },
+  "api": null,
+  "harnesses": []
+}

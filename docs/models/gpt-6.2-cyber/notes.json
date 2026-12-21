@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "id": "gpt-6.2-cyber",
+  "predecessor": "gpt-6-cyber",
+  "whats_new": null,
+  "vendor_highlights": [],
+  "changelog": [],
+  "changes": [
+    {
+      "id": "facts/features/streaming",
+      "category": "facts",
+      "op": "removed",
+      "path": [
+        "facts",
+        "features",
+        "streaming"
+      ],
+      "title": "Feature removed: streaming",
+      "impact": "notable",
+      "before": "streaming",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/features/function_calling",
+      "category": "facts",
+      "op": "removed",
+      "path": [
+        "facts",
+        "features",
+        "function_calling"
+      ],
+      "title": "Feature removed: function_calling",
+      "impact": "notable",
+      "before": "function_calling",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/features/web_search",
+      "category": "facts",
+      "op": "removed",
+      "path": [
+        "facts",
+        "features",
+        "web_search"
+      ],
+      "title": "Feature removed: web_search",
+      "impact": "notable",
+      "before": "web_search",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/image",
+      "category": "facts",
+      "op": "removed",
+      "path": [
+        "facts",
+        "input_modalities",
+        "image"
+      ],
+      "title": "Input removed: image",
+      "impact": "notable",
+      "before": "image",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/tool_calling",
+      "category": "facts",
+      "op": "changed",
+      "path": [
+        "facts",
+        "tool_calling"
+      ],
+      "title": "Tool calling: yes → no",
+      "impact": "notable",
+      "before": true,
+      "after": false,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Feature removed: streaming",
+    "Feature removed: function_calling",
+    "Feature removed: web_search",
+    "Input removed: image",
+    "Tool calling: yes → no"
+  ]
+}

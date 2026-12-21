@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "gpt-6.2-cyber",
+  "steps": [
+    {
+      "at": "2026-12-21T20:24:22.544401347Z",
+      "event": "listed",
+      "changes": []
+    }
+  ]
+}

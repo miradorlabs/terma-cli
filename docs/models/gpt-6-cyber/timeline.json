@@ -3,6 +3,33 @@
   "id": "gpt-6-cyber",
   "steps": [
     {
+      "at": "2026-12-21T20:24:22.544401347Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+149 −232 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -6,7 +6,7 @@\n \n Model ID: `gpt-6-cyber`\n \n-Your organization needs Daybreak Red access and approval to use GPT-6 Cyber. Your account team can confirm access. The standard rate limits below apply to approved organizations and may differ if your organization has custom limits.\n+GPT-6 Cyber is available to all API organizations with Daybreak Red. The standard rate limits below apply unless your organization has custom limits.\n \n [Set up your organization and project](/api/docs/guides/daybreak#set-up-gpt-6-cyber) before sending your first request.\n \n",
+          "stats": {
+            "added_chars": 149,
+            "removed_chars": 232
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-18T22:10:25.305246362Z",
       "event": "changed",
       "changes": [

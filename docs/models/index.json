@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T20:12:33.297969719Z",
+  "generated_at": "2026-12-21T20:24:22.544401347Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -14,7 +14,7 @@
       "name": "OpenAI",
       "docs": "https://developers.openai.com/api/docs/models",
       "changelog": "https://developers.openai.com/api/docs/changelog",
-      "models": 23
+      "models": 24
     },
     {
       "id": "google",
@@ -1545,16 +1545,34 @@
       "released_at": null,
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": "gpt-5.6-cyber",
-      "successor": null,
+      "successor": "gpt-6.2-cyber",
       "context_window": 1050000,
       "max_output": 128000,
       "knowledge_cutoff": null,
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 2
+        "at": "2026-12-21T20:24:22.544401347Z",
+        "changes": 1
       },
+      "probed": false
+    },
+    {
+      "id": "gpt-6.2-cyber",
+      "vendor": "openai",
+      "name": "GPT-6.2 Cyber",
+      "family": "gpt-cyber",
+      "status": null,
+      "released_at": null,
+      "first_seen": "2026-12-21T20:24:22.544401347Z",
+      "predecessor": "gpt-6-cyber",
+      "successor": null,
+      "context_window": 1050000,
+      "max_output": 128000,
+      "knowledge_cutoff": null,
+      "reasoning": true,
+      "harnesses": [],
+      "last_change": null,
       "probed": false
     },
     {
