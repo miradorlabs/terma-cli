@@ -3,6 +3,143 @@
   "id": "claude-opus-5-6",
   "steps": [
     {
+      "at": "2026-12-21T19:52:04.300099161Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/input_modalities",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "input_modalities"
+          ],
+          "title": "Input: now text, image, pdf",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "text",
+            "image",
+            "pdf"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/open_weights",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "open_weights"
+          ],
+          "title": "Open weights: now no",
+          "impact": "notable",
+          "before": null,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/output_modalities",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "output_modalities"
+          ],
+          "title": "Output: now text",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "text"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/reasoning_efforts",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "reasoning_efforts"
+          ],
+          "title": "Reasoning effort: now low, medium, high, xhigh, max",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/sampling_parameters",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "sampling_parameters"
+          ],
+          "title": "Sampling parameters: now no",
+          "impact": "notable",
+          "before": null,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/structured_outputs",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "structured_outputs"
+          ],
+          "title": "Structured outputs: now yes",
+          "impact": "notable",
+          "before": null,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/tool_calling",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "tool_calling"
+          ],
+          "title": "Tool calling: now yes",
+          "impact": "notable",
+          "before": null,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T19:37:31.746835842Z",
       "event": "listed",
       "changes": []

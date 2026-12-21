@@ -3,6 +3,164 @@
   "id": "claude-sonnet-5-6",
   "steps": [
     {
+      "at": "2026-12-21T19:52:04.300099161Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/input_modalities",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "input_modalities"
+          ],
+          "title": "Input: now text, image, pdf",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "text",
+            "image",
+            "pdf"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/open_weights",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "open_weights"
+          ],
+          "title": "Open weights: now no",
+          "impact": "notable",
+          "before": null,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/output_modalities",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "output_modalities"
+          ],
+          "title": "Output: now text",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "text"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/reasoning_efforts",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "reasoning_efforts"
+          ],
+          "title": "Reasoning effort: now low, medium, high, xhigh, max",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/sampling_parameters",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "sampling_parameters"
+          ],
+          "title": "Sampling parameters: now no",
+          "impact": "notable",
+          "before": null,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/structured_outputs",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "structured_outputs"
+          ],
+          "title": "Structured outputs: now yes",
+          "impact": "notable",
+          "before": null,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/tool_calling",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "tool_calling"
+          ],
+          "title": "Tool calling: now yes",
+          "impact": "notable",
+          "before": null,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+0 −193 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -108,8 +108,6 @@\n | Retirement | Not sooner than December 21, 2027 |\n | Platforms | Claude API, [Microsoft Foundry](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry), [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws), [Claude Models on Google Cloud (Anthropic managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed) |\n \n-On Microsoft Foundry, Claude Sonnet 5.6 requires the **Hosted on Anthropic** [hosting option](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry#hosting-options).\n-\n ## Compare models\n \n | Model | Context | Max output | Price / MTok | Latency | Thinking | Default effort | Knowledge cutoff |\n",
+          "stats": {
+            "added_chars": 0,
+            "removed_chars": 193
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T19:37:31.746835842Z",
       "event": "listed",
       "changes": []

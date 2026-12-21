@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T19:37:31.746835842Z",
+  "generated_at": "2026-12-21T19:52:04.300099161Z",
   "events": [
+    {
+      "at": "2026-12-21T19:52:04.300099161Z",
+      "model": "claude-sonnet-5-6",
+      "vendor": "anthropic",
+      "name": "Claude Sonnet 5.6",
+      "event": "changed",
+      "changes": 8,
+      "highlights": [
+        "Input: now text, image, pdf",
+        "Open weights: now no",
+        "Output: now text"
+      ]
+    },
+    {
+      "at": "2026-12-21T19:52:04.300099161Z",
+      "model": "claude-opus-5-6",
+      "vendor": "anthropic",
+      "name": "Claude Opus 5.6",
+      "event": "changed",
+      "changes": 7,
+      "highlights": [
+        "Input: now text, image, pdf",
+        "Open weights: now no",
+        "Output: now text"
+      ]
+    },
     {
       "at": "2026-12-21T19:37:31.746835842Z",
       "model": "claude-sonnet-5-6",
@@ -2460,28 +2486,6 @@
       "highlights": [
         "Default effort: now medium",
         "Reasoning effort: now xhigh, high, medium, low"
-      ]
-    },
-    {
-      "at": "2026-11-12T17:53:06.258113706Z",
-      "model": "gemini-4-hydrogen",
-      "vendor": "google",
-      "name": "Gemini 4 Hydrogen",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-11T17:23:42.167641842Z",
-      "model": "claude-sonnet-4-6",
-      "vendor": "anthropic",
-      "name": "Claude Sonnet 4.6",
-      "event": "changed",
-      "changes": 3,
-      "highlights": [
-        "Platform id removed: Amazon Bedrock (InvokeModel)",
-        "Platform id added: Amazon Bedrock (bedrock-runtime)",
-        "Model page changed (+6242 −6133 chars)"
       ]
     }
   ]

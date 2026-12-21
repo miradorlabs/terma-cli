@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T19:37:31.746835842Z",
+  "generated_at": "2026-12-21T19:52:04.300099161Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -49,7 +49,10 @@
       "harnesses": [
         "claude"
       ],
-      "last_change": null,
+      "last_change": {
+        "at": "2026-12-21T19:52:04.300099161Z",
+        "changes": 7
+      },
       "probed": true
     },
     {
@@ -69,7 +72,10 @@
       "harnesses": [
         "claude"
       ],
-      "last_change": null,
+      "last_change": {
+        "at": "2026-12-21T19:52:04.300099161Z",
+        "changes": 8
+      },
       "probed": true
     },
     {
