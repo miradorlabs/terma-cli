@@ -1542,6 +1542,7 @@ function coach(pi: any) {
       tool_call_id: call || undefined,
       input: event?.input,
       is_error: event?.isError === true,
+      error: event?.isError === true ? cut(textOf(event?.content), MAX_ERROR) || undefined : undefined,
       files: filesOf(tool, event?.input, cwd) ?? undefined,
     })
     if (!text) return undefined

@@ -26,6 +26,7 @@ type coachInput struct {
 	ToolID    string          `json:"tool_call_id"`
 	Input     json.RawMessage `json:"input"`
 	IsError   bool            `json:"is_error"`
+	Error     string          `json:"error"`
 	Files     []string        `json:"files"`
 	Reply     string          `json:"reply"`
 }
@@ -78,6 +79,9 @@ func coachTool(ctx context.Context, env hookrun.Env) error {
 	}
 	c := coach.CallFrom(in.Tool, in.Input, nil, coachEditTools[strings.ToLower(in.Tool)])
 	c.ID, c.Failed, c.Files = in.ToolID, in.IsError, in.Files
+	if c.Failed {
+		c.Error = in.Error
+	}
 	if c.Edit && len(in.Files) == 1 {
 		c.Shape, c.Result = in.Files[0], coach.FileDigest(in.Files[0])
 	}
