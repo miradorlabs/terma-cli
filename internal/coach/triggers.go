@@ -29,7 +29,7 @@ func (s Session) observe(st *state, calls []Call) {
 		st.FailHook = c.FailHook
 		st.Calls++
 		st.TurnCalls++
-		if c.Edit {
+		if c.Edit && !c.Failed {
 			st.TurnEdits++
 			if codeEdit(c) {
 				st.TurnCode++

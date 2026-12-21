@@ -21,6 +21,7 @@ func TestOnlyCodeEditsCountAsUntested(t *testing.T) {
 		"patch touching docs only":    {[]Call{{Tool: "apply_patch", Shape: "*** Begin Patch", Files: []string{"docs/a.md", "CHANGELOG.md"}, Edit: true}}, false},
 		"patch touching code and doc": {[]Call{{Tool: "apply_patch", Files: []string{"docs/a.md", "a.go"}, Edit: true}}, true},
 		"unknown path counts as code": {[]Call{{Tool: "Edit", Edit: true}}, true},
+		"denied code edit":            {[]Call{{Tool: "Edit", Shape: "/r/a.go", Edit: true, Failed: true}}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
