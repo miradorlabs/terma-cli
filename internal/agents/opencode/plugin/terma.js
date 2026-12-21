@@ -539,15 +539,17 @@ function hookText(event, payload) {
         done(text)
       }
     }
+    const grouped = process.platform !== "win32"
     const timer = setTimeout(() => {
       try {
-        child?.kill("SIGKILL")
+        if (grouped && child?.pid > 1) process.kill(-child.pid, "SIGKILL")
+        else child?.kill("SIGKILL")
       } catch {}
       finish("")
     }, NOTIFY_TIMEOUT_MS)
     timer.unref?.()
     try {
-      child = spawn(argv[0], [...argv.slice(1), event], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
+      child = spawn(argv[0], [...argv.slice(1), event], { stdio: ["pipe", "pipe", "ignore"], detached: grouped, windowsHide: true })
       child.on("spawn", termaFound)
       child.on("error", (err) => {
         if (err?.code === "ENOENT" || err?.code === "EACCES") termaLost(argv[0], err.code)
@@ -1709,6 +1711,7 @@ function handle2(s, event) {
         .map(([, t]) => t)
         .filter((t) => t)
         .join("\n\n")
+      e.reply = text
       call(s, {
         id,
         messageID: id,
@@ -1821,6 +1824,11 @@ function endTool2(s, e, event) {
   if (!t?.name) return
   const ok = event.type === "session.tool.success"
   const end = num(event.created)
+  const status = ok ? "completed" : d.error?.type === "permission.rejected" ? "denied" : "error"
+  if (status === "error" && !s.parentID) {
+    const payload = { ...base(s), turn_id: t.turn || undefined, observe_only: true, tool: t.name, call_id: t.callID, args: t.input, failed: true, error: truncate(str(d.error?.message), MAX_COACH_ERROR) }
+    run(s, () => hookText("opencode-tool", payload))
+  }
   tool(s, {
     messageID: t.messageID,
     callID: t.callID,
@@ -1828,7 +1836,7 @@ function endTool2(s, e, event) {
     turn: t.turn || undefined,
     start: begun2(e, t.turn, t.start ?? end),
     end: begun2(e, t.turn, end),
-    status: ok ? "completed" : d.error?.type === "permission.rejected" ? "denied" : "error",
+    status,
     denial: asked ? "ask" : "rule",
     exitCode: num(d.metadata?.exit),
     input: t.input,
@@ -1866,6 +1874,44 @@ function codeCall2(s, input, at) {
     output: ok ? (typeof input.result?.output === "string" ? input.result.output : texts2(input.result?.content)) : str(input.error?.message),
     mcp,
   })
+}
+
+function content2(result) {
+  if (typeof result.content === "string") return [{ type: "text", text: result.content }]
+  if (Array.isArray(result.content) && result.content.length > 0) return result.content
+  if (result.output === undefined) return []
+  return [{ type: "text", text: typeof result.output === "string" ? result.output : JSON.stringify(result.output) ?? String(result.output) }]
+}
+
+async function coachTool2(s, input) {
+  if (input.status !== "completed" || !input.result) return
+  let payload
+  await run(s, () => {
+    if (s.parentID) return
+    const e = data2(s)
+    const exit = input.result.metadata?.exit
+    payload = {
+      ...base(s),
+      turn_id: e.steps.get(input.messageID)?.turn || e.turn || undefined,
+      observe_only: input.codemode === true || undefined,
+      tool: str(input.tool),
+      call_id: input.id,
+      args: input.input,
+      failed: Number.isInteger(exit) && exit !== 0,
+    }
+  })
+  if (!payload?.tool) return
+  const text = await hookText("opencode-tool", payload)
+  if (text && !payload.observe_only) input.result.content = [...content2(input.result), { type: "text", text }]
+}
+
+async function coachEnd2(s, event) {
+  if (s.parentID) return
+  const e = data2(s)
+  const reply = e.reply ?? ""
+  e.reply = ""
+  if (event.type === "session.execution.interrupted" && event.data?.reason === "user") await hookText("opencode-interrupt", base(s))
+  await hookText("opencode-stop", { ...base(s), reply: truncate(reply, MAX_TEXT) })
 }
 
 async function setup(ctx) {
@@ -1955,6 +2001,7 @@ async function setup(ctx) {
         s = see(id, undefined, directory)
     }
     run(s, () => handle2(s, event))
+    if (event.type.startsWith("session.execution.")) run(s, () => coachEnd2(s, event))
   }
 
   const hooks = {
@@ -1973,6 +2020,10 @@ async function setup(ctx) {
           pr.time = Math.max(asked, e.floor, s.movedAt)
           if (pr.messageID) remember(e.stamps, pr.messageID, pr.time, MAX_SMALL)
           prompt(s, pr)
+          if (!pr.messageID || s.parentID || s.askedDirectory !== s.directory) return
+          const normalized = pr.text.trim().toLowerCase().replace(/\s+/g, " ")
+          const said = pr.text.length <= 64 && /^\s*["'`]?\s*terma\s+\S/i.test(pr.text) ? { prompt: pr.text } : { prompt_hash: byteLen(normalized) >= 12 ? sha(normalized) : undefined }
+          return hookText("opencode-notify", { ...base(s), turn_id: pr.messageID, observe_only: true, ...said })
         })
       },
       title: async (input) => {
@@ -2023,11 +2074,14 @@ async function setup(ctx) {
         if (input.codemode === true) remember(data2(s).code, qualify(input.messageID, input.id), Date.now(), MAX_SMALL)
       },
       "execute.after": async (input) => {
-        if (input.codemode !== true || typeof input.id !== "string") return
+        if (typeof input.id !== "string") return
         const s = see(input.sessionID)
         if (!s) return
-        const at = Date.now()
-        run(s, () => codeCall2(s, input, at))
+        if (input.codemode === true) {
+          const at = Date.now()
+          run(s, () => codeCall2(s, input, at))
+        }
+        await coachTool2(s, input)
       },
     },
   }

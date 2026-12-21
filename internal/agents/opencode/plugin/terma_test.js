@@ -2753,7 +2753,10 @@ test("a turn that is interrupted ends like any other: the idle hook runs", async
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "hi" } })
   await oc.event(e2("session.execution.interrupted", 1500, { reason: "user" }))
   await close()
-  expect(r.terma.calls().map((c) => c.event)).toEqual(["opencode-session-start", "opencode-prompt", "opencode-idle"])
+  const coached = new Set(["opencode-interrupt", "opencode-stop"])
+  const events = r.terma.calls().map((c) => c.event)
+  expect(events.filter((e) => !coached.has(e))).toEqual(["opencode-session-start", "opencode-prompt", "opencode-idle"])
+  expect(events.filter((e) => coached.has(e))).toEqual(["opencode-interrupt", "opencode-stop"])
 })
 
 test("a session that moves takes its new repository's own policy, from the move on and not before", async () => {
@@ -2990,7 +2993,7 @@ function wireOf(r) {
     .logs()
     .map((l) => ({ traceId: l.traceId, time: l.timeUnixNano, body: l.body.stringValue, attributes: A(l) }))
     .sort((a, b) => (a.attributes["event.name"] < b.attributes["event.name"] ? -1 : 1))
-  return { spans, logs, hooks: r.terma.calls() }
+  return { spans, logs, hooks: r.terma.calls().filter((c) => c.event !== "opencode-stop") }
 }
 
 function withoutAllowed(w) {

@@ -18,11 +18,17 @@ func notify(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	if msg, ok := env.NotificationCommand(in.Prompt); ok {
-		if env.Stdout == nil {
+		if env.Stdout == nil || in.ObserveOnly {
 			return nil
 		}
 		_, err := io.WriteString(env.Stdout, notifications.CommandNote(msg))
 		return err
+	}
+	if in.ObserveOnly {
+		if s, ok := openCoach(env, in); ok {
+			s.Turn(in.PromptHash)
+		}
+		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	coached := ""
