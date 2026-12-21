@@ -60,7 +60,7 @@ func TestRefreshKeepsVersion2AndFixesItsCommands(t *testing.T) {
 		want func(terma string) string
 	}{
 		{"a live terma", func(terma string) string { return terma }, func(terma string) string { return terma }},
-		{"a bare terma coach on PATH", func(string) string { return "terma" }, func(string) string { return "terma" }},
+		{"a bare terma on PATH", func(string) string { return "terma" }, func(string) string { return "terma" }},
 		{"a terma that is gone", func(terma string) string { return terma + "-gone" }, func(string) string { return self }},
 		{"a Nix store terma", func(string) string { return "/nix/store/0000-terma/bin/terma" }, func(string) string { return self }},
 	} {

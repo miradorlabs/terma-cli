@@ -540,7 +540,7 @@ func TestOpenCodeTermaOffPath(t *testing.T) {
 			e = sb.Receiver.evidence()
 			return len(openCodeCalls(e, sid)) > 0 && len(openCodeRecords(e, sid, "opencode.user_prompt")) > 0
 		}) {
-			t.Fatalf("a run with no terma coach on its PATH was not recorded; relay %v", sb.RelayStats())
+			t.Fatalf("a run with no terma on its PATH was not recorded; relay %v", sb.RelayStats())
 		}
 		var failures contractFailures
 		checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
@@ -648,7 +648,7 @@ func TestOpenCodeSetup(t *testing.T) {
 			}
 			check := strings.Join(f[1:min(len(f), 5)], " ")
 			exporting = exporting || f[0] == "✓" && strings.HasPrefix(check, "agent exporting to Terma")
-			if (f[0] == "✗" || f[0] == "!") && !strings.HasPrefix(check, "terma coach on PATH") {
+			if (f[0] == "✗" || f[0] == "!") && !strings.HasPrefix(check, "terma on PATH") {
 				t.Errorf("terma doctor reports a problem: %s", strings.TrimSpace(l))
 			}
 		}
