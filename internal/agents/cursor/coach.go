@@ -3,7 +3,6 @@ package cursor
 import (
 	"context"
 	"encoding/json"
-	"path/filepath"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -45,10 +44,7 @@ func coachCall(in *cursorHookInput, failed bool, cwd string) coach.Call {
 		c.Error = in.ErrorMessage
 	}
 	if c.Edit && !failed && c.Shape != "" {
-		if !filepath.IsAbs(c.Shape) && cwd != "" {
-			c.Shape = filepath.Join(cwd, c.Shape)
-		}
-		c.Files, c.Result = []string{c.Shape}, coach.FileDigest(c.Shape)
+		c.EditedFile(c.Shape, cwd)
 	}
 	return c
 }

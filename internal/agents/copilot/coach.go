@@ -57,11 +57,7 @@ func coachCall(in *hookInput, hook, cwd string) coach.Call {
 	if c.Edit {
 		c.Files = editedPaths(in.ToolInput)
 		if len(c.Files) == 1 && !c.Failed {
-			path := c.Files[0]
-			if !filepath.IsAbs(path) && cwd != "" {
-				path = filepath.Join(cwd, path)
-			}
-			c.Shape, c.Result = path, coach.FileDigest(path)
+			c.EditedFile(c.Files[0], cwd)
 		}
 	}
 	return c

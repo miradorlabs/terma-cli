@@ -48,7 +48,7 @@ func coachTool(ctx context.Context, env hookrun.Env) error {
 	c := coach.CallFrom(in.Tool, in.Input, nil, len(in.Files) > 0)
 	c.ID, c.Failed, c.Error, c.Files = in.ToolCallID, in.Failed, in.Error, in.Files
 	if len(in.Files) == 1 {
-		c.Result = coach.FileDigest(in.Files[0])
+		c.EditedFile(in.Files[0], cmp.Or(in.Cwd, env.Cwd))
 	}
 	s.Observe(c)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)

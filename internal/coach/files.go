@@ -43,6 +43,13 @@ func codeEdit(c Call) bool {
 
 const maxDigestSize = 4 << 20
 
+func (c *Call) EditedFile(path, cwd string) {
+	if !filepath.IsAbs(path) && cwd != "" {
+		path = filepath.Join(cwd, path)
+	}
+	c.Shape, c.Result = path, FileDigest(path)
+}
+
 func FileDigest(path string) string {
 	if !filepath.IsAbs(path) {
 		return ""

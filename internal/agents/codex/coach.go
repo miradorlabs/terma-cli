@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -48,11 +47,7 @@ func coachCall(in *codexHookInput, cwd string) coach.Call {
 		c.Command = ""
 		c.Files, _ = codexEditedPaths(in, cwd)
 		if len(c.Files) == 1 {
-			path := c.Files[0]
-			if !filepath.IsAbs(path) && cwd != "" {
-				path = filepath.Join(cwd, path)
-			}
-			c.Shape, c.Result = path, coach.FileDigest(path)
+			c.EditedFile(c.Files[0], cwd)
 		}
 	}
 	return c

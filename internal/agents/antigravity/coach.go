@@ -39,10 +39,10 @@ func coachObserve(env hookrun.Env, in *antigravityHookInput) {
 	if !ok || in.ToolCall == nil || in.ToolCall.Name == "" {
 		return
 	}
-	s.Observe(observedCall(in))
+	s.Observe(observedCall(in, in.cwd(env.Cwd)))
 }
 
-func observedCall(in *antigravityHookInput) coach.Call {
+func observedCall(in *antigravityHookInput, cwd string) coach.Call {
 	name, args := in.ToolCall.Name, in.ToolCall.Args
 	lower := strings.ToLower(name)
 	files := antigravityCallEditedPaths(name, args)
@@ -57,7 +57,7 @@ func observedCall(in *antigravityHookInput) coach.Call {
 		Files:   files,
 	}
 	if c.Edit && len(files) == 1 {
-		c.Result = coach.FileDigest(files[0])
+		c.EditedFile(files[0], cwd)
 	}
 	return c
 }

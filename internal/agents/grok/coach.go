@@ -1,6 +1,8 @@
 package grok
 
 import (
+	"cmp"
+
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
@@ -30,6 +32,9 @@ func coachAfterTool(env hookrun.Env, in *grokHookInput) (string, coach.Session) 
 	if in.ToolName != "" {
 		c := coach.CallFrom(in.ToolName, in.ToolInput, in.ToolResponse, coachEditTools[in.ToolName])
 		c.ID = in.ToolUseID
+		if c.Edit && !c.Failed && c.Shape != "" {
+			c.EditedFile(c.Shape, cmp.Or(in.Cwd, env.Cwd))
+		}
 		s.Observe(c)
 	}
 	return s.Take(coachProfile), s
