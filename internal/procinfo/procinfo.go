@@ -24,6 +24,14 @@ func Ancestors() []int {
 	return out
 }
 
+func CommandOf(pid int) (ppid int, command string) {
+	if pid <= 0 {
+		return 0, ""
+	}
+	ppid, _ = parentOf(pid)
+	return ppid, commandOf(pid)
+}
+
 func FindSender(client, server netip.AddrPort) (pid int, ok bool) {
 	if !Supported {
 		return 0, false

@@ -2,26 +2,15 @@ package coach
 
 import (
 	"os"
-	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 const headlessAncestors = 4
 
-var parentCommand = func(pid int) (int, string) {
-	out, err := exec.Command("ps", "-o", "ppid=,command=", "-p", strconv.Itoa(pid)).Output()
-	if err != nil {
-		return 0, ""
-	}
-	fields := strings.Fields(strings.TrimSpace(string(out)))
-	if len(fields) < 2 {
-		return 0, ""
-	}
-	ppid, _ := strconv.Atoi(fields[0])
-	return ppid, strings.Join(fields[1:], " ")
-}
+var parentCommand = procinfo.CommandOf
 
 func AncestorRuns(match func(args []string) bool) bool {
 	pid := os.Getppid()

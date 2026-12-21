@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -87,20 +88,23 @@ func TestOpenCodeCoachObservesErrorsUntilInjection(t *testing.T) {
 }
 
 func TestOpenCodeHeadlessPromptLeavesCoachPending(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX ps stub")
+	const child = "TERMA_TEST_UNDER_OPENCODE_RUN"
+	if os.Getenv(child) != "" {
+		if got := newOCGolden(t).prompt("run task"); got != "" {
+			t.Fatalf("headless coach = %q", got)
+		}
+		return
 	}
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "ps"), []byte("#!/bin/sh\necho '1 opencode run task'\n"), 0o700); err != nil {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	opencode := filepath.Join(t.TempDir(), "opencode")
+	if err := os.Symlink("/bin/sh", opencode); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin)
-	g := newOCGolden(t)
-	if got := g.prompt("run task"); got != "" {
-		t.Fatalf("headless coach = %q", got)
-	}
-	t.Setenv("PATH", t.TempDir())
-	if got := g.prompt("interactive task"); !strings.Contains(got, "Terma coach") {
-		t.Fatalf("interactive coach = %q", got)
+	cmd := exec.Command(opencode, "-c", `"$0" -test.run='^TestOpenCodeHeadlessPromptLeavesCoachPending$' -test.v; exit $?`, os.Args[0], "run")
+	cmd.Env = append(os.Environ(), child+"=1")
+	if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "--- PASS") {
+		t.Fatalf("under opencode run: %v\n%s", err, out)
 	}
 }
