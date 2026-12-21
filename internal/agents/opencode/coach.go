@@ -69,17 +69,18 @@ func coachTool(ctx context.Context, env hookrun.Env) error {
 	c := coach.CallFrom(in.Tool, in.Args, nil, coachEditTools[in.Tool])
 	c.ID, c.Failed, c.Error = in.CallID, in.Failed, in.Error
 	if c.Edit {
-		for _, f := range in.Files {
+		files := in.Files
+		if len(files) == 0 && c.Shape != "" {
+			files = []string{c.Shape}
+		}
+		for _, f := range files {
 			if !filepath.IsAbs(f) && in.Cwd != "" {
 				f = filepath.Join(in.Cwd, f)
 			}
 			c.Files = append(c.Files, f)
 		}
-		if len(c.Files) == 0 && c.Shape != "" {
-			c.Files = []string{c.Shape}
-		}
 		if len(c.Files) == 1 {
-			c.Result = coach.FileDigest(c.Files[0])
+			c.Shape, c.Result = c.Files[0], coach.FileDigest(c.Files[0])
 		}
 	}
 	s.Observe(c)
