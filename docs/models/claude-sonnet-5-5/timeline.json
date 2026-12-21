@@ -3,6 +3,66 @@
   "id": "claude-sonnet-5-5",
   "steps": [
     {
+      "at": "2026-12-21T18:52:33.327372647Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "harnesses/claude/alias/opusplan/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude/alias/opusplan",
+            "current"
+          ],
+          "title": "Claude Code stopped using it as its opusplan alias",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "harnesses/claude/alias/sonnet/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude/alias/sonnet",
+            "current"
+          ],
+          "title": "Claude Code stopped using it as its sonnet alias",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "harnesses/claude/alias/sonnet[1m]/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude/alias/sonnet[1m]",
+            "current"
+          ],
+          "title": "Claude Code stopped using it as its sonnet[1m] alias",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T01:03:35.905888139Z",
       "event": "changed",
       "changes": [

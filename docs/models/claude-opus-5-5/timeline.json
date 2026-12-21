@@ -3,6 +3,102 @@
   "id": "claude-opus-5-5",
   "steps": [
     {
+      "at": "2026-12-21T18:52:33.327372647Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "harnesses/claude/alias/opus/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude/alias/opus",
+            "current"
+          ],
+          "title": "Claude Code stopped using it as its opus alias",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "harnesses/claude/alias/opus[1m]/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude/alias/opus[1m]",
+            "current"
+          ],
+          "title": "Claude Code stopped using it as its opus[1m] alias",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "harnesses/claude/compaction/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude/compaction",
+            "current"
+          ],
+          "title": "Claude Code stopped using it as its compaction model",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "harnesses/claude/default/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude/default",
+            "current"
+          ],
+          "title": "Claude Code stopped using it as its default model",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "harnesses/claude/subagents/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude/subagents",
+            "current"
+          ],
+          "title": "Claude Code stopped using it as its subagents' model",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T01:03:35.905888139Z",
       "event": "changed",
       "changes": [

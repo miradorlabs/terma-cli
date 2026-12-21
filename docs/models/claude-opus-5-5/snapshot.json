@@ -461,7 +461,7 @@
       "first": "2.1.280",
       "last": "2.1.353",
       "builds": 66,
-      "current": true,
+      "current": false,
       "params": {
         "context_management": {
           "edits": [
@@ -488,7 +488,7 @@
       "first": "2.1.280",
       "last": "2.1.353",
       "builds": 66,
-      "current": true
+      "current": false
     },
     {
       "harness": "claude",
@@ -498,7 +498,7 @@
       "first": "2.1.280",
       "last": "2.1.353",
       "builds": 66,
-      "current": true
+      "current": false
     },
     {
       "harness": "claude",
@@ -507,7 +507,7 @@
       "first": "2.1.280",
       "last": "2.1.353",
       "builds": 66,
-      "current": true
+      "current": false
     },
     {
       "harness": "claude",
@@ -516,7 +516,7 @@
       "first": "2.1.285",
       "last": "2.1.353",
       "builds": 61,
-      "current": true
+      "current": false
     },
     {
       "harness": "claude-desktop",

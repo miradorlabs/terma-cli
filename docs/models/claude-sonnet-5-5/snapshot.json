@@ -459,7 +459,7 @@
       "first": "2.1.284",
       "last": "2.1.353",
       "builds": 62,
-      "current": true
+      "current": false
     },
     {
       "harness": "claude",
@@ -469,7 +469,7 @@
       "first": "2.1.284",
       "last": "2.1.353",
       "builds": 62,
-      "current": true
+      "current": false
     },
     {
       "harness": "claude",
@@ -479,7 +479,7 @@
       "first": "2.1.284",
       "last": "2.1.353",
       "builds": 62,
-      "current": true
+      "current": false
     }
   ]
 }
