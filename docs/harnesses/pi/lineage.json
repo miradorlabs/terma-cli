@@ -3,8 +3,8 @@
   "harness": "pi",
   "window": {
     "oldest": "1.2.0",
-    "newest": "1.10.0",
-    "builds": 13
+    "newest": "1.11.0",
+    "builds": 14
   },
   "items": {
     "cli.commands.pi auth": {
@@ -23,8 +23,8 @@
       "ranges": [
         {
           "since": "1.5.1",
-          "until": null,
-          "removed": null
+          "until": "1.10.0",
+          "removed": "1.11.0"
         }
       ],
       "since_bounded": true
@@ -287,8 +287,8 @@
       "ranges": [
         {
           "since": "1.5.0",
-          "until": null,
-          "removed": null
+          "until": "1.10.0",
+          "removed": "1.11.0"
         }
       ],
       "since_bounded": false
@@ -1557,6 +1557,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.GIT_SSH_COMMAND": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.11.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.GOOGLE_APPLICATION_CREDENTIALS": {
       "kind": "env_var",
@@ -2844,6 +2855,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.markdown.showLinkUrls": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.11.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.modelThinkingLevels": {
       "kind": "setting",

@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T20:01:02.098826999Z",
+  "generated_at": "2026-12-21T22:30:51.557157219Z",
   "versions": [
+    {
+      "harness": "pi",
+      "name": "Pi",
+      "version": "1.11.0",
+      "released_at": "2026-12-21T22:22:18.64Z",
+      "captured_at": "2026-12-21T22:30:51.557157219Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.10.0",
+      "changes": 5,
+      "categories": {
+        "cli": 2,
+        "config": 2,
+        "request": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 2
+      },
+      "undocumented": 1,
+      "highlights": [
+        "Command removed: `pi auth Options`",
+        "Command removed: `pi mcp Options`",
+        "Header user-agent: pi/<version> (darwin; node/v24.23.0; arm64) → pi/<version> (darwin; node/v24.24.0; arm64)"
+      ],
+      "signing": null,
+      "attempted_at": "2026-12-21T22:30:51.557157219Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6340,45 +6373,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.302",
-      "released_at": "2026-10-16T16:48:28.057Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.301",
-      "changes": 33,
-      "categories": {
-        "binary": 2,
-        "config": 6,
-        "filesystem": 9,
-        "hooks": 1,
-        "model": 1,
-        "network": 2,
-        "prompt": 1,
-        "request": 3,
-        "support": 4,
-        "tools": 4
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 19,
-        "notable": 14
-      },
-      "undocumented": 23,
-      "highlights": [
-        "Model parameter safeguards removed",
-        "Injected context changed (+0 −476 chars)",
-        "Agent tool description changed (+609 −282 chars)"
-      ],
-      "signing": "valid"
     }
   ]
 }

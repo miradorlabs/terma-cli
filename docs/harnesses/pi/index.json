@@ -11,20 +11,55 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/earendil-works/pi/releases",
-    "latest": "1.10.0",
+    "latest": "1.11.0",
     "support": "supported",
-    "versions_tracked": 13,
+    "versions_tracked": 14,
     "first_tracked": "2026-10-12",
     "last_change": {
-      "from": "1.9.1",
-      "to": "1.10.0",
-      "at": "2026-12-12T17:01:39.372817919Z",
-      "released_at": "2026-12-11T22:25:19.042Z",
-      "changes": 0,
-      "categories": {}
+      "from": "1.10.0",
+      "to": "1.11.0",
+      "at": "2026-12-21T22:30:51.557157219Z",
+      "released_at": "2026-12-21T22:22:18.64Z",
+      "changes": 5,
+      "categories": {
+        "cli": 2,
+        "config": 2,
+        "request": 1
+      }
     }
   },
   "versions": [
+    {
+      "version": "1.11.0",
+      "released_at": "2026-12-21T22:22:18.64Z",
+      "captured_at": "2026-12-21T22:30:51.557157219Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.10.0",
+      "changes": 5,
+      "categories": {
+        "cli": 2,
+        "config": 2,
+        "request": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 2
+      },
+      "undocumented": 1,
+      "highlights": [
+        "Command removed: `pi auth Options`",
+        "Command removed: `pi mcp Options`",
+        "Header user-agent: pi/<version> (darwin; node/v24.23.0; arm64) → pi/<version> (darwin; node/v24.24.0; arm64)"
+      ],
+      "signing": null,
+      "attempted_at": "2026-12-21T22:30:51.557157219Z",
+      "attempts": 1
+    },
     {
       "version": "1.10.0",
       "released_at": "2026-12-11T22:25:19.042Z",

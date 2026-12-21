@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T20:01:02.098826999Z",
+  "generated_at": "2026-12-21T22:30:51.557157219Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -291,17 +291,21 @@
         "language": "typescript"
       },
       "changelog": "https://github.com/earendil-works/pi/releases",
-      "latest": "1.10.0",
+      "latest": "1.11.0",
       "support": "supported",
-      "versions_tracked": 13,
+      "versions_tracked": 14,
       "first_tracked": "2026-10-12",
       "last_change": {
-        "from": "1.9.1",
-        "to": "1.10.0",
-        "at": "2026-12-12T17:01:39.372817919Z",
-        "released_at": "2026-12-11T22:25:19.042Z",
-        "changes": 0,
-        "categories": {}
+        "from": "1.10.0",
+        "to": "1.11.0",
+        "at": "2026-12-21T22:30:51.557157219Z",
+        "released_at": "2026-12-21T22:22:18.64Z",
+        "changes": 5,
+        "categories": {
+          "cli": 2,
+          "config": 2,
+          "request": 1
+        }
       }
     },
     {

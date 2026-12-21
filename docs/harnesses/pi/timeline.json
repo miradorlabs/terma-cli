@@ -3,6 +3,52 @@
   "harness": "pi",
   "steps": [
     {
+      "version": "1.11.0",
+      "previous": "1.10.0",
+      "changes": [
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: pi/<version> (darwin; node/v24.23.0; arm64) → pi/<version> (darwin; node/v24.24.0; arm64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.commands.pi auth Options",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `pi auth Options`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.pi mcp Options",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `pi mcp Options`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.markdown.showLinkUrls",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: markdown.showLinkUrls",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.env_vars.GIT_SSH_COMMAND",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: GIT_SSH_COMMAND",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.10.0",
       "previous": "1.9.1",
       "changes": []
