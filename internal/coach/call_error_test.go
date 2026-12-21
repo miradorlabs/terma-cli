@@ -35,3 +35,19 @@ func TestFailuresWithDifferentReasonsDoNotNudgeAsOne(t *testing.T) {
 		t.Fatalf("three different failures fired the same-reason nudge: %v", st.Fails)
 	}
 }
+
+func TestFailNudgeStillFiresAfterManyDistinctFailures(t *testing.T) {
+	s := open(t, t.TempDir())
+	s.update(func(st *state) {
+		st.Fails = map[string]int{}
+		for i := range maxKeys {
+			st.Fails[hash("old", string(rune(i)))] = 1
+		}
+	})
+	for _, in := range []string{"go test ./a", "go test ./b", "go test ./c"} {
+		s.Observe(Call{Tool: "Bash", Shape: "go test", Input: in, Failed: true, Error: "fresh reason"})
+	}
+	if st := snapshot(s); st.KindAt[kindFail] == 0 {
+		t.Fatalf("a full failure table silenced a new repeated failure (%d keys)", len(st.Fails))
+	}
+}

@@ -66,9 +66,10 @@ func (s Session) observe(st *state, calls []Call) {
 
 func (s Session) failure(st *state, c Call, tool string) {
 	f := hash("fail", tool, c.Shape, NormalizeError(c.Error))
-	if _, ok := st.Fails[f]; ok || len(st.Fails) < maxKeys {
-		st.Fails[f]++
+	if _, ok := st.Fails[f]; !ok && len(st.Fails) >= maxKeys {
+		clear(st.Fails)
 	}
+	st.Fails[f]++
 	if st.Fails[f] >= FailThreshold {
 		s.trigger(st, pending{Kind: kindFail, Tool: tool, Count: st.Fails[f], Pattern: f})
 	}
