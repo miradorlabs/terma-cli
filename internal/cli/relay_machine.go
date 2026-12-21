@@ -26,7 +26,7 @@ type relayReport struct {
 }
 
 func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, scoped bool, r relayReport) error {
-	targets := app.agents.RelayTargets(agents)
+	targets := app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(agents), func(n string) bool { return !app.agents.IsSupported(n) }))
 	if !scoped {
 		if err := app.releaseDeselected(ctx, targets, r); err != nil {
 			return err
