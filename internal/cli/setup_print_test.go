@@ -109,7 +109,6 @@ func TestSetupPrintConfigRefusesConflicts(t *testing.T) {
 		{[]string{"setup", "--print-config", "--harness", "dsh"}, "--print-config covers"},
 		{[]string{"setup", "--print-config", "--relay-addr", "10.0.0.1:80"}, "loopback"},
 		{[]string{"setup", "--print-config", "-o", "csv"}, "not csv"},
-		{[]string{"setup", "--harness", "claude", "--relay-addr", "127.0.0.1:4320"}, "without --harness"},
 	} {
 		out, err := runTerma(t, c.args...)
 		if err == nil || !strings.Contains(err.Error()+out, c.want) {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 )
 
@@ -104,6 +105,10 @@ func checkRelayAddr(addr string) error {
 		return fmt.Errorf("--relay-addr %q: want a port from 1 to 65535", addr)
 	}
 	return nil
+}
+
+func (app *App) relayMoves(addr string) bool {
+	return claim.Enabled(app.stateDir) && daemon.Addr(claim.Dir(app.stateDir)) != addr
 }
 
 func (app *App) moveRelay(addr string) error {

@@ -146,7 +146,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		if err := checkRelayAddr(f.relayAddr); err != nil {
 			return err
 		}
-		if strings.TrimSpace(f.harnesses) != "" {
+		if strings.TrimSpace(f.harnesses) != "" && app.relayMoves(f.relayAddr) {
 			return errors.New("--relay-addr moves the relay every agent uses: run `terma setup --relay-addr " + f.relayAddr + "` without --harness")
 		}
 	}
