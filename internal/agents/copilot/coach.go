@@ -40,11 +40,11 @@ func coachTool(ctx context.Context, env hookrun.Env, in *hookInput, hook string)
 	if !ok || in.ToolName == "" {
 		return
 	}
-	s.Observe(coachCall(in, hook))
+	s.Observe(coachCall(in, hook, env.Cwd))
 	_ = printCoach(ctx, env, hook, s, s.Take(coachProfile))
 }
 
-func coachCall(in *hookInput, hook string) coach.Call {
+func coachCall(in *hookInput, hook, cwd string) coach.Call {
 	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, editTools[in.ToolName])
 	c.ID = cmp.Or(in.ToolUseID, in.ToolCallID)
 	c.Failed = hook == "PostToolUseFailure" || in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success"
@@ -56,6 +56,13 @@ func coachCall(in *hookInput, hook string) coach.Call {
 	}
 	if c.Edit {
 		c.Files = editedPaths(in.ToolInput)
+		if len(c.Files) == 1 && !c.Failed {
+			path := c.Files[0]
+			if !filepath.IsAbs(path) && cwd != "" {
+				path = filepath.Join(cwd, path)
+			}
+			c.Shape, c.Result = path, coach.FileDigest(path)
+		}
 	}
 	return c
 }

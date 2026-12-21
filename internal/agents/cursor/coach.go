@@ -3,6 +3,7 @@ package cursor
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -36,12 +37,18 @@ func coachStart(ctx context.Context, env hookrun.Env, in *cursorHookInput) {
 	emitCoach(ctx, env, in, "sessionStart", s, text)
 }
 
-func coachCall(in *cursorHookInput, failed bool) coach.Call {
+func coachCall(in *cursorHookInput, failed bool, cwd string) coach.Call {
 	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, coachEditTools[in.ToolName])
 	c.ID, c.Input = in.ToolUseID, string(in.ToolInput)
 	c.Failed = failed && strings.TrimSpace(string(in.IsInterrupt)) != "true"
 	if c.Failed {
 		c.Error = in.ErrorMessage
+	}
+	if c.Edit && !failed && c.Shape != "" {
+		if !filepath.IsAbs(c.Shape) && cwd != "" {
+			c.Shape = filepath.Join(cwd, c.Shape)
+		}
+		c.Files, c.Result = []string{c.Shape}, coach.FileDigest(c.Shape)
 	}
 	return c
 }
@@ -51,7 +58,7 @@ func coachTool(ctx context.Context, env hookrun.Env, in *cursorHookInput, hook s
 	if !ok || in.ToolName == "" {
 		return
 	}
-	s.Observe(coachCall(in, hook == "postToolUseFailure"))
+	s.Observe(coachCall(in, hook == "postToolUseFailure", in.cwd(env.Cwd)))
 	emitCoach(ctx, env, in, hook, s, s.Take(coachProfile))
 }
 
