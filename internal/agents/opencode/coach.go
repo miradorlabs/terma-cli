@@ -39,10 +39,14 @@ type coachInput struct {
 }
 
 func openCoach(env hookrun.Env, in *coachInput) (coach.Session, bool) {
-	if in.Parent != "" || coach.Headless(env.Getenv, runCommand) {
+	if in.Parent != "" {
 		return coach.Session{}, false
 	}
-	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	if !ok || coach.Headless(env.Getenv, runCommand) {
+		return coach.Session{}, false
+	}
+	return s, true
 }
 
 func readCoachInput(env hookrun.Env) (*coachInput, bool) {

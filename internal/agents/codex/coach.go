@@ -14,10 +14,14 @@ import (
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md"}
 
 func openCoach(env hookrun.Env, in *codexHookInput) (coach.Session, bool) {
-	if session.ValidID(in.AgentID) || coach.Headless(env.Getenv, execRun) {
+	if session.ValidID(in.AgentID) {
 		return coach.Session{}, false
 	}
-	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	if !ok || coach.Headless(env.Getenv, execRun) {
+		return coach.Session{}, false
+	}
+	return s, true
 }
 
 func coachStart(ctx context.Context, env hookrun.Env, in *codexHookInput) error {
