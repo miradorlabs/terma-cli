@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -141,7 +142,10 @@ func (s Session) Notice() string {
 }
 
 func RecentNudge(stateDir, harness, id string, now time.Time) string {
-	if stateDir == "" || !harnessName.MatchString(harness) || !session.ValidID(id) {
+	if stateDir == "" || !harnessName.MatchString(harness) || !session.ValidID(id) || !config.StateReady(stateDir) {
+		return ""
+	}
+	if _, on := notifications.Active(stateDir, now); !on {
 		return ""
 	}
 	data, err := os.ReadFile(Session{StateDir: stateDir, Harness: harness, ID: id}.path())

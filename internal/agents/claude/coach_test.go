@@ -13,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -150,6 +151,9 @@ func TestClaudePostToolUseDeliversPendingNudgeMidTurn(t *testing.T) {
 		t.Fatalf("systemMessage = %q", shown.SystemMessage)
 	}
 	out.Reset()
+	if err := config.MarkStateReady(env.StateDir); err != nil {
+		t.Fatal(err)
+	}
 	env.Stdin = strings.NewReader(`{"session_id":"sess-1"}`)
 	statusLine(context.Background(), env, statusLineOptions{})
 	if out.String() != "coach: fail nudge\n" {
