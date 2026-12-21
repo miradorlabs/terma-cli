@@ -14,7 +14,7 @@ const (
 	NudgesGuide    = "guide"
 	NudgesBalanced = "balanced"
 	NudgesQuiet    = "quiet"
-	MuteHint       = "Not useful? Type `terma coach snooze` (until tomorrow) or `terma coach off`."
+	MuteHint       = "Type `terma coach` for coach options."
 	Welcome        = "New (experimental): the Terma coach adds short coaching lines to your agent's replies. Type `terma coach` to see its options."
 	muteFile       = "mute"
 	welcomeFile    = "welcomed"

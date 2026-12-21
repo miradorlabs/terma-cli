@@ -10,7 +10,7 @@ import (
 var (
 	newlineReplacer = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 	termaLineRe     = regexp.MustCompile(`^>[ \t]*\*\*(?:::[ \t]+)?Terma (check-in|suggestion|tip)(?:[ \t]*` + "\u00b7" + `[ \t]*(?P<habit>[^:*\n]{1,60}))?:\*\*[ \t]*(?P<text>\S.*)$`)
-	muteLineRe      = regexp.MustCompile(`^>[ \t]*(Not useful\? Type .*)$`)
+	muteLineRe      = regexp.MustCompile("^>[ \t]*(Type `terma coach` for coach options\\.)$")
 	malformedRe     = regexp.MustCompile(`^>[ \t]*\*\*(?:::[ \t]+)?Terma`)
 	placeholderRe   = regexp.MustCompile(`<[^<>\n]{1,80}>`)
 )
@@ -26,7 +26,7 @@ func substituteGuideTemplate(s string) string {
 		"{{hint}}", "",
 		"{{tool}}", "Bash",
 		"{{count}}", "3",
-		"{{mute_hint}}", "Not useful? Type `terma coach snooze` (until tomorrow) or `terma coach off`.",
+		"{{mute_hint}}", "Type `terma coach` for coach options.",
 		"{{version}}", "4",
 	)
 	out := replacer.Replace(s)
