@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.353",
-    "builds": 130
+    "newest": "2.1.354",
+    "builds": 131
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -15246,6 +15246,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_GATEWAY_KEY_EXCHANGES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.354",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_GATEWAY_LOG_FORMAT": {
       "kind": "env_var",
       "ranges": [
@@ -18137,6 +18148,17 @@
       "ranges": [
         {
           "since": "2.1.353",
+          "until": "2.1.353",
+          "removed": "2.1.354"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.354",
           "until": null,
           "removed": null
         }

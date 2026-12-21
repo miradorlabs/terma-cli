@@ -3,6 +3,252 @@
   "harness": "claude",
   "steps": [
     {
+      "version": "2.1.354",
+      "previous": "2.1.353",
+      "changes": [
+        {
+          "id": "model.aliases.opus",
+          "category": "model",
+          "op": "changed",
+          "title": "Model alias \"opus\": claude-opus-5-5 → claude-opus-5-6",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.aliases.opus[1m]",
+          "category": "model",
+          "op": "changed",
+          "title": "Model alias \"opus[1m]\": claude-opus-5-5 → claude-opus-5-6",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.aliases.opusplan",
+          "category": "model",
+          "op": "changed",
+          "title": "Model alias \"opusplan\": claude-sonnet-5-5 → claude-sonnet-5-6",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.aliases.sonnet",
+          "category": "model",
+          "op": "changed",
+          "title": "Model alias \"sonnet\": claude-sonnet-5-5 → claude-sonnet-5-6",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.aliases.sonnet[1m]",
+          "category": "model",
+          "op": "changed",
+          "title": "Model alias \"sonnet[1m]\": claude-sonnet-5-5 → claude-sonnet-5-6",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.default",
+          "category": "model",
+          "op": "changed",
+          "title": "Default model: claude-opus-5-5 → claude-opus-5-6",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.prices.claude-opus-5-5",
+          "category": "model",
+          "op": "removed",
+          "title": "Built-in price for claude-opus-5-5 removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.prices.claude-opus-5-6",
+          "category": "model",
+          "op": "added",
+          "title": "Built-in price for claude-opus-5-6 added",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.prices.claude-sonnet-5-5",
+          "category": "model",
+          "op": "removed",
+          "title": "Built-in price for claude-sonnet-5-5 removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.prices.claude-sonnet-5-6",
+          "category": "model",
+          "op": "added",
+          "title": "Built-in price for claude-sonnet-5-6 added",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.1.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+55 −55 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+127 −124 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.interactive.context.1.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Interactive session's injected context changed (+55 −55 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.interactive.context.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Interactive session's injected context changed (+127 −124 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.interactive.model",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Interactive system prompt changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.interactive.system.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Interactive system prompt changed (+748 −738 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+748 −738 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "behavior.compaction.model",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: compaction model changed: \"claude-opus-5-5\" → \"claude-opus-5-6\"",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "behavior.compaction_command.model",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: compaction_command model changed: \"claude-opus-5-5\" → \"claude-opus-5-6\"",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "behavior.subagents.model",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents model changed: \"claude-opus-5-5\" → \"claude-opus-5-6\"",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PostToolUse.keys.tool_response.removed",
+          "category": "hooks",
+          "op": "added",
+          "title": "PostToolUse hook payload field tool_response.removed added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_GATEWAY_KEY_EXCHANGES",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_GATEWAY_KEY_EXCHANGES",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdrop",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdrop",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec./bin/zsh -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-jovbjrbemtry.sh\n      \n      # No user config file to source\n      \n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n      \n\n      \n\n      for func in module ml spack _module_raw _moduleraw _spack_shell_wrapper _spack_pathadd _spack_fn_exists; do\n        if typeset -f \"$func\" > /dev/null 2>&1; then\n          printf 'eval %q > /dev/null 2>&1\\n' \"$(typeset -f \"$func\")\" >> \"$SNAPSHOT_FILE\"\n        fi\n      done\n    \n\n      \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/zsh -c -l …` (+356 −80 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec./bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-jovbjrbemtry.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-jovbjrbemtry.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<claude-config>/shell-snapshots/snapshot-bash-rohfbrbkxcor.sh",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "No longer writes <claude-config>/shell-snapshots/snapshot-bash-rohfbrbkxcor.sh (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<claude-config>/shell-snapshots/snapshot-bash-vbiqezudhrnx.sh",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now writes <claude-config>/shell-snapshots/snapshot-bash-vbiqezudhrnx.sh (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-vbiqezudhrnx.sh\n      \n      # No user config file to source\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/bash -c -l …` (+81 −81 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-vbiqezudhrnx.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-vbiqezudhrnx.sh 2>/dev/null || tru …` (+109 −109 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "2.1.353",
       "previous": "2.1.352",
       "changes": [

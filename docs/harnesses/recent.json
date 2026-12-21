@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T18:22:11.615773619Z",
+  "generated_at": "2026-12-21T18:41:14.459496757Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.354",
+      "released_at": "2026-12-21T18:16:34.665Z",
+      "captured_at": "2026-12-21T18:41:14.459496757Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.353",
+      "changes": 30,
+      "categories": {
+        "behavior": 3,
+        "config": 3,
+        "filesystem": 6,
+        "hooks": 1,
+        "model": 10,
+        "prompt": 7
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 10,
+        "notable": 20
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model alias \"opus\": claude-opus-5-5 → claude-opus-5-6",
+        "Model alias \"opus[1m]\": claude-opus-5-5 → claude-opus-5-6",
+        "Model alias \"opusplan\": claude-sonnet-5-5 → claude-sonnet-5-6"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-21T18:41:14.459496757Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -669,7 +707,6 @@
         "Bash tool description changed (+86 −85 chars)"
       ],
       "signing": "valid",
-      "needs_checks": true,
       "attempted_at": "2026-12-17T10:53:30.938296429Z",
       "attempts": 4
     },
@@ -6332,29 +6369,6 @@
         "Agent tool description changed (+609 −282 chars)"
       ],
       "signing": "valid"
-    },
-    {
-      "harness": "opencode",
-      "name": "OpenCode",
-      "version": "1.19.3",
-      "released_at": "2026-10-16T12:32:00.28Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "1.19.2",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
     }
   ]
 }
