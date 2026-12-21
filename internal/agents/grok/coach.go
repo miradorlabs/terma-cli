@@ -40,8 +40,6 @@ func coachStop(env hookrun.Env, in *grokHookInput) error {
 	if !ok || in.SubagentID != "" {
 		return nil
 	}
-	if reason := s.Stop(in.LastAssistantMessage, in.StopHookActive); reason != "" {
-		return blockPrompt(env, reason)
-	}
+	s.Stop(in.LastAssistantMessage, in.StopHookActive)
 	return nil
 }

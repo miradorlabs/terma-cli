@@ -88,7 +88,10 @@ func (g *agyGolden) reply(text string) {
 }
 
 func (g *agyGolden) stop(reason string, continuing bool) string {
-	var got antigravityContinue
+	var got struct {
+		Decision string `json:"decision"`
+		Reason   string `json:"reason"`
+	}
 	_ = json.Unmarshal([]byte(g.run(stop, map[string]any{"terminationReason": reason, "continuationActive": continuing, "executionNum": 0, "fullyIdle": true})), &got)
 	if got.Decision != "continue" {
 		return ""

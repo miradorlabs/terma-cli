@@ -19,11 +19,6 @@ const (
 	antigravityReplyScan = 1 << 20
 )
 
-type antigravityContinue struct {
-	Decision string `json:"decision"`
-	Reason   string `json:"reason"`
-}
-
 func openCoach(env hookrun.Env, in *antigravityHookInput) (coach.Session, bool) {
 	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, antigravityTool, in.id(), env.Time())
 }
@@ -74,25 +69,17 @@ func antigravityCommandLine(args json.RawMessage) string {
 	return in.Command
 }
 
-func coachStop(env hookrun.Env, in *antigravityHookInput) string {
+func coachStop(env hookrun.Env, in *antigravityHookInput) {
 	s, ok := openCoach(env, in)
 	if !ok {
-		return ""
+		return
 	}
 	if in.TerminationReason == antigravityCanceled {
 		s.Interrupted()
-		return ""
-	}
-	active := in.ContinuationActive != nil && *in.ContinuationActive
-	return s.Stop(lastAntigravityReply(antigravityTranscript(in)), active)
-}
-
-func antigravityStopOutput(env hookrun.Env, reason string) {
-	if reason == "" || env.Stdout == nil {
-		antigravityAck(env)
 		return
 	}
-	_ = json.NewEncoder(env.Stdout).Encode(antigravityContinue{Decision: "continue", Reason: reason})
+	active := in.ContinuationActive != nil && *in.ContinuationActive
+	s.Stop(lastAntigravityReply(antigravityTranscript(in)), active)
 }
 
 func lastAntigravityReply(path string) string {

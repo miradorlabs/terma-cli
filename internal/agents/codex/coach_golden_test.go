@@ -45,7 +45,10 @@ func (g *codexGolden) run(h func(context.Context, hookrun.Env) error, event stri
 
 func codexText(out string) string {
 	var ctx promptOutput
-	var b blockOutput
+	var b struct {
+		Decision string `json:"decision"`
+		Reason   string `json:"reason"`
+	}
 	if json.Unmarshal([]byte(out), &ctx) == nil && ctx.HookSpecificOutput.AdditionalContext != "" {
 		return ctx.HookSpecificOutput.HookEventName + "|" + ctx.HookSpecificOutput.AdditionalContext
 	}

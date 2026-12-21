@@ -56,8 +56,8 @@ func (g *ocGolden) tool(name string, args map[string]any) string {
 	return g.run(eventCoachTool, map[string]any{"tool": name, "call_id": "c" + strconv.Itoa(g.step), "args": args})
 }
 
-func (g *ocGolden) stop(reply string, active bool) string {
-	return g.run(eventCoachStop, map[string]any{"reply": reply, "active": active})
+func (g *ocGolden) stop(reply string) string {
+	return g.run(eventCoachStop, map[string]any{"reply": reply})
 }
 
 func TestOpenCodeCoachGolden(t *testing.T) {
@@ -119,7 +119,7 @@ func TestOpenCodeCoachGolden(t *testing.T) {
 			if tc.test != "" {
 				g.tool("bash", map[string]any{"command": tc.test})
 			}
-			g.stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)
+			g.stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.")
 			if got := strings.Contains(g.prompt("next thing please"), "without running a test"); got != tc.nudge {
 				t.Fatalf("no-test nudge = %v, want %v", got, tc.nudge)
 			}

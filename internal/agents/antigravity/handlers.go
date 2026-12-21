@@ -342,14 +342,13 @@ func stop(ctx context.Context, env hookrun.Env) error {
 }
 
 func antigravityObserve(ctx context.Context, env hookrun.Env, hook string) error {
-	reason := ""
-	defer func() { antigravityStopOutput(env, reason) }()
+	defer antigravityAck(env)
 	in, ok := antigravityInput(env)
 	if !ok {
 		return nil
 	}
 	if hook == "Stop" {
-		reason = coachStop(env, in)
+		coachStop(env, in)
 	}
 	env.Cwd = in.cwd(env.Cwd)
 	r, err := env.Repo(ctx)

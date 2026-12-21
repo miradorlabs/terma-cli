@@ -18,11 +18,6 @@ var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS
 
 const replyTail = 1 << 20
 
-type stopOutput struct {
-	Decision string `json:"decision"`
-	Reason   string `json:"reason"`
-}
-
 func openCoach(env hookrun.Env, in *hookInput) (coach.Session, bool) {
 	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
 }
@@ -74,10 +69,7 @@ func coachStop(env hookrun.Env, in *hookInput) {
 	if !ok {
 		return
 	}
-	reason := s.Stop(lastReply(in.transcript()), in.StopHookActive)
-	if reason != "" && env.Stdout != nil {
-		_ = json.NewEncoder(env.Stdout).Encode(stopOutput{Decision: "block", Reason: reason})
-	}
+	s.Stop(lastReply(in.transcript()), in.StopHookActive)
 }
 
 func lastReply(path string) string {

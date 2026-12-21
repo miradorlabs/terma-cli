@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"io"
 	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -36,7 +35,6 @@ type coachInput struct {
 	Failed      bool            `json:"failed"`
 	Error       string          `json:"error"`
 	Reply       string          `json:"reply"`
-	Active      bool            `json:"active"`
 }
 
 func openCoach(env hookrun.Env, in *coachInput) (coach.Session, bool) {
@@ -93,7 +91,7 @@ func coachStop(_ context.Context, env hookrun.Env) error {
 		return nil
 	}
 	if s, ok := openCoach(env, in); ok {
-		return writeCoach(env, s.Stop(in.Reply, in.Active))
+		s.Stop(in.Reply, false)
 	}
 	return nil
 }
@@ -105,12 +103,4 @@ func coachInterrupt(_ context.Context, env hookrun.Env) error {
 		}
 	}
 	return nil
-}
-
-func writeCoach(env hookrun.Env, text string) error {
-	if text == "" || env.Stdout == nil {
-		return nil
-	}
-	_, err := io.WriteString(env.Stdout, text)
-	return err
 }

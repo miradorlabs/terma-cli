@@ -1453,7 +1453,6 @@ async function hostVersion(): Promise<string> {
 }
 
 const COACH_MAX_OUTPUT = 64 * 1024
-const coachContinued = new Set<string>()
 
 function coachHook(event: string, payload: Record<string, unknown>): Promise<string> {
   const cfg = st.config
@@ -1523,7 +1522,7 @@ function coach(pi: any) {
   }))
   pi.on("before_agent_start", guard(async (event, ctx) => {
     const id = sessionIdOf(ctx)
-    if (!id || coachContinued.has(id)) return undefined
+    if (!id) return undefined
     const text = await coachHook("coach-prompt", { session_id: id, cwd: cwdOf(ctx), prompt: typeof event?.prompt === "string" ? event.prompt : "" })
     return text ? { message: { customType: "terma", content: text, display: false } } : undefined
   }))
@@ -1552,13 +1551,9 @@ function coach(pi: any) {
   pi.on("agent_end", guard(async (event, ctx) => {
     const id = sessionIdOf(ctx)
     if (!id) return undefined
-    const active = coachContinued.delete(id)
     const last = lastAssistant(event?.messages)
     if (event?.aborted === true || last?.stopReason === "aborted") return undefined
-    const reason = await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: textOf(last?.content), active })
-    if (!reason || active || typeof pi.sendMessage !== "function") return undefined
-    coachContinued.add(id)
-    pi.sendMessage({ customType: "terma", content: reason, display: false }, { triggerTurn: true })
+    await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: textOf(last?.content) })
     return undefined
   }))
 }

@@ -700,7 +700,6 @@ function newSession(id, owner) {
     doneCalls: new Set(),
     doneTools: new Set(),
     coachArgs: new Map(),
-    coachContinued: false,
     asked: new Map(),
     rejected: new Set(),
     pendingTitle: null,
@@ -1352,8 +1351,6 @@ async function server(input) {
 
   async function coachIdle(s) {
     if (!s || s.parentID || blocked(s) || typeof client?.session?.messages !== "function") return
-    const active = s.coachContinued
-    s.coachContinued = false
     let reply = ""
     try {
       const list = (await client.session.messages({ path: { id: s.id } }))?.data
@@ -1364,13 +1361,7 @@ async function server(input) {
     } catch {
       return
     }
-    const reason = await hookText("opencode-stop", { ...base(s), reply: truncate(reply, MAX_TEXT), active })
-    if (!reason || typeof client?.session?.prompt !== "function") return
-    s.coachContinued = true
-    const sent = client.session.prompt({ path: { id: s.id }, body: { parts: [{ type: "text", text: reason, synthetic: true }] } })
-    sent?.catch?.(() => {
-      s.coachContinued = false
-    })
+    await hookText("opencode-stop", { ...base(s), reply: truncate(reply, MAX_TEXT) })
   }
 
   function onEvent(event) {
@@ -1409,7 +1400,6 @@ async function server(input) {
       case "session.error": {
         const s = see(p.sessionID)
         if (s && !s.parentID && !blocked(s) && p.error?.name === "MessageAbortedError") {
-          s.coachContinued = false
           run(s, () => hookText("opencode-interrupt", base(s)))
         }
         return
@@ -1500,7 +1490,7 @@ async function server(input) {
         prompt(s, pr)
         const directory = s.directory
         const current = () => !s.parentID && !blocked(s) && s.directory === directory && s.askedDirectory === directory
-        if (!pr.messageID || !Array.isArray(out?.parts) || !current() || s.coachContinued) return
+        if (!pr.messageID || !Array.isArray(out?.parts) || !current()) return
         if (parts.length && parts.every((x) => x?.synthetic === true)) return
         const normalized = pr.text.trim().toLowerCase().replace(/\s+/g, " ")
         const command = pr.text.length <= 64 && /^\s*["'`]?\s*terma\s+\S/i.test(pr.text) ? { prompt: pr.text } : {}

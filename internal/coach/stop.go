@@ -4,7 +4,7 @@ import (
 	"strings"
 )
 
-func (s Session) Stop(reply string, active bool) string {
+func (s Session) Stop(reply string, active bool) {
 	s.update(func(st *state) {
 		if st.TurnCode > 0 && !st.TurnTested && !active && levelFor(s.Level).allows(kindNoTest) && st.nudgeOnce(kindNoTest) {
 			st.queue(pending{Kind: kindNoTest}, maxPending)
@@ -18,7 +18,6 @@ func (s Session) Stop(reply string, active bool) string {
 			st.Hinted = true
 		}
 	})
-	return ""
 }
 
 func (s Session) Replied(reply string) {

@@ -39,7 +39,7 @@ const r = await h.tool_result({ toolName: "bash", toolCallId: "c1", isError: tru
 const quiet = await h.tool_result({ toolName: "bash", toolCallId: "c2", isError: false, input: { command: "ls" }, content: [], details: {} }, sub)
 const reply = { role: "assistant", content: [{ type: "text", text: "Done." }], stopReason: "stop" }
 await h.agent_end({ messages: [{ role: "user", content: "go" }, reply] }, main)
-await h.before_agent_start({ prompt: "continuation" }, main)
+await h.before_agent_start({ prompt: "next task" }, main)
 await h.agent_end({ messages: [reply] }, main)
 await h.agent_end({ messages: [{ ...reply, stopReason: "aborted" }] }, main)
 await h.before_agent_start({ prompt: "after interrupt" }, main)
@@ -50,23 +50,23 @@ console.log(JSON.stringify([r, quiet === undefined, sent]))`
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}
-	want := `[{"content":[{"type":"text","text":"FAIL"},{"type":"text","text":"Terma coach: check in"}]},true,[["Terma: add the line",true],["Terma: add the line",true]]]`
+	want := `[{"content":[{"type":"text","text":"FAIL"},{"type":"text","text":"Terma coach: check in"}]},true,[]]`
 	if got := strings.TrimSpace(string(out)); got != want {
 		t.Errorf("extension returned %s, want %s", got, want)
 	}
 	data, _ := os.ReadFile(calls)
 	log := string(data)
 	for _, w := range []string{`omp-notify {"session_id":"s1","cwd":"/work","prompt":"fix the login redirect"}`,
+		`omp-notify {"session_id":"s1","cwd":"/work","prompt":"next task"}`,
 		`omp-notify {"session_id":"s1","cwd":"/work","prompt":"after interrupt"}`,
 		`omp-tool {"session_id":"s1","cwd":"/work","tool":"bash","tool_call_id":"c1","input":{"command":"go test ./..."},"files":[],"failed":true,"error":"FAIL"}`,
-		`omp-stop {"session_id":"s1","cwd":"/work","reply":"Done.","active":false}`,
-		`omp-stop {"session_id":"s1","cwd":"/work","reply":"Done.","active":true}`,
+		`omp-stop {"session_id":"s1","cwd":"/work","reply":"Done."}`,
 		`omp-interrupt {"session_id":"s1","cwd":"/work"}`} {
 		if !strings.Contains(log, w) {
 			t.Errorf("missing hook call %s in\n%s", w, log)
 		}
 	}
-	if strings.Count(log, "omp-notify ") != 2 || strings.Count(log, "omp-interrupt ") != 2 || strings.Count(log, "omp-tool ") != 1 || strings.Count(log, "omp-stop ") != 2 {
+	if strings.Count(log, "omp-notify ") != 3 || strings.Count(log, "omp-interrupt ") != 2 || strings.Count(log, "omp-tool ") != 1 || strings.Count(log, "omp-stop ") != 2 {
 		t.Errorf("hook calls:\n%s", log)
 	}
 }

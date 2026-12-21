@@ -28,7 +28,6 @@ type coachInput struct {
 	IsError   bool            `json:"is_error"`
 	Files     []string        `json:"files"`
 	Reply     string          `json:"reply"`
-	Active    bool            `json:"active"`
 }
 
 const (
@@ -91,7 +90,8 @@ func coachStop(_ context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	return say(env, s.Stop(in.Reply, in.Active))
+	s.Stop(in.Reply, false)
+	return nil
 }
 
 func coachCommand(_ context.Context, env hookrun.Env) error {

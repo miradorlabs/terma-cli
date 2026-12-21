@@ -190,7 +190,7 @@ func TestSessionWaitsForGuideAndKeepsLocalMetrics(t *testing.T) {
 			t.Fatalf("unexpected tool state: %+v", st)
 		}
 	})
-	silent(s.Stop("> **:: Terma tip:** run the narrowest test first.", false))
+	s.Stop("> **:: Terma tip:** run the narrowest test first.", false)
 
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	out := s.Prompt(prof, "continue")

@@ -62,21 +62,13 @@ func coachAfterTool(ctx context.Context, env hookrun.Env, in *codexHookInput) er
 	return emitCoach(ctx, env, in, "PostToolUse", s, s.Tool(coachProfile, nil, []coach.Call{coachCall(in, cmp.Or(in.Cwd, env.Cwd))}, false))
 }
 
-type blockOutput struct {
-	Decision string `json:"decision"`
-	Reason   string `json:"reason"`
-}
-
 func coachStop(env hookrun.Env, in *codexHookInput) error {
 	s, ok := openCoach(env, in)
 	if !ok {
 		return nil
 	}
-	reason := s.Stop(in.LastMessage, in.StopHookActive)
-	if reason == "" || env.Stdout == nil {
-		return nil
-	}
-	return json.NewEncoder(env.Stdout).Encode(blockOutput{Decision: "block", Reason: reason})
+	s.Stop(in.LastMessage, in.StopHookActive)
+	return nil
 }
 
 func interrupt(_ context.Context, env hookrun.Env) error {

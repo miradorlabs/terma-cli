@@ -369,7 +369,7 @@ export default async function (omp: any) {
     try {
       const s = sessionOf(ctx)
       const prompt = typeof event?.prompt === "string" ? event.prompt : ""
-      const notes = coached(ctx) && !continued.has(s)
+      const notes = coached(ctx)
         ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd, prompt }, PROMPT_TIMEOUT_MS)
         : Promise.resolve("")
       const skills = extractPromptSkills(prompt)
@@ -403,7 +403,6 @@ export default async function (omp: any) {
   const coached = (ctx: any): string => (ctx?.agent?.kind === "main" && !parentOf(ctx) ? sessionOf(ctx) : "")
   const textOf = (content: any): string =>
     Array.isArray(content) ? content.filter((c: any) => c?.type === "text" && typeof c.text === "string").map((c: any) => c.text).join("\n") : typeof content === "string" ? content : ""
-  const continued = new Set<string>()
 
   const coachEnd = async (event: any, ctx: any) => {
     const s = coached(ctx)
@@ -411,15 +410,11 @@ export default async function (omp: any) {
     const messages = Array.isArray(event?.messages) ? event.messages : []
     let last: any
     for (let i = messages.length - 1; i >= 0 && !last; i--) if (messages[i]?.role === "assistant") last = messages[i]
-    const active = continued.delete(s)
     if (event?.aborted === true || last?.stopReason === "aborted") {
       await termaHook("omp-interrupt", { session_id: s, cwd: ctx?.cwd }, true, HOOK_TIMEOUT_MS)
       return
     }
-    const reason = await hookOutput("omp-stop", { session_id: s, cwd: ctx?.cwd, reply: textOf(last?.content).slice(0, MAX_PROMPT_OUTPUT), active }, PROMPT_TIMEOUT_MS)
-    if (!reason || typeof omp.sendMessage !== "function") return
-    continued.add(s)
-    omp.sendMessage({ customType: "terma", content: reason, display: true }, { triggerTurn: true })
+    await termaHook("omp-stop", { session_id: s, cwd: ctx?.cwd, reply: textOf(last?.content).slice(0, MAX_PROMPT_OUTPUT) }, true, HOOK_TIMEOUT_MS)
   }
 
   omp.on("agent_end", async (event: any, ctx: any) => {

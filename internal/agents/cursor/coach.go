@@ -17,10 +17,6 @@ type coachOutput struct {
 	AdditionalContext string `json:"additional_context"`
 }
 
-type stopOutput struct {
-	FollowupMessage string `json:"followup_message"`
-}
-
 type promptBlock struct {
 	Continue    bool   `json:"continue"`
 	UserMessage string `json:"user_message"`
@@ -79,10 +75,7 @@ func coachStop(env hookrun.Env, s coach.Session, in *cursorHookInput) {
 		return
 	}
 	loops, _, _ := hookrun.JSONNumber(in.LoopCount, true)
-	reason := s.Stop("", loops > 0)
-	if reason != "" && env.Stdout != nil {
-		_ = json.NewEncoder(env.Stdout).Encode(stopOutput{FollowupMessage: reason})
-	}
+	s.Stop("", loops > 0)
 }
 
 func coachCommand(env hookrun.Env, in *cursorHookInput) bool {

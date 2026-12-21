@@ -3056,7 +3056,7 @@ describe("coach", () => {
     return ok()
   }
 
-  test("a tool result carries the coach's text, and idle continues the turn once", async () => {
+  test("a tool result carries the coach's text, and idle never continues the turn", async () => {
     const prompts = []
     const client = {
       app: { log: async () => {} },
@@ -3078,14 +3078,11 @@ describe("coach", () => {
     expect(call.payload.observe_only).toBeUndefined()
     expect(call.payload).toMatchObject({ session_id: "ses_k", turn_id: "msg_u", tool: "bash", call_id: "c1", args: { command: "go test ./..." }, failed: true })
     await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
-    expect(await until(() => prompts.length === 1)).toBe(true)
-    await hooks["chat.message"]({ sessionID: "ses_k" }, { message: { id: "msg_cont" }, parts: prompts[0].body.parts })
-    expect(readFileSync(join(r.dir, "notify.log"), "utf8").trim().split("\n")).toHaveLength(1)
-    expect(prompts[0]).toEqual({ path: { id: "ses_k" }, body: { parts: [{ type: "text", text: "Terma: add the line", synthetic: true }] } })
     await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
     expect(await until(() => r.terma.calls().filter((c) => c.event === "opencode-stop").length === 2)).toBe(true)
     const stops = r.terma.calls().filter((c) => c.event === "opencode-stop")
-    expect(stops.map((c) => [c.payload.reply, c.payload.active])).toEqual([["Done.", false], ["Done.", true]])
+    expect(stops.map((c) => [c.payload.reply, "active" in c.payload])).toEqual([["Done.", false], ["Done.", false]])
+    expect(prompts).toEqual([])
     await hooks.dispose()
   })
 

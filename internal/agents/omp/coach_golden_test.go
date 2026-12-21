@@ -56,8 +56,8 @@ func (g *ompGolden) tool(name string, args map[string]any) string {
 	return g.run(eventCoachTool, fields)
 }
 
-func (g *ompGolden) stop(reply string, active bool) string {
-	return g.run(eventCoachStop, map[string]any{"reply": reply, "active": active})
+func (g *ompGolden) stop(reply string) string {
+	return g.run(eventCoachStop, map[string]any{"reply": reply})
 }
 
 func TestOMPCoachGolden(t *testing.T) {
@@ -110,7 +110,7 @@ func TestOMPCoachGolden(t *testing.T) {
 			if tc.test != "" {
 				g.tool("bash", map[string]any{"command": tc.test})
 			}
-			g.stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)
+			g.stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.")
 			if got := strings.Contains(g.prompt("next thing please"), "without running a test"); got != tc.nudge {
 				t.Fatalf("no-test nudge = %v, want %v", got, tc.nudge)
 			}
