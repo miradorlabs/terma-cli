@@ -3,6 +3,33 @@
   "id": "claude-opus-5-6",
   "steps": [
     {
+      "at": "2026-12-21T23:52:10.238090563Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+0 −40 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -134,7 +134,6 @@\n \n ## Feature support\n \n-Reasoning carries over from more models.\n Claude Opus 5.6 reads thinking blocks from Claude Sonnet 5.6, Claude Fable 5.2, and Claude Mythos 5.2.\n Claude Opus 5.5 can’t read those blocks.\n A conversation that moves to Claude Opus 5.6 from one of these models or from Claude Opus 5.5 [keeps its reasoning](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#switching-models).\n",
+          "stats": {
+            "added_chars": 0,
+            "removed_chars": 40
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T21:11:42.990181806Z",
       "event": "changed",
       "changes": [

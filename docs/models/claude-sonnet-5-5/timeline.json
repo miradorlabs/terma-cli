@@ -3,6 +3,33 @@
   "id": "claude-sonnet-5-5",
   "steps": [
     {
+      "at": "2026-12-21T23:52:10.238090563Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+40 −243 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -16,11 +16,7 @@\n \n [Announcement](https://www.anthropic.com/claude-sonnet-5-5)\n \n-## Overview\n-\n-Claude Sonnet 5.5 is built for well-scoped coding, agent, and enterprise workloads. Examples include bug fixes, targeted code generation, data analysis, content creation, visual understanding, and agentic tool use.\n-\n-## How it compares\n+## How it compares to the current lineup\n \n | Model | Context | Max output | Price / MTok | Thinking | Default effort | Knowledge cutoff |\n | :---- | :---- | :---- | :---- | :---- | :---- | :---- |\n",
+          "stats": {
+            "added_chars": 40,
+            "removed_chars": 243
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T19:37:31.746835842Z",
       "event": "changed",
       "changes": [

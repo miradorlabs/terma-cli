@@ -3,6 +3,33 @@
   "id": "claude-opus-5-5",
   "steps": [
     {
+      "at": "2026-12-21T23:52:10.238090563Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+40 −673 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -16,11 +16,7 @@\n \n [Announcement](https://www.anthropic.com/claude-opus-5-5)\n \n-## Overview\n-\n-Claude Opus 5.5 is built for long-running agentic coding and knowledge work. Typical uses include multihour autonomous coding agents, large-scale refactoring, complex systems engineering, vision-heavy workflows, and computer use.\n-\n-## How it compares\n+## How it compares to the current lineup\n \n | Model | Context | Max output | Price / MTok | Thinking | Default effort | Knowledge cutoff |\n | :---- | :---- | :---- | :---- | :---- | :---- | :---- |\n@@ -109,14 +105,6 @@\n \n   <Card title=\"Prompting Claude Opus 5.5\" icon=\"lightbulb\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-5\">\n     Behavioral differences and prompting patterns specific to Claude Opus 5.5.\n-  </Card>\n-\n-  <Card title=\"Effort\" icon=\"sliders\" href=\"https://platform.claude.com/docs/en/build-with-claude/effort\">\n-    The control for thinking depth, latency, and cost. Choose a level for each workload.\n-  </Card>\n-\n-  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive\">\n-    How adaptive thinking works, and how to steer it with effort and prompts.\n   </Card>\n \n   <Card title=\"Fast mode\" icon=\"lightning\" href=\"https://platform.claude.com/docs/en/build-with-claude/fast-mode\">\n",
+          "stats": {
+            "added_chars": 40,
+            "removed_chars": 673
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T19:37:31.746835842Z",
       "event": "changed",
       "changes": [
