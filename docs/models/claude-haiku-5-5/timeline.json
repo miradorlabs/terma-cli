@@ -3,6 +3,54 @@
   "id": "claude-haiku-5-5",
   "steps": [
     {
+      "at": "2026-12-21T01:03:35.905888139Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+126 −117 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -116,7 +116,7 @@\n     Choose a model and effort level, shape prompts, and stream output for faster responses.\n   </Card>\n \n-  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking\">\n+  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive\">\n     Claude Haiku 5.5 determines when and how much to think. Steer depth with `effort`.\n   </Card>\n \n",
+          "stats": {
+            "added_chars": 126,
+            "removed_chars": 117
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+142 −144 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -75,7 +75,7 @@\n Claude Haiku 4.5 kept only the latest turn’s blocks.\n Multi-turn conversations therefore carry more input tokens than the tokenizer change alone explains.\n To remove older blocks, use [thinking block clearing](https://platform.claude.com/docs/en/build-with-claude/context-editing#thinking-block-clearing).\n-See [Thinking block preservation by model](https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-block-preservation-by-model).\n+See [Blocks kept by model](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/context-and-caching#blocks-kept-by-model).\n \n ### Same text counts as more tokens\n \n",
+          "stats": {
+            "added_chars": 142,
+            "removed_chars": 144
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-09T16:43:59.976929522Z",
       "event": "changed",
       "changes": [

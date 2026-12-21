@@ -3,6 +3,33 @@
   "id": "claude-fable-5-1",
   "steps": [
     {
+      "at": "2026-12-21T01:03:35.905888139Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+254 −254 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -104,7 +104,7 @@\n     Model-specific prompting guidance for long-horizon and agentic work.\n   </Card>\n \n-  <Card title=\"Preserved thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking#preserved-thinking\">\n+  <Card title=\"Preserved thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/preserved-thinking\">\n     When this model’s thinking blocks stay usable: across model switches and across changes to the conversation.\n   </Card>\n \n@@ -116,7 +116,7 @@\n     Handle classifier refusals and retry on another Claude model.\n   </Card>\n \n-  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking\">\n+  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive\">\n     The only thinking mode on Claude Fable 5.1. Steer depth with `effort`.\n   </Card>\n </CardGroup>\n",
+          "stats": {
+            "added_chars": 254,
+            "removed_chars": 254
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-17T19:10:15.838867304Z",
       "event": "changed",
       "changes": [

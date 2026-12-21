@@ -44,7 +44,7 @@
     {
       "date": "2026-09-01",
       "url": "https://platform.claude.com/docs/en/release-notes/api",
-      "text": "* `thinking.display` accepts a third value, `\"updates\"`, in beta (`thinking-display-updates-2026-08-18` header). Reasoning comes back with an empty `thinking` field, as under `\"omitted\"`, and the short progress updates that Claude Fable 5.1, Claude Mythos 5.1, and Claude Fable 5 write between tool calls come back as text, at most one `thinking` block before a tool call. See [Progress updates between tool calls](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates)."
+      "text": "* `thinking.display` accepts a third value, `\"updates\"`, in beta (`thinking-display-updates-2026-08-18` header). Reasoning comes back with an empty `thinking` field, as under `\"omitted\"`, and the short progress updates that Claude Fable 5.1, Claude Mythos 5.1, and Claude Fable 5 write between tool calls come back as text, at most one `thinking` block before a tool call. See [Progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates)."
     },
     {
       "date": "2026-09-01",

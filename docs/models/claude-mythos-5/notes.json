@@ -63,7 +63,7 @@
     {
       "date": "2026-06-09",
       "url": "https://platform.claude.com/docs/en/release-notes/api",
-      "text": "* On Claude Fable 5 and Claude Mythos 5, `thinking.display` defaults to `\"omitted\"`, the same as Claude Opus 4.8, Claude Opus 4.7, and Claude Mythos Preview; set `display: \"summarized\"` to receive readable thinking summaries. The raw chain of thought is never returned; pass thinking blocks back unchanged in multi-turn conversations on the same model. See [Thinking output on Claude Fable 5 and Claude Mythos 5](https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-output-on-claude-fable-5-and-claude-mythos-5)."
+      "text": "* On Claude Fable 5 and Claude Mythos 5, `thinking.display` defaults to `\"omitted\"`, the same as Claude Opus 4.8, Claude Opus 4.7, and Claude Mythos Preview; set `display: \"summarized\"` to receive readable thinking summaries. The raw chain of thought is never returned; pass thinking blocks back unchanged in multi-turn conversations on the same model. See [Display defaults by model](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#display-defaults-by-model)."
     }
   ],
   "changes": [],

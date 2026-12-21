@@ -19,7 +19,7 @@
     {
       "date": "2026-09-01",
       "url": "https://platform.claude.com/docs/en/release-notes/api",
-      "text": "* `thinking.display` accepts a third value, `\"updates\"`, in beta (`thinking-display-updates-2026-08-18` header). Reasoning comes back with an empty `thinking` field, as under `\"omitted\"`, and the short progress updates that Claude Fable 5.1, Claude Mythos 5.1, and Claude Fable 5 write between tool calls come back as text, at most one `thinking` block before a tool call. See [Progress updates between tool calls](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates)."
+      "text": "* `thinking.display` accepts a third value, `\"updates\"`, in beta (`thinking-display-updates-2026-08-18` header). Reasoning comes back with an empty `thinking` field, as under `\"omitted\"`, and the short progress updates that Claude Fable 5.1, Claude Mythos 5.1, and Claude Fable 5 write between tool calls come back as text, at most one `thinking` block before a tool call. See [Progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates)."
     },
     {
       "date": "2026-09-01",
@@ -79,7 +79,7 @@
     {
       "date": "2026-06-09",
       "url": "https://platform.claude.com/docs/en/release-notes/api",
-      "text": "* The [`stop_details.category`](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#refusal-response) field on refusal responses now includes `\"reasoning_extraction\"` on Claude Fable 5, returned when a request is blocked under Anthropic’s Terms of Service restrictions on reverse engineering or duplicating model outputs. The existing `\"cyber\"` and `\"bio\"` categories are unchanged. No beta header is required."
+      "text": "* The [`stop_details.category`](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/categories) field on refusal responses now includes `\"reasoning_extraction\"` on Claude Fable 5, returned when a request is blocked under Anthropic’s Terms of Service restrictions on reverse engineering or duplicating model outputs. The existing `\"cyber\"` and `\"bio\"` categories are unchanged. No beta header is required."
     },
     {
       "date": "2026-06-09",
@@ -89,7 +89,7 @@
     {
       "date": "2026-06-09",
       "url": "https://platform.claude.com/docs/en/release-notes/api",
-      "text": "* On Claude Fable 5 and Claude Mythos 5, `thinking.display` defaults to `\"omitted\"`, the same as Claude Opus 4.8, Claude Opus 4.7, and Claude Mythos Preview; set `display: \"summarized\"` to receive readable thinking summaries. The raw chain of thought is never returned; pass thinking blocks back unchanged in multi-turn conversations on the same model. See [Thinking output on Claude Fable 5 and Claude Mythos 5](https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-output-on-claude-fable-5-and-claude-mythos-5)."
+      "text": "* On Claude Fable 5 and Claude Mythos 5, `thinking.display` defaults to `\"omitted\"`, the same as Claude Opus 4.8, Claude Opus 4.7, and Claude Mythos Preview; set `display: \"summarized\"` to receive readable thinking summaries. The raw chain of thought is never returned; pass thinking blocks back unchanged in multi-turn conversations on the same model. See [Display defaults by model](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#display-defaults-by-model)."
     },
     {
       "date": "2026-06-09",

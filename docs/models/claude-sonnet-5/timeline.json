@@ -3,6 +3,33 @@
   "id": "claude-sonnet-5",
   "steps": [
     {
+      "at": "2026-12-21T01:03:35.905888139Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+126 −117 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -105,7 +105,7 @@\n     Behavioral differences and prompting patterns specific to Claude Sonnet 5.\n   </Card>\n \n-  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking\">\n+  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive\">\n     On by default on Claude Sonnet 5. Steer depth with `effort`.\n   </Card>\n \n",
+          "stats": {
+            "added_chars": 126,
+            "removed_chars": 117
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-18T17:24:00.203801596Z",
       "event": "changed",
       "changes": [

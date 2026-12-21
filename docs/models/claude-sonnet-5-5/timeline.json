@@ -3,6 +3,54 @@
   "id": "claude-sonnet-5-5",
   "steps": [
     {
+      "at": "2026-12-21T01:03:35.905888139Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+509 −541 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -90,8 +90,8 @@\n \n ## Good to know\n \n-* [Adaptive thinking](https://platform.claude.com/docs/en/build-with-claude/thinking) is on by default.\n-To [turn off up-front thinking](https://platform.claude.com/docs/en/build-with-claude/thinking#turning-thinking-off), send the lowest setting, `thinking: {type: \"between_tools\"}`, at `high` effort or below.\n+* [Adaptive thinking](https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive) is on by default.\n+To [turn off up-front thinking](https://platform.claude.com/docs/en/build-with-claude/thinking/turn-off), send the lowest setting, `thinking: {type: \"between_tools\"}`, at `high` effort or below.\n The `\"disabled\"` type returns a 400 error.\n * Setting `temperature`, `top_p`, or `top_k` returns a 400 error.\n * The minimum cacheable prompt length is 512 tokens. See [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations).\n@@ -109,8 +109,8 @@\n     The control for thinking depth, latency, and cost. Choose a level for each workload.\n   </Card>\n \n-  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking\">\n-    How adaptive thinking works, which thinking settings each model accepts, and how thinking blocks are preserved.\n+  <Card title=\"Adaptive thinking\" icon=\"brain\" href=\"https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive\">\n+    How adaptive thinking works, and how to steer it with effort and prompts.\n   </Card>\n </CardGroup>\n \n",
+          "stats": {
+            "added_chars": 509,
+            "removed_chars": 541
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+1322 −1328 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -35,7 +35,7 @@\n To turn off up-front thinking on Claude Sonnet 5.5, send `thinking: {\"type\": \"between_tools\"}` instead of `\"disabled\"`.\n It’s the lowest thinking setting on this model.\n It’s available on every platform that offers Claude Sonnet 5.5.\n-The [progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates) the model writes between tool calls still come back as `thinking` blocks, with their summaries.\n+The [progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates) the model writes between tool calls still come back as `thinking` blocks, with their summaries.\n Pass those blocks back unchanged with the rest of the assistant turn.\n \n On Claude Sonnet 5.5, a request that sends `thinking: {\"type\": \"disabled\"}` returns a 400 `invalid_request_error` whose message points to `between_tools`.\n@@ -175,12 +175,12 @@\n Start at `high` unless your workload is agentic or latency-sensitive.\n For agentic coding and multistep tool use, start at `medium` for well-specified tasks and move to `high` for harder or longer ones.\n For chat and other latency-sensitive work, start at `medium` or `low`.\n-* **Text between tool calls comes back in thinking blocks.** Between tool calls, notes longer than a sentence or two come back as [progress-update `thinking` blocks](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates).\n+* **Text between tool calls comes back in thinking blocks.** Between tool calls, notes longer than a sentence or two come back as [progress-update `thinking` blocks](https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates).\n Shorter remarks stay `text`.\n At the default `display: \"omitted\"`, the progress-update blocks’ text is empty.\n An application that streams those notes to its users stops showing them with no error.\n To receive summaries of those notes, see [Text between tool calls is returned in thinking blocks](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide#text-between-tool-calls) in the migration guide.\n-* **Safeguard categories.** The model’s safeguards can decline a request in five [`stop_details` categories](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#refusal-response).\n+* **Safeguard categories.** The model’s safeguards can decline a request in five [`stop_details` categories](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/categories).\n `\"cyber\"` means the request could enable cyber harm.\n `\"bio\"` means it could enable biological harm.\n `\"frontier_llm\"` means it might involve work that could speed up frontier AI development.\n@@ -194,12 +194,12 @@\n A declined request returns HTTP 200 with `stop_reason: \"refusal\"` and a [`stop_details`](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#refusal-response) object naming the policy area.\n \n Handle refusals in your code, and configure fallback.\n-With [server-side fallback](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#server-side-fallback) (`fallbacks: \"default\"`), a request declined in the `\"cyber\"` or `\"frontier_llm\"` category runs again on Claude Sonnet 5.\n+With [server-side fallback](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback) (`fallbacks: \"default\"`), a request declined in the `\"cyber\"` or `\"frontier_llm\"` category runs again on Claude Sonnet 5.\n A request declined in the `\"bio\"`, `\"reasoning_extraction\"`, or `\"general_harms\"` category isn’t retried.\n Server-side fallback is in beta on the Claude API and on [Claude Models on Google Cloud (Anthropic managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed).\n-You can also use the [SDK middleware](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#client-side-fallback) or your own retry.\n+You can also use the [SDK middleware](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/client-side-fallback) or your own retry.\n \n-A refusal that arrives before any output is billed in some refusal categories and not in others. Either way, it counts against your rate limits. See [How refusals are billed](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#how-refusals-are-billed).\n+A refusal that arrives before any output is billed in some refusal categories and not in others. Either way, it counts against your rate limits. See [Refusals and fallback pricing](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/pricing).\n \n ## Pricing\n \n",
+          "stats": {
+            "added_chars": 1322,
+            "removed_chars": 1328
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-19T02:52:14.470836581Z",
       "event": "changed",
       "changes": [
