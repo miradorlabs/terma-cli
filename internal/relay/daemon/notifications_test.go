@@ -36,9 +36,17 @@ type notifyRig struct {
 	answer   func(notifications.Request) (notifications.Response, error)
 }
 
+func serverNotesOn(t *testing.T) {
+	t.Helper()
+	paused := notifications.ServerNotes
+	notifications.ServerNotes = true
+	t.Cleanup(func() { notifications.ServerNotes = paused })
+}
+
 func newNotifyRig(t *testing.T) *notifyRig {
 	t.Helper()
 	rig := &notifyRig{t: t, stateDir: t.TempDir(), project: "project-a", now: time.Now().UTC().Truncate(time.Second)}
+	serverNotesOn(t)
 	if err := notifications.OptIn(rig.stateDir, rig.now); err != nil {
 		t.Fatal(err)
 	}
@@ -318,6 +326,15 @@ func TestNotifierFetchesNothingWithoutOptIn(t *testing.T) {
 	rig.session("sess-1", notifyAcct)
 	if n := rig.pass(time.Second); n != 1 {
 		t.Errorf("fetched %d after opting in", n)
+	}
+}
+
+func TestNotifierFetchesNothingWhileServerNotesArePaused(t *testing.T) {
+	rig := newNotifyRig(t)
+	rig.session("sess-1", notifyAcct)
+	notifications.ServerNotes = false
+	if n := rig.pass(time.Second); n != 0 {
+		t.Errorf("fetched %d while server notes are paused", n)
 	}
 }
 

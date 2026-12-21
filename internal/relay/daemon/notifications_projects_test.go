@@ -16,6 +16,7 @@ import (
 )
 
 func TestNotifierStopsOnlyTheSignedOutProjectOfAProfile(t *testing.T) {
+	serverNotesOn(t)
 	stateDir, now := t.TempDir(), time.Now().UTC().Truncate(time.Second)
 	repos := map[string]string{"project-a": "github.com/acme/repo", "project-b": "github.com/acme/other"}
 	if _, err := routing.Create(stateDir, "default", notifyAcct, func(s *routing.State) error {

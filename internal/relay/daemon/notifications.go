@@ -81,7 +81,7 @@ func (n *Notifier) now() time.Time {
 }
 
 func (n *Notifier) Pass(ctx context.Context) {
-	if !notifications.Enabled(n.StateDir) {
+	if !notifications.ServerNotes || !notifications.Enabled(n.StateDir) {
 		return
 	}
 	now := n.now()
