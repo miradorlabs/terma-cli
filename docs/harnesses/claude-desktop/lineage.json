@@ -3,8 +3,8 @@
   "harness": "claude-desktop",
   "window": {
     "oldest": "4.16336.0",
-    "newest": "19.39161.4",
-    "builds": 25
+    "newest": "19.39161.7",
+    "builds": 26
   },
   "items": {
     "cli.commands.claude accept-program": {
@@ -14283,6 +14283,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_GATEWAY_KEY_EXCHANGES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "19.39161.7",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_GATEWAY_LOG_FORMAT": {
       "kind": "env_var",
       "ranges": [
@@ -16679,6 +16690,17 @@
       "ranges": [
         {
           "since": "19.39161.4",
+          "until": "19.39161.4",
+          "removed": "19.39161.7"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "19.39161.7",
           "until": null,
           "removed": null
         }

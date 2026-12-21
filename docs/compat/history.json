@@ -847,6 +847,17 @@
     "test": "TestRelayClaudeDesktop/v2.1.353"
   },
   {
+    "harness": "claude-desktop",
+    "version": "2.1.354",
+    "platform": "darwin/arm64",
+    "capability": "relay.desktop",
+    "result": "pass",
+    "last_run": "2026-12-21T18:21:23.211535Z",
+    "first_passed": "2026-12-21T18:21:23.211535Z",
+    "terma": "terma version dev",
+    "test": "TestRelayClaudeDesktop/v19.39161.7"
+  },
+  {
     "harness": "claude",
     "version": "2.1.292",
     "platform": "linux/amd64",

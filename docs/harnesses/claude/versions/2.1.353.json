@@ -18234,6 +18234,7 @@
       "CLAUDE_CODE_DISABLE_FILE_MENTIONS",
       "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS",
       "CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT",
+      "CLAUDE_CODE_DISABLE_IN_PROCESS_SHELL_READS",
       "CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP",
       "CLAUDE_CODE_DISABLE_LOOPED_CROSS_CERT_DROP",
       "CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND",
@@ -19089,6 +19090,10 @@
         "description": "Set to `1` to stop Claude Code from reading scripts passed to a shell with `-c`, such as `bash -c 'rm -rf ~'`, for critical-path removals. Claude Code still checks the shell variable and positional parameter targets in those scripts, and the other critical-path checks keep running. Set it in the environment that launches Claude Code, since Claude Code ignores a copy delivered through a settings `env` block. Requires Claude Code v2.1.288 or later",
         "read": false
       },
+      "CLAUDE_CODE_DISABLE_IN_PROCESS_SHELL_READS": {
+        "description": "Set to `1` to run read-only Bash commands on Windows in Git Bash rather than inside Claude Code. Requires Claude Code v2.1.333 or later",
+        "read": false
+      },
       "CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP": {
         "description": "Set to `1` to prevent automatic remapping of Opus 4 and Opus 4.1 to the current Opus version on the Anthropic API. The remap doesn't run on Amazon Bedrock, Google Cloud's Agent Platform, or Microsoft Foundry",
         "read": false
@@ -19418,7 +19423,7 @@
         "read": false
       },
       "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": {
-        "description": "How many subagents can be running in one session before the Agent tool refuses to spawn another (default: at least 20). Accepts a positive whole number in plain digits; anything else is ignored, so the variable can adjust the cap but can't disable it. Requires Claude Code v2.1.217 or later",
+        "description": "How many subagents can be running in one session before the Agent tool refuses to spawn another. The default on your machine is 64, or 32 with 4 GB of memory or less. Before v2.1.349, it could be as low as 20. Accepts a positive whole number in plain digits and ignores anything else. Requires Claude Code v2.1.217 or later",
         "read": false
       },
       "CLAUDE_CODE_MAX_CONTEXT_TOKENS": {
@@ -19670,7 +19675,7 @@
         "read": false
       },
       "CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS": {
-        "description": "Maximum time in milliseconds that each API request spends waiting out `429` and `529` errors when `CLAUDE_CODE_RETRY_WATCHDOG` is set. Once that time is spent, the next such error ends the request. Give a positive whole number in plain digits, such as `1800000` for 30 minutes. When unset, the wait has no limit. Requires Claude Code v2.1.295 or later",
+        "description": "Maximum time in milliseconds that each API request spends waiting out `429` and `529` capacity errors when `CLAUDE_CODE_RETRY_WATCHDOG` is set. Once that time is spent, the next such error ends the request. Give a positive whole number in plain digits, such as `1800000` for 30 minutes. When unset, the wait has no limit. Requires Claude Code v2.1.295 or later",
         "read": false
       },
       "CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS": {
@@ -20162,7 +20167,7 @@
         "read": false
       },
       "MCP_PROTOCOL_NEGOTIATION": {
-        "description": "On the v2 MCP client runtime only, controls whether Claude Code probes servers for MCP protocol revision 2026-07-28. Set `legacy` to keep every server on the earlier handshake, or `auto` to probe the server kinds that support it. Unset, Claude Code probes them but can skip some servers. Any other value is ignored with a warning in the debug log. Requires Claude Code v2.1.221 or later",
+        "description": "On the v2 MCP client runtime outside compatibility mode, controls whether Claude Code probes servers for MCP protocol revision 2026-07-28. Set `legacy` to turn the probe off, or `auto` to probe the server kinds that support it. Unset, Claude Code probes them but can skip some servers",
         "read": false
       },
       "MCP_REMOTE_SERVER_CONNECTION_BATCH_SIZE": {
@@ -20170,7 +20175,7 @@
         "read": false
       },
       "MCP_SDK_GENERATION": {
-        "description": "Pin which MCP client runtime this process connects to MCP servers with: `v1`, built on MCP TypeScript SDK 1.x, or `v2`, built on MCP TypeScript SDK 2.0. Without the variable, Claude Code uses v2, starting with the versions listed in that section. On Claude Code v2.1.221 or later, the v2 runtime checks the issuer an MCP OAuth server returns in its authorization response and fails the sign-in with an error that begins `Issuer mismatch in authorization response` when it doesn't match. The v1 runtime doesn't run this check. If you set an unrecognized value, Claude Code ignores it and writes a warning to the debug log. Claude Code reads the value once per process. Requires Claude Code v2.1.218 or later",
+        "description": "Set `v1` to keep every MCP server on the earlier handshake, without MCP tasks and with weaker MCP OAuth sign-in checks. See compatibility mode. Claude Code reads the value once per process",
         "read": true
       },
       "MCP_SERVER_CONNECTION_BATCH_SIZE": {
@@ -20342,7 +20347,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-21T13:45:51.866828827Z",
+    "fetched_at": "2026-12-21T18:22:11.615773619Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

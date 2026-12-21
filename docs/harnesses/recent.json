@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T13:45:51.866828827Z",
+  "generated_at": "2026-12-21T18:22:11.615773619Z",
   "versions": [
     {
       "harness": "codex-desktop",
@@ -26,6 +26,44 @@
       "signing": null,
       "partial": true,
       "attempted_at": "2026-12-21T13:45:51.866828827Z",
+      "attempts": 1
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.39161.7",
+      "released_at": "2026-12-21T05:34:22.49Z",
+      "captured_at": "2026-12-21T18:22:11.615773619Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.39161.4",
+      "changes": 17,
+      "categories": {
+        "binary": 3,
+        "cli": 1,
+        "config": 3,
+        "network": 2,
+        "prompt": 3,
+        "request": 1,
+        "side_requests": 1,
+        "tools": 3
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 11
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+53 −53 chars)",
+        "System prompt changed",
+        "System prompt changed (+280 −280 chars)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-21T18:22:11.615773619Z",
       "attempts": 1
     },
     {
@@ -6306,29 +6344,6 @@
       ],
       "support": "supported",
       "previous": "1.19.2",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
-    },
-    {
-      "harness": "opencode",
-      "name": "OpenCode",
-      "version": "1.19.2",
-      "released_at": "2026-10-16T02:29:31.737Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "1.19.1",
       "changes": 0,
       "categories": {},
       "impact": {
