@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T01:03:35.905888139Z",
+  "generated_at": "2026-12-21T17:23:23.708039016Z",
   "events": [
+    {
+      "at": "2026-12-21T17:23:23.708039016Z",
+      "model": "grok-4.5",
+      "vendor": "xai",
+      "name": "Grok 4.5",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Knowledge cutoff: now 2026-01"
+      ]
+    },
     {
       "at": "2026-12-18T22:10:25.305246362Z",
       "model": "gpt-oss-20b",
@@ -2480,15 +2491,6 @@
         "Platform id added: Amazon Bedrock (bedrock-runtime)",
         "Model page changed (+5954 −5748 chars)"
       ]
-    },
-    {
-      "at": "2026-11-11T14:15:45.0307666Z",
-      "model": "grok-build-0.1",
-      "vendor": "xai",
-      "name": "Grok Build 0.1",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
     }
   ]
 }

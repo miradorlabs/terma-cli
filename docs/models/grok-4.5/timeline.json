@@ -3,6 +3,29 @@
   "id": "grok-4.5",
   "steps": [
     {
+      "at": "2026-12-21T17:23:23.708039016Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/knowledge_cutoff",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "knowledge_cutoff"
+          ],
+          "title": "Knowledge cutoff: now 2026-01",
+          "impact": "notable",
+          "before": null,
+          "after": "2026-01",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-20T11:38:30.987288166Z",
       "event": "changed",
       "changes": [

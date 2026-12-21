@@ -15,6 +15,7 @@
       "text",
       "image"
     ],
+    "knowledge_cutoff": "2026-01",
     "max_output": 500000,
     "name": "Grok 4.5",
     "open_weights": false,
@@ -68,6 +69,9 @@
         "text",
         "image"
       ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2026-01"
     },
     "max_output": {
       "models.dev": 500000,

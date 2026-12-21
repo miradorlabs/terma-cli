@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T01:03:35.905888139Z",
+  "generated_at": "2026-12-21T17:23:23.708039016Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -645,12 +645,12 @@
       "successor": "grok-4.6",
       "context_window": 500000,
       "max_output": 500000,
-      "knowledge_cutoff": null,
+      "knowledge_cutoff": "2026-01",
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-20T11:38:30.987288166Z",
-        "changes": 5
+        "at": "2026-12-21T17:23:23.708039016Z",
+        "changes": 1
       },
       "probed": false
     },
