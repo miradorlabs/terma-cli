@@ -18276,6 +18276,7 @@
       "CLAUDE_CODE_ENABLE_AWAY_SUMMARY",
       "CLAUDE_CODE_ENABLE_BACKGROUND_PLUGIN_REFRESH",
       "CLAUDE_CODE_ENABLE_CFC",
+      "CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR",
       "CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL",
       "CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING",
       "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY",
@@ -18561,7 +18562,7 @@
         "read": false
       },
       "ANTHROPIC_BASE_URL": {
-        "description": "Override the API endpoint to route requests through a proxy or gateway. For what happens when that gateway rejects MCP tool search, see Tool search through an LLM gateway. As of v2.1.196, Remote Control is disabled when this points at a host other than `api.anthropic.com`, matching its behavior on Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry",
+        "description": "Override the API endpoint to route requests through a proxy or gateway. For what happens when that gateway rejects MCP tool search, see Tool search through an LLM gateway. Remote Control is disabled when this points at a host other than `api.anthropic.com`, matching its behavior on Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry",
         "read": false
       },
       "ANTHROPIC_BEDROCK_BASE_URL": {
@@ -18685,7 +18686,7 @@
         "read": false
       },
       "ANTHROPIC_FOUNDRY_AUTH_TOKEN": {
-        "description": "Bearer token for Microsoft Foundry authentication, such as a Microsoft Entra access token. Claude Code sends it as the `Authorization: Bearer` header. Takes precedence over `ANTHROPIC_FOUNDRY_API_KEY` and over the Azure default credential chain. See Microsoft Foundry. Requires Claude Code v2.1.203 or later",
+        "description": "Bearer token for Microsoft Foundry authentication, such as a Microsoft Entra access token. Claude Code sends it as the `Authorization: Bearer` header. Takes precedence over `ANTHROPIC_FOUNDRY_API_KEY` and over the Azure default credential chain. See Microsoft Foundry",
         "read": false
       },
       "ANTHROPIC_FOUNDRY_BASE_URL": {
@@ -18817,7 +18818,7 @@
         "read": false
       },
       "CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS": {
-        "description": "Timeout in milliseconds for the byte-level streaming idle watchdog; when set, it takes precedence over `CLAUDE_STREAM_IDLE_TIMEOUT_MS` for that watchdog and leaves the event-level watchdog unchanged. Claude Code clamps this variable to between 10 seconds and 30 minutes. Requires Claude Code v2.1.210 or later",
+        "description": "Timeout in milliseconds for the byte-level streaming idle watchdog; when set, it takes precedence over `CLAUDE_STREAM_IDLE_TIMEOUT_MS` for that watchdog and leaves the event-level watchdog unchanged. Claude Code clamps this variable to between 10 seconds and 30 minutes",
         "read": false
       },
       "CLAUDE_CLIENT_PRESENCE_FILE": {
@@ -19256,6 +19257,10 @@
         "description": "Set to `1` to start a CLI session with Chrome integration on, or `0` to start with it off. Takes precedence over the `claudeInChromeDefaultEnabled` setting. The `--chrome` and `--no-chrome` flags take precedence over both. Claude Code ignores `1` in project and local settings",
         "read": false
       },
+      "CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR": {
+        "description": "Set to `1` in your shell, user settings, or managed settings to keep using the deprecated advisor tool after it turns off. Ignored in project and local settings. Requires Claude Code v2.1.353 or later",
+        "read": false
+      },
       "CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL": {
         "description": "Set to `1` to route the \"How is Claude doing?\" session quality survey to your own OpenTelemetry collector when Anthropic-bound nonessential traffic is blocked. Survey ratings are emitted only as OTEL events to your configured collector. No survey data is sent to Anthropic in this mode. Applies when `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY`, or `DO_NOT_TRACK` is set, and has no effect otherwise. `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY` and the organization product feedback policy take precedence",
         "read": false
@@ -19273,7 +19278,7 @@
         "read": false
       },
       "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": {
-        "description": "Set to `false` to turn off prompt suggestions, the grayed-out predictions that appear in your prompt input. Takes precedence over the `promptSuggestionEnabled` setting, which is what the **Prompt suggestions** toggle in `/config` writes. Claude Code also pauses suggestions while your account is close to or at its usage limit. Set to `true` to keep that pause from applying until you reach the limit. Requires Claude Code v2.1.238 or later. See Prompt suggestions",
+        "description": "Set to `false` to turn off prompt suggestions, the grayed-out predictions that appear in your prompt input. Takes precedence over the `promptSuggestionEnabled` setting, which is what the **Prompt suggestions** toggle in `/config` writes. Claude Code also pauses suggestions while your account is close to or at its usage limit. Set to `true` to keep that pause from applying until you reach the limit. See Prompt suggestions",
         "read": false
       },
       "CLAUDE_CODE_ENABLE_SHARE_BUNDLE": {
@@ -19417,7 +19422,7 @@
         "read": false
       },
       "CLAUDE_CODE_MAX_CONTEXT_TOKENS": {
-        "description": "Override the context window size Claude Code assumes for the active model. As of v2.1.193, how it applies depends on how Claude Code resolves the model ID; see Correct the window for a gateway or custom model ID",
+        "description": "Override the context window size Claude Code assumes for the active model. How it applies depends on how Claude Code resolves the model ID; see Correct the window for a gateway or custom model ID",
         "read": false
       },
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": {
@@ -19725,7 +19730,7 @@
         "read": false
       },
       "CLAUDE_CODE_SKIP_AWS_CRED_CACHE": {
-        "description": "Set to `1` to turn off the in-process cache of credentials resolved from the AWS default credential provider chain, so Claude Code resolves the chain on every API request. With the cache off, an SSO-backed profile requests credentials from IAM Identity Center on every request. See credential caching and resolution timeout. Requires Claude Code v2.1.207 or later",
+        "description": "Set to `1` to turn off the in-process cache of credentials resolved from the AWS default credential provider chain, so Claude Code resolves the chain on every API request. With the cache off, an SSO-backed profile requests credentials from IAM Identity Center on every request. See credential caching and resolution timeout",
         "read": false
       },
       "CLAUDE_CODE_SKIP_BEDROCK_AUTH": {
@@ -20189,7 +20194,7 @@
         "read": false
       },
       "OTEL_LOG_ASSISTANT_RESPONSES": {
-        "description": "Set to `1` to include the model's response text on `assistant_response` OpenTelemetry log events. When unset, Claude Code uses the value of `OTEL_LOG_USER_PROMPTS` instead. Set to `0` to keep responses redacted even when `OTEL_LOG_USER_PROMPTS` is set. Set it in your shell, user settings, or managed settings. Ignored in project and local settings. Requires Claude Code v2.1.193 or later. See Monitoring",
+        "description": "Set to `1` to include the model's response text on `assistant_response` OpenTelemetry log events. When unset, Claude Code uses the value of `OTEL_LOG_USER_PROMPTS` instead. Set to `0` to keep responses redacted even when `OTEL_LOG_USER_PROMPTS` is set. Set it in your shell, user settings, or managed settings. Ignored in project and local settings. See Monitoring",
         "read": false
       },
       "OTEL_LOG_MANAGED_SETTINGS": {
@@ -20217,7 +20222,7 @@
         "read": false
       },
       "OTEL_METRICS_INCLUDE_ENTRYPOINT": {
-        "description": "Set to `true` to include the session entrypoint in metric and event attributes (default: excluded). Added in v2.1.152. See Monitoring",
+        "description": "Set to `true` to include the session entrypoint in metric and event attributes (default: excluded). See Monitoring",
         "read": false
       },
       "OTEL_METRICS_INCLUDE_REPOSITORY": {
@@ -20225,7 +20230,7 @@
         "read": false
       },
       "OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES": {
-        "description": "As of v2.1.161, Claude Code attaches `OTEL_RESOURCE_ATTRIBUTES` keys to metric datapoint labels. Set to `false` to exclude them (default: included). See Monitoring",
+        "description": "Claude Code attaches `OTEL_RESOURCE_ATTRIBUTES` keys to metric datapoint labels. Set to `false` to exclude them (default: included). See Monitoring",
         "read": false
       },
       "OTEL_METRICS_INCLUDE_SESSION_ID": {
@@ -20337,7 +20342,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-19T12:53:25.195566901Z",
+    "fetched_at": "2026-12-21T13:45:51.866828827Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"

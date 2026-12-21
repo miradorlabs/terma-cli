@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-19T12:53:25.195566901Z",
+  "generated_at": "2026-12-21T13:45:51.866828827Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1215.61830",
+      "released_at": "2026-12-21T13:27:08Z",
+      "captured_at": "2026-12-21T13:45:51.866828827Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1215.41732",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-21T13:45:51.866828827Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6314,43 +6340,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.163.0",
-      "released_at": "2026-10-15T21:37:11.083Z",
-      "captured_at": "2026-11-13T13:31:22.631672064Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "0.162.1",
-      "changes": 70,
-      "categories": {
-        "binary": 1,
-        "caching": 1,
-        "cli": 3,
-        "config": 53,
-        "filesystem": 4,
-        "telemetry": 8
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 61,
-        "notable": 9
-      },
-      "undocumented": 53,
-      "highlights": [
-        "Caching across_turns.stable_prefix_chars: 999 → 552",
-        "Telemetry surfaces.traces/auth.parents.traces/load_with_cli_overrides removed",
-        "Telemetry surfaces.traces/load_with_cli_overrides.root removed"
-      ],
-      "signing": "valid",
-      "attempted_at": "2026-11-13T13:31:22.631672064Z",
-      "attempts": 2
     }
   ]
 }
