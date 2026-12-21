@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -201,6 +202,31 @@ func TestCoachScanHoldsBackAnInFlightCall(t *testing.T) {
 	_, calls = parseCoachLines(rest, next, 0)
 	if len(calls) != 1 || !calls[0].Failed || calls[0].Shape != "go test" {
 		t.Fatalf("resumed calls = %+v", calls)
+	}
+}
+
+func TestCoachScanKeepsAnOpenCallBehindAFasterParallelResult(t *testing.T) {
+	buf := []byte(toolUse("a", "go test ./...") + "\n" + toolUse("b", "ls") + "\n" + toolResult("b", false) + "\n")
+	next, calls := parseCoachLines(buf, 100, 0)
+	if len(calls) != 1 || calls[0].ID != "b" || next != 100 {
+		t.Fatalf("next = %d, calls = %+v; want 100 and only b", next, calls)
+	}
+	rest := append(buf, []byte(toolResult("a", true)+"\n")...)
+	_, calls = parseCoachLines(rest, next, 0)
+	if !slices.ContainsFunc(calls, func(c coach.Call) bool { return c.ID == "a" && c.Failed }) {
+		t.Fatalf("resumed calls lost a: %+v", calls)
+	}
+}
+
+func TestCoachScanGivesUpOnAnAbandonedCall(t *testing.T) {
+	lines := []string{toolUse("lost", "sleep 99")}
+	for i := range coachScanHold + 1 {
+		id := fmt.Sprintf("c%d", i)
+		lines = append(lines, toolUse(id, "ls"), toolResult(id, false))
+	}
+	buf := []byte(strings.Join(lines, "\n") + "\n")
+	if next, _ := parseCoachLines(buf, 0, 0); next != int64(len(buf)) {
+		t.Fatalf("abandoned call pinned the scan at %d, want %d", next, len(buf))
 	}
 }
 

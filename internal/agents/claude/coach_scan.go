@@ -14,6 +14,7 @@ import (
 const (
 	coachScanMax  = 2 << 20
 	coachScanJump = 8 << 20
+	coachScanHold = 16
 )
 
 type coachLine struct {
@@ -55,8 +56,9 @@ func resultText(raw json.RawMessage) string {
 }
 
 type coachUse struct {
-	call   coach.Call
-	offset int64
+	call     coach.Call
+	offset   int64
+	resolved int
 }
 
 var coachEditTools = map[string]bool{"Edit": true, "Write": true, "MultiEdit": true, "NotebookEdit": true}
@@ -114,7 +116,7 @@ func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {
 	var order []string
 	var calls []coach.Call
 	pos := start
-	resolvedEnd := base + start
+	resolved := 0
 	for {
 		i := bytes.IndexByte(buf[pos:], '\n')
 		if i < 0 {
@@ -135,7 +137,7 @@ func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {
 			switch b.Type {
 			case "tool_use":
 				if b.ID != "" && b.Name != "" {
-					open[b.ID] = coachUse{call: coachCall(b), offset: lineAt}
+					open[b.ID] = coachUse{call: coachCall(b), offset: lineAt, resolved: resolved}
 					order = append(order, b.ID)
 				}
 			case "tool_result":
@@ -146,7 +148,7 @@ func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {
 					}
 					calls = append(calls, u.call)
 					delete(open, b.ToolUseID)
-					resolvedEnd = base + pos
+					resolved++
 				}
 			}
 		}
@@ -154,10 +156,10 @@ func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {
 	next := coachScanEnd(buf, base, pos)
 	for _, id := range order {
 		u, ok := open[id]
-		if !ok || (u.offset == base && len(buf) == coachScanMax) {
+		if !ok || (u.offset == base && len(buf) == coachScanMax) || resolved-u.resolved > coachScanHold {
 			continue
 		}
-		if u.offset >= resolvedEnd && u.offset < next {
+		if u.offset < next {
 			next = u.offset
 		}
 	}
