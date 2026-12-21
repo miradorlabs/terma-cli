@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T18:52:33.327372647Z",
+  "generated_at": "2026-12-21T19:37:31.746835842Z",
   "vendors": [
     {
       "id": "anthropic",
       "name": "Anthropic",
       "docs": "https://platform.claude.com/docs/en/about-claude/models/overview",
       "changelog": "https://platform.claude.com/docs/en/release-notes/api",
-      "models": 25
+      "models": 27
     },
     {
       "id": "openai",
@@ -32,6 +32,46 @@
     }
   ],
   "models": [
+    {
+      "id": "claude-opus-5-6",
+      "vendor": "anthropic",
+      "name": "Claude Opus 5.6",
+      "family": "claude-opus",
+      "status": "active",
+      "released_at": "2026-12-21",
+      "first_seen": "2026-12-21T19:37:31.746835842Z",
+      "predecessor": "claude-opus-5-5",
+      "successor": null,
+      "context_window": 1000000,
+      "max_output": 128000,
+      "knowledge_cutoff": "2026-10",
+      "reasoning": true,
+      "harnesses": [
+        "claude"
+      ],
+      "last_change": null,
+      "probed": true
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "vendor": "anthropic",
+      "name": "Claude Sonnet 5.6",
+      "family": "claude-sonnet",
+      "status": "active",
+      "released_at": "2026-12-21",
+      "first_seen": "2026-12-21T19:37:31.746835842Z",
+      "predecessor": "claude-sonnet-5-5",
+      "successor": null,
+      "context_window": 1000000,
+      "max_output": 128000,
+      "knowledge_cutoff": "2026-10",
+      "reasoning": true,
+      "harnesses": [
+        "claude"
+      ],
+      "last_change": null,
+      "probed": true
+    },
     {
       "id": "gpt-6.3-astra",
       "vendor": "openai",
@@ -177,8 +217,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-21T01:03:35.905888139Z",
-        "changes": 2
+        "at": "2026-12-21T19:37:31.746835842Z",
+        "changes": 4
       },
       "probed": true
     },
@@ -198,8 +238,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-21T01:03:35.905888139Z",
-        "changes": 1
+        "at": "2026-12-21T19:37:31.746835842Z",
+        "changes": 2
       },
       "probed": false
     },
@@ -264,8 +304,8 @@
         "claude-desktop"
       ],
       "last_change": {
-        "at": "2026-12-21T01:03:35.905888139Z",
-        "changes": 2
+        "at": "2026-12-21T19:37:31.746835842Z",
+        "changes": 3
       },
       "probed": true
     },
@@ -299,15 +339,15 @@
       "released_at": "2026-09-28",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": "claude-sonnet-5",
-      "successor": null,
+      "successor": "claude-sonnet-5-6",
       "context_window": 1000000,
       "max_output": 128000,
       "knowledge_cutoff": "2026-06",
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-21T18:52:33.327372647Z",
-        "changes": 3
+        "at": "2026-12-21T19:37:31.746835842Z",
+        "changes": 8
       },
       "probed": true
     },
@@ -364,7 +404,7 @@
       "released_at": "2026-09-21",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": "claude-opus-5",
-      "successor": null,
+      "successor": "claude-opus-5-6",
       "context_window": 1000000,
       "max_output": 128000,
       "knowledge_cutoff": "2026-06",
@@ -373,8 +413,8 @@
         "claude-desktop"
       ],
       "last_change": {
-        "at": "2026-12-21T18:52:33.327372647Z",
-        "changes": 5
+        "at": "2026-12-21T19:37:31.746835842Z",
+        "changes": 8
       },
       "probed": true
     },
@@ -457,7 +497,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-10T21:39:30.195651489Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": false
@@ -478,8 +518,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-21T01:03:35.905888139Z",
-        "changes": 1
+        "at": "2026-12-21T19:37:31.746835842Z",
+        "changes": 3
       },
       "probed": true
     },
@@ -520,7 +560,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T17:24:00.203801596Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true
@@ -667,7 +707,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-21T01:03:35.905888139Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true
@@ -688,7 +728,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-10T21:39:30.195651489Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": false
@@ -709,8 +749,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-17T19:10:15.838867304Z",
-        "changes": 2
+        "at": "2026-12-21T19:37:31.746835842Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -730,7 +770,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T17:24:00.203801596Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true
@@ -835,7 +875,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-09T16:43:59.976929522Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true
@@ -1000,7 +1040,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-09T16:43:59.976929522Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true
@@ -1021,7 +1061,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-09T16:43:59.976929522Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true
@@ -1105,7 +1145,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-09T16:43:59.976929522Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true
@@ -1126,7 +1166,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-09T16:43:59.976929522Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true
@@ -1359,7 +1399,7 @@
         "copilot"
       ],
       "last_change": {
-        "at": "2026-12-18T17:24:00.203801596Z",
+        "at": "2026-12-21T19:37:31.746835842Z",
         "changes": 1
       },
       "probed": true

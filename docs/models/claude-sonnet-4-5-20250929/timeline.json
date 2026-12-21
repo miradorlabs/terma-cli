@@ -3,6 +3,33 @@
   "id": "claude-sonnet-4-5-20250929",
   "steps": [
     {
+      "at": "2026-12-21T19:37:31.746835842Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+1128 −540 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -84,6 +84,7 @@\n | claude-fable-5 | Active | N/A | Not sooner than June 9, 2027 |\n | claude-mythos-5 | Active | N/A | Not sooner than June 9, 2027 |\n | claude-mythos-preview | Deprecated | June 9, 2026 | To be announced |\n+| claude-opus-5-6 | Active | N/A | Not sooner than December 21, 2027 |\n | claude-opus-5-5 | Active | N/A | Not sooner than September 22, 2027 |\n | claude-opus-5 | Active | N/A | Not sooner than July 24, 2027 |\n | claude-opus-4-8 | Active | N/A | Not sooner than May 28, 2027 |\n@@ -92,6 +93,7 @@\n | claude-opus-4-5-20251101 | Deprecated | November 23, 2026 | January 22, 2027 |\n | claude-opus-4-1-20250805 | Retired | June 5, 2026 | August 5, 2026 |\n | claude-opus-4-20250514 | Retired | April 14, 2026 | June 15, 2026 |\n+| claude-sonnet-5-6 | Active | N/A | Not sooner than December 21, 2027 |\n | claude-sonnet-5-5 | Active | N/A | Not sooner than September 28, 2027 |\n | claude-sonnet-5 | Active | N/A | Not sooner than June 30, 2027 |\n | claude-sonnet-4-6 | Active | N/A | Not sooner than February 17, 2027 |\n@@ -113,11 +115,15 @@\n \n | Retirement date | Deprecated model | Recommended replacement |\n | ----- | ----- | ----- |\n-| January 22, 2027 | `claude-opus-4-5-20251101` | `claude-opus-5-5` |\n+| January 22, 2027 | `claude-opus-4-5-20251101` | `claude-opus-5-6` or `claude-opus-5-5` |\n \n This retirement includes `claude-opus-4-5`, the same model’s ID without a date.\n \n-To migrate, see [Migrating from Claude Opus 4.5 or earlier](https://platform.claude.com/docs/en/models/opus-5-5/migration-guide#migrating-from-claude-opus-45) in the Claude Opus 5.5 migration guide.\n+Move to Claude Opus 5.6.\n+If your organization can’t meet that model’s [data retention requirement](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide?from-model=opus-4-5#data-retention), move to [Claude Opus 5.5](https://platform.claude.com/docs/en/models/opus-5-5/overview) instead.\n+The [Claude Opus 5.6 migration guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#migrating-from-claude-opus-45) lists what to change.\n+Most of those changes also apply to Claude Opus 5.5.\n+For how the two differ, see [What’s new in Claude Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6).\n \n If you use a platform other than the Claude API, see [which retirement dates apply](https://platform.claude.com/docs/en/about-claude/model-deprecations#overview).\n \n@@ -132,11 +138,11 @@\n \n | Retirement date | Deprecated model | Recommended replacement |\n | ----- | ----- | ----- |\n-| November 30, 2026 | `claude-sonnet-4-5-20250929` | `claude-sonnet-5-5` |\n+| November 30, 2026 | `claude-sonnet-4-5-20250929` | `claude-sonnet-5-6` or `claude-sonnet-5-5` |\n \n This retirement includes `claude-sonnet-4-5`, the same model’s ID without a date.\n \n-To migrate, see [Migrating from Claude Sonnet 4.5 or earlier](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide#migrating-from-sonnet-45) in the Claude Sonnet 5.5 migration guide.\n+To migrate, see the [Claude Sonnet 5.6 migration guide](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide#migrating-from-sonnet-45).\n \n If you use a platform other than the Claude API, see [which retirement dates apply](https://platform.claude.com/docs/en/about-claude/model-deprecations#overview).\n \n",
+          "stats": {
+            "added_chars": 1128,
+            "removed_chars": 540
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-18T17:24:00.203801596Z",
       "event": "changed",
       "changes": [

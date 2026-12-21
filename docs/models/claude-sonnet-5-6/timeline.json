@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "claude-sonnet-5-6",
+  "steps": [
+    {
+      "at": "2026-12-21T19:37:31.746835842Z",
+      "event": "listed",
+      "changes": []
+    }
+  ]
+}
