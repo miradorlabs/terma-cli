@@ -3,6 +3,33 @@
   "id": "claude-opus-5-6",
   "steps": [
     {
+      "at": "2026-12-21T21:11:42.990181806Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+660 −412 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -30,7 +30,10 @@\n \n ### 30-day data retention is required, except for eligible organizations\n \n-Claude Opus 5.6 requires 30-day data retention unless your organization is eligible to use it with zero data retention (ZDR). On the Claude API, a request that doesn’t meet this requirement returns a 400 error. Claude Opus 5.5 has no such requirement.\n+Claude Opus 5.6 requires 30-day data retention unless your organization is eligible to use it with zero data retention (ZDR).\n+On the Claude API, a request that doesn’t meet this requirement returns a 400 error.\n+On Claude Models on Google Cloud (Google managed), such a request returns a 403 error until you [turn on data sharing](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#data-sharing).\n+Claude Opus 5.5 has no such requirement.\n \n If you use [Legacy ZDR](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#zero-data-retention-zdr-scope) or a cloud platform, [check whether you need to turn on retention](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#data-retention) before you switch.\n \n@@ -147,7 +150,7 @@\n \n * **Biology:** Claude Opus 5.6 might decline some biology requests that Claude Opus 5.5 answers.\n These refusals have the `\"bio\"` category, which beneficial life sciences work can also trigger.\n-If they block your organization’s work, apply to the [Life Sciences Verification Program](https://www.anthropic.com/news/life-sciences-verification-program).\n+If they block your organization’s work on the Claude API, apply to the [Life Sciences Verification Program](https://www.anthropic.com/news/life-sciences-verification-program).\n * **LLM development:** The `\"frontier_llm\"` refusal category covers requests that might involve work that could speed up frontier AI development.\n Within this category, Claude Opus 5.6 declines more requests than Claude Opus 5.5 does about [specific aspects of LLM development](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6#safeguard-refusals), such as pretraining research.\n * **Cryptography and math research:** Both models can refuse research aimed at breaking widely used cryptography.\n",
+          "stats": {
+            "added_chars": 660,
+            "removed_chars": 412
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T20:12:33.297969719Z",
       "event": "changed",
       "changes": [

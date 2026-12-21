@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T20:24:22.544401347Z",
+  "generated_at": "2026-12-21T21:11:42.990181806Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -50,8 +50,8 @@
         "claude"
       ],
       "last_change": {
-        "at": "2026-12-21T20:12:33.297969719Z",
-        "changes": 4
+        "at": "2026-12-21T21:11:42.990181806Z",
+        "changes": 1
       },
       "probed": true
     },
@@ -73,8 +73,8 @@
         "claude"
       ],
       "last_change": {
-        "at": "2026-12-21T20:12:33.297969719Z",
-        "changes": 4
+        "at": "2026-12-21T21:11:42.990181806Z",
+        "changes": 1
       },
       "probed": true
     },
