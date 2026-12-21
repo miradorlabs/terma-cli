@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	goldenCheckIn = "> **:: Terma check-in:**"
+	goldenCheckIn = "> `:: Terma check-in`"
 	goldenNoTest  = "without running a test"
 )
 
@@ -102,7 +102,7 @@ func (g *copilotGolden) bigTurn() string {
 
 func TestCopilotCoachGoldenBigTurnAndStartRules(t *testing.T) {
 	g := newCopilotGolden(t)
-	if got, _ := g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"}); !strings.Contains(got, "Terma coach v7 is on") {
+	if got, _ := g.run(sessionStart, map[string]any{"hook_event_name": "SessionStart"}); !strings.Contains(got, "Terma coach v8 is on") {
 		t.Fatalf("start = %q", got)
 	}
 	g.prompt("add a retry to the upload client")

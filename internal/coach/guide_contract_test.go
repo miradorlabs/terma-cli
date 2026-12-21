@@ -11,8 +11,7 @@ var (
 	newlineReplacer = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 	termaLineRe     = regexp.MustCompile(`^>[ \t]*\*\*(?:::[ \t]+)?Terma (check-in|suggestion|tip)(?:[ \t]*` + "\u00b7" + `[ \t]*(?P<habit>[^:*\n]{1,60}))?:\*\*[ \t]*(?P<text>\S.*)$`)
 	muteLineRe      = regexp.MustCompile("^>[ \t]*(Type `terma coach` for coach options\\.)$")
-	malformedRe     = regexp.MustCompile(`^>[ \t]*\*\*(?:::[ \t]+)?Terma`)
-	placeholderRe   = regexp.MustCompile(`<[^<>\n]{1,80}>`)
+	malformedRe     = regexp.MustCompile("^>[ \t]*(?:\\*\\*(?:::[ \t]+)?|`(?:::[ \t]*)?)Terma")
 )
 
 var (
@@ -36,55 +35,6 @@ func substituteGuideTemplate(s string) string {
 	return out
 }
 
-func hasPlaceholder(s string) bool {
-	if !strings.ContainsRune(s, '<') {
-		return false
-	}
-	return placeholderRe.MatchString(stripCodeSpans(s))
-}
-
-func stripCodeSpans(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); {
-		if s[i] != '`' {
-			b.WriteByte(s[i])
-			i++
-			continue
-		}
-		endOpen := i
-		for endOpen < len(s) && s[endOpen] == '`' {
-			endOpen++
-		}
-		n := endOpen - i
-		if closePos := findClosingBackticks(s, endOpen, n); closePos >= 0 {
-			i = closePos + n
-			continue
-		}
-		b.WriteString(s[i:endOpen])
-		i = endOpen
-	}
-	return b.String()
-}
-
-func findClosingBackticks(s string, start, n int) int {
-	for i := start; i < len(s); {
-		if s[i] != '`' {
-			i++
-			continue
-		}
-		end := i
-		for end < len(s) && s[end] == '`' {
-			end++
-		}
-		if end-i == n {
-			return i
-		}
-		i = end
-	}
-	return -1
-}
-
 func checkTermaLines(t *testing.T, text string) (kinds, habits map[string]bool, mutes int) {
 	t.Helper()
 	kinds, habits = map[string]bool{}, map[string]bool{}
@@ -94,11 +44,18 @@ func checkTermaLines(t *testing.T, text string) (kinds, habits map[string]bool, 
 		if idx < 0 {
 			idx = strings.Index(raw, "> **Terma ")
 		}
+		if idx < 0 {
+			idx = strings.Index(raw, "> `:: Terma ")
+		}
 		if idx >= 0 {
 			fragment = raw[idx:]
 		}
 		line := strings.TrimRightFunc(substituteGuideTemplate(fragment), unicode.IsSpace)
-		switch m := termaLineRe.FindStringSubmatch(line); {
+		m := termaLineRe.FindStringSubmatch(line)
+		if m == nil {
+			m = codeLabelLineRe.FindStringSubmatch(line)
+		}
+		switch {
 		case m != nil:
 			habit := strings.TrimSpace(m[2])
 			if hasPlaceholder(habit) || hasPlaceholder(strings.TrimSpace(m[3])) {
@@ -129,9 +86,10 @@ func TestGuideLineContract(t *testing.T) {
 			t.Errorf("missing suggestion habit %q", habit)
 		}
 	}
-	legacySeen, _, _ := checkTermaLines(t, "> **Terma check-in:** legacy format still parses.")
-	if !legacySeen["check-in"] {
-		t.Error("legacy Terma line not recognised")
+	for _, legacy := range []string{"> **Terma check-in:** legacy format still parses.", "> **:: Terma check-in:** v7 format still parses."} {
+		if seen, _, _ := checkTermaLines(t, legacy); !seen["check-in"] {
+			t.Errorf("legacy Terma line not recognised: %q", legacy)
+		}
 	}
 }
 

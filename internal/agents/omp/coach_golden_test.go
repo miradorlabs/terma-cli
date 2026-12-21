@@ -63,14 +63,14 @@ func (g *ompGolden) stop(reply string) string {
 func TestOMPCoachGolden(t *testing.T) {
 	t.Run("rules and a big-turn check-in", func(t *testing.T) {
 		g := newOMPGolden(t)
-		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Terma coach v7 is on") {
+		if got := g.prompt("add a retry to the upload client"); !strings.Contains(got, "Terma coach v8 is on") {
 			t.Fatalf("rules = %q", got)
 		}
 		var got string
 		for i := range 8 {
 			got += g.tool("bash", map[string]any{"command": "ls " + strconv.Itoa(i)})
 		}
-		if !strings.Contains(got, "> **:: Terma check-in:**") {
+		if !strings.Contains(got, "> `:: Terma check-in`") {
 			t.Fatalf("bigturn = %q", got)
 		}
 	})

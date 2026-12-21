@@ -12,7 +12,7 @@ import (
 func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	s := open(t, t.TempDir())
 	core := s.Start(prof)
-	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 7, GuideSource: SourceOverride}
+	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 8, GuideSource: SourceOverride}
 	if got := s.Nudges(); len(got) != 1 || got[0] != want || s.Notice() != "" {
 		t.Fatalf("start nudges = %+v, notice = %q", got, s.Notice())
 	}

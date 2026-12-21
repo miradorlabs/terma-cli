@@ -26,7 +26,7 @@ func TestGrokCoachArrivesOnPostToolUse(t *testing.T) {
 		_ = json.Unmarshal(out.Bytes(), &got)
 		return got.HookSpecificOutput.AdditionalContext
 	}
-	if got := run(postToolUse, `{"session_id":"g1","tool_name":"write","tool_input":{"path":"a"}}`); !strings.Contains(got, "Terma coach v7 is on") {
+	if got := run(postToolUse, `{"session_id":"g1","tool_name":"write","tool_input":{"path":"a"}}`); !strings.Contains(got, "Terma coach v8 is on") {
 		t.Fatalf("first post-tool = %q", got)
 	}
 	run(userPromptSubmit, `{"session_id":"g1","prompt":"please fix the flaky login test"}`)

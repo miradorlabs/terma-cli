@@ -55,7 +55,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, err := coach.UseGuide(dir, "../coach/testdata/coach.md"); err != nil {
 		t.Fatal(err)
 	}
-	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, nudges: Guide me, guide v7") {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, nudges: Guide me, guide v8") {
 		t.Fatalf("with guide = %q", got)
 	}
 	if got := testApp.coachSummary(now, func(k string) string {
@@ -106,15 +106,15 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("server v4")
-	check("coach guide override v7 is active.", "use", path)
-	check("override v7")
+	check("coach guide override v8 is active.", "use", path)
+	check("override v8")
 	check("coach guide server v4 is active.", "reset")
 	check("server v4")
 	if err := saveSignIn(testApp.dir, storedSessionOf(f, "u-2")); err != nil {
 		t.Fatal(err)
 	}
 	check("no guide (not downloaded yet)")
-	check("coach guide override v7 is active.", "use", path)
+	check("coach guide override v8 is active.", "use", path)
 	check("coach guide reset; no guide (not downloaded yet).", "reset")
 }
 

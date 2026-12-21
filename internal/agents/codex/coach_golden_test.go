@@ -85,11 +85,11 @@ func blocked(out string) bool {
 	return strings.HasPrefix(out, "UserPromptSubmit|The person's message just above is a Terma command")
 }
 
-const codexCheckIn = "> **:: Terma check-in:**"
+const codexCheckIn = "> `:: Terma check-in`"
 
 func TestCodexCoachGoldenBigTurn(t *testing.T) {
 	g := newCodexGolden(t)
-	if got := g.start(); !strings.Contains(got, "Terma coach v7 is on") {
+	if got := g.start(); !strings.Contains(got, "Terma coach v8 is on") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("rename the upload client")

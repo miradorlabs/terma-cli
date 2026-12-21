@@ -37,7 +37,7 @@ func TestOpenCodeNotifyCarriesTheCoachOncePerSession(t *testing.T) {
 	if got := run(off); got != "" {
 		t.Fatalf("coach off = %q", got)
 	}
-	if got := run(on); !strings.Contains(got, "Terma coach v7 is on") {
+	if got := run(on); !strings.Contains(got, "Terma coach v8 is on") {
 		t.Fatalf("first = %q", got)
 	}
 	if got := run(on); got != "" {
