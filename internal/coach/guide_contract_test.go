@@ -8,10 +8,8 @@ import (
 )
 
 var (
-	newlineReplacer = strings.NewReplacer("\r\n", "\n", "\r", "\n")
-	termaLineRe     = regexp.MustCompile(`^>[ \t]*\*\*(?:::[ \t]+)?Terma (check-in|suggestion|tip)(?:[ \t]*` + "\u00b7" + `[ \t]*(?P<habit>[^:*\n]{1,60}))?:\*\*[ \t]*(?P<text>\S.*)$`)
-	muteLineRe      = regexp.MustCompile("^>[ \t]*(Type `terma coach` for coach options\\.)$")
-	malformedRe     = regexp.MustCompile("^>[ \t]*(?:\\*\\*(?:::[ \t]+)?|`(?:::[ \t]*)?)Terma")
+	muteLineRe       = regexp.MustCompile("^>[ \t]*(Type `terma coach` for coach options\\.)$")
+	termaCandidateRe = regexp.MustCompile(">[ \t]*[*_`]*[ \t]*(?:::[ \t]*)?Terma ")
 )
 
 var (
@@ -39,35 +37,21 @@ func checkTermaLines(t *testing.T, text string) (kinds, habits map[string]bool, 
 	t.Helper()
 	kinds, habits = map[string]bool{}, map[string]bool{}
 	for i, raw := range strings.Split(newlineReplacer.Replace(text), "\n") {
-		fragment := raw
-		idx := strings.Index(raw, "> **:: Terma ")
-		if idx < 0 {
-			idx = strings.Index(raw, "> **Terma ")
-		}
-		if idx < 0 {
-			idx = strings.Index(raw, "> `:: Terma ")
-		}
-		if idx >= 0 {
-			fragment = raw[idx:]
+		fragment, idx := raw, -1
+		if loc := termaCandidateRe.FindStringIndex(raw); loc != nil {
+			idx, fragment = loc[0], raw[loc[0]:]
 		}
 		line := strings.TrimRightFunc(substituteGuideTemplate(fragment), unicode.IsSpace)
-		m := termaLineRe.FindStringSubmatch(line)
-		if m == nil {
-			m = codeLabelLineRe.FindStringSubmatch(line)
-		}
+		l, ok := parseTermaLine(line)
 		switch {
-		case m != nil:
-			habit := strings.TrimSpace(m[2])
-			if hasPlaceholder(habit) || hasPlaceholder(strings.TrimSpace(m[3])) {
-				t.Errorf("line %d still has a placeholder: %q", i+1, line)
-			}
-			kinds[m[1]] = true
-			if m[1] == "suggestion" && habit != "" && !strings.Contains(fragment, "<habit>") {
-				habits[habit] = true
+		case ok:
+			kinds[l.Kind] = true
+			if l.Kind == "suggestion" && l.Habit != "" && !strings.Contains(fragment, "<habit>") {
+				habits[l.Habit] = true
 			}
 		case muteLineRe.MatchString(line):
 			mutes++
-		case idx >= 0 || malformedRe.MatchString(line):
+		case idx >= 0:
 			t.Errorf("malformed Terma line %d: %q", i+1, line)
 		}
 	}
@@ -86,7 +70,7 @@ func TestGuideLineContract(t *testing.T) {
 			t.Errorf("missing suggestion habit %q", habit)
 		}
 	}
-	for _, legacy := range []string{"> **Terma check-in:** legacy format still parses.", "> **:: Terma check-in:** v7 format still parses."} {
+	for _, legacy := range []string{"> **Terma check-in:** legacy format still parses.", "> **:: Terma check-in:** v7 format still parses.", "> :: Terma check-in: plain label parses.", "> _:: Terma check-in_ italic label parses."} {
 		if seen, _, _ := checkTermaLines(t, legacy); !seen["check-in"] {
 			t.Errorf("legacy Terma line not recognised: %q", legacy)
 		}

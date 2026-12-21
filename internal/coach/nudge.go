@@ -26,9 +26,7 @@ const (
 )
 
 const (
-	MuteHint         = notifications.MuteHint
-	LinePrefix       = "> **:: Terma"
-	legacyLinePrefix = "> **Terma"
+	MuteHint = notifications.MuteHint
 )
 
 type kind struct {

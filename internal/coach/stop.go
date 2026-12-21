@@ -3,12 +3,20 @@ package coach
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
+const labelStyle = ":*_` \t"
+
 var (
-	codeLabelLineRe = regexp.MustCompile("^>[ \t]*`::[ \t]*Terma (check-in|suggestion|tip)(?:[ \t]*\u00b7[ \t]*(?P<habit>[^`:\n]{1,60}))?:?`:?[ \t]*(?P<text>\\S.*)$")
+	newlineReplacer = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+	termaLineRe     = regexp.MustCompile("^>[ \t]*(?P<open>[*_`]*)[ \t]*(?P<mark>::)?[ \t]*Terma (check-in|suggestion|tip)(?:[ \t]*\u00b7[ \t]*(?P<habit>[^:*_`\n]{1,60}))?[ \t]*(?:[:*_`]+[ \t]*|[ \t])(?P<text>[^\\s\u00b7].*)$")
 	placeholderRe   = regexp.MustCompile(`<[^<>\n]{1,80}>`)
 )
+
+type termaLine struct {
+	Kind, Habit, Text string
+}
 
 func (s Session) Stop(reply string, active bool) {
 	s.update(func(st *state) {
@@ -38,30 +46,75 @@ func (s Session) Replied(reply string) {
 
 func HasLine(reply string) bool { return TermaLines(reply) != "" }
 
-func isTermaLine(t string) bool {
-	if strings.HasPrefix(t, LinePrefix) || strings.HasPrefix(t, legacyLinePrefix) {
-		return true
+func parseTermaLine(raw string) (termaLine, bool) {
+	m := termaLineRe.FindStringSubmatch(strings.TrimRightFunc(raw, unicode.IsSpace))
+	if m == nil || (m[2] == "" && !strings.HasPrefix(m[1], "**")) {
+		return termaLine{}, false
 	}
-	m := codeLabelLineRe.FindStringSubmatch(t)
-	return m != nil && !hasPlaceholder(m[2]) && !hasPlaceholder(m[3])
+	habit := strings.TrimSpace(m[4])
+	body := strings.TrimSpace(m[5])
+	if strings.Trim(body, labelStyle) == "" || hasPlaceholder(habit) || hasPlaceholder(body) {
+		return termaLine{}, false
+	}
+	return termaLine{Kind: m[3], Habit: habit, Text: body}, true
 }
 
 func TermaLines(reply string) string {
-	var keep []string
-	in := false
-	for l := range strings.SplitSeq(reply, "\n") {
-		t := strings.TrimSpace(l)
-		switch {
-		case isTermaLine(t):
+	_, block := scanTermaLines(reply)
+	return block
+}
+
+func scanTermaLines(reply string) ([]termaLine, string) {
+	var (
+		lines     []termaLine
+		keep      []string
+		in        bool
+		inFence   bool
+		fenceChar byte
+		fenceLen  int
+	)
+	for raw := range strings.SplitSeq(newlineReplacer.Replace(reply), "\n") {
+		t := strings.TrimSpace(raw)
+		if inFence {
+			if ch, n := leadingFenceRun(t); ch == fenceChar && n >= fenceLen && strings.TrimSpace(t[n:]) == "" {
+				inFence, fenceChar, fenceLen = false, 0, 0
+			}
+			continue
+		}
+		if ch, n := leadingFenceRun(t); n >= 3 && (ch != '`' || !strings.ContainsRune(t[n:], '`')) {
+			inFence, fenceChar, fenceLen, in = true, ch, n, false
+			continue
+		}
+		if l, ok := parseTermaLine(raw); ok {
 			in = true
+			lines = append(lines, l)
 			keep = append(keep, t)
-		case in && strings.HasPrefix(t, ">"):
+			continue
+		}
+		in = in && strings.HasPrefix(t, ">")
+		if in {
 			keep = append(keep, t)
-		default:
-			in = false
 		}
 	}
-	return strings.Join(keep, "\n")
+	return lines, strings.Join(keep, "\n")
+}
+
+func leadingFenceRun(s string) (byte, int) {
+	if len(s) == 0 {
+		return 0, 0
+	}
+	ch := s[0]
+	if ch != '`' && ch != '~' {
+		return 0, 0
+	}
+	n := 0
+	for n < len(s) && s[n] == ch {
+		n++
+	}
+	if n < 3 {
+		return 0, 0
+	}
+	return ch, n
 }
 
 func hasPlaceholder(s string) bool {

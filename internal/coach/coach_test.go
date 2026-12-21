@@ -454,6 +454,10 @@ func TestTermaLinesRecognizesCurrentAndLegacyPrefixes(t *testing.T) {
 		"code in text":          "> `:: Terma tip` run `go test ./x/<pkg>` first.",
 		"bold v7":               "> **:: Terma check-in:** good work.",
 		"legacy":                "> **Terma check-in:** good work.",
+		"plain":                 "> :: Terma tip: x",
+		"italic":                "> _:: Terma check-in_ x",
+		"bold italic":           "> ***:: Terma suggestion · Scope:*** Split it.",
+		"code label code text":  "> `:: Terma check-in` `go test` passed.",
 	} {
 		t.Run(name, func(t *testing.T) {
 			reply := "Done.\n\n" + prefix + "\n> " + MuteHint + "\n\nMore."
@@ -469,7 +473,11 @@ func TestTermaLinesRecognizesCurrentAndLegacyPrefixes(t *testing.T) {
 		"no text":           "> `:: Terma check-in`",
 		"placeholder text":  "> `:: Terma check-in` <what went well>.",
 		"placeholder habit": "> `:: Terma tip · <habit>` Name the test.",
-		"unclosed label":    "> `:: Terma check-in good work.",
+		"no mark or bold":   "> Terma tip: x",
+		"not a kind":        "> :: Terma tips are not a kind.",
+		"style only text":   "> `:: Terma tip`:",
+		"style only bold":   "> **:: Terma tip:** **",
+		"indented":          "  > **Terma tip:** indented.",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if reply := "Done.\n\n" + line + "\n> " + MuteHint; HasLine(reply) {
