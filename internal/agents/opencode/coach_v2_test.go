@@ -3,6 +3,7 @@ package opencode
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,7 +52,7 @@ const call = async (sessionID, id, extra) => {
   await hooks.get("tool.execute.after")(input)
   out[sessionID + ":" + id] = input.result?.content ?? null
 }
-await call("ses_p", "c1", { status: "completed", result: { output: { exitCode: 2 }, content: [{ type: "text", text: "FAIL" }], metadata: { exit: 2 } } })
+await call("ses_p", "c1", { status: "completed", result: { output: { exitCode: 2, output: "--- FAIL: TestRedirect\n" + "x".repeat(5000) }, content: [{ type: "text", text: "FAIL" }], metadata: { exit: 2 } } })
 const fail = (id, error) => {
   ev("session.tool.input.started", "ses_p", { assistantMessageID: "msg_a", id, name: "read" })
   ev("session.tool.called", "ses_p", { assistantMessageID: "msg_a", id, input: { path: "notes.txt" } })
@@ -159,7 +160,7 @@ exit 0
 	if p := payloads[eventNotify][1]; p["observe_only"] != true || p["turn_id"] != "msg_u" || p["prompt"] != nil || p["prompt_hash"] == nil {
 		t.Errorf("notify = %v", p)
 	}
-	if p := payloads[eventCoachTool][0]; p["failed"] != true || p["observe_only"] != nil || p["turn_id"] != "msg_u" || p["call_id"] != "c1" {
+	if p := payloads[eventCoachTool][0]; p["failed"] != true || p["observe_only"] != nil || p["turn_id"] != "msg_u" || p["call_id"] != "c1" || !strings.HasPrefix(fmt.Sprint(p["error"]), "--- FAIL: TestRedirect\n") || len(fmt.Sprint(p["error"])) > 2100 {
 		t.Errorf("tool = %v", p)
 	}
 	if p := payloads[eventCoachTool][1]; p["failed"] != true || p["observe_only"] != true || p["error"] != "File not found: notes.txt" || p["call_id"] != "c2" || p["turn_id"] != "msg_u" {

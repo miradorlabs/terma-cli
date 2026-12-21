@@ -1516,7 +1516,9 @@ async function server(input) {
       const exit = out?.metadata?.exit
       const turn = entry1(s).coachTurns.get(inp.callID)
       const observeOnly = typeof out?.output !== "string"
-      const text = await hookText("opencode-tool", { ...base(s), turn_id: turn, observe_only: observeOnly || undefined, tool: inp.tool, call_id: inp.callID, args, failed: Number.isInteger(exit) && exit !== 0 })
+      const failed = Number.isInteger(exit) && exit !== 0
+      const error = failed ? truncate(str(out?.output), MAX_COACH_ERROR) || undefined : undefined
+      const text = await hookText("opencode-tool", { ...base(s), turn_id: turn, observe_only: observeOnly || undefined, tool: inp.tool, call_id: inp.callID, args, failed, error })
       if (text && !observeOnly) out.output += "\n\n" + text
     }),
 
@@ -1890,6 +1892,7 @@ async function coachTool2(s, input) {
     if (s.parentID) return
     const e = data2(s)
     const exit = input.result.metadata?.exit
+    const failed = Number.isInteger(exit) && exit !== 0
     payload = {
       ...base(s),
       turn_id: e.steps.get(input.messageID)?.turn || e.turn || undefined,
@@ -1897,7 +1900,8 @@ async function coachTool2(s, input) {
       tool: str(input.tool),
       call_id: input.id,
       args: input.input,
-      failed: Number.isInteger(exit) && exit !== 0,
+      failed,
+      error: failed ? truncate(str(input.result.output?.output), MAX_COACH_ERROR) || undefined : undefined,
     }
   })
   if (!payload?.tool) return
