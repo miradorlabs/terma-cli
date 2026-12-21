@@ -217,7 +217,7 @@ jobs:
       # OpenCode's oldest supported build of each major (internal/agents/opencode/minimum_version.go)
       # and its latest of each: OpenCode 1's in shard opencode-1, OpenCode 2's in opencode-2.
       TERMA_E2E_OPENCODE_VERSIONS: ${{ matrix.shard == 'opencode-2' && '2.0.0,2.4.1' || '1.16.0,1.19.6' }}
-      TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.0"
+      TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.1"
       TERMA_E2E_DSH_VERSIONS: "0.2.0-rc.2"
       TERMA_E2E_COPILOT_VERSIONS: "1.0.96"
       # OMP's oldest supported build (internal/agents/omp/minimum_version.go) and its latest.
@@ -307,7 +307,7 @@ jobs:
       TERMA_E2E: "1"
       TERMA_E2E_ONLY: ${{ matrix.shard }}
       TERMA_E2E_OPENCODE_VERSIONS: "1.16.0"
-      TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.0"
+      TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.1"
       TERMA_E2E_GROK_VERSIONS: "1.0.92"
       TERMA_E2E_PI_VERSIONS: "1.5.0"
       TERMA_E2E_BINARY: ${{ github.workspace }}\test\e2e\bin\terma.exe
