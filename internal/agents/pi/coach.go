@@ -38,10 +38,11 @@ const (
 
 func coachEvents() map[string]agents.Handler {
 	return map[string]agents.Handler{
-		eventCoachPrompt:     coachPrompt,
-		eventCoachTool:       coachTool,
-		name + "-coach-stop": coachStop,
-		name + "-command":    coachCommand,
+		eventCoachPrompt:        coachPrompt,
+		eventCoachTool:          coachTool,
+		name + "-coach-stop":    coachStop,
+		name + "-coach-compact": coachCompact,
+		name + "-command":       coachCommand,
 	}
 }
 
@@ -95,6 +96,13 @@ func coachStop(_ context.Context, env hookrun.Env) error {
 		return nil
 	}
 	s.Stop(in.Reply, false)
+	return nil
+}
+
+func coachCompact(_ context.Context, env hookrun.Env) error {
+	if _, s, ok := readCoach(env); ok {
+		s.Compacted()
+	}
 	return nil
 }
 

@@ -1557,6 +1557,12 @@ function coach(pi: any) {
     await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: textOf(last?.content) })
     return undefined
   }))
+  pi.on("session_compact", guard(async (_event, ctx) => {
+    const id = sessionIdOf(ctx)
+    if (!id || link()) return undefined
+    await coachHook("coach-compact", { session_id: id, cwd: cwdOf(ctx) })
+    return undefined
+  }))
 }
 
 export default async function (pi: any) {

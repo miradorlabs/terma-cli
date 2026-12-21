@@ -139,3 +139,35 @@ func TestPiAbortedEndSkipsCoachStop(t *testing.T) {
 		t.Fatalf("stop replies = %v", replies)
 	}
 }
+
+func TestPiCoachResendsTheGuideAfterCompaction(t *testing.T) {
+	dir := t.TempDir()
+	hookruntest.CoachOn(t, dir)
+	prompt := func(step int) string {
+		return piCoachRun(t, dir, step, "pi-coach-prompt", map[string]any{"prompt": "fix the upload retry"})
+	}
+	if got := prompt(1); !strings.Contains(got, "Terma coach v8 is on") {
+		t.Fatalf("first = %q", got)
+	}
+	if got := prompt(2); strings.Contains(got, "Terma coach v8 is on") {
+		t.Fatalf("second = %q", got)
+	}
+	piCoachRun(t, dir, 3, "pi-coach-compact", map[string]any{})
+	if got := prompt(4); !strings.Contains(got, "Terma coach v8 is on") {
+		t.Fatalf("after compaction = %q", got)
+	}
+}
+
+func TestPiReplayForwardsEachCompactionToTheCoach(t *testing.T) {
+	t.Parallel()
+	r := replay(t, recording("1.6.1", "23-two-compactions.1"), replayOptions{})
+	hooks := r.hooks("pi-coach-compact")
+	if len(hooks) != 2 {
+		t.Fatalf("coach-compact hooks = %d, want 2", len(hooks))
+	}
+	for _, h := range hooks {
+		if gstr(h, "session_id") == "" {
+			t.Errorf("coach-compact without a session: %v", h)
+		}
+	}
+}

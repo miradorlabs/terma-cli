@@ -75,7 +75,7 @@ func TestEventNamesAreStable(t *testing.T) {
 		"muse-drain", "muse-interrupt", "muse-post-tool-batch", "muse-post-tool-use", "muse-session-end", "muse-session-start", "muse-stop",
 		"omp-command", "omp-compaction", "omp-context", "omp-file-edit", "omp-interrupt", "omp-notify", "omp-prompt", "omp-session-end", "omp-session-start", "omp-skill", "omp-stop", "omp-title", "omp-tool", "omp-tool-reach",
 		"opencode-file-edit", "opencode-idle", "opencode-interrupt", "opencode-notify", "opencode-prompt", "opencode-session-end", "opencode-session-start", "opencode-stop", "opencode-tool", "opencode-tool-reach",
-		"pi-coach-prompt", "pi-coach-stop", "pi-coach-tool", "pi-command", "pi-file-edit", "pi-prompt", "pi-session-end", "pi-session-start", "pi-tool-reach",
+		"pi-coach-compact", "pi-coach-prompt", "pi-coach-stop", "pi-coach-tool", "pi-command", "pi-file-edit", "pi-prompt", "pi-session-end", "pi-session-start", "pi-tool-reach",
 		"post-tool-batch", "post-tool-use", "post-tool-use-failure", "pre-tool-use", "session-end", "session-start", "stop", "stop-failure", "subagent-start", "subagent-stop",
 		"user-prompt-submit",
 	}
