@@ -3,6 +3,90 @@
   "id": "claude-opus-5-6",
   "steps": [
     {
+      "at": "2026-12-21T20:12:33.297969719Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/platform_ids/Amazon Bedrock (bedrock-runtime)",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "platform_ids",
+            "Amazon Bedrock (bedrock-runtime)"
+          ],
+          "title": "Platform id added: Amazon Bedrock (bedrock-runtime)",
+          "impact": "notable",
+          "before": null,
+          "after": "global.anthropic.claude-opus-5-6",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/platform_ids/Claude Models on Google Cloud (Google managed)",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "platform_ids",
+            "Claude Models on Google Cloud (Google managed)"
+          ],
+          "title": "Platform id added: Claude Models on Google Cloud (Google managed)",
+          "impact": "notable",
+          "before": null,
+          "after": "claude-opus-5-6",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+997 −390 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -73,6 +73,8 @@\n | Platform | Model ID |\n | :---- | :---- |\n | Claude API | `claude-opus-5-6` |\n+| [Amazon Bedrock (bedrock-runtime)](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy) | `global.anthropic.claude-opus-5-6` |\n+| [Claude Models on Google Cloud (Google managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed) | `claude-opus-5-6` |\n | [Microsoft Foundry](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry) | `claude-opus-5-6` |\n | [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws) | `claude-opus-5-6` |\n | [Claude Models on Google Cloud (Anthropic managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed) | `claude-opus-5-6` |\n@@ -110,7 +112,7 @@\n | [Status](https://platform.claude.com/docs/en/about-claude/model-deprecations) | Active (latest) |\n | Released | December 21, 2026 |\n | Retirement | Not sooner than December 21, 2027 |\n-| Platforms | Claude API, [Microsoft Foundry](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry), [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws), [Claude Models on Google Cloud (Anthropic managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed) |\n+| Platforms | Claude API, [Amazon Bedrock (bedrock-runtime)](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy), [Claude Models on Google Cloud (Google managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed), [Microsoft Foundry](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry), [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws), [Claude Models on Google Cloud (Anthropic managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed) |\n \n On Microsoft Foundry, Claude Opus 5.6 requires the **Hosted on Anthropic** [hosting option](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry#hosting-options).\n \n",
+          "stats": {
+            "added_chars": 997,
+            "removed_chars": 390
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+560 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -18,6 +18,7 @@\n * [Editing earlier turns returns an error by default](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#editing-earlier-turns)\n * [Structured outputs can stop without matching your schema](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#schema-checks)\n * [Most nonstandard schema keywords return an error](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#schema-keywords)\n+* [Computer use on Amazon Bedrock requires the toolset](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#computer-use-toolset)\n * [Some MCP server names return an error](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#mcp-server-names)\n * [Fast mode requests can return an error](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#fast-mode)\n * [Extended batch output isn’t available](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#extended-batch-output)\n@@ -46,6 +47,7 @@\n \n With [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) or [strict tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use), Claude Opus 5.6 can fail to produce output that matches your schema.\n The response then ends with the `schema_enforcement_failed` stop reason.\n+Amazon Bedrock returns an error instead.\n \n Before you parse JSON or run a strict tool call, [check the stop reason and handle failures](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#schema-checks).\n \n@@ -53,6 +55,11 @@\n \n With structured outputs or strict tool use, Claude Opus 5.6 returns a 400 error for most keywords that aren’t part of JSON Schema.\n [Remove or replace nonstandard keywords](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#schema-keywords) such as `nullable`, even if Claude Opus 5.5 accepts them.\n+\n+### Computer use on Amazon Bedrock requires the toolset\n+\n+Claude Opus 5.6 returns a 400 error for the `computer_20251124` tool, which Claude Opus 5.5 accepts on Amazon Bedrock.\n+If you use that tool, [move to the `computer_toolset_20260801` toolset](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#computer-use-on-amazon-bedrock) and update your agent loop.\n \n ### Some MCP server names return an error\n \n",
+          "stats": {
+            "added_chars": 560,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T19:52:04.300099161Z",
       "event": "changed",
       "changes": [

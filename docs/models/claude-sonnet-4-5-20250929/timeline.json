@@ -3,6 +3,33 @@
   "id": "claude-sonnet-4-5-20250929",
   "steps": [
     {
+      "at": "2026-12-21T20:12:33.297969719Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+74 −97 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -138,7 +138,7 @@\n \n | Retirement date | Deprecated model | Recommended replacement |\n | ----- | ----- | ----- |\n-| November 30, 2026 | `claude-sonnet-4-5-20250929` | `claude-sonnet-5-6` or `claude-sonnet-5-5` |\n+| November 30, 2026 | `claude-sonnet-4-5-20250929` | `claude-sonnet-5-6` |\n \n This retirement includes `claude-sonnet-4-5`, the same model’s ID without a date.\n \n",
+          "stats": {
+            "added_chars": 74,
+            "removed_chars": 97
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T19:37:31.746835842Z",
       "event": "changed",
       "changes": [

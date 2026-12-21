@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T19:52:04.300099161Z",
+  "generated_at": "2026-12-21T20:12:33.297969719Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -50,8 +50,8 @@
         "claude"
       ],
       "last_change": {
-        "at": "2026-12-21T19:52:04.300099161Z",
-        "changes": 7
+        "at": "2026-12-21T20:12:33.297969719Z",
+        "changes": 4
       },
       "probed": true
     },
@@ -73,8 +73,8 @@
         "claude"
       ],
       "last_change": {
-        "at": "2026-12-21T19:52:04.300099161Z",
-        "changes": 8
+        "at": "2026-12-21T20:12:33.297969719Z",
+        "changes": 4
       },
       "probed": true
     },
@@ -1405,7 +1405,7 @@
         "copilot"
       ],
       "last_change": {
-        "at": "2026-12-21T19:37:31.746835842Z",
+        "at": "2026-12-21T20:12:33.297969719Z",
         "changes": 1
       },
       "probed": true

@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T19:52:04.300099161Z",
+  "generated_at": "2026-12-21T20:12:33.297969719Z",
   "events": [
+    {
+      "at": "2026-12-21T20:12:33.297969719Z",
+      "model": "claude-sonnet-5-6",
+      "vendor": "anthropic",
+      "name": "Claude Sonnet 5.6",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Platform id added: Amazon Bedrock (bedrock-runtime)",
+        "Platform id added: Claude Models on Google Cloud (Google managed)",
+        "Model page changed (+1001 −390 chars)"
+      ]
+    },
+    {
+      "at": "2026-12-21T20:12:33.297969719Z",
+      "model": "claude-opus-5-6",
+      "vendor": "anthropic",
+      "name": "Claude Opus 5.6",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Platform id added: Amazon Bedrock (bedrock-runtime)",
+        "Platform id added: Claude Models on Google Cloud (Google managed)",
+        "Model page changed (+997 −390 chars)"
+      ]
+    },
     {
       "at": "2026-12-21T19:52:04.300099161Z",
       "model": "claude-sonnet-5-6",
@@ -2461,31 +2487,6 @@
       "highlights": [
         "Name: GPT-5.4 Mini → GPT-5.4 mini",
         "Model page changed (+399 −399 chars)"
-      ]
-    },
-    {
-      "at": "2026-11-12T18:27:17.685902446Z",
-      "model": "gemini-4-hydrogen",
-      "vendor": "google",
-      "name": "Gemini 4 Hydrogen",
-      "event": "changed",
-      "changes": 3,
-      "highlights": [
-        "Knowledge cutoff: now 2026-03",
-        "Open weights: now no",
-        "Sampling parameters: now yes"
-      ]
-    },
-    {
-      "at": "2026-11-12T18:17:01.427562636Z",
-      "model": "gemini-4-hydrogen",
-      "vendor": "google",
-      "name": "Gemini 4 Hydrogen",
-      "event": "changed",
-      "changes": 2,
-      "highlights": [
-        "Default effort: now medium",
-        "Reasoning effort: now xhigh, high, medium, low"
       ]
     }
   ]
