@@ -1522,14 +1522,14 @@ function coach(pi: any) {
   }))
   pi.on("before_agent_start", guard(async (event, ctx) => {
     const id = sessionIdOf(ctx)
-    if (!id) return undefined
+    if (!id || link()) return undefined
     const text = await coachHook("coach-prompt", { session_id: id, cwd: cwdOf(ctx), prompt: typeof event?.prompt === "string" ? event.prompt : "" })
     return text ? { message: { customType: "terma", content: text, display: false } } : undefined
   }))
   pi.on("tool_result", guard(async (event, ctx) => {
     const id = sessionIdOf(ctx)
     const tool = str(event?.toolName)
-    if (!id || !tool) return undefined
+    if (!id || !tool || link()) return undefined
     const s = st.sessions.get(id)
     const call = str(event?.toolCallId)
     const entry = s?.tools.get(call)?.entry
@@ -1551,7 +1551,7 @@ function coach(pi: any) {
   }))
   pi.on("agent_end", guard(async (event, ctx) => {
     const id = sessionIdOf(ctx)
-    if (!id) return undefined
+    if (!id || link()) return undefined
     const last = lastAssistant(event?.messages)
     if (event?.aborted === true || last?.stopReason === "aborted") return undefined
     await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: textOf(last?.content) })

@@ -1116,6 +1116,11 @@ func TestReplaySubagent(t *testing.T) {
 			if len(r.hooks("pi-session-start")) == 0 {
 				t.Errorf("child %s: no session start", n)
 			}
+			for _, e := range []string{"pi-coach-prompt", "pi-coach-tool", "pi-coach-stop"} {
+				if got := len(r.hooks(e)); got != 0 {
+					t.Errorf("child %s: %d %s hooks; nested workers stay uncoached", n, got, e)
+				}
+			}
 
 			other := exec.Command("sleep", "30")
 			if err := other.Start(); err != nil {
@@ -1133,6 +1138,9 @@ func TestReplaySubagent(t *testing.T) {
 				if _, ok := h.Payload["parent_session_id"]; ok {
 					t.Errorf("unrelated pid: %s names a parent", h.Event)
 				}
+			}
+			if len(u.hooks("pi-coach-prompt")) == 0 {
+				t.Errorf("child %s, unrelated pid: not coached", n)
 			}
 		}
 	})
