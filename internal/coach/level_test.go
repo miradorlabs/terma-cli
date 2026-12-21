@@ -3,6 +3,7 @@ package coach
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -224,9 +225,13 @@ func TestGuideFallbackFiresOncePerTurn(t *testing.T) {
 			t.Fatalf("fallback fired at turn 0: %q", out)
 		}
 
+		refresh := render(testGuide(t), prof, SectionRefresh, s.Level)
+		if refresh == "" {
+			t.Fatal("the guide has no refresh section")
+		}
 		out := s.Prompt(prof, "explain how routing works")
 		nudges := s.Nudges()
-		if !strings.Contains(out, "Terma coach v8 is on") || len(nudges) != 1 || nudges[0].Kind != kindCore {
+		if out != refresh || len(nudges) != 1 || nudges[0].Kind != kindCore {
 			t.Fatalf("turn 1 fallback = %q, nudges = %+v", out, nudges)
 		}
 
@@ -239,7 +244,7 @@ func TestGuideFallbackFiresOncePerTurn(t *testing.T) {
 
 		out = s.Prompt(prof, "now explain the spool")
 		nudges = s.Nudges()
-		if !strings.Contains(out, "Terma coach v8 is on") || len(nudges) != 1 || nudges[0].Kind != kindCore {
+		if out != refresh || len(nudges) != 1 || nudges[0].Kind != kindCore {
 			t.Fatalf("turn 2 fallback = %q, nudges = %+v", out, nudges)
 		}
 	})
@@ -425,4 +430,47 @@ func TestPerLevelSectionVariants(t *testing.T) {
 			t.Fatalf("Parse oversized core@guide = %v, want size cap error", err)
 		}
 	})
+}
+
+func TestQuietTurnsResendCoreOnlyEveryTenth(t *testing.T) {
+	s := open(t, t.TempDir())
+	s.Level = notifications.NudgesGuide
+	s.Start(prof)
+	core := s.renderCore(testGuide(t), prof)
+	refresh := render(testGuide(t), prof, SectionRefresh, s.Level)
+	for turn := 1; turn <= 3*CoreEvery; turn++ {
+		want := refresh
+		if turn%CoreEvery == 0 {
+			want = core
+		}
+		if out := s.Prompt(prof, "question "+strconv.Itoa(turn)); out != want {
+			t.Fatalf("turn %d = %q, want %q", turn, out, want)
+		}
+	}
+	s.Compacted()
+	if out := s.Prompt(prof, "after the compaction"); out != core {
+		t.Fatalf("after compaction = %q, want the core guide", out)
+	}
+	if out := s.Prompt(prof, "and the next one"); out != refresh {
+		t.Fatalf("turn after the resend = %q, want the refresh line", out)
+	}
+}
+
+func TestGuideWithoutRefreshStaysSilentOnQuietTurns(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	s.Level = notifications.NudgesGuide
+	src := filepath.Join(t.TempDir(), "coach.md")
+	head, rest, _ := strings.Cut(string(guideData(t)), "<!-- section: refresh -->")
+	_, tail, _ := strings.Cut(rest, "<!-- section: ")
+	if err := os.WriteFile(src, []byte(head+"<!-- section: "+tail), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UseGuide(dir, src); err != nil {
+		t.Fatal(err)
+	}
+	s.Start(prof)
+	if out := s.Prompt(prof, "explain how routing works"); out != "" || len(s.Nudges()) != 0 {
+		t.Fatalf("quiet turn = %q, %+v", out, s.Nudges())
+	}
 }

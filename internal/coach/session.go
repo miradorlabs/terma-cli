@@ -22,6 +22,7 @@ import (
 const (
 	FailThreshold    = 3
 	LoopThreshold    = 3
+	CoreEvery        = 10
 	Retention        = 48 * time.Hour
 	sessionsDir      = "sessions"
 	lockWait         = 300 * time.Millisecond
@@ -98,6 +99,7 @@ type state struct {
 	Turn         int                 `json:"turn,omitempty"`
 	BigTurnAt    int                 `json:"big_turn_at,omitempty"`
 	FallbackTurn int                 `json:"fallback_turn,omitempty"`
+	CoreTurn     int                 `json:"core_turn,omitempty"`
 	TurnCalls    int                 `json:"turn_calls,omitempty"`
 	TurnEdits    int                 `json:"turn_edits,omitempty"`
 	TurnCode     int                 `json:"turn_code,omitempty"`
@@ -337,6 +339,7 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	parts, shown := []string{}, false
 	if core != "" {
 		parts = append(parts, core)
+		st.CoreTurn = st.Turn
 		s.recordDelivery(d, pending{Kind: kindCore}, core)
 	}
 	if st.Sections == nil {
@@ -371,7 +374,11 @@ func (s Session) deliver(st *state, d Doc, p Profile, core string) string {
 	}
 	st.Pending = nil
 	if len(parts) == 0 && lv.fallback && st.Turn > 0 && st.FallbackTurn != st.Turn {
-		if fb := s.renderCore(d, p); fb != "" {
+		fb := render(d, p, SectionRefresh, s.Level)
+		if st.Turn-st.CoreTurn >= CoreEvery {
+			fb, st.CoreTurn = s.renderCore(d, p), st.Turn
+		}
+		if fb != "" {
 			parts = append(parts, fb)
 			s.recordDelivery(d, pending{Kind: kindCore}, fb)
 		}

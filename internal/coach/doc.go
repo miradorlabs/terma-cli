@@ -15,6 +15,7 @@ import (
 
 const (
 	SectionCore         = "core"
+	SectionRefresh      = "refresh"
 	SectionToolFailures = "tool-failures"
 	SectionLoops        = "loops"
 	SectionPromptHabits = "prompt-habits"
@@ -65,7 +66,7 @@ func (d Doc) sectionFor(name, level string) string {
 }
 
 func isKnownSection(name string) bool {
-	if slices.Contains(Sections, name) {
+	if name == SectionRefresh || slices.Contains(Sections, name) {
 		return true
 	}
 	if suffix, ok := strings.CutPrefix(name, "nudge-"); ok {
