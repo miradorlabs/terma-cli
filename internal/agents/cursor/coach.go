@@ -40,6 +40,9 @@ func coachCall(in *cursorHookInput, failed bool) coach.Call {
 	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, coachEditTools[in.ToolName])
 	c.ID, c.Input = in.ToolUseID, string(in.ToolInput)
 	c.Failed = failed && strings.TrimSpace(string(in.IsInterrupt)) != "true"
+	if c.Failed {
+		c.Error = in.ErrorMessage
+	}
 	return c
 }
 

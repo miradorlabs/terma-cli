@@ -40,17 +40,24 @@ func coachTool(ctx context.Context, env hookrun.Env, in *hookInput, hook string)
 	if !ok || in.ToolName == "" {
 		return
 	}
+	s.Observe(coachCall(in, hook))
+	_ = printCoach(ctx, env, hook, s, s.Take(coachProfile))
+}
+
+func coachCall(in *hookInput, hook string) coach.Call {
 	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, editTools[in.ToolName])
 	c.ID = cmp.Or(in.ToolUseID, in.ToolCallID)
 	c.Failed = hook == "PostToolUseFailure" || in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success"
 	if c.Failed && c.ID == "" {
 		c.FailHook = hook
 	}
+	if c.Failed {
+		c.Error = in.ToolResult.Text
+	}
 	if c.Edit {
 		c.Files = editedPaths(in.ToolInput)
 	}
-	s.Observe(c)
-	_ = printCoach(ctx, env, hook, s, s.Take(coachProfile))
+	return c
 }
 
 func printCoach(ctx context.Context, env hookrun.Env, hook string, s coach.Session, text string) error {

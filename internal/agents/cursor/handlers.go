@@ -51,6 +51,7 @@ type cursorHookInput struct {
 	ToolUseID            string          `json:"tool_use_id"`
 	Duration             json.RawMessage `json:"duration"`
 	FailureType          string          `json:"failure_type"`
+	ErrorMessage         string          `json:"error_message"`
 	IsInterrupt          json.RawMessage `json:"is_interrupt"`
 	ModelParams          []struct {
 		ID    string `json:"id"`

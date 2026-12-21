@@ -39,6 +39,10 @@ func coachObserve(env hookrun.Env, in *antigravityHookInput) {
 	if !ok || in.ToolCall == nil || in.ToolCall.Name == "" {
 		return
 	}
+	s.Observe(observedCall(in))
+}
+
+func observedCall(in *antigravityHookInput) coach.Call {
 	name, args := in.ToolCall.Name, in.ToolCall.Args
 	lower := strings.ToLower(name)
 	files := antigravityCallEditedPaths(name, args)
@@ -47,6 +51,7 @@ func coachObserve(env hookrun.Env, in *antigravityHookInput) {
 		Shape:   coach.InputShapeWith(args, []string{"CommandLine", "command"}, []string{"TargetFile", "AbsolutePath", "path"}),
 		Input:   coach.CanonicalInput(args),
 		Failed:  strings.TrimSpace(in.Error) != "",
+		Error:   in.Error,
 		Edit:    len(files) > 0 || strings.Contains(lower, "edit") || strings.Contains(lower, "write"),
 		Command: antigravityCommandLine(args),
 		Files:   files,
@@ -54,7 +59,7 @@ func coachObserve(env hookrun.Env, in *antigravityHookInput) {
 	if c.Edit && len(files) == 1 {
 		c.Result = coach.FileDigest(files[0])
 	}
-	s.Observe(c)
+	return c
 }
 
 func antigravityCommandLine(args json.RawMessage) string {

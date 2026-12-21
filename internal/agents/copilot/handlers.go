@@ -27,6 +27,7 @@ type hookInput struct {
 	StopHookActive bool            `json:"stop_hook_active"`
 	ToolResult     struct {
 		ResultType string `json:"result_type"`
+		Text       string `json:"text_result_for_llm"`
 	} `json:"tool_result"`
 }
 

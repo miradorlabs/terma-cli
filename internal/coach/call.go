@@ -7,7 +7,25 @@ import (
 )
 
 func CallFrom(tool string, input, response json.RawMessage, edit bool) Call {
-	return Call{Tool: tool, Shape: InputShape(input), Input: CanonicalInput(input), Failed: Failed(response), Edit: edit, Command: commandOf(input)}
+	c := Call{Tool: tool, Shape: InputShape(input), Input: CanonicalInput(input), Failed: Failed(response), Edit: edit, Command: commandOf(input)}
+	if c.Failed {
+		c.Error = ErrorText(response)
+	}
+	return c
+}
+
+func ErrorText(response json.RawMessage) string {
+	var r map[string]json.RawMessage
+	if json.Unmarshal(response, &r) != nil {
+		return ""
+	}
+	for _, k := range []string{"error", "stderr", "output", "message"} {
+		var s string
+		if raw, ok := r[k]; ok && json.Unmarshal(raw, &s) == nil && strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 func commandOf(input json.RawMessage) string {
