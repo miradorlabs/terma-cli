@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T18:41:14.459496757Z",
+  "generated_at": "2026-12-21T20:01:02.098826999Z",
   "versions": [
     {
       "harness": "claude",
@@ -45,26 +45,36 @@
       "name": "Codex app",
       "version": "26.1215.61830",
       "released_at": "2026-12-21T13:27:08Z",
-      "captured_at": "2026-12-21T13:45:51.866828827Z",
+      "captured_at": "2026-12-21T20:01:02.098826999Z",
       "platforms": [
         "darwin/arm64"
       ],
-      "support": "untested",
+      "support": "supported",
       "previous": "26.1215.41732",
-      "changes": 0,
-      "categories": {},
+      "changes": 15,
+      "categories": {
+        "binary": 2,
+        "cli": 4,
+        "network": 3,
+        "prompt": 2,
+        "request": 1,
+        "storage": 3
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
-        "notable": 0
+        "informational": 5,
+        "notable": 10
       },
       "undocumented": null,
-      "highlights": [],
-      "signing": null,
-      "partial": true,
-      "attempted_at": "2026-12-21T13:45:51.866828827Z",
-      "attempts": 1
+      "highlights": [
+        "Injected context changed (+1798 −1798 chars)",
+        "System prompt changed (+180 −180 chars)",
+        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-21T20:01:02.098826999Z",
+      "attempts": 2
     },
     {
       "harness": "claude-desktop",

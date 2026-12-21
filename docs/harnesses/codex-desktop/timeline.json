@@ -5,7 +5,128 @@
     {
       "version": "26.1215.61830",
       "previous": "26.1215.41732",
-      "changes": []
+      "changes": [
+        {
+          "id": "prompt.context.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+1798 −1798 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.3.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+180 −180 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: Codex Desktop/0.179.0-alpha.5.1 (Mac OS <os-release>; arm… → Codex Desktop/0.179.0 (Mac OS <os-release>; arm64) unknow…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CODEX_MCP_PARENT_PID: 2504 → 2557",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,10436787055571982468,1593436293959756631,524288 --field-trial-handle=1718379636,r,8990503884599333549,15550103355217792534,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,5853340385558709755,4691803231201518068,4 --trace-process-track-uuid=3190708992871164437",
+          "category": "cli",
+          "op": "added",
+          "title": "The processes between the app and its agent added",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,8089950051880888466,14230433494087231905,524288 --field-trial-handle=1718379636,r,1833500807236343478,17690202687111175104,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,5511989616685154700,11633648782062178858,4 --trace-process-track-uuid=3190708992871164437",
+          "category": "cli",
+          "op": "removed",
+          "title": "The processes between the app and its agent removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT clients2.google.com.error",
+          "category": "network",
+          "op": "changed",
+          "title": "Network request CONNECT clients2.google.com error changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT accounts.google.com",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: CONNECT accounts.google.com",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT www.google.com",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: CONNECT www.google.com",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "storage.memories.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk memories format changed: \"sqlite-shm\" → \"\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.queue.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk queue format changed: \"sqlite-shm\" → \"\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.state.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk state format changed: \"sqlite-shm\" → \"\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.version",
+          "category": "binary",
+          "op": "changed",
+          "title": "Runs its agent's build 0.179.0 (was 0.179.0-alpha.5.1)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "binary.app.build",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary app.build: 45005 → 46709",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
     },
     {
       "version": "26.1215.41732",
