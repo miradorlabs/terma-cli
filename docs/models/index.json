@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T21:11:42.990181806Z",
+  "generated_at": "2026-12-21T21:52:00.668129216Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -97,8 +97,8 @@
         "codex-desktop"
       ],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -139,8 +139,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -160,8 +160,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -265,8 +265,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -331,8 +331,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -375,8 +375,8 @@
         "codex-desktop"
       ],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -396,8 +396,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -461,8 +461,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -629,8 +629,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -650,8 +650,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -671,8 +671,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -818,8 +818,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -839,8 +839,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 3
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -902,8 +902,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 3
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -983,8 +983,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -1004,7 +1004,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
+        "at": "2026-12-21T21:52:00.668129216Z",
         "changes": 1
       },
       "probed": false
@@ -1109,8 +1109,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 3
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -1130,7 +1130,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
+        "at": "2026-12-21T21:52:00.668129216Z",
         "changes": 1
       },
       "probed": false
@@ -1256,7 +1256,7 @@
       "reasoning": null,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
+        "at": "2026-12-21T21:52:00.668129216Z",
         "changes": 1
       },
       "probed": false
@@ -1531,8 +1531,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 2
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -1552,7 +1552,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-21T20:24:22.544401347Z",
+        "at": "2026-12-21T21:52:00.668129216Z",
         "changes": 1
       },
       "probed": false
@@ -1591,8 +1591,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -1612,8 +1612,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-18T22:10:25.305246362Z",
-        "changes": 4
+        "at": "2026-12-21T21:52:00.668129216Z",
+        "changes": 1
       },
       "probed": false
     },

@@ -31,7 +31,8 @@
   },
   "provenance": {
     "context_window": {
-      "openai-docs": 1050000
+      "openai-docs": 1050000,
+      "openrouter": 1050000
     },
     "description": {
       "openai-docs": "Investigate vulnerabilities in code and binaries, then verify fixes."
@@ -50,35 +51,46 @@
     "input_modalities": {
       "openai-docs": [
         "text"
+      ],
+      "openrouter": [
+        "text"
       ]
     },
     "max_input": {
       "openai-docs": 922000
     },
     "max_output": {
-      "openai-docs": 128000
+      "openai-docs": 128000,
+      "openrouter": 128000
     },
     "name": {
-      "openai-docs": "GPT-6.2 Cyber"
+      "openai-docs": "GPT-6.2 Cyber",
+      "openrouter": "GPT-6.2 Cyber"
     },
     "output_modalities": {
       "openai-docs": [
         "text"
+      ],
+      "openrouter": [
+        "text"
       ]
     },
     "reasoning": {
-      "openai-docs": true
+      "openai-docs": true,
+      "openrouter": true
     },
     "structured_outputs": {
       "openai-docs": true
     },
     "tool_calling": {
-      "openai-docs": false
+      "openai-docs": false,
+      "openrouter": false
     }
   },
   "disagreements": [],
   "sources": {
-    "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.2-cyber"
+    "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.2-cyber",
+    "openrouter": "https://openrouter.ai/openai/gpt-6.2-cyber"
   },
   "docs": {
     "overview": {

@@ -3,6 +3,33 @@
   "id": "gpt-6.1-sol",
   "steps": [
     {
+      "at": "2026-12-21T21:52:00.668129216Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+0 −88 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -63,12 +63,10 @@\n | Realtime | `v1/realtime` | Not supported |\n | Realtime translation | `v1/realtime/translations` | Not supported |\n | Realtime transcription | `v1/realtime/transcription_sessions` | Not supported |\n-| Assistants | `v1/assistants` | Not supported |\n | Batch | `v1/batches` | Supported |\n | Fine-tuning | `v1/fine-tuning` | Not supported |\n | Embeddings | `v1/embeddings` | Not supported |\n | Image generation | `v1/images/generations` | Not supported |\n-| Videos | `v1/videos` | Not supported |\n | Image edit | `v1/images/edits` | Not supported |\n | Speech generation | `v1/audio/speech` | Not supported |\n | Transcription | `v1/audio/transcriptions` | Not supported |\n",
+          "stats": {
+            "added_chars": 0,
+            "removed_chars": 88
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-18T22:10:25.305246362Z",
       "event": "changed",
       "changes": [
