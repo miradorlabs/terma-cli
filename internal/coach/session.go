@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ const (
 	maxPending       = 4
 	maxSeen          = 64
 	pruneScanEntries = 500
+	pruneCursor      = ".prune"
 )
 
 var harnessName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
@@ -146,13 +148,16 @@ func (s Session) update(fn func(*state)) {
 func (s Session) prune() {
 	dir := filepath.Dir(s.path())
 	entries, err := os.ReadDir(dir)
-	if err != nil {
+	if err != nil || len(entries) == 0 {
 		return
 	}
-	for i, e := range entries {
-		if i >= pruneScanEntries {
-			return
-		}
+	cursor := filepath.Join(dir, pruneCursor)
+	last, _ := os.ReadFile(cursor)
+	start := sort.Search(len(entries), func(i int) bool { return entries[i].Name() > string(last) })
+	n := min(len(entries), pruneScanEntries)
+	_ = os.WriteFile(cursor, []byte(entries[(start+n-1)%len(entries)].Name()), 0o600)
+	for i := range n {
+		e := entries[(start+i)%len(entries)]
 		name := e.Name()
 		if e.IsDir() || !strings.HasSuffix(name, ".json") {
 			continue
