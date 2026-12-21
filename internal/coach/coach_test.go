@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
@@ -167,6 +168,24 @@ func TestRepeatedFailuresNudgeOncePerPattern(t *testing.T) {
 	out = s.Take(prof)
 	if !strings.Contains(out, "has failed 3 times") || strings.Contains(out, "Terma coach, repeated tool failures") {
 		t.Fatalf("second pattern should nudge without repeating the section: %q", out)
+	}
+}
+
+func TestAnotherAccountStartsFromFreshSessionState(t *testing.T) {
+	a := open(t, t.TempDir())
+	a.Account = "acct-a"
+	a.Start(prof)
+	fail := Call{Tool: "Bash", Shape: "go test", Input: "go test ./a", Failed: true}
+	a.Observe(fail, fail)
+	b := a
+	b.Account = "acct-b"
+	b.Observe(fail)
+	if out := b.Take(prof); strings.Contains(out, "has failed") {
+		t.Fatalf("account B was nudged with account A's failures: %q", out)
+	}
+	b.Observe(fail, fail)
+	if out := b.Take(prof); !strings.Contains(out, "`Bash` has failed 3 times") {
+		t.Fatalf("account B's own failures did not nudge: %q", out)
 	}
 }
 
@@ -401,6 +420,12 @@ func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
 	if s.Take(prof); s.Notice() != "" {
 		t.Fatalf("notice survived a delivery without nudges: %q", s.Notice())
 	}
+	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "" {
+		t.Fatalf("recent before the state dir is ready = %q", got)
+	}
+	if err := config.MarkStateReady(dir); err != nil {
+		t.Fatal(err)
+	}
 	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "coach: fail nudge" {
 		t.Fatalf("recent = %q", got)
 	}
@@ -409,6 +434,12 @@ func TestNoticeNamesTheDeliveredNudgeAndStatusLineKeepsItBriefly(t *testing.T) {
 	}
 	if got := RecentNudge(dir, prof.Harness, "other", s.Now); got != "" {
 		t.Fatalf("other session = %q", got)
+	}
+	if _, err := (notifications.Command{Verb: "off"}).Run(dir, s.Now, nil, notifications.InAgent); err != nil {
+		t.Fatal(err)
+	}
+	if got := RecentNudge(dir, prof.Harness, "sess-1", s.Now.Add(time.Minute)); got != "" {
+		t.Fatalf("recent after terma coach off = %q", got)
 	}
 }
 

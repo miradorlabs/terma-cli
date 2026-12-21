@@ -83,6 +83,7 @@ type pending struct {
 }
 
 type state struct {
+	Account      string              `json:"account,omitempty"`
 	Guide        string              `json:"guide,omitempty"`
 	Compacted    bool                `json:"compacted,omitempty"`
 	OptedIn      time.Time           `json:"opted_in,omitzero"`
@@ -125,10 +126,13 @@ func (s Session) update(fn func(*state)) {
 		var st state
 		data, err := os.ReadFile(path)
 		fresh := err != nil || json.Unmarshal(data, &st) != nil
-		if fresh {
+		if fresh || st.Account != s.Account {
 			st = state{}
+		}
+		if fresh {
 			s.prune()
 		}
+		st.Account = s.Account
 		fn(&st)
 		st.Updated = s.Now.UTC()
 		out, err := json.Marshal(st)
