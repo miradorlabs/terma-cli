@@ -138,7 +138,8 @@ func TestGuideLineContract(t *testing.T) {
 func TestRenderedNudgeLineContract(t *testing.T) {
 	d := testGuide(t)
 	for section := range d.sections {
-		if suffix, ok := strings.CutPrefix(section, "nudge-"); ok {
+		base, _, _ := strings.Cut(section, "@")
+		if suffix, ok := strings.CutPrefix(base, "nudge-"); ok {
 			if _, known := kinds[strings.ReplaceAll(suffix, "-", "_")]; !known {
 				t.Errorf("unmapped nudge section %q", section)
 			}

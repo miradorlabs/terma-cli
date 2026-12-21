@@ -89,7 +89,7 @@ const codexCheckIn = "> **:: Terma check-in:**"
 
 func TestCodexCoachGoldenBigTurn(t *testing.T) {
 	g := newCodexGolden(t)
-	if got := g.start(); !strings.Contains(got, "Terma coach v5 is on") {
+	if got := g.start(); !strings.Contains(got, "Terma coach v7 is on") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("rename the upload client")

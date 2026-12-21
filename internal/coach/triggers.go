@@ -2,6 +2,7 @@ package coach
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -110,10 +111,8 @@ func (st *state) seen(id string) bool {
 		return false
 	}
 	h := hash("id", id)
-	for _, prev := range st.Seen {
-		if prev == h {
-			return true
-		}
+	if slices.Contains(st.Seen, h) {
+		return true
 	}
 	st.Seen = append(st.Seen, h)
 	if len(st.Seen) > maxSeen {

@@ -154,7 +154,7 @@ func TestCoachGoldenTriggers(t *testing.T) {
 		{"after a batch, tool calls wait for the batch to deliver", steps(start, prompt("read the two clients"), bashCalls(1, 6), expect(goldenStep{hook: "batch"}, checkIn),
 			prompt("now the next two"), quiet(edit(1, "v1")), quiet(edit(2, "v2")), quiet(edit(3, "v3")), expect(goldenStep{hook: "batch", set: map[string]any{"tool_calls": []any{}}}, checkIn))},
 		{"compaction resends the rules without a new check-in", steps(start, prompt("add a retry to the upload client"), bashCalls(1, 8),
-			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v5 is on"),
+			expect(goldenStep{hook: "compact", set: map[string]any{"source": "compact"}}, "Terma coach v7 is on"),
 			quiet(bashCall(9, "a")), quiet(bashCall(10, "b")), quiet(bashCall(11, "c")))},
 		{"a code change finished without a test brings a test nudge once", steps(start,
 			prompt("rename the upload client"), edit(1, "v1"), quiet(reply("Done.\n\n> **:: Terma check-in:** clean rename. Nothing to change.", false)),

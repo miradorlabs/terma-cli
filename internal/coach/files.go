@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -37,12 +38,7 @@ func codeEdit(c Call) bool {
 	if len(files) == 0 {
 		return true
 	}
-	for _, f := range files {
-		if CodeFile(f) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(files, CodeFile)
 }
 
 const maxDigestSize = 4 << 20

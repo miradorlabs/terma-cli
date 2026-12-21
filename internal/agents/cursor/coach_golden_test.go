@@ -84,7 +84,7 @@ func (g *cursorGolden) bigTurn(prefix string) string {
 
 func TestCursorCoachGoldenBigTurnAndStartRules(t *testing.T) {
 	g := newCursorGolden(t)
-	if got := g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"}); !strings.Contains(got, "Terma coach v5 is on") {
+	if got := g.run(sessionStart, map[string]any{"hook_event_name": "sessionStart"}); !strings.Contains(got, "Terma coach v7 is on") {
 		t.Fatalf("start = %s", got)
 	}
 	g.prompt("add a retry to the upload client")

@@ -12,7 +12,7 @@ import (
 func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	s := open(t, t.TempDir())
 	core := s.Start(prof)
-	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 5, GuideSource: SourceOverride}
+	want := Nudge{Kind: kindCore, Text: core, GuideID: DefaultID, GuideVersion: 7, GuideSource: SourceOverride}
 	if got := s.Nudges(); len(got) != 1 || got[0] != want || s.Notice() != "" {
 		t.Fatalf("start nudges = %+v, notice = %q", got, s.Notice())
 	}
@@ -50,7 +50,7 @@ func TestNudgesCaptureDeliveredGuide(t *testing.T) {
 	if len(got) != 3 || got[0].Kind != kindCore || got[1].Kind != kindBigTurn || got[2].Kind != kindFail || strings.Join(parts, "\n\n") != output {
 		t.Fatalf("nudges do not reconstruct output: %+v", got)
 	}
-	if got[2].Tool != "Bash" || got[2].Count != 3 || !strings.Contains(got[2].Text, "fixing repeated tool failures") || !strings.Contains(got[1].Text, MuteHint) {
+	if got[2].Tool != "Bash" || got[2].Count != 3 || !strings.Contains(got[2].Text, "Terma coach, repeated tool failures") || !strings.Contains(got[1].Text, MuteHint) {
 		t.Fatalf("missing rendered details: %+v", got)
 	}
 }

@@ -113,7 +113,7 @@ func liveDoc(t testing.TB, version, core string) []byte {
 
 func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Start(prof); !strings.Contains(out, "Terma coach v5 is on") {
+	if out := s.Start(prof); !strings.Contains(out, "Terma coach v7 is on") {
 		t.Fatalf("start: %q", out)
 	}
 	if out := s.Prompt(prof, "fix the build please"); out != "" {
@@ -123,7 +123,7 @@ func TestStartInjectsCoreAndPromptDoesNotRepeatIt(t *testing.T) {
 
 func TestPromptInjectsCoreWhenStartNeverRan(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Prompt(prof, "hello there friend"); !strings.Contains(out, "Terma coach v5 is on") {
+	if out := s.Prompt(prof, "hello there friend"); !strings.Contains(out, "Terma coach v7 is on") {
 		t.Fatalf("first prompt: %q", out)
 	}
 	if out := s.Take(prof); out != "" {
@@ -135,7 +135,7 @@ func TestCompactionReinjectsCoreOnce(t *testing.T) {
 	s := open(t, t.TempDir())
 	s.Start(prof)
 	s.Compacted()
-	if out := s.Prompt(prof, "carry on with the task"); !strings.Contains(out, "Terma coach v5 is on") {
+	if out := s.Prompt(prof, "carry on with the task"); !strings.Contains(out, "Terma coach v7 is on") {
 		t.Fatalf("after compaction: %q", out)
 	}
 	if out := s.Prompt(prof, "and then the next bit"); out != "" {
@@ -153,7 +153,7 @@ func TestRepeatedFailuresNudgeOncePerPattern(t *testing.T) {
 	}
 	s.Observe(Call{Tool: "Bash", Shape: "go test", Input: "go test ./b", Failed: true})
 	out := s.Take(prof)
-	if !strings.Contains(out, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(out, "fixing repeated tool failures") {
+	if !strings.Contains(out, "Terma coach: `Bash` has failed 3 times") || !strings.Contains(out, "Terma coach, repeated tool failures") {
 		t.Fatalf("no failure nudge: %q", out)
 	}
 	if strings.Contains(out, "go test") {
@@ -165,7 +165,7 @@ func TestRepeatedFailuresNudgeOncePerPattern(t *testing.T) {
 	}
 	s.Observe(Call{Tool: "Bash", Shape: "make lint", Input: "1", Failed: true}, Call{Tool: "Bash", Shape: "make lint", Input: "2", Failed: true}, Call{Tool: "Bash", Shape: "make lint", Input: "3", Failed: true})
 	out = s.Take(prof)
-	if !strings.Contains(out, "has failed 3 times") || strings.Contains(out, "fixing repeated tool failures") {
+	if !strings.Contains(out, "has failed 3 times") || strings.Contains(out, "Terma coach, repeated tool failures") {
 		t.Fatalf("second pattern should nudge without repeating the section: %q", out)
 	}
 }
@@ -175,7 +175,7 @@ func TestIdenticalCallsInARowNudgeLoop(t *testing.T) {
 	s.Start(prof)
 	c := Call{Tool: "Edit", Input: "same edit"}
 	s.Observe(c, c, c)
-	if out := s.Take(prof); !strings.Contains(out, "the same `Edit` call has run 3 times in a row") || !strings.Contains(out, "breaking a loop") {
+	if out := s.Take(prof); !strings.Contains(out, "the same `Edit` call has run 3 times in a row") || !strings.Contains(out, "Terma coach, a loop") {
 		t.Fatalf("loop: %q", out)
 	}
 }
@@ -185,7 +185,7 @@ func TestRepeatedPromptInjectsLoopsSection(t *testing.T) {
 	s.Start(prof)
 	s.Prompt(prof, "Please fix the login redirect")
 	out := s.Prompt(prof, "please   fix the login redirect ")
-	if !strings.Contains(out, "nearly the same request") || !strings.Contains(out, "breaking a loop") {
+	if !strings.Contains(out, "nearly the same request") || !strings.Contains(out, "Terma coach, a loop") {
 		t.Fatalf("repeat prompt: %q", out)
 	}
 	if out := s.Prompt(prof, "yes"); out != "" {
@@ -277,7 +277,7 @@ func TestOptingBackInReinjectsCoreOnTheNextPrompt(t *testing.T) {
 	if !ok {
 		t.Fatal("not on after opting back in")
 	}
-	if out := s2.Prompt(prof, "carry on please"); !strings.Contains(out, "Terma coach v5 is on") {
+	if out := s2.Prompt(prof, "carry on please"); !strings.Contains(out, "Terma coach v7 is on") {
 		t.Fatalf("re-opt-in prompt = %q", out)
 	}
 	if out := s2.Prompt(prof, "and the next thing"); out != "" {
@@ -367,6 +367,7 @@ var guideHashes = map[int]string{
 	3: "a098c0b1a3faace2ebfc6bc8bf4cd2584126ef5c0bbf34390db9101d3883dfa0",
 	4: "0e0d1955d09a9a3554c7cc3b82e5d9358a770a018828e43ed9c4450da9652feb",
 	5: "c039583f6a88c13d6d5ed776b04df22b6196f342b3c38969d52bb545185cd231",
+	7: "51fe39e3da11b1d30e89d4413c7d3d13138dc55854c0acb82046cc5644f748af",
 }
 
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {

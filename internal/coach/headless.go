@@ -3,6 +3,7 @@ package coach
 import (
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -43,10 +44,8 @@ func SubcommandAfter(args []string, binary string, subcommands ...string) bool {
 			continue
 		}
 		for _, a := range args[i+1:] {
-			for _, sub := range subcommands {
-				if a == sub {
-					return true
-				}
+			if slices.Contains(subcommands, a) {
+				return true
 			}
 		}
 		return false

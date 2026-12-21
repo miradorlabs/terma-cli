@@ -140,14 +140,14 @@ func TestCoreInjectedAtEveryLevel(t *testing.T) {
 		t.Run(level, func(t *testing.T) {
 			s := open(t, t.TempDir())
 			s.Level = level
-			if out := s.Start(prof); !strings.Contains(out, "Terma coach v5 is on") {
+			if out := s.Start(prof); !strings.Contains(out, "Terma coach v7 is on") {
 				t.Fatalf("Start at %s = %q", level, out)
 			}
 			s.Compacted()
-			if out := s.Take(prof); !strings.Contains(out, "Terma coach v5 is on") {
+			if out := s.Take(prof); !strings.Contains(out, "Terma coach v7 is on") {
 				t.Fatalf("after compaction at %s = %q", level, out)
 			}
-			if out := s.Resume(prof); !strings.Contains(out, "Terma coach v5 is on") {
+			if out := s.Resume(prof); !strings.Contains(out, "Terma coach v7 is on") {
 				t.Fatalf("Resume at %s = %q", level, out)
 			}
 		})
@@ -226,7 +226,7 @@ func TestGuideFallbackFiresOncePerTurn(t *testing.T) {
 
 		out := s.Prompt(prof, "explain how routing works")
 		nudges := s.Nudges()
-		if !strings.Contains(out, "Terma coach v5 is on") || len(nudges) != 1 || nudges[0].Kind != kindCore {
+		if !strings.Contains(out, "Terma coach v7 is on") || len(nudges) != 1 || nudges[0].Kind != kindCore {
 			t.Fatalf("turn 1 fallback = %q, nudges = %+v", out, nudges)
 		}
 
@@ -239,7 +239,7 @@ func TestGuideFallbackFiresOncePerTurn(t *testing.T) {
 
 		out = s.Prompt(prof, "now explain the spool")
 		nudges = s.Nudges()
-		if !strings.Contains(out, "Terma coach v5 is on") || len(nudges) != 1 || nudges[0].Kind != kindCore {
+		if !strings.Contains(out, "Terma coach v7 is on") || len(nudges) != 1 || nudges[0].Kind != kindCore {
 			t.Fatalf("turn 2 fallback = %q, nudges = %+v", out, nudges)
 		}
 	})
@@ -313,8 +313,22 @@ func TestOpenResolvesNudgesLevel(t *testing.T) {
 	}
 }
 
+func withoutVariants(guide []byte) string {
+	var kept []string
+	skip := false
+	for line := range strings.SplitSeq(string(guide), "\n") {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(line), "<!-- section: "); ok {
+			skip = strings.Contains(name, "@")
+		}
+		if !skip {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
+}
+
 func TestPerLevelSectionVariants(t *testing.T) {
-	variantDoc := string(guideData(t)) + strings.Join([]string{
+	variantDoc := withoutVariants(guideData(t)) + strings.Join([]string{
 		"",
 		"<!-- section: core@quiet -->",
 		"QUIET CORE v{{version}} for {{rules_file}}.",
@@ -387,7 +401,7 @@ func TestPerLevelSectionVariants(t *testing.T) {
 		s.Level = notifications.NudgesQuiet
 		useVariantGuide(t, s)
 		out := s.Start(prof)
-		if !strings.Contains(out, "QUIET CORE v5 for RULES.md.") || strings.Contains(out, "Terma coach v5 is on") {
+		if !strings.Contains(out, "QUIET CORE v7 for RULES.md.") || strings.Contains(out, "Terma coach v7 is on") {
 			t.Fatalf("quiet start = %q", out)
 		}
 	})
@@ -397,7 +411,7 @@ func TestPerLevelSectionVariants(t *testing.T) {
 		useVariantGuide(t, s)
 		s.Start(prof)
 		s.Level = notifications.NudgesQuiet
-		if out := s.Take(prof); !strings.HasPrefix(out, "QUIET CORE v5") {
+		if out := s.Take(prof); !strings.HasPrefix(out, "QUIET CORE v7") {
 			t.Fatalf("after switching to quiet = %q", out)
 		}
 		if out := s.Take(prof); out != "" {

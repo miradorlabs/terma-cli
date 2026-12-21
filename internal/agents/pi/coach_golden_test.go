@@ -37,7 +37,7 @@ func TestPiCoachGolden(t *testing.T) {
 	t.Run("rules, a check-in, and a stop that never blocks", func(t *testing.T) {
 		dir := t.TempDir()
 		hookruntest.CoachOn(t, dir)
-		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Terma coach v5 is on") {
+		if got := piCoachRun(t, dir, 1, "pi-coach-prompt", map[string]any{"prompt": "add a retry to the upload client"}); !strings.Contains(got, "Terma coach v7 is on") {
 			t.Fatalf("rules = %q", got)
 		}
 		var got string

@@ -87,7 +87,7 @@ func TestGrokCoachGoldenBigTurnAndRules(t *testing.T) {
 	g := newGrokGolden(t)
 	g.prompt("add a retry to the upload client")
 	got := g.bigTurn("a")
-	if !strings.Contains(got, "Terma coach v5 is on") || !strings.Contains(got, goldenCheckIn) {
+	if !strings.Contains(got, "Terma coach v7 is on") || !strings.Contains(got, goldenCheckIn) {
 		t.Fatalf("first turn = %q", got)
 	}
 }

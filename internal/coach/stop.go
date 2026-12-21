@@ -39,7 +39,7 @@ func isTermaLine(t string) bool {
 func TermaLines(reply string) string {
 	var keep []string
 	in := false
-	for _, l := range strings.Split(reply, "\n") {
+	for l := range strings.SplitSeq(reply, "\n") {
 		t := strings.TrimSpace(l)
 		switch {
 		case isTermaLine(t):
