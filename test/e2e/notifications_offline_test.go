@@ -65,8 +65,8 @@ func TestClaudePromptHookCoachesOfflineWithoutServerNotes(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); !os.IsNotExist(err) {
 		t.Fatalf("the prompt hook subscribed to server notifications, which this build keeps off: %v", err)
 	}
-	if again := prompt("hi"); !strings.Contains(again, "Terma coach v") || strings.Contains(again, "### **:: Terma**") {
-		t.Fatalf("at the default Guide me level the next prompt did not refresh only the coach rules: %q", again)
+	if again := prompt("hi"); !strings.Contains(again, "Terma coach: still on") || strings.Contains(again, "Terma coach v") || strings.Contains(again, "### **:: Terma**") {
+		t.Fatalf("at the default Guide me level the next prompt did not send only the one-line refresh: %q", again)
 	}
 	if out := prompt("terma coach off"); strings.Contains(out, `"decision"`) || !strings.Contains(out, `"additionalContext"`) || !strings.Contains(out, "Terma coach is off") {
 		t.Fatalf("terma coach off printed %q", out)
