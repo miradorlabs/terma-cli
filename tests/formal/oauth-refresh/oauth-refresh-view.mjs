@@ -2,8 +2,8 @@ export const title = "OAuth refresh token rotation and in-doubt tracking";
 
 const phaseOf = (pc) => {
   if (pc === "idle" || pc === "wait_refreshing" || pc === "wait_flock") return "waiting";
-  if (pc === "in_tx_load" || pc === "redeem_entry" || pc === "loop_mark") return "checking";
-  if (pc === "post_token") return "calling server";
+  if (pc === "in_tx_load" || pc === "redeem_entry" || pc === "loop_mark" || pc === "recover_mark") return "checking";
+  if (pc === "post_token" || pc === "post_recover") return "calling server";
   if (pc === "sleeping") return "backoff";
   if (pc === "deadlocked_retire") return "deadlocked";
   return pc;
@@ -23,6 +23,7 @@ export const state = (v) => {
   if (v.badStaleTokenReplay) bad.push("stale-replay");
   if (v.badPostPastBudget) bad.push("past-budget");
   if (v.badRetiredAccepted) bad.push("retired-accepted");
+  if (v.badUnmarkedRecover) bad.push("unmarked-recover");
   const badTag = bad.length > 0 ? ` BAD(${bad.join(",")})` : "";
 
   const pcs = Object.values(v.wPC).map(phaseOf);
@@ -39,7 +40,7 @@ const labels = {
   AcquireFileLock: "process acquires credential file lock",
   TxLoadAndCheck: "process loads stored credential",
   RedeemEntry: "process checks expiry, retirement, and budget",
-  LoopPastBudget: "in-doubt refresh past budget ends sign-in",
+  LoopPastBudget: "in-doubt refresh past budget enters recovery",
   LoopMark: "process connects and marks refresh in-doubt on disk",
   PostNotConnected: "dial fails before connecting (nothing marked)",
   PostHeldBackPastBudget: "sendGuard holds back past-budget POST",
@@ -50,6 +51,10 @@ const labels = {
   PostUnspent: "429 or bare 401 after connecting (unspent)",
   PostRetired: "server answers SIGN_IN_RETIRED",
   PostOver: "server rejects refresh token (401)",
+  RecoverMark: "process marks sign-in spentLongAgo before /token/recover",
+  PostRecoverRotated: "/token/recover rotates or recovers sign-in (200 OK)",
+  PostRecoverOver: "/token/recover returns 401 SESSION_ENDED and ends sign-in",
+  PostRecoverUnavailable: "/token/recover unavailable; sign-in kept and paused",
   WakeSleep: "retry backoff sleep completes",
   StandaloneDeleteIf: "stale DeleteCredentialIf runs",
   ExternalRelogin: "user signs in as new session s2",
@@ -57,23 +62,30 @@ const labels = {
   ServerRetire: "server retires session s1",
   ExternalServerRevoke: "server revokes session",
   WorkerCrash: "process crashes mid-refresh",
+  ProcessExit: "process holding unsaved rotation exits",
+  SaveUnsaved: "client saves unsaved rotation to disk",
   Tick: "clock advances",
   Terminated: "all refreshes finished",
 };
 
 export const step = (action, from, to) => {
   const base = action.replace(/^Do/, "");
-  if (base === "PostRotated" && from && to) {
+  if ((base === "PostRotated" || base === "PostRecoverRotated") && from && to) {
     const hadUnsaved = Object.values(from.cUnsaved).some((s) => Array.isArray(s) && s.length > 0);
     const hasUnsaved = Object.values(to.cUnsaved).some((s) => Array.isArray(s) && s.length > 0);
     if (!hadUnsaved && hasUnsaved) {
       return "server rotates R1->R2, save to disk fails (R2 only in RAM)";
     }
-    return "server rotates token and saves to disk";
+    return base === "PostRecoverRotated"
+      ? "/token/recover rotates token and saves to disk"
+      : "server rotates token and saves to disk";
   }
   if (base === "PostSuperseded" && from && to) {
     if (from.storePresent && !to.storePresent) {
       return "second 409 REFRESH_SUPERSEDED wipes stored sign-in";
+    }
+    if (Object.values(to.wResult).includes("err_unavailable")) {
+      return "second 409 REFRESH_SUPERSEDED pauses renewal (keeps sign-in)";
     }
     return "first 409 REFRESH_SUPERSEDED schedules retry";
   }
@@ -94,7 +106,14 @@ export const step = (action, from, to) => {
 };
 
 export const group = (v) => {
-  if (v.badCrossSessionDelete || v.badFalseSignOut || v.badStaleTokenReplay || v.badPostPastBudget || v.badRetiredAccepted) {
+  if (
+    v.badCrossSessionDelete ||
+    v.badFalseSignOut ||
+    v.badStaleTokenReplay ||
+    v.badPostPastBudget ||
+    v.badRetiredAccepted ||
+    v.badUnmarkedRecover
+  ) {
     return "violation";
   }
   if (!v.storePresent) return "signed_out";
