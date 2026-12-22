@@ -43,6 +43,12 @@ func coachTurn(env hookrun.Env, in *antigravityHookInput, content string) {
 	}
 }
 
+func coachCompacted(env hookrun.Env, in *antigravityHookInput) {
+	if s, ok := openCoach(env, in); ok {
+		s.Compacted()
+	}
+}
+
 func coachObserve(env hookrun.Env, in *antigravityHookInput) {
 	s, ok := openCoach(env, in)
 	if !ok || in.ToolCall == nil || in.ToolCall.Name == "" {
