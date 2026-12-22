@@ -12,19 +12,15 @@ name: New models
 on:
   schedule:
     - cron: "*/5 * * * *"
+  # By hand it is a dry run beside the schedule's: five minutes, logging what it would post.
   workflow_dispatch:
-    inputs:
-      post:
-        description: Post to Slack and remember what was seen (off does neither, as a dry run)
-        type: boolean
-        default: true
 
 permissions:
   contents: read
 
 # One at a time: a run knows what the one before it posted.
 concurrency:
-  group: new-models
+  group: new-models-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -55,13 +51,14 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.post }}
+          # Codex's and the SDKs' source, through the API: raw.githubusercontent.com is five minutes old.
+          GITHUB_TOKEN: ${{ github.token }}
+          ARGS: ${{ github.event_name == 'schedule' && '-watch 30m' || '-watch 5m -dry-run' }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_MODELS_WEBHOOK_URL || secrets.SLACK_RELEASES_WEBHOOK_URL || secrets.SLACK_WEBHOOK_URL }}
-        run: |
-          if [ "$DRY_RUN" = true ]; then unset SLACK_WEBHOOK_URL; fi
-          go run ./modelref -watch 30m -state new-models.json
+        # A source that never answered fails the run, once every other has been watched.
+        run: go run ./modelref $ARGS -state new-models.json
       # A cache is written once a key: a run that saw nothing new has the same key and saves nothing.
-      - if: always() && (github.event_name != 'workflow_dispatch' || inputs.post)
+      - if: always() && github.event_name == 'schedule'
         uses: actions/cache/save@v6
         with:
           path: test/e2e/new-models.json

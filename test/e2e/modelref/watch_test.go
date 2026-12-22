@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"path/filepath"
 	"slices"
@@ -73,6 +74,63 @@ func TestOldModelsAreNoNews(t *testing.T) {
 	}
 }
 
+func TestOnlyALowerVersionOfTheSameModelIsOlder(t *testing.T) {
+	known := []string{"claude-opus-5-6", "gpt-5.4-image-2", "gpt-image-2", "gemini-4-live", "gemini-3.5-transcribe", "antigravity-preview-09-2026",
+		"deep-research-preview-04-2026", "gemini-2.5-flash-native-audio-preview-12-2025", "qwen4-35b-a3b", "qwen3.8-max-0902", "gpt-6.3-astra", "o4-mini"}
+	for id, older := range map[string]bool{
+		"gpt-image-3": false, "gemini-live-2": false, "gemini-transcribe-2": false, "antigravity-preview-01-2027": false,
+		"deep-research-preview-02-2027": false, "gemini-2.5-flash-native-audio-preview-03-2027": false, "qwen4-27b-a3b": false,
+		"qwen3.8-max-0815": false, "claude-opus-6": false, "claude-ember-1": false, "gpt-6.3-astra-law": false, "gpt-7": false, "o5-mini": false,
+		"claude-opus-5-5": true, "claude-opus-4-9": true, "gpt-image-1.5": true, "gpt-6.2-astra": true, "qwen3.7-max": true, "o3-mini": true,
+	} {
+		slack := &fakeSlack{}
+		w := newWatcher(slack)
+		w.mustTake(t, "x", reading{models: spottedIDs(known)})
+		w.mustTake(t, "x", reading{models: spottedIDs([]string{id})})
+		if posted := len(slack.posts) == 1; posted == older {
+			t.Errorf("%s: posted %v, older %v", id, posted, older)
+		}
+	}
+}
+
+func TestSpellingsOfOneModelArePostedOnce(t *testing.T) {
+	slack := &fakeSlack{}
+	w := newWatcher(slack)
+	w.mustTake(t, "x", reading{models: spottedIDs([]string{"gpt-6.3-astra"})})
+	w.mustTake(t, "x", reading{models: spottedIDs([]string{"mistral-large-4", "mistral-large-4.0", "Mistral-Large-4-latest", "mistral-large-4-20261201"})})
+	if want := []string{"New model: Mistral Large 4 (first seen in )"}; !slices.Equal(slack.posts, want) {
+		t.Errorf("posted %q, want %q", slack.posts, want)
+	}
+}
+
+func TestAVendorAddedLaterIsABaseline(t *testing.T) {
+	slack := &fakeSlack{}
+	w := newWatcher(slack)
+	list := func(more ...spotted) reading {
+		return reading{label: "OpenRouter", models: append([]spotted{{id: "gpt-6.3-astra", vendor: "openai"}}, more...)}
+	}
+	w.mustTake(t, "openrouter", list())
+	w.mustTake(t, "openrouter", list(spotted{id: "qwen4-max", vendor: "alibaba"}, spotted{id: "qwen2.5-72b", vendor: "alibaba"}))
+	if len(slack.posts) != 0 {
+		t.Fatalf("a vendor's first read was news: %q", slack.posts)
+	}
+	w.mustTake(t, "openrouter", list(spotted{id: "qwen5-max", vendor: "alibaba"}))
+	if len(slack.posts) != 1 {
+		t.Errorf("posted %q, want the vendor's next model", slack.posts)
+	}
+}
+
+func TestManyNewModelsAreOneShortPost(t *testing.T) {
+	var many []spotted
+	for i := range 200 {
+		many = append(many, spotted{id: fmt.Sprintf("model%c%c-1", 'a'+i/26, 'a'+i%26)})
+	}
+	msg := newModels(many, reading{label: "OpenRouter"})
+	if text := msg.Blocks[0].Text.Text; len(text) > 3000 || !strings.Contains(text, "and 190 more") {
+		t.Errorf("%d characters: %q", len(text), text)
+	}
+}
+
 func TestAFailedPostOrReadIsTriedAgain(t *testing.T) {
 	slack := &fakeSlack{err: errors.New("down")}
 	w := newWatcher(slack)
@@ -114,7 +172,7 @@ func TestWatchRunsEachSourceOnItsOwn(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	reads := 0
-	w.run(ctx, []watched{
+	dead := w.run(ctx, []watched{
 		{name: "slow", every: time.Hour, read: func(ctx context.Context, _ string) (reading, error) {
 			<-ctx.Done()
 			return reading{}, ctx.Err()
@@ -137,6 +195,9 @@ func TestWatchRunsEachSourceOnItsOwn(t *testing.T) {
 	})
 	if want := []string{"New model: Grok 5 (first seen in Build 2)"}; !slices.Equal(slack.posts, want) {
 		t.Errorf("posted %q, want %q", slack.posts, want)
+	}
+	if !slices.Equal(dead, []string{"broken"}) {
+		t.Errorf("never read: %q, want the broken source alone", dead)
 	}
 	if !strings.Contains(log.String(), "::warning::broken: HTTP 500") {
 		t.Errorf("a broken source went unsaid: %q", log.String())
@@ -163,12 +224,14 @@ func TestVendorIndexesNameTheirModels(t *testing.T) {
 }
 
 func TestSourceOnGitNamesItsModels(t *testing.T) {
-	const raw = "https://raw.githubusercontent.com/"
+	raw := func(repo, file string) string {
+		return "https://api.github.com/repos/" + repo + "/contents/" + file + "?ref=main"
+	}
 	pages := map[string]string{
-		raw + "openai/codex/main/codex-rs/models-manager/models.json":                `{"models": [{"slug": "gpt-6.4-astra", "base": "x"}]}`,
-		raw + "openai/openai-python/main/src/openai/types/shared/chat_model.py":      `ChatModel: TypeAlias = Literal["gpt-6.4-astra"]`,
-		raw + "openai/openai-python/main/src/openai/types/shared/responses_model.py": `ResponsesModel: TypeAlias = Union[str, ChatModel, Literal["gpt-6.4-astra-law"]]`,
-		raw + "anthropics/anthropic-sdk-python/main/src/anthropic/types/model.py":    "__all__ = [\"Model\"]\nLiteral[\n\"claude-opus-5-6\",]",
+		raw("openai/codex", "codex-rs/models-manager/models.json"):                `{"models": [{"slug": "gpt-6.4-astra", "base": "x"}]}`,
+		raw("openai/openai-python", "src/openai/types/shared/chat_model.py"):      `ChatModel: TypeAlias = Literal["gpt-6.4-astra"]`,
+		raw("openai/openai-python", "src/openai/types/shared/responses_model.py"): `ResponsesModel: TypeAlias = Union[str, ChatModel, Literal["gpt-6.4-astra-law"]]`,
+		raw("anthropics/anthropic-sdk-python", "src/anthropic/types/model.py"):    "__all__ = [\"Model\"]\nLiteral[\n\"claude-opus-5-6\",]",
 	}
 	c, web := newFakeWeb(t, pages)
 	got := map[string][]string{}
@@ -196,7 +259,7 @@ func TestSourceOnGitNamesItsModels(t *testing.T) {
 			t.Errorf("%s names %q, want %q", name, got[name], want)
 		}
 	}
-	web.pages[raw+"openai/openai-python/main/src/openai/types/shared/responses_model.py"] = "moved"
+	web.pages[raw("openai/openai-python", "src/openai/types/shared/responses_model.py")] = "moved"
 	if failed := read(); !slices.Equal(failed, []string{"openai-sdk-git"}) {
 		t.Errorf("a file without models passed: %v", failed)
 	}

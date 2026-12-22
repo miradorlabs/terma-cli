@@ -24,11 +24,12 @@ func main() {
 	nowFlag := flag.String("now", "", "the time the run takes for its own, RFC 3339 (default the current time)")
 	watchFor := flag.Duration("watch", 0, "only watch for new models this long: read each source over and over, and post a model to Slack ($"+envSlackWebhook+") the first time any of them names it")
 	watchEvery := flag.Duration("every", time.Minute, "how often -watch reads a source (a catalog: every 10 minutes at most)")
+	watchDry := flag.Bool("dry-run", false, "log what -watch would post, and remember nothing")
 	watchPath := flag.String("state", "new-models.json", "the models -watch knows, and where it saw each first")
 	flag.Parse()
 
 	if *watchFor > 0 {
-		if err := watch(newClient(), *watchPath, *watchFor, *watchEvery); err != nil {
+		if err := watch(newClient(), *watchPath, *watchFor, *watchEvery, *watchDry); err != nil {
 			fail(err)
 		}
 		return

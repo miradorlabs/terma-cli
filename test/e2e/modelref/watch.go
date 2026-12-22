@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +20,7 @@ const (
 	claudeCodeURL = "https://www.npmjs.com/package/@anthropic-ai/claude-code/v/"
 	backfillAge   = 14 * 24 * time.Hour
 	catalogEvery  = 10 * time.Minute
+	maxNamed      = 10
 )
 
 var reModelLiteral = regexp.MustCompile(`"([a-z0-9][a-z0-9.\-]*)"`)
@@ -43,7 +46,7 @@ func modelLiterals(text string) []string {
 }
 
 type spotted struct {
-	id, name, released string
+	id, vendor, name, released string
 }
 
 type reading struct {
@@ -89,11 +92,11 @@ func watchedSources(c *client, every time.Duration) []watched {
 		out = append(out, watched{name: g.name, every: every, read: func(ctx context.Context, _ string) (reading, error) {
 			r := reading{label: g.label, url: "https://github.com/" + g.repo + "/blob/main/" + g.files[0]}
 			for _, f := range g.files {
-				text, err := c.text(ctx, "https://raw.githubusercontent.com/"+g.repo+"/main/"+f)
+				text, _, err := c.do(ctx, http.MethodGet, "https://api.github.com/repos/"+g.repo+"/contents/"+f+"?ref=main", githubHeaders(), nil)
 				if err != nil {
 					return r, err
 				}
-				ids := g.models(text)
+				ids := g.models(string(text))
 				if len(ids) == 0 {
 					return r, fmt.Errorf("%s: no models parsed", f)
 				}
@@ -112,14 +115,14 @@ func watchedSources(c *client, every time.Duration) []watched {
 		if key := os.Getenv(v.keyEnv); v.keyEnv != "" && v.api != nil && key != "" {
 			out = append(out, watched{name: v.id + "-api", every: every, read: func(ctx context.Context, _ string) (reading, error) {
 				obs, err := v.api(ctx, c, key)
-				return reading{label: v.name + "'s API", url: v.docsURL, models: observed(obs)}, err
+				return reading{label: v.name + "'s API", url: v.docsURL, models: observed(obs, false)}, err
 			}})
 		}
 	}
 	for _, cat := range catalogs {
 		out = append(out, watched{name: cat.name, every: max(every, catalogEvery), read: func(ctx context.Context, _ string) (reading, error) {
 			obs, err := cat.read(ctx, c)
-			return reading{label: cat.label, url: cat.site, models: observed(obs)}, err
+			return reading{label: cat.label, url: cat.site, models: observed(obs, true)}, err
 		}})
 	}
 	return out
@@ -142,17 +145,28 @@ func spottedIDs(ids []string) []spotted {
 	return out
 }
 
-func observed(obs []observation) []spotted {
+func githubHeaders() map[string]string {
+	h := map[string]string{"Accept": "application/vnd.github.raw+json"}
+	if token := os.Getenv("GITHUB_TOKEN"); token != "" {
+		h["Authorization"] = "Bearer " + token
+	}
+	return h
+}
+
+func observed(obs []observation, catalog bool) []spotted {
 	out := make([]spotted, len(obs))
 	for i, o := range obs {
 		out[i].id = o.id
 		out[i].name, _ = o.facts[factName].(string)
-		out[i].released, _ = o.facts[factReleasedAt].(string)
+		if catalog {
+			out[i].vendor = o.vendor
+			out[i].released, _ = o.facts[factReleasedAt].(string)
+		}
 	}
 	return out
 }
 
-func (w *watcher) run(ctx context.Context, sources []watched) {
+func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 	type result struct {
 		source string
 		reading
@@ -181,6 +195,7 @@ func (w *watcher) run(ctx context.Context, sources []watched) {
 		wg.Wait()
 		close(results)
 	}()
+	answered, failed := map[string]bool{}, map[string]bool{}
 	for r := range results {
 		err := r.err
 		if err == nil {
@@ -188,9 +203,17 @@ func (w *watcher) run(ctx context.Context, sources []watched) {
 		}
 		if err != nil && ctx.Err() == nil {
 			fmt.Fprintf(w.log, "::warning::%s: %v\n", r.source, err)
+			failed[r.source] = true
 		}
+		answered[r.source] = answered[r.source] || err == nil
 		r.done <- err == nil
 	}
+	for _, source := range sortedKeys(failed) {
+		if !answered[source] {
+			never = append(never, source)
+		}
+	}
+	return never
 }
 
 func (w *watcher) take(source string, r reading) error {
@@ -203,8 +226,15 @@ func (w *watcher) take(source string, r reading) error {
 	}
 	now := w.now()
 	first := map[string]KnownModel{}
+	bases := map[string]bool{source: true}
 	var news []spotted
 	for _, m := range r.models {
+		base := source
+		if m.vendor != "" {
+			base += "/" + m.vendor
+		}
+		bases[base] = true
+		_, read := w.state.Sources[base]
 		key := watchKey(m.id)
 		_, known := w.state.Models[key]
 		_, twice := first[key]
@@ -226,10 +256,16 @@ func (w *watcher) take(source string, r reading) error {
 		}
 		fmt.Fprintln(w.log, msg.Text)
 	}
-	if read && len(first) == 0 && r.version == last {
+	changed := len(first) > 0
+	for base := range bases {
+		if at, ok := w.state.Sources[base]; !ok || at != r.version {
+			w.state.Sources[base] = r.version
+			changed = true
+		}
+	}
+	if !changed {
 		return nil
 	}
-	w.state.Sources[source] = r.version
 	for key, m := range first {
 		w.state.Models[key] = m
 	}
@@ -240,27 +276,47 @@ func (w *watcher) backfilled(m spotted, now time.Time) bool {
 	if at, err := time.Parse(time.DateOnly, m.released); err == nil && now.Sub(at) > backfillAge {
 		return true
 	}
-	key := watchKey(m.id)
-	mine, line := version(key), family(key)
-	if len(mine) == 0 {
-		return false
-	}
-	for other := range w.state.Models {
-		if family(other) == line && slices.Compare(version(other), mine) > 0 {
+	shape, mine := versioned(m.id)
+	for _, known := range w.state.Models {
+		if other, theirs := versioned(known.ID); other == shape && slices.Compare(theirs, mine) > 0 {
 			return true
 		}
 	}
 	return false
 }
 
-var reWatchSuffix = regexp.MustCompile(`-(?:\d{8}|\d{4}-\d{2}-\d{2}|latest)$`)
+var (
+	reWatchDate    = regexp.MustCompile(`-(?:\d{8}|\d{4}-\d{2}-\d{2}|\d{2}-\d{4}|\d{4})$`)
+	reWatchSuffix  = regexp.MustCompile(`-(?:\d{8}|\d{4}-\d{2}-\d{2}|latest)$`)
+	reVersionToken = regexp.MustCompile(`^([a-z]*)(\d+(?:\.\d+)*)$`)
+)
+
+func versioned(id string) (shape string, numbers []int) {
+	id = reWatchDate.ReplaceAllString(strings.TrimSuffix(strings.ToLower(id), "-latest"), "")
+	var parts []string
+	for _, t := range strings.Split(id, "-") {
+		m := reVersionToken.FindStringSubmatch(t)
+		if m == nil {
+			parts = append(parts, t)
+			continue
+		}
+		if len(parts) == 0 || m[1] != "" || !strings.HasSuffix(parts[len(parts)-1], "#") {
+			parts = append(parts, m[1]+"#")
+		}
+		for n := range strings.SplitSeq(m[2], ".") {
+			v, _ := strconv.Atoi(n)
+			numbers = append(numbers, v)
+		}
+	}
+	return strings.Join(parts, "-"), numbers
+}
 
 func watchKey(id string) string {
 	key := norm(id)
 	for {
 		short := reWatchSuffix.ReplaceAllString(key, "")
 		if short == key {
-			return key
+			return strings.TrimSuffix(key, "-0")
 		}
 		key = short
 	}
@@ -289,9 +345,10 @@ func modelName(m spotted) string {
 }
 
 func newModels(news []spotted, r reading) *SlackMessage {
-	names := make([]string, len(news))
-	ids := make([]string, len(news))
-	for i, m := range news {
+	shown := news[:min(len(news), maxNamed)]
+	names := make([]string, len(shown))
+	ids := make([]string, len(shown))
+	for i, m := range shown {
 		names[i] = modelName(m)
 		ids[i] = "`" + slackEscape(m.id) + "`"
 	}
@@ -300,6 +357,9 @@ func newModels(news []spotted, r reading) *SlackMessage {
 		head = "New models: "
 	}
 	head += strings.Join(names, ", ")
+	if more := len(news) - len(shown); more > 0 {
+		head += fmt.Sprintf(" and %d more", more)
+	}
 	return &SlackMessage{Text: head + " (first seen in " + r.label + ")", Blocks: []SlackBlock{{Type: "section", Text: &SlackText{Type: "mrkdwn",
 		Text: fmt.Sprintf(":new: *%s*\nFirst seen in <%s|%s> · %s", slackEscape(head), r.url, slackEscape(r.label), strings.Join(ids, " "))}}}}
 }

@@ -7,12 +7,17 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 )
 
 const envSlackWebhook = "SLACK_WEBHOOK_URL"
 
-func watch(c *client, statePath string, length, every time.Duration) error {
+func watch(c *client, statePath string, length, every time.Duration, dryRun bool) error {
+	webhook := os.Getenv(envSlackWebhook)
+	if webhook == "" && !dryRun {
+		return fmt.Errorf("$%s is not set: nothing could be posted (-dry-run only logs)", envSlackWebhook)
+	}
 	state := &watchState{SchemaVersion: schemaVersion}
 	if err := readOptional(statePath, state); err != nil {
 		return err
@@ -27,17 +32,19 @@ func watch(c *client, statePath string, length, every time.Duration) error {
 	defer cancel()
 	w := &watcher{state: state, now: func() time.Time { return time.Now().UTC() }, log: os.Stdout,
 		save: func(s *watchState) error { return writeJSON(statePath, s) },
-		post: slackPoster(c, os.Getenv(envSlackWebhook))}
-	w.run(ctx, watchedSources(c, every))
+		post: slackPoster(c, webhook)}
+	if dryRun {
+		w.save = func(*watchState) error { return nil }
+		w.post = func(*SlackMessage) error { return nil }
+	}
+	if never := w.run(ctx, watchedSources(c, every)); len(never) > 0 {
+		return fmt.Errorf("never read: %s", strings.Join(never, ", "))
+	}
 	return nil
 }
 
 func slackPoster(c *client, webhook string) func(*SlackMessage) error {
 	return func(m *SlackMessage) error {
-		if webhook == "" {
-			fmt.Println("::notice::No Slack webhook: not posted.")
-			return nil
-		}
 		resp, err := c.post(context.Background(), webhook, nil, m)
 		if err != nil {
 			if secret := (*url.Error)(nil); errors.As(err, &secret) {

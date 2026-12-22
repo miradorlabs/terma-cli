@@ -117,11 +117,11 @@ func BinaryFactsOf(b Binary) (BinaryFacts, error) {
 }
 
 var modelPatterns = map[string]*regexp.Regexp{
-	"claude": regexp.MustCompile(`(claude-[a-z]+(?:-\d+)+)`),
+	"claude": regexp.MustCompile(`(claude-[a-z]+(?:(?:-\d+)+|-preview))`),
 	"codex":  regexp.MustCompile(`"slug":\s*"([a-z0-9][a-z0-9.-]*)"`),
 }
 
-var claudeModelRE = regexp.MustCompile(`^claude-[a-z]+-\d{1,2}(-\d{1,2})?(-\d{8})?$`)
+var claudeModelRE = regexp.MustCompile(`^claude-[a-z]+-(\d{1,2}(-\d{1,2})?(-\d{8})?|preview)$`)
 
 func ModelsIn(data []byte, harness string) []string {
 	re := modelPatterns[harness]
