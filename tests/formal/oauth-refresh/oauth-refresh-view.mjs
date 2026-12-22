@@ -73,10 +73,13 @@ export const step = (action, from, to) => {
   }
   if (base === "PostSuperseded" && from && to) {
     if (from.storePresent && !to.storePresent) {
-      return "409 REFRESH_SUPERSEDED past grace wipes stored sign-in";
+      return "409 REFRESH_SUPERSEDED (second or past grace) wipes stored sign-in";
     }
     if (from.fileLock !== "none" && to.fileLock === "none") {
-      return "second 409 REFRESH_SUPERSEDED within grace keeps stored sign-in";
+      if (to.wResult?.[from.fileLock] === "ok") {
+        return "409 REFRESH_SUPERSEDED adopts winner's stored pair";
+      }
+      return "409 REFRESH_SUPERSEDED (second or past grace) ends sign-in";
     }
     return "first 409 REFRESH_SUPERSEDED schedules retry";
   }
