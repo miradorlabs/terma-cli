@@ -48,7 +48,7 @@
       "request": "2026-12-17T23:24:19.069617892Z",
       "side_requests": "2026-12-17T23:24:19.069617892Z",
       "storage": "2026-12-17T23:24:19.069617892Z",
-      "support": "2026-12-17T23:24:19.069617892Z",
+      "support": "2026-12-22T12:31:14.931865926Z",
       "telemetry": "2026-12-17T23:24:19.069617892Z",
       "tools": "2026-12-17T23:24:19.069617892Z"
     },
@@ -79743,7 +79743,8 @@
         "id": "global.managed",
         "label": "Global mode: organization-managed hooks, no trust step",
         "platform": "linux/amd64",
-        "result": "pass"
+        "result": "not run",
+        "why": "Terma setup failed before the compatibility check could run"
       },
       {
         "id": "global.placement",
@@ -79755,7 +79756,8 @@
         "id": "global.placement",
         "label": "Global mode: every session placed in its project",
         "platform": "linux/amd64",
-        "result": "pass"
+        "result": "not run",
+        "why": "Terma setup failed before the compatibility check could run"
       },
       {
         "id": "relay.cold_start",

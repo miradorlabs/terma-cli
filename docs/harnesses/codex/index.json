@@ -20,13 +20,13 @@
       "to": "0.179.0",
       "at": "2026-12-17T23:24:19.069617892Z",
       "released_at": "2026-12-17T23:07:06.769Z",
-      "changes": 61,
+      "changes": 63,
       "categories": {
         "cli": 9,
         "config": 9,
         "filesystem": 12,
         "hooks": 1,
-        "support": 2,
+        "support": 4,
         "telemetry": 28
       }
     }
@@ -42,26 +42,26 @@
       ],
       "support": "supported",
       "previous": "0.178.0",
-      "changes": 61,
+      "changes": 63,
       "categories": {
         "cli": 9,
         "config": 9,
         "filesystem": 12,
         "hooks": 1,
-        "support": 2,
+        "support": 4,
         "telemetry": 28
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 57,
-        "notable": 4
+        "notable": 6
       },
       "undocumented": 47,
       "highlights": [
         "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…",
         "Default of tui.keymap.global: {\"change_host\":null,\"choose_cloud_environment\":null,\"clea… → {\"change_host\":null,\"choose_cloud_environment\":null,\"clea…",
-        "Terma: Global mode: every session placed in its project now passes on darwin/arm64"
+        "Terma: Global mode: organization-managed hooks, no trust step now not run on linux/amd64"
       ],
       "signing": "valid",
       "attempted_at": "2026-12-17T23:24:19.069617892Z",

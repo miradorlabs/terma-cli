@@ -14,11 +14,12 @@
     "last_change": {
       "from": "2.1.354",
       "to": "2.1.355",
-      "at": "2026-12-22T06:08:36.749336676Z",
+      "at": "2026-12-22T12:31:14.931865926Z",
       "released_at": "2026-12-22T05:44:20.272Z",
-      "changes": 6,
+      "changes": 10,
       "categories": {
-        "filesystem": 6
+        "filesystem": 6,
+        "support": 4
       }
     }
   },
@@ -26,33 +27,34 @@
     {
       "version": "2.1.355",
       "released_at": "2026-12-22T05:44:20.272Z",
-      "captured_at": "2026-12-22T06:08:36.749336676Z",
+      "captured_at": "2026-12-22T12:31:14.931865926Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.354",
-      "changes": 6,
+      "changes": 10,
       "categories": {
-        "filesystem": 6
+        "filesystem": 6,
+        "support": 4
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 6,
-        "notable": 0
+        "notable": 4
       },
       "undocumented": 6,
       "highlights": [
-        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
-        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-cfnorbjbdlmp.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
-        "Now writes <claude-config>/shell-snapshots/snapshot-bash-dcyoycrbruou.sh (linux/amd64)"
+        "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
+        "Terma: Global mode: every commit carries its session now not run on linux/amd64",
+        "Terma: Global mode: every session placed in its project now not run on darwin/arm64"
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-22T06:08:36.749336676Z",
-      "attempts": 1
+      "attempted_at": "2026-12-22T12:31:14.931865926Z",
+      "attempts": 2
     },
     {
       "version": "2.1.354",
@@ -455,23 +457,22 @@
       ],
       "support": "degraded",
       "previous": "2.1.337",
-      "changes": 40,
+      "changes": 38,
       "categories": {
         "binary": 6,
         "cli": 1,
         "config": 1,
         "filesystem": 7,
         "hooks": 22,
-        "network": 2,
         "tools": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 20,
         "informational": 16,
-        "notable": 4
+        "notable": 2
       },
-      "undocumented": 36,
+      "undocumented": 34,
       "highlights": [
         "Hook event no longer supported: ConfigChange",
         "Hook event no longer supported: CwdChanged",

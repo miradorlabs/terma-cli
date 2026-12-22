@@ -479,10 +479,26 @@
           "documented": false
         },
         {
+          "id": "support.capabilities.global.managed@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: organization-managed hooks, no trust step now not run on linux/amd64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
           "id": "support.capabilities.global.placement@darwin/arm64.result",
           "category": "support",
           "op": "changed",
           "title": "Terma: Global mode: every session placed in its project now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
           "impact": "notable",
           "documented": true
         },
