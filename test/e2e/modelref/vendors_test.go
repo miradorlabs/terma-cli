@@ -544,7 +544,9 @@ func TestCatalogVendors(t *testing.T) {
   "mistral": {
     "models": {
       "mistral-5-flash": {"id": "mistral-5-flash", "name": "Mistral 5 Flash", "release_date": "2026-12-17", "modalities": {"input": ["text", "image"], "output": ["text"]}, "limit": {"context": 1048576, "output": 256000}},
+      "open-mistral-7b": {"id": "open-mistral-7b", "name": "Open Mistral 7B", "modalities": {"input": ["text"], "output": ["text"]}},
       "mistral-embed": {"id": "mistral-embed", "name": "Mistral Embed", "modalities": {"input": ["text"], "output": ["text"]}, "limit": {"context": 8000, "output": 3072}},
+      "mistral-ocr2": {"id": "mistral-ocr2", "name": "Mistral OCR 2", "modalities": {"input": ["text", "image"], "output": ["text"]}},
       "voxtral-mini-tts-latest": {"id": "voxtral-mini-tts-latest", "name": "Voxtral TTS", "modalities": {"input": ["text"], "output": ["audio"]}},
       "zai-glm-5-4": {"id": "zai-glm-5-4", "name": "GLM 5.4", "modalities": {"input": ["text"], "output": ["text"]}},
       "deepseek-v4-1-flash-1017": {"id": "deepseek-v4-1-flash-1017", "name": "DeepSeek", "modalities": {"input": ["text"], "output": ["text"]}}
@@ -581,6 +583,8 @@ func TestCatalogVendors(t *testing.T) {
     {"id": "meta/muse-glimmer-1.5", "name": "Meta: Muse Glimmer 1.5", "context_length": 1048576, "top_provider": {"max_completion_tokens": 131072}, "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]}},
     {"id": "meta-llama/llama-4-maverick", "name": "Meta: Llama 4 Maverick", "context_length": 1048576, "top_provider": {"max_completion_tokens": 65536}, "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]}},
     {"id": "meta-llama/llama-guard-4-12b", "name": "Meta: Llama Guard 4", "context_length": 131072, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "meta-llama/llama-guard3-8b", "name": "Meta: Llama Guard 3", "context_length": 131072, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "meta-llama/llamaguard-7b", "name": "Meta: LlamaGuard 7B", "context_length": 4096, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
     {"id": "meta/muse-glimmer-1.5:batch", "name": "Meta: Muse Glimmer 1.5 (batch)", "context_length": 1048576, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
     {"id": "z-ai/glm-5.4", "name": "Z.ai: GLM 5.4", "context_length": 1000000, "top_provider": {"max_completion_tokens": 131072}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
     {"id": "deepseek/deepseek-v4.1-flash", "name": "DeepSeek: DeepSeek V4.1 Flash", "context_length": 1048576, "top_provider": {"max_completion_tokens": 393216}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
@@ -597,14 +601,15 @@ func TestCatalogVendors(t *testing.T) {
 		t.Fatal(err)
 	}
 	md := byID(mdObs)
-	if len(md) != 5 {
-		t.Fatalf("modelsDev parsed %d models, want 5: %v", len(md), md)
+	if len(md) != 6 {
+		t.Fatalf("modelsDev parsed %d models, want 6: %v", len(md), md)
 	}
 	if md["claude-opus-5-6"].listed {
 		t.Error("first-party vendor anthropic must not be listed by models.dev")
 	}
 	for id, wantVendor := range map[string]string{
 		"mistral-5-flash": "mistral",
+		"open-mistral-7b": "mistral",
 		"kimi-k3.1-pro":   "moonshot",
 		"qwen4-max":       "alibaba",
 		"minimax-m4":      "minimax",
@@ -620,7 +625,7 @@ func TestCatalogVendors(t *testing.T) {
 	}
 	orMap := byID(orObs)
 	if len(orMap) != 6 {
-		t.Fatalf("openRouter parsed %d models, want 5: %v", len(orMap), orMap)
+		t.Fatalf("openRouter parsed %d models, want 6: %v", len(orMap), orMap)
 	}
 	if orMap["claude-opus-5-6"].listed {
 		t.Error("first-party vendor anthropic must not be listed by openrouter")

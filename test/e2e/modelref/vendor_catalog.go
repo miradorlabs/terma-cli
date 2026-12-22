@@ -8,7 +8,7 @@ var (
 		modelsdev:    "mistral",
 		openrouter:   []string{"mistralai"},
 		catalogLists: true,
-		ownPrefixes:  []string{"mistral", "ministral", "magistral", "codestral", "devstral", "pixtral", "voxtral", "mixtral", "mathstral"},
+		ownPrefixes:  []string{"mistral", "ministral", "magistral", "codestral", "devstral", "pixtral", "voxtral", "mixtral", "mathstral", "open-mistral", "open-mixtral"},
 	}
 	moonshot = &vendor{
 		id: "moonshot", name: "Moonshot AI",
@@ -32,7 +32,7 @@ var (
 		modelsdev:    "alibaba",
 		openrouter:   []string{"qwen"},
 		catalogLists: true,
-		ownPrefixes:  []string{"qwen", "qwq"},
+		ownPrefixes:  []string{"qwen", "qwq", "qvq"},
 	}
 	zai = &vendor{
 		id: "zai", name: "Z.ai",

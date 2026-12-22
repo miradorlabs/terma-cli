@@ -58,6 +58,7 @@ func (v *vendor) owns(id string) bool {
 	}
 	low := strings.ToLower(id)
 	for _, p := range v.ownPrefixes {
+		p = strings.ToLower(p)
 		if !strings.HasPrefix(low, p) {
 			continue
 		}
@@ -68,6 +69,16 @@ func (v *vendor) owns(id string) bool {
 		if c == '-' || c == '.' || c == '_' || isDigit(c) {
 			return true
 		}
+	}
+	return false
+}
+
+func (v *vendor) inCatalog(src string) bool {
+	switch src {
+	case "models.dev":
+		return v.modelsdev != ""
+	case "openrouter":
+		return len(v.openrouter) > 0
 	}
 	return false
 }

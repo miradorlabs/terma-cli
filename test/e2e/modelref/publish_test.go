@@ -589,3 +589,59 @@ func TestCatalogVendorLifecycle(t *testing.T) {
 		t.Error("kimi-k3.2 removed from both catalogs must be unlisted")
 	}
 }
+
+func TestCatalogVendorDriftAndWantedFilter(t *testing.T) {
+	dir := t.TempDir()
+	k31MD := observation{
+		source: "models.dev", vendor: "moonshot", id: "kimi-k3.1-pro", url: "https://models.dev", listed: true,
+		facts: map[string]any{factName: "Kimi K3.1 Pro", factContextWindow: int64(262_144)},
+	}
+	m5MD := observation{
+		source: "models.dev", vendor: "mistral", id: "mistral-5-flash", url: "https://models.dev", listed: true,
+		facts: map[string]any{factName: "Mistral 5 Flash", factContextWindow: int64(1_048_576)},
+	}
+	mustPublish(t, dir, testRun(testNow, k31MD, m5MD))
+
+	rDrift := &run{
+		now:    testNow.Add(time.Hour),
+		read:   map[string]bool{"models.dev": true},
+		failed: map[string]string{},
+		keyed:  map[string]bool{},
+		obs:    []observation{m5MD},
+	}
+	resDrift := mustPublish(t, dir, rDrift)
+	if s := resDrift.snaps["kimi-k3.1-pro"]; s == nil || !s.Listed || s.Facts[factContextWindow] != int64(262_144) {
+		t.Fatalf("missing vendor bucket in models.dev must not unlist or drop facts: %+v", s)
+	}
+
+	rFiltered := &run{
+		now:    testNow.Add(2 * time.Hour),
+		read:   map[string]bool{"anthropic-docs": true, "models.dev": true},
+		wanted: map[string]bool{"anthropic": true},
+		failed: map[string]string{},
+		keyed:  map[string]bool{},
+		obs: []observation{
+			docsObs("claude-fable-5-2", fable52),
+			{source: "models.dev", vendor: "deepseek", id: "deepseek-v4", url: "https://models.dev", listed: true, facts: map[string]any{factName: "DeepSeek V4"}},
+		},
+	}
+	resFiltered := mustPublish(t, dir, rFiltered)
+	if resFiltered.snaps["deepseek-v4"] != nil {
+		t.Error("unrequested catalog vendor must not be added during a filtered run")
+	}
+	if resFiltered.snaps["kimi-k3.1-pro"] == nil || !resFiltered.snaps["kimi-k3.1-pro"].Listed {
+		t.Error("existing catalog vendor must remain listed during a filtered run")
+	}
+
+	collision := followed(&run{
+		now:  testNow,
+		read: map[string]bool{"anthropic-docs": true, "openrouter": true},
+		obs: []observation{
+			{source: "openrouter", vendor: "mistral", id: "shared-id", listed: true},
+			{source: "anthropic-docs", vendor: "anthropic", id: "shared-id", listed: true},
+		},
+	}, map[string]*Snapshot{})
+	if collision["shared-id"].vendor != "anthropic" {
+		t.Errorf("higher-ranked source must win ID collision, got %+v", collision["shared-id"])
+	}
+}

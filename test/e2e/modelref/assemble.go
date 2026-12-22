@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+type obsIndex struct {
+	byKey   map[string][]observation
+	stale   map[string][]observation
+	hasPair map[string]bool
+}
+
 type run struct {
 	now    time.Time
 	obs    []observation
@@ -16,9 +22,43 @@ type run struct {
 	wanted map[string]bool
 	keyed  map[string]bool
 	failed map[string]string
+	idx    *obsIndex
+	idxLen int
 }
 
 func (r *run) covers(vendor string) bool { return len(r.wanted) == 0 || r.wanted[vendor] }
+
+func (r *run) index() *obsIndex {
+	if r.idx != nil && r.idxLen == len(r.obs) {
+		return r.idx
+	}
+	idx := &obsIndex{
+		byKey:   map[string][]observation{},
+		stale:   map[string][]observation{},
+		hasPair: map[string]bool{},
+	}
+	for _, o := range r.obs {
+		if o.stale {
+			idx.stale[o.vendor] = append(idx.stale[o.vendor], o)
+			continue
+		}
+		k := o.vendor + "/" + norm(o.id)
+		idx.byKey[k] = append(idx.byKey[k], o)
+		idx.hasPair[o.source+"/"+o.vendor] = true
+	}
+	r.idx, r.idxLen = idx, len(r.obs)
+	return idx
+}
+
+func (r *run) readFor(src, vendorID string) bool {
+	if !r.read[src] || !r.covers(vendorID) {
+		return false
+	}
+	if isCatalog(src) {
+		return r.index().hasPair[src+"/"+vendorID]
+	}
+	return true
+}
 
 type followedModel struct {
 	vendor string
@@ -40,11 +80,14 @@ func followed(r *run, prev map[string]*Snapshot) map[string]followedModel {
 		if ri != rj {
 			return ri < rj
 		}
-		return obs[i].id < obs[j].id
+		if obs[i].id != obs[j].id {
+			return obs[i].id < obs[j].id
+		}
+		return obs[i].vendor < obs[j].vendor
 	})
 	out := map[string]followedModel{}
 	for _, o := range obs {
-		if !o.listed || o.stale {
+		if !o.listed || o.stale || !r.covers(o.vendor) {
 			continue
 		}
 		id := o.id
@@ -54,7 +97,9 @@ func followed(r *run, prev map[string]*Snapshot) map[string]followedModel {
 		} else {
 			canonByNorm[nk] = id
 		}
-		out[id] = followedModel{vendor: o.vendor, listed: true}
+		if _, ok := out[id]; !ok {
+			out[id] = followedModel{vendor: o.vendor, listed: true}
+		}
 	}
 	for id, s := range prev {
 		if _, ok := out[id]; ok {
@@ -74,7 +119,7 @@ func followed(r *run, prev map[string]*Snapshot) map[string]followedModel {
 				continue
 			}
 			listers++
-			if !r.read[src] || !r.covers(s.Vendor) {
+			if !r.readFor(src, s.Vendor) {
 				unread++
 			}
 		}
@@ -84,8 +129,11 @@ func followed(r *run, prev map[string]*Snapshot) map[string]followedModel {
 }
 
 func stalePage(r *run, s *Snapshot) string {
-	for _, o := range r.obs {
-		if o.stale && o.vendor == s.Vendor && s.Sources[o.source] == o.url {
+	if !r.covers(s.Vendor) {
+		return ""
+	}
+	for _, o := range r.index().stale[s.Vendor] {
+		if s.Sources[o.source] == o.url {
 			return o.source
 		}
 	}
@@ -98,7 +146,7 @@ func listsModels(src, vendorID string) bool {
 		return false
 	}
 	if v.catalogLists {
-		return src == "models.dev" || src == "openrouter"
+		return isCatalog(src)
 	}
 	return src == v.id+"-docs" || src == v.id+"-api" && v.apiLists
 }
@@ -112,52 +160,60 @@ func assemble(id, vendorID string, r *run, prev *Snapshot, listed bool) *Snapsho
 	}
 	bySource := map[string]map[string]any{}
 	key, undated := norm(id), norm(reDateSuffix.ReplaceAllString(id, ""))
-	exact := map[string]bool{}
-	for _, o := range r.obs {
-		if o.vendor == vendorID && norm(o.id) == key {
-			exact[o.source] = true
-		}
-	}
 	staleFor := map[string]bool{}
 	if prev != nil {
 		if src := stalePage(r, prev); src != "" {
 			staleFor[src] = true
 		}
 	}
-	for _, o := range r.obs {
-		if o.stale || staleFor[o.source] {
-			continue
+	if r.covers(vendorID) {
+		idx := r.index()
+		exactObs := idx.byKey[vendorID+"/"+key]
+		exact := map[string]bool{}
+		for _, o := range exactObs {
+			exact[o.source] = true
 		}
-		match := norm(o.id) == key || !o.listed && !exact[o.source] && undated != key && norm(o.id) == undated
-		if o.vendor != vendorID || !match {
-			continue
-		}
-		f := bySource[o.source]
-		if f == nil {
-			f = map[string]any{}
-			bySource[o.source] = f
-		}
-		for k, v := range o.facts {
-			if _, ok := f[k]; !ok {
-				f[k] = v
+		apply := func(o observation) {
+			if staleFor[o.source] {
+				return
+			}
+			f := bySource[o.source]
+			if f == nil {
+				f = map[string]any{}
+				bySource[o.source] = f
+			}
+			for k, v := range o.facts {
+				if _, ok := f[k]; !ok {
+					f[k] = v
+				}
+			}
+			if _, ok := s.Sources[o.source]; !ok {
+				s.Sources[o.source] = o.url
+			}
+			for name, p := range o.docs {
+				s.Docs[name] = p
+			}
+			if o.listing != nil {
+				if s.API == nil {
+					s.API = &API{}
+				}
+				s.API.Listing = o.listing
 			}
 		}
-		if _, ok := s.Sources[o.source]; !ok {
-			s.Sources[o.source] = o.url
+		for _, o := range exactObs {
+			apply(o)
 		}
-		for name, p := range o.docs {
-			s.Docs[name] = p
-		}
-		if o.listing != nil {
-			if s.API == nil {
-				s.API = &API{}
+		if undated != key {
+			for _, o := range idx.byKey[vendorID+"/"+undated] {
+				if !o.listed && !exact[o.source] {
+					apply(o)
+				}
 			}
-			s.API.Listing = o.listing
 		}
 	}
 	if prev != nil {
 		for src, url := range prev.Sources {
-			if r.read[src] && r.covers(vendorID) && !staleFor[src] {
+			if r.readFor(src, vendorID) && !staleFor[src] {
 				continue
 			}
 			s.Sources[src] = url

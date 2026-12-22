@@ -170,6 +170,20 @@ func read(ctx context.Context, c *client, wanted map[string]bool, now time.Time)
 		wg.Go(func() {
 			obs, err := cat.read(ctx, c)
 			got(cat.name, obs, err)
+			if err != nil {
+				return
+			}
+			seen := map[string]bool{}
+			for _, o := range obs {
+				seen[o.vendor] = true
+			}
+			mu.Lock()
+			for _, v := range vendors {
+				if v.catalogLists && v.inCatalog(cat.name) && (len(wanted) == 0 || wanted[v.id]) && !seen[v.id] {
+					r.failed[cat.name+"/"+v.id] = "no models parsed"
+				}
+			}
+			mu.Unlock()
 		})
 	}
 	wg.Wait()

@@ -13,7 +13,7 @@ const (
 	openRouterURL = "https://openrouter.ai/api/v1/models"
 )
 
-var reNonChatModel = regexp.MustCompile(`(?i)(?:^|[-_.])(embed(?:ding)?s?|rerank(?:er)?|tts|asr|ocr|moderation)(?:$|[-_.])|(?i)(?:^|[-_.0-9])guard(?:$|[-_.])`)
+var reNonChatModel = regexp.MustCompile(`(?i)(?:(?:^|[-_.])(?:embed(?:ding)?s?|rerank(?:er)?|tts|asr|ocr|moderation)|guard)(?:$|[-_.0-9])`)
 
 func isCatalogTextModel(id string, ins, outs []string) bool {
 	if reNonChatModel.MatchString(id) {
@@ -218,6 +218,15 @@ var catalogs = []struct {
 }{
 	{"models.dev", modelsDev},
 	{"openrouter", openRouter},
+}
+
+func isCatalog(src string) bool {
+	for _, cat := range catalogs {
+		if cat.name == src {
+			return true
+		}
+	}
+	return false
 }
 
 func pageRead(title, url, text string) Page {
