@@ -454,6 +454,14 @@ reporting. An unfinished profile or missing checks keep the release pending. The
 retry limits apply to missing checks. Running out of attempts never sends an incomplete
 post. A pending build that leaves the retry window stays on the site without a post.
 
+A new model does not wait for that. When a new Claude Code or Codex build names a model its
+vendor has not listed, `reference.yml`'s `spot-models` job posts it at once, beside the captures
+(`refgen -spot`, `refgen/spot.go`): it reads the model ids out of the new build and the newest
+published one and posts those only the new build has. The release post follows with what each
+model is used for. Each build is scanned once, before it is published. A build that cannot be
+downloaded, or has none to compare with, claims nothing and leaves its models to the release post.
+`reference/post-slack.sh` sends both.
+
 T3 runs a first turn through both Codex and Claude Code against local providers. The main
 request shows Codex. `behavior.claude` holds Claude Code's request, model, tools, prompt and
 caching. `behavior.orchestration` records T3's API and both agent versions. A comparison needs

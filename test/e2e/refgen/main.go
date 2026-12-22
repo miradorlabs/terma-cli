@@ -33,6 +33,7 @@ func main() {
 	fetch := flag.Bool("fetch", false, "read release dates and changelogs from the web")
 	site := flag.String("site", "https://terma.ai", "the reference's public site, for the links announcements carry")
 	announcePath := flag.String("announce", "", "write the versions to announce (new, newer than any captured before) to this JSON file")
+	spotPath := flag.String("spot", "", "only scan the -attempted builds newer than any published, and write the models they name that -models does not list and the build before did not name to this JSON file")
 	source := flag.Bool("source", false, "link changes to the lines of each public harness's source that name them, and read its configuration options and environment variables from it (a tarball a build)")
 	clones := flag.String("source-clones", defaultCloneRoot(), "where local clones of public harnesses' sources are kept (<owner>-<name>); a release's source is read from its clone where there is one ($"+envSourceClones+")")
 	flag.IntVar(&timelineSteps, "timeline-steps", timelineSteps, "how many steps timeline.json holds, and each timeline-<n>.json archive of the older ones at most")
@@ -73,6 +74,20 @@ func main() {
 	}
 	n.attempted = buildList(attempted)
 	n.unfinished = buildList(unfinished)
+	if *spotPath != "" {
+		listed, err := readListedModels(*models)
+		if err != nil {
+			fail(err)
+		}
+		found, err := spotter{listed: listed, models: e2e.BuildModels, warn: os.Stdout}.spot(*out, n.attempted)
+		if err != nil {
+			fail(err)
+		}
+		if err := writeJSON(*spotPath, found); err != nil {
+			fail(err)
+		}
+		return
+	}
 	if *catalog != "" {
 		rows, err := catalogRows(*catalog)
 		if err != nil {
