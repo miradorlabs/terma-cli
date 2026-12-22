@@ -8687,9 +8687,7 @@
           }
         },
         "unobserved": [
-          "tengu_attachment_compute_duration",
-          "tengu_headless_latency",
-          "tengu_startup_timing"
+          "tengu_attachment_compute_duration"
         ]
       }
     }

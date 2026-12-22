@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T18:22:41.166729193Z",
+  "generated_at": "2026-12-22T18:53:41.041986323Z",
   "versions": [
     {
       "harness": "claude-desktop",
@@ -151,7 +151,7 @@
       "name": "Claude Code",
       "version": "2.1.355",
       "released_at": "2026-12-22T05:44:20.272Z",
-      "captured_at": "2026-12-22T12:31:14.931865926Z",
+      "captured_at": "2026-12-22T18:53:41.041986323Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -171,13 +171,13 @@
       "undocumented": 6,
       "highlights": [
         "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
-        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-irinnvpjxbkr.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
-        "No longer writes <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh (linux/amd64)"
+        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-gcisihaxxjfz.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+        "Now writes <claude-config>/shell-snapshots/snapshot-bash-ivaceshcmivh.sh (linux/amd64)"
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-22T12:31:14.931865926Z",
-      "attempts": 2
+      "attempted_at": "2026-12-22T18:53:41.041986323Z",
+      "attempts": 3
     },
     {
       "harness": "pi",
@@ -2556,22 +2556,23 @@
       ],
       "support": "degraded",
       "previous": "2.1.337",
-      "changes": 38,
+      "changes": 40,
       "categories": {
         "binary": 6,
         "cli": 1,
         "config": 1,
         "filesystem": 7,
         "hooks": 22,
+        "network": 2,
         "tools": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 20,
         "informational": 16,
-        "notable": 2
+        "notable": 4
       },
-      "undocumented": 34,
+      "undocumented": 36,
       "highlights": [
         "Hook event no longer supported: ConfigChange",
         "Hook event no longer supported: CwdChanged",
