@@ -251,6 +251,9 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 			return c.redeem(ctx, held, held, redeem, tx)
 		}
 		c.dropUnsaved()
+		if stored.RefreshToken != held.RefreshToken {
+			c.resumeRenewal(held.RefreshToken)
+		}
 		if !samePair(stored, held) {
 			c.replace(stored)
 		}

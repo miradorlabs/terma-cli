@@ -305,10 +305,14 @@ func TestATokenAnotherProcessRecoveredIsAdopted(t *testing.T) {
 		if err := other.Refresh(t.Context()); err != nil {
 			t.Fatal(err)
 		}
+		requireUnavailable(t, asleep.pauseRenewal("refresh-0", errReset))
 		if err := asleep.Refresh(t.Context()); err != nil {
 			t.Fatalf("the process with the older token: %v", err)
 		}
 		requireRecovered(t, srv, asleep)
+		if err := asleep.renewalPaused("refresh-0"); err != nil {
+			t.Fatalf("kept the obsolete token's pause after adopting a new pair: %v", err)
+		}
 		if len(srv.requests) != 1 {
 			t.Fatalf("sent %+v, want only the other process's request", srv.requests)
 		}
