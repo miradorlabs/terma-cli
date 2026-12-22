@@ -1,6 +1,7 @@
 package main
 
 import (
+	"html"
 	"math"
 	"regexp"
 	"slices"
@@ -111,6 +112,31 @@ func tables(text string) [][][]string {
 	return out
 }
 
+var (
+	reHTMLRow  = regexp.MustCompile(`(?is)<tr\b[^>]*>(.*?)</tr>`)
+	reHTMLCell = regexp.MustCompile(`(?is)<th\b[^>]*>(.*?)</th>|<td\b[^>]*>(.*?)</td>`)
+)
+
+func htmlRows(body string) [][]string {
+	var rows [][]string
+	for _, rm := range reHTMLRow.FindAllStringSubmatch(body, -1) {
+		var cells []string
+		for _, loc := range reHTMLCell.FindAllStringSubmatchIndex(rm[1], -1) {
+			raw := ""
+			if loc[2] >= 0 {
+				raw = rm[1][loc[2]:loc[3]]
+			} else if loc[4] >= 0 {
+				raw = rm[1][loc[4]:loc[5]]
+			}
+			cells = append(cells, strings.TrimSpace(html.UnescapeString(raw)))
+		}
+		if len(cells) > 0 {
+			rows = append(rows, cells)
+		}
+	}
+	return rows
+}
+
 func section(text, title string) string {
 	lines := strings.Split(text, "\n")
 	for i, l := range lines {
@@ -140,6 +166,9 @@ func heading(l string) (int, string) {
 	}
 	name := strings.TrimSpace(l[n:])
 	if i := strings.Index(name, "{%"); i >= 0 {
+		name = strings.TrimSpace(name[:i])
+	}
+	if i := strings.Index(name, "{#"); i >= 0 {
 		name = strings.TrimSpace(name[:i])
 	}
 	return n, name

@@ -44,13 +44,33 @@ func lifecycle(shutdown string, now time.Time) string {
 	return "deprecated"
 }
 
-var reMarkdocTable = regexp.MustCompile(`(?s)\{% table %\}(.*?)\{% /table %\}`)
+var (
+	reGoogleTable = regexp.MustCompile(`(?is)\{% table(?:\s+[^%]*)?\s*%\}(.*?)\{% /table %\}|<table\b[^>]*>(.*?)</table>`)
+	reMarkdocCell = regexp.MustCompile(`(?m)^  \* ?`)
+)
+
+func googleTableRows(text string, loc []int) [][]string {
+	if loc[2] >= 0 {
+		return markdocRows(text[loc[2]:loc[3]])
+	}
+	return htmlRows(text[loc[4]:loc[5]])
+}
+
+func googleTables(text string) [][][]string {
+	var out [][][]string
+	for _, loc := range reGoogleTable.FindAllStringSubmatchIndex(text, -1) {
+		if rows := googleTableRows(text, loc); len(rows) > 0 {
+			out = append(out, rows)
+		}
+	}
+	return out
+}
 
 func googleDeprecations(text, url string, now time.Time) []observation {
 	var out []observation
 	status := "active"
 	pos := 0
-	for _, loc := range reMarkdocTable.FindAllStringSubmatchIndex(text, -1) {
+	for _, loc := range reGoogleTable.FindAllStringSubmatchIndex(text, -1) {
 		for l := range strings.SplitSeq(text[pos:loc[0]], "\n") {
 			if level, h := heading(l); level == 2 {
 				status = "active"
@@ -64,7 +84,7 @@ func googleDeprecations(text, url string, now time.Time) []observation {
 			}
 		}
 		pos = loc[1]
-		rows := markdocRows(text[loc[2]:loc[3]])
+		rows := googleTableRows(text, loc)
 		if len(rows) < 2 {
 			continue
 		}
@@ -109,7 +129,7 @@ func markdocRows(body string) [][]string {
 	var rows [][]string
 	for _, part := range strings.Split(body, "\n  ---") {
 		var cells []string
-		for _, c := range regexp.MustCompile(`(?m)^  \* ?`).Split(part, -1)[1:] {
+		for _, c := range reMarkdocCell.Split(part, -1)[1:] {
 			cells = append(cells, strings.TrimSpace(c))
 		}
 		if len(cells) > 0 {
