@@ -120,7 +120,7 @@ terma teardown             # undo setup on this machine (--sign-out also revokes
 
 ## Coach (experimental)
 
-The coach is on by default: `terma setup` and `terma update` turn it on unless you turned it off. It watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
+The coach is on by default: `terma setup` and `terma update` turn it on unless you turned it off. It watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Codex does not report failed commands to hooks, so repeated failures are not noticed there. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
 
 Type these as a whole message in any agent, or run them in a terminal. The words are the same in both places and apply machine-wide:
 

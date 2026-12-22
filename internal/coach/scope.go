@@ -37,3 +37,16 @@ func (st *state) leaveScope() {
 		st.Seen[i] = strings.TrimSuffix(v, settledMark) + settledMark
 	}
 }
+
+func (st *state) scan(read func(offset int64) (int64, []Call), live map[string]int) []Call {
+	begun := st.Offset != TranscriptEnd
+	next, calls := read(st.Offset)
+	st.Offset = next
+	if begun {
+		return calls
+	}
+	return slices.DeleteFunc(calls, func(c Call) bool {
+		_, ok := live[c.ID]
+		return !ok
+	})
+}

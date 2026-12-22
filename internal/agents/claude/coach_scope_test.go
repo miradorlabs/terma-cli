@@ -224,3 +224,61 @@ func TestClaudeCoachIgnoresCallsThatNeverRan(t *testing.T) {
 		})
 	}
 }
+
+func TestClaudeCoachSeesADenialInTheFirstBatch(t *testing.T) {
+	const untested = "without running a test"
+	for name, tc := range map[string]struct {
+		moved, denied, want bool
+		command             string
+	}{
+		"edit denied, no transcript at the first prompt": {denied: true},
+		"edit denied, first batch after a move":          {moved: true, denied: true},
+		"edit applied, first batch after a move":         {moved: true, want: true},
+		"test denied, then a real edit":                  {denied: true, command: "go test ./x", want: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := scopeRun{t: t, stateDir: t.TempDir(), transcript: writeTranscript(t, "{}"), policyRoot: hookruntest.InitRepo(t)}
+			hookruntest.CoachOn(t, r.stateDir)
+			if tc.moved {
+				r.prompt("", hookruntest.InitRepo(t), "start here")
+			} else {
+				if err := os.Remove(r.transcript); err != nil {
+					t.Fatal(err)
+				}
+				r.hook(userPromptSubmit, map[string]any{"prompt": "now this"})
+				if err := os.WriteFile(r.transcript, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tool, input := "Edit", map[string]any{"file_path": "/r/a.go"}
+			if tc.command != "" {
+				tool, input = "Bash", map[string]any{"command": tc.command}
+			}
+			raw, _ := json.Marshal(input)
+			result := toolResult("c1", tc.denied)
+			if tc.denied {
+				result = strings.Replace(result, `{"type":"user"`, `{"type":"user","toolDenialKind":"user-rejected"`, 1)
+			}
+			r.add(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"c1","name":"`+tool+`","input":`+string(raw)+`}]}}`, result)
+			r.hook(postToolBatch, map[string]any{"tool_calls": []map[string]any{{"tool_name": tool, "tool_use_id": "c1", "tool_input": input}}})
+			if tc.command != "" {
+				r.hook(postToolUse, map[string]any{"tool_name": "Edit", "tool_use_id": "e1", "tool_input": map[string]any{"file_path": "/r/a.go"}})
+			}
+			r.hook(stop, map[string]any{})
+			if got := r.hook(userPromptSubmit, map[string]any{"prompt": "next thing"}); strings.Contains(got, untested) != tc.want {
+				t.Fatalf("untested-change nudge = %v, want %v: %q", !tc.want, tc.want, got)
+			}
+		})
+	}
+}
+
+func TestCoachTailScanContinuesFromTheEnd(t *testing.T) {
+	path := writeTranscript(t, toolUse("open", "sleep 9"), toolUse("a", "ls"), toolResult("a", false))
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next, calls := scanCoachTranscript(path, coach.TranscriptEnd); next != info.Size() || len(calls) != 1 {
+		t.Fatalf("next = %d, want %d; calls = %+v", next, info.Size(), calls)
+	}
+}

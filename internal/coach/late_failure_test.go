@@ -10,6 +10,12 @@ func snapshot(s Session) state {
 	return out
 }
 
+func openWithTranscript(t *testing.T) Session {
+	s := open(t, t.TempDir())
+	s.ObserveScan(func(int64) (int64, []Call) { return 0, nil })
+	return s
+}
+
 func scanOf(calls ...Call) func(int64) (int64, []Call) {
 	return func(off int64) (int64, []Call) {
 		if off > 0 {
@@ -20,7 +26,7 @@ func scanOf(calls ...Call) func(int64) (int64, []Call) {
 }
 
 func TestLateFailureAfterUnknownBatchCallStillCounts(t *testing.T) {
-	s := open(t, t.TempDir())
+	s := openWithTranscript(t)
 	s.Turn("first prompt of the turn")
 	var live, failed []Call
 	for _, id := range []string{"t1", "t2", "t3"} {
@@ -44,7 +50,7 @@ func TestLateFailureAfterUnknownBatchCallStillCounts(t *testing.T) {
 }
 
 func TestFailureHookThenBatchThenScanCountsOnce(t *testing.T) {
-	s := open(t, t.TempDir())
+	s := openWithTranscript(t)
 	fail := Call{ID: "t1", Tool: "Bash", Shape: "go test", Input: "go test ./a", Failed: true, Error: "exit 1"}
 	s.Tool(prof, nil, []Call{fail}, false)
 	s.Tool(prof, nil, []Call{{ID: "t1", Tool: "Bash", Shape: "go test", Input: "go test ./a"}}, true)
@@ -61,7 +67,7 @@ func TestFailureHookThenBatchThenScanCountsOnce(t *testing.T) {
 }
 
 func TestUnknownBatchCallThenSuccessCountsOnce(t *testing.T) {
-	s := open(t, t.TempDir())
+	s := openWithTranscript(t)
 	s.Turn("first prompt of the turn")
 	c := Call{ID: "t1", Tool: "Edit", Shape: "/repo/a.go", Input: "x", Edit: true}
 	s.Tool(prof, nil, []Call{c}, true)

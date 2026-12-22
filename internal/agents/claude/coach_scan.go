@@ -15,6 +15,7 @@ const (
 	coachScanMax  = 2 << 20
 	coachScanJump = 8 << 20
 	coachScanHold = 16
+	coachTailMax  = 512 << 10
 )
 
 type coachLine struct {
@@ -82,7 +83,7 @@ func readCoachWindow(path string, offset int64) ([]byte, int64) {
 		return nil, offset
 	}
 	size := info.Size()
-	if offset == coach.TranscriptEnd || offset > size {
+	if offset > size {
 		offset = size
 	}
 	if size-offset > coachScanJump {
@@ -114,8 +115,22 @@ func coachScanEnd(buf []byte, base, consumed int64) int64 {
 }
 
 func scanCoachTranscript(path string, offset int64) (int64, []coach.Call) {
+	if offset == coach.TranscriptEnd {
+		return scanCoachTail(path)
+	}
 	buf, base := readCoachWindow(path, offset)
 	return parseCoachLines(buf, base, 0)
+}
+
+func scanCoachTail(path string) (int64, []coach.Call) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return coach.TranscriptEnd, nil
+	}
+	size := info.Size()
+	buf, base := readCoachWindow(path, max(0, size-coachTailMax))
+	_, calls := parseCoachLines(buf, base, 0)
+	return size, calls
 }
 
 func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {

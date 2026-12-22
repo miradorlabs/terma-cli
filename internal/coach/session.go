@@ -199,8 +199,7 @@ func (s Session) Tool(p Profile, scan func(offset int64) (int64, []Call), calls 
 		}
 		used := map[int]bool{}
 		if scan != nil {
-			next, scanned := scan(st.Offset)
-			st.Offset = next
+			scanned := st.scan(scan, live)
 			for i, c := range scanned {
 				if j, ok := live[c.ID]; ok && c.ID != "" {
 					liveCall := calls[j]
@@ -294,9 +293,7 @@ func (s Session) Observe(calls ...Call) {
 
 func (s Session) ObserveScan(scan func(offset int64) (int64, []Call)) {
 	s.update(func(st *state) {
-		next, calls := scan(st.Offset)
-		st.Offset = next
-		s.observe(st, calls)
+		s.observe(st, st.scan(scan, nil))
 	})
 }
 
