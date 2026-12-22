@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/agentstest"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
@@ -333,5 +334,25 @@ func TestARefreshKeepsTheDataDirectoryAHookWasGiven(t *testing.T) {
 	data, _ := os.ReadFile(hooks)
 	if err != nil || !strings.Contains(string(data), "XDG_DATA_HOME='/data'") || !strings.Contains(string(data), "TERMA_STATE_DIR=") {
 		t.Fatalf("refresh changed %v, %v:\n%s", changed, err, data)
+	}
+}
+
+func TestOnlyTheFullRefreshSyncsTheCoachGuide(t *testing.T) {
+	state := t.TempDir()
+	calls := 0
+	r := Refresher{StateDir: state, Agents: agents.New(), CoachGuide: func(ctx context.Context) {
+		if ctx != t.Context() {
+			t.Error("lost refresh context")
+		}
+		calls++
+	}}
+	if changed, _, err := r.Machine(); err != nil || len(changed) != 0 || calls != 0 {
+		t.Fatalf("Machine = %v, %v, coach calls = %d", changed, err, calls)
+	}
+	if _, err := os.Stat(filepath.Join(state, coach.DirName)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected coach directory: %v", err)
+	}
+	if changed, _, err := r.machine(t.Context()); err != nil || len(changed) != 0 || calls != 1 {
+		t.Fatalf("machine = %v, %v, coach calls = %d", changed, err, calls)
 	}
 }

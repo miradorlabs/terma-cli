@@ -138,7 +138,7 @@ console.log(r === undefined ? "undefined" : JSON.stringify(r))`
 			for !strings.Contains(read(t, calls), "omp-skill") && time.Now().Before(deadline) {
 				time.Sleep(20 * time.Millisecond)
 			}
-			if got := read(t, calls); !strings.Contains(got, `omp-notify {"session_id":"s1","cwd":"/work"}`) || !strings.Contains(got, "omp-skill") {
+			if got := read(t, calls); !strings.Contains(got, `omp-notify {"session_id":"s1","cwd":"/work","prompt":"/skill:lint go"}`) || !strings.Contains(got, "omp-skill") {
 				t.Errorf("hook calls = %q, want the prompt and the fire-and-forget skill", got)
 			}
 		})

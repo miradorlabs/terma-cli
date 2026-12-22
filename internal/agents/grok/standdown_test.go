@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"io"
 	"io/fs"
 	"maps"
@@ -37,15 +38,18 @@ type grokHook struct {
 }
 
 var grokPayloadFor = map[string]string{
-	"session-start":      "session_start",
-	"user-prompt-submit": "user_prompt_submit",
-	"pre-tool-use":       "post_tool_use",
-	"post-tool-use":      "post_tool_use",
-	"subagent-start":     "subagent_start",
-	"subagent-stop":      "subagent_stop",
-	"stop":               "stop",
-	"stop-failure":       "stop",
-	"session-end":        "session_end",
+	"session-start":         "session_start",
+	"user-prompt-submit":    "user_prompt_submit",
+	"pre-tool-use":          "post_tool_use",
+	"post-tool-use":         "post_tool_use",
+	"post-tool-use-failure": "post_tool_use",
+	"post-tool-batch":       "post_tool_use",
+	"interrupt":             "stop",
+	"subagent-start":        "subagent_start",
+	"subagent-stop":         "subagent_stop",
+	"stop":                  "stop",
+	"stop-failure":          "stop",
+	"session-end":           "session_end",
 
 	"cursor-session-start":         "session_start",
 	"cursor-before-submit-prompt":  "user_prompt_submit",
@@ -139,7 +143,7 @@ func runGrokHooks(t *testing.T, grok bool, owners ...string) *grokRun {
 		if !slices.Contains(run.sessions, h.Session) {
 			run.sessions = append(run.sessions, h.Session)
 		}
-		env := map[string]string{"CLAUDE_PROJECT_DIR": root}
+		env := map[string]string{"CLAUDE_PROJECT_DIR": root, coach.OffEnv: "off"}
 		if grok {
 			env["GROK_HOOK_EVENT"], env["GROK_HOOK_NAME"], env["GROK_SESSION_ID"], env["GROK_WORKSPACE_ROOT"] = h.Event, h.Name, h.Session, root
 		}

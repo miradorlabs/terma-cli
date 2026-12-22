@@ -21,6 +21,27 @@ func parentOf(pid int) (int, bool) {
 	return int(kp.Eproc.Ppid), true
 }
 
+func commandOf(pid int) string {
+	raw, err := unix.SysctlRaw("kern.procargs2", pid)
+	if err != nil {
+		return ""
+	}
+	return commandFromProcArgs(raw)
+}
+
+func commandFromProcArgs(raw []byte) string {
+	if len(raw) < 4 {
+		return ""
+	}
+	argc := int(int32(binary.LittleEndian.Uint32(raw)))
+	_, rest, ok := strings.Cut(string(raw[4:]), "\x00")
+	if !ok || argc <= 0 {
+		return ""
+	}
+	args := strings.Split(strings.TrimLeft(rest, "\x00"), "\x00")
+	return strings.TrimSpace(strings.Join(args[:min(argc, len(args))], " "))
+}
+
 const (
 	sysProcInfo          = 336
 	procInfoCallListPIDs = 1

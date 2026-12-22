@@ -226,7 +226,7 @@ func TestRelayProblemEachCheckAlone(t *testing.T) {
 			"runs " + "TERMA" + ", which is not there or cannot be run", "terma setup", false},
 		{"terma not executable", func(t *testing.T, r *relayRig) { _ = os.Chmod(r.terma, 0o644) },
 			"runs " + "TERMA" + ", which is not there or cannot be run", "terma setup", false},
-		{"bare terma off the PATH", func(t *testing.T, r *relayRig) {
+		{"bare terma coach off the PATH", func(t *testing.T, r *relayRig) {
 			cfg := r.config(t)
 			cfg.HookCommand = []string{"terma", "hook"}
 			r.rewrite(t, cfg)

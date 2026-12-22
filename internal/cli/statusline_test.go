@@ -36,7 +36,7 @@ func TestSetupStatusLineSaysWhenItSwitchesItBackOn(t *testing.T) {
 	app := &App{agents: agents.New(switchedOff{agentstest.Agent{ID: "one"}, &on})}
 	var out bytes.Buffer
 	ui := newSetupUI(&out, false)
-	if err := app.setupStatusLine(&out, ui, []string{"one"}); err != nil {
+	if err := app.setupStatusLine(&out, ui, []string{"one"}, false); err != nil {
 		t.Fatal(err)
 	}
 	ui.printLines()
@@ -51,7 +51,7 @@ func TestSetupStatusLineFollowsTheSelection(t *testing.T) {
 	dropped := liner{agentstest.Agent{ID: "two"}, &droppedIn, &droppedOut}
 	app := &App{agents: agents.New(chosen, dropped)}
 	var out bytes.Buffer
-	if err := app.setupStatusLine(&out, newSetupUI(&out, false), []string{"one"}); err != nil {
+	if err := app.setupStatusLine(&out, newSetupUI(&out, false), []string{"one"}, false); err != nil {
 		t.Fatal(err)
 	}
 	if !chosenIn || chosenOut || droppedIn || !droppedOut {

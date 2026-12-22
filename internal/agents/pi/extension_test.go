@@ -229,6 +229,20 @@ func TestReplayPrintBaseline(t *testing.T) {
 				t.Errorf("%s calls = %d, want %d", e, got, n)
 			}
 		}
+		for _, event := range []string{eventCoachPrompt, eventCoachTool} {
+			hooks := r.hooks(event)
+			if len(hooks) == 0 {
+				t.Fatalf("missing %s", event)
+			}
+			for _, h := range hooks {
+				eq(t, event+" cwd", gstr(h, "cwd"), cwd)
+				if event == eventCoachTool {
+					eq(t, "coach tool turn", gstr(h, "turn_id"), userID)
+				} else {
+					eq(t, "coach prompt turn", gstr(h, "turn_id"), "")
+				}
+			}
+		}
 		if n := len(r.hooks("pi-tool-reach")); n != 0 {
 			t.Errorf("pi-tool-reach calls = %d", n)
 		}
@@ -966,7 +980,7 @@ func TestReplayUserBash(t *testing.T) {
 		t.Fatalf("recording: commands %q, a !! among them %v", commands, hidden)
 	}
 	for _, h := range r.Hooks {
-		if h.Event != "pi-session-start" && h.Event != "pi-prompt" && h.Event != "pi-session-end" {
+		if h.Event != "pi-session-start" && h.Event != "pi-prompt" && h.Event != "pi-session-end" && !strings.HasPrefix(h.Event, "pi-coach-") {
 			t.Errorf("hook %s", h.Event)
 		}
 	}
@@ -1102,6 +1116,11 @@ func TestReplaySubagent(t *testing.T) {
 			if len(r.hooks("pi-session-start")) == 0 {
 				t.Errorf("child %s: no session start", n)
 			}
+			for _, e := range []string{"pi-coach-prompt", "pi-coach-tool", "pi-coach-stop"} {
+				if got := len(r.hooks(e)); got != 0 {
+					t.Errorf("child %s: %d %s hooks; nested workers stay uncoached", n, got, e)
+				}
+			}
 
 			other := exec.Command("sleep", "30")
 			if err := other.Start(); err != nil {
@@ -1119,6 +1138,9 @@ func TestReplaySubagent(t *testing.T) {
 				if _, ok := h.Payload["parent_session_id"]; ok {
 					t.Errorf("unrelated pid: %s names a parent", h.Event)
 				}
+			}
+			if len(u.hooks("pi-coach-prompt")) == 0 {
+				t.Errorf("child %s, unrelated pid: not coached", n)
 			}
 		}
 	})

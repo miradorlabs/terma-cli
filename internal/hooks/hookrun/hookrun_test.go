@@ -20,6 +20,25 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
+func TestCoachAccount(t *testing.T) {
+	t.Parallel()
+	const account = "0123456789abcdef"
+	for _, tc := range []struct {
+		name string
+		env  Env
+		want string
+	}{
+		{"no routing", Env{Account: account}, account},
+		{"active", Env{Account: account, Routing: &Routing{}}, account},
+		{"server key", Env{Account: account, ServerKey: true}, ""},
+		{"withheld", Env{Account: account, Routing: &Routing{WithholdNotifications: true}}, ""},
+	} {
+		if got := tc.env.CoachAccount(); got != tc.want {
+			t.Errorf("%s: CoachAccount() = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestOnlyRecordedFilesAreStamped(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()

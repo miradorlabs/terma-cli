@@ -18,7 +18,7 @@ var primaryCommands = []string{
 }
 
 var advancedCommands = []string{
-	"agents", "auth", "config", "hook", "launch", "nate", "notifications", "relay", "route", "spool", "status", "tools", "version",
+	"agents", "auth", "coach", "config", "hook", "launch", "nate", "relay", "route", "spool", "status", "tools", "version",
 }
 
 func commandNamed(root *cobra.Command, name string) *cobra.Command {
@@ -196,7 +196,7 @@ func agentPhraseSource(path string) bool {
 }
 
 var hiddenCommandSources = []string{
-	"internal/cli/config.go", "internal/relay/service/windows.go",
+	"internal/cli/coach.go", "internal/cli/config.go", "internal/relay/service/windows.go",
 }
 
 func TestMessagesNameOnlyPrimaryCommands(t *testing.T) {

@@ -1,0 +1,177 @@
+package codex
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+)
+
+type codexGolden struct {
+	t    *testing.T
+	dir  string
+	cwd  string
+	now  time.Time
+	step int
+}
+
+func newCodexGolden(t *testing.T) *codexGolden {
+	dir := t.TempDir()
+	hookruntest.CoachOn(t, dir)
+	return &codexGolden{t: t, dir: dir, cwd: t.TempDir(), now: time.Now()}
+}
+
+func (g *codexGolden) run(h func(context.Context, hookrun.Env) error, event string, fields map[string]any) string {
+	g.t.Helper()
+	g.step++
+	payload := map[string]any{"session_id": "019b2c4e-codex-golden", "hook_event_name": event, "cwd": g.cwd, "turn_id": "turn-1", "model": "gpt-6"}
+	for k, v := range fields {
+		payload[k] = v
+	}
+	data, _ := json.Marshal(payload)
+	out := &bytes.Buffer{}
+	env := hookrun.Env{StateDir: g.dir, Cwd: g.cwd, Getenv: func(string) string { return "" }, Now: g.now.Add(time.Duration(g.step) * time.Second), Stdout: out, Stdin: bytes.NewReader(data)}
+	if err := h(context.Background(), env); err != nil {
+		g.t.Fatal(err)
+	}
+	return codexText(out.String())
+}
+
+func codexText(out string) string {
+	var ctx promptOutput
+	var b struct {
+		Decision string `json:"decision"`
+		Reason   string `json:"reason"`
+	}
+	if json.Unmarshal([]byte(out), &ctx) == nil && ctx.HookSpecificOutput.AdditionalContext != "" {
+		return ctx.HookSpecificOutput.HookEventName + "|" + ctx.HookSpecificOutput.AdditionalContext
+	}
+	if json.Unmarshal([]byte(out), &b) == nil && b.Decision != "" {
+		return b.Decision + "|" + b.Reason
+	}
+	return out
+}
+
+func (g *codexGolden) start() string {
+	return g.run(sessionStart, "SessionStart", map[string]any{"source": "startup"})
+}
+
+func (g *codexGolden) prompt(text string) string {
+	return g.run(userPromptSubmit, "UserPromptSubmit", map[string]any{"prompt": text})
+}
+
+func (g *codexGolden) shell(cmd string) string {
+	return g.run(postToolUse, "PostToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "call_" + strconv.Itoa(g.step),
+		"tool_input": map[string]any{"command": cmd}, "tool_response": "ok"})
+}
+
+func (g *codexGolden) patch(file string) string {
+	return g.run(postToolUse, "PostToolUse", map[string]any{"tool_name": "apply_patch", "tool_use_id": "call_" + strconv.Itoa(g.step),
+		"tool_input":    map[string]any{"command": "*** Begin Patch\n*** Update File: " + file + "\n@@\n-old\n+new\n*** End Patch\n"},
+		"tool_response": "Success. Updated the following files:\nM " + file})
+}
+
+func (g *codexGolden) stop(reply string, active bool) string {
+	return g.run(stop, "Stop", map[string]any{"last_assistant_message": reply, "stop_hook_active": active})
+}
+
+func blocked(out string) bool {
+	return strings.HasPrefix(out, "UserPromptSubmit|The person's message just above is a Terma command")
+}
+
+const codexCheckIn = "> `:: Terma check-in`"
+
+func TestCodexCoachGoldenBigTurn(t *testing.T) {
+	g := newCodexGolden(t)
+	if got := g.start(); !strings.Contains(got, "Terma coach v8 is on") {
+		t.Fatalf("start = %s", got)
+	}
+	g.prompt("rename the upload client")
+	g.patch("internal/upload/client1.go")
+	g.patch("internal/upload/client2.go")
+	got := g.patch("internal/upload/client3.go")
+	if !strings.HasPrefix(got, "PostToolUse|") || !strings.Contains(got, codexCheckIn) {
+		t.Fatalf("code edit = %s", got)
+	}
+}
+
+func TestCodexCoachGoldenFirstShellCallChecksInOncePerTurn(t *testing.T) {
+	g := newCodexGolden(t)
+	g.start()
+	g.prompt("add a retry to the upload client")
+	for i := range 7 {
+		if got := g.shell("ls " + strconv.Itoa(i)); got != "" {
+			t.Fatalf("call %d printed %s", i+1, got)
+		}
+	}
+	if got := g.shell("ls 7"); !strings.Contains(got, codexCheckIn) {
+		t.Fatalf("eighth call = %s", got)
+	}
+	if got := g.shell("pwd") + g.shell("go vet ./..."); got != "" {
+		t.Fatalf("later calls printed %s", got)
+	}
+}
+
+func TestCodexCoachGoldenMutes(t *testing.T) {
+	for _, tc := range []struct {
+		prompt string
+		muted  bool
+	}{
+		{"terma coach snooze", true},
+		{"terma coach off", true},
+		{"the docs say type terma coach off to stop it, is that right?", false},
+	} {
+		t.Run(tc.prompt, func(t *testing.T) {
+			g := newCodexGolden(t)
+			g.start()
+			got := g.prompt(tc.prompt)
+			if blocked(got) != tc.muted {
+				t.Fatalf("prompt = %s", got)
+			}
+			var out string
+			for i := range 8 {
+				out += g.shell("ls " + strconv.Itoa(i))
+			}
+			out += g.stop("Done.", false)
+			if tc.muted && out != "" {
+				t.Fatalf("muted coach printed %s", out)
+			}
+			if !tc.muted && !strings.Contains(out, codexCheckIn) {
+				t.Fatalf("a longer prompt muted the coach: %s", out)
+			}
+		})
+	}
+}
+
+func TestCodexCoachGoldenOnlyCodeEditsAreUntested(t *testing.T) {
+	for file, nudge := range map[string]bool{"docs/pr-body.md": false, "internal/upload/client.go": true} {
+		t.Run(file, func(t *testing.T) {
+			g := newCodexGolden(t)
+			g.start()
+			g.prompt("update the upload client")
+			g.patch(file)
+			g.stop("Done.\n\n> **:: Terma check-in:** ok. Nothing to change.", false)
+			if got := g.prompt("now the download client"); strings.Contains(got, "without running a test") != nudge {
+				t.Fatalf("next prompt = %s", got)
+			}
+		})
+	}
+}
+
+func TestCodexCoachGoldenInterruptNudgesTheNextPrompt(t *testing.T) {
+	g := newCodexGolden(t)
+	g.start()
+	g.prompt("add a retry to the upload client")
+	if got := g.run(interrupt, "Interrupt", nil); got != "" {
+		t.Fatalf("interrupt printed %s", got)
+	}
+	if got := g.prompt("no, only the download client"); !strings.Contains(got, "stopped your last turn") {
+		t.Fatalf("next prompt = %s", got)
+	}
+}

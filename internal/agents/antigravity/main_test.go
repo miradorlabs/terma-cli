@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/coach"
 )
 
 func TestMain(m *testing.M) {
@@ -21,6 +23,7 @@ func runIsolated(m *testing.M) int {
 		_ = os.Setenv(k, home)
 	}
 	_ = os.Unsetenv("T3CODE_HOME")
+	_ = os.Setenv(coach.OffEnv, "off")
 	versionAncestors = func() []int { return nil }
 	onWindows = false
 	return m.Run()

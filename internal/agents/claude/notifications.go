@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
@@ -19,17 +20,6 @@ type promptOutput struct {
 	HookSpecificOutput promptContext `json:"hookSpecificOutput"`
 }
 
-type blockContext struct {
-	HookEventName          string `json:"hookEventName"`
-	SuppressOriginalPrompt bool   `json:"suppressOriginalPrompt"`
-}
-
-type blockOutput struct {
-	Decision           string       `json:"decision"`
-	Reason             string       `json:"reason"`
-	HookSpecificOutput blockContext `json:"hookSpecificOutput"`
-}
-
 func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
 	if err != nil {
@@ -40,17 +30,18 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		if env.Stdout == nil {
 			return nil
 		}
-		return json.NewEncoder(env.Stdout).Encode(blockOutput{Decision: "block", Reason: msg, HookSpecificOutput: blockContext{HookEventName: "UserPromptSubmit", SuppressOriginalPrompt: true}})
+		return json.NewEncoder(env.Stdout).Encode(promptOutput{HookSpecificOutput: promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.CommandNote(msg)}})
 	}
 	if harnessTurn(in.Prompt) {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID)
-	if !ok || env.Stdout == nil {
-		return nil
+	coached, s := coachPrompt(env, in)
+	note := ""
+	if d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID); ok {
+		note = notifications.Wrap(notifications.Intro(claudeFiles, claudeAsk), d)
 	}
-	return json.NewEncoder(env.Stdout).Encode(promptOutput{promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.Wrap(notifications.Intro(claudeFiles, claudeAsk), d)}})
+	return emitCoach(ctx, env, in, "UserPromptSubmit", s, coach.Join(coached, note))
 }
 
 func harnessTurn(prompt string) bool {

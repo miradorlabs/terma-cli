@@ -1,0 +1,281 @@
+[
+  {
+    "name": "empty_input",
+    "input": "",
+    "want": []
+  },
+  {
+    "name": "plain_prose_and_regular_blockquote",
+    "input": "All checks passed.\n\n> Regular quote about Terma.\nDone.",
+    "want": []
+  },
+  {
+    "name": "check_in_without_habit",
+    "input": "> **Terma check-in:** Narrow tests passed on the first run. Nothing to change.",
+    "want": [
+      {
+        "kind": "check-in",
+        "text": "Narrow tests passed on the first run. Nothing to change."
+      }
+    ]
+  },
+  {
+    "name": "suggestion_without_habit",
+    "input": "> **Terma suggestion:** Confirm the target directory before moving files.",
+    "want": [
+      {
+        "kind": "suggestion",
+        "text": "Confirm the target directory before moving files."
+      }
+    ]
+  },
+  {
+    "name": "suggestion_with_habit",
+    "input": "> **Terma suggestion · Fix repeated tool failures:** Add TERMA_ENV=dev to AGENTS.md. Edit only after a yes.",
+    "want": [
+      {
+        "kind": "suggestion",
+        "habit": "Fix repeated tool failures",
+        "text": "Add TERMA_ENV=dev to AGENTS.md. Edit only after a yes."
+      }
+    ]
+  },
+  {
+    "name": "tip_without_habit",
+    "input": "> **Terma tip:** Run go test on the touched package before finishing.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "Run go test on the touched package before finishing."
+      }
+    ]
+  },
+  {
+    "name": "tip_with_habit_and_extra_whitespace",
+    "input": "> **Terma tip ·   Say what done looks like   :**   Include the verification command up front.   ",
+    "want": [
+      {
+        "kind": "tip",
+        "habit": "Say what done looks like",
+        "text": "Include the verification command up front."
+      }
+    ]
+  },
+  {
+    "name": "compact_and_tab_spacing",
+    "input": ">**Terma tip:**No space after markers.\n>\t**Terma check-in:**\tTab after markers.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "No space after markers."
+      },
+      {
+        "kind": "check-in",
+        "text": "Tab after markers."
+      }
+    ]
+  },
+  {
+    "name": "crlf_and_lone_cr_normalization",
+    "input": "Summary\r\n> **Terma tip:** First via CRLF.\r> **Terma check-in:** Second via CR.\r\n",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "First via CRLF."
+      },
+      {
+        "kind": "check-in",
+        "text": "Second via CR."
+      }
+    ]
+  },
+  {
+    "name": "backtick_fence_ignores_terma_and_mute",
+    "input": "Example:\n```markdown\n> **Terma tip:** Inside backtick fence.\n> Not useful? Type `terma off`.\n```\n> **Terma tip:** Outside backtick fence.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "Outside backtick fence."
+      }
+    ]
+  },
+  {
+    "name": "inline_backticks_do_not_open_fence",
+    "input": "```code``` then text\n> **Terma tip:** After inline code.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "After inline code."
+      }
+    ]
+  },
+  {
+    "name": "backtick_in_info_only_invalidates_backtick_fence",
+    "input": "```go `example\n> **Terma tip:** Visible.\n~~~go `example\n> **Terma tip:** Hidden.\n~~~",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "Visible."
+      }
+    ]
+  },
+  {
+    "name": "tilde_fence_ignores_terma",
+    "input": "  ~~~\n> **Terma suggestion · Scope:** Inside tilde fence.\n  ~~~~   \n> **Terma check-in:** After tilde fence.",
+    "want": [
+      {
+        "kind": "check-in",
+        "text": "After tilde fence."
+      }
+    ]
+  },
+  {
+    "name": "four_backtick_fence_ignores_shorter_close",
+    "input": "````\n> **Terma tip:** Inside four backticks.\n```\n> **Terma tip:** Still inside.\n````\n> **Terma tip:** Outside four backticks.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "Outside four backticks."
+      }
+    ]
+  },
+  {
+    "name": "unclosed_fence_runs_to_eof",
+    "input": "> **Terma tip:** Before fence.\n```text\n> **Terma check-in:** Inside unclosed fence.\n> Not useful? Type `terma off`.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "Before fence."
+      }
+    ]
+  },
+  {
+    "name": "placeholder_in_habit_ignored",
+    "input": "> **Terma suggestion · <habit>:** Ask one short question before editing.",
+    "want": []
+  },
+  {
+    "name": "placeholder_in_text_ignored",
+    "input": "> **Terma suggestion · Scope:** <the question>, plus what to include next time.",
+    "want": []
+  },
+  {
+    "name": "placeholder_inside_inline_backticks_allowed",
+    "input": "> **Terma tip:** run `make test ARGS=<pkg>` before saying done.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "run `make test ARGS=<pkg>` before saying done."
+      }
+    ]
+  },
+  {
+    "name": "placeholder_inside_double_backticks_allowed",
+    "input": "> **Terma tip:** run ``make test ARGS=`<pkg>` `` to isolate a package.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "run ``make test ARGS=`<pkg>` `` to isolate a package."
+      }
+    ]
+  },
+  {
+    "name": "placeholder_outside_backticks_ignored_with_code_span",
+    "input": "> **Terma tip:** run `make test ARGS=<pkg>` in <dir>",
+    "want": []
+  },
+  {
+    "name": "mute_line_produces_no_insight",
+    "input": "> **Terma check-in:** Tests passed.\n> Not useful? Type `terma snooze` (until tomorrow) or `terma off`.",
+    "want": [
+      {
+        "kind": "check-in",
+        "text": "Tests passed."
+      }
+    ]
+  },
+  {
+    "name": "mute_line_inside_fence_ignored",
+    "input": "~~~\n> Not useful? Type `terma snooze` (until tomorrow) or `terma off`.\n~~~",
+    "want": []
+  },
+  {
+    "name": "colon_outside_bold",
+    "input": "> **Terma check-in**: x",
+    "want": [
+      {
+        "kind": "check-in",
+        "text": "x"
+      }
+    ]
+  },
+  {
+    "name": "malformed_unknown_kind",
+    "input": "> **Terma note:** x",
+    "want": []
+  },
+  {
+    "name": "malformed_empty_text_after_colon",
+    "input": "> **Terma tip:**\n> **Terma suggestion · Scope:**   ",
+    "want": []
+  },
+  {
+    "name": "no_blockquote_prefix_ignored",
+    "input": "**Terma tip:** x\nTerma check-in: y",
+    "want": []
+  },
+  {
+    "name": "leading_spaces_before_blockquote_ignored",
+    "input": "  > **Terma tip:** indented with spaces\n\t> **Terma check-in:** indented with tab",
+    "want": []
+  },
+  {
+    "name": "mixed_reply_preserves_order",
+    "input": "Updated the parser.\n```go\n> **Terma tip:** ignored inside code\n```\n> **Terma tip · Share context:** Naming the file up front saved a search.\n> Not useful? Type `terma snooze` (until tomorrow) or `terma off`.\n> **Terma note:** bad kind\n> **Terma suggestion · Scope:** <fill in>\n> **Terma check-in:** All tests green. Nothing to change.",
+    "want": [
+      {
+        "kind": "tip",
+        "habit": "Share context",
+        "text": "Naming the file up front saved a search."
+      },
+      {
+        "kind": "check-in",
+        "text": "All tests green. Nothing to change."
+      }
+    ]
+  },
+  {
+    "name": "code_label_lines",
+    "input": "Done.\n> `:: Terma check-in` Tests passed before the push. Nothing to change.\n> Type `terma coach` for coach options.\n> `:: Terma suggestion · Change approach` Read the lockfile diff first.",
+    "want": [
+      {
+        "kind": "check-in",
+        "text": "Tests passed before the push. Nothing to change."
+      },
+      {
+        "kind": "suggestion",
+        "habit": "Change approach",
+        "text": "Read the lockfile diff first."
+      }
+    ]
+  },
+  {
+    "name": "any_label_style",
+    "input": "> :: Terma tip: Plain label.\n> _:: Terma check-in_ Italic label.\n> ***:: Terma suggestion · Scope:*** Bold italic label.\n> Terma tip: no brand mark.",
+    "want": [
+      {
+        "kind": "tip",
+        "text": "Plain label."
+      },
+      {
+        "kind": "check-in",
+        "text": "Italic label."
+      },
+      {
+        "kind": "suggestion",
+        "habit": "Scope",
+        "text": "Bold italic label."
+      }
+    ]
+  }
+]

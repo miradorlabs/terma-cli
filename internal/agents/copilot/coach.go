@@ -1,0 +1,130 @@
+package copilot
+
+import (
+	"bufio"
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/miradorlabs/terma-cli/internal/coach"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+)
+
+var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md or .github/copilot-instructions.md"}
+
+const replyTail = 1 << 20
+
+func openCoach(env hookrun.Env, in *hookInput) (coach.Session, bool) {
+	return env.OpenCoach(name, in.SessionID, in.Cwd)
+}
+
+func coachStart(ctx context.Context, env hookrun.Env, in *hookInput) {
+	if s, ok := openCoach(env, in); ok {
+		_ = printCoach(ctx, env, "SessionStart", s, s.Start(coachProfile))
+	}
+}
+
+func coachPrompt(env hookrun.Env, in *hookInput) (string, coach.Session) {
+	if s, ok := openCoach(env, in); ok {
+		return s.Prompt(coachProfile, in.Prompt), s
+	}
+	return "", coach.Session{}
+}
+
+func coachTool(ctx context.Context, env hookrun.Env, in *hookInput, hook string) {
+	s, ok := openCoach(env, in)
+	if !ok || in.ToolName == "" {
+		return
+	}
+	s.Observe(coachCall(in, hook, env.Cwd))
+	_ = printCoach(ctx, env, hook, s, s.Take(coachProfile))
+}
+
+func coachCall(in *hookInput, hook, cwd string) coach.Call {
+	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, editTools[in.ToolName])
+	c.ID = cmp.Or(in.ToolUseID, in.ToolCallID)
+	c.Failed = hook == "PostToolUseFailure" || in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success"
+	c.NotRun = in.ToolResult.ResultType == "denied" || in.ToolResult.ResultType == "rejected"
+	if c.Failed && c.ID == "" {
+		c.FailHook = hook
+	}
+	if c.Failed {
+		c.Error = in.ToolResult.Text
+	}
+	if c.Edit {
+		c.Files = editedPaths(in.ToolInput)
+		if len(c.Files) == 1 && !c.Failed {
+			c.EditedFile(c.Files[0], cwd)
+		}
+	}
+	return c
+}
+
+func printCoach(ctx context.Context, env hookrun.Env, hook string, s coach.Session, text string) error {
+	if text == "" || env.Stdout == nil {
+		return nil
+	}
+	if err := printContext(env, text); err != nil {
+		return err
+	}
+	env.EmitNudges(ctx, name, s.ID, hook, "", s.Nudges())
+	return nil
+}
+
+func coachStop(env hookrun.Env, in *hookInput) {
+	s, ok := openCoach(env, in)
+	if !ok {
+		return
+	}
+	s.Stop(lastReply(in.transcript()), in.StopHookActive)
+}
+
+func lastReply(path string) string {
+	if path == "" || !filepath.IsAbs(path) || filepath.Base(path) != copilotEventsName {
+		return ""
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	if _, err := f.Seek(max(0, info.Size()-replyTail), io.SeekStart); err != nil {
+		return ""
+	}
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64<<10), replyTail)
+	reply := ""
+	for sc.Scan() {
+		line := sc.Bytes()
+		if !bytes.Contains(line, []byte(`"assistant.message"`)) && !bytes.Contains(line, []byte(`"user.message"`)) {
+			continue
+		}
+		var ev struct {
+			Type    string `json:"type"`
+			AgentID string `json:"agentId"`
+			Data    struct {
+				Content          string `json:"content"`
+				AgentID          string `json:"agentId"`
+				ParentToolCallID string `json:"parentToolCallId"`
+			} `json:"data"`
+		}
+		if json.Unmarshal(line, &ev) != nil || ev.AgentID != "" || ev.Data.AgentID != "" || ev.Data.ParentToolCallID != "" {
+			continue
+		}
+		switch ev.Type {
+		case "user.message":
+			reply = ""
+		case "assistant.message":
+			reply = ev.Data.Content
+		}
+	}
+	return reply
+}

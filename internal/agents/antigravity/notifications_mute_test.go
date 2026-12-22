@@ -9,7 +9,7 @@ import (
 )
 
 func TestAntigravityAnswersTheMutePhraseWithANoteInsteadOfCards(t *testing.T) {
-	outs := notifyInvocation(t, true, hookruntest.NotifyAccount, `"initialNumSteps":9,"invocationNum":0,"lastUserInput":"terma off"`)
+	outs := notifyInvocation(t, true, hookruntest.NotifyAccount, `"initialNumSteps":9,"invocationNum":0,"lastUserInput":"terma coach off"`)
 	var got antigravityInjection
 	if err := json.Unmarshal([]byte(outs[0]), &got); err != nil {
 		t.Fatalf("%v: %q", err, outs[0])

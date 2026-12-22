@@ -24,6 +24,9 @@ func TestPublishTwoNights(t *testing.T) {
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "maintenance.auto")
+	t.Setenv("GIT_CONFIG_VALUE_0", "false")
 	tmp := t.TempDir()
 	run := func(dir string, args ...string) string {
 		t.Helper()
@@ -48,6 +51,7 @@ func TestPublishTwoNights(t *testing.T) {
 
 	origin := filepath.Join(tmp, "origin.git")
 	run(tmp, "git", "init", "-q", "--bare", "-b", "main", origin)
+	run(origin, "git", "config", "receive.autogc", "false")
 	seed := filepath.Join(tmp, "seed")
 	run(tmp, "git", "clone", "-q", origin, seed)
 	write(seed, ".gitignore", string(ignore))

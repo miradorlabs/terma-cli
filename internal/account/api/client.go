@@ -268,6 +268,10 @@ func (c *Client) do(ctx context.Context, h host, method, path string, query url.
 	defer resp.Body.Close()
 
 	meta := &Meta{StatusCode: resp.StatusCode, ETag: resp.Header.Get("ETag")}
+	if resp.StatusCode == http.StatusNotModified && method == http.MethodGet && headers.Get("If-None-Match") != "" {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return meta, nil
+	}
 	err = markHost(decode(resp, out), h)
 	if apiErr, ok := errors.AsType[*Error](err); ok && apiErr.SignInRetired() {
 		c.markRetired()
@@ -399,6 +403,9 @@ func decode(resp *http.Response, out any) error {
 	if out == nil || resp.StatusCode == http.StatusNoContent {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil
+	}
+	if l, ok := out.(limited); ok {
+		return l.decode(resp)
 	}
 	br := bufio.NewReader(resp.Body)
 	if looksLikeWebPage(resp.Header.Get("Content-Type"), br) {

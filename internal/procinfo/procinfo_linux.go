@@ -30,6 +30,14 @@ func parentOf(pid int) (int, bool) {
 	return ppid, err == nil
 }
 
+func commandOf(pid int) string {
+	data, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(strings.ReplaceAll(string(data), "\x00", " "))
+}
+
 const Supported = true
 
 func connMatcher(c conn) func(int) bool {

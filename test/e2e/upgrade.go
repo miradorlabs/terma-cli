@@ -123,7 +123,7 @@ func (l *release033Account) serve(w http.ResponseWriter, r *http.Request) bool {
 			{"id": teamOrg, "name": "Acme", "role": "member", "type": "team"}}})
 	default:
 		switch r.URL.Path {
-		case "/v1/auth/user/delegate", "/v1/auth/user/token", "/v1/auth/user/revoke", "/v1/whoami", "/v1/organizations", "/v1/projects", "/v1/policy":
+		case "/v1/auth/user/delegate", "/v1/auth/user/token", "/v1/auth/user/revoke", "/v1/whoami", "/v1/organizations", "/v1/projects", "/v1/policy", "/v1/coach/guide":
 			return false
 		}
 		l.sb.T.Errorf("the fake account has no %s %s", r.Method, r.URL.Path)

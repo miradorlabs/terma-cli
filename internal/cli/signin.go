@@ -18,6 +18,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -185,6 +186,8 @@ func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.C
 		return err
 	}
 	app.retireOlderSignIns(ctx, cfg.AuthURL)
+	_ = coach.WipeServer(app.stateDir, cred.Account())
+	app.syncCoachGuide(ctx)
 	return nil
 }
 

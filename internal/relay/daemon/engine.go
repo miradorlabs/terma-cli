@@ -34,6 +34,7 @@ type Deps struct {
 	LoadConfig           func() (*config.Config, error)
 	RefreshPolicy        func(ctx context.Context, cfg *config.Config) error
 	RefreshProject       func(ctx context.Context, cfg *config.Config, account string, t routing.Project) (routing.Refresh, error)
+	SyncCoachGuide       func(ctx context.Context, cfg *config.Config) error
 	PendingNotifications func(ctx context.Context, cfg *config.Config, account string, t routing.Project, req notifications.Request) (notifications.Response, error)
 	ProjectUser          func(cfg *config.Config, project routing.Project, endpoint string) string
 	ActiveProfile        func() string

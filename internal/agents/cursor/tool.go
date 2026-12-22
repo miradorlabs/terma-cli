@@ -24,6 +24,7 @@ func cursorToolCall(ctx context.Context, env hookrun.Env, hook string) error {
 		return nil
 	}
 	env.Cwd = in.cwd(env.Cwd)
+	coachTool(ctx, env, in, hook)
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil

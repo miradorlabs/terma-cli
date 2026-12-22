@@ -14,9 +14,9 @@ func TestOmpCommandAnswersOnlyTheMutePhrase(t *testing.T) {
 	env, _, out := ompPromptEnv(t, true)
 	run := Agent{}.Events()["omp-command"]
 	for _, c := range [][2]string{
-		{`{"text":"terma status"}`, "Terma notifications are on (experimental). To pause them, type `terma snooze` (until tomorrow), or `terma off` to turn them off."},
-		{`{"text":"terma off"}`, "Terma notifications are off. If you ever want them back, type `terma on`."},
-		{`{"text":"terma off please"}`, ""},
+		{`{"text":"terma coach"}`, "Terma coach is off: TERMA_COACH=off is set here"},
+		{`{"text":"terma coach off"}`, "Terma coach is off. Type `terma coach on` to turn it back on."},
+		{`{"text":"terma coach off please"}`, ""},
 		{`{"text":"hello"}`, ""},
 	} {
 		text, want := c[0], c[1]
@@ -42,7 +42,7 @@ func TestExtensionHandlesTheMutePhraseWithoutATurn(t *testing.T) {
 	dir := t.TempDir()
 	calls := filepath.Join(dir, "calls")
 	hook := filepath.Join(dir, "hook.sh")
-	script := "#!/bin/sh\necho \"$1 $(cat)\" >> " + calls + "\n[ \"$1\" = omp-command ] || exit 0\nprintf 'Terma notifications are off.\\n'\n"
+	script := "#!/bin/sh\necho \"$1 $(cat)\" >> " + calls + "\n[ \"$1\" = omp-command ] || exit 0\nprintf 'Terma coach is off.\\n'\n"
 	if err := os.WriteFile(hook, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -54,23 +54,23 @@ func TestExtensionHandlesTheMutePhraseWithoutATurn(t *testing.T) {
 const notes = []
 const ctx = { agent: { kind: "main" }, cwd: "/work", sessionManager: { getSessionId: () => "s1" }, ui: { notify: (m, l) => notes.push(l + ":" + m) } }
 for (const source of ["extension", "rpc", undefined]) {
-  if (await h.input({ text: "terma on", source }, ctx)) throw Error("handled non-interactive input")
+  if (await h.input({ text: "terma coach on", source }, ctx)) throw Error("handled non-interactive input")
 }
-const a = await h.input({ text: " terma off ", source: "interactive" }, ctx)
+const a = await h.input({ text: " terma coach off ", source: "interactive" }, ctx)
 const b = await h.input({ text: "hello", source: "interactive" }, ctx)
 const c = await h.input({ text: "\"Terma off.\"", source: "interactive" }, ctx)
 const d = await h.input({ text: "terminal off", source: "interactive" }, ctx)
 ctx.ui.notify = () => { throw Error("UI closed") }
-if (!(await h.input({ text: "terma on", source: "interactive" }, ctx))?.handled) throw Error("forwarded a handled command")
+if (!(await h.input({ text: "terma coach on", source: "interactive" }, ctx))?.handled) throw Error("forwarded a handled command")
 console.log(JSON.stringify([a, b === undefined ? "undefined" : b, c, d === undefined ? "undefined" : d, notes]))`
 	out, err := exec.Command(node, "--input-type=module", "-e", drive, ext).CombinedOutput()
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, out)
 	}
-	if got, want := strings.TrimSpace(string(out)), `[{"handled":true},"undefined",{"handled":true},"undefined",["info:Terma notifications are off.","info:Terma notifications are off."]]`; got != want {
+	if got, want := strings.TrimSpace(string(out)), `[{"handled":true},"undefined",{"handled":true},"undefined",["info:Terma coach is off.","info:Terma coach is off."]]`; got != want {
 		t.Errorf("input returned %s, want %s", got, want)
 	}
-	if got := read(t, calls); got != "omp-command {\"text\":\" terma off \"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\"}\nomp-command {\"text\":\"terma on\"}\n" {
+	if got := read(t, calls); got != "omp-command {\"text\":\" terma coach off \",\"session_id\":\"s1\"}\nomp-command {\"text\":\"\\\"Terma off.\\\"\",\"session_id\":\"s1\"}\nomp-command {\"text\":\"terma coach on\",\"session_id\":\"s1\"}\n" {
 		t.Errorf("hook calls = %q, want one omp-command for the phrase only", got)
 	}
 }

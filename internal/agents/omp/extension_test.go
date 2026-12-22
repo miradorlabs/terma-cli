@@ -48,10 +48,10 @@ handlers.tool_result({ toolName: "read", toolCallId: "paHFu2n2k|fc_5", isError: 
 handlers.tool_result({ toolName: "grep", toolCallId: "grep|fc_13", isError: false, input: { path: "/other", glob: "*.go" }, details: {} }, parent)
 handlers.tool_result({ toolName: "bash", toolCallId: "bash|fc_14", isError: false, input: { command: "cat ../other/a.go", cwd: "/other" }, details: {} }, parent)
 await handlers.session_start({ reason: "startup" }, child)
-await handlers.input({ text: "terma on", source: "interactive" }, child)
+await handlers.input({ text: "terma coach on", source: "interactive" }, child)
 await handlers.before_agent_start({ prompt: "/skill:lint go" }, child)
 const tan = { agent: { kind: "sub", depth: 0 }, cwd: "/work", sessionManager: sm("tan-id", dir + "/tan.jsonl", { parentSession: parent.sessionManager.getSessionId() }) }
-await handlers.input({ text: "terma on", source: "interactive" }, tan)
+await handlers.input({ text: "terma coach on", source: "interactive" }, tan)
 await handlers.before_agent_start({ prompt: "tangent" }, tan)
 await handlers.session_start({ reason: "startup" }, fork)
 await handlers.before_agent_start({ prompt: "ordinary fork" }, fork)

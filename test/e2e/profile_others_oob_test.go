@@ -73,13 +73,28 @@ func runProfileCommand(t *testing.T, b Binary, dir string, env []string, args ..
 	}
 }
 
+func copyBuild(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := filepath.Join(t.TempDir(), filepath.Base(path))
+	if err := os.WriteFile(own, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return own
+}
+
 func isChatCompletion(r *http.Request) bool {
 	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/chat/completions")
 }
 
 func TestAntigravityProfileEgress(t *testing.T) {
 	forEachAntigravity(t, func(t *testing.T, b Binary) {
-		profileOtherOutOfBand(t, b, otherProfile{
+		updatable := b
+		updatable.Path = copyBuild(t, b.Path)
+		profileOtherOutOfBand(t, updatable, otherProfile{
 			program:     "agy",
 			isModelCall: func(r *http.Request) bool { return strings.Contains(r.URL.Path, "enerateContent") },
 			provider:    func(calls *atomic.Int32) http.Handler { return antigravityProvider(calls) },

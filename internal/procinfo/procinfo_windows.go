@@ -132,4 +132,6 @@ func tcpTable(af int) ([]byte, bool) {
 	return nil, false
 }
 
+func commandOf(int) string { return "" }
+
 func executableOf(int) (Executable, bool) { return Executable{}, false }

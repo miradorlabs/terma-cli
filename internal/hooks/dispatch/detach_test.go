@@ -18,6 +18,10 @@ type detaching struct {
 	env      *hookrun.Env
 }
 
+func (detaching) ContentConsented(c hookrun.Consent) bool {
+	return slices.Contains(c.Agents, "fake")
+}
+
 func (d detaching) Events() map[string]agents.Handler {
 	return map[string]agents.Handler{
 		"fake-end": func(context.Context, hookrun.Env) error { panic("ran the handler of an early detach") },
@@ -72,13 +76,15 @@ func TestEarlyDetachRunsBeforeAnythingIsRead(t *testing.T) {
 	}
 }
 
-func TestAnAgentsTimeoutAndHistoryLookupReachTheHandler(t *testing.T) {
+func TestAnAgentsTimeoutConsentAndHistoryLookupReachTheHandler(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	var deadline time.Duration
 	var env hookrun.Env
 	h.deps.Agents = agents.New(detaching{fake: fake{ran: &h.ran}, deadline: &deadline, env: &env})
-	h.deps.Profile = func() Profile { return Profile{ServerKey: true, Routing: hookrun.NewRouting("work", nil)} }
+	h.deps.Profile = func() Profile {
+		return Profile{ServerKey: true, Agents: []string{"fake"}, Routing: hookrun.NewRouting("work", nil)}
+	}
 	var asked []string
 	h.deps.HistoryDone = func(account, profile, enrollment, source, sessionID string) (map[string]int64, bool) {
 		asked = []string{account, profile, enrollment, source, sessionID}
@@ -92,6 +98,9 @@ func TestAnAgentsTimeoutAndHistoryLookupReachTheHandler(t *testing.T) {
 	}
 	if env.Getenv == nil || env.HistoryDone == nil {
 		t.Fatal("the handler got no environment or history lookup")
+	}
+	if env.ConsentForTool == nil || !env.ConsentForTool("fake", env.Consent(nil)) || env.ConsentForTool("unknown", env.Consent(nil)) {
+		t.Fatal("the handler could not resolve the configured agent's consent")
 	}
 	if got, ok := env.HistoryDone("enr", "agentx", "s1"); !ok || got[""] != 1 || !slices.Equal(asked, []string{sendas.NoPersonLane, "work", "enr", "agentx", "s1"}) {
 		t.Fatalf("lookup %v %v asked %v", got, ok, asked)

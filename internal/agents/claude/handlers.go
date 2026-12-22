@@ -13,29 +13,52 @@ import (
 )
 
 type claudeHookInput struct {
-	SessionID           string `json:"session_id"`
-	TranscriptPath      string `json:"transcript_path"`
-	AgentTranscriptPath string `json:"agent_transcript_path"`
-	Cwd                 string `json:"cwd"`
-	Event               string `json:"hook_event_name"`
-	Error               string `json:"error"`
-	Source              string `json:"source"`
-	Model               string `json:"model"`
-	PromptID            string `json:"prompt_id"`
-	Prompt              string `json:"prompt"`
-	AgentID             string `json:"agent_id"`
-	AgentType           string `json:"agent_type"`
-	ToolName            string `json:"tool_name"`
-	ToolUseID           string `json:"tool_use_id"`
-	ToolInput           struct {
-		FilePath     string `json:"file_path"`
-		NotebookPath string `json:"notebook_path"`
-		Edits        []struct {
-			FilePath string `json:"file_path"`
-		} `json:"edits"`
-		SubagentType string `json:"subagent_type"`
-	} `json:"tool_input"`
-	ToolResponse json.RawMessage `json:"tool_response"`
+	SessionID           string          `json:"session_id"`
+	TranscriptPath      string          `json:"transcript_path"`
+	AgentTranscriptPath string          `json:"agent_transcript_path"`
+	Cwd                 string          `json:"cwd"`
+	Event               string          `json:"hook_event_name"`
+	Error               string          `json:"error"`
+	Source              string          `json:"source"`
+	Model               string          `json:"model"`
+	PromptID            string          `json:"prompt_id"`
+	Prompt              string          `json:"prompt"`
+	AgentID             string          `json:"agent_id"`
+	AgentType           string          `json:"agent_type"`
+	ToolName            string          `json:"tool_name"`
+	ToolUseID           string          `json:"tool_use_id"`
+	ToolInput           claudeToolInput `json:"tool_input"`
+	ToolResponse        json.RawMessage `json:"tool_response"`
+	StopHookActive      bool            `json:"stop_hook_active"`
+	IsInterrupt         bool            `json:"is_interrupt"`
+	Reason              string          `json:"reason"`
+	ToolCalls           []struct {
+		ToolName  string          `json:"tool_name"`
+		ToolUseID string          `json:"tool_use_id"`
+		ToolInput json.RawMessage `json:"tool_input"`
+	} `json:"tool_calls"`
+	LastAssistantMessage string `json:"last_assistant_message"`
+}
+
+type claudeToolInput struct {
+	FilePath     string `json:"file_path"`
+	NotebookPath string `json:"notebook_path"`
+	Edits        []struct {
+		FilePath string `json:"file_path"`
+	} `json:"edits"`
+	SubagentType string          `json:"subagent_type"`
+	Raw          json.RawMessage `json:"-"`
+}
+
+func (t *claudeToolInput) UnmarshalJSON(data []byte) error {
+	type plain claudeToolInput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	*t = claudeToolInput(p)
+	t.Raw = append(json.RawMessage(nil), data...)
+	return nil
 }
 
 func readClaudeInput(r io.Reader) (*claudeHookInput, error) {
@@ -56,6 +79,9 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	if err != nil {
 		env.Logf("%v", err)
 		return nil
+	}
+	if err := coachStart(ctx, env, in); err != nil {
+		env.Logf("coach: %v", err)
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
 	if !ok {
@@ -90,6 +116,7 @@ func stop(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
+	coachStop(env, in)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {
@@ -109,7 +136,15 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if !session.ValidID(in.SessionID) || claudeReadTools[in.ToolName] {
+	if !session.ValidID(in.SessionID) {
+		return nil
+	}
+	if !session.ValidID(in.AgentID) {
+		if err := coachAfterTool(ctx, env, in); err != nil {
+			env.Logf("coach: %v", err)
+		}
+	}
+	if claudeReadTools[in.ToolName] {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)

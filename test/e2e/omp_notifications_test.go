@@ -21,7 +21,7 @@ func TestOmpNotificationCommandAndTangent(t *testing.T) {
 		reply := openAIChatProvider(new(atomic.Int32))
 		provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			body, _ := io.ReadAll(r.Body)
-			if bytes.Contains(body, []byte("terma on")) {
+			if bytes.Contains(body, []byte(`"terma coach on"`)) {
 				leaked.Store(true)
 			}
 			if bytes.Contains(body, []byte("OMP_CONTROL_PROMPT")) {
@@ -36,7 +36,7 @@ func TestOmpNotificationCommandAndTangent(t *testing.T) {
 		sb.writeAbs(filepath.Join(sb.Home, ".omp", "agent", "extensions", "observe-turn.ts"), `import { writeFileSync } from "node:fs"
 export default function (omp) {
   omp.on("before_agent_start", event => {
-    if (event.prompt === "terma on") writeFileSync(process.env.OMP_TEST_DIR + "/command-turn", "")
+    if (event.prompt === "terma coach on") writeFileSync(process.env.OMP_TEST_DIR + "/command-turn", "")
   })
   omp.on("agent_end", (_, ctx) => {
     writeFileSync(process.env.OMP_TEST_DIR + "/" + ctx.agent.kind, ctx.sessionManager.getSessionId())
@@ -51,7 +51,7 @@ export default function (omp) {
 		if _, err := term.Expect(regexp.MustCompile("π *>"), 30*time.Second); err != nil {
 			t.Fatalf("OMP prompt: %v\n%s", err, term.Screen())
 		}
-		if err := term.Type("terma on"); err != nil {
+		if err := term.Type("terma coach on"); err != nil {
 			t.Fatal(err)
 		}
 		if !waitUntil(10*time.Second, func() bool {
@@ -66,7 +66,7 @@ export default function (omp) {
 			t.Fatalf("ordinary prompt did not reach the provider\n%s", term.Screen())
 		}
 		if leaked.Load() {
-			t.Fatal("terma on reached the model provider")
+			t.Fatal("terma coach on reached the model provider")
 		}
 		subscription := func(kind string) string {
 			t.Helper()
@@ -80,11 +80,11 @@ export default function (omp) {
 			}
 			return filepath.Join(sb.TermaConfig, "notifications", "omp~"+string(id)+".sub.json")
 		}
-		if !fileExists(subscription("main")) {
-			t.Fatal("ordinary prompt did not subscribe")
+		if fileExists(subscription("main")) {
+			t.Fatal("ordinary prompt subscribed to server notifications, which this build keeps off")
 		}
 		if fileExists(filepath.Join(sb.Dir, "command-turn")) {
-			t.Fatal("terma on started an agent turn")
+			t.Fatal("terma coach on started an agent turn")
 		}
 		if err := term.Type("/tan OMP_TANGENT_PROMPT"); err != nil {
 			t.Fatal(err)

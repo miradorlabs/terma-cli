@@ -181,3 +181,9 @@ func TestPlanningCountsWithoutContent(t *testing.T) {
 		t.Fatal("read a log under another session's id")
 	}
 }
+
+func TestMuseSaysWhyItHasNoCoach(t *testing.T) {
+	if why := (Agent{}).CoachUnsupported(); !strings.Contains(why, "coach") {
+		t.Fatalf("reason = %q", why)
+	}
+}

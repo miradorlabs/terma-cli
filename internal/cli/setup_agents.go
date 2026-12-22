@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -52,7 +53,7 @@ func (app *App) chooseHarnesses(cmd *cobra.Command, f setupFlags) ([]string, err
 	}
 	var names []string
 	for i, a := range app.harnessSelectionAgents() {
-		if app.agents.IsSupported(a.Name()) && result[i].Selected {
+		if app.agents.IsSelectable(a.Name()) && result[i].Selected {
 			names = append(names, a.Name())
 		}
 	}
@@ -62,18 +63,22 @@ func (app *App) chooseHarnesses(cmd *cobra.Command, f setupFlags) ([]string, err
 func (app *App) availableAgentNames() []string {
 	var names []string
 	for _, a := range app.harnessSelectionAgents() {
-		if app.agents.IsSupported(a.Name()) {
+		if app.agents.IsSelectable(a.Name()) {
 			names = append(names, a.Name())
 		}
 	}
 	return names
 }
 
+func (app *App) supportedAgentNames() []string {
+	return slices.DeleteFunc(app.availableAgentNames(), func(n string) bool { return !app.agents.IsSupported(n) })
+}
+
 func (app *App) harnessSelectionAgents() []agentChoice {
 	var choices []agentChoice
 	for _, available := range []bool{true, false} {
 		for _, a := range app.agents.All() {
-			if app.agents.IsSupported(a.Name()) == available {
+			if app.agents.IsSelectable(a.Name()) == available {
 				surfaces := agents.Surfaces(a)
 				if !available {
 					surfaces = []agents.Surface{{Name: a.Name(), DisplayName: a.DisplayName(), Installed: a.Installed}}
@@ -91,7 +96,7 @@ func (app *App) harnessSelectionForm(detected map[string]bool) *prompt.Form {
 	form := &prompt.Form{Title: "Which coding agents do you use?"}
 	for _, a := range app.harnessSelectionAgents() {
 		item := prompt.Item{Label: a.DisplayName(), Kind: prompt.Check}
-		if app.agents.IsSupported(a.Name()) {
+		if app.agents.IsSelectable(a.Name()) {
 			item.Selected = detected[a.Name()]
 			if item.Selected {
 				item.Detail = "detected"
@@ -114,7 +119,7 @@ func (app *App) parseAgentList(raw string) ([]string, error) {
 		if _, _, ok := app.agents.Surface(n); !ok {
 			return nil, fmt.Errorf("unknown agent %q (want %s)", n, joinNames(app.availableAgentNames()))
 		}
-		if !app.agents.IsSupported(n) {
+		if !app.agents.IsSelectable(n) {
 			return nil, fmt.Errorf("agent %q: Coming Soon; available agents: %s", n, joinNames(app.availableAgentNames()))
 		}
 		seen[n] = true
@@ -125,7 +130,7 @@ func (app *App) parseAgentList(raw string) ([]string, error) {
 func (app *App) selectedInRegistryOrder(chosen map[string]bool) []string {
 	var names []string
 	for _, a := range app.harnessSelectionAgents() {
-		if app.agents.IsSupported(a.Name()) && chosen[a.Name()] {
+		if app.agents.IsSelectable(a.Name()) && chosen[a.Name()] {
 			names = append(names, a.Name())
 		}
 	}
@@ -135,7 +140,7 @@ func (app *App) selectedInRegistryOrder(chosen map[string]bool) []string {
 func (app *App) detectedAgents(ctx context.Context) map[string]bool {
 	detected := map[string]bool{}
 	for _, a := range app.harnessSelectionAgents() {
-		if app.agents.IsSupported(a.Name()) && a.Installed(ctx) {
+		if app.agents.IsSelectable(a.Name()) && a.Installed(ctx) {
 			detected[a.Name()] = true
 		}
 	}

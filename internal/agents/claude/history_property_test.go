@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -94,9 +95,7 @@ func (g *claudePropGen) add(toSub bool, m map[string]any) {
 
 func (g *claudePropGen) prompt(toSub bool, cwd, text string, extra map[string]any) {
 	m := map[string]any{"type": "user", "cwd": cwd, "message": map[string]any{"role": "user", "content": text}}
-	for k, v := range extra {
-		m[k] = v
-	}
+	maps.Copy(m, extra)
 	g.add(toSub, m)
 	if !toSub && !strings.HasPrefix(text, "COPIED_") {
 		g.exp.prompts = append(g.exp.prompts, text)
@@ -105,9 +104,7 @@ func (g *claudePropGen) prompt(toSub bool, cwd, text string, extra map[string]an
 
 func (g *claudePropGen) nonHumanUser(toSub bool, cwd string, content any, extra map[string]any) {
 	m := map[string]any{"type": "user", "cwd": cwd, "message": map[string]any{"role": "user", "content": content}}
-	for k, v := range extra {
-		m[k] = v
-	}
+	maps.Copy(m, extra)
 	g.add(toSub, m)
 }
 
@@ -138,9 +135,7 @@ func (g *claudePropGen) builtin(c claudeChooser, toSub bool, cwd string) {
 
 func (g *claudePropGen) toolResult(toSub bool, cwd, toolID string, extra map[string]any) {
 	m := map[string]any{"type": "user", "cwd": cwd, "message": map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": toolID, "content": "out"}}}}
-	for k, v := range extra {
-		m[k] = v
-	}
+	maps.Copy(m, extra)
 	g.add(toSub, m)
 }
 
@@ -157,12 +152,8 @@ func (g *claudePropGen) chunk(toSub bool, cwd string, ids map[string]any, msgID,
 		msg["stop_reason"] = ch.stop
 	}
 	m := map[string]any{"type": "assistant", "cwd": cwd, "message": msg}
-	for k, v := range ids {
-		m[k] = v
-	}
-	for k, v := range extra {
-		m[k] = v
-	}
+	maps.Copy(m, ids)
+	maps.Copy(m, extra)
 	g.add(toSub, m)
 }
 
@@ -643,9 +634,7 @@ func TestClaudeFoldCheckerRejectsViolations(t *testing.T) {
 		"fork non-contiguous sequence": {[]agents.HistorySegment{claudePropSeg("/w", prompt(1)), claudePropSeg("/w", call(4, 42))}, "event.sequence=4, want 2"},
 		"call without usage":           {[]agents.HistorySegment{claudePropSeg("/w", prompt(1), claudePropRec(2, "api_request", strKV("request_id", "R1")))}, "want api_request 42"},
 	}
-	for name, tc := range forkCases {
-		cases[name] = tc
-	}
+	maps.Copy(cases, forkCases)
 	for name, tc := range cases {
 		v := checkClaudeFoldInvariants(tc.segs, exp)
 		if !strings.Contains(strings.Join(v, "\n"), tc.want) {

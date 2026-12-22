@@ -12,6 +12,8 @@ type Machine struct {
 	Agents      *agents.Registry
 	Terma       func() (string, error)
 	ManagedRoot string
+	CoachGuide  func()
+	Only        bool
 }
 
 func (m Machine) Apply(selected []string, said, approved, then func(string)) ([]ReadOnlyHook, error) {
@@ -40,6 +42,9 @@ func (m Machine) apply(selected []string, install bool, said, approved, then fun
 	}
 	for _, step := range m.TrustSteps(selected) {
 		then(step)
+	}
+	if install {
+		m.syncCoach()
 	}
 	return ro, nil
 }

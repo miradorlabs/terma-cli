@@ -102,6 +102,15 @@ func (r *Registry) IsSupported(selection string) bool {
 	return ok && r.supported[a.Name()]
 }
 
+func (r *Registry) IsSelectable(selection string) bool {
+	a, ok := r.Selected(selection)
+	if !ok {
+		return false
+	}
+	_, coachOnly := a.(CoachOnly)
+	return r.supported[a.Name()] || coachOnly
+}
+
 func (r *Registry) Lookup(name string) (Agent, bool) { return r.Find[Agent](name) }
 
 func (r *Registry) Selected(selection string) (Agent, bool) {
@@ -137,6 +146,15 @@ func (r *Registry) FlushesAfter(event string) bool {
 
 func (r *Registry) ForTool(label string) (Agent, bool) {
 	return first(r.all, func(a Agent) bool { return Tool(a) == label })
+}
+
+func (r *Registry) ConsentForTool(tool string, c hookrun.Consent) bool {
+	a, ok := r.ForTool(tool)
+	if !ok {
+		return false
+	}
+	consent, ok := a.(ContentConsent)
+	return ok && consent.ContentConsented(c)
 }
 
 func (r *Registry) Render(event string) (RenderHandler, bool) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"io"
 	"os"
 	"strings"
@@ -144,6 +145,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		if err := checkRelayAddr(f.relayAddr); err != nil {
 			return err
 		}
+		if strings.TrimSpace(f.harnesses) != "" && app.relayMoves(f.relayAddr) {
+			return errors.New("--relay-addr moves the relay every agent uses: run `terma setup --relay-addr " + f.relayAddr + "` without --harness")
+		}
 	}
 	ui := newSetupUI(out, f.verbose)
 	ui.title, ui.warnTitle = "Setup complete", "Almost done. Finish the steps marked !"
@@ -162,7 +166,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			sp.Start(text)
 		}
 	}
+	scoped := strings.TrimSpace(f.harnesses) != ""
 	steps := setup.Steps{
+		Scoped: scoped,
 		SignIn: func(ctx context.Context, cfg *config.Config) (*config.Config, error) {
 			var (
 				err  error
@@ -234,7 +240,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 					return err
 				}
 			}
-			err := app.connectMachineRelay(ctx, names, f.relayService, relayReport{
+			err := app.connectMachineRelay(ctx, names, f.relayService, scoped, relayReport{
 				ok: func(label, what string) {
 					if label == "Relay" {
 						ui.Summary(label, what)
@@ -255,7 +261,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 		MachineHooks: func(_ context.Context, names []string) error {
 			phase("Writing agent hooks…")
-			ro, err := app.globalMode().Apply(names, func(what string) { ui.OK("Machine", what) },
+			machine := app.globalMode()
+			machine.Only = scoped
+			ro, err := machine.Apply(names, func(what string) { ui.OK("Machine", what) },
 				func(what string) { ui.Summary("Machine", what) }, ui.Then)
 			for _, h := range ro {
 				if h.Removing {
@@ -267,7 +275,12 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			if err != nil {
 				return err
 			}
-			return app.setupStatusLine(stopFirst{sp, cmd.ErrOrStderr()}, ui, names)
+			for _, name := range names {
+				if a, ok := app.agents.Find[agents.CoachLimited](name); ok {
+					ui.Caution(a.DisplayName(), "no Terma coach: "+a.CoachUnsupported())
+				}
+			}
+			return app.setupStatusLine(stopFirst{sp, cmd.ErrOrStderr()}, ui, names, scoped)
 		},
 		CheckIn: func(ctx context.Context) {
 			phase("Checking in…")

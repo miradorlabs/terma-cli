@@ -16,7 +16,11 @@ import (
 )
 
 func (app *App) refresher() refresh.Refresher {
-	return refresh.Refresher{ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting, Ready: app.stateReady}
+	return refresh.Refresher{
+		ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents, Version: app.version,
+		RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting, Ready: app.stateReady,
+		CoachGuide: app.syncCoachGuide,
+	}
 }
 
 func (app *App) refreshRelayService(ctx context.Context) (path string, changed bool, err error) {

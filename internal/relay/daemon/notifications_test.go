@@ -36,9 +36,17 @@ type notifyRig struct {
 	answer   func(notifications.Request) (notifications.Response, error)
 }
 
+func serverNotesOn(t *testing.T) {
+	t.Helper()
+	paused := notifications.ServerNotes
+	notifications.ServerNotes = true
+	t.Cleanup(func() { notifications.ServerNotes = paused })
+}
+
 func newNotifyRig(t *testing.T) *notifyRig {
 	t.Helper()
 	rig := &notifyRig{t: t, stateDir: t.TempDir(), project: "project-a", now: time.Now().UTC().Truncate(time.Second)}
+	serverNotesOn(t)
 	if err := notifications.OptIn(rig.stateDir, rig.now); err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +314,7 @@ func TestNotifierFetchesAtMostFourAtOnce(t *testing.T) {
 func TestNotifierFetchesNothingWithoutOptIn(t *testing.T) {
 	rig := newNotifyRig(t)
 	rig.session("sess-1", notifyAcct)
-	if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, false, notifications.InShell); err != nil {
+	if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, nil, notifications.InShell); err != nil {
 		t.Fatal(err)
 	}
 	if n := rig.pass(time.Second); n != 0 {
@@ -318,6 +326,15 @@ func TestNotifierFetchesNothingWithoutOptIn(t *testing.T) {
 	rig.session("sess-1", notifyAcct)
 	if n := rig.pass(time.Second); n != 1 {
 		t.Errorf("fetched %d after opting in", n)
+	}
+}
+
+func TestNotifierFetchesNothingWhileServerNotesArePaused(t *testing.T) {
+	rig := newNotifyRig(t)
+	rig.session("sess-1", notifyAcct)
+	notifications.ServerNotes = false
+	if n := rig.pass(time.Second); n != 0 {
+		t.Errorf("fetched %d while server notes are paused", n)
 	}
 }
 
@@ -432,7 +449,7 @@ func TestNotifierQueuedFetchesStopWhenTheMachineOptsOut(t *testing.T) {
 	all := make(chan struct{})
 	rig.answer = func(notifications.Request) (notifications.Response, error) {
 		if inFlight.Add(1) == notificationsFetches {
-			if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, false, notifications.InAgent); err != nil {
+			if _, err := (notifications.Command{Verb: "off"}).Run(rig.stateDir, rig.now, nil, notifications.InAgent); err != nil {
 				rig.t.Error(err)
 			}
 			close(all)
@@ -444,6 +461,6 @@ func TestNotifierQueuedFetchesStopWhenTheMachineOptsOut(t *testing.T) {
 		return notifications.Response{}, nil
 	}
 	if n := rig.pass(time.Second); n != notificationsFetches {
-		t.Errorf("fetched %d times; want %d, then none after terma off", n, notificationsFetches)
+		t.Errorf("fetched %d times; want %d, then none after terma coach off", n, notificationsFetches)
 	}
 }

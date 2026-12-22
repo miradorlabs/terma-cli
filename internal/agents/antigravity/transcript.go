@@ -120,7 +120,16 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 				c.flushPendingPre(ctx, own, antigravityLineTime(s, e.Time()), true)
 			}
 		}
-		return c.send(ctx, s, own)
+		sent := c.send(ctx, s, own)
+		if sent && *s.StepIndex > c.state.Step {
+			switch {
+			case c.acp && s.Type == "USER_INPUT":
+				coachTurn(e, c.in, s.Content)
+			case isAntigravityCompactionStep(s.Type):
+				coachCompacted(e, c.in)
+			}
+		}
+		return sent
 	})
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		e.Logf("antigravity transcript: %v", err)

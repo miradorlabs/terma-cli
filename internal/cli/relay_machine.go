@@ -13,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 )
 
@@ -24,10 +25,12 @@ type relayReport struct {
 	teardown bool
 }
 
-func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, r relayReport) error {
-	targets := app.agents.RelayTargets(agents)
-	if err := app.releaseDeselected(ctx, targets, r); err != nil {
-		return err
+func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, scoped bool, r relayReport) error {
+	targets := app.agents.RelayTargets(slices.DeleteFunc(slices.Clone(agents), func(n string) bool { return !app.agents.IsSupported(n) }))
+	if !scoped {
+		if err := app.releaseDeselected(ctx, targets, r); err != nil {
+			return err
+		}
 	}
 	if len(agents) == 0 {
 		return nil
@@ -102,6 +105,10 @@ func checkRelayAddr(addr string) error {
 		return fmt.Errorf("--relay-addr %q: want a port from 1 to 65535", addr)
 	}
 	return nil
+}
+
+func (app *App) relayMoves(addr string) bool {
+	return claim.Enabled(app.stateDir) && daemon.Addr(claim.Dir(app.stateDir)) != addr
 }
 
 func (app *App) moveRelay(addr string) error {

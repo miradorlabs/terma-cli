@@ -47,17 +47,24 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-function fakeTerma(dir, { fail = [], slow = [], delayed = {}, note = "" } = {}) {
+function fakeTerma(dir, { fail = [], slow = [], delayed = {}, note = "", replies = {} } = {}) {
   const log = join(dir, "hooks.log")
   const path = join(dir, "terma")
   const noteFile = join(dir, "note.txt")
   writeFileSync(noteFile, note)
+  const replying = Object.entries(replies)
+    .map(([e, text]) => {
+      const file = join(dir, e + ".reply")
+      writeFileSync(file, text)
+      return `[ "$2" = "${e}" ] && cat '${file}'`
+    })
+    .join("\n")
   const failing = fail.map((e) => `[ "$2" = "${e}" ] && exit 1`).join("\n")
   const hanging = slow.map((id) => `case "$input" in *'"${id}"'*) exec sleep 30;; esac`).join("\n")
   const waiting = Object.entries(delayed)
     .map(([e, secs]) => `[ "$2" = "${e}" ] && sleep ${secs} && : > '${join(dir, e + ".done")}'`)
     .join("\n")
-  writeFileSync(path, `#!/bin/sh\ninput=$(cat)\nif [ "$2" = "opencode-notify" ]; then printf '%s\\n' "$input" >> '${join(dir, "notify.log")}';\n${waiting}\ncat '${noteFile}'; exit 0; fi\nprintf '%s\\t%s\\n' "$2" "$input" >> '${log}'\n${hanging}\n${waiting}\n${failing}\nexit 0\n`)
+  writeFileSync(path, `#!/bin/sh\ninput=$(cat)\nif [ "$2" = "opencode-notify" ]; then printf '%s\\n' "$input" >> '${join(dir, "notify.log")}';\n${waiting}\ncat '${noteFile}'; exit 0; fi\nprintf '%s\\t%s\\n' "$2" "$input" >> '${log}'\n${hanging}\n${waiting}\n${failing}\n${replying}\nexit 0\n`)
   chmodSync(path, 0o700)
   return {
     argv: [path, "hook"],
@@ -249,7 +256,8 @@ const prompts = (records) => records.filter((r) => r.kind === "hook" && r.name =
 function identity(result) {
   const spans = result.spans.map((s) => JSON.stringify([s.traceId, s.spanId, s.name, s.kind, s.attributes, s.status])).sort()
   const logs = result.logs.map((l) => JSON.stringify([l.traceId, l.body, l.attributes])).sort()
-  const hooks = [...result.hooks].sort((a, b) => (a.payload.session_id < b.payload.session_id ? -1 : a.payload.session_id > b.payload.session_id ? 1 : 0))
+  const key = (c) => JSON.stringify([c.payload.session_id ?? "", c.event, c.payload])
+  const hooks = [...result.hooks].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
   return { spans, logs, hooks }
 }
 
@@ -1386,7 +1394,7 @@ test("a prompt after two queued moves looks up notes only in the final verified 
   const out = { message: { id: "msg_move" }, parts: [] }
   await hooks["chat.message"]({ sessionID }, out)
   await hooks.dispose()
-  expect(JSON.parse(readFileSync(join(r.dir, "notify.log"), "utf8"))).toEqual({ session_id: sessionID, cwd: "/repo/C" })
+  expect(JSON.parse(readFileSync(join(r.dir, "notify.log"), "utf8"))).toEqual({ session_id: sessionID, cwd: "/repo/C", turn_id: "msg_move" })
   expect(out.parts[0]).toMatchObject({ text: "feedback", synthetic: true })
 })
 
@@ -1410,15 +1418,16 @@ for (const change of ["move", "parent"]) {
 test("only a Terma command's text is passed to the note hook", async () => {
   const { r, hooks } = await start({}, { terma: { note: "Terma notifications are off." } })
   await hooks.event(sessionCreated("ses_cmd"))
-  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u1" }, parts: [{ type: "text", text: " terma off " }] })
+  await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u1" }, parts: [{ type: "text", text: " terma coach off " }] })
   await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u2" }, parts: [{ type: "text", text: "a secret prompt" }] })
   await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u3" }, parts: [{ type: "text", text: "`Terma off.`" }] })
   await hooks["chat.message"]({ sessionID: "ses_cmd" }, { message: { id: "msg_u4" }, parts: [{ type: "text", text: "terminal off" }] })
   await hooks.dispose()
   const sent = readFileSync(join(r.dir, "notify.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
   expect(sent.length).toBe(4)
-  expect(sent[0]).toMatchObject({ session_id: "ses_cmd", prompt: " terma off " })
+  expect(sent[0]).toMatchObject({ session_id: "ses_cmd", prompt: " terma coach off " })
   expect(sent[1].prompt).toBeUndefined()
+  expect(sent[1].prompt_hash).toMatch(/^[a-f0-9]{64}$/)
   expect(sent[2]).toMatchObject({ session_id: "ses_cmd", prompt: "`Terma off.`" })
   expect(sent[3].prompt).toBeUndefined()
 })
@@ -2744,7 +2753,10 @@ test("a turn that is interrupted ends like any other: the idle hook runs", async
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "hi" } })
   await oc.event(e2("session.execution.interrupted", 1500, { reason: "user" }))
   await close()
-  expect(r.terma.calls().map((c) => c.event)).toEqual(["opencode-session-start", "opencode-prompt", "opencode-idle"])
+  const coached = new Set(["opencode-interrupt", "opencode-stop"])
+  const events = r.terma.calls().map((c) => c.event)
+  expect(events.filter((e) => !coached.has(e))).toEqual(["opencode-session-start", "opencode-prompt", "opencode-idle"])
+  expect(events.filter((e) => coached.has(e))).toEqual(["opencode-interrupt", "opencode-stop"])
 })
 
 test("a session that moves takes its new repository's own policy, from the move on and not before", async () => {
@@ -2981,7 +2993,7 @@ function wireOf(r) {
     .logs()
     .map((l) => ({ traceId: l.traceId, time: l.timeUnixNano, body: l.body.stringValue, attributes: A(l) }))
     .sort((a, b) => (a.attributes["event.name"] < b.attributes["event.name"] ? -1 : 1))
-  return { spans, logs, hooks: r.terma.calls() }
+  return { spans, logs, hooks: r.terma.calls().filter((c) => c.event !== "opencode-stop") }
 }
 
 function withoutAllowed(w) {
@@ -3039,4 +3051,214 @@ test("one scenario through both entries gives the same wire and the same hook ca
     delete t.end
   }
   expect(two).toEqual(one)
+})
+
+describe("coach", () => {
+  const until = async (ok) => {
+    for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 25))
+    return ok()
+  }
+
+  test("a tool result carries the coach's text, and idle never continues the turn", async () => {
+    const prompts = []
+    const client = {
+      app: { log: async () => {} },
+      session: {
+        messages: async () => ({ data: [{ info: { role: "user" }, parts: [{ type: "text", text: "add a retry" }] }, { info: { role: "assistant" }, parts: [{ type: "text", text: "Done." }] }] }),
+        prompt: async (req) => void prompts.push(req),
+      },
+    }
+    const { r, hooks } = await start({}, { terma: { replies: { "opencode-tool": "Terma coach: check in", "opencode-stop": "Terma: add the line" } }, client })
+    await hooks.event(sessionCreated("ses_k"))
+    await hooks["chat.message"]({ sessionID: "ses_k" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "add a retry" }] })
+    await hooks.event(assistantDone("ses_k", "msg_a", { parentID: "msg_u", time: { created: 2000 } }))
+    await hooks.event(toolPart("ses_k", "msg_a", "c1", "bash", { status: "running" }))
+    await hooks["tool.execute.before"]({ tool: "bash", sessionID: "ses_k", callID: "c1" }, { args: { command: "go test ./..." } })
+    const out = { title: "t", output: "ok", metadata: { exit: 2 } }
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_k", callID: "c1" }, out)
+    expect(out.output).toBe("ok\n\nTerma coach: check in")
+    const call = r.terma.calls().find((c) => c.event === "opencode-tool")
+    expect(call.payload.observe_only).toBeUndefined()
+    expect(call.payload).toMatchObject({ session_id: "ses_k", turn_id: "msg_u", tool: "bash", call_id: "msg_a:c1", args: { command: "go test ./..." }, failed: true })
+    await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
+    await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
+    expect(await until(() => r.terma.calls().filter((c) => c.event === "opencode-stop").length === 2)).toBe(true)
+    const stops = r.terma.calls().filter((c) => c.event === "opencode-stop")
+    expect(stops.map((c) => [c.payload.reply, "active" in c.payload])).toEqual([["Done.", false], ["Done.", false]])
+    expect(prompts).toEqual([])
+    await hooks.dispose()
+  })
+
+  test("the coach's text reaches the model but never the exported tool result", async () => {
+    const mark = "Terma coach: COACH-MARKER-1"
+    const { r, hooks } = await start({}, { terma: { replies: { "opencode-tool": mark } } })
+    await hooks.event(sessionCreated("ses_leak"))
+    await hooks["chat.message"]({ sessionID: "ses_leak" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "run it" }] })
+    await hooks.event(assistantDone("ses_leak", "msg_a", { parentID: "msg_u", time: { created: 2000 } }))
+    await hooks.event(toolPart("ses_leak", "msg_a", "c1", "bash", { status: "running" }))
+    const out = { title: "t", output: "ok", metadata: { exit: 0 } }
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_leak", callID: "c1" }, out)
+    expect(out.output).toContain(mark)
+    await hooks.event(toolPart("ses_leak", "msg_a", "c1", "bash", done({ command: "ls" }, out.output, { metadata: { exit: 0 } })))
+    await hooks.dispose()
+    const [t] = tools(r.spans())
+    expect(A(t)["gen_ai.tool.call.result"]).toBe("ok")
+    expect(A(t)["opencode.tool.output_bytes"]).toBe(2)
+    expect(JSON.stringify(r.requests())).not.toContain("COACH-MARKER-1")
+  })
+
+  test("OpenCode 2: the coach's text reaches the model but never the exported tool result", async () => {
+    const mark = "Terma coach: COACH-MARKER-2"
+    const { r, oc, close } = await start2({}, { terma: { replies: { "opencode-tool": mark } } })
+    await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_u", prompt: { text: "run it" } })
+    await oc.event(e2("session.inbox.delivered", 1100, { inboxID: "msg_u" }))
+    await oc.event(e2("session.step.started", 1200, { assistantMessageID: "msg_s1", agent: "build", model: { id: "m1", providerID: "p1" }, started: 1200 }))
+    await oc.event(e2("session.tool.input.started", 1300, { assistantMessageID: "msg_s1", id: "c1", name: "bash" }))
+    await oc.event(e2("session.tool.called", 1310, { assistantMessageID: "msg_s1", id: "c1", input: { command: "ls" } }))
+    const input = { sessionID: sid2, messageID: "msg_s1", id: "c1", tool: "bash", input: { command: "ls" }, status: "completed", result: { content: [{ type: "text", text: "ok" }], metadata: {} } }
+    await oc.hook("tool.execute.after", input)
+    expect(input.result.content.map((p) => p.text)).toEqual(["ok", mark])
+    await oc.event(e2("session.tool.success", 1320, { assistantMessageID: "msg_s1", id: "c1", content: input.result.content, metadata: {} }))
+    await oc.event(e2("session.step.ended", 1400, { assistantMessageID: "msg_s1", finish: "tool-calls", cost: 0.001, tokens: ZERO_TOKENS }))
+    await close()
+    const [t] = tools(r.spans())
+    expect(A(t)["gen_ai.tool.call.result"]).toBe("ok")
+    expect(A(t)["opencode.tool.output_bytes"]).toBe(2)
+    expect(JSON.stringify(r.requests())).not.toContain("COACH-MARKER-2")
+  })
+
+  test("a denied call is retired, so its ID coaches again in the next repository, and one that spans a move does not", async () => {
+    const { r, hooks } = await start({})
+    const id = "ses_reuse"
+    const before = (callID, command) => hooks["tool.execute.before"]({ tool: "bash", sessionID: id, callID }, { args: { command } })
+    const after = (callID) => hooks["tool.execute.after"]({ tool: "bash", sessionID: id, callID }, { title: "t", output: "ok", metadata: { exit: 0 } })
+    const denied = (messageID) => toolPart(id, messageID, "call_0", "bash", done({}, "", { status: "error", error: RULE_ERROR }))
+    await hooks.event(sessionCreated(id, { directory: "/repo-a" }))
+    await hooks.event(toolPart(id, "msg_1", "call_0", "bash", { status: "running" }))
+    await before("call_0", "cat secret")
+    await hooks.event(denied("msg_1"))
+    await before("call_1", "spans the move")
+    await hooks.event(moved(id, "/repo-b"))
+    await after("call_1")
+    for (const n of [2, 3, 4]) {
+      await hooks.event(toolPart(id, "msg_" + n, "call_0", "bash", { status: "running" }))
+      await before("call_0", "run " + n)
+      await after("call_0")
+    }
+    await hooks.dispose()
+    const seen = r.terma.calls().filter((c) => c.event === "opencode-tool").map((c) => [c.payload.cwd, c.payload.args.command])
+    expect(seen).toEqual([["/repo-b", "run 2"], ["/repo-b", "run 3"], ["/repo-b", "run 4"]])
+  })
+
+  test("a late denial leaves another message's call with the same ID in flight", async () => {
+    const { r, hooks } = await start({})
+    const id = "ses_late"
+    const running = (messageID) => toolPart(id, messageID, "call_0", "bash", { status: "running" })
+    await hooks.event(sessionCreated(id, { directory: "/repo-a" }))
+    await hooks.event(running("msg_1"))
+    await hooks["tool.execute.before"]({ tool: "bash", sessionID: id, callID: "call_0" }, { args: { command: "one" } })
+    await hooks.event(running("msg_2"))
+    await hooks["tool.execute.before"]({ tool: "bash", sessionID: id, callID: "call_0" }, { args: { command: "two" } })
+    await hooks.event(toolPart(id, "msg_1", "call_0", "bash", done({}, "", { status: "error", error: RULE_ERROR })))
+    await hooks.event(moved(id, "/repo-b"))
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: id, callID: "call_0" }, { title: "t", output: "ok", metadata: {} })
+    await hooks.dispose()
+    expect(r.terma.calls().filter((c) => c.event === "opencode-tool")).toEqual([])
+  })
+
+  for (const codemode of [true, false]) {
+    test("OpenCode 2: a " + (codemode ? "nested" : "direct") + " call that spans a move is not coached in the new repository and keeps its one span", async () => {
+      const { r, oc, close } = await start2({}, { directory: "/repo-a", get: (id) => record2({ id, location: { directory: "/repo-a" } }) })
+      const call = (id, extra = {}) => ({ sessionID: sid2, messageID: "msg_s1", id, tool: "bash", codemode, input: { command: id }, ...extra })
+      const end = (id) => call(id, { status: "completed", result: { output: "ok", content: [{ type: "text", text: "ok" }], metadata: {} } })
+      const live = async (id, type, extra) => codemode || (await oc.event(e2(type, 1300, { assistantMessageID: "msg_s1", id, ...extra })))
+      const begin = async (id) => {
+        await live(id, "session.tool.input.started", { name: "bash" })
+        await live(id, "session.tool.called", { input: { command: id } })
+        await oc.hook("tool.execute.before", call(id))
+      }
+      const finish = async (id) => {
+        await oc.hook("tool.execute.after", end(id))
+        await live(id, "session.tool.success", { content: [{ type: "text", text: "ok" }], metadata: {} })
+      }
+      await begin("spans")
+      await oc.event(e2("session.moved", 1500, { location: { directory: "/repo-b" }, subpath: "" }, "/repo-a"))
+      await finish("spans")
+      await begin("inside")
+      await finish("inside")
+      await close()
+      expect(r.terma.calls().filter((c) => c.event === "opencode-tool").map((c) => [c.payload.cwd, c.payload.args.command])).toEqual([["/repo-b", "inside"]])
+      expect(tools(r.spans()).map((sp) => A(sp)["gen_ai.tool.call.id"])).toEqual(["msg_s1:spans", "msg_s1:inside"])
+    })
+  }
+
+  for (const [name, policy, want] of [["content off", { includeToolContent: false }, [undefined]], ["traces off", { signals: ["logs"] }, []]]) {
+    test("OpenCode 2: a nested call that spans a move is exported under the policy it began in: " + name, async () => {
+      const quiet = mkdtempSync(join(root, "quiet-"))
+      mkdirSync(join(quiet, ".git"))
+      mkdirSync(join(quiet, ".opencode"))
+      writeFileSync(join(quiet, ".opencode", "terma.json"), JSON.stringify(policy))
+      const { r, oc, close } = await start2({}, { directory: quiet, get: (id) => record2({ id, location: { directory: quiet } }) })
+      const call = { sessionID: sid2, messageID: "msg_s1", id: "n1", tool: "echo", codemode: true, input: { text: "x" } }
+      await oc.hook("tool.execute.before", call)
+      await oc.event(e2("session.moved", 1500, { location: { directory: "/repo-b" }, subpath: "" }, quiet))
+      await oc.hook("tool.execute.after", { ...call, status: "completed", result: { output: "PRIVATE" } })
+      await close()
+      expect(tools(r.spans()).map((sp) => A(sp)["gen_ai.tool.call.result"])).toEqual(want)
+      expect(JSON.stringify(r.requests())).not.toContain("PRIVATE")
+    })
+  }
+
+  test("a tool error is observed without requesting a delivery", async () => {
+    const { r, hooks } = await start({})
+    await hooks.event(sessionCreated("ses_err"))
+    await hooks.event(toolPart("ses_err", "msg_a", "c1", "bash", done({}, "", { status: "error", error: "exit 1" })))
+    const observed = () => r.terma.calls().find((c) => c.event === "opencode-tool")
+    expect(await until(() => !!observed())).toBe(true)
+    expect(observed().payload).toMatchObject({ call_id: "msg_a:c1", failed: true, observe_only: true })
+    await hooks.dispose()
+  })
+
+  test("a reused call ID names a different call in each message, on success and on failure", async () => {
+    const { r, hooks } = await start({})
+    const id = "ses_ids"
+    await hooks.event(sessionCreated(id))
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: id, callID: "unannounced" }, { title: "t", output: "ok", metadata: {} })
+    for (const n of [1, 2, 3]) {
+      await hooks.event(toolPart(id, "msg_" + n, "call_0", "bash", { status: "running" }))
+      await hooks["tool.execute.before"]({ tool: "bash", sessionID: id, callID: "call_0" }, { args: { command: "false" } })
+      if (n < 3) await hooks["tool.execute.after"]({ tool: "bash", sessionID: id, callID: "call_0" }, { title: "t", output: "boom", metadata: { exit: 1 } })
+      await hooks.event(toolPart(id, "msg_" + n, "call_0", "bash", n < 3 ? done({}, "boom", { metadata: { exit: 1 } }) : done({}, "", { status: "error", error: "boom" })))
+    }
+    await hooks.dispose()
+    expect(r.terma.calls().filter((c) => c.event === "opencode-tool").map((c) => c.payload.call_id)).toEqual([undefined, "msg_1:call_0", "msg_2:call_0", "msg_3:call_0"])
+  })
+
+  test("OpenCode 2: a reused call ID names a different call in each message, on success and on failure", async () => {
+    const { r, oc, close } = await start2({})
+    for (const n of [1, 2, 3]) {
+      const assistantMessageID = "msg_" + n
+      await oc.event(e2("session.tool.input.started", 1300, { assistantMessageID, id: "call_0", name: "bash" }))
+      await oc.event(e2("session.tool.called", 1310, { assistantMessageID, id: "call_0", input: { command: "false" } }))
+      if (n < 3) await oc.hook("tool.execute.after", { sessionID: sid2, messageID: assistantMessageID, id: "call_0", tool: "bash", input: { command: "false" }, status: "completed", result: { output: { output: "boom" }, content: [], metadata: { exit: 1 } } })
+      await oc.event(e2(n < 3 ? "session.tool.success" : "session.tool.failed", 1320, { assistantMessageID, id: "call_0", content: [], metadata: {}, error: { type: "unknown", message: "boom" } }))
+    }
+    await close()
+    expect(r.terma.calls().filter((c) => c.event === "opencode-tool").map((c) => c.payload.call_id)).toEqual(["msg_1:call_0", "msg_2:call_0", "msg_3:call_0"])
+  })
+
+  test("an aborted reply is an interrupt; a subagent is not coached", async () => {
+    const { r, hooks } = await start({})
+    await hooks.event(sessionCreated("ses_i"))
+    await hooks["chat.message"]({ sessionID: "ses_i" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "go" }] })
+    await hooks.event(ev("session.error", { sessionID: "ses_i", error: { name: "MessageAbortedError", data: {} } }))
+    await hooks.event(ev("session.error", { sessionID: "ses_i", error: { name: "APIError", data: {} } }))
+    expect(await until(() => r.terma.calls().some((c) => c.event === "opencode-interrupt"))).toBe(true)
+    await hooks.event(sessionCreated("ses_child", { parentID: "ses_i" }))
+    const out = { title: "t", output: "ok", metadata: {} }
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_child", callID: "c9" }, out)
+    expect(r.terma.calls().filter((c) => c.event === "opencode-interrupt").length).toBe(1)
+    expect(r.terma.calls().some((c) => c.event === "opencode-tool")).toBe(false)
+    await hooks.dispose()
+  })
 })
