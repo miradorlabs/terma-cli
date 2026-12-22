@@ -43,8 +43,8 @@ func watch(c *client, statePath string, length, every time.Duration, dryRun bool
 		w.save = func(*watchState) error { return nil }
 		w.post = func(*SlackMessage) error { return nil }
 	}
-	if never := w.run(ctx, watchedSources(c, every)); len(never) > 0 {
-		return fmt.Errorf("never read: %s", strings.Join(never, ", "))
+	if failed := w.run(ctx, watchedSources(c, every)); len(failed) > 0 {
+		return fmt.Errorf("not read or not posted by the end, see the warnings: %s", strings.Join(failed, ", "))
 	}
 	return nil
 }

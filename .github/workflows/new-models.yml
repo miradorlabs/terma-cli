@@ -56,7 +56,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           ARGS: ${{ github.event_name == 'schedule' && '-watch 30m' || '-watch 5m -dry-run' }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_MODELS_WEBHOOK_URL || secrets.SLACK_RELEASES_WEBHOOK_URL || secrets.SLACK_WEBHOOK_URL }}
-        # A source that never answered fails the run, once every other has been watched.
+        # A source that never answered, or was still failing at the end (its read or its post), fails
+        # the run, once every other has been watched.
         run: go run ./modelref $ARGS -state new-models.json
       # A cache is written once a key: a run that saw nothing new has the same key and saves nothing.
       - if: always() && github.event_name == 'schedule'

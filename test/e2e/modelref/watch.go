@@ -170,7 +170,7 @@ func observed(obs []observation, catalog bool) []spotted {
 	return out
 }
 
-func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
+func (w *watcher) run(ctx context.Context, sources []watched) (failed []string) {
 	type result struct {
 		source string
 		reading
@@ -209,7 +209,10 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 		wg.Wait()
 		close(results)
 	}()
-	answered := map[string]bool{}
+	failing := map[string]time.Time{}
+	for _, src := range sources {
+		failing[src.name] = time.Time{}
+	}
 	for r := range results {
 		err := r.err
 		if err == nil {
@@ -218,15 +221,19 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 		if err != nil && ctx.Err() == nil {
 			fmt.Fprintf(w.log, "::warning::%s: %v\n", r.source, err)
 		}
-		answered[r.source] = answered[r.source] || err == nil
+		if _, already := failing[r.source]; err == nil {
+			delete(failing, r.source)
+		} else if !already {
+			failing[r.source] = time.Now()
+		}
 		r.done <- err == nil
 	}
 	for _, src := range sources {
-		if !answered[src.name] {
-			never = append(never, src.name)
+		if since, ok := failing[src.name]; ok && time.Since(since) > w.patience {
+			failed = append(failed, src.name)
 		}
 	}
-	return never
+	return failed
 }
 
 func readWithin(ctx context.Context, patience time.Duration, src watched, version string) (_ reading, over <-chan struct{}, _ error) {

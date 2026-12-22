@@ -142,14 +142,38 @@ func TestASourceThatStallsLaterIsReported(t *testing.T) {
 	var reads atomic.Int32
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
-	never := w.run(ctx, []watched{{name: "claude-code", every: time.Millisecond, read: func(context.Context, string) (reading, error) {
+	failed := w.run(ctx, []watched{{name: "claude-code", every: time.Millisecond, read: func(context.Context, string) (reading, error) {
 		if reads.Add(1) == 2 {
 			select {}
 		}
 		return reading{models: spottedIDs([]string{"claude-opus-5-6"})}, nil
 	}}})
-	if len(never) != 0 || !strings.Contains(log.String(), "::warning::claude-code: no answer in 20ms") {
-		t.Errorf("never read %q, logged %q", never, log.String())
+	if !slices.Equal(failed, []string{"claude-code"}) || !strings.Contains(log.String(), "::warning::claude-code: no answer in 20ms") {
+		t.Errorf("failed %q, logged %q", failed, log.String())
+	}
+}
+
+func TestSlackRefusingToTheEndFailsTheRun(t *testing.T) {
+	for _, c := range []struct {
+		patience time.Duration
+		want     []string
+	}{{20 * time.Millisecond, []string{"x"}}, {time.Minute, nil}} {
+		w := newWatcher(&fakeSlack{err: errors.New("HTTP 404")})
+		w.patience, w.retry = c.patience, time.Millisecond
+		w.mustTake(t, "x", reading{models: spottedIDs([]string{"grok-4.20"})})
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		defer cancel()
+		reads := 0
+		failed := w.run(ctx, []watched{{name: "x", every: time.Millisecond, read: func(context.Context, string) (reading, error) {
+			ids := []string{"grok-4.20", "grok-5"}
+			if reads++; reads == 1 {
+				ids = ids[:1]
+			}
+			return reading{models: spottedIDs(ids)}, nil
+		}}})
+		if !slices.Equal(failed, c.want) {
+			t.Errorf("patience %s: failed %q, want %q", c.patience, failed, c.want)
+		}
 	}
 }
 
