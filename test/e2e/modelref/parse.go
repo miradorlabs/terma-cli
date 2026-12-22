@@ -112,23 +112,65 @@ func tables(text string) [][][]string {
 	return out
 }
 
+type tableSpan struct {
+	start int
+	end   int
+	rows  [][]string
+}
+
 var (
-	reHTMLRow  = regexp.MustCompile(`(?is)<tr\b[^>]*>(.*?)</tr>`)
-	reHTMLCell = regexp.MustCompile(`(?is)<th\b[^>]*>(.*?)</th>|<td\b[^>]*>(.*?)</td>`)
+	reEmbeddedTable = regexp.MustCompile(`(?is)\{% table(?:\s+[^%]*)?\s*%\}(.*?)\{% /table %\}|<table\b[^>]*>(.*?)</table>`)
+	reMarkdocCell   = regexp.MustCompile(`(?m)^  \* ?`)
+	reHTMLRow       = regexp.MustCompile(`(?is)<tr\b[^>]*>(.*?)</tr>`)
+	reHTMLCell      = regexp.MustCompile(`(?is)<th\b[^>]*>(.*?)</th>|<td\b[^>]*>(.*?)</td>`)
 )
+
+func firstGroup(s string, loc []int) string {
+	for i := 2; i+1 < len(loc); i += 2 {
+		if loc[i] >= 0 {
+			return s[loc[i]:loc[i+1]]
+		}
+	}
+	return ""
+}
+
+func embeddedTables(text string) []tableSpan {
+	var out []tableSpan
+	for _, loc := range reEmbeddedTable.FindAllStringSubmatchIndex(text, -1) {
+		var rows [][]string
+		if loc[2] >= 0 {
+			rows = markdocRows(text[loc[2]:loc[3]])
+		} else if loc[4] >= 0 {
+			rows = htmlRows(text[loc[4]:loc[5]])
+		}
+		if len(rows) > 0 {
+			out = append(out, tableSpan{start: loc[0], end: loc[1], rows: rows})
+		}
+	}
+	return out
+}
+
+func markdocRows(body string) [][]string {
+	var rows [][]string
+	for _, part := range strings.Split(body, "\n  ---") {
+		var cells []string
+		for _, c := range reMarkdocCell.Split(part, -1)[1:] {
+			cells = append(cells, strings.TrimSpace(c))
+		}
+		if len(cells) > 0 {
+			rows = append(rows, cells)
+		}
+	}
+	return rows
+}
 
 func htmlRows(body string) [][]string {
 	var rows [][]string
 	for _, rm := range reHTMLRow.FindAllStringSubmatch(body, -1) {
 		var cells []string
 		for _, loc := range reHTMLCell.FindAllStringSubmatchIndex(rm[1], -1) {
-			raw := ""
-			if loc[2] >= 0 {
-				raw = rm[1][loc[2]:loc[3]]
-			} else if loc[4] >= 0 {
-				raw = rm[1][loc[4]:loc[5]]
-			}
-			cells = append(cells, strings.TrimSpace(html.UnescapeString(raw)))
+			raw := strings.ReplaceAll(html.UnescapeString(firstGroup(rm[1], loc)), "\u00a0", " ")
+			cells = append(cells, strings.TrimSpace(raw))
 		}
 		if len(cells) > 0 {
 			rows = append(rows, cells)

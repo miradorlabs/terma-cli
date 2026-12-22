@@ -1,7 +1,6 @@
 package main
 
 import (
-	"regexp"
 	"strings"
 	"time"
 )
@@ -44,34 +43,12 @@ func lifecycle(shutdown string, now time.Time) string {
 	return "deprecated"
 }
 
-var (
-	reGoogleTable = regexp.MustCompile(`(?is)\{% table(?:\s+[^%]*)?\s*%\}(.*?)\{% /table %\}|<table\b[^>]*>(.*?)</table>`)
-	reMarkdocCell = regexp.MustCompile(`(?m)^  \* ?`)
-)
-
-func googleTableRows(text string, loc []int) [][]string {
-	if loc[2] >= 0 {
-		return markdocRows(text[loc[2]:loc[3]])
-	}
-	return htmlRows(text[loc[4]:loc[5]])
-}
-
-func googleTables(text string) [][][]string {
-	var out [][][]string
-	for _, loc := range reGoogleTable.FindAllStringSubmatchIndex(text, -1) {
-		if rows := googleTableRows(text, loc); len(rows) > 0 {
-			out = append(out, rows)
-		}
-	}
-	return out
-}
-
 func googleDeprecations(text, url string, now time.Time) []observation {
 	var out []observation
 	status := "active"
 	pos := 0
-	for _, loc := range reGoogleTable.FindAllStringSubmatchIndex(text, -1) {
-		for l := range strings.SplitSeq(text[pos:loc[0]], "\n") {
+	for _, tbl := range embeddedTables(text) {
+		for l := range strings.SplitSeq(text[pos:tbl.start], "\n") {
 			if level, h := heading(l); level == 2 {
 				status = "active"
 			} else if level == 3 {
@@ -83,13 +60,12 @@ func googleDeprecations(text, url string, now time.Time) []observation {
 				}
 			}
 		}
-		pos = loc[1]
-		rows := googleTableRows(text, loc)
-		if len(rows) < 2 {
+		pos = tbl.end
+		if len(tbl.rows) < 2 {
 			continue
 		}
 		col := map[string]int{}
-		for i, h := range rows[0] {
+		for i, h := range tbl.rows[0] {
 			col[strings.ToLower(plain(h))] = i
 		}
 		mi, ok := col["model"]
@@ -102,7 +78,7 @@ func googleDeprecations(text, url string, now time.Time) []observation {
 			}
 			return ""
 		}
-		for _, row := range rows[1:] {
+		for _, row := range tbl.rows[1:] {
 			ids := codeSpans(cell(row, mi))
 			if len(ids) == 0 {
 				continue
@@ -123,20 +99,6 @@ func googleDeprecations(text, url string, now time.Time) []observation {
 		}
 	}
 	return out
-}
-
-func markdocRows(body string) [][]string {
-	var rows [][]string
-	for _, part := range strings.Split(body, "\n  ---") {
-		var cells []string
-		for _, c := range reMarkdocCell.Split(part, -1)[1:] {
-			cells = append(cells, strings.TrimSpace(c))
-		}
-		if len(cells) > 0 {
-			rows = append(rows, cells)
-		}
-	}
-	return rows
 }
 
 func cell(row []string, i int) string {

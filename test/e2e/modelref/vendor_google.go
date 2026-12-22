@@ -105,7 +105,7 @@ func googlePage(text, url string) []observation {
 		_, title = heading(m[0])
 	}
 	desc := ""
-	for _, p := range strings.Split(text, "\n\n") {
+	for p := range strings.SplitSeq(text, "\n\n") {
 		p = strings.TrimSpace(p)
 		if strings.HasPrefix(p, "## ") {
 			break
@@ -115,8 +115,8 @@ func googlePage(text, url string) []observation {
 			break
 		}
 	}
-	for _, rows := range googleTables(text) {
-		props := googleProps(rows)
+	for _, tbl := range embeddedTables(text) {
+		props := googleProps(tbl.rows)
 		code := codeSpans(props["model code"])
 		if len(code) == 0 {
 			continue
@@ -190,13 +190,10 @@ func googleCapabilities(s string) (supported, unsupported []string) {
 	}
 	locs := reGoogleCapHeader.FindAllStringSubmatchIndex(s, -1)
 	for i, loc := range locs {
-		name := ""
-		if loc[2] >= 0 {
-			name = s[loc[2]:loc[3]]
-		} else if loc[4] >= 0 {
-			name = s[loc[4]:loc[5]]
+		name := strings.ToLower(plain(firstGroup(s, loc)))
+		if name == "" || strings.HasSuffix(name, ":") {
+			continue
 		}
-		name = strings.ToLower(strings.TrimSpace(name))
 		end := len(s)
 		if i+1 < len(locs) {
 			end = locs[i+1][0]

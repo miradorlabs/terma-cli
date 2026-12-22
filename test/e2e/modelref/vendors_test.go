@@ -348,6 +348,14 @@ Supported (Implicit only)
 
 Note: Explicit caching is not supported.
 
+**[Search grounding](/gemini-api/docs/grounding)**
+
+&nbsp;supported
+
+**Note:**
+
+Supported only in paid tier.
+
 [**Live API**](/gemini-api/docs/live-api)
 
 not-supported
@@ -438,7 +446,7 @@ Faster reasoning on hard tasks.
 		factMaxOutput:         int64(65_536),
 		factInputModalities:   []string{"text", "image", "video", "audio", "pdf"},
 		factOutputModalities:  []string{"text"},
-		factFeatures:          []string{"function calling", "structured outputs", "thinking", "context caching"},
+		factFeatures:          []string{"function calling", "structured outputs", "thinking", "context caching", "search grounding"},
 		factUnsupported:       []string{"live api"},
 		factToolCalling:       true,
 		factStructuredOutputs: true,
