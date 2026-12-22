@@ -560,6 +560,10 @@ func TestCatalogVendors(t *testing.T) {
       "qwen4-max": {"id": "qwen4-max", "name": "Qwen4 Max", "release_date": "2026-11-16", "modalities": {"input": ["text"], "output": ["text"]}, "limit": {"context": 1000000, "output": 262144}},
       "qwen-vl-ocr": {"id": "qwen-vl-ocr", "name": "Qwen OCR", "modalities": {"input": ["text", "image"], "output": ["text"]}},
       "qwen3-asr-flash": {"id": "qwen3-asr-flash", "name": "Qwen ASR", "modalities": {"input": ["audio"], "output": ["text"]}},
+      "qwen3-omni-flash": {"id": "qwen3-omni-flash", "name": "Qwen3 Omni", "modalities": {"input": ["text", "audio"], "output": ["text", "audio"]}},
+      "qwen3-reranker-8b": {"id": "qwen3-reranker-8b", "name": "Qwen3 Reranker", "modalities": {"input": ["text"], "output": ["text"]}},
+      "qwen3guard-gen-8b": {"id": "qwen3guard-gen-8b", "name": "Qwen3Guard", "modalities": {"input": ["text"], "output": ["text"]}},
+      "qwen-text-embeddings": {"id": "qwen-text-embeddings", "name": "Qwen Embeddings", "modalities": {"input": ["text"], "output": ["text"]}},
       "kimi-k3": {"id": "kimi-k3", "name": "Kimi K3", "modalities": {"input": ["text"], "output": ["text"]}},
       "ZHIPU/GLM-5.2": {"id": "ZHIPU/GLM-5.2", "name": "GLM 5.2", "modalities": {"input": ["text"], "output": ["text"]}}
     }
@@ -579,7 +583,9 @@ func TestCatalogVendors(t *testing.T) {
     {"id": "meta-llama/llama-guard-4-12b", "name": "Meta: Llama Guard 4", "context_length": 131072, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
     {"id": "meta/muse-glimmer-1.5:batch", "name": "Meta: Muse Glimmer 1.5 (batch)", "context_length": 1048576, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
     {"id": "z-ai/glm-5.4", "name": "Z.ai: GLM 5.4", "context_length": 1000000, "top_provider": {"max_completion_tokens": 131072}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
-    {"id": "deepseek/deepseek-v4.1-flash", "name": "DeepSeek: DeepSeek V4.1 Flash", "context_length": 1048576, "top_provider": {"max_completion_tokens": 393216}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}}
+    {"id": "deepseek/deepseek-v4.1-flash", "name": "DeepSeek: DeepSeek V4.1 Flash", "context_length": 1048576, "top_provider": {"max_completion_tokens": 393216}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "deepseek/deepseek-v4.1-flash:free", "name": "DeepSeek: Free", "context_length": 1048576, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "mistralai/new-family-1", "name": "Mistral: New Family 1", "context_length": 262144, "top_provider": {"max_completion_tokens": 65536}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}}
   ]
 }`
 	c, _ := newFakeWeb(t, map[string]string{
@@ -613,7 +619,7 @@ func TestCatalogVendors(t *testing.T) {
 		t.Fatal(err)
 	}
 	orMap := byID(orObs)
-	if len(orMap) != 5 {
+	if len(orMap) != 6 {
 		t.Fatalf("openRouter parsed %d models, want 5: %v", len(orMap), orMap)
 	}
 	if orMap["claude-opus-5-6"].listed {
@@ -624,6 +630,7 @@ func TestCatalogVendors(t *testing.T) {
 		"llama-4-maverick":    "meta",
 		"glm-5.4":             "zai",
 		"deepseek-v4.1-flash": "deepseek",
+		"new-family-1":        "mistral",
 	} {
 		o, ok := orMap[id]
 		if !ok || !o.listed || o.vendor != wantVendor {

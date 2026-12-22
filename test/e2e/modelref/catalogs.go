@@ -13,7 +13,7 @@ const (
 	openRouterURL = "https://openrouter.ai/api/v1/models"
 )
 
-var reNonChatModel = regexp.MustCompile(`(?i)(?:^|[-_])(embed|embedding|guard|tts|asr|ocr|rerank|moderation)(?:$|[-_])`)
+var reNonChatModel = regexp.MustCompile(`(?i)(?:^|[-_.])(embed(?:ding)?s?|rerank(?:er)?|tts|asr|ocr|moderation)(?:$|[-_.])|(?i)(?:^|[-_.0-9])guard(?:$|[-_.])`)
 
 func isCatalogTextModel(id string, ins, outs []string) bool {
 	if reNonChatModel.MatchString(id) {
@@ -150,7 +150,7 @@ func openRouter(ctx context.Context, c *client) ([]observation, error) {
 		ins := lower(m.Architecture.Input)
 		outs := lower(m.Architecture.Output)
 		if v.catalogLists {
-			if !v.owns(slug) || !isCatalogTextModel(slug, ins, outs) {
+			if strings.Contains(slug, "/") || !isCatalogTextModel(slug, ins, outs) {
 				continue
 			}
 			slug = strings.ToLower(slug)
