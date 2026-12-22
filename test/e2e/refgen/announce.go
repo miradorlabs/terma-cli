@@ -31,6 +31,7 @@ type Announcement struct {
 	Completed    bool          `json:"completed,omitempty"`
 	Checks       int           `json:"checks"`
 	Passed       int           `json:"passed"`
+	Unlisted     []Sighting    `json:"unlisted_models,omitempty"`
 	Text         string        `json:"text"`
 	Slack        *SlackMessage `json:"slack"`
 }
@@ -139,10 +140,15 @@ func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry,
 		window = 1
 	}
 	var out []Announcement
-	var lastProfile, lastVerified *Snapshot
+	var lastProfile, lastVerified, told *Snapshot
+	var seen seenModels
 	for i := len(entries) - 1; i >= 0; i-- {
+		if told != nil && !told.Capture.PendingPost {
+			seen.add(told)
+		}
 		e := entries[i]
 		s := byVersion[e.Version]
+		told = s
 		previous := lastProfile
 		profile := completeProfile(s)
 		verified := profile && checked(s, lastVerified)
@@ -176,7 +182,7 @@ func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry,
 			Highlights: refdiff.Highlights(d, 5), Signing: e.Signing,
 			URL: fmt.Sprintf("%s/h/%s/%s", site, entry.ID, e.Version), Support: e.Support, Failed: failedChecks(s),
 			CompareURL: fmt.Sprintf("%s/harnesses/%s/compare/%s...%s", site, entry.ID, previous.Version, e.Version),
-			Completed:  c.AnnouncedAt != nil}
+			Completed:  c.AnnouncedAt != nil, Unlisted: n.listed.sightings(s, seen)}
 		a.Checks = len(s.Support.Capabilities)
 		for _, check := range s.Support.Capabilities {
 			if check.Result == "pass" {
@@ -265,7 +271,11 @@ func postText(a Announcement) string {
 	}
 	text := head
 	room := limit - link - 1
-	for _, h := range a.Highlights {
+	var points []string
+	for _, s := range a.Unlisted {
+		points = append(points, sightingLine(s))
+	}
+	for _, h := range append(points, a.Highlights...) {
 		next := text + "\n· " + h
 		if utf8.RuneCountInString(next) > room {
 			break
@@ -304,7 +314,11 @@ func slackMessage(a Announcement) *SlackMessage {
 	if len(counts) > 0 {
 		summary += "\n" + strings.Join(counts, " · ")
 	}
-	blocks := []SlackBlock{section(summary), section(teamVerdict(a))}
+	blocks := []SlackBlock{section(summary)}
+	if len(a.Unlisted) > 0 {
+		blocks = append(blocks, section(slackSightings(a.Unlisted)))
+	}
+	blocks = append(blocks, section(teamVerdict(a)))
 	if len(a.Highlights) > 0 {
 		var sb strings.Builder
 		for _, h := range a.Highlights {
@@ -329,6 +343,13 @@ func slackMessage(a Announcement) *SlackMessage {
 	title := fmt.Sprintf("%s %s is out", a.Name, a.Version)
 	if a.Completed {
 		title = fmt.Sprintf("%s %s checks complete", a.Name, a.Version)
+	}
+	if len(a.Unlisted) > 0 {
+		ids := make([]string, len(a.Unlisted))
+		for i, s := range a.Unlisted {
+			ids[i] = s.ID
+		}
+		title += ", names unlisted " + strings.Join(ids, ", ")
 	}
 	return &SlackMessage{Text: fmt.Sprintf("%s (%s with terma): %s", title, verdictWord(a.Support), a.URL), Blocks: blocks}
 }

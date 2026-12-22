@@ -114,6 +114,11 @@ where there is no changelog to read). `signing` is Gatekeeper's verdict on the b
 code signature when last checked (`valid`, `revoked`, `rejected`, `unsigned`), null where it
 was not checked.
 
+`binary.models` (Claude Code and Codex, captures from December 2026 on) are the model ids found
+in the executable: `claude-…` ids in Claude Code's strings, the slugs of Codex's embedded model
+catalog. An id is only named there; whether the build uses it is in `model`. A build without
+the list was not scanned, and comparing with one reports no change.
+
 `binary.signing` (macOS builds that are Mach-O executables) says who signed the build: its
 Developer ID authority chain, team, the leaf certificate (serial, SHA-256, validity), the
 signature's secure timestamp, whether it is notarized, and Gatekeeper's verdict when
@@ -983,6 +988,14 @@ announced as partial under the earlier policy can receive a single verified foll
 (`completed`) with the same breakdown. Failed checks carry the originating workflow
 `run_id` in compatibility history when available. Slack uses those IDs for test links,
 including when a later capture completes the report.
+
+`unlisted_models` are the models a build names that their vendor has not listed: ids absent
+from the Model Reference's index (`refgen -models docs/models/index.json`), which no earlier
+build named, unless that build's post is still pending. Each has `id`, `vendor` and `uses`
+(default model, aliases, prices, subagents, compaction, side requests, or only named in the
+build). The Slack post and `text` lead with them. Only Anthropic, OpenAI, Google and xAI ids
+count. Without the index none is claimed, and an id found only in `binary.models` counts only
+where the last complete build that was not pending was scanned too.
 
 ## recent.json
 

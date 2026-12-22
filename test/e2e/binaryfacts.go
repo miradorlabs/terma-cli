@@ -33,6 +33,7 @@ type BinaryFacts struct {
 	EnvSource        string               `json:"env_source,omitempty"`
 	SettingsKeys     []string             `json:"settings_keys,omitempty"`
 	Settings         configschema.Options `json:"settings,omitempty"`
+	Models           []string             `json:"models,omitempty"`
 	Heuristic        []string             `json:"heuristic,omitempty"`
 }
 
@@ -109,7 +110,33 @@ func BinaryFactsOf(b Binary) (BinaryFacts, error) {
 	if len(facts.Settings) > 0 {
 		facts.Heuristic = append(facts.Heuristic, "settings")
 	}
+	if facts.Models = ModelsIn(corpus, harness); len(facts.Models) > 0 {
+		facts.Heuristic = append(facts.Heuristic, "models")
+	}
 	return facts, nil
+}
+
+var modelPatterns = map[string]*regexp.Regexp{
+	"claude": regexp.MustCompile(`(claude-[a-z]+(?:-\d+)+)`),
+	"codex":  regexp.MustCompile(`"slug":\s*"([a-z0-9][a-z0-9.-]*)"`),
+}
+
+var claudeModelRE = regexp.MustCompile(`^claude-[a-z]+-\d{1,2}(-\d{1,2})?(-\d{8})?$`)
+
+func ModelsIn(data []byte, harness string) []string {
+	re := modelPatterns[harness]
+	if re == nil {
+		return nil
+	}
+	ids := map[string]bool{}
+	for _, m := range re.FindAllSubmatch(data, -1) {
+		id := string(m[1])
+		if harness == "claude" && (!claudeModelRE.MatchString(id) || strings.HasPrefix(id, "claude-desktop-")) {
+			continue
+		}
+		ids[id] = true
+	}
+	return slices.Sorted(maps.Keys(ids))
 }
 
 func (f *BinaryFacts) readSettings(harness, path string, corpus []byte) {
