@@ -99,11 +99,8 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 					return nil
 				}
 			}
-			if !withinGrace(first, 0) {
+			if superseded || !withinGrace(first, 0) {
 				return c.endSignIn(tx, current)
-			}
-			if superseded {
-				return err
 			}
 			superseded = true
 		case refreshInDoubt:

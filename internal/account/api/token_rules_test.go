@@ -157,26 +157,17 @@ func TestSupersededRefreshRetriesOnce(t *testing.T) {
 	}
 }
 
-func TestASecondSupersededRefreshKeepsTheSignInWithinGrace(t *testing.T) {
-	script := &refreshScript{answers: []string{"409", "409", "ok"}}
+func TestASecondSupersededRefreshEndsTheSignIn(t *testing.T) {
+	script := &refreshScript{answers: []string{"409", "409"}}
 	c := expiredClient(t, script)
-	err := c.Refresh(context.Background())
-	apiErr, ok := errors.AsType[*Error](err)
-	if !ok || !apiErr.Superseded() || errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("err = %v, want transient 409 REFRESH_SUPERSEDED keeping the sign-in", err)
+	if err := c.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("err = %v, want signed out after a second 409", err)
 	}
 	if sent := script.sent(); len(sent) != 2 {
 		t.Fatalf("presented %v, want exactly two", sent)
 	}
-	stored := storedPair(t, c)
-	if stored.RefreshToken != "refresh-0" || stored.RefreshInDoubtSince.IsZero() {
-		t.Fatalf("stored %+v, want refresh-0 kept with RefreshInDoubtSince set", stored)
-	}
-	if err := c.Refresh(context.Background()); err != nil {
-		t.Fatalf("later refresh within grace: %v", err)
-	}
-	if got := storedPair(t, c); got.RefreshToken != "refresh-3" || !got.RefreshInDoubtSince.IsZero() {
-		t.Fatalf("stored %+v, want the renewed pair with no doubt left", got)
+	if _, err := auth.LoadCredential(c.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("the stored sign-in survived: %v", err)
 	}
 }
 

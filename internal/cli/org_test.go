@@ -336,6 +336,36 @@ func TestReuseForgetsARetiredSignIn(t *testing.T) {
 	}
 }
 
+func TestReuseForgetsAPermanentlySupersededSignIn(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	expired := storedSession(f)
+	expired.ExpiresAt = time.Now().Add(-time.Minute).UTC()
+	if err := saveSignIn(testApp.dir, expired); err != nil {
+		t.Fatal(err)
+	}
+	inner := f.srv.Config.Handler
+	f.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/auth/user/token" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"error":{"code":"CONFLICT","reason":"REFRESH_SUPERSEDED","message":"superseded"}}`))
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cred, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); ok || err != nil || cred != nil {
+		t.Fatalf("reuse = %v, %v; want the browser opened after permanent 409", ok, err)
+	}
+	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("the superseded sign-in is still stored (%v)", err)
+	}
+}
+
 func TestReuseRefusesASessionReplacedMeanwhile(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)

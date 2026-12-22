@@ -160,32 +160,18 @@ func exitProcess(c *Client) {
 	}
 }
 
-func TestASignInRenewedOnlyByAProcessThatExitedSurvivesSupersededWithinGraceAndEndsPastGrace(t *testing.T) {
+func TestASignInRenewedOnlyByAProcessThatExitedEndsOnASecondSupersededAnswer(t *testing.T) {
 	a, b, srv := unsavedRotation(t, 1)
 	exitProcess(a)
 
-	err := b.Refresh(context.Background())
-	apiErr, ok := errors.AsType[*Error](err)
-	if !ok || !apiErr.Superseded() || errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("the peer's refresh within grace = %v, want transient 409 keeping the sign-in", err)
+	if err := b.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("the peer's refresh = %v, want the sign-in over once refresh-1 left with its process", err)
 	}
-	stored, loadErr := auth.LoadCredential(a.dir, config.DefaultProfile)
-	if loadErr != nil || stored.RefreshToken != "refresh-0" || stored.RefreshInDoubtSince.IsZero() {
-		t.Fatalf("stored %+v, %v; want refresh-0 kept in doubt within grace", stored, loadErr)
+	if _, err := auth.LoadCredential(a.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("the stored sign-in survived: %v", err)
 	}
 	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0", "refresh-0", "refresh-0"}) {
 		t.Fatalf("presented %v, want the peer's superseded refresh-0 twice", sent)
-	}
-
-	stored.RefreshInDoubtSince = time.Now().Add(-2 * refreshGraceWindow)
-	if err := auth.UpdateCredential(a.dir, config.DefaultProfile, stored); err != nil {
-		t.Fatal(err)
-	}
-	if err := b.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("the peer's refresh past grace = %v, want the sign-in ended", err)
-	}
-	if _, err := auth.LoadCredential(a.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("the stored sign-in survived past grace: %v", err)
 	}
 	if held, _ := filepath.Glob(filepath.Join(a.dir, "refresh-*.lock")); len(held) != 0 {
 		t.Fatalf("left %v behind", held)

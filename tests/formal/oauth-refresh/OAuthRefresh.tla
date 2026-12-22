@@ -10,37 +10,37 @@
 (* the RefreshBudget vs RefreshGrace split.                                *)
 (*                                                                         *)
 (* Code map:                                                               *)
-(*   StartRefresh          internal/account/api/token.go:118-131,200-212   *)
-(*   StartRefreshRefused   internal/account/api/token.go:200-212           *)
-(*   AcquireRefreshing     internal/account/api/token.go:174-196,221-230   *)
-(*   AcquireFileLock       internal/account/api/token.go:234               *)
+(*   StartRefresh          internal/account/api/token.go:120-133,202-214   *)
+(*   StartRefreshRefused   internal/account/api/token.go:202-214           *)
+(*   AcquireRefreshing     internal/account/api/token.go:176-198,223-232   *)
+(*   AcquireFileLock       internal/account/api/token.go:236               *)
 (*                         internal/account/auth/tx.go:25-36               *)
-(*   TxLoadAndCheck        internal/account/api/token.go:235-260           *)
+(*   TxLoadAndCheck        internal/account/api/token.go:237-263           *)
 (*                         internal/account/auth/tx.go:44-50,54-84         *)
-(*   RedeemEntry           internal/account/api/refresh.go:20-53           *)
-(*                         internal/account/api/token.go:311-333           *)
+(*   RedeemEntry           internal/account/api/refresh.go:20-54           *)
+(*                         internal/account/api/token.go:312-334           *)
 (*                         internal/account/auth/rotation.go:12-23         *)
-(*   LoopPastGrace         internal/account/api/refresh.go:55-57           *)
-(*   PostNotConnected      internal/account/api/refresh.go:58-76,119-125   *)
+(*   LoopPastGrace         internal/account/api/refresh.go:56-58           *)
+(*   PostNotConnected      internal/account/api/refresh.go:59-77,126-132   *)
 (*                         internal/account/api/token_post.go:27-57        *)
-(*   LoopMark              internal/account/api/refresh.go:58-66,219-232   *)
+(*   LoopMark              internal/account/api/refresh.go:59-67,233-246   *)
 (*                         internal/account/api/token_post.go:29-36        *)
 (*                         internal/account/auth/tx.go:70-84               *)
-(*   PostHeldBackPastGrace internal/account/api/token_post.go:51-52,80-114 *)
-(*                         internal/account/api/refresh.go:116-118,198-206 *)
-(*   PostRotated           internal/account/api/refresh.go:77-79           *)
-(*                         internal/account/api/token.go:264-278,287-333   *)
+(*   PostHeldBackPastGrace internal/account/api/token_post.go:51-52,82-114 *)
+(*                         internal/account/api/refresh.go:123-125,212-220 *)
+(*   PostRotated           internal/account/api/refresh.go:79-80           *)
+(*                         internal/account/api/token.go:265-279,288-334   *)
 (*                         internal/account/api/token_post.go:27-78        *)
-(*   PostSuperseded        internal/account/api/refresh.go:92-104          *)
-(*   PostInDoubt           internal/account/api/refresh.go:105-114,185-192 *)
-(*   PostUnspent           internal/account/api/refresh.go:115-125,187-206 *)
+(*   PostSuperseded        internal/account/api/refresh.go:93-105          *)
+(*   PostInDoubt           internal/account/api/refresh.go:106-121,199-206 *)
+(*   PostUnspent           internal/account/api/refresh.go:122-133,201-220 *)
 (*                         internal/account/api/token_post.go:67-68        *)
-(*   PostRetired           internal/account/api/refresh.go:80-85,179-180   *)
+(*   PostRetired           internal/account/api/refresh.go:81-86,193-194   *)
 (*                         internal/account/api/client.go:269-279          *)
 (*                         internal/account/auth/account.go:38-44          *)
-(*   PostOver              internal/account/api/refresh.go:86-91,181-182   *)
+(*   PostOver              internal/account/api/refresh.go:87-92,195-196   *)
 (*                         internal/account/auth/store.go:252-281          *)
-(*   WakeSleep             internal/account/api/refresh.go:114,121         *)
+(*   WakeSleep             internal/account/api/refresh.go:121,128         *)
 (*   StandaloneDeleteIf    internal/account/auth/store.go:248-281          *)
 (*   ExternalRelogin       internal/account/auth/store.go:183-230          *)
 (*   ExternalRetire        internal/account/api/client.go:226-229,262-267  *)
@@ -48,7 +48,7 @@
 (*   ExternalServerRevoke  server-side session revocation                  *)
 (*   WorkerCrash           process crash releasing OS flock                *)
 (*   ProcessExit           a process that kept a rotation lock exits       *)
-(*   SaveUnsaved           internal/account/api/token.go:118-172           *)
+(*   SaveUnsaved           internal/account/api/token.go:120-174           *)
 (*   Tick                  wall clock advance (time.Since / time.Sleep)    *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
@@ -870,7 +870,7 @@ PostRotated(w) ==
                    transientsLeft, reloginDone, retireDone, revokeDone, standaloneDelDone,
                    badCrossSessionDelete, badFalseSignOut, badRetiredAccepted>>
 
-\* refresh.go:92-104: server answers 409 REFRESH_SUPERSEDED (spent token in grace mode,
+\* refresh.go:93-105: server answers 409 REFRESH_SUPERSEDED (spent token in grace mode,
 \* or transient conflict). Reloads tx.Load, retries at most once, else endSignIn.
 PostSuperseded(w) ==
     LET p == ProcOf(w)
@@ -886,7 +886,7 @@ PostSuperseded(w) ==
     /\ CheckWireSend(w)
     /\ transientsLeft' = IF isSpent \/ Break = "noSupersededCap" THEN transientsLeft ELSE transientsLeft - 1
     /\ IF storePresent /\ storeSession = wCurSession[w] /\ storeTok # tok
-       THEN \* refresh.go:94-100: winner persisted a newer pair -> adopt & return nil
+       THEN \* refresh.go:95-101: winner persisted a newer pair -> adopt & return nil
             /\ ReplaceProc(p, storeSession, storeTok, storeExpired, storeRetired)
             /\ ReleaseAllLocks(w)
             /\ wPC' = [wPC EXCEPT ![w] = "done"]
@@ -894,25 +894,15 @@ PostSuperseded(w) ==
             /\ UNCHANGED <<storePresent, storeSession, storeTok, storeExpired,
                            storeInDoubtSince, storeInDoubtFor, storeRetired,
                            wClean, wSuperseded, badCrossSessionDelete, badFalseSignOut>>
-       ELSE IF ~WithinGrace(wFirst[w])
-       THEN \* refresh.go:101-103: past grace -> endSignIn -> tx.DeleteIf
-            /\ DoDeleteIf(tok, FALSE, TRUE, TRUE)
+       ELSE IF (wSuperseded[w] /\ Break # "noSupersededCap") \/ ~WithinGrace(wFirst[w])
+       THEN \* refresh.go:102-104: second 409 or past grace -> endSignIn -> tx.DeleteIf
+            /\ DoDeleteIf(tok, FALSE, TRUE, FALSE)
             /\ ReleaseAllLocks(w)
             /\ wPC' = [wPC EXCEPT ![w] = "done"]
             /\ wResult' = [wResult EXCEPT ![w] = "err_not_logged_in"]
             /\ wClean' = [wClean EXCEPT ![w] = FALSE]
             /\ UNCHANGED <<cSession, cTok, cExpired, cRetired, cTokenGen, wSuperseded>>
-       ELSE IF wSuperseded[w] /\ Break # "noSupersededCap"
-       THEN \* refresh.go:104-106: second 409 inside grace -> keep sign-in & mark, return transient error
-            /\ ReleaseAllLocks(w)
-            /\ wPC' = [wPC EXCEPT ![w] = "done"]
-            /\ wResult' = [wResult EXCEPT ![w] = "err_transient"]
-            /\ wClean' = [wClean EXCEPT ![w] = FALSE]
-            /\ UNCHANGED <<storePresent, storeSession, storeTok, storeExpired,
-                           storeInDoubtSince, storeInDoubtFor, storeRetired,
-                           cSession, cTok, cExpired, cRetired, cTokenGen, wSuperseded,
-                           badCrossSessionDelete, badFalseSignOut>>
-       ELSE \* refresh.go:107: first 409 inside grace -> set clean=false, superseded=true, retry immediately
+       ELSE \* refresh.go:105: first 409 inside grace -> set clean=false, superseded=true, retry immediately
             /\ wClean' = [wClean EXCEPT ![w] = FALSE]
             /\ wSuperseded' = [wSuperseded EXCEPT ![w] = TRUE]
             /\ wPC' = [wPC EXCEPT ![w] = "loop_mark"]
@@ -927,7 +917,7 @@ PostSuperseded(w) ==
                    reloginDone, retireDone, revokeDone, standaloneDelDone,
                    badRetiredAccepted>>
 
-\* refresh.go:108-124,199-206: 5xx / 408 / dropped reply after connect (refreshInDoubt).
+\* refresh.go:106-121,199-206: 5xx / 408 / dropped reply after connect (refreshInDoubt).
 PostInDoubt(w) ==
     LET tok == wCurTok[w]
         canSend == WithinGrace(wFirst[w]) \/ Break = "noSendGuard"
