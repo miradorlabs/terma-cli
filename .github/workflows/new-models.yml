@@ -1,6 +1,6 @@
 name: New models
 
-# Terma wants to be first to say a new model is there. This watches every place one can turn up
+# Terma wants to be first to say a new model is there. This watches where new ones turn up
 # (modelref -watch, test/e2e/modelref/watch.go) and posts it to Slack the first time any of them
 # names it: Claude Code's newest build, the source of Codex and of OpenAI's and Anthropic's SDKs,
 # each vendor's docs, its API where its key is set, and the public catalogs. It waits for no capture, check or probe: the Harness

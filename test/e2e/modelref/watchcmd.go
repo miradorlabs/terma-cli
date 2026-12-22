@@ -22,6 +22,9 @@ func watch(c *client, statePath string, length, every time.Duration, dryRun bool
 	if err := readOptional(statePath, state); err != nil {
 		return err
 	}
+	if len(state.Sources) == 0 {
+		fmt.Printf("::warning::%s: nothing remembered: what each source names first is taken as known, not posted\n", statePath)
+	}
 	if state.Sources == nil {
 		state.Sources = map[string]string{}
 	}

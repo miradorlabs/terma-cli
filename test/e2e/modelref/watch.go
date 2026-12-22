@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,6 +79,7 @@ type watcher struct {
 	post  func(*SlackMessage) error
 	now   func() time.Time
 	log   io.Writer
+	dirty bool
 }
 
 func watchedSources(c *client, every time.Duration) []watched {
@@ -179,7 +179,10 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 		version := w.state.Sources[src.name]
 		wg.Go(func() {
 			for ctx.Err() == nil {
-				got, err := src.read(ctx, version)
+				got, err := readUntil(ctx, src, version)
+				if ctx.Err() != nil && err != nil {
+					return
+				}
 				done := make(chan bool)
 				results <- result{src.name, got, err, done}
 				if <-done {
@@ -195,7 +198,7 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 		wg.Wait()
 		close(results)
 	}()
-	answered, failed := map[string]bool{}, map[string]bool{}
+	answered := map[string]bool{}
 	for r := range results {
 		err := r.err
 		if err == nil {
@@ -203,17 +206,34 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 		}
 		if err != nil && ctx.Err() == nil {
 			fmt.Fprintf(w.log, "::warning::%s: %v\n", r.source, err)
-			failed[r.source] = true
 		}
 		answered[r.source] = answered[r.source] || err == nil
 		r.done <- err == nil
 	}
-	for _, source := range sortedKeys(failed) {
-		if !answered[source] {
-			never = append(never, source)
+	for _, src := range sources {
+		if !answered[src.name] {
+			never = append(never, src.name)
 		}
 	}
 	return never
+}
+
+func readUntil(ctx context.Context, src watched, version string) (reading, error) {
+	type answer struct {
+		reading
+		err error
+	}
+	got := make(chan answer, 1)
+	go func() {
+		r, err := src.read(ctx, version)
+		got <- answer{r, err}
+	}()
+	select {
+	case a := <-got:
+		return a.reading, a.err
+	case <-ctx.Done():
+		return reading{}, ctx.Err()
+	}
 }
 
 func (w *watcher) take(source string, r reading) error {
@@ -256,29 +276,33 @@ func (w *watcher) take(source string, r reading) error {
 		}
 		fmt.Fprintln(w.log, msg.Text)
 	}
-	changed := len(first) > 0
+	w.dirty = w.dirty || len(first) > 0
 	for base := range bases {
 		if at, ok := w.state.Sources[base]; !ok || at != r.version {
 			w.state.Sources[base] = r.version
-			changed = true
+			w.dirty = true
 		}
 	}
-	if !changed {
+	if !w.dirty {
 		return nil
 	}
 	for key, m := range first {
 		w.state.Models[key] = m
 	}
-	return w.save(w.state)
+	if err := w.save(w.state); err != nil {
+		return err
+	}
+	w.dirty = false
+	return nil
 }
 
 func (w *watcher) backfilled(m spotted, now time.Time) bool {
 	if at, err := time.Parse(time.DateOnly, m.released); err == nil && now.Sub(at) > backfillAge {
 		return true
 	}
-	shape, mine := versioned(m.id)
+	shape, major := versioned(m.id)
 	for _, known := range w.state.Models {
-		if other, theirs := versioned(known.ID); other == shape && slices.Compare(theirs, mine) > 0 {
+		if other, newer := versioned(known.ID); other == shape && newer > major {
 			return true
 		}
 	}
@@ -291,7 +315,7 @@ var (
 	reVersionToken = regexp.MustCompile(`^([a-z]*)(\d+(?:\.\d+)*)$`)
 )
 
-func versioned(id string) (shape string, numbers []int) {
+func versioned(id string) (shape string, major int) {
 	id = reWatchDate.ReplaceAllString(strings.TrimSuffix(strings.ToLower(id), "-latest"), "")
 	var parts []string
 	for _, t := range strings.Split(id, "-") {
@@ -303,12 +327,12 @@ func versioned(id string) (shape string, numbers []int) {
 		if len(parts) == 0 || m[1] != "" || !strings.HasSuffix(parts[len(parts)-1], "#") {
 			parts = append(parts, m[1]+"#")
 		}
-		for n := range strings.SplitSeq(m[2], ".") {
-			v, _ := strconv.Atoi(n)
-			numbers = append(numbers, v)
+		if major == 0 {
+			first, _, _ := strings.Cut(m[2], ".")
+			major, _ = strconv.Atoi(first)
 		}
 	}
-	return strings.Join(parts, "-"), numbers
+	return strings.Join(parts, "-"), major
 }
 
 func watchKey(id string) string {

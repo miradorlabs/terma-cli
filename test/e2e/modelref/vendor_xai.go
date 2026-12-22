@@ -41,7 +41,7 @@ var xAI = &vendor{
 	},
 	openrouter: []string{"x-ai"}, modelsdev: "xai",
 	keyEnv: "XAI_API_KEY", apiLists: true,
-	index: xaiIndex,
+	index: xaiNamed,
 	docs:  xaiDocs,
 	api:   xaiAPI,
 	probe: xaiProbe,
@@ -49,7 +49,17 @@ var xAI = &vendor{
 
 const xaiDocsBase = "https://docs.x.ai/developers"
 
-func xaiIndex(ctx context.Context, c *client) ([]string, error) {
+var reXAIModel = regexp.MustCompile(`\bgrok-[a-z0-9.\-]*[a-z0-9]`)
+
+func xaiNamed(ctx context.Context, c *client) ([]string, error) {
+	index, err := c.text(ctx, xaiDocsBase+"/models.md")
+	if err != nil {
+		return nil, err
+	}
+	return reXAIModel.FindAllString(index, -1), nil
+}
+
+func xaiTextModels(ctx context.Context, c *client) ([]string, error) {
 	index, err := c.text(ctx, xaiDocsBase+"/models.md")
 	if err != nil {
 		return nil, err
@@ -70,7 +80,7 @@ func xaiIndex(ctx context.Context, c *client) ([]string, error) {
 }
 
 func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
-	ids, err := xaiIndex(ctx, c)
+	ids, err := xaiTextModels(ctx, c)
 	if err != nil {
 		return nil, err
 	}

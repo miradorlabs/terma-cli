@@ -74,14 +74,15 @@ func TestOldModelsAreNoNews(t *testing.T) {
 	}
 }
 
-func TestOnlyALowerVersionOfTheSameModelIsOlder(t *testing.T) {
+func TestOnlyALowerMajorOfTheSameModelIsOlder(t *testing.T) {
 	known := []string{"claude-opus-5-6", "gpt-5.4-image-2", "gpt-image-2", "gemini-4-live", "gemini-3.5-transcribe", "antigravity-preview-09-2026",
-		"deep-research-preview-04-2026", "gemini-2.5-flash-native-audio-preview-12-2025", "qwen4-35b-a3b", "qwen3.8-max-0902", "gpt-6.3-astra", "o4-mini"}
+		"deep-research-preview-04-2026", "gemini-2.5-flash-native-audio-preview-12-2025", "qwen4-35b-a3b", "qwen3.8-max-0902", "gpt-6.3-astra", "o4-mini", "grok-4.20"}
 	for id, older := range map[string]bool{
 		"gpt-image-3": false, "gemini-live-2": false, "gemini-transcribe-2": false, "antigravity-preview-01-2027": false,
 		"deep-research-preview-02-2027": false, "gemini-2.5-flash-native-audio-preview-03-2027": false, "qwen4-27b-a3b": false,
 		"qwen3.8-max-0815": false, "claude-opus-6": false, "claude-ember-1": false, "gpt-6.3-astra-law": false, "gpt-7": false, "o5-mini": false,
-		"claude-opus-5-5": true, "claude-opus-4-9": true, "gpt-image-1.5": true, "gpt-6.2-astra": true, "qwen3.7-max": true, "o3-mini": true,
+		"grok-4.8": false, "claude-opus-5-5": false, "gpt-6.2-astra": false, "qwen3.7-max": false,
+		"claude-opus-4-9": true, "gpt-image-1.5": true, "gpt-5.9-astra": true, "qwen2.5-max": true, "o3-mini": true, "grok-3": true,
 	} {
 		slack := &fakeSlack{}
 		w := newWatcher(slack)
@@ -90,6 +91,27 @@ func TestOnlyALowerVersionOfTheSameModelIsOlder(t *testing.T) {
 		if posted := len(slack.posts) == 1; posted == older {
 			t.Errorf("%s: posted %v, older %v", id, posted, older)
 		}
+	}
+}
+
+func TestAFailedSaveIsTriedAgain(t *testing.T) {
+	w := newWatcher(&fakeSlack{})
+	saves, down := 0, true
+	w.save = func(*watchState) error {
+		if saves++; down {
+			return errors.New("disk full")
+		}
+		return nil
+	}
+	r := reading{models: spottedIDs([]string{"grok-5"})}
+	if err := w.take("x", r); err == nil {
+		t.Fatal("a failed save passed")
+	}
+	down = false
+	w.mustTake(t, "x", r)
+	w.mustTake(t, "x", r)
+	if saves != 2 {
+		t.Errorf("saved %d times, want the failed save once more", saves)
 	}
 }
 
@@ -172,10 +194,11 @@ func TestWatchRunsEachSourceOnItsOwn(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	reads := 0
+	start := time.Now()
 	dead := w.run(ctx, []watched{
-		{name: "slow", every: time.Hour, read: func(ctx context.Context, _ string) (reading, error) {
-			<-ctx.Done()
-			return reading{}, ctx.Err()
+		{name: "stalled", every: time.Hour, read: func(ctx context.Context, _ string) (reading, error) {
+			time.Sleep(time.Minute)
+			return reading{}, nil
 		}},
 		{name: "broken", every: time.Hour, read: func(context.Context, string) (reading, error) { return reading{}, errors.New("HTTP 500") }},
 		{name: "build", every: time.Millisecond, read: func(_ context.Context, last string) (reading, error) {
@@ -196,8 +219,11 @@ func TestWatchRunsEachSourceOnItsOwn(t *testing.T) {
 	if want := []string{"New model: Grok 5 (first seen in Build 2)"}; !slices.Equal(slack.posts, want) {
 		t.Errorf("posted %q, want %q", slack.posts, want)
 	}
-	if !slices.Equal(dead, []string{"broken"}) {
-		t.Errorf("never read: %q, want the broken source alone", dead)
+	if took := time.Since(start); took > 20*time.Second {
+		t.Errorf("a stalled source held the run for %s", took)
+	}
+	if !slices.Equal(dead, []string{"stalled", "broken"}) {
+		t.Errorf("never read: %q, want the stalled source and the broken one", dead)
 	}
 	if !strings.Contains(log.String(), "::warning::broken: HTTP 500") {
 		t.Errorf("a broken source went unsaid: %q", log.String())
@@ -213,12 +239,13 @@ func TestVendorIndexesNameTheirModels(t *testing.T) {
 		openAIDocsBase + "/api/docs/models.md": "[All](/api/docs/models/all.md) [GPT-6.4](/api/docs/models/gpt-6.4-astra.md)",
 		googleDocsBase + "/models.md.txt":      "[Neon](/gemini-api/docs/models/x) [Gemini 5](/docs/models/gemini-5-argon)",
 	})
-	for v, want := range map[*vendor]string{openAI: "gpt-6.4-astra", google: "gemini-5-argon"} {
+	web.pages[xaiDocsBase+"/models.md"] = "| [grok-voice-4.0](/developers/models/grok-voice-4.0) | $1 |"
+	for v, want := range map[*vendor]string{xAI: "grok-voice-4.0", openAI: "gpt-6.4-astra", google: "gemini-5-argon"} {
 		if ids, err := v.index(t.Context(), c); err != nil || !slices.Contains(ids, want) {
 			t.Errorf("%s's index: %q, %v", v.name, ids, err)
 		}
 	}
-	if len(web.hits) != 2 {
+	if len(web.hits) != 3 {
 		t.Errorf("an index is one request: %v", web.hits)
 	}
 }

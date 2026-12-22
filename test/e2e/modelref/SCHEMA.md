@@ -288,12 +288,12 @@ check or a probe. `new-models.yml` keeps it running, half an hour a run.
 | Codex, and the OpenAI and Anthropic Python SDKs | every minute | the model lists in their source, on GitHub's main branch |
 | Anthropic, OpenAI, Google and xAI docs | every minute | the models their index page lists |
 | vendor APIs, where the key is set | every minute | the models the API lists |
-| models.dev, OpenRouter | every 10 minutes | every followed vendor's models |
+| models.dev, OpenRouter | every 10 minutes | every followed vendor's models; only text models of the vendors read from catalogs alone |
 
 `new-models.json` (`-state`, kept in the Actions cache) holds the models known, with the source that
 named each first and when. A source's first read, and a catalog's first of each vendor, is what it
 knows already, never news. Ids that differ only by a dot, a trailing `.0`, a date or `-latest` are
 one model. Two kinds are remembered and logged but not posted: one a catalog dates more than 14
-days back, and a lower version of a model known under the same name (`claude-opus-4-9` beside
-`claude-opus-5-6`). Anything else is posted. One post names at most 10 models. A failed post is
+days back, and a lower major version of a model known under the same name (`claude-opus-4-9`
+beside `claude-opus-5-6`). Anything else is posted. One post names at most 10 models. A failed post is
 tried again on the next read. A source that never answers in a run fails it.
