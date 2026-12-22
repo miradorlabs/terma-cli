@@ -90,12 +90,14 @@ func deleteAtTheBudgetRule(ctx context.Context, c *Client) error {
 
 func (c *Client) redeemOrDelete(tx *auth.Tx, current *auth.Credential) error {
 	first := current.RefreshInDoubtSince
+	started := time.Now()
 	clean, superseded := first.IsZero(), false
+	startedInDoubt := !clean
 	if clean {
-		first = time.Now().Round(0)
+		first = started.Round(0)
 	}
 	for {
-		if !clean && !withinBudget(first, 0) {
+		if !clean && !withinBudget(started, first, startedInDoubt, 0) {
 			return c.endSignIn(tx, current)
 		}
 		var markErr error
@@ -104,7 +106,7 @@ func (c *Client) redeemOrDelete(tx *auth.Tx, current *auth.Credential) error {
 			current, markErr = c.markInDoubt(tx, current, first)
 			marked.Store(markErr == nil)
 		}
-		mayBeSent := func() bool { return marked.Load() && withinBudget(first, 0) }
+		mayBeSent := func() bool { return marked.Load() && withinBudget(started, first, startedInDoubt, 0) }
 		attempt, cancel := context.WithDeadline(context.Background(), first.Add(refreshAttemptBudget))
 		resp, err := c.postToken(attempt, onConnect, mayBeSent, tokenPath, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
 		cancel()
@@ -118,13 +120,13 @@ func (c *Client) redeemOrDelete(tx *auth.Tx, current *auth.Credential) error {
 			return c.endSignIn(tx, current)
 		case refreshSuperseded:
 			clean = false
-			if superseded || !withinBudget(first, 0) {
+			if superseded || !withinBudget(started, first, startedInDoubt, 0) {
 				return c.endSignIn(tx, current)
 			}
 			superseded = true
 		case refreshInDoubt:
 			clean = false
-			wait, ok := retryWait(first, wait)
+			wait, ok := retryWait(started, first, startedInDoubt, wait)
 			if !ok {
 				return c.endSignIn(tx, current)
 			}
@@ -134,7 +136,7 @@ func (c *Client) redeemOrDelete(tx *auth.Tx, current *auth.Credential) error {
 				return c.endSignIn(tx, current)
 			}
 			if !clean && retryable(err) {
-				if wait, ok := retryWait(first, cmp.Or(retryAfterOf(err), defaultRetryAfter)); ok {
+				if wait, ok := retryWait(started, first, startedInDoubt, cmp.Or(retryAfterOf(err), defaultRetryAfter)); ok {
 					time.Sleep(wait)
 					continue
 				}

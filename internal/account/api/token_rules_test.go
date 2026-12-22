@@ -512,7 +512,7 @@ func TestASpentStoredTokenIsOnlyRecovered(t *testing.T) {
 		t.Fatalf("presented %v, want only the first refresh", sent)
 	}
 	stored := storedPair(t, c)
-	if stored.RefreshToken != "refresh-0" || stored.RefreshInDoubtSince.IsZero() || withinBudget(stored.RefreshInDoubtSince, 0) {
+	if stored.RefreshToken != "refresh-0" || stored.RefreshInDoubtSince.IsZero() || withinBudget(time.Now(), stored.RefreshInDoubtSince, true, 0) {
 		t.Fatalf("stored %+v, want the spent token marked past the budget", stored)
 	}
 	other, err := New(&config.Config{Dir: c.dir, ProfileName: config.DefaultProfile, APIURL: c.authURL, AuthURL: c.authURL}, Options{Version: "test"})

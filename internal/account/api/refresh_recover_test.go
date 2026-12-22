@@ -413,3 +413,65 @@ func TestAnUnstoredSignInIsRecoveredToo(t *testing.T) {
 		}
 	})
 }
+
+func TestAnAlreadyInDoubtRefreshWithinBudgetDoesNotSleep(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := newRotationServer()
+		mark := time.Now().Add(-5 * time.Second).Round(0)
+		cred := expiredPair()
+		cred.RefreshInDoubtSince = mark
+		dir := signedInDir(t, cred)
+		transport := &faultyTransport{srv: srv, always: &fault{kind: "503"}}
+		var sent []string
+		counting := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			sent = append(sent, r.URL.Path)
+			return transport.RoundTrip(r)
+		})
+		c := startProcess(t, dir, counting)
+
+		before := time.Now()
+		requireUnavailable(t, c.Refresh(t.Context()))
+		if elapsed := time.Since(before); elapsed >= time.Second {
+			t.Fatalf("already-in-doubt refresh slept %v holding the lock, want immediate pause", elapsed)
+		}
+		if len(sent) != 1 || sent[0] != tokenPath {
+			t.Fatalf("sent = %v, want one probe on the refresh route", sent)
+		}
+		if got := storedPair(t, c); got.RefreshToken != "refresh-0" || !got.RefreshInDoubtSince.Equal(mark) {
+			t.Fatalf("stored %+v, want original mark %v preserved", got, mark)
+		}
+		requireUnavailable(t, c.Refresh(t.Context()))
+		if len(sent) != 1 {
+			t.Fatalf("immediate retry sent %v, want paused", sent)
+		}
+
+		transport.always = nil
+		time.Sleep(defaultRetryAfter + time.Second)
+		if err := c.Refresh(t.Context()); err != nil {
+			t.Fatalf("refresh after pause = %v, want recovery on refresh route", err)
+		}
+		requireRecovered(t, srv, c)
+		if len(sent) != 2 || sent[1] != tokenPath || srv.count(recoverPath) != 0 {
+			t.Fatalf("sent = %v, want recovery on the refresh route inside budget", sent)
+		}
+	})
+}
+
+func TestCleanRefreshToleratesSmallBackwardClockSkewButRejectsStoredFutureMark(t *testing.T) {
+	started := time.Now()
+	slightFuture := started.Add(time.Second).Round(0)
+	farFuture := started.Add(time.Minute).Round(0)
+
+	if !withinBudget(started, slightFuture, false, 0) {
+		t.Fatal("clean call rejected a 1s backward wall-clock step within tolerance")
+	}
+	if _, ok := retryWait(started, slightFuture, false, defaultRetryAfter); !ok {
+		t.Fatal("clean call retryWait rejected a 1s backward wall-clock step within tolerance")
+	}
+	if withinBudget(started, farFuture, false, 0) {
+		t.Fatal("clean call accepted a 1m backward clock jump past tolerance")
+	}
+	if withinBudget(started, slightFuture, true, 0) {
+		t.Fatal("already-in-doubt stored mark in the future was accepted inside budget")
+	}
+}

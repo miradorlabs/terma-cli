@@ -45,8 +45,9 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 	defer rotationsActive.Add(-1)
 	defer done()
 	clean := first.IsZero()
+	startedInDoubt := !clean
 	if clean {
-		first = time.Now().Round(0)
+		first = started.Round(0)
 	}
 	superseded := false
 	if err := ctx.Err(); err != nil {
@@ -59,7 +60,7 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		return c.recoverSignIn(attempt, tx, current)
 	}
 	for {
-		if !clean && !withinBudget(first, 0) {
+		if !clean && !withinBudget(started, first, startedInDoubt, 0) {
 			return recoverSignIn()
 		}
 		var markErr error
@@ -70,8 +71,12 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 				marked.Store(markErr == nil)
 			}
 		}
-		mayBeSent := func() bool { return marked.Load() && withinBudget(first, 0) }
-		attempt, cancel := context.WithDeadline(exchange, first.Add(refreshAttemptBudget))
+		mayBeSent := func() bool { return marked.Load() && withinBudget(started, first, startedInDoubt, 0) }
+		deadline := started.Add(refreshAttemptBudget)
+		if budgetEnd := first.Add(refreshAttemptBudget); budgetEnd.Before(deadline) {
+			deadline = budgetEnd
+		}
+		attempt, cancel := context.WithDeadline(exchange, deadline)
 		resp, err := c.postToken(attempt, onConnect, mayBeSent, tokenPath, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
 		cancel()
 		if markErr != nil {
@@ -79,6 +84,7 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		}
 		switch kind, wait := classifyRefresh(err); kind {
 		case refreshRotated:
+			c.resumeRenewal(current.RefreshToken)
 			return c.keepRotation(tx, current, c.credentialFrom(resp))
 		case refreshRetired:
 			c.retireHeld()
@@ -100,7 +106,13 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 			superseded = true
 		case refreshInDoubt:
 			clean = false
-			wait, ok := retryWait(first, wait)
+			if startedInDoubt {
+				if !withinBudget(started, first, startedInDoubt, refreshAttemptBudget/10) {
+					return recoverSignIn()
+				}
+				return c.pauseRenewal(current.RefreshToken, err)
+			}
+			wait, ok := retryWait(started, first, startedInDoubt, wait)
 			if !ok {
 				return recoverSignIn()
 			}
@@ -110,7 +122,13 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 				return recoverSignIn()
 			}
 			if !clean && retryable(err) {
-				wait, ok := retryWait(first, cmp.Or(retryAfterOf(err), defaultRetryAfter))
+				if startedInDoubt {
+					if !withinBudget(started, first, startedInDoubt, refreshAttemptBudget/10) {
+						return recoverSignIn()
+					}
+					return c.pauseRenewal(current.RefreshToken, err)
+				}
+				wait, ok := retryWait(started, first, startedInDoubt, cmp.Or(retryAfterOf(err), defaultRetryAfter))
 				if !ok {
 					return recoverSignIn()
 				}
@@ -122,16 +140,31 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 	}
 }
 
-func withinBudget(first time.Time, wait time.Duration) bool {
-	elapsed := time.Since(first)
-	return elapsed >= 0 && elapsed+wait <= refreshAttemptBudget
+func budgetSkewTolerance(startedInDoubt bool) time.Duration {
+	if startedInDoubt {
+		return 0
+	}
+	return refreshAttemptBudget / 10
 }
 
-func retryWait(first time.Time, wait time.Duration) (time.Duration, bool) {
+func withinBudget(started, first time.Time, startedInDoubt bool, wait time.Duration) bool {
+	attemptElapsed := time.Since(started)
+	wallElapsed := time.Since(first)
+	if attemptElapsed < 0 || wallElapsed < -budgetSkewTolerance(startedInDoubt) {
+		return false
+	}
+	return max(attemptElapsed, wallElapsed)+wait <= refreshAttemptBudget
+}
+
+func retryWait(started, first time.Time, startedInDoubt bool, wait time.Duration) (time.Duration, bool) {
 	margin := refreshAttemptBudget / 10
-	elapsed := time.Since(first)
-	left := refreshAttemptBudget - margin - elapsed
-	if elapsed < 0 || left <= 0 {
+	attemptElapsed := time.Since(started)
+	wallElapsed := time.Since(first)
+	if attemptElapsed < 0 || wallElapsed < -budgetSkewTolerance(startedInDoubt) {
+		return 0, false
+	}
+	left := refreshAttemptBudget - margin - max(attemptElapsed, wallElapsed)
+	if left <= 0 {
 		return 0, false
 	}
 	return min(wait, left), true
