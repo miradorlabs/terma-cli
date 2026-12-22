@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T22:30:51.557157219Z",
+  "generated_at": "2026-12-22T01:00:41.159235847Z",
   "versions": [
     {
       "harness": "pi",
@@ -40,18 +40,18 @@
       "name": "Claude Code",
       "version": "2.1.354",
       "released_at": "2026-12-21T18:16:34.665Z",
-      "captured_at": "2026-12-21T18:41:14.459496757Z",
+      "captured_at": "2026-12-22T01:00:41.159235847Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.353",
-      "changes": 30,
+      "changes": 32,
       "categories": {
         "behavior": 3,
         "config": 3,
-        "filesystem": 6,
+        "filesystem": 8,
         "hooks": 1,
         "model": 10,
         "prompt": 7
@@ -59,10 +59,10 @@
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 10,
+        "informational": 12,
         "notable": 20
       },
-      "undocumented": null,
+      "undocumented": 10,
       "highlights": [
         "Model alias \"opus\": claude-opus-5-5 → claude-opus-5-6",
         "Model alias \"opus[1m]\": claude-opus-5-5 → claude-opus-5-6",
@@ -70,8 +70,8 @@
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-21T18:41:14.459496757Z",
-      "attempts": 1
+      "attempted_at": "2026-12-22T01:00:41.159235847Z",
+      "attempts": 2
     },
     {
       "harness": "codex-desktop",

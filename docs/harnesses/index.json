@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T22:30:51.557157219Z",
+  "generated_at": "2026-12-22T01:00:41.159235847Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -41,13 +41,13 @@
       "last_change": {
         "from": "2.1.353",
         "to": "2.1.354",
-        "at": "2026-12-21T18:41:14.459496757Z",
+        "at": "2026-12-22T01:00:41.159235847Z",
         "released_at": "2026-12-21T18:16:34.665Z",
-        "changes": 30,
+        "changes": 32,
         "categories": {
           "behavior": 3,
           "config": 3,
-          "filesystem": 6,
+          "filesystem": 8,
           "hooks": 1,
           "model": 10,
           "prompt": 7
