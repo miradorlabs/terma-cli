@@ -3,6 +3,182 @@
   "id": "gemini-3.8-flash",
   "steps": [
     {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "event": "listed",
+      "changes": [
+        {
+          "id": "listed",
+          "category": "listed",
+          "op": "changed",
+          "path": [
+            "listed"
+          ],
+          "title": "Listed by its vendor again",
+          "impact": "notable",
+          "before": false,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/description",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "description"
+          ],
+          "title": "Description: now Gemini 3.8 Flash is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows—all with the speed and cost efficiency of Flash.",
+          "impact": "notable",
+          "before": null,
+          "after": "Gemini 3.8 Flash is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows—all with the speed and cost efficiency of Flash.",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/features",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "features"
+          ],
+          "title": "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "code execution",
+            "computer use",
+            "context caching",
+            "file search",
+            "function calling",
+            "grounding with google maps",
+            "grounding with google search",
+            "structured outputs",
+            "thinking",
+            "tool retrieval",
+            "url context"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_input",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "max_input"
+          ],
+          "title": "Max input: now 1,048,576",
+          "impact": "notable",
+          "before": null,
+          "after": 1048576,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/snapshots",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "snapshots"
+          ],
+          "title": "Snapshot: now gemini-3.8-flash",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "gemini-3.8-flash"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: now active",
+          "impact": "notable",
+          "before": null,
+          "after": "active",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/unsupported_features",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "unsupported_features"
+          ],
+          "title": "Unsupported feature: now audio generation, image generation, live api",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "audio generation",
+            "image generation",
+            "live api"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "added",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page published",
+          "impact": "informational",
+          "before": null,
+          "after": "> ## AI Agent Context\n> - Full documentation index: https://aistudio.google.com/llms.txt\n> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n\n# Gemini 3.8 Flash\n\nGemini 3.8 Flash is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows—all with the speed and cost efficiency of Flash.\n\n[Try in Google AI Studio](https://aistudio.google.com/prompts/new_chat?model=gemini-3.8-flash)\n\n> **Info:**\n> \n> Use your coding agent to migrate to Gemini 3.8 Flash:\n> \n> ```prompt\n> Migrate this project to gemini-3.8-flash using https://aistudio.google.com/docs/models/gemini-3.8-flash.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n> ```\n\n## Documentation {#documentation}\n\nVisit the\n[What's new in Gemini 3.8 Flash](/docs/whats-new-gemini-3.8)\npage for full coverage of features and capabilities.\n\n## gemini-3.8-flash {#gemini-38-flash}\n\n<table>\n<thead>\n<tr>\n<th>\n\nProperty\n\n</th>\n<th>\n\nDescription\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nModel code\n\n</th>\n<th>\n\n`gemini-3.8-flash`\n\n</th>\n</tr>\n<tr>\n<td>\n\nSupported data types\n\n</td>\n<td>\n\n**Inputs**\nText, Image, Video, Audio, and PDF\n\n**Output**\nText\n\n</td>\n</tr>\n<tr>\n<td>\n\nToken limits[[*]](/docs/tokens)\n\n</td>\n<td>\n\n**Input token limit**\n1,048,576\n\n**Output token limit**\n65,536\n\n</td>\n</tr>\n<tr>\n<td>\n\nCapabilities\n\n</td>\n<td>\n\n[**Audio generation**](/docs/speech-generation)\n\nnot-supported\n\n[**Code execution**](/docs/code-execution)\n\nsupported\n\n[**Computer use**](/docs/computer-use)\n\nsupported\n\n[**Context caching**](/docs/caching)\n\nsupported\n\n[**File search**](/docs/file-search)\n\nsupported\n\n[**Function calling**](/docs/function-calling)\n\nsupported\n\n[**Grounding with Google Maps**](/docs/maps-grounding)\n\nsupported\n\n[**Grounding with Google Search**](/docs/google-search)\n\nsupported\n\n[**Image generation**](/docs/image-generation)\n\nnot-supported\n\n[**Live API**](/docs/live-api)\n\nnot-supported\n\n[**Structured outputs**](/docs/structured-output)\n\nsupported\n\n[**Thinking**](/docs/thinking)\n\nSupported (low, medium, high)\n\nNote: `minimal` is not supported and returns an error.\n\n[**Tool retrieval**](/docs/tool-retrieval)\n\nSupported (Preview)\n\n[**URL context**](/docs/url-context)\n\nsupported\n\n</td>\n</tr>\n<tr>\n<td>\n\nConsumption options\n\n</td>\n<td>\n\n[**Batch API**](/docs/batch-api)\n\nsupported\n\n[**Flex inference**](/docs/flex-inference)\n\nsupported\n\n[**Priority inference**](/docs/priority-inference)\n\nsupported\n\n</td>\n</tr>\n<tr>\n<td>\n\nVersions\n\n</td>\n<td>\n\nRead the [model version patterns](/docs/models#model-versions) for more details.\n\n*   Stable: `gemini-3.8-flash`\n\n</td>\n</tr>\n<tr>\n<td>\n\nLatest update\n\n</td>\n<td>\n\nSeptember 2026\n\n</td>\n</tr>\n<tr>\n<td>\n\nModel card\n\n</td>\n<td>\n\n[Model card](https://deepmind.google/models/model-cards/gemini-3-8-flash/)\n\n</td>\n</tr>\n<tr>\n<td>\n\nPricing\n\n</td>\n<td>\n\nSee [Pricing](/docs/models/gemini-3.8-flash#pricing) below.\n\n</td>\n</tr>\n</tbody>\n</table>\n\n## Pricing {#pricing}\n\nStandard\n\n<table>\n<thead>\n<tr>\n<th>\n\nFeature\n\n</th>\n<th>\n\nFree Tier\n\n</th>\n<th>\n\nPaid Tier, per 1M tokens in USD\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nInput price\n\n</th>\n<th>\n\nFree of charge\n\n</th>\n<th>\n\n$0.75 through December 31, 2026.   \n$1.50 starting January 1, 2027.\n\n</th>\n</tr>\n<tr>\n<td>\n\nOutput price (including thinking tokens)\n\n</td>\n<td>\n\nFree of charge\n\n</td>\n<td>\n\n$3.75 through December 31, 2026.   \n$7.50 starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nContext caching price\n\n</td>\n<td>\n\nFree of charge\n\n</td>\n<td>\n\n$0.075 through December 31, 2026.   \n$0.15 starting January 1, 2027.   \n$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.   \n$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nGrounding with Google Search\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n5,000 free search requests per month (shared across all Gemini 3 and newer models),\nthen $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n</td>\n</tr>\n<tr>\n<td>\n\nGrounding with Google Maps\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\nsearch queries.\n\n</td>\n</tr>\n<tr>\n<td>\n\nUsed to improve our products\n\n</td>\n<td>\n\n[Yes](/docs/terms)\n\n</td>\n<td>\n\n[No](/docs/terms)\n\n</td>\n</tr>\n</tbody>\n</table>\n\nBatch\n\n<table>\n<thead>\n<tr>\n<th>\n\nFeature\n\n</th>\n<th>\n\nFree Tier\n\n</th>\n<th>\n\nPaid Tier, per 1M tokens in USD\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nInput price\n\n</th>\n<th>\n\nNot available\n\n</th>\n<th>\n\n$0.375 through December 31, 2026.   \n$0.75 starting January 1, 2027.\n\n</th>\n</tr>\n<tr>\n<td>\n\nOutput price (including thinking tokens)\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n$1.875 through December 31, 2026.   \n$3.75 starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nContext caching price\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n$0.0375 through December 31, 2026.   \n$0.075 starting January 1, 2027.   \n$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.   \n$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nUsed to improve our products\n\n</td>\n<td>\n\n[Yes](/docs/terms)\n\n</td>\n<td>\n\n[No](/docs/terms)\n\n</td>\n</tr>\n</tbody>\n</table>\n\nFlex\n\n<table>\n<thead>\n<tr>\n<th>\n\nFeature\n\n</th>\n<th>\n\nFree Tier\n\n</th>\n<th>\n\nPaid Tier, per 1M tokens in USD\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nInput price\n\n</th>\n<th>\n\nNot available\n\n</th>\n<th>\n\n$0.375 through December 31, 2026.   \n$0.75 starting January 1, 2027.\n\n</th>\n</tr>\n<tr>\n<td>\n\nOutput price (including thinking tokens)\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n$1.875 through December 31, 2026.   \n$3.75 starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nContext caching price\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n$0.0375 through December 31, 2026.   \n$0.075 starting January 1, 2027.   \n$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.   \n$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nUsed to improve our products\n\n</td>\n<td>\n\n[Yes](/docs/terms)\n\n</td>\n<td>\n\n[No](/docs/terms)\n\n</td>\n</tr>\n</tbody>\n</table>\n\nPriority\n\n<table>\n<thead>\n<tr>\n<th>\n\nFeature\n\n</th>\n<th>\n\nFree Tier\n\n</th>\n<th>\n\nPaid Tier, per 1M tokens in USD\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nInput price\n\n</th>\n<th>\n\nFree of charge\n\n</th>\n<th>\n\n$1.35 through December 31, 2026.   \n$2.70 starting January 1, 2027.\n\n</th>\n</tr>\n<tr>\n<td>\n\nOutput price (including thinking tokens)\n\n</td>\n<td>\n\nFree of charge\n\n</td>\n<td>\n\n$6.75 through December 31, 2026.   \n$13.50 starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nContext caching price\n\n</td>\n<td>\n\nFree of charge\n\n</td>\n<td>\n\n$0.135 through December 31, 2026.   \n$0.27 starting January 1, 2027.   \n$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.   \n$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nGrounding with Google Search*\n\n</td>\n<td>\n\nNot available**\n\n</td>\n<td>\n\n5,000 free search requests per month (shared across all Gemini 3 and newer models),\nthen $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n</td>\n</tr>\n<tr>\n<td>\n\nGrounding with Google Maps\n\n</td>\n<td>\n\nNot available**\n\n</td>\n<td>\n\n5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\nsearch queries.\n\n</td>\n</tr>\n<tr>\n<td>\n\nUsed to improve our products\n\n</td>\n<td>\n\n[Yes](/docs/terms)\n\n</td>\n<td>\n\n[No](/docs/terms)\n\n</td>\n</tr>\n</tbody>\n</table>\n\n* A customer-submitted request to Gemini may result in one or\nmore queries to Google Search. You will be charged for each individual search\nquery performed.\n\n** Can be tested in Google AI Studio.\n",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "added",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page published",
+          "impact": "informational",
+          "before": null,
+          "after": "> ## AI Agent Context\n> - Full documentation index: https://aistudio.google.com/llms.txt\n> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n\n# What's new in Gemini 3.8 Flash\n\nGemini 3.8 Flash (`gemini-3.8-flash`) is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows.\n\n> **Info:**\n> \n> Use your coding agent to migrate to Gemini 3.8 Flash:\n> \n> ```prompt\n> Migrate this project to gemini-3.8-flash using https://aistudio.google.com/docs/models/gemini-3.8-flash.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n> ```\n\nThis guide explains what's new in Gemini 3.8 Flash, API changes, code examples, and migration guidance.\n\n## New model {#new-model}\n\n| Model | Model ID | Default thinking level | Pricing | Description |\n| :--- | :--- | :---: | --- | :--- |\n| Gemini 3.8 Flash | `gemini-3.8-flash` | `medium` | See [Pricing](/docs/whats-new-gemini-3.8#pricing) below. | Our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows. |\n\nGemini 3.8 Flash supports a 1M token context window, 64k max output tokens, tunable thinking levels (`low`, `medium`, `high`), and the same suite of built-in tools.\n\nFor complete specs, see the [Gemini 3.8 Flash model page](/docs/models/gemini-3.8-flash). For full pricing details, see the [pricing section](/docs/whats-new-gemini-3.8#pricing) on this page or the [pricing page](/docs/pricing#gemini-3.8-flash).\n\n## Quickstart {#quickstart}\n\nPython\n\n```python\nfrom google import genai\n\nclient = genai.Client()\n\ninteraction = client.interactions.create(\n    model=\"gemini-3.8-flash\",\n    input=\"Write a three.js script that renders a realistic 3D black hole.\"\n)\n\nprint(interaction.output_text)\n```\n\nJavaScript\n\n```javascript\nimport { GoogleGenAI } from \"@google/genai\";\n\nconst client = new GoogleGenAI({});\n\nconst interaction = await client.interactions.create({\n  model: \"gemini-3.8-flash\",\n  input: \"Write a three.js script that renders a realistic 3D black hole.\",\n});\n\nconsole.log(interaction.output_text);\n```\n\nJava\n\n```java\nimport com.google.genai.Client;\nimport com.google.genai.gaos.models.interactions.CreateModelInteraction;\nimport com.google.genai.gaos.models.interactions.Interaction;\nimport com.google.genai.gaos.models.interactions.InteractionsInput;\nimport com.google.genai.gaos.models.interactions.Model;\nimport com.google.genai.gaos.models.operations.CreateInteractionRequestBody;\n\nClient client = new Client();\n\nCreateModelInteraction params =\n    CreateModelInteraction.builder()\n        .model(Model.of(\"gemini-3.8-flash\"))\n        .input(\n            InteractionsInput.of(\n                \"Write a three.js script that renders a realistic 3D black hole.\"))\n        .build();\n\nInteraction interaction =\n    client.interactions.create(CreateInteractionRequestBody.of(params)).interaction().get();\n\nSystem.out.println(interaction.outputText().orElse(\"\"));\n```\n\nGo\n\n```go\npackage main\n\nimport (\n    \"context\"\n    \"fmt\"\n    \"log\"\n\n    \"google.golang.org/genai\"\n    \"google.golang.org/genai/interactions/models/interactions\"\n    \"google.golang.org/genai/interactions/models/operations\"\n)\n\nfunc main() {\n    ctx := context.Background()\n    client, err := genai.NewClient(ctx, nil)\n    if err != nil {\n        log.Fatal(err)\n    }\n\n    res, err := client.Interactions.Create(ctx, operations.CreateInteractionRequest{\n        Body: operations.NewCreateInteractionRequestBody(interactions.CreateModelInteraction{\n            Model: interactions.Model(\"gemini-3.8-flash\"),\n            Input: interactions.NewInteractionsInput(\"Write a three.js script that renders a realistic 3D black hole.\"),\n        }),\n    })\n    if err != nil {\n        log.Fatal(err)\n    }\n    if res.Interaction.OutputText != nil {\n        fmt.Println(*res.Interaction.OutputText)\n    }\n}\n```\n\n\n\nC#\n\n```csharp\nusing Google.GenAI;\nusing Google.GenAI.Interactions.Models.Interactions;\n\nvar client = new Client();\n\nvar response = await client.Interactions.CreateAsync(new CreateModelInteraction\n{\n    Model = \"gemini-3.8-flash\",\n    Input = InteractionsInput.CreateStr(\"Write a three.js script that renders a realistic 3D black hole.\"),\n});\n\nConsole.WriteLine(response.Interaction?.OutputText);\n```\n\nREST\n\n```bash\ncurl \"https://generativelanguage.googleapis.com/v1beta/interactions\" \\\n  -H \"x-goog-api-key: $GEMINI_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -X POST \\\n  -d '{\n    \"model\": \"gemini-3.8-flash\",\n    \"input\": \"Write a three.js script that renders a realistic 3D black hole.\"\n  }'\n```\n\n## What's new in Gemini 3.8 Flash {#whats-new-gemini-3-8-flash}\n\n* **Long-horizon software engineering:** Delivers strong results on real-world coding benchmarks, complex multi-file refactoring, and deterministic tool execution. See the [evaluation methodology](https://deepmind.google/models/evals-methodology/gemini-3-8-flash/) for details.\n* **Autonomous agents:** Lets you build resilient multi-step planning and tool orchestration workflows, substantially reducing failed loops and errors.\n* **Complex enterprise workflows:** Delivers superior accuracy, deep reasoning, and high factual rigor across demanding domain tasks and large-scale data pipelines.\n* **Default model for Managed Agents:** The default agent for managed agents: the [Antigravity agent](/docs/antigravity-agent), now uses Gemini 3.8 Flash. The [Antigravity SDK](https://antigravity.google/docs/sdk/overview/) also uses Gemini 3.8 Flash by default.\n* **Introductory pricing:** Gemini 3.8 Flash is available at introductory pricing through December 31, 2026, with standard pricing taking effect January 1, 2027. See [Pricing](/docs/whats-new-gemini-3.8#pricing) for rates.\n\nGemini 3.8 Flash can use more tokens on longer running and complex tasks, by design. To deliver higher-quality results on difficult, multi-step goals, the model takes smaller reasoning steps, calls tools iteratively, and verifies its work along the way. Not every workflow needs this level of verification. For everyday tasks, you can lower the [reasoning](/docs/whats-new-gemini-3.8#understanding-reasoning-levels) effort to reduce token consumption. Alternatively, Gemini 3.6 Flash remains supported.\n\n## Understanding reasoning levels {#understanding-reasoning-levels}\n\nGemini 3.8 Flash gives you flexible control over latency and intelligence by adjusting the model's thinking level:\n\n* **Low thinking effort**: Reduces time-to-answer for latency-critical tasks like incident response pipelines, real-time chat, writing drafts, and fast data analysis.\n* **Medium (default):** Best quality for most tasks. Recommended for complex code and agentic use cases, providing higher first-pass accuracy.\n* **High thinking effort**: Maximizes the model's reasoning and tool orchestration capabilities. Best for deep reasoning, mathematics, and difficult multi-step tasks.\n\nNote: `minimal` thinking level is not supported for Gemini 3.8 Flash and will return an error.\n\nThe following example sets `thinking_level` to `medium` for a complex code analysis request:\n\nPython\n\n```python\nfrom google import genai\n\nclient = genai.Client()\n\ninteraction = client.interactions.create(\n    model=\"gemini-3.8-flash\",\n    input=\"Analyze this payment processing pipeline for race conditions during retry attempts and rewrite the transaction locks safely.\",\n    generation_config={\n        \"thinking_level\": \"medium\"  # Balanced reasoning effort for complex tasks\n    }\n)\n\nprint(interaction.output_text)\n```\n\nJavaScript\n\n```javascript\nimport { GoogleGenAI } from \"@google/genai\";\n\nconst client = new GoogleGenAI({});\n\nconst interaction = await client.interactions.create({\n  model: \"gemini-3.8-flash\",\n  input: \"Analyze this payment processing pipeline for race conditions during retry attempts and rewrite the transaction locks safely.\",\n  generation_config: {\n    thinking_level: \"medium\"\n  }\n});\n\nconsole.log(interaction.output_text);\n```\n\nJava\n\n```java\nimport com.google.genai.Client;\nimport com.google.genai.gaos.models.interactions.CreateModelInteraction;\nimport com.google.genai.gaos.models.interactions.GenerationConfig;\nimport com.google.genai.gaos.models.interactions.Interaction;\nimport com.google.genai.gaos.models.interactions.InteractionsInput;\nimport com.google.genai.gaos.models.interactions.Model;\nimport com.google.genai.gaos.models.interactions.ThinkingLevel;\nimport com.google.genai.gaos.models.operations.CreateInteractionRequestBody;\n\nClient client = new Client();\n\nCreateModelInteraction params =\n    CreateModelInteraction.builder()\n        .model(Model.of(\"gemini-3.8-flash\"))\n        .input(\n            InteractionsInput.of(\n                \"Analyze this payment processing pipeline for race conditions during retry attempts and rewrite the transaction locks safely.\"))\n        .generationConfig(\n            GenerationConfig.builder()\n                .thinkingLevel(ThinkingLevel.MEDIUM) // Balanced reasoning effort for complex tasks\n                .build())\n        .build();\n\nInteraction interaction =\n    client.interactions.create(CreateInteractionRequestBody.of(params)).interaction().get();\n\nSystem.out.println(interaction.outputText().orElse(\"\"));\n```\n\nGo\n\n```go\npackage main\n\nimport (\n    \"context\"\n    \"fmt\"\n    \"log\"\n\n    \"google.golang.org/genai\"\n    \"google.golang.org/genai/interactions/models/interactions\"\n    \"google.golang.org/genai/interactions/models/operations\"\n)\n\nfunc main() {\n    ctx := context.Background()\n    client, err := genai.NewClient(ctx, nil)\n    if err != nil {\n        log.Fatal(err)\n    }\n\n    res, err := client.Interactions.Create(ctx, operations.CreateInteractionRequest{\n        Body: operations.NewCreateInteractionRequestBody(interactions.CreateModelInteraction{\n            Model: interactions.Model(\"gemini-3.8-flash\"),\n            Input: interactions.NewInteractionsInput(\"Analyze this payment processing pipeline for race conditions during retry attempts and rewrite the transaction locks safely.\"),\n            GenerationConfig: &interactions.GenerationConfig{\n                ThinkingLevel: interactions.ThinkingLevelMedium.ToPointer(), // Balanced reasoning effort for complex tasks\n            },\n        }),\n    })\n    if err != nil {\n        log.Fatal(err)\n    }\n    if res.Interaction.OutputText != nil {\n        fmt.Println(*res.Interaction.OutputText)\n    }\n}\n```\n\n\n\nC#\n\n```csharp\nusing Google.GenAI;\nusing Google.GenAI.Interactions.Models.Interactions;\n\nvar client = new Client();\n\nvar response = await client.Interactions.CreateAsync(new CreateModelInteraction\n{\n    Model = \"gemini-3.8-flash\",\n    Input = InteractionsInput.CreateStr(\n        \"Analyze this payment processing pipeline for race conditions during retry attempts and rewrite the transaction locks safely.\"\n    ),\n    GenerationConfig = new GenerationConfig\n    {\n        ThinkingLevel = ThinkingLevel.Medium, // Balanced reasoning effort for complex tasks\n    },\n});\n\nConsole.WriteLine(response.Interaction?.OutputText);\n```\n\nREST\n\n```bash\ncurl \"https://generativelanguage.googleapis.com/v1beta/interactions\" \\\n  -H \"x-goog-api-key: $GEMINI_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -X POST \\\n  -d '{\n    \"model\": \"gemini-3.8-flash\",\n    \"input\": \"Analyze this payment processing pipeline for race conditions during retry attempts and rewrite the transaction locks safely.\",\n    \"generation_config\": {\n      \"thinking_level\": \"medium\"\n    }\n  }'\n```\n\n## Updated Antigravity agent {#updated-antigravity-agent}\n\nDue to its improved performance and reasoning, the [Antigravity agent](/docs/antigravity-agent) in Gemini Managed Agents is now built with Gemini 3.8 Flash by default.\n\nPython\n\n```python\nfrom google import genai\n\nclient = genai.Client(http_options={\"api_version\": \"v1beta\"})\n\ninteraction = client.interactions.create(\n    agent=\"antigravity-preview-09-2026\",\n    input=(\n        \"Audit https://web.dev for performance, Core Web Vitals, and SEO. \"\n        \"Query Google's PageSpeed Insights API for both Mobile and Desktop strategies. \"\n        \"Check search indexing with Google Search for site:web.dev. \"\n        \"Format the output as a side-by-side scorecard table with prioritized fixes.\"\n    ),\n    environment=\"remote\",\n)\n\nprint(interaction.output_text)\n```\n\nJavaScript\n\n```javascript\nimport { GoogleGenAI } from \"@google/genai\";\n\nconst client = new GoogleGenAI({ httpOptions: { apiVersion: \"v1beta\" } });\n\nconst interaction = await client.interactions.create({\n  agent: \"antigravity-preview-09-2026\",\n  input: \"Audit https://web.dev for performance, Core Web Vitals, and SEO. Query Google's PageSpeed Insights API for both Mobile and Desktop strategies. Check search indexing with Google Search for site:web.dev. Format the output as a side-by-side scorecard table with prioritized fixes.\",\n  environment: \"remote\",\n}, { timeout: 300000 });\n\nconsole.log(interaction.output_text);\n```\n\nJava\n\n```java\nimport com.google.genai.Client;\nimport com.google.genai.types.HttpOptions;\nimport com.google.genai.gaos.models.interactions.AgentOption;\nimport com.google.genai.gaos.models.interactions.CreateAgentInteraction;\nimport com.google.genai.gaos.models.interactions.CreateAgentInteractionEnvironment;\nimport com.google.genai.gaos.models.interactions.Interaction;\nimport com.google.genai.gaos.models.interactions.InteractionsInput;\nimport com.google.genai.gaos.models.operations.CreateInteractionRequestBody;\n\nClient client = Client.builder().httpOptions(HttpOptions.builder().apiVersion(\"v1beta\").build()).build();\n\nCreateAgentInteraction params =\n    CreateAgentInteraction.builder()\n        .agent(AgentOption.of(\"antigravity-preview-09-2026\"))\n        .input(\n            InteractionsInput.of(\n                \"Audit https://web.dev for performance, Core Web Vitals, and SEO. \"\n                    + \"Query Google's PageSpeed Insights API for both Mobile and Desktop strategies. \"\n                    + \"Check search indexing with Google Search for site:web.dev. \"\n                    + \"Format the output as a side-by-side scorecard table with prioritized fixes.\"))\n        .environment(CreateAgentInteractionEnvironment.of(\"remote\"))\n        .build();\n\nInteraction interaction =\n    client.interactions.create(CreateInteractionRequestBody.of(params)).interaction().get();\n\nSystem.out.println(interaction.outputText().orElse(\"\"));\n```\n\nGo\n\n```go\npackage main\n\nimport (\n    \"context\"\n    \"fmt\"\n    \"log\"\n\n    \"google.golang.org/genai\"\n    \"google.golang.org/genai/interactions/models/interactions\"\n    \"google.golang.org/genai/interactions/models/operations\"\n)\n\nfunc main() {\n    ctx := context.Background()\n    client, err := genai.NewClient(ctx, &genai.ClientConfig{HTTPOptions: genai.HTTPOptions{APIVersion: \"v1beta\"}})\n    if err != nil {\n        log.Fatal(err)\n    }\n\n    res, err := client.Interactions.Create(ctx, operations.CreateInteractionRequest{\n        Body: operations.NewCreateInteractionRequestBody(interactions.CreateAgentInteraction{\n            Agent: interactions.AgentOption(\"antigravity-preview-09-2026\"),\n            Input: interactions.NewInteractionsInput(\n                \"Audit https://web.dev for performance, Core Web Vitals, and SEO. \" +\n                    \"Query Google's PageSpeed Insights API for both Mobile and Desktop strategies. \" +\n                    \"Check search indexing with Google Search for site:web.dev. \" +\n                    \"Format the output as a side-by-side scorecard table with prioritized fixes.\",\n            ),\n            Environment: genai.Ptr(interactions.NewCreateAgentInteractionEnvironment(\"remote\")),\n        }),\n    })\n    if err != nil {\n        log.Fatal(err)\n    }\n    if res.Interaction.OutputText != nil {\n        fmt.Println(*res.Interaction.OutputText)\n    }\n}\n```\n\n\n\nC#\n\n```csharp\nusing Google.GenAI;\nusing Google.GenAI.Interactions.Models.Interactions;\n\nvar client = new Client(httpOptions: new Google.GenAI.Types.HttpOptions { ApiVersion = \"v1beta\" });\n\nvar response = await client.Interactions.CreateAsync(new CreateAgentInteraction\n{\n    Agent = \"antigravity-preview-09-2026\",\n    Input = InteractionsInput.CreateStr(\n        \"Audit https://web.dev for performance, Core Web Vitals, and SEO. \" +\n        \"Query Google's PageSpeed Insights API for both Mobile and Desktop strategies. \" +\n        \"Check search indexing with Google Search for site:web.dev. \" +\n        \"Format the output as a side-by-side scorecard table with prioritized fixes.\"\n    ),\n    Environment = CreateAgentInteractionEnvironment.CreateStr(\"remote\"),\n});\n\nConsole.WriteLine(response.Interaction?.OutputText);\n```\n\nREST\n\n```shell\ncurl -X POST \"https://generativelanguage.googleapis.com/v1beta/interactions\" \\\n-H \"Content-Type: application/json\" \\\n-H \"x-goog-api-key: $GEMINI_API_KEY\" \\\n-d '{\n    \"agent\": \"antigravity-preview-09-2026\",\n    \"input\": \"Audit https://web.dev for performance, Core Web Vitals, and SEO. Query Google'\\''s PageSpeed Insights API for both Mobile and Desktop strategies. Check search indexing with Google Search for site:web.dev. Format the output as a side-by-side scorecard table with prioritized fixes.\",\n    \"environment\": \"remote\"\n}'\n```\n\nThe underlying Gemini model [can be configured](/docs/antigravity-agent#model-selection) using `agent_config`.\n\n## Migration checklist {#migration-checklist}\n\n> **Note:**\n> \n> **Automate this migration with a coding agent.** If you use a coding agent that supports skills (like Antigravity),\n> install the [gemini-api-dev skill](/docs/coding-agents#gemini-api-dev) and run:\n> \n> `/gemini-api-dev migrate my app to Gemini 3.8 Flash`\n\n### Migrate to gemini-3.8-flash {#migrate-to-gemini-3-8-flash}\n\n* **Update Model ID:** Change your target model string to `gemini-3.8-flash`.\n* **Configure thinking level:** Replace `thinking_budget` with the string enum `thinking_level`. Note that `minimal` is not supported on Gemini 3.8 Flash; choose `low`, `medium` (default), or `high`.\n* **Apply Gemini 3 API parameter changes:** Remove deprecated sampling parameters (`temperature`, `top_p`, `top_k`), `candidate_count` (unsupported in Gemini 3 and later), and prefilled model turns. See [Gemini 3.6 API changes and parameter updates](/docs/whats-new-gemini-3.6#api-changes-and-parameter-updates).\n* **Enforce turn validation rules:** Standardize multi-turn conversations on server-side `previous_interaction_id` and remove prefilled model turns.\n* **Audit function calling:**\n  * Place multimodal assets inside the response payload.\n  * Format inline instructions using `\\n\\n`.\n  * If you see `Malformed_Function_Call` errors tied to pre-tool text, see [Workarounds for pre-tool text requirements](/docs/function-calling#workarounds-for-pre-tool-text-requirements).\n  * Only if using generateContent API: Ensure all `FunctionResponse` objects include `call_id` and `name`.\n\n* **Baseline Gemini 3 requirements:** For SDK updates and thought signature preservation, see [Thought signatures](/docs/thinking#signatures).\n\n## Pricing {#pricing}\n\nStandard\n\n<table>\n<thead>\n<tr>\n<th>\n\nFeature\n\n</th>\n<th>\n\nFree Tier\n\n</th>\n<th>\n\nPaid Tier, per 1M tokens in USD\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nInput price\n\n</th>\n<th>\n\nFree of charge\n\n</th>\n<th>\n\n$0.75 through December 31, 2026.   \n$1.50 starting January 1, 2027.\n\n</th>\n</tr>\n<tr>\n<td>\n\nOutput price (including thinking tokens)\n\n</td>\n<td>\n\nFree of charge\n\n</td>\n<td>\n\n$3.75 through December 31, 2026.   \n$7.50 starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nContext caching price\n\n</td>\n<td>\n\nFree of charge\n\n</td>\n<td>\n\n$0.075 through December 31, 2026.   \n$0.15 starting January 1, 2027.   \n$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.   \n$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nGrounding with Google Search\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n5,000 free search requests per month (shared across all Gemini 3 and newer models),\nthen $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n</td>\n</tr>\n<tr>\n<td>\n\nGrounding with Google Maps\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\nsearch queries.\n\n</td>\n</tr>\n<tr>\n<td>\n\nUsed to improve our products\n\n</td>\n<td>\n\n[Yes](/docs/terms)\n\n</td>\n<td>\n\n[No](/docs/terms)\n\n</td>\n</tr>\n</tbody>\n</table>\n\nBatch\n\n<table>\n<thead>\n<tr>\n<th>\n\nFeature\n\n</th>\n<th>\n\nFree Tier\n\n</th>\n<th>\n\nPaid Tier, per 1M tokens in USD\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nInput price\n\n</th>\n<th>\n\nNot available\n\n</th>\n<th>\n\n$0.375 through December 31, 2026.   \n$0.75 starting January 1, 2027.\n\n</th>\n</tr>\n<tr>\n<td>\n\nOutput price (including thinking tokens)\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n$1.875 through December 31, 2026.   \n$3.75 starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nContext caching price\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n$0.0375 through December 31, 2026.   \n$0.075 starting January 1, 2027.   \n$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.   \n$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nUsed to improve our products\n\n</td>\n<td>\n\n[Yes](/docs/terms)\n\n</td>\n<td>\n\n[No](/docs/terms)\n\n</td>\n</tr>\n</tbody>\n</table>\n\nFlex\n\n<table>\n<thead>\n<tr>\n<th>\n\nFeature\n\n</th>\n<th>\n\nFree Tier\n\n</th>\n<th>\n\nPaid Tier, per 1M tokens in USD\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nInput price\n\n</th>\n<th>\n\nNot available\n\n</th>\n<th>\n\n$0.375 through December 31, 2026.   \n$0.75 starting January 1, 2027.\n\n</th>\n</tr>\n<tr>\n<td>\n\nOutput price (including thinking tokens)\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n$1.875 through December 31, 2026.   \n$3.75 starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nContext caching price\n\n</td>\n<td>\n\nNot available\n\n</td>\n<td>\n\n$0.0375 through December 31, 2026.   \n$0.075 starting January 1, 2027.   \n$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.   \n$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nUsed to improve our products\n\n</td>\n<td>\n\n[Yes](/docs/terms)\n\n</td>\n<td>\n\n[No](/docs/terms)\n\n</td>\n</tr>\n</tbody>\n</table>\n\nPriority\n\n<table>\n<thead>\n<tr>\n<th>\n\nFeature\n\n</th>\n<th>\n\nFree Tier\n\n</th>\n<th>\n\nPaid Tier, per 1M tokens in USD\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nInput price\n\n</th>\n<th>\n\nFree of charge\n\n</th>\n<th>\n\n$1.35 through December 31, 2026.   \n$2.70 starting January 1, 2027.\n\n</th>\n</tr>\n<tr>\n<td>\n\nOutput price (including thinking tokens)\n\n</td>\n<td>\n\nFree of charge\n\n</td>\n<td>\n\n$6.75 through December 31, 2026.   \n$13.50 starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nContext caching price\n\n</td>\n<td>\n\nFree of charge\n\n</td>\n<td>\n\n$0.135 through December 31, 2026.   \n$0.27 starting January 1, 2027.   \n$0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026.   \n$1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027.\n\n</td>\n</tr>\n<tr>\n<td>\n\nGrounding with Google Search*\n\n</td>\n<td>\n\nNot available**\n\n</td>\n<td>\n\n5,000 free search requests per month (shared across all Gemini 3 and newer models),\nthen $14 per 1,000 requests (subject to a [daily cap](/docs/pricing#pricing-for-tools) of 1,500 requests per day).\n\n</td>\n</tr>\n<tr>\n<td>\n\nGrounding with Google Maps\n\n</td>\n<td>\n\nNot available**\n\n</td>\n<td>\n\n5,000 requests per month (free, shared across all Gemini 3 and newer models), then $14 / 1,000\nsearch queries.\n\n</td>\n</tr>\n<tr>\n<td>\n\nUsed to improve our products\n\n</td>\n<td>\n\n[Yes](/docs/terms)\n\n</td>\n<td>\n\n[No](/docs/terms)\n\n</td>\n</tr>\n</tbody>\n</table>\n\n* A customer-submitted request to Gemini may result in one or\nmore queries to Google Search. You will be charged for each individual search\nquery performed.\n\n** Can be tested in Google AI Studio.\n\n## Other models {#other-models}\n\n* [Choosing a model](/docs/choosing-a-model)\n* [Latest Gemini models](/docs/latest-model)\n*   [Gemini Neon](/docs/whats-new-gemini-4-neon)\n*   [Gemini Hydrogen](/docs/whats-new-gemini-4-hydrogen)\n*   [Gemini Carbon](/docs/whats-new-gemini-4-carbon)\n* [Gemini 3.6 Flash and 3.5 Flash-Lite](/docs/whats-new-gemini-3.6)\n* [See all models](/docs/models)\n\n## What's next {#whats-next}\n\n* Review API specs on the [Models Overview](/docs/models).\n* Explore multi-agent orchestration in the [Interactions API Overview](/docs/interactions-overview).\n* Test and refine prompts in [Google AI Studio](https://aistudio.google.com/prompts/new_chat?model=gemini-3.8-flash).\n",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T06:53:47.863965591Z",
       "event": "unlisted",
       "changes": [
@@ -1366,41 +1542,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-12T17:53:06.258113706Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+56 −176 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -5,8 +5,6 @@\n \n # What's new in Gemini 3.8 Flash\n \n-{% button href=\"/docs/latest-model\" variant=\"ais\" %}Latest model{% /button %} {% button href=\"/docs/whats-new-gemini-3.8#other-models\" variant=\"ais\" %}Other models{% /button %}\n-\n Gemini 3.8 Flash (`gemini-3.8-flash`) is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows.\n \n This guide explains what's new in Gemini 3.8 Flash, API changes, code examples, and migration guidance.\n@@ -467,6 +465,7 @@\n ## Other models  {% id=\"other-models\" %}\n \n * [Latest Gemini models](/docs/latest-model)\n+* [Gemini 4 Hydrogen](/docs/whats-new-gemini-4-hydrogen)\n * [Gemini 4 Carbon](/docs/whats-new-gemini-4-carbon)\n * [Gemini 4 Argon](/docs/whats-new-gemini-4-argon)\n * [Gemini 3.6 Flash and 3.5 Flash-Lite](/docs/whats-new-gemini-3.6)\n",
-          "stats": {
-            "added_chars": 56,
-            "removed_chars": 176
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-11T14:15:45.0307666Z",
-      "steps": 1
+      "last": "2026-11-12T17:53:06.258113706Z",
+      "steps": 2
     }
   ]
 }

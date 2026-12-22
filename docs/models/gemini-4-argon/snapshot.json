@@ -30,7 +30,10 @@
       "high"
     ],
     "released_at": "2026-10-13",
+    "replacement": "gemini-4-carbon (gemini-4-argon is deprecated and is no longer available in Google AI Studio. Effective December 15, 2026, API requests to gemini-4-argon from existing projects automatically route to gemini-4-carbon. New projects cannot call gemini-4-argon. Use gemini-4-neon for faster responses.)",
+    "retires_at": "2026-12-15",
     "sampling_parameters": true,
+    "status": "retired",
     "structured_outputs": true,
     "tool_calling": true
   },
@@ -97,10 +100,20 @@
       ]
     },
     "released_at": {
+      "google-docs": "2026-10-13",
       "models.dev": "2026-10-13"
+    },
+    "replacement": {
+      "google-docs": "gemini-4-carbon (gemini-4-argon is deprecated and is no longer available in Google AI Studio. Effective December 15, 2026, API requests to gemini-4-argon from existing projects automatically route to gemini-4-carbon. New projects cannot call gemini-4-argon. Use gemini-4-neon for faster responses.)"
+    },
+    "retires_at": {
+      "google-docs": "2026-12-15"
     },
     "sampling_parameters": {
       "models.dev": true
+    },
+    "status": {
+      "google-docs": "retired"
     },
     "structured_outputs": {
       "models.dev": true
@@ -114,6 +127,7 @@
     "max_output"
   ],
   "sources": {
+    "google-docs": "https://ai.google.dev/gemini-api/docs/deprecations",
     "models.dev": "https://models.dev",
     "openrouter": "https://openrouter.ai/google/gemini-4-argon"
   },

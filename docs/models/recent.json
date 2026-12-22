@@ -1,7 +1,250 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T00:29:50.534108188Z",
+  "generated_at": "2026-12-22T16:25:07.575405386Z",
   "events": [
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-robotics-er-1.6-preview",
+      "vendor": "google",
+      "name": "Gemini Robotics ER 1.6",
+      "event": "listed",
+      "changes": 19,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini Robotics ER 1.6 is a vision-language model (VLM) that brings Gemini's agentic capabilities to robotics. It's designed for advanced reasoning in the physical world, allowing robots to interpret complex visual data, perform spatial reasoning, and plan actions from natural language commands.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-helium",
+      "vendor": "google",
+      "name": "Gemini Helium",
+      "event": "listed",
+      "changes": 0,
+      "highlights": []
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-4-neon",
+      "vendor": "google",
+      "name": "Gemini Neon",
+      "event": "listed",
+      "changes": 13,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini Neon (gemini-4-neon) brings frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows, featuring a unified 1M-token context window and long decode up to 1M tokens.",
+        "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-4-hydrogen",
+      "vendor": "google",
+      "name": "Gemini Hydrogen",
+      "event": "listed",
+      "changes": 13,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini Hydrogen (gemini-4-hydrogen) brings cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows, featuring a unified 1M-token context window and long decode up to 1M tokens.",
+        "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-4-carbon",
+      "vendor": "google",
+      "name": "Gemini Carbon",
+      "event": "listed",
+      "changes": 14,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini Carbon (gemini-4-carbon) is our most capable reasoning model, built for complex software engineering, mathematical and scientific problem solving, high factual accuracy, autonomous multi-step agents, and long decode up to 1M tokens.",
+        "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-4-argon",
+      "vendor": "google",
+      "name": "Gemini 4 Argon",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Replacement: now gemini-4-carbon (gemini-4-argon is deprecated and is no longer available in Google AI Studio. Effective December 15, 2026, API requests to gemini-4-argon from existing projects automatically route to gemini-4-carbon. New projects cannot call gemini-4-argon. Use gemini-4-neon for faster responses.)",
+        "Retires: now 2026-12-15",
+        "Status: now retired"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-3.8-flash",
+      "vendor": "google",
+      "name": "Gemini 3.8 Flash",
+      "event": "listed",
+      "changes": 9,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 3.8 Flash is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows—all with the speed and cost efficiency of Flash.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-3.6-flash",
+      "vendor": "google",
+      "name": "Gemini 3.6 Flash",
+      "event": "listed",
+      "changes": 9,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 3.6 Flash provides sustained frontier-level intelligence optimized for real-world tasks at a higher speed and lower cost. Designed for the agentic era, it excels at code generation, agentic execution, and spatial reasoning. This model is particularly effective for rapid agentic loops involving complex coding cycles and iterations.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-3.5-flash-lite",
+      "vendor": "google",
+      "name": "Gemini 3.5 Flash-Lite",
+      "event": "listed",
+      "changes": 10,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 3.5 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-throughput, low-cost execution for subagent tasks and document parsing. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-3.1-pro-preview",
+      "vendor": "google",
+      "name": "Gemini 3.1 Pro preview",
+      "event": "listed",
+      "changes": 9,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Built to refine the performance and reliability of the Gemini 3 Pro series, Gemini 3.1 Pro Preview provides better thinking, improved token efficiency, and a more grounded, factually consistent experience. It's optimized for software engineering behavior and usability, as well as agentic workflows requiring precise tool usage and reliable multi-step execution across real-world domains.",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-3.1-flash-lite-preview",
+      "vendor": "google",
+      "name": "Gemini 3.1 Flash-Lite preview",
+      "event": "listed",
+      "changes": 14,
+      "highlights": [
+        "Listed by its vendor again",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context",
+        "Input added: pdf"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-3.1-flash-lite",
+      "vendor": "google",
+      "name": "Gemini 3.1 Flash-Lite",
+      "event": "listed",
+      "changes": 11,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Gemini 3.1 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-frequency, lightweight tasks. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints.",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-3-pro-preview",
+      "vendor": "google",
+      "name": "Gemini 3 Pro preview",
+      "event": "listed",
+      "changes": 17,
+      "highlights": [
+        "Listed by its vendor again",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google search, structured outputs, thinking, url context",
+        "Input: now text, image, video, audio, pdf"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-3-flash-preview",
+      "vendor": "google",
+      "name": "Gemini 3 Flash preview",
+      "event": "listed",
+      "changes": 10,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now The best model in the world for multimodal understanding, and our most powerful agentic and vibe-coding model yet, delivering richer visuals and deeper interactivity, all built on a foundation of state-of-the-art reasoning.",
+        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-2.5-pro",
+      "vendor": "google",
+      "name": "Gemini 2.5 Pro",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Replacement: now gemini-3.8-flash (gemini-2.5-pro is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.8-flash.)",
+        "Retires: now 2026-12-01",
+        "Status: now retired"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-2.5-flash-lite",
+      "vendor": "google",
+      "name": "Gemini 2.5 Flash-Lite",
+      "event": "listed",
+      "changes": 8,
+      "highlights": [
+        "Listed by its vendor again",
+        "Description: now Our most cost-efficient multimodal model, offering the fastest performance for high-frequency, lightweight tasks. Gemini 2.5 Flash-Lite is best for high-volume classification, simple data extraction, and extremely low-latency applications where budget and speed are the primary constraints.",
+        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-2.5-flash",
+      "vendor": "google",
+      "name": "Gemini 2.5 Flash",
+      "event": "changed",
+      "changes": 3,
+      "highlights": [
+        "Replacement: now gemini-3.5-flash-lite (gemini-2.5-flash is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.5-flash-lite.)",
+        "Retires: now 2026-12-01",
+        "Status: now retired"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-2.0-flash-lite",
+      "vendor": "google",
+      "name": "Gemini 2.0 Flash-Lite",
+      "event": "listed",
+      "changes": 18,
+      "highlights": [
+        "Listed by its vendor again",
+        "Feature: now context caching, function calling, structured outputs",
+        "Input: now audio, images, video, text"
+      ]
+    },
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "model": "gemini-2.0-flash",
+      "vendor": "google",
+      "name": "Gemini 2.0 Flash",
+      "event": "listed",
+      "changes": 18,
+      "highlights": [
+        "Listed by its vendor again",
+        "Feature: now code execution, context caching, function calling, grounding with google maps, grounding with google search, structured outputs",
+        "Input: now audio, images, video, text"
+      ]
+    },
     {
       "at": "2026-12-21T20:24:22.544401347Z",
       "model": "gpt-6.2-cyber",
@@ -2267,223 +2510,6 @@
       "highlights": [
         "Platform id added: Claude Models on Google Cloud (Anthropic managed)",
         "Model page changed (+4942 −3780 chars)"
-      ]
-    },
-    {
-      "at": "2026-11-19T03:28:01.177600021Z",
-      "model": "claude-mythos-5",
-      "vendor": "anthropic",
-      "name": "Claude Mythos 5",
-      "event": "changed",
-      "changes": 2,
-      "highlights": [
-        "Platform id added: Claude Models on Google Cloud (Anthropic managed)",
-        "Model page changed (+4928 −3768 chars)"
-      ]
-    },
-    {
-      "at": "2026-11-18T22:12:38.632505618Z",
-      "model": "gemini-4-neon",
-      "vendor": "google",
-      "name": "Gemini 4 Neon",
-      "event": "changed",
-      "changes": 3,
-      "highlights": [
-        "Knowledge cutoff: now 2026-03",
-        "Open weights: now no",
-        "Sampling parameters: now yes"
-      ]
-    },
-    {
-      "at": "2026-11-18T21:12:25.46010765Z",
-      "model": "gemini-4-neon",
-      "vendor": "google",
-      "name": "Gemini 4 Neon",
-      "event": "changed",
-      "changes": 2,
-      "highlights": [
-        "Default effort: now medium",
-        "Reasoning effort: now xhigh, high, medium, low"
-      ]
-    },
-    {
-      "at": "2026-11-18T20:37:18.20454344Z",
-      "model": "gemini-4-neon",
-      "vendor": "google",
-      "name": "Gemini 4 Neon",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-17T23:12:13.967477009Z",
-      "model": "gpt-6.2-sol",
-      "vendor": "openai",
-      "name": "GPT-6.2 Sol",
-      "event": "changed",
-      "changes": 3,
-      "highlights": [
-        "Codex CLI uses it as its compaction model",
-        "Codex CLI uses it as its default model",
-        "Codex CLI uses it as its subagents' model"
-      ]
-    },
-    {
-      "at": "2026-11-17T23:12:13.967477009Z",
-      "model": "gpt-6.1-sol",
-      "vendor": "openai",
-      "name": "GPT-6.1 Sol",
-      "event": "changed",
-      "changes": 3,
-      "highlights": [
-        "Codex CLI stopped using it as its compaction model",
-        "Codex CLI stopped using it as its default model",
-        "Codex CLI stopped using it as its subagents' model"
-      ]
-    },
-    {
-      "at": "2026-11-17T18:17:00.623975271Z",
-      "model": "gpt-6.2-sol",
-      "vendor": "openai",
-      "name": "GPT-6.2 Sol",
-      "event": "changed",
-      "changes": 7,
-      "highlights": [
-        "Default effort: now medium",
-        "Description: A reasoning model for text, images, and tool use. → Our go-to model for everyday work, from coding to powering agents at scale.",
-        "Open weights: now no"
-      ]
-    },
-    {
-      "at": "2026-11-17T18:17:00.623975271Z",
-      "model": "gpt-6.2-astra",
-      "vendor": "openai",
-      "name": "GPT-6.2 Astra",
-      "event": "changed",
-      "changes": 7,
-      "highlights": [
-        "Default effort: now medium",
-        "Description: A frontier reasoning model for coding and professional work. → Our most capable model for your hardest projects, from start to finish.",
-        "Open weights: now no"
-      ]
-    },
-    {
-      "at": "2026-11-17T17:52:19.903341675Z",
-      "model": "gpt-6.2-sol",
-      "vendor": "openai",
-      "name": "GPT-6.2 Sol",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-17T17:52:19.903341675Z",
-      "model": "gpt-6.2-astra",
-      "vendor": "openai",
-      "name": "GPT-6.2 Astra",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
-    },
-    {
-      "at": "2026-11-17T17:52:19.903341675Z",
-      "model": "gpt-6-astra",
-      "vendor": "openai",
-      "name": "GPT-6 Astra",
-      "event": "changed",
-      "changes": 2,
-      "highlights": [
-        "Description: Our most capable model for the most demanding work. → A reasoning model for complex coding and professional work.",
-        "Model page changed (+154 −203 chars)"
-      ]
-    },
-    {
-      "at": "2026-11-13T07:14:48.993418816Z",
-      "model": "gpt-6.1-terra",
-      "vendor": "openai",
-      "name": "GPT-6.1 Terra",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Sampling parameters: no → yes"
-      ]
-    },
-    {
-      "at": "2026-11-13T07:14:48.993418816Z",
-      "model": "gpt-6-sol",
-      "vendor": "openai",
-      "name": "GPT-6 Sol",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Sampling parameters: no → yes"
-      ]
-    },
-    {
-      "at": "2026-11-13T07:14:48.993418816Z",
-      "model": "gpt-6-luna",
-      "vendor": "openai",
-      "name": "GPT-6 Luna",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Sampling parameters: no → yes"
-      ]
-    },
-    {
-      "at": "2026-11-13T07:14:48.993418816Z",
-      "model": "gpt-5.6-terra",
-      "vendor": "openai",
-      "name": "GPT-5.6 Terra",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Sampling parameters: no → yes"
-      ]
-    },
-    {
-      "at": "2026-11-13T07:14:48.993418816Z",
-      "model": "gpt-5.6-sol",
-      "vendor": "openai",
-      "name": "GPT-5.6 Sol",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Sampling parameters: no → yes"
-      ]
-    },
-    {
-      "at": "2026-11-13T07:14:48.993418816Z",
-      "model": "gpt-5.6-luna",
-      "vendor": "openai",
-      "name": "GPT-5.6 Luna",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Sampling parameters: no → yes"
-      ]
-    },
-    {
-      "at": "2026-11-13T07:14:48.993418816Z",
-      "model": "gpt-5.5",
-      "vendor": "openai",
-      "name": "GPT-5.5",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Sampling parameters: no → yes"
-      ]
-    },
-    {
-      "at": "2026-11-12T22:38:32.071670157Z",
-      "model": "gpt-6-cyber",
-      "vendor": "openai",
-      "name": "GPT-6 Cyber",
-      "event": "changed",
-      "changes": 2,
-      "highlights": [
-        "Name: GPT-6-Cyber → GPT-6 Cyber",
-        "Model page changed (+426 −426 chars)"
       ]
     }
   ]

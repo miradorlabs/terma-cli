@@ -500,8 +500,8 @@
       "name": "Claude Desktop (Code)",
       "role": "default",
       "first": "4.16336.0",
-      "last": "19.39161.7",
-      "builds": 26,
+      "last": "19.56994.0",
+      "builds": 27,
       "current": true,
       "params": {
         "output_config": {
@@ -605,10 +605,6 @@
                   },
                   {
                     "rule": "mcp__ccd_session__dismiss_task",
-                    "source": "cliArg"
-                  },
-                  {
-                    "rule": "mcp__ccd_session__mark_chapter",
                     "source": "cliArg"
                   },
                   {
@@ -995,8 +991,8 @@
       "name": "Claude Desktop (Code)",
       "role": "side_request",
       "first": "4.16336.0",
-      "last": "19.39161.7",
-      "builds": 26,
+      "last": "19.56994.0",
+      "builds": 27,
       "current": true
     }
   ]

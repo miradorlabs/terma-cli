@@ -3,6 +3,63 @@
   "id": "gemini-4-argon",
   "steps": [
     {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: now gemini-4-carbon (gemini-4-argon is deprecated and is no longer available in Google AI Studio. Effective December 15, 2026, API requests to gemini-4-argon from existing projects automatically route to gemini-4-carbon. New projects cannot call gemini-4-argon. Use gemini-4-neon for faster responses.)",
+          "impact": "notable",
+          "before": null,
+          "after": "gemini-4-carbon (gemini-4-argon is deprecated and is no longer available in Google AI Studio. Effective December 15, 2026, API requests to gemini-4-argon from existing projects automatically route to gemini-4-carbon. New projects cannot call gemini-4-argon. Use gemini-4-neon for faster responses.)",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/retires_at",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "retires_at"
+          ],
+          "title": "Retires: now 2026-12-15",
+          "impact": "notable",
+          "before": null,
+          "after": "2026-12-15",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: now retired",
+          "impact": "notable",
+          "before": null,
+          "after": "retired",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T06:53:47.863965591Z",
       "event": "unlisted",
       "changes": [
@@ -1835,41 +1892,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-16T15:44:39.622171458Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+236 −222 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -1,7 +1,7 @@\n > ## AI Agent Context\n-> Get the complete documentation index at: https://aistudio.google.com/llms.txt\n-> Use this file to discover all available pages.\n-> For the full documentation in a single file, fetch: https://aistudio.google.com/llms-full.txt\n+> - Full documentation index: https://aistudio.google.com/llms.txt\n+> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n+> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n \n # What's new in Gemini 4 Argon\n \n",
-          "stats": {
-            "added_chars": 236,
-            "removed_chars": 222
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-16T15:21:40.611120055Z",
-      "steps": 7
+      "last": "2026-11-16T15:44:39.622171458Z",
+      "steps": 8
     }
   ]
 }

@@ -3,6 +3,63 @@
   "id": "gemini-2.5-flash",
   "steps": [
     {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: now gemini-3.5-flash-lite (gemini-2.5-flash is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.5-flash-lite.)",
+          "impact": "notable",
+          "before": null,
+          "after": "gemini-3.5-flash-lite (gemini-2.5-flash is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.5-flash-lite.)",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/retires_at",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "retires_at"
+          ],
+          "title": "Retires: now 2026-12-01",
+          "impact": "notable",
+          "before": null,
+          "after": "2026-12-01",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: now retired",
+          "impact": "notable",
+          "before": null,
+          "after": "retired",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-15T06:53:47.863965591Z",
       "event": "changed",
       "changes": [

@@ -2,15 +2,141 @@
   "schema_version": 1,
   "id": "gemini-robotics-er-1.6-preview",
   "vendor": "google",
-  "name": "gemini-robotics-er-1.6-preview",
+  "name": "Gemini Robotics ER 1.6",
   "family": "gemini-robotics-er",
   "first_seen": "2026-11-11T14:15:45.0307666Z",
-  "listed": false,
-  "facts": {},
-  "provenance": {},
+  "listed": true,
+  "facts": {
+    "description": "Gemini Robotics ER 1.6 is a vision-language model (VLM) that brings Gemini's agentic capabilities to robotics. It's designed for advanced reasoning in the physical world, allowing robots to interpret complex visual data, perform spatial reasoning, and plan actions from natural language commands.",
+    "features": [
+      "code execution",
+      "computer use",
+      "context caching",
+      "file search",
+      "function calling",
+      "grounding with google maps",
+      "grounding with google search",
+      "structured outputs",
+      "thinking",
+      "url context"
+    ],
+    "input_modalities": [
+      "text",
+      "images",
+      "video",
+      "audio"
+    ],
+    "knowledge_cutoff": "2025-01",
+    "max_input": 131072,
+    "max_output": 65536,
+    "name": "Gemini Robotics ER 1.6",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2026-04-14",
+    "replacement": "gemini-robotics-er-2-preview",
+    "retires_at": "2026-08-31",
+    "snapshots": [
+      "gemini-robotics-er-1.6-preview"
+    ],
+    "status": "retired",
+    "structured_outputs": true,
+    "tool_calling": true,
+    "unsupported_features": [
+      "audio generation",
+      "image generation",
+      "live api"
+    ]
+  },
+  "provenance": {
+    "description": {
+      "google-docs": "Gemini Robotics ER 1.6 is a vision-language model (VLM) that brings Gemini's agentic capabilities to robotics. It's designed for advanced reasoning in the physical world, allowing robots to interpret complex visual data, perform spatial reasoning, and plan actions from natural language commands."
+    },
+    "features": {
+      "google-docs": [
+        "code execution",
+        "computer use",
+        "context caching",
+        "file search",
+        "function calling",
+        "grounding with google maps",
+        "grounding with google search",
+        "structured outputs",
+        "thinking",
+        "url context"
+      ]
+    },
+    "input_modalities": {
+      "google-docs": [
+        "text",
+        "images",
+        "video",
+        "audio"
+      ]
+    },
+    "knowledge_cutoff": {
+      "google-docs": "2025-01"
+    },
+    "max_input": {
+      "google-docs": 131072
+    },
+    "max_output": {
+      "google-docs": 65536
+    },
+    "name": {
+      "google-docs": "Gemini Robotics ER 1.6"
+    },
+    "output_modalities": {
+      "google-docs": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "google-docs": true
+    },
+    "released_at": {
+      "google-docs": "2026-04-14"
+    },
+    "replacement": {
+      "google-docs": "gemini-robotics-er-2-preview"
+    },
+    "retires_at": {
+      "google-docs": "2026-08-31"
+    },
+    "snapshots": {
+      "google-docs": [
+        "gemini-robotics-er-1.6-preview"
+      ]
+    },
+    "status": {
+      "google-docs": "retired"
+    },
+    "structured_outputs": {
+      "google-docs": true
+    },
+    "tool_calling": {
+      "google-docs": true
+    },
+    "unsupported_features": {
+      "google-docs": [
+        "audio generation",
+        "image generation",
+        "live api"
+      ]
+    }
+  },
   "disagreements": [],
-  "sources": {},
-  "docs": {},
+  "sources": {
+    "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-robotics-er-1.6-preview"
+  },
+  "docs": {
+    "overview": {
+      "title": "Model page",
+      "url": "https://ai.google.dev/gemini-api/docs/models/gemini-robotics-er-1.6-preview",
+      "text": "> ## AI Agent Context\n> - Full documentation index: https://aistudio.google.com/llms.txt\n> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n\n# Gemini Robotics ER 1.6\n\n> **Warning:**\n> \n> `gemini-robotics-er-1.6-preview` is deprecated and was shut down on August 31,\n> 2026. Migrate to\n> [Gemini Robotics ER 2](/docs/models/gemini-robotics-er-2-preview)\n> (`gemini-robotics-er-2-preview`). See the\n> [deprecations](/docs/deprecations#robotics-deprecated-models) page for details.\n\nGemini Robotics ER 1.6 is a vision-language model (VLM) that brings Gemini's\nagentic capabilities to robotics. It's designed for advanced reasoning in the\nphysical world, allowing robots to interpret complex visual data, perform\nspatial reasoning, and plan actions from natural language commands.\n\n## Documentation {#documentation}\n\nVisit the [Robotics](/docs/robotics-overview) page for full coverage\nof features and capabilities.\n\n## gemini-robotics-er-1.6-preview {#gemini-robotics-er-16-preview}\n\n<table>\n<thead>\n<tr>\n<th>\n\nProperty\n\n</th>\n<th>\n\nDescription\n\n</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<th>\n\nModel code\n\n</th>\n<th>\n\n`gemini-robotics-er-1.6-preview`\n\n</th>\n</tr>\n<tr>\n<td>\n\nSupported data types\n\n</td>\n<td>\n\n**Inputs**\nText, images, video, audio\n**Output**\nText\n\n</td>\n</tr>\n<tr>\n<td>\n\nToken limits[[*]](/docs/tokens)\n\n</td>\n<td>\n\n**Input token limit**\n131,072\n**Output token limit**\n65,536\n\n</td>\n</tr>\n<tr>\n<td>\n\nCapabilities\n\n</td>\n<td>\n\n[**Audio generation**](/docs/speech-generation)\nNot supported\n\n[**Code execution**](/docs/code-execution)\nSupported\n\n[**Computer use**](/docs/computer-use)\nSupported\n\n[**Context caching**](/docs/caching)\nSupported\n\n[**File search**](/docs/file-search)\nSupported\n\n[**Function calling**](/docs/function-calling)\nSupported\n\n[**Grounding with Google Maps**](/docs/maps-grounding)\nSupported\n\n[**Grounding with Google Search**](/docs/google-search)\nSupported\n\n[**Image generation**](/docs/image-generation)\nNot supported\n\n[**Live API**](/docs/live-api)\nNot supported\n\n[**Structured outputs**](/docs/structured-output)\nSupported\n\n[**Thinking**](/docs/thinking)\nSupported\n\n[**URL context**](/docs/url-context)\nSupported\n\n</td>\n</tr>\n<tr>\n<td>\n\nConsumption options\n\n</td>\n<td>\n\n[**Batch API**](/docs/batch-api)\nSupported\n\n[**Flex inference**](/docs/flex-inference)\nSupported\n\n[**Priority inference**](/docs/priority-inference)\nSupported\n\n</td>\n</tr>\n<tr>\n<td>\n\nVersions\n\n</td>\n<td>\n\nRead the [model version patterns](/docs/models#model-versions) for more details.\nShut down: `gemini-robotics-er-1.6-preview`\n\n</td>\n</tr>\n<tr>\n<td>\n\nLatest update\n\n</td>\n<td>\n\nDecember 2025\n\n</td>\n</tr>\n<tr>\n<td>\n\nKnowledge cutoff\n\n</td>\n<td>\n\nJanuary 2025\n\n</td>\n</tr>\n</tbody>\n</table>\n"
+    }
+  },
   "api": null,
   "harnesses": []
 }

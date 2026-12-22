@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "gemini-helium",
+  "steps": [
+    {
+      "at": "2026-12-22T16:25:07.575405386Z",
+      "event": "listed",
+      "changes": []
+    }
+  ]
+}
