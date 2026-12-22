@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T12:31:14.931865926Z",
+  "generated_at": "2026-12-22T13:53:47.87172019Z",
   "versions": [
     {
       "harness": "antigravity",
@@ -49,22 +49,21 @@
       ],
       "support": "supported",
       "previous": "2.1.354",
-      "changes": 10,
+      "changes": 6,
       "categories": {
-        "filesystem": 6,
-        "support": 4
+        "filesystem": 6
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 6,
-        "notable": 4
+        "notable": 0
       },
       "undocumented": 6,
       "highlights": [
-        "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
-        "Terma: Global mode: every commit carries its session now not run on linux/amd64",
-        "Terma: Global mode: every session placed in its project now not run on darwin/arm64"
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
+        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-irinnvpjxbkr.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+        "No longer writes <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh (linux/amd64)"
       ],
       "signing": "valid",
       "needs_checks": true,
@@ -109,27 +108,28 @@
       "name": "Claude Code",
       "version": "2.1.354",
       "released_at": "2026-12-21T18:16:34.665Z",
-      "captured_at": "2026-12-22T07:29:04.503816221Z",
+      "captured_at": "2026-12-22T13:53:47.87172019Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.353",
-      "changes": 30,
+      "changes": 34,
       "categories": {
         "behavior": 3,
         "config": 3,
         "filesystem": 6,
         "hooks": 1,
         "model": 10,
-        "prompt": 7
+        "prompt": 7,
+        "support": 4
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 10,
-        "notable": 20
+        "notable": 24
       },
       "undocumented": 10,
       "highlights": [
@@ -139,8 +139,8 @@
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-22T07:29:04.503816221Z",
-      "attempts": 3
+      "attempted_at": "2026-12-22T13:53:47.87172019Z",
+      "attempts": 4
     },
     {
       "harness": "codex-desktop",

@@ -23,10 +23,10 @@
           "documented": false
         },
         {
-          "id": "filesystem.linux/amd64.paths.<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh",
+          "id": "filesystem.linux/amd64.paths.<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh",
           "category": "filesystem",
           "op": "removed",
-          "title": "No longer writes <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh (linux/amd64)",
+          "title": "No longer writes <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh (linux/amd64)",
           "impact": "informational",
           "documented": false
         },
@@ -52,38 +52,6 @@
           "op": "changed",
           "title": "Command changed: `/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-zvqhxrrkbpkl.sh 2>/dev/null || tru …` (+109 −109 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "support.capabilities.global.commits@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "support.capabilities.global.commits@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every commit carries its session now not run on linux/amd64",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "support.capabilities.global.placement@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "support.capabilities.global.placement@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
-          "impact": "notable",
           "documented": false
         }
       ]
@@ -309,15 +277,15 @@
           "documented": false
         },
         {
-          "id": "filesystem.linux/amd64.paths.<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh",
+          "id": "filesystem.linux/amd64.paths.<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh",
           "category": "filesystem",
           "op": "added",
-          "title": "Now writes <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh (linux/amd64)",
+          "title": "Now writes <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh (linux/amd64)",
           "impact": "informational",
           "documented": false
         },
         {
-          "id": "filesystem.linux/amd64.exec./bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh\n      \n      # No user config file to source\n…",
+          "id": "filesystem.linux/amd64.exec./bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh\n      \n      # No user config file to source\n…",
           "category": "filesystem",
           "op": "changed",
           "title": "Command changed: `/bin/bash -c -l …` (+81 −81 chars) (linux/amd64)",
@@ -325,12 +293,44 @@
           "documented": false
         },
         {
-          "id": "filesystem.linux/amd64.exec./bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …",
+          "id": "filesystem.linux/amd64.exec./bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …",
           "category": "filesystem",
           "op": "changed",
-          "title": "Command changed: `/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh 2>/dev/null || tru …` (+109 −109 chars) (linux/amd64)",
+          "title": "Command changed: `/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh 2>/dev/null || tru …` (+109 −109 chars) (linux/amd64)",
           "impact": "informational",
           "documented": false
+        },
+        {
+          "id": "support.capabilities.global.commits@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.commits@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every commit carries its session now not run on linux/amd64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
+          "impact": "notable",
+          "documented": true
         }
       ]
     },

@@ -3,7 +3,7 @@
   "harness": "claude",
   "version": "2.1.354",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-22T07:29:04.503816221Z",
+  "captured_at": "2026-12-22T13:53:47.87172019Z",
   "capture": {
     "command": [
       "claude",
@@ -20,25 +20,25 @@
       "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live."
     ],
     "sections": {
-      "behavior": "2026-12-22T07:29:04.503816221Z",
-      "binary": "2026-12-22T07:29:04.503816221Z",
+      "behavior": "2026-12-22T13:53:47.87172019Z",
+      "binary": "2026-12-22T13:53:47.87172019Z",
       "caching": "2026-12-21T18:41:14.459496757Z",
-      "cli": "2026-12-22T07:29:04.503816221Z",
+      "cli": "2026-12-22T13:53:47.87172019Z",
       "config": "2026-12-21T18:41:14.459496757Z",
-      "filesystem": "2026-12-22T07:29:04.503816221Z",
-      "hooks": "2026-12-22T07:29:04.503816221Z",
+      "filesystem": "2026-12-22T13:53:47.87172019Z",
+      "hooks": "2026-12-22T13:53:47.87172019Z",
       "model": "2026-12-21T18:41:14.459496757Z",
-      "network": "2026-12-22T07:29:04.503816221Z",
+      "network": "2026-12-22T13:53:47.87172019Z",
       "prompt": "2026-12-21T18:41:14.459496757Z",
       "request": "2026-12-21T18:41:14.459496757Z",
       "side_requests": "2026-12-21T18:41:14.459496757Z",
       "storage": "2026-12-22T07:29:04.503816221Z",
-      "support": "2026-12-21T18:41:14.459496757Z",
+      "support": "2026-12-22T13:53:47.87172019Z",
       "telemetry": "2026-12-21T18:41:14.459496757Z",
       "tools": "2026-12-21T18:41:14.459496757Z"
     },
-    "attempted_at": "2026-12-22T07:29:04.503816221Z",
-    "attempts": 3,
+    "attempted_at": "2026-12-22T13:53:47.87172019Z",
+    "attempts": 4,
     "announcement_pending": true
   },
   "model": {
@@ -822,9 +822,9 @@
         "429": {
           "attempts": 4,
           "backoff_ms": [
-            2114,
-            2215,
-            2283
+            2276,
+            2375,
+            2217
           ],
           "failed": 3,
           "failed_first": 3,
@@ -836,8 +836,8 @@
         "529": {
           "attempts": 3,
           "backoff_ms": [
-            2356,
-            2176
+            2324,
+            2281
           ],
           "error": "API Error: Repeated 529 Overloaded errors. The API is at capacity — this is usually temporary. Try again in a moment. If it persists, check your inference gateway (<local>).",
           "failed": 3,
@@ -3790,7 +3790,7 @@
             "context_window_size": 1000000
           },
           "cwd": "<repo>/sub",
-          "duration_ms": 1555,
+          "duration_ms": 746,
           "effort": {
             "level": "medium"
           },
@@ -3809,7 +3809,7 @@
           "tool_name": "Agent",
           "tool_response": {
             "adviceNotes": [],
-            "agentId": "a6086a22715deff89",
+            "agentId": "a311eda0d19ba657d",
             "agentType": "general-purpose",
             "canContinueAgent": true,
             "content": [
@@ -3836,7 +3836,7 @@
             "toolsUsed": [
               "Read"
             ],
-            "totalDurationMs": 1555,
+            "totalDurationMs": 746,
             "totalTokens": 16,
             "totalToolUseCount": 1,
             "usage": {
@@ -4208,13 +4208,13 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "af978d52b52633fd0",
+          "agent_id": "a07d143ebf5869384",
           "agent_type": "general-purpose",
           "context_window": {
             "context_window_size": 1000000
           },
           "cwd": "<repo>/sub",
-          "duration_ms": 16,
+          "duration_ms": 2,
           "effort": {
             "level": "medium"
           },
@@ -4719,7 +4719,7 @@
           "background_tasks": [
             {
               "description": "teammate check",
-              "id": "tawqcjts4",
+              "id": "tvjys3pkr",
               "status": "running",
               "type": "teammate"
             }
@@ -4918,7 +4918,7 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "af978d52b52633fd0",
+          "agent_id": "a07d143ebf5869384",
           "agent_type": "general-purpose",
           "cwd": "<repo>/sub",
           "hook_event_name": "SubagentStart",
@@ -4993,14 +4993,14 @@
           "NoDefaultCurrentDirectoryInExePath": "1"
         },
         "example": {
-          "agent_id": "af978d52b52633fd0",
-          "agent_transcript_path": "<claude-config>/projects/<project>/<session>/subagents/agent-af978d52b52633fd0.jsonl",
+          "agent_id": "a07d143ebf5869384",
+          "agent_transcript_path": "<claude-config>/projects/<project>/<session>/subagents/agent-a07d143ebf5869384.jsonl",
           "agent_type": "general-purpose",
           "background_tasks": [
             {
               "agent_type": "general-purpose",
               "description": "check",
-              "id": "af978d52b52633fd0",
+              "id": "a07d143ebf5869384",
               "status": "running",
               "type": "subagent"
             }
@@ -5824,7 +5824,6 @@
         ]
       },
       "claude attach": {
-        "description": "Open a background session in this terminal. <id> is the short id that `claude --bg` prints and `claude agents` lists. Part of the session name works too",
         "helped": true,
         "usage": [
           "Usage: claude attach <id|name>"
@@ -5993,7 +5992,6 @@
         ]
       },
       "claude logs": {
-        "description": "Print a background session's recent terminal output",
         "helped": true,
         "usage": [
           "Usage: claude logs <id|name>"
@@ -6180,7 +6178,6 @@
         ]
       },
       "claude respawn": {
-        "description": "Restart a background session, or all of them with --all, so it runs the current Claude Code version",
         "helped": true,
         "usage": [
           "Usage: claude respawn <id>|--all"
@@ -6637,7 +6634,7 @@
             ]
           },
           "tengu_attachment_compute_duration": {
-            "count": 4,
+            "count": 1,
             "fields": [
               "additional_metadata",
               "betas",
@@ -14072,23 +14069,23 @@
       "dropped": {
         "dev": 38,
         "helpers": 14,
-        "hooks": 304,
+        "hooks": 302,
         "libraries": 323,
         "machine": 13,
         "path-search": 75,
-        "proc": 379,
+        "proc": 381,
         "self": 2,
         "sys": 18,
         "system": 631,
         "test": 10
       },
       "exec": {
-        "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh\n      \n      # No user config file to source\n…": {
+        "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh\n      \n      # No user config file to source\n…": {
           "argv": [
             "/bin/bash",
             "-c",
             "-l",
-            "\n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh\n      \n      # No user config file to source\n…"
+            "\n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh\n      \n      # No user config file to source\n…"
           ],
           "by": "claude",
           "count": 1,
@@ -14099,11 +14096,11 @@
           "purpose": "the shell snapshot: captures the login shell's environment for the shell tool",
           "role": "harness"
         },
-        "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …": {
+        "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …": {
           "argv": [
             "/bin/bash",
             "-c",
-            "source <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
+            "source <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
           ],
           "by": "claude",
           "count": 1,
@@ -14694,7 +14691,7 @@
           "by": "bash",
           "count": 1,
           "parents": [
-            "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
+            "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
           ],
           "phases": [
             "turn"
@@ -14711,7 +14708,7 @@
           "by": "bash",
           "count": 1,
           "parents": [
-            "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
+            "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …"
           ],
           "phases": [
             "turn"
@@ -14727,7 +14724,7 @@
           "by": "bash",
           "count": 1,
           "parents": [
-            "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh\n      \n      # No user config file to source\n…"
+            "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh\n      \n      # No user config file to source\n…"
           ],
           "phases": [
             "turn"
@@ -15699,7 +15696,7 @@
             "turn"
           ]
         },
-        "<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh": {
+        "<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh": {
           "ops": [
             "stat",
             "read",
@@ -15762,14 +15759,6 @@
           ],
           "phases": [
             "startup"
-          ]
-        },
-        "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json": {
-          "ops": [
-            "probe"
-          ],
-          "phases": [
-            "exit"
           ]
         },
         "<claude-config>/themes": {
@@ -17873,7 +17862,12 @@
           }
         }
       },
-      "tracer": "strace"
+      "tracer": "strace",
+      "unobserved": {
+        "paths": [
+          "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json"
+        ]
+      }
     }
   },
   "binary": {
@@ -17897,7 +17891,7 @@
         "sha256": "80871fc96487042b473ff3e7340af22d12ab6507cb9690f24d1203a3646f968e",
         "subject": "Developer ID Application: Anthropic PBC (Q6L2SF6YDW)"
       },
-      "checked_at": "2026-12-22T07:17:15.777044Z",
+      "checked_at": "2026-12-22T13:42:36.553802Z",
       "format": "developer-id",
       "hardened_runtime": true,
       "identifier": "com.anthropic.claude-code",
@@ -17914,25 +17908,29 @@
         "id": "global.commits",
         "label": "Global mode: every commit carries its session",
         "platform": "darwin/arm64",
-        "result": "pass"
+        "result": "not run",
+        "why": "The test did not create all repository commits"
       },
       {
         "id": "global.commits",
         "label": "Global mode: every commit carries its session",
         "platform": "linux/amd64",
-        "result": "pass"
+        "result": "not run",
+        "why": "The test did not create all repository commits"
       },
       {
         "id": "global.placement",
         "label": "Global mode: every session placed in its project",
         "platform": "darwin/arm64",
-        "result": "pass"
+        "result": "not run",
+        "why": "Terma setup failed before the compatibility check could run"
       },
       {
         "id": "global.placement",
         "label": "Global mode: every session placed in its project",
         "platform": "linux/amd64",
-        "result": "pass"
+        "result": "not run",
+        "why": "Terma setup failed before the compatibility check could run"
       },
       {
         "id": "relay.cold_start",

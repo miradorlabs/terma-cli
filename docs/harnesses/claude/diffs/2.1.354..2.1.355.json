@@ -3,23 +3,22 @@
   "harness": "claude",
   "from": "2.1.354",
   "to": "2.1.355",
-  "generated_at": "2026-12-22T12:31:14.931865926Z",
+  "generated_at": "2026-12-22T13:53:47.87172019Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "text": "- Bug fixes and reliability improvements"
   },
   "summary": {
-    "changes": 10,
+    "changes": 6,
     "categories": {
-      "filesystem": 6,
-      "support": 4
+      "filesystem": 6
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 6,
-      "notable": 4
+      "notable": 0
     },
     "undocumented": 6
   },
@@ -71,16 +70,16 @@
       "documented": false
     },
     {
-      "id": "filesystem.linux/amd64.paths.<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh",
+      "id": "filesystem.linux/amd64.paths.<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh",
       "category": "filesystem",
       "op": "removed",
       "path": [
         "filesystem",
         "linux/amd64",
         "paths",
-        "<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh"
+        "<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh"
       ],
-      "title": "No longer writes <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh (linux/amd64)",
+      "title": "No longer writes <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh (linux/amd64)",
       "impact": "informational",
       "before": {
         "ops": [
@@ -148,9 +147,9 @@
       ],
       "title": "Command changed: `/bin/bash -c -l …` (+81 −81 chars) (linux/amd64)",
       "impact": "informational",
-      "before": "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh\n      \n      # No user config file to source\n…",
+      "before": "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh\n      \n      # No user config file to source\n…",
       "after": "/bin/bash -c -l \n      \\builtin echo '--- claude-code-snapshot-started ---'\n      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-zvqhxrrkbpkl.sh\n      \n      # No user config file to source\n…",
-      "text_diff": "@@ -3,7 +3,7 @@\n -l \n       \\builtin echo '--- claude-code-snapshot-started\n ---'\n-      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh\n+      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-zvqhxrrkbpkl.sh\n       \n       # No user config file to source\n …\n",
+      "text_diff": "@@ -3,7 +3,7 @@\n -l \n       \\builtin echo '--- claude-code-snapshot-started\n ---'\n-      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh\n+      SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-zvqhxrrkbpkl.sh\n       \n       # No user config file to source\n …\n",
       "stats": {
         "added_chars": 81,
         "removed_chars": 81
@@ -171,106 +170,14 @@
       ],
       "title": "Command changed: `/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-zvqhxrrkbpkl.sh 2>/dev/null || tru …` (+109 −109 chars) (linux/amd64)",
       "impact": "informational",
-      "before": "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …",
+      "before": "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …",
       "after": "/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-zvqhxrrkbpkl.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;[:cntrl:]][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; …",
-      "text_diff": "@@ -1,5 +1,5 @@\n /bin/bash\n--c source <claude-config>/shell-snapshots/snapshot-bash-trpqlgehjrbk.sh 2>/dev/null || true && \\builtin shopt\n+-c source <claude-config>/shell-snapshots/snapshot-bash-zvqhxrrkbpkl.sh 2>/dev/null || true && \\builtin shopt\n -u extglob failglob 2>/dev/null || true && { \\builtin unalias\n -- 'which'; \\builtin unset\n -f\n",
+      "text_diff": "@@ -1,5 +1,5 @@\n /bin/bash\n--c source <claude-config>/shell-snapshots/snapshot-bash-vsmlfvvwwkbi.sh 2>/dev/null || true && \\builtin shopt\n+-c source <claude-config>/shell-snapshots/snapshot-bash-zvqhxrrkbpkl.sh 2>/dev/null || true && \\builtin shopt\n -u extglob failglob 2>/dev/null || true && { \\builtin unalias\n -- 'which'; \\builtin unset\n -f\n",
       "stats": {
         "added_chars": 109,
         "removed_chars": 109
       },
       "terma": null,
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "support.capabilities.global.commits@darwin/arm64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.commits@darwin/arm64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.commits"
-        ]
-      },
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "support.capabilities.global.commits@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.commits@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every commit carries its session now not run on linux/amd64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.commits"
-        ]
-      },
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "support.capabilities.global.placement@darwin/arm64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.placement@darwin/arm64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.placement"
-        ]
-      },
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "support.capabilities.global.placement@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.placement@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.placement"
-        ]
-      },
       "source": null,
       "documented": false
     }
