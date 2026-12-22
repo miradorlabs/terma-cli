@@ -93,7 +93,7 @@ func (rig *switchRig) switchTo(user string, org organization, project string) {
 	if err != nil {
 		rig.t.Fatal(err)
 	}
-	if err := testApp.storeLogin(context.Background(), cfg, storedSessionOf(rig.f, user), nil); err != nil {
+	if err := testApp.storeLogin(context.Background(), cfg, storedSessionOf(rig.f, user), nil, rig.t.Output()); err != nil {
 		rig.t.Fatal(err)
 	}
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {

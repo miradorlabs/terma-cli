@@ -203,6 +203,8 @@ func TestOnlyAnEndedSessionEndsTheSignInOnTheRecoverRoute(t *testing.T) {
 		"401 ended without code": {status: 401, body: `{"error":{"reason":"SESSION_ENDED","message":"over"}}`, ended: true},
 		"401 missing credential": {status: 401, body: missingCredential},
 		"401 lost race":          {status: 401, body: `{"error":{"code":"UNAUTHENTICATED","message":"invalid refresh token"}}`},
+		"401 replaced":           {status: 401, body: replacedAnswer, ended: true},
+		"403 replaced":           {status: 403, body: replacedAnswer},
 		"401 retired":            {status: 401, body: `{"error":{"code":"UNAUTHENTICATED","reason":"SIGN_IN_RETIRED","message":"retired"}}`},
 		"401 text":               {status: 401, body: "Unauthorized\n"},
 		"400":                    {status: 400, body: `{"error":{"code":"INVALID_ARGUMENT","message":"bad"}}`},
@@ -317,7 +319,7 @@ func TestARecoveryThatLostARaceTakesTheStoredPair(t *testing.T) {
 	for name, answer := range map[string]struct {
 		status int
 		body   string
-	}{"401": {401, `{"error":{"code":"UNAUTHENTICATED","message":"invalid refresh token"}}`}, "409": {409, supersededAnswer}} {
+	}{"replaced": {401, replacedAnswer}, "401": {401, `{"error":{"code":"UNAUTHENTICATED","message":"invalid refresh token"}}`}, "409": {409, supersededAnswer}} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				cred := expiredPair()

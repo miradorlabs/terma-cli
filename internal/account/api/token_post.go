@@ -64,7 +64,7 @@ func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func
 		case ok && apiErr.SignInRetired():
 			return nil, fmt.Errorf("%w: %w: %w", auth.ErrSignInRetired, auth.ErrNotLoggedIn, apiErr)
 		case !ok || !apiErr.Unauthenticated():
-		case body.GrantType == "refresh_token" && apiErr.Code != "UNAUTHENTICATED" && !apiErr.SessionEnded():
+		case body.GrantType == "refresh_token" && apiErr.Code != "UNAUTHENTICATED" && !apiErr.SessionEnded() && !apiErr.RefreshReplaced():
 			return nil, bare401Error{apiErr}
 		default:
 			return nil, fmt.Errorf("%w: %w", auth.ErrNotLoggedIn, apiErr)

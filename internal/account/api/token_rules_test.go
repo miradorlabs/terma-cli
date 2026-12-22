@@ -67,6 +67,9 @@ func (s *refreshScript) serve(w http.ResponseWriter, r *http.Request) {
 	case "429":
 		w.WriteHeader(http.StatusTooManyRequests)
 		w.Write([]byte(`{"error":{"code":"TOO_MANY_REQUESTS","message":"slow down"}}`))
+	case "replaced":
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(replacedAnswer))
 	case "401":
 		w.WriteHeader(http.StatusUnauthorized)
 		w.Write([]byte(`{"error":{"code":"UNAUTHENTICATED","message":"invalid refresh token"}}`))
@@ -132,22 +135,53 @@ func TestRefreshSendsNoBearer(t *testing.T) {
 }
 
 func TestSupersededRefreshTakesTheStoredPair(t *testing.T) {
-	script := &refreshScript{answers: []string{"409"}}
-	c := expiredClient(t, script)
-	script.onAnswer = func(int) {
-		won := map[string]*auth.Credential{config.DefaultProfile: {AccessToken: "access-won", RefreshToken: "refresh-won",
-			ExpiresAt: time.Now().Add(time.Hour), SessionID: "session-test", AuthURL: c.authURL}}
-		data, _ := json.Marshal(won)
-		_ = os.WriteFile(config.CredentialsPath(c.dir), data, 0o600)
+	for _, answer := range []string{"409", "replaced"} {
+		t.Run(answer, func(t *testing.T) {
+			script := &refreshScript{answers: []string{answer}}
+			c := expiredClient(t, script)
+			script.onAnswer = func(int) {
+				won := map[string]*auth.Credential{config.DefaultProfile: {AccessToken: "access-won", RefreshToken: "refresh-won",
+					ExpiresAt: time.Now().Add(time.Hour), SessionID: "session-test", AuthURL: c.authURL}}
+				data, _ := json.Marshal(won)
+				_ = os.WriteFile(config.CredentialsPath(c.dir), data, 0o600)
+			}
+			if err := c.Refresh(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if sent := script.sent(); len(sent) != 1 {
+				t.Fatalf("presented %v, want one refresh", sent)
+			}
+			if c.Credential().AccessToken != "access-won" {
+				t.Fatalf("held %q, want the stored winner's pair", c.Credential().AccessToken)
+			}
+		})
 	}
-	if err := c.Refresh(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if sent := script.sent(); len(sent) != 1 {
-		t.Fatalf("presented %v, want one refresh", sent)
-	}
-	if c.Credential().AccessToken != "access-won" {
-		t.Fatalf("held %q, want the stored winner's pair", c.Credential().AccessToken)
+}
+
+const replacedAnswer = `{"error":{"code":"UNAUTHENTICATED","message":"use the winner","reason":"REFRESH_REPLACED"}}`
+
+func TestReplacedRefreshNeverRetriesTheLosingToken(t *testing.T) {
+	for _, age := range []time.Duration{5 * time.Second, time.Hour} {
+		t.Run(age.String(), func(t *testing.T) {
+			script := &refreshScript{answers: []string{"replaced", "ok"}}
+			c := expiredClient(t, script)
+			cred := storedPair(t, c)
+			cred.RefreshInDoubtSince = time.Now().Add(-age)
+			if err := auth.UpdateCredential(c.dir, c.profile, cred); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				if err := c.Refresh(t.Context()); !errors.Is(err, auth.ErrNotLoggedIn) {
+					t.Fatalf("refresh returned %v", err)
+				}
+			}
+			if len(script.sent()) != 1 {
+				t.Fatal("replayed the replaced token")
+			}
+			if _, err := auth.LoadCredential(c.dir, c.profile); !errors.Is(err, auth.ErrNotLoggedIn) {
+				t.Fatal("did not remove the unusable pair")
+			}
+		})
 	}
 }
 
@@ -578,25 +612,17 @@ func TestARefreshInDoubtRetriesPastAnAnswerThatRotatedNothing(t *testing.T) {
 	}
 }
 
-func TestALongRetryAfterIsCutToTheBudget(t *testing.T) {
+func TestALongRetryAfterDefersTheNextAttempt(t *testing.T) {
 	shortRetries(t, 500*time.Millisecond, 10*time.Millisecond)
 	script := &refreshScript{answers: []string{"503", "ok"}}
 	c := expiredClient(t, script)
-	start := time.Now()
-	var second time.Duration
-	script.onAnswer = func(n int) {
-		if n == 1 {
-			second = time.Since(start)
-		}
+	requireUnavailable(t, c.Refresh(t.Context()))
+	requireUnavailable(t, c.Refresh(t.Context()))
+	if sent := script.sent(); len(sent) != 1 {
+		t.Fatalf("sent %v while the server asked us to wait", sent)
 	}
-	if err := c.Refresh(context.Background()); err != nil {
-		t.Fatalf("refresh: %v", err)
-	}
-	if sent := script.sent(); len(sent) != 2 || sent[1] != "refresh-0" {
-		t.Fatalf("presented %v, want refresh-0 again", sent)
-	}
-	if second > 500*time.Millisecond {
-		t.Fatalf("the retry started %v after the first, past the budget", second)
+	if got := storedPair(t, c); got.RefreshInDoubtSince.IsZero() {
+		t.Fatal("lost the in-doubt mark")
 	}
 }
 

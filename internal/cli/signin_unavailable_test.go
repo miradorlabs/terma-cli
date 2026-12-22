@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -90,5 +91,63 @@ func TestAnUnavailableSignInIsReportedAsUnavailable(t *testing.T) {
 	}(), true)
 	if failure == nil || failure.Code != tokenUnavailable {
 		t.Fatalf("failure = %+v, want %s", failure, tokenUnavailable)
+	}
+}
+
+func TestSetupRevokesAnInterruptedSessionOnlyOnTheSafeRoute(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusUnauthorized, http.StatusNotFound, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			f := newFakeAuth(t)
+			authSandbox(t, f)
+			cfg := signInWithAnInterruptedRefresh(t, f)
+			fresh := storedSession(f)
+			fresh.SessionID = "s-new"
+			fresh.RefreshToken = refreshTokenPrefix + "new"
+			inner := f.srv.Config.Handler
+			called := make(chan bool, 1)
+			f.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/v1/auth/user/revoke/interrupted" {
+					inner.ServeHTTP(w, r)
+					return
+				}
+				var body struct {
+					RefreshToken string `json:"refresh_token"`
+				}
+				stored, err := auth.LoadCredential(testApp.dir, cfg.ProfileName)
+				valid := err == nil && stored.SessionID == fresh.SessionID &&
+					r.Method == http.MethodPost && r.Header.Get("Authorization") == "" &&
+					json.NewDecoder(r.Body).Decode(&body) == nil && body.RefreshToken == storedSession(f).RefreshToken
+				select {
+				case called <- valid:
+				default:
+					t.Error("duplicate revocation")
+				}
+				w.WriteHeader(status)
+				if status == http.StatusOK {
+					w.Write([]byte(`{"enforcement":"ENFORCED"}`))
+				}
+			})
+			if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); ok || err != nil {
+				t.Fatal("expected a fresh login", err)
+			}
+			var warnings bytes.Buffer
+			if err := testApp.storeLogin(t.Context(), cfg, fresh, nil, &warnings); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case ok := <-called:
+				if !ok {
+					t.Fatal("wrong credential, bearer, method or ordering")
+				}
+			default:
+				t.Fatal("missing interrupted revoke")
+			}
+			if f.revokes.Load() != 0 {
+				t.Fatal("fell back to a family-wide revoke")
+			}
+			if strings.Contains(warnings.String(), "previous session may still be active") != (status != http.StatusOK) {
+				t.Fatalf("warnings: %q", warnings.String())
+			}
+		})
 	}
 }

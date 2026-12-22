@@ -93,6 +93,10 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 			}
 			return c.settle(tx, current, clean, err)
 		case refreshOver:
+			if apiErr, ok := errors.AsType[*Error](err); ok && apiErr.RefreshReplaced() && c.adoptStored(tx, current) {
+				return nil
+			}
+			c.resumeRenewal(current.RefreshToken)
 			_ = c.endSignIn(tx, current)
 			return fmt.Errorf("%w: session expired, run `terma setup`", err)
 		case refreshSuperseded:
@@ -104,38 +108,31 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 				return c.pauseRenewal(current.RefreshToken, err)
 			}
 			superseded = true
-		case refreshInDoubt:
-			clean = false
-			if startedInDoubt {
-				if !withinBudget(started, first, startedInDoubt, refreshAttemptBudget/10) {
+		case refreshInDoubt, refreshUnspent:
+			if kind == refreshUnspent {
+				if !clean && errors.Is(err, errPastBudget) {
 					return recoverSignIn()
+				}
+				if clean || !retryable(err) {
+					return c.settle(tx, current, clean, err)
+				}
+				wait = cmp.Or(retryAfterOf(err), defaultRetryAfter)
+			}
+			clean = false
+			delay, ok := retryWait(started, first, startedInDoubt, wait)
+			if after := retryAfterOf(err); after > 0 && (!ok || delay < after) {
+				if _, markErr := c.markInDoubt(tx, current, spentLongAgo); markErr != nil {
+					return c.pauseRenewal(current.RefreshToken, errors.Join(err, markErr))
 				}
 				return c.pauseRenewal(current.RefreshToken, err)
 			}
-			wait, ok := retryWait(started, first, startedInDoubt, wait)
 			if !ok {
 				return recoverSignIn()
 			}
-			time.Sleep(wait)
-		default:
-			if !clean && errors.Is(err, errPastBudget) {
-				return recoverSignIn()
+			if startedInDoubt {
+				return c.pauseRenewal(current.RefreshToken, err)
 			}
-			if !clean && retryable(err) {
-				if startedInDoubt {
-					if !withinBudget(started, first, startedInDoubt, refreshAttemptBudget/10) {
-						return recoverSignIn()
-					}
-					return c.pauseRenewal(current.RefreshToken, err)
-				}
-				wait, ok := retryWait(started, first, startedInDoubt, cmp.Or(retryAfterOf(err), defaultRetryAfter))
-				if !ok {
-					return recoverSignIn()
-				}
-				time.Sleep(wait)
-				continue
-			}
-			return c.settle(tx, current, clean, err)
+			time.Sleep(delay)
 		}
 	}
 }
@@ -177,7 +174,7 @@ func retryable(err error) bool {
 
 func retryAfterOf(err error) time.Duration {
 	if apiErr, ok := errors.AsType[*Error](err); ok {
-		return apiErr.RetryAfter
+		return max(apiErr.RetryAfter, retryAfter(apiErr.RetryAfterHeader))
 	}
 	return 0
 }
@@ -203,7 +200,7 @@ func classifyRefresh(err error) (kind int, wait time.Duration) {
 	case isAPI && apiErr.Superseded():
 		return refreshSuperseded, 0
 	case isAPI && (apiErr.StatusCode >= 500 || apiErr.StatusCode == http.StatusRequestTimeout):
-		return refreshInDoubt, cmp.Or(apiErr.RetryAfter, defaultRetryAfter)
+		return refreshInDoubt, cmp.Or(retryAfterOf(err), defaultRetryAfter)
 	case errors.Is(err, errPastBudget):
 		return refreshUnspent, 0
 	case isBare401(err):

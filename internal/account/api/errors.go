@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,6 +30,7 @@ const (
 	ReasonRefreshSuperseded        = "REFRESH_SUPERSEDED"
 	ReasonSignInRetired            = "SIGN_IN_RETIRED"
 	ReasonSessionEnded             = "SESSION_ENDED"
+	ReasonRefreshReplaced          = "REFRESH_REPLACED"
 )
 
 func (e *Error) OrgNotAccessible() bool {
@@ -43,6 +45,10 @@ func (e *Error) SignInRetired() bool { return e.Reason == ReasonSignInRetired }
 
 func (e *Error) SessionEnded() bool {
 	return e.StatusCode == http.StatusUnauthorized && e.Reason == ReasonSessionEnded
+}
+
+func (e *Error) RefreshReplaced() bool {
+	return e.StatusCode == http.StatusUnauthorized && e.Reason == ReasonRefreshReplaced
 }
 
 func (e *Error) Superseded() bool {
@@ -97,7 +103,7 @@ func parseError(resp *http.Response) error {
 			Details []map[string]any `json:"details"`
 		} `json:"error"`
 	}
-	apiErr := &Error{StatusCode: resp.StatusCode, RetryAfter: retryAfter(resp.Header.Get("Retry-After")), RetryAfterHeader: resp.Header.Get("Retry-After")}
+	apiErr := &Error{StatusCode: resp.StatusCode, RetryAfter: min(retryAfter(resp.Header.Get("Retry-After")), time.Minute), RetryAfterHeader: resp.Header.Get("Retry-After")}
 	if json.Unmarshal(body, &envelope) == nil && envelope.Error.Message != "" {
 		apiErr.Code = envelope.Error.Code
 		apiErr.Reason = envelope.Error.Reason
@@ -124,5 +130,5 @@ func retryAfter(v string) time.Duration {
 	if err != nil || n <= 0 {
 		return 0
 	}
-	return min(time.Duration(n)*time.Second, time.Minute)
+	return min(time.Duration(n), math.MaxInt64/time.Second) * time.Second
 }

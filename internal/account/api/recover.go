@@ -42,7 +42,10 @@ func (c *Client) recoverSignIn(ctx context.Context, tx *auth.Tx, current *auth.C
 		c.resumeRenewal(current.RefreshToken)
 		return c.keepRotation(tx, current, c.credentialFrom(resp))
 	}
-	if apiErr, ok := errors.AsType[*Error](err); ok && apiErr.SessionEnded() {
+	if apiErr, ok := errors.AsType[*Error](err); ok && (apiErr.SessionEnded() || apiErr.RefreshReplaced()) {
+		if apiErr.RefreshReplaced() && c.adoptStored(tx, current) {
+			return nil
+		}
 		c.resumeRenewal(current.RefreshToken)
 		return c.endSignIn(tx, current)
 	}
@@ -60,6 +63,7 @@ func (c *Client) adoptStored(tx *auth.Tx, current *auth.Credential) bool {
 	if err != nil || stored.SessionID != current.SessionID || stored.RefreshToken == current.RefreshToken {
 		return false
 	}
+	c.resumeRenewal(current.RefreshToken)
 	c.replace(stored)
 	return true
 }
@@ -80,7 +84,8 @@ func (c *Client) pauseRenewal(refreshToken string, err error) error {
 	renewalPauses.Lock()
 	defer renewalPauses.Unlock()
 	key := c.pauseKey(refreshToken)
-	wait := min(max(cmp.Or(2*renewalPauses.of[key].wait, defaultRetryAfter), retryAfterOf(err)), maxRenewalPause)
+	backoff := min(2*min(renewalPauses.of[key].wait, maxRenewalPause), maxRenewalPause)
+	wait := max(cmp.Or(backoff, defaultRetryAfter), retryAfterOf(err))
 	renewalPauses.of[key] = renewalPause{until: time.Now().Round(0).Add(wait), wait: wait, cause: cause}
 	return unavailable(cause)
 }
