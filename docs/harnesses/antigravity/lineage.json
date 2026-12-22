@@ -3,8 +3,8 @@
   "harness": "antigravity",
   "window": {
     "oldest": "1.5.29",
-    "newest": "1.6.1",
-    "builds": 6
+    "newest": "1.6.2",
+    "builds": 7
   },
   "items": {
     "cli.commands.agy acp": {
@@ -870,8 +870,8 @@
       "ranges": [
         {
           "since": "1.5.29",
-          "until": null,
-          "removed": null
+          "until": "1.6.1",
+          "removed": "1.6.2"
         }
       ],
       "since_bounded": false
@@ -969,8 +969,8 @@
       "ranges": [
         {
           "since": "1.5.29",
-          "until": null,
-          "removed": null
+          "until": "1.6.1",
+          "removed": "1.6.2"
         }
       ],
       "since_bounded": false
@@ -1701,6 +1701,28 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.AGY_DH_SLOT_E001": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.6.2",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.AGY_DH_SLOT_S001": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.6.2",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.AGY_ERROR": {
       "kind": "env_var",
       "ranges": [
@@ -2223,8 +2245,8 @@
       "ranges": [
         {
           "since": "1.6.1",
-          "until": null,
-          "removed": null
+          "until": "1.6.1",
+          "removed": "1.6.2"
         }
       ],
       "since_bounded": true
@@ -2701,6 +2723,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.GOOGLE_CLOUD_LOCATION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.6.2",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.GOOGLE_DEBUG_ON_FAILURE": {
       "kind": "env_var",

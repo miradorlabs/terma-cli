@@ -1,0 +1,472 @@
+{
+  "schema_version": 1,
+  "harness": "antigravity",
+  "from": "1.6.1",
+  "to": "1.6.2",
+  "generated_at": "2026-12-22T07:29:04.503816221Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
+    "text": "- Added `/rewind` (and `/undo`) and double-`Esc` rewind to `--remote-agent` sessions, returning a remote conversation to an earlier message and restoring your prompt draft if the rewind fails.\n- Added a review step in `/plugin` that shows a plugin's hooks and the commands they run before you install it or enable one awaiting review, plus a `needs review` badge on plugins that stay off until you review them.\n- Added support for subagents to run on any Gemini model enabled in your model picker, in addition to the built-in model tiers, when the main conversation uses a Gemini model on a personal Google Account.\n- Changed permission rules so a saved `allow` rule no longer overrides an `ask` rule for the same target: `ask` now always wins unless you approve the action for the current conversation. `strict` tool permission mode also now prompts for browser downloads that have a saved `allow` rule.\n- Changed the telemetry choice in first-run setup to follow your account's existing setting and to stay unchecked until that setting has loaded (previously it always started checked). Where telemetry is turned off for your account, setup hides the checkbox and `Enable Telemetry` in `/config` is disabled with the reason.\n- Changed the default model when using a Gemini API key to the top recommended Gemini model.\n- Changed the `default` option of `Agent Mode` in `/config` to read `request review`, since `auto` is the actual default mode; saved settings, behavior, and `--mode` values are unchanged.\n- Changed how local HTML `<agent-embed>` widgets appear in chat: the CLI renders the Markdown file saved next to the HTML file (same name, `.md`) when there is one, and otherwise shows a clickable link. HTML reports without a matching Markdown file are no longer converted to inline text.\n- Improved agent speed by running up to 16 consecutive parallel-safe tool calls from the same turn at once instead of one at a time.\n- Improved conversations with many images, PDFs, or other media on Gemini models with a personal Google Account: requests now hold up to 64 MiB of encoded media (previously 24 MiB) before older items are replaced with text descriptions.\n- Improved context compaction in conversations that use skills by listing the skills the agent has already read and reminding it to re-read them, so it is less likely to forget their instructions in long sessions.\n- Improved Auto mode to retry its command safety review after a brief rate limit or server error instead of immediately asking you to approve the command.\n- Improved `/projects` to list up to 10 of your most recently and frequently used projects right below the current one, in both local and `--remote-agent` sessions.\n- Improved Agent View so returning to a recently viewed conversation shows it immediately instead of reloading the transcript, and sped up loading long conversations.\n- Improved `/plugin install` (interactive and `-p`) to match `agy plugin install`, accepting a plugin name without `@<marketplace>` and `github.com` URLs.\n- Improved `/hooks` to list hooks from Agent Plugins 1.1 plugins, marked read-only.\n- Improved `/grill-me` to ask related questions together in rounds, each with a recommended answer, instead of one question at a time.\n- Improved voice dictation over SSH: with no forwarded microphone, the CLI now stops immediately and explains how to use your workstation's microphone with `agy mic-serve`.\n- Improved OSC 7501 terminal status previews to show the first plain-text line of the agent's reply, without Markdown formatting, code blocks, or escape sequences.\n- Improved error messages when a Google Cloud organization policy blocks the requested model or a model requires a paid billing account in a supported region.\n- Improved plugin security by keeping plugin symlinks confined when a workspace is opened through a symlinked path, refusing marketplace redirects from `https://` to `http://`, and sending account identity checks only to public `https://` hosts declared by the plugin.\n- Improved MCP OAuth security by validating server-supplied metadata URLs and discovery redirects, and added a 20-second timeout so sign-in no longer hangs on unresponsive servers.\n- Fixed changing any setting silently removing some valid `allow` and `deny` permission rules from `settings.json`, such as rules for multi-line commands.\n- Fixed file edits silently deleting the matched text when the model left out the replacement text; the edit is now rejected so the agent can correct it.\n- Fixed the agent changing a file's line endings when it overwrites the whole file, which turned CRLF files into LF and made every line show as changed.\n- Fixed inline edit and per-turn diffs showing solid colored blocks instead of text for files with Windows (CRLF) line endings.\n- Fixed follow-up prompts not appearing when a single tool call needs several permissions or MCP elicitations in a row.\n- Fixed permission prompts, previews, and `agy acp` tool notifications showing the original tool call instead of the one that will run when a `PreToolUse` hook rewrites its arguments.\n- Fixed subagent approval alerts appearing without the command or resource being requested.\n- Fixed slash commands typed in the middle or at the end of a message (such as `do X /plan`) being duplicated at the end of the message.\n- Fixed slash commands passed with `-i` / `--prompt-interactive` sometimes running an unrelated skill with a similar name.\n- Fixed recalling a message you sent while the agent was working, before it had gone out, causing your next mid-turn message to be deleted.\n- Fixed print mode (`-p`) hanging when a run ends with an error while a tool step is still marked as running, or when a turn finishes almost immediately.\n- Fixed slash commands in print mode ignoring `--print-timeout` and always stopping after 20 seconds.\n- Fixed the permission-denied hint in print mode suggesting an MCP allow rule that never matches; it now shows the correct `mcp(<server>/<tool>)` format.\n- Fixed the model chosen with `--model` switching back to the one in the `--settings` file after changing any other setting during the session.\n- Fixed the first message failing with a 404 error when a custom model saved in `settings.json` is selected in `GEMINI_API_KEY` sessions.\n- Fixed `--agent` making `--remote-agent --continue` fail with `Conversation Not Opened`, and creating stray conversations when used with `agy models`, `agy agents`, or `agy usage`.\n- Fixed conversation lines vanishing in inline mode when a multiline prompt grows, and blank lines disappearing from terminal scrollback.\n- Fixed curly quotes, em dashes, and ellipses from input methods, dictation, or smart punctuation being swallowed or triggering `Alt` shortcuts such as opening Agent View. On macOS terminals that neither send Option as Meta nor support the Kitty keyboard protocol, `Option+[` and `Option+]` now type quotes.\n- Fixed pressing `Esc` in Vim mode sometimes canceling the running turn instead of leaving Insert or Visual mode or clearing a partly typed command.\n- Fixed the `Left` and `Right` arrow keys switching between `/btw` answers instead of moving the cursor while you type with a `/btw` card open.\n- Fixed the list of active subagents and tasks below the prompt keeping keyboard focus after you open an item or paste, and not responding to `Enter`, `Up`, and `Down` while a `/btw` answer is open.\n- Fixed subagents that are waiting on background tasks or their own subagents still showing their last step (such as `Generating`) in the active items list.\n- Fixed long tool calls, errors, and diffs being cut off at the terminal edge in the subagent detail view.\n- Fixed agent questions with many or long answer choices overflowing the terminal; the choices now scroll.\n- Fixed mouse selections and divider drags getting stuck in `/diff`, expanded file-edit approvals, and Agent View when the button is released outside the terminal.\n- Fixed `/resume` erasing filter text typed while conversations are still loading.\n- Fixed the resume hint being printed twice when you leave the CLI.\n- Fixed long or multi-line MCP server errors pushing other servers and actions off-screen in `/mcp`.\n- Fixed `/config` and custom status lines reporting the terminal sandbox as off while Auto mode was enforcing it.\n- Fixed `transcript_path` in the data passed to custom status line scripts pointing to a file that does not exist.\n- Fixed `/projects` listing internal projects that the desktop app creates for background automations.\n- Fixed Markdown links to bare absolute paths (such as `/home/me/notes.md`) and wrapped plan links in `/usage` not opening when clicked in some terminals.\n- Fixed `/theme import` from a GitHub URL ignoring operating system proxy settings and `ALL_PROXY`.\n- Fixed voice recording failing on Linux with PipeWire older than 1.2 by falling back to other audio tools.\n- Fixed interactive `/plugin install` reporting that a plugin was not found when the marketplace could not be reached, `agy plugin uninstall` reporting success for plugins that are not installed, and `agy plugin import` exiting with success when an import fails.\n- Fixed installed plugins being dropped from the CLI's plugin records when `config.json` exists but cannot be read.\n- Fixed plugin commands falsely asking you to sign in again after temporary network, rate-limit, or server errors, and credential refreshes overwriting a concurrent sign-out or account change.\n- Fixed `agy mcp` commands rejecting an `mcp_config.json` that contains comments, trailing commas, or a UTF-8 byte order mark. Saving changes through the CLI still rewrites the file without comments.\n- Fixed sessions freezing when an MCP tool call was made while its server was still loading or reconnecting; canceling and timeouts now take effect right away.\n- Fixed MCP elicitation prompts failing with `unexpected end of JSON input` after being approved, and crashes when an MCP server returns malformed responses.\n- Fixed global MCP tools becoming unavailable when many global skills are installed.\n- Fixed global rules files (such as `~/.gemini/config/AGENTS.md`) being loaded twice when they are symlinks to a rule already loaded from the workspace.\n- Fixed `GEMINI.md` and `AGENTS.md` files that the agent saved as conversation artifacts being loaded as rules in that conversation.\n- Fixed a canceled turn continuing to set up customizations and MCP servers, which could make an immediate follow-up message fail.\n- Fixed subagents that fail to launch leaving behind the workspace copy (such as a Git worktree) created for them.\n- Fixed `/swarm` sessions going idle when an agent started waiting for messages in the same step that another tool call failed.\n- Fixed archived conversations and their subagents being resumed in the background.\n- Fixed `agy server status` and `agy server restart` treating conversations as inactive while their background tasks or subagents were still running.\n- Fixed ACP sessions signed in with Google Cloud Application Default Credentials failing once the first access token expired.\n- Fixed `agy acp` browser sign-in opening a blank page, and being refused in JetBrains IDEs connected to Google Cloud Workstations.\n- Fixed ACP sessions hanging when the conversation stream closes without an error, and ignoring the `useG1Credits` setting in `settings.json`.\n- Fixed headless Remote Control startup hanging or switching to print mode when launched with a piped or open non-terminal stdin, such as from a service manager.\n- Fixed `agy remote-control start` on macOS failing with `daemon did not start` when the system defers launching the background service.\n- Fixed cloud conversation lists going stale after a temporary server timeout.\n- Fixed switching conversations or accounts in `--remote-agent` sessions while settings are syncing sometimes applying the previous conversation's permission mode to the new one.\n- Fixed `--continue` on Windows resuming an older conversation when the same folder was opened with a different drive-letter case (such as `d:\\repo` and `D:\\repo`).\n- Fixed custom status line and terminal title commands that contain quotes failing on Windows.\n- Fixed stray console windows opening on Windows for update checks, status line commands, local MCP servers, and `!` shell commands, and log messages appearing on top of the CLI interface.\n- Fixed plugins, skills, and other customizations being silently skipped on Windows when their folders are linked with directory junctions (`mklink /J`).\n- Fixed CLI updates on Windows failing without a retry when antivirus or another program briefly blocks the file.\n- Fixed auto-update on macOS and Linux deleting the previous binary while other CLI sessions were still running from it.\n- Fixed `AGY_CLI_DISABLE_AUTO_UPDATE` being ignored unless set to exactly `true`; `1` and `on` now also disable automatic updates.\n- Fixed sign-in for `agy --hub` and `agy remote-control` failing when the connection dropped during the final step.\n- Fixed prompts in the `--hub` Web UI failing with `WebSocket connection closed unexpectedly` after the page sat idle or an SSH tunnel dropped.\n- Fixed pending comments on image and PDF regions in the `--hub` Web UI failing to send after a page reload.\n- Fixed Markdown links and media in the `--hub` Web UI failing to load when the file path contains spaces or non-ASCII characters.\n- Fixed first-time sign-in to Google plugins (such as Drive or Gmail) from the `--hub` Web UI skipping Google's account chooser."
+  },
+  "summary": {
+    "changes": 23,
+    "categories": {
+      "cli": 4,
+      "config": 12,
+      "model": 4,
+      "prompt": 2,
+      "request": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 14,
+      "notable": 9
+    },
+    "undocumented": 21
+  },
+  "changes": [
+    {
+      "id": "model.max_tokens",
+      "category": "model",
+      "op": "changed",
+      "path": [
+        "model",
+        "max_tokens"
+      ],
+      "title": "Max output tokens: 65535 → 65536",
+      "impact": "notable",
+      "before": 65535,
+      "after": 65536,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "model.params.generationConfig.maxOutputTokens",
+      "category": "model",
+      "op": "changed",
+      "path": [
+        "model",
+        "params",
+        "generationConfig",
+        "maxOutputTokens"
+      ],
+      "title": "Model parameter generationConfig.maxOutputTokens: 65535 → 65536",
+      "impact": "notable",
+      "before": 65535,
+      "after": 65536,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "model.params.generationConfig.thinkingConfig.thinkingBudget",
+      "category": "model",
+      "op": "removed",
+      "path": [
+        "model",
+        "params",
+        "generationConfig",
+        "thinkingConfig",
+        "thinkingBudget"
+      ],
+      "title": "Model parameter generationConfig.thinkingConfig.thinkingBudget: 1024 → none",
+      "impact": "notable",
+      "before": 1024,
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "model.params.generationConfig.thinkingConfig.thinkingLevel",
+      "category": "model",
+      "op": "added",
+      "path": [
+        "model",
+        "params",
+        "generationConfig",
+        "thinkingConfig",
+        "thinkingLevel"
+      ],
+      "title": "Model parameter generationConfig.thinkingConfig.thinkingLevel: none → HIGH",
+      "impact": "notable",
+      "before": null,
+      "after": "HIGH",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "prompt.context.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "0",
+        "text"
+      ],
+      "title": "Injected context changed (+240 −240 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -5,5 +5,5 @@\n The current local time is: <timestamp>.\n </ADDITIONAL_METADATA>\n <USER_SETTINGS_CHANGE>\n-The user changed setting `Model Selection` from None to Gemini 3.1 Pro (Low). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.\n+The user changed setting `Model Selection` from None to Gemini 4 Neon (High). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.\n </USER_SETTINGS_CHANGE>\n",
+      "stats": {
+        "added_chars": 240,
+        "removed_chars": 240
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "prompt.system.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "0",
+        "text"
+      ],
+      "title": "System prompt changed (+560 −0 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -84,6 +84,11 @@\n When a target resource is gated by one, or if asked to solve or bypass one, stop and report the block to the user (or let the user complete it directly in a visible UI when appropriate).\n \n </guidelines>\n+<work_efficiently>\n+Every turn re-sends the whole conversation, so batch: in each turn, issue in parallel every independent search, read and edit or write you need next.\n+Run all independent search operations at once; read all needed files in the same turn; create or edit all files in one turn.\n+In the shell, chain dependent steps with `&&` and independent checks with `;` so execution, validation, and status or diff checks happen in a single command across all affected targets; when a command fails, fix all reported errors before re-running.\n+</work_efficiently>\n <communication_style>\n - Keep your responses concise.\n - If you're unsure about the user's intent, ask for clarification rather than making assumptions.\n",
+      "stats": {
+        "added_chars": 560,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "request.endpoint",
+      "category": "request",
+      "op": "changed",
+      "path": [
+        "request",
+        "endpoint"
+      ],
+      "title": "Request endpoint changed",
+      "impact": "notable",
+      "before": "POST /v1beta/models/gemini-3.1-pro-preview:streamGenerateContent",
+      "after": "POST /v1beta/models/gemini-4-neon:streamGenerateContent",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.commands.agy plugin link",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "agy plugin link"
+      ],
+      "title": "Command removed: `agy plugin link`",
+      "impact": "notable",
+      "before": {
+        "description": "Generate link to a marketplace",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.agy plugins link",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "agy plugins link"
+      ],
+      "title": "Command removed: `agy plugins link`",
+      "impact": "notable",
+      "before": {
+        "description": "Generate link to a marketplace",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.plugin --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "plugin --help"
+      ],
+      "title": "Full help text of `plugin --help` changed (+221 −179 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -4,13 +4,15 @@\n   list [--json]          List installed plugins\n   import [source]        Import plugins from gemini or claude\n   install <target>       Install a plugin (supports plugin[@marketplace])\n-  uninstall <name>       Uninstall a plugin\n-  enable <name>          Enable a plugin\n-  disable <name>         Disable a plugin\n+  uninstall <name>[@<marketplace>]\n+                         Uninstall a plugin\n+  enable <name>[@<marketplace>]\n+                         Enable a plugin\n+  disable <name>[@<marketplace>]\n+                         Disable a plugin\n   validate [target] [--strict] [--json]\n                          Check a plugin's manifest and files: a directory,\n                          a .zip, a URL, or the plugins of a marketplace.json\n                          (see validate --help)\n-  link <mp> <target>     Generate link to a marketplace\n   help                   Show this help\n \n",
+      "stats": {
+        "added_chars": 221,
+        "removed_chars": 179
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.plugins --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "plugins --help"
+      ],
+      "title": "Full help text of `plugins --help` changed (+221 −179 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -4,13 +4,15 @@\n   list [--json]          List installed plugins\n   import [source]        Import plugins from gemini or claude\n   install <target>       Install a plugin (supports plugin[@marketplace])\n-  uninstall <name>       Uninstall a plugin\n-  enable <name>          Enable a plugin\n-  disable <name>         Disable a plugin\n+  uninstall <name>[@<marketplace>]\n+                         Uninstall a plugin\n+  enable <name>[@<marketplace>]\n+                         Enable a plugin\n+  disable <name>[@<marketplace>]\n+                         Disable a plugin\n   validate [target] [--strict] [--json]\n                          Check a plugin's manifest and files: a directory,\n                          a .zip, a URL, or the plugins of a marketplace.json\n                          (see validate --help)\n-  link <mp> <target>     Generate link to a marketplace\n   help                   Show this help\n \n",
+      "stats": {
+        "added_chars": 221,
+        "removed_chars": 179
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.AGY_DH_SLOT_E001",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "AGY_DH_SLOT_E001"
+      ],
+      "title": "New environment variable: AGY_DH_SLOT_E001",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_DH_SLOT_E001",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.AGY_DH_SLOT_S001",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "AGY_DH_SLOT_S001"
+      ],
+      "title": "New environment variable: AGY_DH_SLOT_S001",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_DH_SLOT_S001",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.GOOGLE_CLOUD_LOCATION",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "GOOGLE_CLOUD_LOCATION"
+      ],
+      "title": "New environment variable: GOOGLE_CLOUD_LOCATION",
+      "impact": "informational",
+      "before": null,
+      "after": "GOOGLE_CLOUD_LOCATION",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "ANTIGRAVITY_SDK_TRIGGER_PROMPT"
+      ],
+      "title": "Environment variable no longer read: ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "impact": "informational",
+      "before": "ANTIGRAVITY_SDK_TRIGGER_PROMPT",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_CLI_ALLOW_AUTO_AGENT_MODE_WITHOUT_SANDBOXF",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_CLI_ALLOW_AUTO_AGENT_MODE_WITHOUT_SANDBOXF"
+      ],
+      "title": "config.env_vars_uncertain.AGY_CLI_ALLOW_AUTO_AGENT_MODE_WITHOUT_SANDBOXF added",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_CLI_ALLOW_AUTO_AGENT_MODE_WITHOUT_SANDBOXF",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_CLI_DISABLE_MERMAID_ASCIIAGY_CLI_CMD_OUTPUT_PERCENTAGE",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_CLI_DISABLE_MERMAID_ASCIIAGY_CLI_CMD_OUTPUT_PERCENTAGE"
+      ],
+      "title": "config.env_vars_uncertain.AGY_CLI_DISABLE_MERMAID_ASCIIAGY_CLI_CMD_OUTPUT_PERCENTAGE added",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_CLI_DISABLE_MERMAID_ASCIIAGY_CLI_CMD_OUTPUT_PERCENTAGE",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_CLI_MODEL_API_MAX_RETRIES",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_CLI_MODEL_API_MAX_RETRIES"
+      ],
+      "title": "config.env_vars_uncertain.AGY_CLI_MODEL_API_MAX_RETRIES added",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_CLI_MODEL_API_MAX_RETRIES",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_LLM_GATEWAY_TIER_FLASH_LITEF",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_LLM_GATEWAY_TIER_FLASH_LITEF"
+      ],
+      "title": "config.env_vars_uncertain.AGY_LLM_GATEWAY_TIER_FLASH_LITEF added",
+      "impact": "informational",
+      "before": null,
+      "after": "AGY_LLM_GATEWAY_TIER_FLASH_LITEF",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.ANTIGRAVITY_CONVERSATION_TAGS",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "ANTIGRAVITY_CONVERSATION_TAGS"
+      ],
+      "title": "config.env_vars_uncertain.ANTIGRAVITY_CONVERSATION_TAGS added",
+      "impact": "informational",
+      "before": null,
+      "after": "ANTIGRAVITY_CONVERSATION_TAGS",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.ANTIGRAVITY_DISABLE_TELEMETRY",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "ANTIGRAVITY_DISABLE_TELEMETRY"
+      ],
+      "title": "config.env_vars_uncertain.ANTIGRAVITY_DISABLE_TELEMETRY added",
+      "impact": "informational",
+      "before": null,
+      "after": "ANTIGRAVITY_DISABLE_TELEMETRY",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.AGY_LLM_GATEWAY_TIER_FLASH_LITE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "AGY_LLM_GATEWAY_TIER_FLASH_LITE"
+      ],
+      "title": "config.env_vars_uncertain.AGY_LLM_GATEWAY_TIER_FLASH_LITE removed",
+      "impact": "informational",
+      "before": "AGY_LLM_GATEWAY_TIER_FLASH_LITE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars_uncertain.GOOGLE_CLOUD_LOCATIONE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars_uncertain",
+        "GOOGLE_CLOUD_LOCATIONE"
+      ],
+      "title": "config.env_vars_uncertain.GOOGLE_CLOUD_LOCATIONE removed",
+      "impact": "informational",
+      "before": "GOOGLE_CLOUD_LOCATIONE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

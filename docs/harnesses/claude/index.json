@@ -16,9 +16,9 @@
       "to": "2.1.355",
       "at": "2026-12-22T06:08:36.749336676Z",
       "released_at": "2026-12-22T05:44:20.272Z",
-      "changes": 8,
+      "changes": 6,
       "categories": {
-        "filesystem": 8
+        "filesystem": 6
       }
     }
   },
@@ -33,21 +33,21 @@
       ],
       "support": "supported",
       "previous": "2.1.354",
-      "changes": 8,
+      "changes": 6,
       "categories": {
-        "filesystem": 8
+        "filesystem": 6
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 8,
+        "informational": 6,
         "notable": 0
       },
-      "undocumented": 8,
+      "undocumented": 6,
       "highlights": [
-        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at turn (darwin/arm64)",
-        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at startup (darwin/arm64)",
-        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)"
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
+        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-cfnorbjbdlmp.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+        "Now writes <claude-config>/shell-snapshots/snapshot-bash-dcyoycrbruou.sh (linux/amd64)"
       ],
       "signing": "valid",
       "needs_checks": true,
@@ -57,18 +57,18 @@
     {
       "version": "2.1.354",
       "released_at": "2026-12-21T18:16:34.665Z",
-      "captured_at": "2026-12-22T01:00:41.159235847Z",
+      "captured_at": "2026-12-22T07:29:04.503816221Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.353",
-      "changes": 32,
+      "changes": 30,
       "categories": {
         "behavior": 3,
         "config": 3,
-        "filesystem": 8,
+        "filesystem": 6,
         "hooks": 1,
         "model": 10,
         "prompt": 7
@@ -76,7 +76,7 @@
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 12,
+        "informational": 10,
         "notable": 20
       },
       "undocumented": 10,
@@ -87,8 +87,8 @@
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-22T01:00:41.159235847Z",
-      "attempts": 2
+      "attempted_at": "2026-12-22T07:29:04.503816221Z",
+      "attempts": 3
     },
     {
       "version": "2.1.353",
