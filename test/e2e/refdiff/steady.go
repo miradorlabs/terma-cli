@@ -1,9 +1,14 @@
 package refdiff
 
 import (
+	"reflect"
 	"regexp"
+	"slices"
+	"sort"
 	"strings"
 )
+
+const RoleBoth = "both"
 
 var perRun = []struct {
 	hint string
@@ -39,12 +44,60 @@ func steadyTree(v any) any {
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for _, k := range sortedKeys(keysOf(x)) {
-			key := Steady(k)
-			if _, seen := out[key]; !seen {
-				out[key] = steadyTree(x[k])
+			key, val := Steady(k), steadyTree(x[k])
+			prev, seen := out[key]
+			_, was := prev.(map[string]any)
+			_, is := val.(map[string]any)
+			switch {
+			case !seen:
+				out[key] = val
+			case was && is:
+				out[key] = MergeObserved(key, prev, val)
+			case !reflect.DeepEqual(prev, val):
+				out[k] = val
 			}
 		}
 		return out
 	}
 	return v
+}
+
+func MergeObserved(key string, a, b any) any {
+	switch x := a.(type) {
+	case map[string]any:
+		y, ok := b.(map[string]any)
+		if !ok {
+			return a
+		}
+		keys := make([]string, 0, len(y))
+		for k := range y {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if prev, ok := x[k]; ok {
+				x[k] = MergeObserved(k, prev, y[k])
+			} else {
+				x[k] = y[k]
+			}
+		}
+		return x
+	case []any:
+		y, _ := b.([]any)
+		for _, item := range y {
+			if !slices.ContainsFunc(x, func(have any) bool { return reflect.DeepEqual(have, item) }) {
+				x = append(x, item)
+			}
+		}
+		return x
+	case float64:
+		if y, ok := b.(float64); ok && key == "count" {
+			return x + y
+		}
+	case string:
+		if y, ok := b.(string); ok && key == "role" && x != y {
+			return RoleBoth
+		}
+	}
+	return a
 }

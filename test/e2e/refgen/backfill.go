@@ -37,7 +37,9 @@ func compared(from, to *Snapshot, old *Diff, meta harnessMeta, notes *changelogs
 	links := map[string]*SourceNote{}
 	if old != nil {
 		for _, oc := range old.Changes {
-			links[oc.ID] = oc.Source
+			if oc.Source != nil {
+				links[oc.ID] = oc.Source
+			}
 		}
 	}
 	for i := range d.Changes {

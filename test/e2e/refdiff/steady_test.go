@@ -1,6 +1,7 @@
 package refdiff
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -95,5 +96,24 @@ func TestAWordMovedInAVeryLongLineIsCounted(t *testing.T) {
 	_, stats := unifiedDiff(around+"do not push but do commit "+around, around+"do push but do not commit "+around)
 	if stats.AddedChars != len("not") || stats.RemovedChars != len("not") {
 		t.Errorf("stats = %+v", stats)
+	}
+}
+
+func TestNamesMaskedAlikeAreComparedTogether(t *testing.T) {
+	const early, late = "source snapshot-zsh-abcdefghijkl.sh", "source snapshot-zsh-mnopqrstuvwx.sh"
+	ran := func(first, second string) *Snapshot {
+		exec := map[string]any{early: map[string]any{"phases": []any{first}, "count": 1.0}, late: map[string]any{"phases": []any{second}, "count": 1.0}}
+		return &Snapshot{Harness: "claude", Filesystem: map[string]any{"darwin/arm64": map[string]any{"exec": exec}}}
+	}
+	if d := New(ran("startup", "turn"), ran("turn", "startup"), nil, time.Now()); len(d.Changes) != 0 {
+		t.Errorf("random names that swapped places are a change: %+v", d.Changes)
+	}
+	if d := New(ran("startup", "startup"), ran("startup", "turn"), nil, time.Now()); len(d.Changes) == 0 {
+		t.Error("a phase only the second command ran in was lost")
+	}
+	was := steadyTree(map[string]any{early: "v1", late: "same"})
+	now := steadyTree(map[string]any{early: "v1", late: "CHANGED"})
+	if reflect.DeepEqual(was, now) {
+		t.Errorf("a value under a name masked alike was lost: %v", now)
 	}
 }

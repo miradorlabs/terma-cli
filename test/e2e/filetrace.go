@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
 type TraceEvent struct {
@@ -80,7 +82,7 @@ type ExecUse struct {
 const (
 	RoleHarness = "harness"
 	RoleTool    = "tool"
-	RoleBoth    = "both"
+	RoleBoth    = refdiff.RoleBoth
 )
 
 const ExecBuild = "<build>"

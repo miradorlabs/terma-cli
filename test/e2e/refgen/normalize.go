@@ -138,7 +138,7 @@ func walkStrings(v any, f func(string) string) any {
 			}
 			key, val := f(k), walkStrings(x[k], f)
 			if prev, seen := out[key]; seen {
-				val = mergeObserved(key, prev, val)
+				val = refdiff.MergeObserved(key, prev, val)
 			}
 			out[key] = val
 		}
@@ -211,7 +211,7 @@ func scrubMachineTree(v any) any {
 		for _, k := range keys {
 			nk, nv := scrubMachineText(k), scrubMachineTree(x[k])
 			if prev, ok := out[nk]; ok {
-				nv = mergeObserved(nk, prev, nv)
+				nv = refdiff.MergeObserved(nk, prev, nv)
 			}
 			out[nk] = nv
 		}
@@ -253,46 +253,6 @@ func mayLeak(data []byte) bool {
 
 func scrubMachineText(s string) string {
 	return uuidPattern.ReplaceAllString(e2e.MachinePaths(s), uuidWith)
-}
-
-func mergeObserved(key string, a, b any) any {
-	switch x := a.(type) {
-	case map[string]any:
-		y, ok := b.(map[string]any)
-		if !ok {
-			return a
-		}
-		keys := make([]string, 0, len(y))
-		for k := range y {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if prev, ok := x[k]; ok {
-				x[k] = mergeObserved(k, prev, y[k])
-			} else {
-				x[k] = y[k]
-			}
-		}
-		return x
-	case []any:
-		y, _ := b.([]any)
-		for _, item := range y {
-			if !slices.ContainsFunc(x, func(have any) bool { return reflect.DeepEqual(have, item) }) {
-				x = append(x, item)
-			}
-		}
-		return x
-	case float64:
-		if y, ok := b.(float64); ok && key == "count" {
-			return x + y
-		}
-	case string:
-		if y, ok := b.(string); ok && key == "role" && x != y {
-			return e2e.RoleBoth
-		}
-	}
-	return a
 }
 
 type machineLeak struct {
