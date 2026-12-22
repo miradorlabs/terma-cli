@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -149,5 +150,48 @@ func TestFlagsAreAddedToThePublishedBuildAlone(t *testing.T) {
 	}
 	if d.Summary.Changes != 0 || d.Build == nil || d.Build.InternalFlags == nil || !slices.Equal(d.Build.InternalFlags.Added, []string{"tengu_staged_sutton"}) {
 		t.Errorf("diff = %+v, build = %+v", d.Summary, d.Build)
+	}
+}
+
+func TestRediffKeepsACompareLinkItCannotMake(t *testing.T) {
+	dir := publishedBuilds(t,
+		e2e.Profile{Harness: "gemini", Version: "0.1.0", Platform: "darwin/arm64", Binary: json.RawMessage(`{"form":"package","runtime":"node 20"}`)},
+		e2e.Profile{Harness: "gemini", Version: "0.2.0", Platform: "darwin/arm64", Binary: json.RawMessage(`{"form":"package","runtime":"node 22"}`)})
+	path := filepath.Join(dir, "gemini", "diffs", "0.1.0..0.2.0.json")
+	var d Diff
+	if err := readJSON(path, &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.Source != nil {
+		t.Skip("gemini has a source again: name a harness without one")
+	}
+	const link = "https://example.com/compare/v0.1.0...v0.2.0"
+	d.Source, d.Changes[0].Title = &DiffSource{Compare: link}, "Told the old way"
+	if err := writeJSON(path, &d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := publish(dir, night{now: time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC)}, options{rediff: true}); err != nil {
+		t.Fatal(err)
+	}
+	var got Diff
+	if err := readJSON(path, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Changes[0].Title == "Told the old way" {
+		t.Fatal("not compared again")
+	}
+	if got.Source == nil || got.Source.Compare != link {
+		t.Errorf("source = %+v, want the link it had", got.Source)
+	}
+}
+
+func TestNamesMaskedAlikeAreMerged(t *testing.T) {
+	seen := func(count float64) any { return map[string]any{"count": count} }
+	got := walkStrings(map[string]any{
+		"snapshot-zsh-abcdefghijkl.sh": seen(1), "snapshot-zsh-mnopqrstuvwx.sh": seen(2), "settings.json": seen(4),
+	}, refdiff.Steady)
+	want := map[string]any{"snapshot-zsh-<id>.sh": seen(3), "settings.json": seen(4)}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

@@ -15,7 +15,7 @@ var internalFlagPrefixes = map[string]string{"claude": "tengu_"}
 var codename = regexp.MustCompile(`^[a-z]{3,14}_[a-z]{3,12}$`)
 
 func InternalFlagsOf(harness string, data []byte) (names []string, stems string) {
-	return InternalFlagsIn(data, internalFlagPrefixes[harness])
+	return InternalFlagsIn(data, internalFlagPrefixes[agentOf(harness)])
 }
 
 func InternalFlagsIn(data []byte, prefix string) (names []string, stems string) {

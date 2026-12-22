@@ -31,6 +31,8 @@ func compared(from, to *Snapshot, old *Diff, meta harnessMeta, notes *changelogs
 	}
 	if c != "" {
 		d.Source = &DiffSource{Compare: c}
+	} else if old != nil {
+		d.Source = old.Source
 	}
 	links := map[string]*SourceNote{}
 	if old != nil {

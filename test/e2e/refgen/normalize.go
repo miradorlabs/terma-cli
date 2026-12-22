@@ -131,12 +131,16 @@ func walkStrings(v any, f func(string) string) any {
 		return x
 	case map[string]any:
 		out := make(map[string]any, len(x))
-		for k, val := range x {
+		for _, k := range slices.Sorted(maps.Keys(x)) {
 			if keptKeys[k] {
-				out[k] = val
+				out[k] = x[k]
 				continue
 			}
-			out[f(k)] = walkStrings(val, f)
+			key, val := f(k), walkStrings(x[k], f)
+			if prev, seen := out[key]; seen {
+				val = mergeObserved(key, prev, val)
+			}
+			out[key] = val
 		}
 		return out
 	}
