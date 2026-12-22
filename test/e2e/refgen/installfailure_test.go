@@ -129,6 +129,24 @@ func TestAnnouncementRequiresThePreviousPlatformsChecks(t *testing.T) {
 	}
 }
 
+func TestRetiredCheckDoesNotHoldLaterReleases(t *testing.T) {
+	run := releasePublisher(t, t.TempDir())
+	build := func(version string, checks ...string) night {
+		n := night{profiles: []e2e.Profile{claudeProfile(version, "test", nil, "", "")}}
+		for _, id := range checks {
+			n.history = append(n.history, HistoryEntry{Harness: "claude", Version: version, Capability: id, Platform: "darwin/arm64", Result: "pass"})
+		}
+		return n
+	}
+	run(build("1.0.0", "relay.telemetry", "relay.subagents", "relay.concurrent_projects"))
+	if news := run(build("1.0.1", "relay.telemetry", "relay.subagents")); len(news) != 1 {
+		t.Fatalf("a check the suite no longer has held the release: %+v", news)
+	}
+	if news := run(build("1.0.2", "relay.telemetry")); len(news) != 0 {
+		t.Fatalf("a check the suite still has was not waited for: %+v", news)
+	}
+}
+
 func TestSlackExplainsGlobalModeFailure(t *testing.T) {
 	t.Setenv("GITHUB_RUN_ID", "808")
 	t.Setenv("GITHUB_REPOSITORY", "org/cli")

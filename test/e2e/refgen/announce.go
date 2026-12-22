@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/miradorlabs/terma-cli/e2e"
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
@@ -85,6 +86,10 @@ func hasProfileRequests(s *Snapshot) bool {
 	return true
 }
 
+func inSuite(capability string) bool {
+	return slices.ContainsFunc(e2e.Capabilities, func(c e2e.Capability) bool { return c.ID == capability })
+}
+
 func checked(s, previous *Snapshot) bool {
 	if s.Support == nil || len(s.Support.Capabilities) == 0 {
 		return false
@@ -112,7 +117,7 @@ func checked(s, previous *Snapshot) bool {
 	}
 	if previous != nil && previous.Support != nil {
 		for _, c := range previous.Support.Capabilities {
-			if (c.Result == "pass" || c.Result == "fail") && !ran[check{c.ID, c.Platform}] {
+			if (c.Result == "pass" || c.Result == "fail") && inSuite(c.ID) && !ran[check{c.ID, c.Platform}] {
 				return false
 			}
 		}

@@ -446,7 +446,8 @@ anything still leaves its profile of the build, failed (`scenarioOfBuild`).
 
 Slack announces a release only after a complete first turn and a compatibility verdict.
 Every recorded check must have passed or failed, including the last verified release's
-checks on each platform and the required desktop checks. The post gives the pass count, any failed
+checks on each platform and the required desktop checks. A check removed from
+`Capabilities` (`compat.go`) stops being required. The post gives the pass count, any failed
 checks and the changes since the last complete profile. A failed check is a result worth
 reporting. An unfinished profile or missing checks keep the release pending. The same
 retry limits apply to missing checks. Running out of attempts never sends an incomplete
