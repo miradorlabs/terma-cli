@@ -258,6 +258,7 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			old := pub.diffs[h][key]
 			fresh := !changed[buildID{h, from}] && !changed[buildID{h, to}] && !pub.rescrubbed[buildID{h, from}] && !pub.rescrubbed[buildID{h, to}]
 			if old != nil && fresh {
+				old.Build = refdiff.BuildOf(byVersion[from], byVersion[to])
 				diffs[key] = old
 				continue
 			}
@@ -313,6 +314,7 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 				d := diffs[prev+".."+v]
 				e.Changes, e.Categories, e.Impact, e.Undocumented = d.Summary.Changes, d.Summary.Categories, d.Summary.Impact, d.Summary.Undocumented
 				e.Highlights = refdiff.Highlights(d, 3)
+				e.Build, e.Note = d.Build, refdiff.ShortNote(d.Changelog)
 			}
 			entries = append(entries, e)
 		}

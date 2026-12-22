@@ -12,7 +12,8 @@ import (
 
 var skipKeys = map[string]bool{"sha256": true, "chars": true, "checked_at": true, "signed_at": true,
 	"assessment": true, "resigned": true, "authority": true, "backoff_ms": true,
-	"files": true, "paths": true, "more_paths": true, "when": true, "helped": true}
+	"files": true, "paths": true, "more_paths": true, "when": true, "helped": true,
+	"internal_flags": true, "internal_flag_stems": true}
 
 var measured = map[string]bool{"size_bytes": true, "limit_chars": true, "stable_prefix_chars": true}
 
@@ -437,7 +438,7 @@ func documented(c Change, text string) bool {
 
 func New(a, b *Snapshot, changelog *ChangelogNote, now time.Time) *Diff {
 	d := &Diff{SchemaVersion: SchemaVersion, Harness: b.Harness, From: a.Version, To: b.Version, GeneratedAt: now,
-		Changelog: changelog, Changes: compare(a, b)}
+		Changelog: changelog, Build: BuildOf(a, b), Changes: compare(a, b)}
 	if d.Changes == nil {
 		d.Changes = []Change{}
 	}

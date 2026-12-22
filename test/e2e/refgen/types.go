@@ -78,6 +78,8 @@ type VersionEntry struct {
 	Undocumented *int           `json:"undocumented"`
 	Highlights   []string       `json:"highlights"`
 	Signing      *string        `json:"signing"`
+	Build        *refdiff.Build `json:"build,omitempty"`
+	Note         string         `json:"note,omitempty"`
 	Partial      bool           `json:"partial,omitempty"`
 	NeedsChecks  bool           `json:"needs_checks,omitempty"`
 	AttemptedAt  *time.Time     `json:"attempted_at,omitempty"`

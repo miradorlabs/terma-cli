@@ -80,6 +80,7 @@ type Diff struct {
 	GeneratedAt   time.Time      `json:"generated_at"`
 	Source        *DiffSource    `json:"source"`
 	Changelog     *ChangelogNote `json:"changelog"`
+	Build         *Build         `json:"build,omitempty"`
 	Summary       DiffSummary    `json:"summary"`
 	Changes       []Change       `json:"changes"`
 }

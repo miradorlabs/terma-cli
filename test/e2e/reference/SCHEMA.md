@@ -89,11 +89,18 @@ The harness's entry from `index.json`, and every version tracked, newest first:
       "impact": { "breaking": 0, "degrading": 0, "notable": 3, "informational": 4 },
       "undocumented": 5,
       "highlights": ["System prompt changed (+212 −40 chars)", "New tool: Monitor", "New telemetry event: tool_decision"],
-      "signing": "valid"
+      "signing": "valid",
+      "build": { "platform": "darwin/arm64", "size_bytes": { "before": 339628400, "after": 339611984 },
+                 "internal_flags": { "added": ["tengu_staged_sutton"], "removed": [] } },
+      "note": "Bug fixes and reliability improvements"
     }
   ]
 }
 ```
+
+`build` is the diff's (see below), absent where it has none. `note` is the vendor's changelog
+for the version where all it says is one line of up to 140 characters, without its bullet;
+absent otherwise. Together they say what is known of a release with no changes.
 
 `released_at` is the registry's publish time; `captured_at` when a capture last changed what
 the snapshot says. `partial` (present only when true) marks a build whose capture failed, whole
@@ -398,6 +405,13 @@ build, still is.
 In `binary.signing`, the certificate is compared as one thing (a new certificate is one change),
 and `signed_at`, `checked_at`, `assessment`, `resigned` and `authority` are never read as
 changes: they differ by nature, or say again what `status` and the certificate say.
+
+`binary.internal_flags` (Claude Code) lists the codenames of the vendor's own feature flags its
+strings hold (`tengu_staged_sutton`). The build stores its strings glued together, in an order
+that differs from build to build, so a name is listed only where its shape is a codename's (two
+words) and another flag's name starts right where it ends. That still leaves a rare name with the
+start of a stray word on its end. `binary.internal_flag_stems` is every flag's first word and
+three letters of its second, glued or not: what the next build's names are looked up in.
 
 ### docs
 
@@ -770,6 +784,8 @@ checks ran (`2.1.318`, `0.166.0`) and hold `support` alone.
   "generated_at": "2026-11-04T05:02:11Z",
   "source": { "compare": "https://github.com/openai/codex/compare/rust-v0.159.0...rust-v0.159.1" },
   "changelog": { "url": "…", "text": "- Added Monitor tool\n- Fixed …" },
+  "build": { "platform": "darwin/arm64", "size_bytes": { "before": 339628400, "after": 339611984 },
+             "internal_flags": { "added": ["tengu_staged_sutton"], "removed": [] } },
   "summary": {
     "changes": 7,
     "categories": { "prompt": 2, "tools": 1, "telemetry": 4 },
@@ -795,6 +811,13 @@ checks ran (`2.1.318`, `0.166.0`) and hold `support` alone.
   ]
 }
 ```
+
+`build` is what differs in the build itself and is not a change: nothing in it is in `changes` or
+counted by `summary`. `size_bytes` is the executable's size (a desktop app's bundle) on
+`platform`, absent where either build's is unknown; `internal_flags` the feature flags that came
+and went, absent where either build was captured before flags were read. A flag counts as added
+only where nothing in `from` starts like it, so one may be missed but none is made up. Builds
+captured on different platforms have no `build`.
 
 A change:
 
