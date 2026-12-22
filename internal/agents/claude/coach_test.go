@@ -109,12 +109,22 @@ func toolResult(id string, failed bool) string {
 	return fmt.Sprintf(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":%q,"is_error":%v,"content":"boom"}]}}`, id, failed)
 }
 
+func transcriptBegun(t *testing.T, env hookrun.Env) {
+	t.Helper()
+	s, ok := env.OpenCoach(name, "sess-1", "")
+	if !ok {
+		t.Fatal("the coach is off")
+	}
+	s.ObserveScan(func(int64) (int64, []coach.Call) { return 0, nil })
+}
+
 func TestClaudePromptNudgesAfterRepeatedTranscriptFailures(t *testing.T) {
 	tr := writeTranscript(t,
 		toolUse("a", "go test ./x"), toolResult("a", true),
 		toolUse("b", "go test ./y"), toolResult("b", true),
 		toolUse("c", "go test ./z"), toolResult("c", true))
 	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "transcript_path": tr, "prompt": "keep going"})
+	transcriptBegun(t, env)
 	if err := userPromptSubmit(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
@@ -138,6 +148,7 @@ func TestClaudePostToolUseDeliversPendingNudgeMidTurn(t *testing.T) {
 		toolUse("b", "make lint"), toolResult("b", true),
 		toolUse("c", "make lint"), toolResult("c", true))
 	env, out := coachEnv(t, map[string]string{"session_id": "sess-1", "transcript_path": tr, "tool_name": "Edit"})
+	transcriptBegun(t, env)
 	if err := postToolUse(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
@@ -299,6 +310,7 @@ func TestPostToolBatchPreservesScannedFailure(t *testing.T) {
 		toolUse("b", "go test ./y"), toolResult("b", true),
 		toolUse("c", "go test ./z"), toolResult("c", true))
 	env, out := coachEnv(t, nil)
+	transcriptBegun(t, env)
 	env.Stdin = strings.NewReader(fmt.Sprintf(`{"session_id":"sess-1","transcript_path":%q,"tool_calls":[
 		{"tool_name":"Bash","tool_use_id":"c","tool_input":{"command":"go test ./z"},"is_error":true},
 		{"tool_name":"Read","tool_use_id":"d","tool_input":{"file_path":"x.go"}}]}`, tr))

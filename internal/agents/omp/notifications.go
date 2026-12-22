@@ -27,7 +27,7 @@ func promptNotifications(ctx context.Context, env hookrun.Env) error {
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	coached := ""
-	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, coachProfile.Harness, in.SessionID, env.Time())
+	s, ok := env.OpenCoach(name, in.SessionID, in.Cwd)
 	if ok {
 		coached = s.Prompt(coachProfile, in.Prompt)
 	}

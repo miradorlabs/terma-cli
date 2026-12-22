@@ -48,6 +48,7 @@ type Call struct {
 	Shape    string
 	Input    string
 	Failed   bool
+	NotRun   bool
 	FailHook string
 	Error    string
 	Edit     bool
@@ -59,6 +60,7 @@ type Call struct {
 type Session struct {
 	StateDir string
 	Account  string
+	Scope    string
 	Harness  string
 	ID       string
 	Level    string
@@ -86,38 +88,23 @@ type pending struct {
 }
 
 type state struct {
-	Account      string              `json:"account,omitempty"`
-	Guide        string              `json:"guide,omitempty"`
-	Compacted    bool                `json:"compacted,omitempty"`
-	OptedIn      time.Time           `json:"opted_in,omitzero"`
-	Sections     map[string]bool     `json:"sections,omitempty"`
-	Fails        map[string]int      `json:"fails,omitempty"`
-	Last         string              `json:"last,omitempty"`
-	FailHook     string              `json:"failure_hook,omitempty"`
-	Repeat       int                 `json:"repeat,omitempty"`
-	Prompts      []string            `json:"prompts,omitempty"`
-	Turn         int                 `json:"turn,omitempty"`
-	BigTurnAt    int                 `json:"big_turn_at,omitempty"`
-	FallbackTurn int                 `json:"fallback_turn,omitempty"`
-	CoreTurn     int                 `json:"core_turn,omitempty"`
-	TurnCalls    int                 `json:"turn_calls,omitempty"`
-	TurnEdits    int                 `json:"turn_edits,omitempty"`
-	TurnCode     int                 `json:"turn_code,omitempty"`
-	Replied      bool                `json:"replied,omitempty"`
-	ReplyLines   string              `json:"reply_lines,omitempty"`
-	TurnTested   bool                `json:"turn_tested,omitempty"`
-	Hinted       bool                `json:"hinted,omitempty"`
-	Seen         []string            `json:"seen,omitempty"`
-	Calls        int                 `json:"calls,omitempty"`
-	KindAt       map[string]int      `json:"kind_at,omitempty"`
-	Edits        map[string][]string `json:"edits,omitempty"`
-	Batched      bool                `json:"batched,omitempty"`
-	Nudged       map[string]bool     `json:"nudged,omitempty"`
-	Pending      []pending           `json:"pending,omitempty"`
-	LastNudge    string              `json:"last_nudge,omitempty"`
-	NudgedAt     time.Time           `json:"nudged_at,omitzero"`
-	Offset       int64               `json:"offset,omitempty"`
-	Updated      time.Time           `json:"updated"`
+	activity
+	Account      string          `json:"account,omitempty"`
+	Scope        string          `json:"scope,omitempty"`
+	Guide        string          `json:"guide,omitempty"`
+	Compacted    bool            `json:"compacted,omitempty"`
+	OptedIn      time.Time       `json:"opted_in,omitzero"`
+	Sections     map[string]bool `json:"sections,omitempty"`
+	Turn         int             `json:"turn,omitempty"`
+	BigTurnAt    int             `json:"big_turn_at,omitempty"`
+	FallbackTurn int             `json:"fallback_turn,omitempty"`
+	CoreTurn     int             `json:"core_turn,omitempty"`
+	Hinted       bool            `json:"hinted,omitempty"`
+	Seen         []string        `json:"seen,omitempty"`
+	Batched      bool            `json:"batched,omitempty"`
+	LastNudge    string          `json:"last_nudge,omitempty"`
+	NudgedAt     time.Time       `json:"nudged_at,omitzero"`
+	Updated      time.Time       `json:"updated"`
 }
 
 func (s Session) path() string {
@@ -130,13 +117,16 @@ func (s Session) update(fn func(*state)) {
 		var st state
 		data, err := os.ReadFile(path)
 		fresh := err != nil || json.Unmarshal(data, &st) != nil
+		scope := hash("scope", s.Scope)
 		if fresh || st.Account != s.Account {
-			st = state{}
+			st = state{activity: activity{Offset: TranscriptEnd}}
+		} else if st.Scope != scope {
+			st.leaveScope()
 		}
 		if fresh {
 			s.prune()
 		}
-		st.Account = s.Account
+		st.Account, st.Scope = s.Account, scope
 		fn(&st)
 		st.Updated = s.Now.UTC()
 		out, err := json.Marshal(st)
@@ -214,6 +204,7 @@ func (s Session) Tool(p Profile, scan func(offset int64) (int64, []Call), calls 
 			for i, c := range scanned {
 				if j, ok := live[c.ID]; ok && c.ID != "" {
 					liveCall := calls[j]
+					liveCall.NotRun = liveCall.NotRun || c.NotRun
 					if c.Failed {
 						liveCall.Failed = true
 						liveCall.Error = cmp.Or(liveCall.Error, c.Error)
@@ -242,7 +233,7 @@ func (s Session) Interrupted() {
 		return
 	}
 	s.update(func(st *state) {
-		if st.nudgeOnce("interrupt") {
+		if st.nudgeOnce(kindInterrupt) {
 			st.queue(pending{Kind: kindInterrupt}, maxPending)
 		}
 	})
@@ -275,7 +266,6 @@ func (s Session) turn(st *state, prompt string) {
 	st.Turn++
 	st.FailHook = ""
 	st.TurnCalls, st.TurnEdits, st.TurnCode, st.TurnTested = 0, 0, 0, false
-	st.Replied, st.ReplyLines = false, ""
 	norm := normalize(prompt)
 	if len(norm) < minRepeatPrompt {
 		return

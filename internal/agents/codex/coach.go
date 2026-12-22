@@ -16,7 +16,7 @@ func openCoach(env hookrun.Env, in *codexHookInput) (coach.Session, bool) {
 	if session.ValidID(in.AgentID) {
 		return coach.Session{}, false
 	}
-	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	s, ok := env.OpenCoach(name, in.SessionID, in.Cwd)
 	if !ok || coach.Headless(env.Getenv, execRun) {
 		return coach.Session{}, false
 	}

@@ -19,7 +19,7 @@ var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS
 const replyTail = 1 << 20
 
 func openCoach(env hookrun.Env, in *hookInput) (coach.Session, bool) {
-	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	return env.OpenCoach(name, in.SessionID, in.Cwd)
 }
 
 func coachStart(ctx context.Context, env hookrun.Env, in *hookInput) {
@@ -48,6 +48,7 @@ func coachCall(in *hookInput, hook, cwd string) coach.Call {
 	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, editTools[in.ToolName])
 	c.ID = cmp.Or(in.ToolUseID, in.ToolCallID)
 	c.Failed = hook == "PostToolUseFailure" || in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success"
+	c.NotRun = in.ToolResult.ResultType == "denied" || in.ToolResult.ResultType == "rejected"
 	if c.Failed && c.ID == "" {
 		c.FailHook = hook
 	}

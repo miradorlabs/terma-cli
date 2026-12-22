@@ -1541,7 +1541,7 @@ function coach(pi: any) {
       cwd,
       turn_id: s && entry ? turnOf(s, ctx, entry) || undefined : undefined,
       tool,
-      tool_call_id: call || undefined,
+      tool_call_id: entry ? qualify(id, entry, call) : undefined,
       input: event?.input,
       is_error: event?.isError === true,
       error: event?.isError === true ? cut(textOf(event?.content), MAX_ERROR) || undefined : undefined,

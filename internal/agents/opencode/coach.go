@@ -42,7 +42,7 @@ func openCoach(env hookrun.Env, in *coachInput) (coach.Session, bool) {
 	if in.Parent != "" {
 		return coach.Session{}, false
 	}
-	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	s, ok := env.OpenCoach(name, in.SessionID, in.Cwd)
 	if !ok || coach.Headless(env.Getenv, runCommand) {
 		return coach.Session{}, false
 	}

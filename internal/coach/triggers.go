@@ -9,7 +9,7 @@ import (
 const (
 	KindCooldown = 5
 	maxEditHist  = 3
-	failedMark   = "!"
+	settledMark  = "!"
 )
 
 func (s Session) observe(st *state, calls []Call) {
@@ -24,8 +24,11 @@ func (s Session) observe(st *state, calls []Call) {
 		}
 		if dup, upgrade := st.seen(c); dup {
 			if upgrade {
-				s.lateFailure(st, c, tool)
+				s.lateOutcome(st, c, tool)
 			}
+			continue
+		}
+		if c.NotRun {
 			continue
 		}
 		in := hash("call", tool, c.Input)
@@ -75,14 +78,16 @@ func (s Session) failure(st *state, c Call, tool string) {
 	}
 }
 
-func (s Session) lateFailure(st *state, c Call, tool string) {
+func (s Session) lateOutcome(st *state, c Call, tool string) {
 	if c.Edit {
 		st.TurnEdits = max(0, st.TurnEdits-1)
 		if codeEdit(c) {
 			st.TurnCode = max(0, st.TurnCode-1)
 		}
 	}
-	s.failure(st, c, tool)
+	if !c.NotRun {
+		s.failure(st, c, tool)
+	}
 }
 
 func (s Session) revert(st *state, c Call) {
@@ -134,11 +139,11 @@ func (st *state) seen(c Call) (dup, upgrade bool) {
 	}
 	h := hash("id", c.ID)
 	mark := h
-	if c.Failed {
-		mark = h + failedMark
+	if c.Failed || c.NotRun {
+		mark = h + settledMark
 	}
-	if i := slices.IndexFunc(st.Seen, func(v string) bool { return strings.TrimSuffix(v, failedMark) == h }); i >= 0 {
-		if c.Failed && st.Seen[i] == h {
+	if i := slices.IndexFunc(st.Seen, func(v string) bool { return strings.TrimSuffix(v, settledMark) == h }); i >= 0 {
+		if mark != h && st.Seen[i] == h {
 			st.Seen[i] = mark
 			return true, true
 		}

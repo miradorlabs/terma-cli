@@ -460,7 +460,6 @@ export default async function (omp: any) {
         session_id: main,
         cwd: ctx?.cwd,
         tool: String(event?.toolName ?? ""),
-        tool_call_id: event?.toolCallId,
         input: event?.input,
         files,
         failed,

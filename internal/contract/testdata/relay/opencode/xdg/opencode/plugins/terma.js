@@ -1320,7 +1320,7 @@ function onToolPart1(s, part, servers) {
     }
   }
   if (status === "error" && !s.parentID && coachable(s, begun)) {
-    const payload = { ...base(s), observe_only: true, tool: str(part.tool), call_id: part.callID, args: st.input, failed: true, error: truncate(str(st.error), MAX_COACH_ERROR) }
+    const payload = { ...base(s), observe_only: true, tool: str(part.tool), call_id: id, args: st.input, failed: true, error: truncate(str(st.error), MAX_COACH_ERROR) }
     run(s, () => hookText("opencode-tool", payload))
   }
   tool(s, {
@@ -1543,8 +1543,9 @@ async function server(input) {
         const begun = s.coachStarts.get(inp.callID)
         s.coachStarts.delete(inp.callID)
         if (s.parentID || !coachable(s, begun)) return
-        const turn = entry1(s).coachTurns.get(inp.callID)?.turn
-        payload = { ...base(s), turn_id: turn, observe_only: observeOnly || undefined, tool: inp.tool, call_id: inp.callID, args: inp.args ?? begun?.args, failed, error }
+        const current = entry1(s).coachTurns.get(inp.callID)
+        const messageID = begun?.messageID ?? current?.messageID
+        payload = { ...base(s), turn_id: current?.turn, observe_only: observeOnly || undefined, tool: inp.tool, call_id: messageID ? qualify(messageID, inp.callID) : undefined, args: inp.args ?? begun?.args, failed, error }
       })
       if (!payload) return
       const text = await hookText("opencode-tool", payload)
@@ -1861,7 +1862,7 @@ function endTool2(s, e, event) {
   const end = num(event.created)
   const status = ok ? "completed" : d.error?.type === "permission.rejected" ? "denied" : "error"
   if (status === "error" && !s.parentID && coachable(s, begun)) {
-    const payload = { ...base(s), turn_id: t.turn || undefined, observe_only: true, tool: t.name, call_id: t.callID, args: t.input, failed: true, error: truncate(str(d.error?.message), MAX_COACH_ERROR) }
+    const payload = { ...base(s), turn_id: t.turn || undefined, observe_only: true, tool: t.name, call_id: q, args: t.input, failed: true, error: truncate(str(d.error?.message), MAX_COACH_ERROR) }
     run(s, () => hookText("opencode-tool", payload))
   }
   tool(s, {
@@ -1931,7 +1932,7 @@ async function coachTool2(s, input) {
       turn_id: e.steps.get(input.messageID)?.turn || e.turn || undefined,
       observe_only: input.codemode === true || undefined,
       tool: str(input.tool),
-      call_id: input.id,
+      call_id: qualify(input.messageID, input.id),
       args: input.input,
       failed,
       error: failed ? truncate(str(input.result.output?.output), MAX_COACH_ERROR) || undefined : undefined,

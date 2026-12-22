@@ -20,7 +20,7 @@ const (
 )
 
 func openCoach(env hookrun.Env, in *antigravityHookInput) (coach.Session, bool) {
-	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, antigravityTool, in.id(), env.Time())
+	return env.OpenCoach(antigravityTool, in.id(), in.cwd(env.Cwd))
 }
 
 func coachInvocation(env hookrun.Env, in *antigravityHookInput, userTurn bool) (string, coach.Session) {

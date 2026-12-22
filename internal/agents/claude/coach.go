@@ -15,7 +15,7 @@ import (
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's CLAUDE.md or AGENTS.md"}
 
 func openCoach(env hookrun.Env, in *claudeHookInput) (coach.Session, bool) {
-	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	s, ok := env.OpenCoach(name, in.SessionID, in.Cwd)
 	if !ok || headlessRun(env.Getenv) {
 		return coach.Session{}, false
 	}
@@ -98,7 +98,7 @@ func coachStop(env hookrun.Env, in *claudeHookInput) {
 }
 
 func coachAfterFailure(ctx context.Context, env hookrun.Env, in *claudeHookInput) error {
-	if in.IsInterrupt || session.ValidID(in.AgentID) {
+	if session.ValidID(in.AgentID) {
 		return nil
 	}
 	s, ok := openCoach(env, in)
@@ -108,7 +108,11 @@ func coachAfterFailure(ctx context.Context, env hookrun.Env, in *claudeHookInput
 	var calls []coach.Call
 	if in.ToolName != "" {
 		c := coach.CallFrom(in.ToolName, in.ToolInput.Raw, nil, coachEditTools[in.ToolName])
-		c.ID, c.Failed, c.Error = in.ToolUseID, true, in.Error
+		c.ID, c.Failed, c.Error, c.NotRun = in.ToolUseID, true, in.Error, in.IsInterrupt
+		if c.NotRun {
+			s.Observe(c)
+			return nil
+		}
 		calls = append(calls, c)
 	}
 	return emitCoach(ctx, env, in, "PostToolUseFailure", s, s.Tool(coachProfile, coachScanner(in), calls, false))

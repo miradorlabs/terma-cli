@@ -40,11 +40,11 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	if !strings.HasPrefix(got, "SessionStart||Terma coach v8 is on") || !strings.Contains(got, "AGENTS.md") {
 		t.Fatalf("start = %q", got)
 	}
-	for _, cmd := range []string{"go test ./a", "go test ./b", "go test ./c"} {
-		got = codexCoachRun(t, env, postToolUse, `{"session_id":"s1","turn_id":"turn-1","tool_name":"Bash","tool_input":{"command":"`+cmd+`"},"tool_response":{"exit_code":1,"output":"x"}}`)
+	for range 3 {
+		got = codexCoachRun(t, env, postToolUse, `{"session_id":"s1","turn_id":"turn-1","tool_name":"Bash","tool_input":{"command":"go test ./a"},"tool_response":"FAIL\tpkg/a\n"}`)
 	}
-	if !strings.Contains(got, "PostToolUse|Terma coach: repeated tool failures — asked the agent to change approach|") || !strings.Contains(got, "Terma coach: `Bash` has failed 3 times") {
-		t.Fatalf("third failure = %q", got)
+	if !strings.Contains(got, "PostToolUse|Terma coach: repeated call — asked the agent to step back|") || !strings.Contains(got, "the same `Bash` call has run 3 times in a row") {
+		t.Fatalf("third call = %q", got)
 	}
 	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
 	if len(evs) != 2 || evs[1].SessionID != "s1" {
@@ -52,9 +52,9 @@ func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
 	}
 	attrs := evs[1].Attrs
 	if attrs[semconv.GenAIMainAgentNameKey] != codexTool || attrs[semconv.TermaTurnIDKey] != "turn-1" || attrs[semconv.TermaHookEventKey] != "PostToolUse" ||
-		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindFail || attrs[semconv.TermaNudgeToolKey] != "Bash" || attrs[semconv.TermaNudgeCountKey] != float64(3) ||
+		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindLoop || attrs[semconv.TermaNudgeToolKey] != "Bash" || attrs[semconv.TermaNudgeCountKey] != float64(3) ||
 		attrs[semconv.TermaGuideIDKey] != "default" || attrs[semconv.TermaGuideVersionKey] != float64(8) {
-		t.Fatalf("unexpected failure attributes: %+v", attrs)
+		t.Fatalf("unexpected loop attributes: %+v", attrs)
 	}
 }
 
@@ -67,5 +67,18 @@ func TestCodexCoachSkipsSubagents(t *testing.T) {
 	}
 	if events := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent); len(events) != 0 {
 		t.Fatal("subagent start spooled a nudge")
+	}
+}
+
+func TestCodexCoachCannotTellAFailedShellCommand(t *testing.T) {
+	g := newCodexGolden(t)
+	g.start()
+	g.prompt("fix the failing package")
+	var got string
+	for _, pkg := range []string{"a", "b", "c"} {
+		got += g.run(postToolUse, "PostToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "call_" + pkg, "tool_input": map[string]any{"command": "go test ./" + pkg}, "tool_response": "FAIL\tpkg [build failed]\n"})
+	}
+	if strings.Contains(got, "has failed 3 times") {
+		t.Fatalf("a plain-text response was read as a failure: %q", got)
 	}
 }

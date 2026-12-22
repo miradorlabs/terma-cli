@@ -41,3 +41,17 @@ func TestPiExtensionForwardsFailureText(t *testing.T) {
 		t.Fatalf("failure texts = %q", errs)
 	}
 }
+
+func TestPiExtensionQualifiesCoachCallIDs(t *testing.T) {
+	r := replay(t, recording("1.6.1", "07-two-calls-one-reply.1"), replayOptions{})
+	hooks := r.hooks("pi-coach-tool")
+	if len(hooks) < 2 {
+		t.Fatalf("coach calls = %d", len(hooks))
+	}
+	for _, h := range hooks {
+		id := gstr(h, "tool_call_id")
+		if _, ok := spanByID(r.tools(), id); !ok || !strings.HasPrefix(id, gstr(h, "session_id")+":") {
+			t.Errorf("coach call ID %q is not the exported one", id)
+		}
+	}
+}

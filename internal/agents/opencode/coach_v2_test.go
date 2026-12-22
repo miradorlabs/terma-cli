@@ -166,10 +166,10 @@ exit 0
 	if p := payloads[eventNotify][1]; p["observe_only"] != true || p["turn_id"] != "msg_u" || p["prompt"] != nil || p["prompt_hash"] == nil {
 		t.Errorf("notify = %v", p)
 	}
-	if p := payloads[eventCoachTool][0]; p["failed"] != true || p["observe_only"] != nil || p["turn_id"] != "msg_u" || p["call_id"] != "c1" || !strings.HasPrefix(fmt.Sprint(p["error"]), "--- FAIL: TestRedirect\n") || len(fmt.Sprint(p["error"])) > 2100 {
+	if p := payloads[eventCoachTool][0]; p["failed"] != true || p["observe_only"] != nil || p["turn_id"] != "msg_u" || p["call_id"] != "msg_a:c1" || !strings.HasPrefix(fmt.Sprint(p["error"]), "--- FAIL: TestRedirect\n") || len(fmt.Sprint(p["error"])) > 2100 {
 		t.Errorf("tool = %v", p)
 	}
-	if p := payloads[eventCoachTool][1]; p["failed"] != true || p["observe_only"] != true || p["error"] != "File not found: notes.txt" || p["call_id"] != "c2" || p["turn_id"] != "msg_u" {
+	if p := payloads[eventCoachTool][1]; p["failed"] != true || p["observe_only"] != true || p["error"] != "File not found: notes.txt" || p["call_id"] != "msg_a:c2" || p["turn_id"] != "msg_u" {
 		t.Errorf("failed tool = %v", p)
 	}
 	if p := payloads[eventCoachStop]; p[0]["reply"] != "Done." || p[1]["reply"] != "" || p[2]["reply"] != "" {

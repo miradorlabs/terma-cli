@@ -22,6 +22,14 @@ type coachLine struct {
 	Message struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	DenialKind         string `json:"toolDenialKind"`
+	PermissionDecision struct {
+		Decision string `json:"decision"`
+	} `json:"permissionDecision"`
+}
+
+func (l coachLine) notRun() bool {
+	return l.DenialKind != "" || l.PermissionDecision.Decision == "deny" || l.PermissionDecision.Decision == "reject"
 }
 
 type coachBlock struct {
@@ -63,20 +71,19 @@ type coachUse struct {
 
 var coachEditTools = map[string]bool{"Edit": true, "Write": true, "MultiEdit": true, "NotebookEdit": true}
 
-func readCoachWindow(path string, offset int64) ([]byte, int64, bool) {
+func readCoachWindow(path string, offset int64) ([]byte, int64) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, offset, false
+		return nil, offset
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, offset, false
+		return nil, offset
 	}
 	size := info.Size()
-	reset := offset > size || offset < 0
-	if reset {
-		offset = 0
+	if offset == coach.TranscriptEnd || offset > size {
+		offset = size
 	}
 	if size-offset > coachScanJump {
 		offset = size - coachScanMax
@@ -86,17 +93,17 @@ func readCoachWindow(path string, offset int64) ([]byte, int64, bool) {
 	buf := make([]byte, end-from)
 	n, err := f.ReadAt(buf, from)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, offset, reset
+		return nil, offset
 	}
 	buf = buf[:n]
 	if from < offset {
 		i := bytes.IndexByte(buf, '\n')
 		if i < 0 {
-			return nil, max(offset, from+int64(n)), reset
+			return nil, max(offset, from+int64(n))
 		}
 		buf, offset = buf[i+1:], from+int64(i+1)
 	}
-	return buf, offset, reset
+	return buf, offset
 }
 
 func coachScanEnd(buf []byte, base, consumed int64) int64 {
@@ -107,7 +114,7 @@ func coachScanEnd(buf []byte, base, consumed int64) int64 {
 }
 
 func scanCoachTranscript(path string, offset int64) (int64, []coach.Call) {
-	buf, base, _ := readCoachWindow(path, offset)
+	buf, base := readCoachWindow(path, offset)
 	return parseCoachLines(buf, base, 0)
 }
 
@@ -142,7 +149,7 @@ func parseCoachLines(buf []byte, base, start int64) (int64, []coach.Call) {
 				}
 			case "tool_result":
 				if u, ok := open[b.ToolUseID]; ok {
-					u.call.Failed = b.IsError
+					u.call.Failed, u.call.NotRun = b.IsError, l.notRun()
 					if b.IsError {
 						u.call.Error = resultText(b.Content)
 					}

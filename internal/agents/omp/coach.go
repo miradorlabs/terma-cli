@@ -20,15 +20,14 @@ const (
 )
 
 type coachInput struct {
-	Cwd        string          `json:"cwd"`
-	SessionID  string          `json:"session_id"`
-	Tool       string          `json:"tool"`
-	ToolCallID string          `json:"tool_call_id"`
-	Input      json.RawMessage `json:"input"`
-	Files      []string        `json:"files"`
-	Failed     bool            `json:"failed"`
-	Error      string          `json:"error"`
-	Reply      string          `json:"reply"`
+	Cwd       string          `json:"cwd"`
+	SessionID string          `json:"session_id"`
+	Tool      string          `json:"tool"`
+	Input     json.RawMessage `json:"input"`
+	Files     []string        `json:"files"`
+	Failed    bool            `json:"failed"`
+	Error     string          `json:"error"`
+	Reply     string          `json:"reply"`
 }
 
 func openCoach(env hookrun.Env) (*coachInput, coach.Session, bool) {
@@ -36,7 +35,7 @@ func openCoach(env hookrun.Env) (*coachInput, coach.Session, bool) {
 	if err != nil || !session.ValidID(in.SessionID) {
 		return nil, coach.Session{}, false
 	}
-	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	s, ok := env.OpenCoach(name, in.SessionID, in.Cwd)
 	return in, s, ok
 }
 
@@ -46,7 +45,7 @@ func coachTool(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	c := coach.CallFrom(in.Tool, in.Input, nil, len(in.Files) > 0)
-	c.ID, c.Failed, c.Error, c.Files = in.ToolCallID, in.Failed, in.Error, in.Files
+	c.Failed, c.Error, c.Files = in.Failed, in.Error, in.Files
 	if len(in.Files) == 1 {
 		c.EditedFile(in.Files[0], cmp.Or(in.Cwd, env.Cwd))
 	}

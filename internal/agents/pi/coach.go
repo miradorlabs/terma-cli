@@ -52,7 +52,7 @@ func readCoach(env hookrun.Env) (*coachInput, coach.Session, bool) {
 		env.Logf("%v", err)
 		return nil, coach.Session{}, false
 	}
-	s, ok := coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	s, ok := env.OpenCoach(name, in.SessionID, in.Cwd)
 	return in, s, ok
 }
 

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +110,44 @@ func TestCursorCoachGoldenAbortedStopIsAnInterrupt(t *testing.T) {
 	}
 }
 
+func TestCursorCoachKeepsNoReplyTextAfterAnAbort(t *testing.T) {
+	g := newCursorGolden(t)
+	g.prompt("first task")
+	g.reply("Done.\n\n> `:: Terma check-in` PRIVATE-LINE\n> PRIVATE-QUOTE")
+	g.stop("aborted", 0)
+	files, err := filepath.Glob(filepath.Join(g.dir, "coach", "sessions", "*.json"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("session files = %v, %v", files, err)
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "PRIVATE") || !strings.Contains(string(data), `"hinted":true`) {
+		t.Fatalf("session state = %s", data)
+	}
+}
+
+func TestCursorCoachIgnoresAnInterruptedCall(t *testing.T) {
+	for _, tc := range []struct {
+		interrupted, wantNudge bool
+	}{{true, false}, {false, true}} {
+		g := newCursorGolden(t)
+		g.prompt("first task")
+		if tc.interrupted {
+			g.run(postToolUseFailure, map[string]any{"hook_event_name": "postToolUseFailure", "tool_name": "Write", "tool_use_id": "w1", "is_interrupt": true, "tool_input": map[string]any{"file_path": "/tmp/a.go"}})
+		} else {
+			g.write("w1", "/tmp/a.go")
+			g.run(postToolUseFailure, map[string]any{"hook_event_name": "postToolUseFailure", "tool_name": "Shell", "tool_use_id": "s1", "is_interrupt": true, "tool_input": map[string]any{"command": "go test ./..."}})
+		}
+		g.stop("completed", 0)
+		g.prompt("second task, something else")
+		if got := strings.Contains(g.shell("s2", "ls"), goldenNoTest); got != tc.wantNudge {
+			t.Errorf("interrupted write %v: untested-change nudge = %v, want %v", tc.interrupted, got, tc.wantNudge)
+		}
+	}
+}
+
 func TestCursorCoachGoldenMuteCommands(t *testing.T) {
 	for prompt, muted := range map[string]bool{
 		"terma coach snooze": true,
@@ -163,5 +203,23 @@ func TestCursorCoachGoldenATestRunMeansNoTestNudge(t *testing.T) {
 	g.prompt("next thing")
 	if got := g.shell("r1", "ls"); strings.Contains(got, goldenNoTest) {
 		t.Fatalf("tested turn nudged: %s", got)
+	}
+}
+
+func TestCursorCoachIgnoresDeniedCalls(t *testing.T) {
+	for kind, wantUntested := range map[string]bool{"permission_denied": true, "error": false} {
+		g := newCursorGolden(t)
+		g.prompt("first task")
+		g.write("w1", "/tmp/a.go")
+		var got string
+		for _, id := range []string{"s1", "s2", "s3"} {
+			got += g.run(postToolUseFailure, map[string]any{"hook_event_name": "postToolUseFailure", "tool_name": "Shell", "tool_use_id": id, "failure_type": kind, "tool_input": map[string]any{"command": "go test ./..."}})
+		}
+		g.stop("completed", 0)
+		g.prompt("second task, something else")
+		got += g.shell("s4", "ls")
+		if untested, failing := strings.Contains(got, goldenNoTest), strings.Contains(got, "has failed 3 times"); untested != wantUntested || failing == wantUntested {
+			t.Errorf("%s: untested-change nudge %v, failure nudge %v", kind, untested, failing)
+		}
 	}
 }

@@ -68,13 +68,13 @@ func (g *codexGolden) prompt(text string) string {
 
 func (g *codexGolden) shell(cmd string) string {
 	return g.run(postToolUse, "PostToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "call_" + strconv.Itoa(g.step),
-		"tool_input": map[string]any{"command": cmd}, "tool_response": map[string]any{"exit_code": 0, "output": "ok"}})
+		"tool_input": map[string]any{"command": cmd}, "tool_response": "ok"})
 }
 
 func (g *codexGolden) patch(file string) string {
 	return g.run(postToolUse, "PostToolUse", map[string]any{"tool_name": "apply_patch", "tool_use_id": "call_" + strconv.Itoa(g.step),
 		"tool_input":    map[string]any{"command": "*** Begin Patch\n*** Update File: " + file + "\n@@\n-old\n+new\n*** End Patch\n"},
-		"tool_response": map[string]any{"exit_code": 0, "output": "Success. Updated the following files:\nM " + file}})
+		"tool_response": "Success. Updated the following files:\nM " + file})
 }
 
 func (g *codexGolden) stop(reply string, active bool) string {

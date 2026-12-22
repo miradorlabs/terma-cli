@@ -3079,7 +3079,7 @@ describe("coach", () => {
     expect(out.output).toBe("ok\n\nTerma coach: check in")
     const call = r.terma.calls().find((c) => c.event === "opencode-tool")
     expect(call.payload.observe_only).toBeUndefined()
-    expect(call.payload).toMatchObject({ session_id: "ses_k", turn_id: "msg_u", tool: "bash", call_id: "c1", args: { command: "go test ./..." }, failed: true })
+    expect(call.payload).toMatchObject({ session_id: "ses_k", turn_id: "msg_u", tool: "bash", call_id: "msg_a:c1", args: { command: "go test ./..." }, failed: true })
     await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
     await hooks.event(ev("session.idle", { sessionID: "ses_k" }))
     expect(await until(() => r.terma.calls().filter((c) => c.event === "opencode-stop").length === 2)).toBe(true)
@@ -3215,8 +3215,36 @@ describe("coach", () => {
     await hooks.event(toolPart("ses_err", "msg_a", "c1", "bash", done({}, "", { status: "error", error: "exit 1" })))
     const observed = () => r.terma.calls().find((c) => c.event === "opencode-tool")
     expect(await until(() => !!observed())).toBe(true)
-    expect(observed().payload).toMatchObject({ call_id: "c1", failed: true, observe_only: true })
+    expect(observed().payload).toMatchObject({ call_id: "msg_a:c1", failed: true, observe_only: true })
     await hooks.dispose()
+  })
+
+  test("a reused call ID names a different call in each message, on success and on failure", async () => {
+    const { r, hooks } = await start({})
+    const id = "ses_ids"
+    await hooks.event(sessionCreated(id))
+    await hooks["tool.execute.after"]({ tool: "bash", sessionID: id, callID: "unannounced" }, { title: "t", output: "ok", metadata: {} })
+    for (const n of [1, 2, 3]) {
+      await hooks.event(toolPart(id, "msg_" + n, "call_0", "bash", { status: "running" }))
+      await hooks["tool.execute.before"]({ tool: "bash", sessionID: id, callID: "call_0" }, { args: { command: "false" } })
+      if (n < 3) await hooks["tool.execute.after"]({ tool: "bash", sessionID: id, callID: "call_0" }, { title: "t", output: "boom", metadata: { exit: 1 } })
+      await hooks.event(toolPart(id, "msg_" + n, "call_0", "bash", n < 3 ? done({}, "boom", { metadata: { exit: 1 } }) : done({}, "", { status: "error", error: "boom" })))
+    }
+    await hooks.dispose()
+    expect(r.terma.calls().filter((c) => c.event === "opencode-tool").map((c) => c.payload.call_id)).toEqual([undefined, "msg_1:call_0", "msg_2:call_0", "msg_3:call_0"])
+  })
+
+  test("OpenCode 2: a reused call ID names a different call in each message, on success and on failure", async () => {
+    const { r, oc, close } = await start2({})
+    for (const n of [1, 2, 3]) {
+      const assistantMessageID = "msg_" + n
+      await oc.event(e2("session.tool.input.started", 1300, { assistantMessageID, id: "call_0", name: "bash" }))
+      await oc.event(e2("session.tool.called", 1310, { assistantMessageID, id: "call_0", input: { command: "false" } }))
+      if (n < 3) await oc.hook("tool.execute.after", { sessionID: sid2, messageID: assistantMessageID, id: "call_0", tool: "bash", input: { command: "false" }, status: "completed", result: { output: { output: "boom" }, content: [], metadata: { exit: 1 } } })
+      await oc.event(e2(n < 3 ? "session.tool.success" : "session.tool.failed", 1320, { assistantMessageID, id: "call_0", content: [], metadata: {}, error: { type: "unknown", message: "boom" } }))
+    }
+    await close()
+    expect(r.terma.calls().filter((c) => c.event === "opencode-tool").map((c) => c.payload.call_id)).toEqual(["msg_1:call_0", "msg_2:call_0", "msg_3:call_0"])
   })
 
   test("an aborted reply is an interrupt; a subagent is not coached", async () => {

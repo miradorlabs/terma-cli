@@ -23,25 +23,14 @@ func (s Session) Stop(reply string, active bool) {
 		if st.TurnCode > 0 && !st.TurnTested && !active && levelFor(s.Level).allows(kindNoTest) && st.nudgeOnce(kindNoTest) {
 			st.queue(pending{Kind: kindNoTest}, maxPending)
 		}
-		lines := TermaLines(reply)
-		if reply == "" && st.Replied {
-			lines = st.ReplyLines
-		}
-		st.Replied, st.ReplyLines = false, ""
-		if lines != "" {
-			st.Hinted = true
-		}
+		st.Hinted = st.Hinted || HasLine(reply)
 	})
 }
 
 func (s Session) Replied(reply string) {
-	lines := TermaLines(reply)
-	s.update(func(st *state) {
-		st.Replied = true
-		if lines != "" {
-			st.ReplyLines = strings.TrimSpace(st.ReplyLines + "\n" + lines)
-		}
-	})
+	if HasLine(reply) {
+		s.update(func(st *state) { st.Hinted = true })
+	}
 }
 
 func HasLine(reply string) bool { return TermaLines(reply) != "" }

@@ -15,7 +15,7 @@ func openCoach(env hookrun.Env, in *grokHookInput) (coach.Session, bool) {
 	if in.child() {
 		return coach.Session{}, false
 	}
-	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, name, in.SessionID, env.Time())
+	return env.OpenCoach(name, in.SessionID, in.Cwd)
 }
 
 func coachTurn(env hookrun.Env, in *grokHookInput) {
@@ -30,7 +30,8 @@ func coachAfterTool(env hookrun.Env, in *grokHookInput) (string, coach.Session) 
 		return "", s
 	}
 	if in.ToolName != "" {
-		c := coach.CallFrom(in.ToolName, in.ToolInput, in.ToolResponse, coachEditTools[in.ToolName])
+		edited := coachEditTools[in.ToolName] && (in.ToolName != "search_replace" || editsApplied(in.ToolResponse))
+		c := coach.CallFrom(in.ToolName, in.ToolInput, in.ToolResponse, edited)
 		c.ID = in.ToolUseID
 		if c.Edit && !c.Failed && c.Shape != "" {
 			c.EditedFile(c.Shape, cmp.Or(in.Cwd, env.Cwd))

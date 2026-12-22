@@ -55,3 +55,16 @@ func TestGrokCoachTurnIsPromptID(t *testing.T) {
 		}
 	}
 }
+
+func TestGrokCoachCountsOnlyAnAppliedReplacement(t *testing.T) {
+	for response, want := range map[string]bool{`{"type":"SearchReplace","EditsApplied":{"new_string":"b"}}`: true, `{"type":"SearchReplace","Error":"no match"}`: false} {
+		g := newGrokGolden(t)
+		g.prompt("rename the upload client")
+		g.run(postToolUse, map[string]any{"tool_name": "search_replace", "tool_use_id": "e1", "tool_input": map[string]any{"file_path": "/r/a.go"}, "tool_response": json.RawMessage(response)})
+		g.reply("Done.", false)
+		g.prompt("something else entirely")
+		if got := strings.Contains(g.shell("s1", "ls"), goldenNoTest); got != want {
+			t.Errorf("%s: untested-change nudge = %v, want %v", response, got, want)
+		}
+	}
+}

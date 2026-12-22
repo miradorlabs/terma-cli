@@ -59,7 +59,7 @@ console.log(JSON.stringify([r, quiet === undefined, sent]))`
 	for _, w := range []string{`omp-notify {"session_id":"s1","cwd":"/work","prompt":"fix the login redirect"}`,
 		`omp-notify {"session_id":"s1","cwd":"/work","prompt":"next task"}`,
 		`omp-notify {"session_id":"s1","cwd":"/work","prompt":"after interrupt"}`,
-		`omp-tool {"session_id":"s1","cwd":"/work","tool":"bash","tool_call_id":"c1","input":{"command":"go test ./..."},"files":[],"failed":true,"error":"FAIL"}`,
+		`omp-tool {"session_id":"s1","cwd":"/work","tool":"bash","input":{"command":"go test ./..."},"files":[],"failed":true,"error":"FAIL"}`,
 		`omp-stop {"session_id":"s1","cwd":"/work","reply":"Done."}`,
 		`omp-interrupt {"session_id":"s1","cwd":"/work"}`} {
 		if !strings.Contains(log, w) {

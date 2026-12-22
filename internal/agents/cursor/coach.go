@@ -3,7 +3,6 @@ package cursor
 import (
 	"context"
 	"encoding/json"
-	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -23,7 +22,7 @@ type promptBlock struct {
 }
 
 func openCoach(env hookrun.Env, in *cursorHookInput) (coach.Session, bool) {
-	return coach.Open(env.StateDir, env.CoachAccount(), env.Getenv, cursorTool, in.id(), env.Time())
+	return env.OpenCoach(cursorTool, in.id(), in.cwd(env.Cwd))
 }
 
 func coachStart(ctx context.Context, env hookrun.Env, in *cursorHookInput) {
@@ -39,11 +38,12 @@ func coachStart(ctx context.Context, env hookrun.Env, in *cursorHookInput) {
 func coachCall(in *cursorHookInput, failed bool, cwd string) coach.Call {
 	c := coach.CallFrom(in.ToolName, in.ToolInput, nil, coachEditTools[in.ToolName])
 	c.ID, c.Input = in.ToolUseID, string(in.ToolInput)
-	c.Failed = failed && strings.TrimSpace(string(in.IsInterrupt)) != "true"
+	interrupted, _ := cursorBool(in.IsInterrupt)
+	c.Failed, c.NotRun = failed, interrupted || failed && in.FailureType == "permission_denied"
 	if c.Failed {
 		c.Error = in.ErrorMessage
 	}
-	if c.Edit && !failed && c.Shape != "" {
+	if c.Edit && !failed && !c.NotRun && c.Shape != "" {
 		c.EditedFile(c.Shape, cwd)
 	}
 	return c
