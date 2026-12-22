@@ -72,6 +72,9 @@ func googleDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 			out = append(out, o)
 		}
 	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: no models parsed", googleDocsBase+"/models")
+	}
 	dep := googleDocsBase + "/deprecations"
 	text, err := c.text(ctx, dep+".md.txt")
 	if errors.Is(err, errNotFound) {
@@ -80,28 +83,40 @@ func googleDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 	if err != nil {
 		return nil, err
 	}
-	return append(out, googleDeprecations(text, dep, now)...), nil
+	deps := googleDeprecations(text, dep, now)
+	if len(deps) == 0 {
+		return nil, fmt.Errorf("%s: no deprecations parsed", dep)
+	}
+	return append(out, deps...), nil
 }
+
+var (
+	reGoogleContextWindow = regexp.MustCompile(`(?s)Context window[^*]*\*\*\s*([\d,]+)`)
+	reGoogleMaxInput      = regexp.MustCompile(`(?s)Input token limit\*\*\s*([\d,]+)`)
+	reGoogleMaxOutput     = regexp.MustCompile(`(?s)(?:Max output|Output token limit)\*\*\s*([\d,]+)`)
+	reGoogleBadge         = regexp.MustCompile(`(?s)\[\*\*([^*]+)\*\*\][^{]*\{% badge ([^%]*)/%\}`)
+	reGoogleCapHeader     = regexp.MustCompile(`(?m)^\s*(?:\[\*\*([^*]+)\*\*\]\([^)]*\)|\*\*([^*]+)\*\*)\s*$`)
+)
 
 func googlePage(text, url string) []observation {
 	var out []observation
 	title := ""
 	if m := reOpenAITitle.FindStringSubmatch(text); m != nil {
-		title = strings.TrimSpace(m[1])
+		_, title = heading(m[0])
 	}
 	desc := ""
-	for _, p := range strings.Split(text, "\n\n") {
+	for p := range strings.SplitSeq(text, "\n\n") {
 		p = strings.TrimSpace(p)
-		if p != "" && !strings.HasPrefix(p, "#") && !strings.HasPrefix(p, ">") && !strings.HasPrefix(p, "{%") {
+		if strings.HasPrefix(p, "## ") {
+			break
+		}
+		if p != "" && !strings.HasPrefix(p, "#") && !strings.HasPrefix(p, ">") && !strings.HasPrefix(p, "{%") && !strings.HasPrefix(p, "<") {
 			desc = plain(p)
 			break
 		}
 	}
-	for _, block := range strings.Split(text, `{% table variant="model" %}`)[1:] {
-		if i := strings.Index(block, "{% /table %}"); i >= 0 {
-			block = block[:i]
-		}
-		props := googleProps(block)
+	for _, tbl := range embeddedTables(text) {
+		props := googleProps(tbl.rows)
 		code := codeSpans(props["model code"])
 		if len(code) == 0 {
 			continue
@@ -122,29 +137,21 @@ func googlePage(text, url string) []observation {
 		setFact(f, factInputModalities, words(in))
 		setFact(f, factOutputModalities, words(outs))
 		limits := props["token limits"]
-		if m := regexp.MustCompile(`(?s)Context window[^*]*\*\*\s*([\d,]+)`).FindStringSubmatch(limits); m != nil {
+		if m := reGoogleContextWindow.FindStringSubmatch(limits); m != nil {
 			if n, ok := tokenCount(m[1]); ok {
 				f[factContextWindow] = n
 			}
-		} else if m := regexp.MustCompile(`(?s)Input token limit\*\*\s*([\d,]+)`).FindStringSubmatch(limits); m != nil {
+		} else if m := reGoogleMaxInput.FindStringSubmatch(limits); m != nil {
 			if n, ok := tokenCount(m[1]); ok {
 				f[factMaxInput] = n
 			}
 		}
-		if m := regexp.MustCompile(`(?s)(?:Max output|Output token limit)\*\*\s*([\d,]+)`).FindStringSubmatch(limits); m != nil {
+		if m := reGoogleMaxOutput.FindStringSubmatch(limits); m != nil {
 			if n, ok := tokenCount(m[1]); ok {
 				f[factMaxOutput] = n
 			}
 		}
-		var supported, unsupported []string
-		for _, capab := range regexp.MustCompile(`(?s)\[\*\*([^*]+)\*\*\][^{]*\{% badge ([^%]*)/%\}`).FindAllStringSubmatch(props["capabilities"], -1) {
-			name := strings.ToLower(strings.TrimSpace(capab[1]))
-			if strings.Contains(capab[2], `"not-supported"`) {
-				unsupported = append(unsupported, name)
-			} else {
-				supported = append(supported, name)
-			}
-		}
+		supported, unsupported := googleCapabilities(props["capabilities"])
 		setFact(f, factFeatures, supported)
 		setFact(f, factUnsupported, unsupported)
 		if len(supported)+len(unsupported) > 0 {
@@ -169,18 +176,55 @@ func googlePage(text, url string) []observation {
 	return out
 }
 
-func googleProps(block string) map[string]string {
-	props := map[string]string{}
-	for _, row := range strings.Split(block, "\n  ---") {
-		cells := regexp.MustCompile(`(?m)^  \*`).Split(row, -1)
-		if len(cells) < 3 {
+func googleCapabilities(s string) (supported, unsupported []string) {
+	if strings.Contains(s, "{% badge") {
+		for _, capab := range reGoogleBadge.FindAllStringSubmatch(s, -1) {
+			name := strings.ToLower(strings.TrimSpace(capab[1]))
+			if strings.Contains(capab[2], `"not-supported"`) {
+				unsupported = append(unsupported, name)
+			} else {
+				supported = append(supported, name)
+			}
+		}
+		return supported, unsupported
+	}
+	locs := reGoogleCapHeader.FindAllStringSubmatchIndex(s, -1)
+	for i, loc := range locs {
+		name := strings.ToLower(plain(firstGroup(s, loc)))
+		if name == "" || strings.HasSuffix(name, ":") {
 			continue
 		}
-		name := strings.ToLower(plain(cells[1]))
+		end := len(s)
+		if i+1 < len(locs) {
+			end = locs[i+1][0]
+		}
+		for line := range strings.SplitSeq(s[loc[1]:end], "\n") {
+			st := strings.ToLower(strings.TrimSpace(line))
+			if st == "" {
+				continue
+			}
+			if strings.HasPrefix(st, "not-supported") || strings.HasPrefix(st, "not supported") {
+				unsupported = append(unsupported, name)
+			} else if strings.HasPrefix(st, "supported") {
+				supported = append(supported, name)
+			}
+			break
+		}
+	}
+	return supported, unsupported
+}
+
+func googleProps(rows [][]string) map[string]string {
+	props := map[string]string{}
+	for _, row := range rows {
+		if len(row) < 2 {
+			continue
+		}
+		name := strings.ToLower(plain(row[0]))
 		if i := strings.Index(name, "["); i >= 0 {
 			name = strings.TrimSpace(name[:i])
 		}
-		props[name] = strings.Join(cells[2:], "\n")
+		props[name] = strings.Join(row[1:], "\n")
 	}
 	return props
 }

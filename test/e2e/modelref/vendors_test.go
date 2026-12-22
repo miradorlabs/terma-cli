@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -275,5 +276,260 @@ func TestLifecycles(t *testing.T) {
 		factStatus: "retired", factRetiresAt: "2026-03-09", factReplacement: "gemini-3.1-pro-preview"})
 	if f := m["gemini-3.8-live"]; f[factStatus] != "active" || f[factRetiresAt] != nil {
 		t.Errorf("gemini-3.8-live = %v (no shutdown date announced)", f)
+	}
+}
+
+func TestGoogleDocsHTML(t *testing.T) {
+	const base = "https://ai.google.dev/gemini-api/docs"
+	const page = `# Gemini Helium {#gemini-helium}
+
+Gemini Helium is Google's frontier reasoning model.
+
+## Pricing {#pricing}
+
+<table>
+<thead><tr><th>Feature</th><th>Paid Tier</th></tr></thead>
+<tbody><tr><td>Input</td><td>$2.00</td></tr></tbody>
+</table>
+
+## Model details {#model-details}
+
+<table>
+<thead>
+<tr><th>Property</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><th>Model code</th><th>` + "`gemini-helium`" + `</th></tr>
+<tr>
+<td>Supported data types</td>
+<td>
+
+**Inputs**
+Text, image, video, audio, and PDF
+
+**Output**
+Text
+
+</td>
+</tr>
+<tr>
+<td>Token limits</td>
+<td>
+
+**Context window**
+1,048,576
+
+**Max output**
+65,536
+
+</td>
+</tr>
+<tr>
+<td>Capabilities</td>
+<td>
+
+[**Function calling**](/gemini-api/docs/function-calling)
+
+supported
+
+[**Structured outputs**](/gemini-api/docs/structured-outputs)
+
+supported
+
+[**Thinking**](/gemini-api/docs/thinking)
+
+Supported (minimal, low, medium, high, xhigh)
+
+Note: ` + "`minimal`" + ` is not supported with search.
+
+[**Context caching**](/gemini-api/docs/caching)
+
+Supported (Implicit only)
+
+Note: Explicit caching is not supported.
+
+**[Search grounding](/gemini-api/docs/grounding)**
+
+&nbsp;supported
+
+**Note:**
+
+Supported only in paid tier.
+
+[**Live API**](/gemini-api/docs/live-api)
+
+not-supported
+
+</td>
+</tr>
+<tr><td>Knowledge cutoff</td><td>November 2026</td></tr>
+<tr><td>Versions</td><td>` + "`gemini-helium`" + `</td></tr>
+</tbody>
+</table>
+
+Read [What's new in Gemini Helium](/docs/whats-new-gemini-helium).
+`
+	const whatsNew = `# What's new in Gemini Helium {#whats-new}
+
+## What's new {#whats-new}
+
+### Adaptive reasoning {#adaptive-reasoning}
+
+Faster reasoning on hard tasks.
+`
+	const deprecations = `# Deprecations {#deprecations}
+
+## Gemini models {#gemini-models}
+
+<table>
+<thead>
+<tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Recommended replacement</th></tr>
+</thead>
+<tbody>
+<tr><th>` + "`gemini-helium`" + `</th><th>December 18, 2026</th><th>-</th><th>-</th></tr>
+</tbody>
+</table>
+
+### Preview models {#preview-models}
+
+<table>
+<thead>
+<tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Recommended replacement</th></tr>
+</thead>
+<tbody>
+<tr><td>` + "`gemini-4-neon`" + `</td><td>November 18, 2026</td><td>-</td><td>` + "`gemini-helium`" + `</td></tr>
+</tbody>
+</table>
+
+### Deprecated models {#deprecated-models}
+
+<table>
+<thead>
+<tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Recommended replacement</th></tr>
+</thead>
+<tbody>
+<tr><td>` + "`gemini-3-pro-preview`" + `</td><td>November 18, 2025</td><td>March 9, 2026</td><td>` + "`gemini-helium`" + `</td></tr>
+</tbody>
+</table>
+`
+	c, _ := newFakeWeb(t, map[string]string{
+		base + "/models.md.txt":                  "# Models\n\n- [Gemini Helium](/docs/models/gemini-helium)\n",
+		base + "/models/gemini-helium.md.txt":    page,
+		base + "/whats-new-gemini-helium.md.txt": whatsNew,
+		base + "/deprecations.md.txt":            deprecations,
+	})
+	obs, err := googleDocs(context.Background(), c, time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heliumPage, heliumDep observation
+	var neonDep, proDep observation
+	for _, o := range obs {
+		switch {
+		case o.id == "gemini-helium" && o.listed:
+			heliumPage = o
+		case o.id == "gemini-helium" && !o.listed:
+			heliumDep = o
+		case o.id == "gemini-4-neon":
+			neonDep = o
+		case o.id == "gemini-3-pro-preview":
+			proDep = o
+		}
+	}
+	if heliumPage.id == "" {
+		t.Fatalf("gemini-helium page observation missing: %v", obs)
+	}
+	wantFacts(t, "gemini-helium", heliumPage.facts, map[string]any{
+		factName:              "Gemini Helium",
+		factDescription:       "Gemini Helium is Google's frontier reasoning model.",
+		factContextWindow:     int64(1_048_576),
+		factMaxOutput:         int64(65_536),
+		factInputModalities:   []string{"text", "image", "video", "audio", "pdf"},
+		factOutputModalities:  []string{"text"},
+		factFeatures:          []string{"function calling", "structured outputs", "thinking", "context caching", "search grounding"},
+		factUnsupported:       []string{"live api"},
+		factToolCalling:       true,
+		factStructuredOutputs: true,
+		factReasoning:         true,
+		factKnowledgeCutoff:   "2026-11",
+		factSnapshots:         []string{"gemini-helium"},
+	})
+	wn := heliumPage.docs["whats_new"]
+	if wn.Text == "" {
+		t.Fatal("missing whats_new page")
+	}
+	if got := vendorHighlights(&wn, nil, 5); !reflect.DeepEqual(got, []string{"Adaptive reasoning"}) {
+		t.Errorf("highlights = %q, want [Adaptive reasoning]", got)
+	}
+	wantFacts(t, "gemini-helium dep", heliumDep.facts, map[string]any{
+		factStatus: "active", factReleasedAt: "2026-12-18",
+	})
+	wantFacts(t, "gemini-4-neon dep", neonDep.facts, map[string]any{
+		factStatus: "preview", factReleasedAt: "2026-11-18", factReplacement: "gemini-helium",
+	})
+	wantFacts(t, "gemini-3-pro-preview dep", proDep.facts, map[string]any{
+		factStatus: "retired", factRetiresAt: "2026-03-09", factReplacement: "gemini-helium",
+	})
+}
+
+func TestDocsFormatDriftErrors(t *testing.T) {
+	t.Run("google no models parsed", func(t *testing.T) {
+		const base = "https://ai.google.dev/gemini-api/docs"
+		c, _ := newFakeWeb(t, map[string]string{
+			base + "/models.md.txt":               "# Models\n\n- [Gemini](/docs/models/gemini-helium)\n",
+			base + "/models/gemini-helium.md.txt": "# Gemini Helium\n\nNo table here.\n",
+		})
+		_, err := googleDocs(context.Background(), c, testNow)
+		if err == nil || !strings.Contains(err.Error(), "no models parsed") {
+			t.Fatalf("err = %v, want no models parsed", err)
+		}
+	})
+	t.Run("google no deprecations parsed", func(t *testing.T) {
+		const base = "https://ai.google.dev/gemini-api/docs"
+		c, _ := newFakeWeb(t, map[string]string{
+			base + "/models.md.txt":                "# Models\n\n{% card href=\"/docs/models/gemini-4-argon\" /%}\n",
+			base + "/models/gemini-4-argon.md.txt": testdata(t, "google/gemini-4-argon.md.txt"),
+			base + "/deprecations.md.txt":          "# Deprecations\n\nNo table here.\n",
+		})
+		_, err := googleDocs(context.Background(), c, testNow)
+		if err == nil || !strings.Contains(err.Error(), "no deprecations parsed") {
+			t.Fatalf("err = %v, want no deprecations parsed", err)
+		}
+	})
+	t.Run("openai no models parsed", func(t *testing.T) {
+		const base = "https://developers.openai.com/api/docs"
+		c, _ := newFakeWeb(t, map[string]string{
+			base + "/models.md":       "# Models\n\n[GPT](/api/docs/models/gpt-9.md)\n",
+			base + "/models/gpt-9.md": "# GPT-9\n\nUnrecognized format.\n",
+		})
+		_, err := openAIDocs(context.Background(), c, testNow)
+		if err == nil || !strings.Contains(err.Error(), "no models parsed") {
+			t.Fatalf("err = %v, want no models parsed", err)
+		}
+	})
+	t.Run("openai no deprecations parsed", func(t *testing.T) {
+		const base = "https://developers.openai.com/api/docs"
+		c, _ := newFakeWeb(t, map[string]string{
+			base + "/models.md":             "# Models\n\n[GPT](/api/docs/models/gpt-6.1-sol.md)\n",
+			base + "/models/gpt-6.1-sol.md": testdata(t, "openai/gpt-6.1-sol.md"),
+			base + "/deprecations.md":       "# Deprecations\n\nNo table here.\n",
+		})
+		_, err := openAIDocs(context.Background(), c, testNow)
+		if err == nil || !strings.Contains(err.Error(), "no deprecations parsed") {
+			t.Fatalf("err = %v, want no deprecations parsed", err)
+		}
+	})
+}
+
+func TestHeadingStripsAttributes(t *testing.T) {
+	for in, want := range map[string]string{
+		"## Key features {#key-features}":        "Key features",
+		"### Deprecated models {% id=\"dep\" %}": "Deprecated models",
+		"# Gemini Helium":                        "Gemini Helium",
+	} {
+		level, got := heading(in)
+		if level == 0 || got != want {
+			t.Errorf("heading(%q) = (%d, %q), want (_, %q)", in, level, got, want)
+		}
 	}
 }
