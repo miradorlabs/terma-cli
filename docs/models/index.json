@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T23:52:10.238090563Z",
+  "generated_at": "2026-12-22T00:29:50.534108188Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -352,7 +352,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-21T23:52:10.238090563Z",
+        "at": "2026-12-22T00:29:50.534108188Z",
         "changes": 1
       },
       "probed": true
@@ -419,7 +419,7 @@
         "claude-desktop"
       ],
       "last_change": {
-        "at": "2026-12-21T23:52:10.238090563Z",
+        "at": "2026-12-22T00:29:50.534108188Z",
         "changes": 1
       },
       "probed": true

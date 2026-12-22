@@ -3,6 +3,33 @@
   "id": "claude-opus-5-5",
   "steps": [
     {
+      "at": "2026-12-22T00:29:50.534108188Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+309 −329 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -6,9 +6,8 @@\n \n **Legacy.** Released September 22, 2026.\n \n-For long-running agentic coding and knowledge work\n-\n-Although Claude Opus 5.5 is still available, you should consider migrating to Claude Opus 5.6. [See Claude Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/overview) · [Migrate to Claude Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)\n+Although Claude Opus 5.5 is still available, you should consider migrating to Claude Opus 5.6.\n+[See Claude Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/overview) · [Migrate to Claude Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#migrating-from-claude-opus-5-5)\n \n Model ID: `claude-opus-5-5`\n \n",
+          "stats": {
+            "added_chars": 309,
+            "removed_chars": 329
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T23:52:10.238090563Z",
       "event": "changed",
       "changes": [

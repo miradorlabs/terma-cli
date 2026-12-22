@@ -3,6 +3,33 @@
   "id": "claude-sonnet-5-5",
   "steps": [
     {
+      "at": "2026-12-22T00:29:50.534108188Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+323 −337 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -6,9 +6,8 @@\n \n **Legacy.** Released September 28, 2026.\n \n-The best combination of speed and intelligence\n-\n-Although Claude Sonnet 5.5 is still available, you should consider migrating to Claude Sonnet 5.6. [See Claude Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/overview) · [Migrate to Claude Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide)\n+Although Claude Sonnet 5.5 is still available, you should consider migrating to Claude Sonnet 5.6.\n+[See Claude Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/overview) · [Migrate to Claude Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide#migrating-from-claude-sonnet-5-5)\n \n Model ID: `claude-sonnet-5-5`\n \n",
+          "stats": {
+            "added_chars": 323,
+            "removed_chars": 337
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T23:52:10.238090563Z",
       "event": "changed",
       "changes": [
