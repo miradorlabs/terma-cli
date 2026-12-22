@@ -2,13 +2,16 @@ package refdiff
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
 	diffContext = 3
 	longLine    = 300
 	maxLCS      = 25_000_000
+	maxWordLCS  = 4_000_000
 )
 
 func diffLines(s string) []string {
@@ -36,7 +39,7 @@ type edit struct {
 	text string
 }
 
-func edits(a, b []string) []edit {
+func edits(a, b []string, limit int) []edit {
 	pre := 0
 	for pre < len(a) && pre < len(b) && a[pre] == b[pre] {
 		pre++
@@ -47,7 +50,7 @@ func edits(a, b []string) []edit {
 	}
 	ma, mb := a[pre:len(a)-suf], b[pre:len(b)-suf]
 	n, m := len(ma), len(mb)
-	if n*m > maxLCS {
+	if n*m > limit {
 		out := make([]edit, 0, len(a)+len(b))
 		for _, l := range a[:pre] {
 			out = append(out, edit{' ', l})
@@ -107,18 +110,64 @@ func edits(a, b []string) []edit {
 	return out
 }
 
-func unifiedDiff(a, b string) (string, TextStats) {
-	es := edits(diffLines(a), diffLines(b))
-	var stats TextStats
+var wordRE = regexp.MustCompile(`[\pL\pN_]+|[^\pL\pN_\s]`)
+
+func (s TextStats) Note() string {
+	switch {
+	case s.AddedChars == 0 && s.RemovedChars == 0:
+		return " (order or spacing only)"
+	case s.AddedChars == 1 && s.RemovedChars == 1:
+		return " (1 char replaced)"
+	case s.AddedChars == s.RemovedChars:
+		return fmt.Sprintf(" (%d chars replaced)", s.AddedChars)
+	}
+	return fmt.Sprintf(" (+%d −%d chars)", s.AddedChars, s.RemovedChars)
+}
+
+func countChanged(es []edit) TextStats {
+	balance := map[string]int{}
 	for _, e := range es {
 		switch e.op {
 		case '-':
-			stats.RemovedChars += len(e.text)
+			balance[strings.TrimSpace(e.text)]--
 		case '+':
-			stats.AddedChars += len(e.text)
+			balance[strings.TrimSpace(e.text)]++
 		}
 	}
-	if stats.AddedChars == 0 && stats.RemovedChars == 0 && a == b {
+	var stats TextStats
+	var was, now []string
+	flush := func() {
+		for _, w := range edits(was, now, maxWordLCS) {
+			switch w.op {
+			case '-':
+				stats.RemovedChars += utf8.RuneCountInString(w.text)
+			case '+':
+				stats.AddedChars += utf8.RuneCountInString(w.text)
+			}
+		}
+		was, now = nil, nil
+	}
+	for _, e := range es {
+		key := strings.TrimSpace(e.text)
+		switch {
+		case e.op == ' ':
+			flush()
+		case e.op == '-' && balance[key] < 0:
+			balance[key]++
+			was = append(was, wordRE.FindAllString(e.text, -1)...)
+		case e.op == '+' && balance[key] > 0:
+			balance[key]--
+			now = append(now, wordRE.FindAllString(e.text, -1)...)
+		}
+	}
+	flush()
+	return stats
+}
+
+func unifiedDiff(a, b string) (string, TextStats) {
+	es := edits(diffLines(a), diffLines(b), maxLCS)
+	stats := countChanged(es)
+	if a == b {
 		return "", stats
 	}
 	var sb strings.Builder

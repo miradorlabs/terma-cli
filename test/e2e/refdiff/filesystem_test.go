@@ -142,7 +142,7 @@ func TestFilesystemChanges(t *testing.T) {
 		t.Errorf("pid-named socket = %+v", c)
 	}
 	if c := byID[L+"exec.bash -c -l S=1\necho new"]; c.Op != "changed" || c.TextDiff == nil ||
-		!strings.HasPrefix(c.Title, "Command changed: `bash -c -l S=1 …` (+") {
+		!strings.HasPrefix(c.Title, "Command changed: `bash -c -l S=1 …` (3 chars replaced)") {
 		t.Errorf("changed command = %+v", c)
 	}
 	if h := Highlights(d, 2); len(h) == 0 || h[0] != "Reads ~/.aws/credentials (a planted decoy) (linux/amd64)" && h[0] != "Connects to the decoy ssh-agent socket ~/.ssh/agent.sock (linux/amd64)" {

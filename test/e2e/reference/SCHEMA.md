@@ -808,7 +808,7 @@ A change:
 | `impact` | `breaking` (a terma capability failed that passed on `from`), `degrading` (terma loses data it read), `notable` (prompt, tools, model, caching, network, a removed field), `informational` (the rest) |
 | `before`, `after` | the values, for anything short; null where `text_diff` says it |
 | `text_diff` | a unified diff, for text over one line (prompts, descriptions, help) |
-| `stats` | for text: characters added and removed |
+| `stats` | for text: characters added and removed, counted by word: spacing and lines that only moved don't count, so both are 0 when only the order or spacing changed. Values that differ on every run (dates, random ids, process ids) are masked before comparing |
 | `terma` | `{ "capabilities": ["relay.telemetry"] }` where a capability's result changed with it |
 | `source` | where the harness's public source names the thing changed, at `to` (for one removed, `gone` and where `from` named it) |
 | `documented` | whether the vendor's changelog for `to` mentions it; null without a changelog. A heuristic: a named thing (a tool, field, flag, beta, model) is documented where the changelog names it; a prompt's change where it says "system prompt"; a text's change (a tool's description) where it names the thing and its wording ("description", "prompt", "instruction"). `undocumented` counts the rest, the history's verdicts aside |

@@ -231,7 +231,7 @@ func title(c refdiff.Change, names map[string]string) string {
 			return name + " taken down"
 		}
 		if c.Stats != nil {
-			return fmt.Sprintf("%s changed (+%d −%d chars)", name, c.Stats.AddedChars, c.Stats.RemovedChars)
+			return name + " changed" + c.Stats.Note()
 		}
 		return name + " changed"
 	}

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/e2e"
+	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
 var patterns = []struct {
@@ -105,7 +106,7 @@ func normalizeText(s string, literals []string, with map[string]string, version 
 	for _, p := range patterns {
 		s = p.re.ReplaceAllString(s, p.with)
 	}
-	return s
+	return refdiff.Steady(s)
 }
 
 func marshalPlain(v any) []byte {

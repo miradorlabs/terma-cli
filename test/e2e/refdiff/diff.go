@@ -19,7 +19,8 @@ var measured = map[string]bool{"size_bytes": true, "limit_chars": true, "stable_
 const measuredSlack = 0.05
 
 func compare(a, b *Snapshot) []Change {
-	at, bt := a.Tree(), b.Tree()
+	at, _ := steadyTree(a.Tree()).(map[string]any)
+	bt, _ := steadyTree(b.Tree()).(map[string]any)
 	var out []Change
 	for _, sec := range Sections {
 		if at[sec] == nil || bt[sec] == nil {
