@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T16:22:06.316076652Z",
+  "generated_at": "2026-12-22T17:01:18.015765682Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1218.42203",
+      "released_at": "2026-12-22T16:42:45Z",
+      "captured_at": "2026-12-22T17:01:18.015765682Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "26.1215.61830",
+      "changes": 72,
+      "categories": {
+        "binary": 3,
+        "cli": 39,
+        "config": 15,
+        "network": 6,
+        "prompt": 2,
+        "request": 1,
+        "storage": 6
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 54,
+        "notable": 18
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+1798 −1798 chars)",
+        "System prompt changed (+180 −180 chars)",
+        "Flag removed: `codex-desktop archive --worktree`"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-22T17:01:18.015765682Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -6360,37 +6397,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.305",
-      "released_at": "2026-10-20T19:29:36.816Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.304",
-      "changes": 20,
-      "categories": {
-        "config": 19,
-        "network": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 16,
-        "notable": 4
-      },
-      "undocumented": 16,
-      "highlights": [
-        "New setting: attributionProjectPolicy",
-        "Setting policyHelper.refreshIntervalMs lost value 60000",
-        "Setting policyHelper.timeoutMs lost value 1000"
-      ],
-      "signing": "valid"
     }
   ]
 }

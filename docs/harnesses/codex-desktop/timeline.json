@@ -3,6 +3,588 @@
   "harness": "codex-desktop",
   "steps": [
     {
+      "version": "26.1218.42203",
+      "previous": "26.1215.61830",
+      "changes": [
+        {
+          "id": "prompt.context.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+1798 −1798 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.3.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+180 −180 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: Codex Desktop/0.179.0 (Mac OS <os-release>; arm64) unknow… → Codex Desktop/0.180.0-alpha.5 (Mac OS <os-release>; arm64…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.app_server.ClientRequest.account/organizationMessages/dismiss",
+          "category": "cli",
+          "op": "added",
+          "title": "New app-server method (ClientRequest): `account/organizationMessages/dismiss`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop app-server.options.--forced-login-method",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop app-server --forced-login-method`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop archive.options.--worktree",
+          "category": "cli",
+          "op": "removed",
+          "title": "Flag removed: `codex-desktop archive --worktree`",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop delete.options.--worktree",
+          "category": "cli",
+          "op": "removed",
+          "title": "Flag removed: `codex-desktop delete --worktree`",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--approvals-reviewer",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --approvals-reviewer`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--effort",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --effort`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--no-read-memories",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --no-read-memories`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--read-memories",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --read-memories`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--reasoning-summary",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --reasoning-summary`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--remote.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex-desktop exec --remote`: description changed (+197 −199 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--service-tier",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --service-tier`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--verbosity",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --verbosity`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop exec.options.--web-search",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop exec --web-search`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop resume.options.--worktree",
+          "category": "cli",
+          "op": "removed",
+          "title": "Flag removed: `codex-desktop resume --worktree`",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop review.options.--effort",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop review --effort`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop review.options.--no-read-memories",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop review --no-read-memories`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop review.options.--read-memories",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop review --read-memories`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop review.options.--reasoning-summary",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop review --reasoning-summary`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop review.options.--service-tier",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop review --service-tier`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop review.options.--verbosity",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex-desktop review --verbosity`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.codex-desktop unarchive.options.--worktree",
+          "category": "cli",
+          "op": "removed",
+          "title": "Flag removed: `codex-desktop unarchive --worktree`",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.help.app-server --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server --help` changed (+426 −182 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.app-server -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server -h` changed (+329 −182 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.archive --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `archive --help` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.archive -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `archive -h` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.delete --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `delete --help` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.delete -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `delete -h` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.exec --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec --help` changed (+1574 −355 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.exec -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec -h` changed (+1574 −395 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.resume --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `resume --help` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.resume -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `resume -h` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.review --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `review --help` changed (+1009 −196 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.review -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `review -h` changed (+1701 −949 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.unarchive --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `unarchive --help` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.unarchive -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `unarchive -h` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CODEX_MCP_PARENT_PID: 2557 → 2575",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,11987966074982789965,11638965813514678308,524288 --field-trial-handle=1718379636,r,4085764017461817124,4649719160894755437,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,GlobalPrivacyControlApi,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UniversalOptOutSettings,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,5792668947739057858,5329153340844474719,4 --trace-process-track-uuid=3190708992871164437",
+          "category": "cli",
+          "op": "added",
+          "title": "The processes between the app and its agent added",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.parents.<app>/Contents/Frameworks/Codex Framework.framework/Versions/159.0.8154.113/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service-sandbox-type=none --user-data-dir=<app-data> --standard-schemes=app,codex-frame,codex-sandbox --service-worker-schemes=codex-frame,codex-sandbox --secure-schemes=app,codex-frame,codex-sandbox --fetch-schemes=app,codex-frame,codex-sandbox --cors-schemes=app,codex-frame,codex-sandbox --streaming-schemes=app,codex-frame,codex-sandbox --code-cache-schemes=app --shared-files --metrics-shmem-handle=1752395122,r,10436787055571982468,1593436293959756631,524288 --field-trial-handle=1718379636,r,8990503884599333549,15550103355217792534,262144 --enable-features=DevToolsWebMCPSupport,DocumentPolicyIncludeJSCallStacksInCrashReports,ReportStuckThrottle,ShareEventArgsOnDispatch,SkipUndecryptablePasswords,UpdateCompositorMemoryPolicyOnScreenChange --disable-features=ApiGlicPrivate,DropInputEventsWhilePaintHolding,OwlNativeCaret,WebUIOmniboxAimPopup,WebUIOmniboxPopup --variations-seed-version --pseudonymization-salt-handle=1935764596,r,5853340385558709755,4691803231201518068,4 --trace-process-track-uuid=3190708992871164437",
+          "category": "cli",
+          "op": "removed",
+          "title": "The processes between the app and its agent removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.features.guardianv3.shadow_variant_split",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.shadow_variant_split",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.features.guardianv3.shadow_variant_split.dedicated_turn",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.shadow_variant_split.dedicated_turn",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.features.guardianv3.shadow_variant_split.persistent",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.shadow_variant_split.persistent",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.features.incremental_tools_legacy_gcp",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: features.incremental_tools_legacy_gcp",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.features.mcp_direct_call_mixed_output",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.mcp_direct_call_mixed_output",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.features.rollout_image_blobs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.rollout_image_blobs",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.otel.resource_attributes",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: otel.resource_attributes",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.otel.resource_attributes.<name>",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: otel.resource_attributes.<name>",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.tools.image_generation",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tools.image_generation",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.tools.image_generation.storage",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tools.image_generation.storage",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.MOSH_IP",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: MOSH_IP",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.REMOTE_CONTAINERS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: REMOTE_CONTAINERS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.SSH_CLIENT",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: SSH_CLIENT",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CODEX_TUI_RECORD_SESSION",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_TUI_RECORD_SESSION",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CODEX_TUI_SESSION_LOG_PATH",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_TUI_SESSION_LOG_PATH",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "network.egress.POST ab.chatgpt.com/v1/initialize.body_keys",
+          "category": "network",
+          "op": "added",
+          "title": "Network request POST ab.chatgpt.com/v1/initialize body_keys added",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT accounts.google.com",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: CONNECT accounts.google.com",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT clients2.google.com",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: CONNECT clients2.google.com",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.CONNECT www.google.com",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: CONNECT www.google.com",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.POST ab.chatgpt.com/v1/rgstr",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: POST ab.chatgpt.com/v1/rgstr",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.POST ab.chatgpt.com/v1/sdk_exception",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: POST ab.chatgpt.com/v1/sdk_exception",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "storage.goals.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk goals format changed: \"\" → \"sqlite-shm\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.memories.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk memories format changed: \"\" → \"sqlite\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.memories.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk memories path changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.queue.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk queue format changed: \"\" → \"sqlite\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.queue.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk queue path changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "storage.state.format",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk state format changed: \"\" → \"sqlite-shm\"",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.version",
+          "category": "binary",
+          "op": "changed",
+          "title": "Runs its agent's build 0.180.0-alpha.5 (was 0.179.0)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "binary.app.build",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary app.build: 46709 → 47485",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.sdk.sqlx-core",
+          "category": "binary",
+          "op": "added",
+          "title": "Binary sdk.sqlx-core: none → 0.9.1",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "26.1215.61830",
       "previous": "26.1215.41732",
       "changes": [

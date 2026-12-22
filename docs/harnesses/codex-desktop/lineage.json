@@ -3,8 +3,8 @@
   "harness": "codex-desktop",
   "window": {
     "oldest": "26.1029.70936",
-    "newest": "26.1215.61830",
-    "builds": 29
+    "newest": "26.1218.42203",
+    "builds": 30
   },
   "items": {
     "cli.commands.codex-desktop agents": {
@@ -270,6 +270,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop app-server.options.--forced-login-method": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop app-server.options.--help": {
       "kind": "option",
@@ -771,8 +782,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1215.61830",
+          "removed": "26.1218.42203"
         }
       ],
       "since_bounded": false
@@ -1266,8 +1277,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1215.61830",
+          "removed": "26.1218.42203"
         }
       ],
       "since_bounded": false
@@ -1822,6 +1833,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec.options.--approvals-reviewer": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec.options.--approve-for-me": {
       "kind": "option",
       "ranges": [
@@ -1920,6 +1942,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop exec.options.--effort": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop exec.options.--enable": {
       "kind": "option",
@@ -2031,6 +2064,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec.options.--no-read-memories": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec.options.--no-subagents": {
       "kind": "option",
       "ranges": [
@@ -2086,6 +2130,28 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop exec.options.--read-memories": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex-desktop exec.options.--reasoning-summary": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec.options.--remote": {
       "kind": "option",
       "ranges": [
@@ -2118,6 +2184,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop exec.options.--service-tier": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop exec.options.--skip-git-repo-check": {
       "kind": "option",
@@ -2174,6 +2251,17 @@
       ],
       "since_bounded": true
     },
+    "cli.commands.codex-desktop exec.options.--verbosity": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop exec.options.--version": {
       "kind": "option",
       "ranges": [
@@ -2184,6 +2272,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop exec.options.--web-search": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop exec.options.--worktree": {
       "kind": "option",
@@ -3730,8 +3829,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1215.61830",
+          "removed": "26.1218.42203"
         }
       ],
       "since_bounded": false
@@ -3791,6 +3890,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.codex-desktop review.options.--effort": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex-desktop review.options.--enable": {
       "kind": "option",
       "ranges": [
@@ -3812,6 +3922,50 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop review.options.--no-read-memories": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex-desktop review.options.--read-memories": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex-desktop review.options.--reasoning-summary": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex-desktop review.options.--service-tier": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop review.options.--strict-config": {
       "kind": "option",
@@ -3856,6 +4010,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex-desktop review.options.--verbosity": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex-desktop sandbox": {
       "kind": "subcommand",
@@ -4236,8 +4401,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1215.61830",
+          "removed": "26.1218.42203"
         }
       ],
       "since_bounded": false
@@ -5248,8 +5413,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1215.61830",
+          "removed": "26.1218.42203"
         }
       ],
       "since_bounded": false
@@ -5270,8 +5435,8 @@
       "ranges": [
         {
           "since": "26.1029.70936",
-          "until": null,
-          "removed": null
+          "until": "26.1215.61830",
+          "removed": "26.1218.42203"
         }
       ],
       "since_bounded": false
@@ -5452,6 +5617,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.MOSH_IP": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.NO_COLOR": {
       "kind": "env_var",
       "ranges": [
@@ -5584,6 +5760,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.REMOTE_CONTAINERS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.REX_BLOCK": {
       "kind": "env_var",
       "ranges": [
@@ -5644,6 +5831,17 @@
       "ranges": [
         {
           "since": "26.1212.42035",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.SSH_CLIENT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
           "until": null,
           "removed": null
         }
@@ -9016,6 +9214,39 @@
       ],
       "since_bounded": true
     },
+    "config.options.features.guardianv3.shadow_variant_split": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.shadow_variant_split.dedicated_turn": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.shadow_variant_split.persistent": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.hide_model_catalog_in_context": {
       "kind": "setting",
       "ranges": [
@@ -9208,8 +9439,8 @@
       "ranges": [
         {
           "since": "26.1212.42035",
-          "until": null,
-          "removed": null
+          "until": "26.1215.61830",
+          "removed": "26.1218.42203"
         }
       ],
       "since_bounded": true
@@ -9323,6 +9554,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.mcp_direct_call_mixed_output": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.mcp_lazy_stdio_startup": {
       "kind": "setting",
@@ -10566,6 +10808,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.features.rollout_image_blobs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.features.runtime_agent_instances": {
       "kind": "setting",
@@ -16276,6 +16529,28 @@
       ],
       "since_bounded": false
     },
+    "config.options.otel.resource_attributes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.otel.resource_attributes.<name>": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.otel.span_attributes": {
       "kind": "setting",
       "ranges": [
@@ -18140,8 +18415,8 @@
       "ranges": [
         {
           "since": "26.1212.42035",
-          "until": null,
-          "removed": null
+          "until": "26.1215.61830",
+          "removed": "26.1218.42203"
         }
       ],
       "since_bounded": true
@@ -18255,6 +18530,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.mcp_direct_call_mixed_output": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.mcp_lazy_stdio_startup": {
       "kind": "setting",
@@ -18893,6 +19179,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.profiles.<name>.features.rollout_image_blobs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.profiles.<name>.features.runtime_agent_instances": {
       "kind": "setting",
@@ -19851,6 +20148,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.profiles.<name>.tools.image_generation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.tools.update_plan": {
       "kind": "setting",
       "ranges": [
@@ -20609,6 +20917,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.tools.image_generation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tools.image_generation.storage": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "26.1218.42203",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.tools.update_plan": {
       "kind": "setting",

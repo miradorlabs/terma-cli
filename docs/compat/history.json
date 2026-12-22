@@ -14041,6 +14041,28 @@
     "test": "TestRelayCodexDesktopResumedElsewhere/v26.1215.61830"
   },
   {
+    "harness": "codex-desktop",
+    "version": "0.180.0-alpha.5",
+    "platform": "darwin/arm64",
+    "capability": "relay.desktop",
+    "result": "pass",
+    "last_run": "2026-12-22T17:00:08.396953Z",
+    "first_passed": "2026-12-22T17:00:08.396953Z",
+    "terma": "terma version dev",
+    "test": "TestRelayCodexDesktop/v26.1218.42203"
+  },
+  {
+    "harness": "codex-desktop",
+    "version": "0.180.0-alpha.5",
+    "platform": "darwin/arm64",
+    "capability": "relay.resumed_elsewhere",
+    "result": "pass",
+    "last_run": "2026-12-22T17:00:23.591317Z",
+    "first_passed": "2026-12-22T17:00:23.591317Z",
+    "terma": "terma version dev",
+    "test": "TestRelayCodexDesktopResumedElsewhere/v26.1218.42203"
+  },
+  {
     "harness": "codex",
     "version": "0.160.1",
     "platform": "linux/amd64",
