@@ -39,15 +39,18 @@ type edit struct {
 	text string
 }
 
-func edits(a, b []string, limit int) []edit {
-	pre := 0
+func sharedEnds(a, b []string) (pre, suf int) {
 	for pre < len(a) && pre < len(b) && a[pre] == b[pre] {
 		pre++
 	}
-	suf := 0
 	for suf < len(a)-pre && suf < len(b)-pre && a[len(a)-1-suf] == b[len(b)-1-suf] {
 		suf++
 	}
+	return pre, suf
+}
+
+func edits(a, b []string, limit int) []edit {
+	pre, suf := sharedEnds(a, b)
 	ma, mb := a[pre:len(a)-suf], b[pre:len(b)-suf]
 	n, m := len(ma), len(mb)
 	if n*m > limit {
@@ -125,6 +128,8 @@ func (s TextStats) Note() string {
 }
 
 func changedWords(was, now []string) (removed, added int) {
+	pre, suf := sharedEnds(was, now)
+	was, now = was[pre:len(was)-suf], now[pre:len(now)-suf]
 	if len(was)*len(now) > maxWordLCS {
 		return missingFrom(now, was), missingFrom(was, now)
 	}

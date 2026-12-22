@@ -89,3 +89,11 @@ func TestStatsOfAVeryLongLineCountWhatChanged(t *testing.T) {
 		t.Errorf("stats = %+v", stats)
 	}
 }
+
+func TestAWordMovedInAVeryLongLineIsCounted(t *testing.T) {
+	around := strings.Repeat("alpha beta gamma ", 800)
+	_, stats := unifiedDiff(around+"do not push but do commit "+around, around+"do push but do not commit "+around)
+	if stats.AddedChars != len("not") || stats.RemovedChars != len("not") {
+		t.Errorf("stats = %+v", stats)
+	}
+}
