@@ -275,3 +275,23 @@ during an outage but cannot qualify a release for an announcement.
 
 The Slack message reports `accepted` and `rejected` parameter counts excluding the baseline
 and links to `https://terma.ai/m/<model>`. The workflow also produces a short post for X.
+
+## Watching for new models
+
+`modelref -watch <duration>` publishes nothing here. It is the first word on a new model: it posts
+"New model: …" to Slack the first time any source names one, without waiting for a capture, a
+check or a probe. `new-models.yml` keeps it running, half an hour a run.
+
+| source | read | names |
+|---|---|---|
+| Claude Code | every minute | the model ids in the newest build's executable, once a build |
+| Codex | every minute | its model catalog on GitHub's main branch |
+| Anthropic, OpenAI, Google and xAI docs | every minute | the models their index page lists |
+| vendor APIs, where the key is set | every minute | the models the API lists |
+| models.dev, OpenRouter | every 10 minutes | every followed vendor's models |
+
+`new-models.json` (`-state`, kept in the Actions cache) holds the models known, with the source that
+named each first and when. A source's first read is what it knows already, never news. Ids that
+differ only by a dot, a date or `-latest` are one model. A model released more than 14 days ago,
+or older than one of its family already known, is remembered and logged but not posted. A failed
+post is tried again on the next read.

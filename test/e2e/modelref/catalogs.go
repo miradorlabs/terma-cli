@@ -213,11 +213,11 @@ func lower(ss []string) []string {
 }
 
 var catalogs = []struct {
-	name string
-	read func(ctx context.Context, c *client) ([]observation, error)
+	name, label, site string
+	read              func(ctx context.Context, c *client) ([]observation, error)
 }{
-	{"models.dev", modelsDev},
-	{"openrouter", openRouter},
+	{"models.dev", "models.dev", "https://models.dev", modelsDev},
+	{"openrouter", "OpenRouter", "https://openrouter.ai/models", openRouter},
 }
 
 func isCatalog(src string) bool {

@@ -285,11 +285,10 @@ func postText(a Announcement) string {
 	return text + "\n" + a.URL
 }
 
-func slackSection(text string) SlackBlock {
-	return SlackBlock{Type: "section", Text: &SlackText{Type: "mrkdwn", Text: text}}
-}
-
 func slackMessage(a Announcement) *SlackMessage {
+	section := func(text string) SlackBlock {
+		return SlackBlock{Type: "section", Text: &SlackText{Type: "mrkdwn", Text: text}}
+	}
 	button := func(label, url string) SlackButton {
 		return SlackButton{Type: "button", Text: SlackText{Type: "plain_text", Text: label}, URL: url}
 	}
@@ -315,17 +314,17 @@ func slackMessage(a Announcement) *SlackMessage {
 	if len(counts) > 0 {
 		summary += "\n" + strings.Join(counts, " · ")
 	}
-	blocks := []SlackBlock{slackSection(summary)}
+	blocks := []SlackBlock{section(summary)}
 	if len(a.Unlisted) > 0 {
-		blocks = append(blocks, slackSection(slackSightings(a.Unlisted)))
+		blocks = append(blocks, section(slackSightings(a.Unlisted)))
 	}
-	blocks = append(blocks, slackSection(teamVerdict(a)))
+	blocks = append(blocks, section(teamVerdict(a)))
 	if len(a.Highlights) > 0 {
 		var sb strings.Builder
 		for _, h := range a.Highlights {
 			sb.WriteString("• " + slackEscape(h) + "\n")
 		}
-		blocks = append(blocks, slackSection(strings.TrimSpace(sb.String())))
+		blocks = append(blocks, section(strings.TrimSpace(sb.String())))
 	}
 	buttons := []SlackButton{button("View changelog", a.URL)}
 	if a.CompareURL != "" {

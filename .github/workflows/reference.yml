@@ -6,8 +6,7 @@ name: Harness Reference new builds
 # each of them once, fully: everything the e2e suite does with a build, on macOS (its profile
 # and probes, its files profile, every contract of terma's and the field census), its Linux
 # files profile and relay contracts, and a desktop app's on a machine of its own. The build's
-# page and changelog are published together. Only complete, tested releases reach Slack, but for a
-# model a new build names before its vendor lists it (spot-models), which is posted at once.
+# page and changelog are published together. Only complete, tested releases reach Slack.
 # live.yml is a full run by hand that publishes nothing.
 
 on:
@@ -88,50 +87,6 @@ jobs:
             exit 0
           fi
           { echo '| harness | builds to capture |'; echo '|---|---|'; sed 's/=/ | /; s/^/| /; s/$/ |/' <<<"$builds"; } >> "$GITHUB_STEP_SUMMARY"
-
-  # A model a new Claude Code or Codex build names before its vendor lists it is news at once: this
-  # job reads the names out of the build beside the captures and holds for none of them. The release
-  # post follows once the checks are complete, and has what each model is used for. A build
-  # already published is never scanned again, so a retry repeats nothing.
-  spot-models:
-    needs: detect
-    if: needs.detect.outputs.claude != '' || needs.detect.outputs.codex != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # For the Slack webhook.
-    environment: live-harnesses
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: test/e2e/go.mod
-          cache-dependency-path: test/e2e/go.sum
-      - name: Read what is published
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          for f in models/index.json harnesses/claude/index.json harnesses/codex/index.json; do
-            # Through the API, not a cached copy (new-builds.sh); a build is scanned this once.
-            curl -fsSL --retry 5 --retry-all-errors --max-time 30 --create-dirs -o "$RUNNER_TEMP/docs/$f" \
-              -H 'Accept: application/vnd.github.raw+json' -H "Authorization: Bearer $GITHUB_TOKEN" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/docs/$f?ref=compat-matrix"
-          done
-      - name: Scan the new builds
-        working-directory: test/e2e
-        env:
-          CLAUDE_BUILDS: ${{ needs.detect.outputs.claude }}
-          CODEX_BUILDS: ${{ needs.detect.outputs.codex }}
-        run: |
-          go run ./refgen -spot "$RUNNER_TEMP/spotted.json" -attempted "claude=$CLAUDE_BUILDS" -attempted "codex=$CODEX_BUILDS" \
-            -models "$RUNNER_TEMP/docs/models/index.json" -out "$RUNNER_TEMP/docs/harnesses"
-          jq . "$RUNNER_TEMP/spotted.json"
-      - name: Announce new models
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_RELEASES_WEBHOOK_URL || secrets.SLACK_WEBHOOK_URL }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
-        run: test/e2e/reference/post-slack.sh "$RUNNER_TEMP/spotted.json"
 
   # A harness's builds captured whole on macOS: every scenario of the harness's, as the night ran
   # them (its profile and probes, its files profile traced with eslogger, which the hosted runner
@@ -415,4 +370,17 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_RELEASES_WEBHOOK_URL || secrets.SLACK_WEBHOOK_URL }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
-        run: test/e2e/reference/post-slack.sh "$RUNNER_TEMP/announcements.json"
+        run: |
+          news="$RUNNER_TEMP/announcements.json"
+          [ -s "$news" ] || exit 0
+          if [ "$DRY_RUN" = true ]; then
+            { echo '### What would be announced'; jq -r '.[] | .slack.blocks[] | select(.text) | .text.text, ""' "$news"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::notice::No Slack webhook in the live-harnesses environment: $(jq length "$news") new versions not announced."
+            exit 0
+          fi
+          jq -c '.[].slack' "$news" | while read -r message; do
+            curl -fsS -X POST -H 'Content-Type: application/json' --data "$message" "$SLACK_WEBHOOK_URL"
+          done

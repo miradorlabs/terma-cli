@@ -22,6 +22,7 @@ var anthropic = &vendor{
 	},
 	openrouter: []string{"anthropic"}, modelsdev: "anthropic",
 	keyEnv: "ANTHROPIC_API_KEY", apiLists: true,
+	index: anthropicIndex,
 	docs:  anthropicDocs,
 	api:   anthropicAPI,
 	probe: anthropicProbe,
@@ -33,30 +34,55 @@ const (
 	anthropicOverview   = anthropicDocs_ + "/about-claude/models/overview"
 )
 
-func anthropicDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+func anthropicStatus(ctx context.Context, c *client) ([][]string, error) {
 	status, err := c.text(ctx, anthropicDeprecated+".md")
 	if err != nil {
 		return nil, err
 	}
-	byID := map[string]*observation{}
-	var order []string
+	var rows [][]string
 	for _, t := range tables(section(status, "Model status")) {
 		for _, row := range t[1:] {
 			if len(row) < 4 || !strings.HasPrefix(row[0], "claude-") {
 				continue
 			}
-			id := strings.Trim(row[0], "` ")
-			f := map[string]any{}
-			setFact(f, factStatus, strings.ToLower(row[1]))
-			setFact(f, factDeprecatedAt, isoDate(row[2]))
-			retire(f, row[3])
-			byID[id] = &observation{source: "anthropic-docs", vendor: "anthropic", id: id, url: anthropicDeprecated,
-				listed: true, facts: f, docs: map[string]Page{}}
-			order = append(order, id)
+			row[0] = strings.Trim(row[0], "` ")
+			rows = append(rows, row)
 		}
 	}
-	if len(byID) == 0 {
+	if len(rows) == 0 {
 		return nil, fmt.Errorf("%s: no model status table", anthropicDeprecated)
+	}
+	return rows, nil
+}
+
+func anthropicIndex(ctx context.Context, c *client) ([]string, error) {
+	rows, err := anthropicStatus(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row[0]
+	}
+	return ids, nil
+}
+
+func anthropicDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+	rows, err := anthropicStatus(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]*observation{}
+	var order []string
+	for _, row := range rows {
+		id := row[0]
+		f := map[string]any{}
+		setFact(f, factStatus, strings.ToLower(row[1]))
+		setFact(f, factDeprecatedAt, isoDate(row[2]))
+		retire(f, row[3])
+		byID[id] = &observation{source: "anthropic-docs", vendor: "anthropic", id: id, url: anthropicDeprecated,
+			listed: true, facts: f, docs: map[string]Page{}}
+		order = append(order, id)
 	}
 	if overview, err := c.text(ctx, anthropicOverview+".md"); err == nil {
 		anthropicCompare(overview, byID)

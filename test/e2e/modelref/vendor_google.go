@@ -23,6 +23,7 @@ var google = &vendor{
 	},
 	openrouter: []string{"google"}, modelsdev: "google",
 	keyEnv: "GEMINI_API_KEY",
+	index:  googleIndex,
 	docs:   googleDocs,
 	api:    googleAPI,
 	probe:  googleProbe,
@@ -35,7 +36,7 @@ var (
 	reGoogleWhatsNew  = regexp.MustCompile(`\]\((/docs/whats-new-[a-z0-9.\-]+)\)`)
 )
 
-func googleDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+func googleIndex(ctx context.Context, c *client) ([]string, error) {
 	index, err := c.text(ctx, googleDocsBase+"/models.md.txt")
 	if err != nil {
 		return nil, err
@@ -48,6 +49,14 @@ func googleDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 	}
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("%s: no model links", googleDocsBase+"/models")
+	}
+	return ids, nil
+}
+
+func googleDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+	ids, err := googleIndex(ctx, c)
+	if err != nil {
+		return nil, err
 	}
 	var out []observation
 	for _, id := range ids {

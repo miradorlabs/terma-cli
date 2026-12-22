@@ -997,12 +997,6 @@ build). The Slack post and `text` lead with them. Only Anthropic, OpenAI, Google
 count. Without the index none is claimed, and an id found only in `binary.models` counts only
 where the last complete build that was not pending was scanned too.
 
-`refgen -spot` writes the same sightings before a build is captured, from its executable alone
-(Claude Code and Codex): a list of `harness`, `name`, `version`, `previous` (the build compared
-with), `url` (the npm release), `unlisted_models` and `slack`. It scans the `-attempted` builds
-newer than any published, and it is posted without a compatibility verdict. Nothing of it is
-published in the tree.
-
 ## recent.json
 
 The newest versions across every harness, at most 200, newest release first (a version whose

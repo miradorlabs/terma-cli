@@ -41,6 +41,7 @@ var xAI = &vendor{
 	},
 	openrouter: []string{"x-ai"}, modelsdev: "xai",
 	keyEnv: "XAI_API_KEY", apiLists: true,
+	index: xaiIndex,
 	docs:  xaiDocs,
 	api:   xaiAPI,
 	probe: xaiProbe,
@@ -48,7 +49,7 @@ var xAI = &vendor{
 
 const xaiDocsBase = "https://docs.x.ai/developers"
 
-func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+func xaiIndex(ctx context.Context, c *client) ([]string, error) {
 	index, err := c.text(ctx, xaiDocsBase+"/models.md")
 	if err != nil {
 		return nil, err
@@ -64,6 +65,14 @@ func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, erro
 	}
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("%s: no text models", xaiDocsBase+"/models")
+	}
+	return ids, nil
+}
+
+func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+	ids, err := xaiIndex(ctx, c)
+	if err != nil {
+		return nil, err
 	}
 	var out []observation
 	for _, id := range ids {

@@ -22,8 +22,17 @@ func main() {
 	announcePath := flag.String("announce", "", "write newly verified model releases to this JSON file")
 	since := flag.String("announce-since", "", "also announce a model released on or after this date (YYYY-MM-DD) when its vendor is published for the first time")
 	nowFlag := flag.String("now", "", "the time the run takes for its own, RFC 3339 (default the current time)")
+	watchFor := flag.Duration("watch", 0, "only watch for new models this long: read each source over and over, and post a model to Slack ($"+envSlackWebhook+") the first time any of them names it")
+	watchEvery := flag.Duration("every", time.Minute, "how often -watch reads a source (a catalog: every 10 minutes at most)")
+	watchPath := flag.String("state", "new-models.json", "the models -watch knows, and where it saw each first")
 	flag.Parse()
 
+	if *watchFor > 0 {
+		if err := watch(newClient(), *watchPath, *watchFor, *watchEvery); err != nil {
+			fail(err)
+		}
+		return
+	}
 	now := time.Now().UTC()
 	if *nowFlag != "" {
 		at, err := time.Parse(time.RFC3339, *nowFlag)
