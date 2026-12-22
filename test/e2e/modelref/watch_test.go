@@ -161,3 +161,43 @@ func TestVendorIndexesNameTheirModels(t *testing.T) {
 		t.Errorf("an index is one request: %v", web.hits)
 	}
 }
+
+func TestSourceOnGitNamesItsModels(t *testing.T) {
+	const raw = "https://raw.githubusercontent.com/"
+	pages := map[string]string{
+		raw + "openai/codex/main/codex-rs/models-manager/models.json":                `{"models": [{"slug": "gpt-6.4-astra", "base": "x"}]}`,
+		raw + "openai/openai-python/main/src/openai/types/shared/chat_model.py":      `ChatModel: TypeAlias = Literal["gpt-6.4-astra"]`,
+		raw + "openai/openai-python/main/src/openai/types/shared/responses_model.py": `ResponsesModel: TypeAlias = Union[str, ChatModel, Literal["gpt-6.4-astra-law"]]`,
+		raw + "anthropics/anthropic-sdk-python/main/src/anthropic/types/model.py":    "__all__ = [\"Model\"]\nLiteral[\n\"claude-opus-5-6\",]",
+	}
+	c, web := newFakeWeb(t, pages)
+	got := map[string][]string{}
+	read := func() (failed []string) {
+		for _, src := range watchedSources(c, time.Minute) {
+			if !strings.HasSuffix(src.name, "-git") {
+				continue
+			}
+			r, err := src.read(t.Context(), "")
+			if err != nil {
+				failed = append(failed, src.name)
+			}
+			got[src.name] = nil
+			for _, m := range r.models {
+				got[src.name] = append(got[src.name], m.id)
+			}
+		}
+		return failed
+	}
+	if failed := read(); len(failed) != 0 {
+		t.Fatalf("not read: %v", failed)
+	}
+	for name, want := range map[string][]string{"codex-git": {"gpt-6.4-astra"}, "openai-sdk-git": {"gpt-6.4-astra", "gpt-6.4-astra-law"}, "anthropic-sdk-git": {"claude-opus-5-6"}} {
+		if !slices.Equal(got[name], want) {
+			t.Errorf("%s names %q, want %q", name, got[name], want)
+		}
+	}
+	web.pages[raw+"openai/openai-python/main/src/openai/types/shared/responses_model.py"] = "moved"
+	if failed := read(); !slices.Equal(failed, []string{"openai-sdk-git"}) {
+		t.Errorf("a file without models passed: %v", failed)
+	}
+}

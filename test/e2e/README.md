@@ -455,7 +455,7 @@ retry limits apply to missing checks. Running out of attempts never sends an inc
 post. A pending build that leaves the retry window stays on the site without a post.
 
 A new model does not wait for a release post. `new-models.yml` watches the newest Claude Code
-build, Codex's catalog, the vendors' docs and APIs and the public catalogs, and posts a model the
+build, the model lists in Codex's and the vendors' SDK source, the vendors' docs and APIs and the public catalogs, and posts a model the
 first time one of them names it (`modelref/SCHEMA.md`, "Watching for new models").
 
 T3 runs a first turn through both Codex and Claude Code against local providers. The main

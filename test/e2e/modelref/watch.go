@@ -15,11 +15,32 @@ import (
 )
 
 const (
-	codexCatalogURL = "https://raw.githubusercontent.com/openai/codex/main/codex-rs/models-manager/models.json"
-	claudeCodeURL   = "https://www.npmjs.com/package/@anthropic-ai/claude-code/v/"
-	backfillAge     = 14 * 24 * time.Hour
-	catalogEvery    = 10 * time.Minute
+	claudeCodeURL = "https://www.npmjs.com/package/@anthropic-ai/claude-code/v/"
+	backfillAge   = 14 * 24 * time.Hour
+	catalogEvery  = 10 * time.Minute
 )
+
+var reModelLiteral = regexp.MustCompile(`"([a-z0-9][a-z0-9.\-]*)"`)
+
+var gitSources = []struct {
+	name, label, repo string
+	files             []string
+	models            func(text string) []string
+}{
+	{"codex-git", "Codex's source", "openai/codex", []string{"codex-rs/models-manager/models.json"},
+		func(text string) []string { return e2e.ModelsIn([]byte(text), "codex") }},
+	{"openai-sdk-git", "OpenAI's SDK", "openai/openai-python",
+		[]string{"src/openai/types/shared/chat_model.py", "src/openai/types/shared/responses_model.py"}, modelLiterals},
+	{"anthropic-sdk-git", "Anthropic's SDK", "anthropics/anthropic-sdk-python", []string{"src/anthropic/types/model.py"}, modelLiterals},
+}
+
+func modelLiterals(text string) []string {
+	var ids []string
+	for _, m := range reModelLiteral.FindAllStringSubmatch(text, -1) {
+		ids = append(ids, m[1])
+	}
+	return ids
+}
 
 type spotted struct {
 	id, name, released string
@@ -63,11 +84,23 @@ func watchedSources(c *client, every time.Duration) []watched {
 		{name: "claude-code", every: every, read: func(_ context.Context, version string) (reading, error) {
 			return claudeCode(version, e2e.NewestClaude, e2e.ClaudeModels)
 		}},
-		{name: "codex-catalog", every: every, read: func(ctx context.Context, _ string) (reading, error) {
-			text, err := c.text(ctx, codexCatalogURL)
-			return reading{label: "Codex's model catalog", url: "https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json",
-				models: spottedIDs(e2e.ModelsIn([]byte(text), "codex"))}, err
-		}},
+	}
+	for _, g := range gitSources {
+		out = append(out, watched{name: g.name, every: every, read: func(ctx context.Context, _ string) (reading, error) {
+			r := reading{label: g.label, url: "https://github.com/" + g.repo + "/blob/main/" + g.files[0]}
+			for _, f := range g.files {
+				text, err := c.text(ctx, "https://raw.githubusercontent.com/"+g.repo+"/main/"+f)
+				if err != nil {
+					return r, err
+				}
+				ids := g.models(text)
+				if len(ids) == 0 {
+					return r, fmt.Errorf("%s: no models parsed", f)
+				}
+				r.models = append(r.models, spottedIDs(ids)...)
+			}
+			return r, nil
+		}})
 	}
 	for _, v := range vendors {
 		if v.index != nil {

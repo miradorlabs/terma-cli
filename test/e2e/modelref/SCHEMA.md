@@ -285,7 +285,7 @@ check or a probe. `new-models.yml` keeps it running, half an hour a run.
 | source | read | names |
 |---|---|---|
 | Claude Code | every minute | the model ids in the newest build's executable, once a build |
-| Codex | every minute | its model catalog on GitHub's main branch |
+| Codex, and the OpenAI and Anthropic Python SDKs | every minute | the model lists in their source, on GitHub's main branch |
 | Anthropic, OpenAI, Google and xAI docs | every minute | the models their index page lists |
 | vendor APIs, where the key is set | every minute | the models the API lists |
 | models.dev, OpenRouter | every 10 minutes | every followed vendor's models |
