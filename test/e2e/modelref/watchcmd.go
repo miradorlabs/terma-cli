@@ -11,7 +11,10 @@ import (
 	"time"
 )
 
-const envSlackWebhook = "SLACK_WEBHOOK_URL"
+const (
+	envSlackWebhook = "SLACK_WEBHOOK_URL"
+	slackPatience   = 15 * time.Second
+)
 
 func watch(c *client, statePath string, length, every time.Duration, dryRun bool) error {
 	webhook := os.Getenv(envSlackWebhook)
@@ -33,7 +36,7 @@ func watch(c *client, statePath string, length, every time.Duration, dryRun bool
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), length)
 	defer cancel()
-	w := &watcher{state: state, now: func() time.Time { return time.Now().UTC() }, log: os.Stdout,
+	w := &watcher{state: state, patience: readPatience, now: func() time.Time { return time.Now().UTC() }, log: os.Stdout,
 		save: func(s *watchState) error { return writeJSON(statePath, s) },
 		post: slackPoster(c, webhook)}
 	if dryRun {
@@ -47,8 +50,12 @@ func watch(c *client, statePath string, length, every time.Duration, dryRun bool
 }
 
 func slackPoster(c *client, webhook string) func(*SlackMessage) error {
+	once := *c
+	once.tries = 1
 	return func(m *SlackMessage) error {
-		resp, err := c.post(context.Background(), webhook, nil, m)
+		ctx, cancel := context.WithTimeout(context.Background(), slackPatience)
+		defer cancel()
+		resp, err := once.post(ctx, webhook, nil, m)
 		if err != nil {
 			if secret := (*url.Error)(nil); errors.As(err, &secret) {
 				err = secret.Err

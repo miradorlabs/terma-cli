@@ -293,7 +293,9 @@ check or a probe. `new-models.yml` keeps it running, half an hour a run.
 `new-models.json` (`-state`, kept in the Actions cache) holds the models known, with the source that
 named each first and when. A source's first read, and a catalog's first of each vendor, is what it
 knows already, never news. Ids that differ only by a dot, a trailing `.0`, a date or `-latest` are
-one model. Two kinds are remembered and logged but not posted: one a catalog dates more than 14
-days back, and a lower major version of a model known under the same name (`claude-opus-4-9`
-beside `claude-opus-5-6`). Anything else is posted. One post names at most 10 models. A failed post is
-tried again on the next read. A source that never answers in a run fails it.
+one model. A model a catalog dates more than 14 days back is remembered and logged but not posted
+(`dated`), until a source that is not a catalog names it. Anything else is posted, whatever its
+version: an old model a source names for the first time can get through. One post names at most 10
+models. A failed post is
+tried again on the next read. A read that takes more than 5 minutes is given up with a warning and
+tried again. A source that never answers in a run fails it.

@@ -131,7 +131,7 @@ func ModelsIn(data []byte, harness string) []string {
 	ids := map[string]bool{}
 	for _, m := range re.FindAllSubmatch(data, -1) {
 		id := string(m[1])
-		if harness == "claude" && (!claudeModelRE.MatchString(id) || strings.HasPrefix(id, "claude-desktop-")) {
+		if harness == "claude" && (!claudeModelRE.MatchString(id) || strings.HasPrefix(id, "claude-desktop-") || strings.HasPrefix(id, "claude-code-")) {
 			continue
 		}
 		ids[id] = true

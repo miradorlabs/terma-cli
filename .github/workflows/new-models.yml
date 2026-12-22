@@ -38,7 +38,8 @@ jobs:
           go-version-file: test/e2e/go.mod
           cache-dependency-path: test/e2e/go.sum
       # What is known already. Without it (the first run, or an evicted cache) each source's first
-      # read is taken as known, and nothing is posted for it.
+      # read is taken as known, and nothing is posted for it. So is the first read of a source added
+      # later, or of an API whose key is set later. No entry has the exact key: the newest one is used.
       - uses: actions/cache/restore@v6
         with:
           path: test/e2e/new-models.json

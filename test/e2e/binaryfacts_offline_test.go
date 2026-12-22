@@ -38,7 +38,7 @@ func TestEnvVarsInOffline(t *testing.T) {
 
 func TestModelsInOffline(t *testing.T) {
 	claude := "claude-opus-5-6claude-sonnet-5-6\x00" + `"claude-ember-1","us.anthropic.claude-opus-4-5-20251101-v1:0"` +
-		"claude-code-20250219 claude-desktop-3p claude-cli/2.1 claude-opus-4-20250514"
+		"claude-code-20250219 claude-code-2-1 claude-desktop-3p claude-cli/2.1 claude-opus-4-20250514"
 	if got, want := ModelsIn([]byte(claude), "claude"), []string{"claude-ember-1", "claude-opus-4-20250514", "claude-opus-4-5-20251101",
 		"claude-opus-5-6", "claude-sonnet-5-6"}; !slices.Equal(got, want) {
 		t.Errorf("Claude Code: %v, want %v", got, want)

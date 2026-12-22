@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +18,7 @@ const (
 	claudeCodeURL = "https://www.npmjs.com/package/@anthropic-ai/claude-code/v/"
 	backfillAge   = 14 * 24 * time.Hour
 	catalogEvery  = 10 * time.Minute
+	readPatience  = 5 * time.Minute
 	maxNamed      = 10
 )
 
@@ -71,6 +71,7 @@ type KnownModel struct {
 	Source string    `json:"source"`
 	At     time.Time `json:"at"`
 	New    bool      `json:"new,omitempty"`
+	Dated  bool      `json:"dated,omitempty"`
 }
 
 type watcher struct {
@@ -80,6 +81,8 @@ type watcher struct {
 	now   func() time.Time
 	log   io.Writer
 	dirty bool
+
+	patience time.Duration
 }
 
 func watchedSources(c *client, every time.Duration) []watched {
@@ -179,7 +182,7 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 		version := w.state.Sources[src.name]
 		wg.Go(func() {
 			for ctx.Err() == nil {
-				got, err := readUntil(ctx, src, version)
+				got, err := readWithin(ctx, w.patience, src, version)
 				if ctx.Err() != nil && err != nil {
 					return
 				}
@@ -218,21 +221,26 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 	return never
 }
 
-func readUntil(ctx context.Context, src watched, version string) (reading, error) {
+func readWithin(ctx context.Context, patience time.Duration, src watched, version string) (reading, error) {
 	type answer struct {
 		reading
 		err error
 	}
+	limited, cancel := context.WithTimeout(ctx, patience)
+	defer cancel()
 	got := make(chan answer, 1)
 	go func() {
-		r, err := src.read(ctx, version)
+		r, err := src.read(limited, version)
 		got <- answer{r, err}
 	}()
 	select {
 	case a := <-got:
 		return a.reading, a.err
-	case <-ctx.Done():
-		return reading{}, ctx.Err()
+	case <-limited.Done():
+		if err := ctx.Err(); err != nil {
+			return reading{}, err
+		}
+		return reading{}, fmt.Errorf("no answer in %s", patience)
 	}
 }
 
@@ -256,17 +264,19 @@ func (w *watcher) take(source string, r reading) error {
 		bases[base] = true
 		_, read := w.state.Sources[base]
 		key := watchKey(m.id)
-		_, known := w.state.Models[key]
+		had, known := w.state.Models[key]
+		known = known && (m.vendor != "" || !had.Dated)
 		_, twice := first[key]
 		if known || twice || !validID.MatchString(m.id) {
 			continue
 		}
-		fresh := read && !w.backfilled(m, now)
-		first[key] = KnownModel{ID: m.id, Source: source, At: now, New: fresh}
+		dated := read && longReleased(m, now)
+		fresh := read && !dated
+		first[key] = KnownModel{ID: m.id, Source: source, At: now, New: fresh, Dated: dated}
 		if fresh {
 			news = append(news, m)
-		} else if read {
-			fmt.Fprintf(w.log, "%s names %s: an older model, not posted\n", r.label, m.id)
+		} else if dated {
+			fmt.Fprintf(w.log, "%s names %s: released %s, not posted\n", r.label, m.id, m.released)
 		}
 	}
 	if len(news) > 0 {
@@ -296,44 +306,12 @@ func (w *watcher) take(source string, r reading) error {
 	return nil
 }
 
-func (w *watcher) backfilled(m spotted, now time.Time) bool {
-	if at, err := time.Parse(time.DateOnly, m.released); err == nil && now.Sub(at) > backfillAge {
-		return true
-	}
-	shape, major := versioned(m.id)
-	for _, known := range w.state.Models {
-		if other, newer := versioned(known.ID); other == shape && newer > major {
-			return true
-		}
-	}
-	return false
+func longReleased(m spotted, now time.Time) bool {
+	at, err := time.Parse(time.DateOnly, m.released)
+	return err == nil && now.Sub(at) > backfillAge
 }
 
-var (
-	reWatchDate    = regexp.MustCompile(`-(?:\d{8}|\d{4}-\d{2}-\d{2}|\d{2}-\d{4}|\d{4})$`)
-	reWatchSuffix  = regexp.MustCompile(`-(?:\d{8}|\d{4}-\d{2}-\d{2}|latest)$`)
-	reVersionToken = regexp.MustCompile(`^([a-z]*)(\d+(?:\.\d+)*)$`)
-)
-
-func versioned(id string) (shape string, major int) {
-	id = reWatchDate.ReplaceAllString(strings.TrimSuffix(strings.ToLower(id), "-latest"), "")
-	var parts []string
-	for _, t := range strings.Split(id, "-") {
-		m := reVersionToken.FindStringSubmatch(t)
-		if m == nil {
-			parts = append(parts, t)
-			continue
-		}
-		if len(parts) == 0 || m[1] != "" || !strings.HasSuffix(parts[len(parts)-1], "#") {
-			parts = append(parts, m[1]+"#")
-		}
-		if major == 0 {
-			first, _, _ := strings.Cut(m[2], ".")
-			major, _ = strconv.Atoi(first)
-		}
-	}
-	return strings.Join(parts, "-"), major
-}
+var reWatchSuffix = regexp.MustCompile(`-(?:\d{8}|\d{4}-\d{2}-\d{2}|latest)$`)
 
 func watchKey(id string) string {
 	key := norm(id)

@@ -6,9 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -19,7 +22,7 @@ type fakeSlack struct {
 }
 
 func newWatcher(slack *fakeSlack) *watcher {
-	return &watcher{state: &watchState{Sources: map[string]string{}, Models: map[string]KnownModel{}},
+	return &watcher{patience: time.Minute, state: &watchState{Sources: map[string]string{}, Models: map[string]KnownModel{}},
 		now: func() time.Time { return time.Date(2026, 12, 21, 18, 30, 0, 0, time.UTC) }, log: io.Discard,
 		save: func(*watchState) error { return nil },
 		post: func(m *SlackMessage) error {
@@ -67,30 +70,86 @@ func TestOldModelsAreNoNews(t *testing.T) {
 	w := newWatcher(slack)
 	w.mustTake(t, "models.dev", reading{models: spottedIDs([]string{"claude-opus-5-5"})})
 	w.mustTake(t, "models.dev", reading{models: []spotted{
-		{id: "claude-opus-4-9"}, {id: "gemini-3-relic", released: "2026-01-02"}, {id: "ft:gpt-6:acme::1"},
+		{id: "gemini-3-relic", released: "2026-01-02"}, {id: "ft:gpt-6:acme::1"},
 		{id: "gemini-5-argon", name: "Gemini 5 Argon", released: "2026-12-20"}}})
 	if want := []string{"New model: Gemini 5 Argon (first seen in )"}; !slices.Equal(slack.posts, want) {
 		t.Errorf("posted %q, want %q", slack.posts, want)
 	}
 }
 
-func TestOnlyALowerMajorOfTheSameModelIsOlder(t *testing.T) {
-	known := []string{"claude-opus-5-6", "gpt-5.4-image-2", "gpt-image-2", "gemini-4-live", "gemini-3.5-transcribe", "antigravity-preview-09-2026",
-		"deep-research-preview-04-2026", "gemini-2.5-flash-native-audio-preview-12-2025", "qwen4-35b-a3b", "qwen3.8-max-0902", "gpt-6.3-astra", "o4-mini", "grok-4.20"}
-	for id, older := range map[string]bool{
-		"gpt-image-3": false, "gemini-live-2": false, "gemini-transcribe-2": false, "antigravity-preview-01-2027": false,
-		"deep-research-preview-02-2027": false, "gemini-2.5-flash-native-audio-preview-03-2027": false, "qwen4-27b-a3b": false,
-		"qwen3.8-max-0815": false, "claude-opus-6": false, "claude-ember-1": false, "gpt-6.3-astra-law": false, "gpt-7": false, "o5-mini": false,
-		"grok-4.8": false, "claude-opus-5-5": false, "gpt-6.2-astra": false, "qwen3.7-max": false,
-		"claude-opus-4-9": true, "gpt-image-1.5": true, "gpt-5.9-astra": true, "qwen2.5-max": true, "o3-mini": true, "grok-3": true,
-	} {
+func TestAVersionSaysNothingAboutAge(t *testing.T) {
+	known := []string{"claude-opus-5-6", "gpt-5.4-image-2", "qwen3.8-max-0902", "grok-4.20", "gemini-30-pro"}
+	for _, id := range []string{"claude-opus-4-9", "gpt-image-3", "qwen3.8-max-0815", "grok-4.8", "gemini-6-pro"} {
 		slack := &fakeSlack{}
 		w := newWatcher(slack)
 		w.mustTake(t, "x", reading{models: spottedIDs(known)})
 		w.mustTake(t, "x", reading{models: spottedIDs([]string{id})})
-		if posted := len(slack.posts) == 1; posted == older {
-			t.Errorf("%s: posted %v, older %v", id, posted, older)
+		if len(slack.posts) != 1 {
+			t.Errorf("%s: posted %q", id, slack.posts)
 		}
+	}
+}
+
+func TestASlackThatFailsIsAskedOnceARead(t *testing.T) {
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		asked++
+		rw.WriteHeader(http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	if err := slackPoster(newClient(), srv.URL)(&SlackMessage{Text: "x"}); err == nil || asked != 1 {
+		t.Errorf("asked %d times, %v", asked, err)
+	}
+}
+
+func TestAWrongCatalogDateDoesNotSilenceTheVendor(t *testing.T) {
+	slack := &fakeSlack{}
+	w := newWatcher(slack)
+	docs := func(ids ...string) reading { return reading{label: "xAI's docs", models: spottedIDs(ids)} }
+	catalog := func(ids ...string) reading {
+		r := reading{label: "models.dev"}
+		for _, id := range ids {
+			r.models = append(r.models, spotted{id: id, vendor: "xai", released: "2025-12-20"})
+		}
+		return r
+	}
+	w.mustTake(t, "xai-docs", docs("grok-4.20"))
+	w.mustTake(t, "models.dev", catalog("grok-4.20", "grok-4"))
+	w.mustTake(t, "models.dev", catalog("grok-4.20", "grok-4", "grok-5"))
+	w.mustTake(t, "models.dev", catalog("grok-4.20", "grok-4", "grok-5"))
+	if len(slack.posts) != 0 {
+		t.Fatalf("a model the catalog dates a year back was news: %q", slack.posts)
+	}
+	w.mustTake(t, "xai-docs", docs("grok-4.20", "grok-4", "grok-5"))
+	w.mustTake(t, "xai-docs", docs("grok-4.20", "grok-4", "grok-5"))
+	w.mustTake(t, "models.dev", catalog("grok-4.20", "grok-4", "grok-5"))
+	if want := []string{"New model: Grok 5 (first seen in xAI's docs)"}; !slices.Equal(slack.posts, want) {
+		t.Errorf("posted %q, want %q", slack.posts, want)
+	}
+}
+
+func TestAFileNamedAfterAModelIsNotOne(t *testing.T) {
+	got := grokModels("`grok-4.8` [page](/developers/models/grok-4.8.md) ![x](/assets/grok-hero.png) grok-imagine-image-2.0.")
+	if want := []string{"grok-4.8", "grok-imagine-image-2.0"}; !slices.Equal(got, want) {
+		t.Errorf("read %q, want %q", got, want)
+	}
+}
+
+func TestASourceThatStallsLaterIsReported(t *testing.T) {
+	var log bytes.Buffer
+	w := newWatcher(&fakeSlack{})
+	w.log, w.patience = &log, 20*time.Millisecond
+	var reads atomic.Int32
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	never := w.run(ctx, []watched{{name: "claude-code", every: time.Millisecond, read: func(context.Context, string) (reading, error) {
+		if reads.Add(1) == 2 {
+			select {}
+		}
+		return reading{models: spottedIDs([]string{"claude-opus-5-6"})}, nil
+	}}})
+	if len(never) != 0 || !strings.Contains(log.String(), "::warning::claude-code: no answer in 20ms") {
+		t.Errorf("never read %q, logged %q", never, log.String())
 	}
 }
 
