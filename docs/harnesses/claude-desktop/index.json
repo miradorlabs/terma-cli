@@ -6,27 +6,61 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "19.56994.0",
+    "latest": "19.56994.1",
     "support": "supported",
-    "versions_tracked": 27,
+    "versions_tracked": 28,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "19.39161.7",
-      "to": "19.56994.0",
-      "at": "2026-12-22T16:22:06.316076652Z",
-      "released_at": "2026-12-22T09:57:25.938Z",
-      "changes": 78,
+      "from": "19.56994.0",
+      "to": "19.56994.1",
+      "at": "2026-12-22T18:22:41.166729193Z",
+      "released_at": "2026-12-22T17:20:08.662Z",
+      "changes": 12,
       "categories": {
         "binary": 3,
-        "cli": 30,
-        "model": 38,
-        "network": 2,
+        "cli": 2,
+        "network": 3,
         "prompt": 2,
-        "tools": 3
+        "request": 1,
+        "side_requests": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "19.56994.1",
+      "released_at": "2026-12-22T17:20:08.662Z",
+      "captured_at": "2026-12-22T18:22:41.166729193Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.56994.0",
+      "changes": 12,
+      "categories": {
+        "binary": 3,
+        "cli": 2,
+        "network": 3,
+        "prompt": 2,
+        "request": 1,
+        "side_requests": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 9
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+53 −53 chars)",
+        "System prompt changed",
+        "Side request POST /v1/messages claude-opus-5-5 system.0.text changed"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-22T18:22:41.166729193Z",
+      "attempts": 1
+    },
     {
       "version": "19.56994.0",
       "released_at": "2026-12-22T09:57:25.938Z",

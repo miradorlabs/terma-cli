@@ -1,7 +1,43 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T17:01:18.015765682Z",
+  "generated_at": "2026-12-22T18:22:41.166729193Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.56994.1",
+      "released_at": "2026-12-22T17:20:08.662Z",
+      "captured_at": "2026-12-22T18:22:41.166729193Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.56994.0",
+      "changes": 12,
+      "categories": {
+        "binary": 3,
+        "cli": 2,
+        "network": 3,
+        "prompt": 2,
+        "request": 1,
+        "side_requests": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 9
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+53 −53 chars)",
+        "System prompt changed",
+        "Side request POST /v1/messages claude-opus-5-5 system.0.text changed"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-22T18:22:41.166729193Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6374,29 +6410,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid"
-    },
-    {
-      "harness": "gemini",
-      "name": "Gemini CLI",
-      "version": "0.65.0",
-      "released_at": "2026-10-20T21:26:34.492Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "0.64.0",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
     }
   ]
 }
