@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "muse-glimmer-1.5",
+  "vendor": "meta",
+  "name": "Muse Glimmer 1.5",
+  "family": "muse-glimmer",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "default_effort": "medium",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "knowledge_cutoff": "2026-02-28",
+    "max_output": 943718,
+    "name": "Muse Glimmer 1.5",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "xhigh",
+      "high",
+      "medium",
+      "low"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 1048576
+    },
+    "default_effort": {
+      "openrouter": "medium"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2026-02-28"
+    },
+    "max_output": {
+      "openrouter": 943718
+    },
+    "name": {
+      "openrouter": "Muse Glimmer 1.5"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "xhigh",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/meta/muse-glimmer-1.5"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

@@ -75,6 +75,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "A frontier reasoning model for coding, computer use, and professional work such as slides, spreadsheets, and documents.",
       "openai-docs": "A reasoning model for coding, computer use, and document editing."
     },
     "endpoints": {
@@ -200,7 +201,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",

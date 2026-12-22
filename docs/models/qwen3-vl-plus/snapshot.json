@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "qwen3-vl-plus",
+  "vendor": "alibaba",
+  "name": "Qwen3-VL Plus",
+  "family": "qwen3-vl-plus",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "description": "Qwen vision-language model for visual reasoning, documents, and agent tasks",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_output": 32768,
+    "name": "Qwen3-VL Plus",
+    "open_weights": false,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2025-09-23",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 262144
+    },
+    "description": {
+      "models.dev": "Qwen vision-language model for visual reasoning, documents, and agent tasks"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "models.dev": 32768
+    },
+    "name": {
+      "models.dev": "Qwen3-VL Plus"
+    },
+    "open_weights": {
+      "models.dev": false
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true
+    },
+    "released_at": {
+      "models.dev": "2025-09-23"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

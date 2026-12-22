@@ -68,7 +68,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "google-docs": "The best model in the world for multimodal understanding, and our most powerful agentic and vibe-coding model yet, delivering richer visuals and deeper interactivity, all built on a foundation of state-of-the-art reasoning."
+      "google-docs": "The best model in the world for multimodal understanding, and our most powerful agentic and vibe-coding model yet, delivering richer visuals and deeper interactivity, all built on a foundation of state-of-the-art reasoning.",
+      "models.dev": "New Gemini flash lane bringing frontier-style multimodal reasoning to cheaper runs"
     },
     "features": {
       "google-docs": [
@@ -192,7 +193,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-3-flash-preview",
     "models.dev": "https://models.dev",

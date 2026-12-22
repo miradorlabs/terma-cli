@@ -66,7 +66,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "google-docs": "Gemini 3.8 Flash is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows—all with the speed and cost efficiency of Flash."
+      "google-docs": "Gemini 3.8 Flash is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows—all with the speed and cost efficiency of Flash.",
+      "models.dev": "Google's most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows"
     },
     "features": {
       "google-docs": [
@@ -182,7 +183,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash",
     "models.dev": "https://models.dev",

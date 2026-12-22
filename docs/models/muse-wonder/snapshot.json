@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "id": "muse-wonder",
+  "vendor": "meta",
+  "name": "Muse Wonder",
+  "family": "muse-wonder",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "default_effort": "medium",
+    "input_modalities": [
+      "text",
+      "image",
+      "video",
+      "file",
+      "audio"
+    ],
+    "max_output": 943718,
+    "name": "Muse Wonder",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "max",
+      "xhigh",
+      "high",
+      "medium",
+      "low",
+      "minimal"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 1048576
+    },
+    "default_effort": {
+      "openrouter": "medium"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image",
+        "video",
+        "file",
+        "audio"
+      ]
+    },
+    "max_output": {
+      "openrouter": 943718
+    },
+    "name": {
+      "openrouter": "Muse Wonder"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "max",
+        "xhigh",
+        "high",
+        "medium",
+        "low",
+        "minimal"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/meta/muse-wonder"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

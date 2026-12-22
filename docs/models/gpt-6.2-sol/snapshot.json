@@ -75,6 +75,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "An efficient reasoning model for everyday work, multistep agentic workflows, and coding.",
       "openai-docs": "Our go-to model for everyday work, from coding to powering agents at scale."
     },
     "endpoints": {
@@ -200,7 +201,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",

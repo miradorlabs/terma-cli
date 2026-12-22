@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "mistral-small-3.2-24b-instruct",
+  "predecessor": "mistral-small-3.1-24b-instruct",
+  "whats_new": null,
+  "vendor_highlights": [],
+  "changelog": [],
+  "changes": [
+    {
+      "id": "facts/max_output",
+      "category": "facts",
+      "op": "changed",
+      "path": [
+        "facts",
+        "max_output"
+      ],
+      "title": "Max output: 102,400 → 16,384",
+      "impact": "breaking",
+      "before": 102400,
+      "after": 16384,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Max output: 102,400 → 16,384"
+  ]
+}

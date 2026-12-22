@@ -39,6 +39,7 @@
       "xai-docs": 1000000
     },
     "description": {
+      "models.dev": "Reasoning Grok for document-heavy analysis and long-horizon tool use",
       "xai-docs": "Grok 4.20 is a high-performance model with industry-leading speed and agentic tool calling capabilities. It combines the lowest hallucination rate on the market with strict prompt adherence, delivering consistently precise and truthful responses."
     },
     "input_modalities": {
@@ -96,7 +97,8 @@
     }
   },
   "disagreements": [
-    "name"
+    "name",
+    "description"
   ],
   "sources": {
     "models.dev": "https://models.dev",

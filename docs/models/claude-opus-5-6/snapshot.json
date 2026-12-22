@@ -67,7 +67,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "anthropic-docs": "For long-running agentic coding and knowledge work"
+      "anthropic-docs": "For long-running agentic coding and knowledge work",
+      "models.dev": "Claude model for long-running agentic coding and knowledge work"
     },
     "input_modalities": {
       "models.dev": [
@@ -169,7 +170,9 @@
       "anthropic-docs": "2026-10"
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "anthropic-api": "https://api.anthropic.com/v1/models/claude-opus-5-6",
     "anthropic-docs": "https://platform.claude.com/docs/en/models/opus-5-6/overview",

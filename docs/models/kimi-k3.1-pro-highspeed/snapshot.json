@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "kimi-k3.1-pro-highspeed",
+  "vendor": "moonshot",
+  "name": "Kimi K3.1 Pro Highspeed",
+  "family": "kimi-k3.1-pro-highspeed",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "description": "Faster-serving Kimi K3.1 Pro with a 1M-token context window and always-on reasoning",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_output": 1048576,
+    "name": "Kimi K3.1 Pro Highspeed",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "low",
+      "high",
+      "max"
+    ],
+    "released_at": "2026-10-23",
+    "sampling_parameters": false,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 1048576
+    },
+    "description": {
+      "models.dev": "Faster-serving Kimi K3.1 Pro with a 1M-token context window and always-on reasoning"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "models.dev": 1048576
+    },
+    "name": {
+      "models.dev": "Kimi K3.1 Pro Highspeed"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "low",
+        "high",
+        "max"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-10-23"
+    },
+    "sampling_parameters": {
+      "models.dev": false
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

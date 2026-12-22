@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "qwen-flash-character",
+  "vendor": "alibaba",
+  "name": "Qwen Flash Character",
+  "family": "qwen-flash-character",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 32768,
+    "description": "Fast, low-cost Qwen role-playing model for multilingual character chat",
+    "input_modalities": [
+      "text"
+    ],
+    "max_output": 32768,
+    "name": "Qwen Flash Character",
+    "open_weights": false,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": false,
+    "released_at": "2026-01-13",
+    "sampling_parameters": true,
+    "tool_calling": false
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 32768
+    },
+    "description": {
+      "models.dev": "Fast, low-cost Qwen role-playing model for multilingual character chat"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "max_output": {
+      "models.dev": 32768
+    },
+    "name": {
+      "models.dev": "Qwen Flash Character"
+    },
+    "open_weights": {
+      "models.dev": false
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": false
+    },
+    "released_at": {
+      "models.dev": "2026-01-13"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": false
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

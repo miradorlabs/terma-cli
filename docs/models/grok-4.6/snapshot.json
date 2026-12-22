@@ -53,6 +53,7 @@
       "xai-docs": "high"
     },
     "description": {
+      "models.dev": "xAI's frontier model for long-running agents, coding, knowledge work, and visual projects",
       "xai-docs": "SpaceXSI's frontier model for coding, agentic tasks, and knowledge work."
     },
     "input_modalities": {
@@ -146,6 +147,7 @@
     }
   },
   "disagreements": [
+    "description",
     "max_output"
   ],
   "sources": {

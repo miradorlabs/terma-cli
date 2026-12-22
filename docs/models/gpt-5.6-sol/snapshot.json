@@ -75,6 +75,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Frontier GPT-5.6 model for complex professional work, coding, and agentic workflows",
       "openai-docs": "GPT-5.6 flagship model for complex professional work"
     },
     "endpoints": {
@@ -202,7 +203,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",

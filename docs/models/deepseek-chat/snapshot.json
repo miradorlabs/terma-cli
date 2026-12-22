@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "deepseek-chat",
+  "vendor": "deepseek",
+  "name": "DeepSeek V3",
+  "family": "deepseek-chat",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 128000,
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2024-07-31",
+    "max_output": 16000,
+    "name": "DeepSeek V3",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 128000
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2024-07-31"
+    },
+    "max_output": {
+      "openrouter": 16000
+    },
+    "name": {
+      "openrouter": "DeepSeek V3"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/deepseek/deepseek-chat"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

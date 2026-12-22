@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "qwen3.8-27b",
+  "vendor": "alibaba",
+  "name": "Qwen3.8 27B",
+  "family": "qwen3.8-27b",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "default_effort": "xhigh",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_output": 235929,
+    "name": "Qwen3.8 27B",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "xhigh",
+      "medium",
+      "low",
+      "none"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 262144
+    },
+    "default_effort": {
+      "openrouter": "xhigh"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "openrouter": 235929
+    },
+    "name": {
+      "openrouter": "Qwen3.8 27B"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "xhigh",
+        "medium",
+        "low",
+        "none"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/qwen/qwen3.8-27b"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

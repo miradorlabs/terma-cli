@@ -8,6 +8,7 @@
   "listed": false,
   "facts": {
     "context_window": 1048576,
+    "description": "Fast Gemini workhorse for multimodal apps where latency and price matter",
     "input_modalities": [
       "text",
       "image",
@@ -34,6 +35,9 @@
   "provenance": {
     "context_window": {
       "models.dev": 1048576
+    },
+    "description": {
+      "models.dev": "Fast Gemini workhorse for multimodal apps where latency and price matter"
     },
     "input_modalities": {
       "models.dev": [

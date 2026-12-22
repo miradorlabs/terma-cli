@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "qwen3-coder-next",
+  "vendor": "alibaba",
+  "name": "Qwen3 Coder Next",
+  "family": "qwen3-coder-next",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "input_modalities": [
+      "text"
+    ],
+    "max_output": 235929,
+    "name": "Qwen3 Coder Next",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 262144
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "max_output": {
+      "openrouter": 235929
+    },
+    "name": {
+      "openrouter": "Qwen3 Coder Next"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/qwen/qwen3-coder-next"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

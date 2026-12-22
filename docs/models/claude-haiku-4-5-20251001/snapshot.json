@@ -8,6 +8,7 @@
   "listed": true,
   "facts": {
     "context_window": 200000,
+    "description": "Fast Claude model for responsive assistance, classification, and lightweight agents",
     "input_modalities": [
       "text",
       "image",
@@ -44,6 +45,9 @@
       "anthropic-docs": 200000,
       "models.dev": 200000,
       "openrouter": 200000
+    },
+    "description": {
+      "models.dev": "Fast Claude model for responsive assistance, classification, and lightweight agents"
     },
     "input_modalities": {
       "models.dev": [

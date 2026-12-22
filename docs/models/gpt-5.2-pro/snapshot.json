@@ -65,6 +65,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Higher-accuracy GPT-5.2 variant for tougher reasoning and review workflows",
       "openai-docs": "Previous pro model for professional work that produces smarter and more precise responses."
     },
     "endpoints": {
@@ -176,7 +177,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.2-pro",

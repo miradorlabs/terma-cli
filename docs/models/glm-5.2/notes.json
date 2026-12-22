@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "glm-5.2",
+  "predecessor": "glm-5.1",
+  "whats_new": null,
+  "vendor_highlights": [],
+  "changelog": [],
+  "changes": [
+    {
+      "id": "facts/context_window",
+      "category": "facts",
+      "op": "changed",
+      "path": [
+        "facts",
+        "context_window"
+      ],
+      "title": "Context window: 202,752 → 1M",
+      "impact": "notable",
+      "before": 202752,
+      "after": 1000000,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Context window: 202,752 → 1M"
+  ]
+}

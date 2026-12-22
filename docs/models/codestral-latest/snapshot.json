@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "codestral-latest",
+  "vendor": "mistral",
+  "name": "Codestral (latest)",
+  "family": "codestral",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 256000,
+    "description": "Mistral code model for completions, refactors, and developer IDE workflows",
+    "input_modalities": [
+      "text",
+      "pdf"
+    ],
+    "knowledge_cutoff": "2024-10",
+    "max_output": 4096,
+    "name": "Codestral (latest)",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": false,
+    "released_at": "2024-05-29",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 256000
+    },
+    "description": {
+      "models.dev": "Mistral code model for completions, refactors, and developer IDE workflows"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "pdf"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2024-10"
+    },
+    "max_output": {
+      "models.dev": 4096
+    },
+    "name": {
+      "models.dev": "Codestral (latest)"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": false
+    },
+    "released_at": {
+      "models.dev": "2024-05-29"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

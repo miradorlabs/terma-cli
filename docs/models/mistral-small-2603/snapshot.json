@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "id": "mistral-small-2603",
+  "vendor": "mistral",
+  "name": "Mistral Small 4",
+  "family": "mistral-small",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "default_effort": "high",
+    "description": "Fast Mistral production model for chat, extraction, and cost-sensitive agents",
+    "input_modalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "knowledge_cutoff": "2025-06",
+    "max_output": 256000,
+    "name": "Mistral Small 4",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "none",
+      "high"
+    ],
+    "released_at": "2026-03-16",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 262144,
+      "openrouter": 262144
+    },
+    "default_effort": {
+      "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "Fast Mistral production model for chat, extraction, and cost-sensitive agents"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "openrouter": [
+        "text",
+        "image"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2025-06"
+    },
+    "max_output": {
+      "models.dev": 256000,
+      "openrouter": 209715
+    },
+    "name": {
+      "models.dev": "Mistral Small 4",
+      "openrouter": "Mistral Small 4"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "none",
+        "high"
+      ],
+      "openrouter": [
+        "high",
+        "none"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-03-16"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/mistralai/mistral-small-2603"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

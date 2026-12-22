@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "ministral-8b-latest",
+  "vendor": "mistral",
+  "name": "Ministral 3 8B (latest)",
+  "family": "ministral-8b",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "description": "Compact open vision-language model for edge deployment, instruction following, and tool use",
+    "input_modalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "max_output": 262144,
+    "name": "Ministral 3 8B (latest)",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": false,
+    "released_at": "2025-12-02",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 262144
+    },
+    "description": {
+      "models.dev": "Compact open vision-language model for edge deployment, instruction following, and tool use"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "pdf"
+      ]
+    },
+    "max_output": {
+      "models.dev": 262144
+    },
+    "name": {
+      "models.dev": "Ministral 3 8B (latest)"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": false
+    },
+    "released_at": {
+      "models.dev": "2025-12-02"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "id": "minimax-m3",
+  "vendor": "minimax",
+  "name": "MiniMax-M3",
+  "family": "minimax-m3",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1000000,
+    "description": "MiniMax multimodal model for long-context coding, perception, and agent planning",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_output": 524288,
+    "name": "MiniMax-M3",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2026-06-01",
+    "sampling_parameters": false,
+    "structured_outputs": false,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 1000000,
+      "openrouter": 524288
+    },
+    "description": {
+      "models.dev": "MiniMax multimodal model for long-context coding, perception, and agent planning"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video"
+      ],
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "models.dev": 524288,
+      "openrouter": 512000
+    },
+    "name": {
+      "models.dev": "MiniMax-M3",
+      "openrouter": "MiniMax M3"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "released_at": {
+      "models.dev": "2026-06-01"
+    },
+    "sampling_parameters": {
+      "models.dev": false
+    },
+    "structured_outputs": {
+      "models.dev": false
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "name",
+    "context_window"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/minimax/minimax-m3"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

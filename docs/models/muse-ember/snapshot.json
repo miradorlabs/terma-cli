@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "id": "muse-ember",
+  "vendor": "meta",
+  "name": "Muse Ember",
+  "family": "muse-ember",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "default_effort": "max",
+    "input_modalities": [
+      "text",
+      "image",
+      "video",
+      "file",
+      "audio"
+    ],
+    "max_output": 524288,
+    "name": "Muse Ember",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "max",
+      "xhigh",
+      "high",
+      "medium",
+      "low",
+      "minimal"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 1048576
+    },
+    "default_effort": {
+      "openrouter": "max"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image",
+        "video",
+        "file",
+        "audio"
+      ]
+    },
+    "max_output": {
+      "openrouter": 524288
+    },
+    "name": {
+      "openrouter": "Muse Ember"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "max",
+        "xhigh",
+        "high",
+        "medium",
+        "low",
+        "minimal"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/meta/muse-ember"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

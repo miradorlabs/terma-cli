@@ -9,6 +9,7 @@
   "facts": {
     "context_window": 1000000,
     "default_effort": "high",
+    "description": "High-end Claude for difficult coding, planning, and slower expert reasoning",
     "input_modalities": [
       "text",
       "image",
@@ -53,6 +54,9 @@
     "default_effort": {
       "anthropic-docs": "high",
       "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "High-end Claude for difficult coding, planning, and slower expert reasoning"
     },
     "input_modalities": {
       "models.dev": [

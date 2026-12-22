@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "qwen3.5-plus-02-15",
+  "vendor": "alibaba",
+  "name": "Qwen3.5 Plus 2026-02-15",
+  "family": "qwen3.5-plus",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1000000,
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_output": 65536,
+    "name": "Qwen3.5 Plus 2026-02-15",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 1000000
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "openrouter": 65536
+    },
+    "name": {
+      "openrouter": "Qwen3.5 Plus 2026-02-15"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/qwen/qwen3.5-plus-02-15"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "id": "muse-spark-1.3",
+  "vendor": "meta",
+  "name": "Muse Spark 1.3",
+  "family": "muse-spark",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "default_effort": "medium",
+    "description": "Muse Spark 1.3 is a multimodal reasoning model from Meta for long-running agentic, multi-agent, and coding workflows. It improves long-horizon agent collaboration, instruction following, and coding efficiency relative to Muse Spark 1.2.",
+    "input_modalities": [
+      "text",
+      "image",
+      "video",
+      "pdf",
+      "audio"
+    ],
+    "max_output": 131072,
+    "name": "Muse Spark 1.3",
+    "open_weights": false,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "released_at": "2026-09-02",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 1048576,
+      "openrouter": 1048576
+    },
+    "default_effort": {
+      "openrouter": "medium"
+    },
+    "description": {
+      "models.dev": "Muse Spark 1.3 is a multimodal reasoning model from Meta for long-running agentic, multi-agent, and coding workflows. It improves long-horizon agent collaboration, instruction following, and coding efficiency relative to Muse Spark 1.2."
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video",
+        "pdf",
+        "audio"
+      ],
+      "openrouter": [
+        "text",
+        "image",
+        "video",
+        "file"
+      ]
+    },
+    "max_output": {
+      "models.dev": 131072,
+      "openrouter": 943718
+    },
+    "name": {
+      "models.dev": "Muse Spark 1.3",
+      "openrouter": "Muse Spark 1.3"
+    },
+    "open_weights": {
+      "models.dev": false
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "openrouter": [
+        "max",
+        "xhigh",
+        "high",
+        "medium",
+        "low",
+        "minimal"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-09-02"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/meta/muse-spark-1.3"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

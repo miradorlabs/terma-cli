@@ -9,6 +9,7 @@
   "facts": {
     "context_window": 1000000,
     "default_effort": "high",
+    "description": "Claude workhorse for coding agents, careful analysis, and production cost control",
     "input_modalities": [
       "text",
       "image",
@@ -53,6 +54,9 @@
     "default_effort": {
       "anthropic-docs": "high",
       "openrouter": "medium"
+    },
+    "description": {
+      "models.dev": "Claude workhorse for coding agents, careful analysis, and production cost control"
     },
     "input_modalities": {
       "models.dev": [

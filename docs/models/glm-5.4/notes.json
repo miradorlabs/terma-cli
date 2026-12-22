@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "glm-5.4",
+  "predecessor": "glm-5.3",
+  "whats_new": null,
+  "vendor_highlights": [],
+  "changelog": [],
+  "changes": [
+    {
+      "id": "facts/input_modalities/image",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "input_modalities",
+        "image"
+      ],
+      "title": "Input added: image",
+      "impact": "notable",
+      "before": null,
+      "after": "image",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/video",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "input_modalities",
+        "video"
+      ],
+      "title": "Input added: video",
+      "impact": "notable",
+      "before": null,
+      "after": "video",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/pdf",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "input_modalities",
+        "pdf"
+      ],
+      "title": "Input added: pdf",
+      "impact": "notable",
+      "before": null,
+      "after": "pdf",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Input added: image",
+    "Input added: video",
+    "Input added: pdf"
+  ]
+}

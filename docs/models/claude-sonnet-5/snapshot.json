@@ -9,6 +9,7 @@
   "facts": {
     "context_window": 1000000,
     "default_effort": "high",
+    "description": "Everyday Claude agent model for coding, planning, browsing, and general work",
     "input_modalities": [
       "text",
       "image",
@@ -55,6 +56,9 @@
     "default_effort": {
       "anthropic-docs": "high",
       "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "Everyday Claude agent model for coding, planning, browsing, and general work"
     },
     "input_modalities": {
       "models.dev": [

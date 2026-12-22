@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "mistral-large-4-0",
+  "vendor": "mistral",
+  "name": "Mistral Large 4",
+  "family": "mistral-large",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "default_effort": "high",
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "max_output": 262144,
+    "name": "Mistral Large 4",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "high",
+      "none"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 1048576
+    },
+    "default_effort": {
+      "openrouter": "high"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image"
+      ]
+    },
+    "max_output": {
+      "openrouter": 262144
+    },
+    "name": {
+      "openrouter": "Mistral Large 4"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "high",
+        "none"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/mistralai/mistral-large-4-0"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "id": "glm-4.5",
+  "vendor": "zai",
+  "name": "GLM-4.5",
+  "family": "glm",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 131072,
+    "description": "Hybrid-reasoning GLM release that made the 4.5 line broadly useful",
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2025-04",
+    "max_output": 98304,
+    "name": "GLM-4.5",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2025-07-28",
+    "sampling_parameters": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 131072
+    },
+    "description": {
+      "models.dev": "Hybrid-reasoning GLM release that made the 4.5 line broadly useful"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2025-04"
+    },
+    "max_output": {
+      "models.dev": 98304
+    },
+    "name": {
+      "models.dev": "GLM-4.5"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true
+    },
+    "released_at": {
+      "models.dev": "2025-07-28"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

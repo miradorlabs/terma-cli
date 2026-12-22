@@ -74,6 +74,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Reliable GPT generation for broad coding, writing, and tool-assisted product work",
       "openai-docs": "Previous flagship model for professional work with configurable reasoning effort"
     },
     "endpoints": {
@@ -196,7 +197,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.2",

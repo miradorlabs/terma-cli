@@ -69,7 +69,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "google-docs": "Gemini 3.6 Flash provides sustained frontier-level intelligence optimized for real-world tasks at a higher speed and lower cost. Designed for the agentic era, it excels at code generation, agentic execution, and spatial reasoning. This model is particularly effective for rapid agentic loops involving complex coding cycles and iterations."
+      "google-docs": "Gemini 3.6 Flash provides sustained frontier-level intelligence optimized for real-world tasks at a higher speed and lower cost. Designed for the agentic era, it excels at code generation, agentic execution, and spatial reasoning. This model is particularly effective for rapid agentic loops involving complex coding cycles and iterations.",
+      "models.dev": "Fast Gemini model balancing multimodal reasoning, tool use, and cost"
     },
     "features": {
       "google-docs": [
@@ -193,7 +194,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash",
     "models.dev": "https://models.dev",

@@ -39,6 +39,7 @@
       "xai-docs": 1000000
     },
     "description": {
+      "models.dev": "Grok model for agentic tool use, reasoning, coding, and live assistance",
       "xai-docs": "Grok 4.20 is a high-performance model with industry-leading speed and agentic tool calling capabilities. It combines the lowest hallucination rate on the market with strict prompt adherence, delivering consistently precise and truthful responses."
     },
     "input_modalities": {
@@ -95,7 +96,9 @@
       "xai-docs": true
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "xai-docs": "https://docs.x.ai/developers/models/grok-4.20-0309-non-reasoning"

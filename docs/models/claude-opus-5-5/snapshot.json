@@ -9,6 +9,7 @@
   "facts": {
     "context_window": 1000000,
     "default_effort": "medium",
+    "description": "Claude model for long-running agentic coding and knowledge work",
     "input_modalities": [
       "text",
       "image",
@@ -55,6 +56,9 @@
     "default_effort": {
       "anthropic-docs": "medium",
       "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "Claude model for long-running agentic coding and knowledge work"
     },
     "input_modalities": {
       "models.dev": [

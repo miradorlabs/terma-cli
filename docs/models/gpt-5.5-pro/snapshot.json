@@ -68,6 +68,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Highest-accuracy GPT-5.5 tier for slower, precision-heavy reasoning and coding",
       "openai-docs": "Version of GPT-5.5 that produces smarter and more precise responses."
     },
     "endpoints": {
@@ -184,7 +185,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.5-pro",

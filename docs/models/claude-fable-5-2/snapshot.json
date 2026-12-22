@@ -67,7 +67,8 @@
       "openrouter": "high"
     },
     "description": {
-      "anthropic-docs": "For demanding reasoning and long-horizon agentic work"
+      "anthropic-docs": "For demanding reasoning and long-horizon agentic work",
+      "models.dev": "Claude model for demanding reasoning and long-horizon agentic work"
     },
     "input_modalities": {
       "models.dev": [
@@ -169,7 +170,9 @@
       "anthropic-docs": "2026-06"
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "anthropic-api": "https://api.anthropic.com/v1/models/claude-fable-5-2",
     "anthropic-docs": "https://platform.claude.com/docs/en/models/fable-5-2/overview",

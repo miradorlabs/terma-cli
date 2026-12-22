@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "id": "magistral-medium-latest",
+  "vendor": "mistral",
+  "name": "Magistral Medium (latest)",
+  "family": "magistral-medium",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "description": "Balanced Mistral model for enterprise assistants, multilingual work, and tools",
+    "input_modalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "max_output": 262144,
+    "name": "Magistral Medium (latest)",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "none",
+      "high"
+    ],
+    "released_at": "2026-04-28",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 262144
+    },
+    "description": {
+      "models.dev": "Balanced Mistral model for enterprise assistants, multilingual work, and tools"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "pdf"
+      ]
+    },
+    "max_output": {
+      "models.dev": 262144
+    },
+    "name": {
+      "models.dev": "Magistral Medium (latest)"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "none",
+        "high"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-04-28"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

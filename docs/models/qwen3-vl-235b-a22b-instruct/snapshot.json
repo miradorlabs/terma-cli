@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "qwen3-vl-235b-a22b-instruct",
+  "vendor": "alibaba",
+  "name": "Qwen3 VL 235B A22B Instruct",
+  "family": "qwen3-vl-235b-a22b-instruct",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "knowledge_cutoff": "2025-03-31",
+    "max_output": 235929,
+    "name": "Qwen3 VL 235B A22B Instruct",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 262144
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2025-03-31"
+    },
+    "max_output": {
+      "openrouter": 235929
+    },
+    "name": {
+      "openrouter": "Qwen3 VL 235B A22B Instruct"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/qwen/qwen3-vl-235b-a22b-instruct"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

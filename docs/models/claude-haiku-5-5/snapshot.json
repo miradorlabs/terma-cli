@@ -68,7 +68,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "anthropic-docs": "For high-volume, latency-sensitive tasks such as classification, extraction, and routing"
+      "anthropic-docs": "For high-volume, latency-sensitive tasks such as classification, extraction, and routing",
+      "models.dev": "Fast Claude model for responsive assistance, classification, and lightweight agents"
     },
     "input_modalities": {
       "models.dev": [
@@ -172,7 +173,9 @@
       "anthropic-docs": "2026-06"
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "anthropic-api": "https://api.anthropic.com/v1/models/claude-haiku-5-5",
     "anthropic-docs": "https://platform.claude.com/docs/en/models/haiku-5-5/overview",

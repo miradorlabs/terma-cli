@@ -74,6 +74,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "GPT-6 Astra is OpenAI's most capable model for complex reasoning, coding, computer use, research, and document creation.",
       "openai-docs": "A reasoning model for complex coding and professional work."
     },
     "endpoints": {
@@ -205,7 +206,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6-astra",

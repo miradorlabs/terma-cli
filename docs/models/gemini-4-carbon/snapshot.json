@@ -70,7 +70,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "google-docs": "Gemini Carbon (gemini-4-carbon) is our most capable reasoning model, built for complex software engineering, mathematical and scientific problem solving, high factual accuracy, autonomous multi-step agents, and long decode up to 1M tokens."
+      "google-docs": "Gemini Carbon (gemini-4-carbon) is our most capable reasoning model, built for complex software engineering, mathematical and scientific problem solving, high factual accuracy, autonomous multi-step agents, and long decode up to 1M tokens.",
+      "models.dev": "Google's most capable reasoning model for complex software engineering, deep math and science, high factual accuracy, and long-horizon autonomous agents"
     },
     "features": {
       "google-docs": [
@@ -191,6 +192,7 @@
   },
   "disagreements": [
     "name",
+    "description",
     "max_output"
   ],
   "sources": {

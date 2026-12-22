@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "kimi-k2.7-code",
+  "vendor": "moonshot",
+  "name": "Kimi K2.7 Code",
+  "family": "kimi-k2.7-code",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "description": "Coding-focused Kimi model, stronger on long-horizon repo work with less overthinking",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "knowledge_cutoff": "2025-01",
+    "max_output": 262144,
+    "name": "Kimi K2.7 Code",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2026-06-12",
+    "sampling_parameters": false,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 262144,
+      "openrouter": 262144
+    },
+    "description": {
+      "models.dev": "Coding-focused Kimi model, stronger on long-horizon repo work with less overthinking"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video"
+      ],
+      "openrouter": [
+        "text",
+        "image"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2025-01"
+    },
+    "max_output": {
+      "models.dev": 262144,
+      "openrouter": 235929
+    },
+    "name": {
+      "models.dev": "Kimi K2.7 Code",
+      "openrouter": "Kimi K2.7 Code"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "released_at": {
+      "models.dev": "2026-06-12"
+    },
+    "sampling_parameters": {
+      "models.dev": false
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/moonshotai/kimi-k2.7-code"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

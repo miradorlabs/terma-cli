@@ -71,7 +71,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "google-docs": "Gemini Helium (gemini-helium) delivers best-in-class intelligence with speed and efficiency for high-volume workloads, parallel subagents, and complex everyday tasks, featuring a unified 1M-token context window, five configurable thinking levels, and automatic video processing by default."
+      "google-docs": "Gemini Helium (gemini-helium) delivers best-in-class intelligence with speed and efficiency for high-volume workloads, parallel subagents, and complex everyday tasks, featuring a unified 1M-token context window, five configurable thinking levels, and automatic video processing by default.",
+      "models.dev": "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window"
     },
     "features": {
       "google-docs": [
@@ -191,7 +192,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-helium",
     "models.dev": "https://models.dev",

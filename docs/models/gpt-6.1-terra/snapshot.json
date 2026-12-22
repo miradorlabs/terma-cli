@@ -80,6 +80,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Fast, efficient model for visual reasoning, precise computer use, and clear, natural writing.",
       "openai-docs": "A fast, efficient model for visual reasoning, precise computer use, and clear, natural writing."
     },
     "endpoints": {
@@ -220,7 +221,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",

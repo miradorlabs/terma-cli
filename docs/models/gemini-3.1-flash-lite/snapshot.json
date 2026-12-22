@@ -69,7 +69,8 @@
       "openrouter": "minimal"
     },
     "description": {
-      "google-docs": "Gemini 3.1 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-frequency, lightweight tasks. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints."
+      "google-docs": "Gemini 3.1 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-frequency, lightweight tasks. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints.",
+      "models.dev": "Low-latency Gemini model for high-volume multimodal and agent workloads"
     },
     "features": {
       "google-docs": [
@@ -197,7 +198,8 @@
     }
   },
   "disagreements": [
-    "name"
+    "name",
+    "description"
   ],
   "sources": {
     "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite",

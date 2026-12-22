@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "id": "kimi-k3",
+  "vendor": "moonshot",
+  "name": "Kimi K3",
+  "family": "kimi-k3",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "default_effort": "max",
+    "description": "Multimodal Kimi model with 1M context and always-on thinking for long-horizon agent work",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_output": 1048576,
+    "name": "Kimi K3",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "low",
+      "high",
+      "max"
+    ],
+    "released_at": "2026-07-16",
+    "sampling_parameters": false,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 1048576,
+      "openrouter": 1048576
+    },
+    "default_effort": {
+      "openrouter": "max"
+    },
+    "description": {
+      "models.dev": "Multimodal Kimi model with 1M context and always-on thinking for long-horizon agent work"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video"
+      ],
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "models.dev": 1048576,
+      "openrouter": 943718
+    },
+    "name": {
+      "models.dev": "Kimi K3",
+      "openrouter": "Kimi K3"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "low",
+        "high",
+        "max"
+      ],
+      "openrouter": [
+        "max",
+        "high",
+        "low",
+        "none"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-07-16"
+    },
+    "sampling_parameters": {
+      "models.dev": false
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/moonshotai/kimi-k3"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

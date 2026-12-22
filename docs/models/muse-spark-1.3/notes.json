@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "muse-spark-1.3",
+  "predecessor": "muse-spark-1.2",
+  "whats_new": null,
+  "vendor_highlights": [],
+  "changelog": [],
+  "changes": [
+    {
+      "id": "facts/reasoning_efforts/max",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "reasoning_efforts",
+        "max"
+      ],
+      "title": "Reasoning effort added: max",
+      "impact": "notable",
+      "before": null,
+      "after": "max",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Reasoning effort added: max"
+  ]
+}

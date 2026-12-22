@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "glm-5.3-prime",
+  "vendor": "zai",
+  "name": "GLM 5.3 Prime",
+  "family": "glm-prime",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1000000,
+    "default_effort": "max",
+    "input_modalities": [
+      "text"
+    ],
+    "max_output": 131072,
+    "name": "GLM 5.3 Prime",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "max",
+      "high",
+      "low"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 1000000
+    },
+    "default_effort": {
+      "openrouter": "max"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "max_output": {
+      "openrouter": 131072
+    },
+    "name": {
+      "openrouter": "GLM 5.3 Prime"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "max",
+        "high",
+        "low"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/z-ai/glm-5.3-prime"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

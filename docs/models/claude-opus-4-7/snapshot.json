@@ -9,6 +9,7 @@
   "facts": {
     "context_window": 1000000,
     "default_effort": "high",
+    "description": "Stronger Opus tier for advanced software work and high-stakes reasoning",
     "input_modalities": [
       "text",
       "image",
@@ -55,6 +56,9 @@
     "default_effort": {
       "anthropic-docs": "high",
       "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "Stronger Opus tier for advanced software work and high-stakes reasoning"
     },
     "input_modalities": {
       "models.dev": [

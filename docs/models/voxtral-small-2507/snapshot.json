@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "voxtral-small-2507",
+  "vendor": "mistral",
+  "name": "Voxtral Small",
+  "family": "voxtral-small",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 32768,
+    "description": "Instruct model with native audio input for speech understanding and tool use",
+    "input_modalities": [
+      "text",
+      "audio",
+      "pdf"
+    ],
+    "max_output": 32000,
+    "name": "Voxtral Small",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": false,
+    "released_at": "2025-07-15",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 32768
+    },
+    "description": {
+      "models.dev": "Instruct model with native audio input for speech understanding and tool use"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "audio",
+        "pdf"
+      ]
+    },
+    "max_output": {
+      "models.dev": 32000
+    },
+    "name": {
+      "models.dev": "Voxtral Small"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": false
+    },
+    "released_at": {
+      "models.dev": "2025-07-15"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

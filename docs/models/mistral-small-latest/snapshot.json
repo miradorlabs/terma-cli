@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "id": "mistral-small-latest",
+  "vendor": "mistral",
+  "name": "Mistral Small (latest)",
+  "family": "mistral-small",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "description": "Efficient Mistral model for fast chat, extraction, and production assistants",
+    "input_modalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "knowledge_cutoff": "2025-06",
+    "max_output": 256000,
+    "name": "Mistral Small (latest)",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "none",
+      "high"
+    ],
+    "released_at": "2026-03-16",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 262144
+    },
+    "description": {
+      "models.dev": "Efficient Mistral model for fast chat, extraction, and production assistants"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "pdf"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2025-06"
+    },
+    "max_output": {
+      "models.dev": 256000
+    },
+    "name": {
+      "models.dev": "Mistral Small (latest)"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "none",
+        "high"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-03-16"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

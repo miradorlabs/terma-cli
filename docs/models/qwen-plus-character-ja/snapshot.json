@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "id": "qwen-plus-character-ja",
+  "vendor": "alibaba",
+  "name": "Qwen Plus Character (Japanese)",
+  "family": "qwen-plus-character-ja",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 8192,
+    "description": "Qwen role-playing model for Japanese character chat with persona instruction following, topic advancement, and empathetic listening",
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2024-04",
+    "max_output": 512,
+    "name": "Qwen Plus Character (Japanese)",
+    "open_weights": false,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": false,
+    "released_at": "2024-01",
+    "sampling_parameters": true,
+    "tool_calling": false
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 8192
+    },
+    "description": {
+      "models.dev": "Qwen role-playing model for Japanese character chat with persona instruction following, topic advancement, and empathetic listening"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2024-04"
+    },
+    "max_output": {
+      "models.dev": 512
+    },
+    "name": {
+      "models.dev": "Qwen Plus Character (Japanese)"
+    },
+    "open_weights": {
+      "models.dev": false
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": false
+    },
+    "released_at": {
+      "models.dev": "2024-01"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": false
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

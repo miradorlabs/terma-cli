@@ -79,6 +79,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Near-Astra performance for complex coding, computer use, and professional work at a lower cost.",
       "openai-docs": "Near-Astra performance for complex work at a lower cost."
     },
     "endpoints": {
@@ -216,7 +217,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",

@@ -76,6 +76,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Default frontier GPT for coding, computer use, research, and knowledge work",
       "openai-docs": "A new class of intelligence for coding and professional work."
     },
     "endpoints": {
@@ -202,7 +203,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.5",

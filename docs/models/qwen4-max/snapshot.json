@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "id": "qwen4-max",
+  "vendor": "alibaba",
+  "name": "Qwen4 Max",
+  "family": "qwen4-max",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1000000,
+    "default_effort": "high",
+    "description": "Flagship multimodal model for coding, office productivity, frontend design, and complex agentic tasks",
+    "input_modalities": [
+      "text",
+      "image",
+      "video",
+      "pdf"
+    ],
+    "max_output": 262144,
+    "name": "Qwen4 Max",
+    "open_weights": false,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "none",
+      "low",
+      "high",
+      "xhigh"
+    ],
+    "released_at": "2026-11-16",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 1000000,
+      "openrouter": 1000000
+    },
+    "default_effort": {
+      "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "Flagship multimodal model for coding, office productivity, frontend design, and complex agentic tasks"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video",
+        "pdf"
+      ],
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "models.dev": 262144,
+      "openrouter": 131072
+    },
+    "name": {
+      "models.dev": "Qwen4 Max",
+      "openrouter": "Qwen4 Max"
+    },
+    "open_weights": {
+      "models.dev": false
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "none",
+        "low",
+        "high",
+        "xhigh"
+      ],
+      "openrouter": [
+        "xhigh",
+        "high",
+        "low",
+        "none"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-11-16"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/qwen/qwen4-max"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

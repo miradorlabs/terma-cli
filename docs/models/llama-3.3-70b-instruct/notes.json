@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "llama-3.3-70b-instruct",
+  "predecessor": "llama-3.1-70b-instruct",
+  "whats_new": null,
+  "vendor_highlights": [],
+  "changelog": [],
+  "changes": [
+    {
+      "id": "facts/max_output",
+      "category": "facts",
+      "op": "changed",
+      "path": [
+        "facts",
+        "max_output"
+      ],
+      "title": "Max output: 8,192 → 32,768",
+      "impact": "notable",
+      "before": 8192,
+      "after": 32768,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Max output: 8,192 → 32,768"
+  ]
+}

@@ -76,6 +76,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "OpenAI model for complex coding and agentic workflows",
       "openai-docs": "Built to power complex coding and agentic workflows."
     },
     "endpoints": {
@@ -210,7 +211,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6-sol",

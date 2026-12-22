@@ -71,7 +71,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "google-docs": "Gemini Neon (gemini-4-neon) brings frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows, featuring a unified 1M-token context window and long decode up to 1M tokens."
+      "google-docs": "Gemini Neon (gemini-4-neon) brings frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows, featuring a unified 1M-token context window and long decode up to 1M tokens.",
+      "models.dev": "Google's Gemini 4 model for fast, frontier-level coding, knowledge work and science workflows, with four thinking levels and a 1M-token context window"
     },
     "features": {
       "google-docs": [
@@ -194,6 +195,7 @@
   },
   "disagreements": [
     "name",
+    "description",
     "max_output"
   ],
   "sources": {

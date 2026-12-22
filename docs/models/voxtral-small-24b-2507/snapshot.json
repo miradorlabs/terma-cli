@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "voxtral-small-24b-2507",
+  "vendor": "mistral",
+  "name": "Voxtral Small 24B 2507",
+  "family": "voxtral-small-24b",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 32768,
+    "input_modalities": [
+      "text",
+      "audio",
+      "file"
+    ],
+    "max_output": 26214,
+    "name": "Voxtral Small 24B 2507",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 32768
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "audio",
+        "file"
+      ]
+    },
+    "max_output": {
+      "openrouter": 26214
+    },
+    "name": {
+      "openrouter": "Voxtral Small 24B 2507"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/mistralai/voxtral-small-24b-2507"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

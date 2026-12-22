@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "pixtral-large-2502",
+  "vendor": "mistral",
+  "name": "Pixtral Large 2502",
+  "family": "pixtral-large",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 128000,
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "max_output": 102400,
+    "name": "Pixtral Large 2502",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": false
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 128000
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image"
+      ]
+    },
+    "max_output": {
+      "openrouter": 102400
+    },
+    "name": {
+      "openrouter": "Pixtral Large 2502"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": false
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/mistralai/pixtral-large-2502"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

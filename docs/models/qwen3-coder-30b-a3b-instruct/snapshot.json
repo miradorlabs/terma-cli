@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "qwen3-coder-30b-a3b-instruct",
+  "vendor": "alibaba",
+  "name": "Qwen3 Coder 30B A3B Instruct",
+  "family": "qwen3-coder-30b-a3b-instruct",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2025-06-30",
+    "max_output": 235929,
+    "name": "Qwen3 Coder 30B A3B Instruct",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 262144
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2025-06-30"
+    },
+    "max_output": {
+      "openrouter": 235929
+    },
+    "name": {
+      "openrouter": "Qwen3 Coder 30B A3B Instruct"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/qwen/qwen3-coder-30b-a3b-instruct"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

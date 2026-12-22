@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "minimax-m2.7-highspeed",
+  "vendor": "minimax",
+  "name": "MiniMax-M2.7-highspeed",
+  "family": "minimax-m2.7-highspeed",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 204800,
+    "description": "Low-latency M2.7 variant for interactive coding plans and agent loops",
+    "input_modalities": [
+      "text"
+    ],
+    "max_output": 131072,
+    "name": "MiniMax-M2.7-highspeed",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2026-03-18",
+    "sampling_parameters": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 204800
+    },
+    "description": {
+      "models.dev": "Low-latency M2.7 variant for interactive coding plans and agent loops"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "max_output": {
+      "models.dev": 131072
+    },
+    "name": {
+      "models.dev": "MiniMax-M2.7-highspeed"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true
+    },
+    "released_at": {
+      "models.dev": "2026-03-18"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

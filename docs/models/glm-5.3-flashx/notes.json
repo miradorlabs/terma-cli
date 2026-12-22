@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "id": "glm-5.3-flashx",
+  "predecessor": "glm-4.7-flashx",
+  "whats_new": null,
+  "vendor_highlights": [],
+  "changelog": [],
+  "changes": [
+    {
+      "id": "facts/context_window",
+      "category": "facts",
+      "op": "changed",
+      "path": [
+        "facts",
+        "context_window"
+      ],
+      "title": "Context window: 202,752 → 1M",
+      "impact": "notable",
+      "before": 202752,
+      "after": 1000000,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/image",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "input_modalities",
+        "image"
+      ],
+      "title": "Input added: image",
+      "impact": "notable",
+      "before": null,
+      "after": "image",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/video",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "input_modalities",
+        "video"
+      ],
+      "title": "Input added: video",
+      "impact": "notable",
+      "before": null,
+      "after": "video",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/pdf",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "input_modalities",
+        "pdf"
+      ],
+      "title": "Input added: pdf",
+      "impact": "notable",
+      "before": null,
+      "after": "pdf",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Context window: 202,752 → 1M",
+    "Input added: image",
+    "Input added: video",
+    "Input added: pdf"
+  ]
+}

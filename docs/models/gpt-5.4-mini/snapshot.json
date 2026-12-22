@@ -76,6 +76,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Strong small GPT for coding subagents, quick tool use, and high-volume work",
       "openai-docs": "Our strongest mini model yet for coding, computer use, and subagents"
     },
     "endpoints": {
@@ -202,7 +203,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",

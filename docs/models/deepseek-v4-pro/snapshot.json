@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "id": "deepseek-v4-pro",
+  "vendor": "deepseek",
+  "name": "DeepSeek V4 Pro",
+  "family": "deepseek-v4-pro",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "default_effort": "high",
+    "description": "DeepSeek V4 Pro snapshot with million-token context and support for thinking and non-thinking modes",
+    "input_modalities": [
+      "text"
+    ],
+    "max_output": 393216,
+    "name": "DeepSeek V4 Pro",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "low",
+      "high",
+      "max"
+    ],
+    "released_at": "2026-08-13",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 1048576,
+      "openrouter": 1048576
+    },
+    "default_effort": {
+      "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "DeepSeek V4 Pro snapshot with million-token context and support for thinking and non-thinking modes"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "max_output": {
+      "models.dev": 393216,
+      "openrouter": 393216
+    },
+    "name": {
+      "models.dev": "DeepSeek V4 Pro",
+      "openrouter": "DeepSeek V4 Pro 0423"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "low",
+        "high",
+        "max"
+      ],
+      "openrouter": [
+        "xhigh",
+        "high",
+        "none"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-08-13"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "name"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/deepseek/deepseek-v4-pro"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

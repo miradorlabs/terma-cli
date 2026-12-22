@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "id": "muse-glimmer-30b",
+  "vendor": "meta",
+  "name": "Muse Glimmer 30B",
+  "family": "muse-glimmer-30b",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 131072,
+    "default_effort": "medium",
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "max_output": 16384,
+    "name": "Muse Glimmer 30B",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "xhigh",
+      "high",
+      "medium",
+      "low"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 131072
+    },
+    "default_effort": {
+      "openrouter": "medium"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image"
+      ]
+    },
+    "max_output": {
+      "openrouter": 16384
+    },
+    "name": {
+      "openrouter": "Muse Glimmer 30B"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "xhigh",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/meta/muse-glimmer-30b"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

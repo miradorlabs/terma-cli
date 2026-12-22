@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "id": "glm-4.5-flash",
+  "vendor": "zai",
+  "name": "GLM-4.5-Flash",
+  "family": "glm-flash",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 131072,
+    "description": "Efficient GLM model for fast reasoning, coding, and agent workflows",
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2025-04",
+    "max_output": 98304,
+    "name": "GLM-4.5-Flash",
+    "open_weights": false,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2025-07-28",
+    "sampling_parameters": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 131072
+    },
+    "description": {
+      "models.dev": "Efficient GLM model for fast reasoning, coding, and agent workflows"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2025-04"
+    },
+    "max_output": {
+      "models.dev": 98304
+    },
+    "name": {
+      "models.dev": "GLM-4.5-Flash"
+    },
+    "open_weights": {
+      "models.dev": false
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true
+    },
+    "released_at": {
+      "models.dev": "2025-07-28"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

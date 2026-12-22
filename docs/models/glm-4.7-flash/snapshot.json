@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "glm-4.7-flash",
+  "vendor": "zai",
+  "name": "GLM-4.7-Flash",
+  "family": "glm-flash",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 202752,
+    "description": "Budget GLM lane for fast coding help, routing, and everyday automation",
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2025-04",
+    "max_output": 131072,
+    "name": "GLM-4.7-Flash",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2026-01-19",
+    "sampling_parameters": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 202752,
+      "openrouter": 131072
+    },
+    "description": {
+      "models.dev": "Budget GLM lane for fast coding help, routing, and everyday automation"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2025-04"
+    },
+    "max_output": {
+      "models.dev": 131072,
+      "openrouter": 117964
+    },
+    "name": {
+      "models.dev": "GLM-4.7-Flash",
+      "openrouter": "GLM 4.7 Flash"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "released_at": {
+      "models.dev": "2026-01-19"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "name",
+    "context_window",
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/z-ai/glm-4.7-flash"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

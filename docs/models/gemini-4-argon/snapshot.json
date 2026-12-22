@@ -9,6 +9,7 @@
   "facts": {
     "context_window": 1048576,
     "default_effort": "medium",
+    "description": "Google's flagship reasoning model for complex software engineering, deep math and science, and long-horizon autonomous agents",
     "input_modalities": [
       "text",
       "image",
@@ -44,6 +45,9 @@
     },
     "default_effort": {
       "openrouter": "medium"
+    },
+    "description": {
+      "models.dev": "Google's flagship reasoning model for complex software engineering, deep math and science, and long-horizon autonomous agents"
     },
     "input_modalities": {
       "models.dev": [

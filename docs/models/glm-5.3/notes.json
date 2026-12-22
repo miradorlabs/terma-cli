@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "glm-5.3",
+  "predecessor": "glm-5.2",
+  "whats_new": null,
+  "vendor_highlights": [],
+  "changelog": [],
+  "changes": [
+    {
+      "id": "facts/default_effort",
+      "category": "facts",
+      "op": "changed",
+      "path": [
+        "facts",
+        "default_effort"
+      ],
+      "title": "Default effort: high → max",
+      "impact": "notable",
+      "before": "high",
+      "after": "max",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/reasoning_efforts/low",
+      "category": "facts",
+      "op": "added",
+      "path": [
+        "facts",
+        "reasoning_efforts",
+        "low"
+      ],
+      "title": "Reasoning effort added: low",
+      "impact": "notable",
+      "before": null,
+      "after": "low",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ],
+  "highlights": [
+    "Default effort: high → max",
+    "Reasoning effort added: low"
+  ]
+}

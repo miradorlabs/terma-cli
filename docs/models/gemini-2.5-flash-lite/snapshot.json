@@ -56,7 +56,8 @@
       "openrouter": 1048576
     },
     "description": {
-      "google-docs": "Our most cost-efficient multimodal model, offering the fastest performance for high-frequency, lightweight tasks. Gemini 2.5 Flash-Lite is best for high-volume classification, simple data extraction, and extremely low-latency applications where budget and speed are the primary constraints."
+      "google-docs": "Our most cost-efficient multimodal model, offering the fastest performance for high-frequency, lightweight tasks. Gemini 2.5 Flash-Lite is best for high-volume classification, simple data extraction, and extremely low-latency applications where budget and speed are the primary constraints.",
+      "models.dev": "Lean Gemini 2.5 lane for cheap multimodal traffic and quick agents"
     },
     "features": {
       "google-docs": [
@@ -165,6 +166,7 @@
   },
   "disagreements": [
     "name",
+    "description",
     "max_output"
   ],
   "sources": {

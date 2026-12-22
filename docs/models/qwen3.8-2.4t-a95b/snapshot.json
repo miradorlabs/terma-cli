@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "id": "qwen3.8-2.4t-a95b",
+  "vendor": "alibaba",
+  "name": "Qwen3.8 2.4T A95B",
+  "family": "qwen3.8-2.4t-a95b",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1000000,
+    "default_effort": "xhigh",
+    "input_modalities": [
+      "text"
+    ],
+    "max_output": 900000,
+    "name": "Qwen3.8 2.4T A95B",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "xhigh",
+      "medium",
+      "low"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 1000000
+    },
+    "default_effort": {
+      "openrouter": "xhigh"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "max_output": {
+      "openrouter": 900000
+    },
+    "name": {
+      "openrouter": "Qwen3.8 2.4T A95B"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "xhigh",
+        "medium",
+        "low"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/qwen/qwen3.8-2.4t-a95b"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

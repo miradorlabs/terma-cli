@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "minimax-m2.5",
+  "vendor": "minimax",
+  "name": "MiniMax-M2.5",
+  "family": "minimax-m2.5",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 204800,
+    "description": "Prior MiniMax coding model for agent workflows, office edits, and automation",
+    "input_modalities": [
+      "text"
+    ],
+    "max_output": 131072,
+    "name": "MiniMax-M2.5",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2026-02-12",
+    "sampling_parameters": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 204800,
+      "openrouter": 65536
+    },
+    "description": {
+      "models.dev": "Prior MiniMax coding model for agent workflows, office edits, and automation"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "max_output": {
+      "models.dev": 131072,
+      "openrouter": 58982
+    },
+    "name": {
+      "models.dev": "MiniMax-M2.5",
+      "openrouter": "MiniMax M2.5"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "released_at": {
+      "models.dev": "2026-02-12"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "name",
+    "context_window",
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/minimax/minimax-m2.5"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

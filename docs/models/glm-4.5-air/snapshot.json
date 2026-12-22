@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "glm-4.5-air",
+  "vendor": "zai",
+  "name": "GLM-4.5-Air",
+  "family": "glm-air",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 131072,
+    "description": "Lighter GLM-4.5 variant for fast coding assistance and cheaper agents",
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2025-04",
+    "max_output": 98304,
+    "name": "GLM-4.5-Air",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2025-07-28",
+    "sampling_parameters": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 131072,
+      "openrouter": 131072
+    },
+    "description": {
+      "models.dev": "Lighter GLM-4.5 variant for fast coding assistance and cheaper agents"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2025-04",
+      "openrouter": "2024-12-31"
+    },
+    "max_output": {
+      "models.dev": 98304,
+      "openrouter": 98304
+    },
+    "name": {
+      "models.dev": "GLM-4.5-Air",
+      "openrouter": "GLM 4.5 Air"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "released_at": {
+      "models.dev": "2025-07-28"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "name",
+    "knowledge_cutoff"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/z-ai/glm-4.5-air"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

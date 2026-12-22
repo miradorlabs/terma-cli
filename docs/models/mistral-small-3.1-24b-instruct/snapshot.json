@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "mistral-small-3.1-24b-instruct",
+  "vendor": "mistral",
+  "name": "Mistral Small 3.1 24B",
+  "family": "mistral-small-24b-instruct",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 128000,
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "knowledge_cutoff": "2023-10-31",
+    "max_output": 102400,
+    "name": "Mistral Small 3.1 24B",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 128000
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2023-10-31"
+    },
+    "max_output": {
+      "openrouter": 102400
+    },
+    "name": {
+      "openrouter": "Mistral Small 3.1 24B"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/mistralai/mistral-small-3.1-24b-instruct"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "qwen-2.5-72b-instruct",
+  "vendor": "alibaba",
+  "name": "Qwen2.5 72B Instruct",
+  "family": "qwen-72b-instruct",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 32768,
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2024-06-30",
+    "max_output": 16384,
+    "name": "Qwen2.5 72B Instruct",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 32768
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2024-06-30"
+    },
+    "max_output": {
+      "openrouter": 16384
+    },
+    "name": {
+      "openrouter": "Qwen2.5 72B Instruct"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/qwen/qwen-2.5-72b-instruct"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

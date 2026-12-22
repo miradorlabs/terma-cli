@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "id": "qwen3.6-35b-a3b",
+  "vendor": "alibaba",
+  "name": "Qwen3.6 35B-A3B",
+  "family": "qwen3.6-35b-a3b",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "description": "Open multimodal Qwen MoE for local agents that need vision, audio, and code",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_output": 65536,
+    "name": "Qwen3.6 35B-A3B",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "released_at": "2026-04-17",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 262144,
+      "openrouter": 262144
+    },
+    "description": {
+      "models.dev": "Open multimodal Qwen MoE for local agents that need vision, audio, and code"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video"
+      ],
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "models.dev": 65536,
+      "openrouter": 65536
+    },
+    "name": {
+      "models.dev": "Qwen3.6 35B-A3B",
+      "openrouter": "Qwen3.6 35B A3B"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "released_at": {
+      "models.dev": "2026-04-17"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "name"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/qwen/qwen3.6-35b-a3b"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

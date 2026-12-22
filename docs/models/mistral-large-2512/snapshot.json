@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "id": "mistral-large-2512",
+  "vendor": "mistral",
+  "name": "Mistral Large 3",
+  "family": "mistral-large",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 262144,
+    "description": "Mistral's largest general model for enterprise agents, coding, and multilingual reasoning",
+    "input_modalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "knowledge_cutoff": "2023-10",
+    "max_output": 262144,
+    "name": "Mistral Large 3",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": false,
+    "released_at": "2025-12-02",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 262144,
+      "openrouter": 262144
+    },
+    "description": {
+      "models.dev": "Mistral's largest general model for enterprise agents, coding, and multilingual reasoning"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "openrouter": [
+        "text",
+        "image",
+        "file"
+      ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2023-10"
+    },
+    "max_output": {
+      "models.dev": 262144,
+      "openrouter": 209715
+    },
+    "name": {
+      "models.dev": "Mistral Large 3",
+      "openrouter": "Mistral Large 3 2512"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": false
+    },
+    "released_at": {
+      "models.dev": "2025-12-02"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "name",
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/mistralai/mistral-large-2512"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

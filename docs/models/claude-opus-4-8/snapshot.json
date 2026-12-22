@@ -9,6 +9,7 @@
   "facts": {
     "context_window": 1000000,
     "default_effort": "high",
+    "description": "Top Claude Opus tier for the hardest reasoning, coding, and long-horizon agents",
     "input_modalities": [
       "text",
       "image",
@@ -55,6 +56,9 @@
     "default_effort": {
       "anthropic-docs": "high",
       "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "Top Claude Opus tier for the hardest reasoning, coding, and long-horizon agents"
     },
     "input_modalities": {
       "models.dev": [

@@ -76,6 +76,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "Agent-ready GPT for coding and computer-use workflows at a lower cost",
       "openai-docs": "A more affordable model for coding and professional work."
     },
     "endpoints": {
@@ -201,7 +202,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.4",

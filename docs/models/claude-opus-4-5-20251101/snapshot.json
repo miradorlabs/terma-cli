@@ -10,6 +10,7 @@
     "context_window": 200000,
     "default_effort": "high",
     "deprecated_at": "2026-11-23",
+    "description": "Flagship Claude model for deep reasoning, coding, and long-horizon agents",
     "input_modalities": [
       "text",
       "image",
@@ -56,6 +57,9 @@
     },
     "deprecated_at": {
       "anthropic-docs": "2026-11-23"
+    },
+    "description": {
+      "models.dev": "Flagship Claude model for deep reasoning, coding, and long-horizon agents"
     },
     "input_modalities": {
       "models.dev": [

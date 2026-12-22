@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "id": "qwen4-35b-a3b",
+  "vendor": "alibaba",
+  "name": "Qwen4 35B-A3B",
+  "family": "qwen4-35b-a3b",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1000000,
+    "default_effort": "high",
+    "description": "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_input": 991808,
+    "max_output": 262144,
+    "name": "Qwen4 35B-A3B",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "none",
+      "low",
+      "high",
+      "xhigh"
+    ],
+    "released_at": "2026-12-04",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 1000000,
+      "openrouter": 500000
+    },
+    "default_effort": {
+      "openrouter": "high"
+    },
+    "description": {
+      "models.dev": "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "video"
+      ],
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_input": {
+      "models.dev": 991808
+    },
+    "max_output": {
+      "models.dev": 262144,
+      "openrouter": 65536
+    },
+    "name": {
+      "models.dev": "Qwen4 35B-A3B",
+      "openrouter": "Qwen4 35B A3B"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ],
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true,
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "none",
+        "low",
+        "high",
+        "xhigh"
+      ],
+      "openrouter": [
+        "xhigh",
+        "high",
+        "low",
+        "none"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-12-04"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true,
+      "openrouter": true
+    }
+  },
+  "disagreements": [
+    "name",
+    "context_window",
+    "max_output"
+  ],
+  "sources": {
+    "models.dev": "https://models.dev",
+    "openrouter": "https://openrouter.ai/qwen/qwen4-35b-a3b"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "mistral-large-4",
+  "vendor": "mistral",
+  "name": "Mistral Large 4",
+  "family": "mistral-large",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "description": "Mistral's 1T-parameter multimodal MoE for reasoning, coding, and agentic work",
+    "input_modalities": [
+      "text",
+      "image",
+      "pdf"
+    ],
+    "max_output": 262144,
+    "name": "Mistral Large 4",
+    "open_weights": true,
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "released_at": "2026-10-05",
+    "sampling_parameters": true,
+    "structured_outputs": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "models.dev": 1048576
+    },
+    "description": {
+      "models.dev": "Mistral's 1T-parameter multimodal MoE for reasoning, coding, and agentic work"
+    },
+    "input_modalities": {
+      "models.dev": [
+        "text",
+        "image",
+        "pdf"
+      ]
+    },
+    "max_output": {
+      "models.dev": 262144
+    },
+    "name": {
+      "models.dev": "Mistral Large 4"
+    },
+    "open_weights": {
+      "models.dev": true
+    },
+    "output_modalities": {
+      "models.dev": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "models.dev": true
+    },
+    "reasoning_efforts": {
+      "models.dev": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "released_at": {
+      "models.dev": "2026-10-05"
+    },
+    "sampling_parameters": {
+      "models.dev": true
+    },
+    "structured_outputs": {
+      "models.dev": true
+    },
+    "tool_calling": {
+      "models.dev": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "models.dev": "https://models.dev"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

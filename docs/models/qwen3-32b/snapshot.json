@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "qwen3-32b",
+  "vendor": "alibaba",
+  "name": "Qwen3 32B",
+  "family": "qwen3-32b",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 40960,
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2025-03-31",
+    "max_output": 16384,
+    "name": "Qwen3 32B",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 40960
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2025-03-31"
+    },
+    "max_output": {
+      "openrouter": 16384
+    },
+    "name": {
+      "openrouter": "Qwen3 32B"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/qwen/qwen3-32b"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

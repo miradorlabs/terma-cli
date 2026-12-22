@@ -71,7 +71,8 @@
       "openrouter": "medium"
     },
     "description": {
-      "google-docs": "Gemini Hydrogen (gemini-4-hydrogen) brings cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows, featuring a unified 1M-token context window and long decode up to 1M tokens."
+      "google-docs": "Gemini Hydrogen (gemini-4-hydrogen) brings cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows, featuring a unified 1M-token context window and long decode up to 1M tokens.",
+      "models.dev": "Google's Gemini 4 model for everyday coding and agentic workflows, with four thinking levels and a 1M-token context window"
     },
     "features": {
       "google-docs": [
@@ -194,6 +195,7 @@
   },
   "disagreements": [
     "name",
+    "description",
     "max_output"
   ],
   "sources": {

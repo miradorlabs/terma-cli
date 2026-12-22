@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "llama-3.3-70b-instruct",
+  "vendor": "meta",
+  "name": "Llama 3.3 70B Instruct",
+  "family": "llama-70b-instruct",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 131072,
+    "input_modalities": [
+      "text"
+    ],
+    "knowledge_cutoff": "2023-12-31",
+    "max_output": 32768,
+    "name": "Llama 3.3 70B Instruct",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 131072
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2023-12-31"
+    },
+    "max_output": {
+      "openrouter": 32768
+    },
+    "name": {
+      "openrouter": "Llama 3.3 70B Instruct"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/meta-llama/llama-3.3-70b-instruct"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

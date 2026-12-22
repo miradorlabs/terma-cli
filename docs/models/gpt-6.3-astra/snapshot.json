@@ -77,6 +77,7 @@
       "openrouter": "medium"
     },
     "description": {
+      "models.dev": "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
       "openai-docs": "Our flagship model for your hardest projects"
     },
     "endpoints": {
@@ -206,7 +207,9 @@
       ]
     }
   },
-  "disagreements": [],
+  "disagreements": [
+    "description"
+  ],
   "sources": {
     "models.dev": "https://models.dev",
     "openai-docs": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
@@ -267,8 +270,8 @@
       "name": "Codex app",
       "role": "default",
       "first": "26.1212.42035",
-      "last": "26.1215.61830",
-      "builds": 5,
+      "last": "26.1218.42203",
+      "builds": 6,
       "current": true,
       "params": {
         "include": [

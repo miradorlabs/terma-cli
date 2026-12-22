@@ -52,6 +52,7 @@
       "xai-docs": "high"
     },
     "description": {
+      "models.dev": "xAI's Grok model for chat, coding, agentic tools, and lower hallucination risk",
       "xai-docs": "SpaceXSI's intelligent coding model for agentic software, engineering, and workflow tasks. Trained in SpaceXSI's data centers in Memphis with new datasets spanning science, engineering, and math."
     },
     "input_modalities": {
@@ -143,6 +144,7 @@
     }
   },
   "disagreements": [
+    "description",
     "max_output"
   ],
   "sources": {

@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "llama-4-maverick",
+  "vendor": "meta",
+  "name": "Llama 4 Maverick",
+  "family": "llama-maverick",
+  "first_seen": "2026-12-22T17:10:49.826994687Z",
+  "listed": true,
+  "facts": {
+    "context_window": 524288,
+    "input_modalities": [
+      "text",
+      "image"
+    ],
+    "knowledge_cutoff": "2024-08-31",
+    "max_output": 32768,
+    "name": "Llama 4 Maverick",
+    "output_modalities": [
+      "text"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 524288
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image"
+      ]
+    },
+    "knowledge_cutoff": {
+      "openrouter": "2024-08-31"
+    },
+    "max_output": {
+      "openrouter": 32768
+    },
+    "name": {
+      "openrouter": "Llama 4 Maverick"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/meta-llama/llama-4-maverick"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}
