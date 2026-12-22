@@ -28,6 +28,7 @@ const (
 	ReasonAuthorizationUnavailable = "AUTHORIZATION_UNAVAILABLE"
 	ReasonRefreshSuperseded        = "REFRESH_SUPERSEDED"
 	ReasonSignInRetired            = "SIGN_IN_RETIRED"
+	ReasonSessionEnded             = "SESSION_ENDED"
 )
 
 func (e *Error) OrgNotAccessible() bool {
@@ -39,6 +40,10 @@ func (e *Error) ProjectNotFound() bool {
 }
 
 func (e *Error) SignInRetired() bool { return e.Reason == ReasonSignInRetired }
+
+func (e *Error) SessionEnded() bool {
+	return e.StatusCode == http.StatusUnauthorized && e.Reason == ReasonSessionEnded
+}
 
 func (e *Error) Superseded() bool {
 	return e.StatusCode == http.StatusConflict && e.Reason == ReasonRefreshSuperseded

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -29,12 +30,13 @@ type refreshScript struct {
 	mu        sync.Mutex
 	answers   []string
 	presented []string
+	paths     []string
 	bearer    []string
 	onAnswer  func(n int)
 }
 
 func (s *refreshScript) serve(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != tokenPath {
+	if r.URL.Path != tokenPath && r.URL.Path != recoverPath {
 		w.Write([]byte(`{}`))
 		return
 	}
@@ -43,6 +45,7 @@ func (s *refreshScript) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	n := len(s.presented)
 	s.presented = append(s.presented, body.RefreshToken)
+	s.paths = append(s.paths, r.URL.Path)
 	s.bearer = append(s.bearer, r.Header.Get("Authorization"))
 	answer := "ok"
 	if n < len(s.answers) {
@@ -77,6 +80,18 @@ func (s *refreshScript) serve(w http.ResponseWriter, r *http.Request) {
 			"user": map[string]string{"id": "user-1"},
 		})
 	}
+}
+
+func (s *refreshScript) sentTo(path string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, p := range s.paths {
+		if p == path {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *refreshScript) sent() []string {
@@ -150,17 +165,19 @@ func TestSupersededRefreshRetriesOnce(t *testing.T) {
 	}
 }
 
-func TestASecondSupersededRefreshEndsTheSignIn(t *testing.T) {
+func TestASecondSupersededRefreshKeepsTheSignInAndWaits(t *testing.T) {
 	script := &refreshScript{answers: []string{"409", "409"}}
 	c := expiredClient(t, script)
-	if err := c.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("err = %v, want signed out", err)
+	for range 3 {
+		if err := c.Refresh(context.Background()); !errors.Is(err, ErrSignInUnavailable) || errors.Is(err, auth.ErrNotLoggedIn) {
+			t.Fatalf("err = %v, want temporarily unavailable", err)
+		}
 	}
 	if sent := script.sent(); len(sent) != 2 {
 		t.Fatalf("presented %v, want exactly two", sent)
 	}
-	if _, err := auth.LoadCredential(c.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("the stored sign-in survived: %v", err)
+	if got := storedPair(t, c); got.RefreshToken != "refresh-0" || got.RefreshInDoubtSince.IsZero() {
+		t.Fatalf("stored %+v, want refresh-0 kept in doubt", got)
 	}
 }
 
@@ -191,21 +208,24 @@ func TestAnUnavailableRefreshIsRetried(t *testing.T) {
 
 func TestAnUnavailableRefreshStopsAtTheBudget(t *testing.T) {
 	shortRetries(t, 2*time.Second, 100*time.Millisecond)
-	script := &refreshScript{answers: []string{"503", "503", "503", "503", "503", "503", "503", "503"}}
+	script := &refreshScript{answers: slices.Repeat([]string{"503"}, 20)}
 	c := expiredClient(t, script)
 	start := time.Now()
-	if err := c.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("err = %v, want the sign-in ended", err)
+	if err := c.Refresh(context.Background()); !errors.Is(err, ErrSignInUnavailable) || errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("err = %v, want temporarily unavailable", err)
 	}
 	if time.Since(start) > 5*time.Second {
 		t.Fatal("the retries outlived the budget")
 	}
-	if _, err := auth.LoadCredential(c.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("the stored sign-in survived: %v", err)
+	if n := script.sentTo(recoverPath); n > 1 {
+		t.Fatalf("%d recover requests in one refresh, want at most one", n)
+	}
+	if got := storedPair(t, c); got.RefreshToken != "refresh-0" || got.RefreshInDoubtSince.IsZero() {
+		t.Fatalf("stored %+v, want refresh-0 kept in doubt", got)
 	}
 }
 
-func TestARefreshInDoubtPastTheBudgetIsNeverPresented(t *testing.T) {
+func TestARefreshInDoubtPastTheBudgetIsOnlyRecovered(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
 	cred := storedPair(t, c)
@@ -213,11 +233,14 @@ func TestARefreshInDoubtPastTheBudgetIsNeverPresented(t *testing.T) {
 	if err := auth.UpdateCredential(c.dir, config.DefaultProfile, cred); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("err = %v, want the sign-in ended", err)
+	if err := c.Refresh(context.Background()); err != nil {
+		t.Fatalf("err = %v, want the sign-in recovered", err)
 	}
-	if sent := script.sent(); len(sent) != 0 {
-		t.Fatalf("presented %v", sent)
+	if script.sentTo(tokenPath) != 0 || script.sentTo(recoverPath) != 1 {
+		t.Fatalf("presented on %v, want the recover route once", script.paths)
+	}
+	if got := storedPair(t, c); got.RefreshToken != "refresh-1" || !got.RefreshInDoubtSince.IsZero() {
+		t.Fatalf("stored %+v, want the recovered pair with no doubt", got)
 	}
 }
 
@@ -419,7 +442,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 func TestATokenHeldBackPastTheBudgetIsNotSent(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
-	_, err := c.postToken(context.Background(), nil, func() bool { return false },
+	_, err := c.postToken(context.Background(), nil, func() bool { return false }, tokenPath,
 		tokenRequest{GrantType: "refresh_token", RefreshToken: "refresh-0"})
 	if !errors.Is(err, errPastBudget) {
 		t.Fatalf("postToken = %v, want held back", err)
@@ -440,11 +463,11 @@ func TestAMarkInTheFutureIsPastTheBudget(t *testing.T) {
 	t.Cleanup(srv.Close)
 	c := newTestClient(t, srv.URL, &auth.Credential{AccessToken: "access-0", RefreshToken: "refresh-0",
 		ExpiresAt: time.Now().Add(-time.Hour), RefreshInDoubtSince: time.Now().Add(10 * time.Minute).UTC()}, "")
-	if err := c.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("refresh = %v, want the sign-in over", err)
+	if err := c.Refresh(context.Background()); err != nil {
+		t.Fatalf("refresh = %v, want the sign-in recovered", err)
 	}
-	if sent := script.sent(); len(sent) != 0 {
-		t.Fatalf("presented %v under a mark from the future", sent)
+	if script.sentTo(tokenPath) != 0 || script.sentTo(recoverPath) != 1 {
+		t.Fatalf("presented on %v under a mark from the future, want the recover route once", script.paths)
 	}
 }
 
@@ -469,7 +492,7 @@ func TestARefusedTokenIsNotPresentedAgain(t *testing.T) {
 	}
 }
 
-func TestASpentStoredTokenIsNeverPresented(t *testing.T) {
+func TestASpentStoredTokenIsOnlyRecovered(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
 	update := updateCredential
@@ -500,11 +523,12 @@ func TestASpentStoredTokenIsNeverPresented(t *testing.T) {
 		t.Fatalf("another process's refresh while this one holds refresh-1 = %v, want it held", err)
 	}
 	exitProcess(c)
-	if err := other.refresh(context.Background(), always); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("another process's refresh once refresh-1 is gone = %v, want the sign-in over", err)
+	updateCredential = update
+	if err := other.refresh(context.Background(), always); err != nil {
+		t.Fatalf("another process's refresh once refresh-1 is gone = %v, want the sign-in recovered", err)
 	}
-	if sent := script.sent(); len(sent) != 1 {
-		t.Fatalf("another process presented %v", sent)
+	if script.sentTo(tokenPath) != 1 || script.sentTo(recoverPath) != 1 {
+		t.Fatalf("presented on %v, want the other process on the recover route only", script.paths)
 	}
 }
 

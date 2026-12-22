@@ -18,6 +18,7 @@ func TestHoldingsTruncatedResponseBodyIsOffline(t *testing.T) {
 	}{
 		{"body cut mid-json", fmt.Errorf("decode holdings: %w", io.ErrUnexpectedEOF), holdingsOffline},
 		{"body cut before any byte", fmt.Errorf("decode holdings: %w", io.EOF), holdingsOffline},
+		{"sign-in temporarily unavailable", fmt.Errorf("holdings: %w", api.ErrSignInUnavailable), holdingsOffline},
 		{"server 500", &api.Error{StatusCode: 500}, holdingsFailFast},
 		{"plain", errors.New("bad holdings response"), holdingsFailFast},
 	} {

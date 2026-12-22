@@ -249,6 +249,9 @@ func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, acce
 		_ = auth.DeleteCredentialIf(app.dir, cfg.ProfileName, cred.RefreshToken)
 		return nil, false, nil
 	}
+	if errors.Is(err, api.ErrSignInUnavailable) {
+		return nil, false, nil
+	}
 	if err != nil {
 		return nil, false, err
 	}

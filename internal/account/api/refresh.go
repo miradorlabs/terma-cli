@@ -30,6 +30,13 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		}
 		return errSessionExpired
 	}
+	first := current.RefreshInDoubtSince
+	if !first.IsZero() {
+		if err := c.renewalPaused(current.RefreshToken); err != nil {
+			return err
+		}
+	}
+	started := time.Now()
 	done, err := c.holdRotation(tx, current.RefreshToken)
 	if err != nil {
 		return err
@@ -37,10 +44,6 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 	rotationsActive.Add(1)
 	defer rotationsActive.Add(-1)
 	defer done()
-	first := current.RefreshInDoubtSince
-	if !first.IsZero() && !withinBudget(first, 0) {
-		return c.endSignIn(tx, current)
-	}
 	clean := first.IsZero()
 	if clean {
 		first = time.Now().Round(0)
@@ -50,9 +53,14 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		return c.settle(tx, current, clean, err)
 	}
 	exchange := context.WithoutCancel(ctx)
+	recoverSignIn := func() error {
+		attempt, cancel := context.WithDeadline(exchange, started.Add(refreshAttemptBudget))
+		defer cancel()
+		return c.recoverSignIn(attempt, tx, current)
+	}
 	for {
 		if !clean && !withinBudget(first, 0) {
-			return c.endSignIn(tx, current)
+			return recoverSignIn()
 		}
 		var markErr error
 		var marked atomic.Bool
@@ -64,7 +72,7 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		}
 		mayBeSent := func() bool { return marked.Load() && withinBudget(first, 0) }
 		attempt, cancel := context.WithDeadline(exchange, first.Add(refreshAttemptBudget))
-		resp, err := c.postToken(attempt, onConnect, mayBeSent, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
+		resp, err := c.postToken(attempt, onConnect, mayBeSent, tokenPath, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
 		cancel()
 		if markErr != nil {
 			return markErr
@@ -79,40 +87,35 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 			}
 			return c.settle(tx, current, clean, err)
 		case refreshOver:
-			c.refuse(current.RefreshToken)
-			if tx != nil {
-				_ = tx.DeleteIf(c.profile, current.RefreshToken)
-			}
+			_ = c.endSignIn(tx, current)
 			return fmt.Errorf("%w: session expired, run `terma setup`", err)
 		case refreshSuperseded:
 			clean = false
-			if tx != nil {
-				if stored, loadErr := tx.Load(c.profile); loadErr == nil && stored.SessionID == current.SessionID &&
-					stored.RefreshToken != current.RefreshToken {
-					c.replace(stored)
-					return nil
-				}
+			if c.adoptStored(tx, current) {
+				return nil
 			}
-			if superseded || !withinBudget(first, 0) {
-				return c.endSignIn(tx, current)
+			if superseded {
+				return c.pauseRenewal(current.RefreshToken, err)
 			}
 			superseded = true
 		case refreshInDoubt:
 			clean = false
 			wait, ok := retryWait(first, wait)
 			if !ok {
-				return c.endSignIn(tx, current)
+				return recoverSignIn()
 			}
 			time.Sleep(wait)
 		default:
 			if !clean && errors.Is(err, errPastBudget) {
-				return c.endSignIn(tx, current)
+				return recoverSignIn()
 			}
 			if !clean && retryable(err) {
-				if wait, ok := retryWait(first, cmp.Or(retryAfterOf(err), defaultRetryAfter)); ok {
-					time.Sleep(wait)
-					continue
+				wait, ok := retryWait(first, cmp.Or(retryAfterOf(err), defaultRetryAfter))
+				if !ok {
+					return recoverSignIn()
 				}
+				time.Sleep(wait)
+				continue
 			}
 			return c.settle(tx, current, clean, err)
 		}
@@ -201,8 +204,18 @@ func notSent(err error) bool {
 }
 
 func (c *Client) markInDoubt(tx *auth.Tx, current *auth.Credential, since time.Time) (*auth.Credential, error) {
-	if tx == nil || current.RefreshInDoubtSince.Equal(since) {
+	if current.RefreshInDoubtSince.Equal(since) {
 		return current, nil
+	}
+	marked := *current
+	marked.RefreshInDoubtSince = since
+	if tx == nil {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.credential == current {
+			c.credential = &marked
+		}
+		return &marked, nil
 	}
 	if err := tx.MarkRefreshInDoubt(c.profile, current.SessionID, current.RefreshToken, since); err != nil {
 		if since.IsZero() {
@@ -210,8 +223,6 @@ func (c *Client) markInDoubt(tx *auth.Tx, current *auth.Credential, since time.T
 		}
 		return current, fmt.Errorf("record the refresh before sending it: %w", err)
 	}
-	marked := *current
-	marked.RefreshInDoubtSince = since
 	return &marked, nil
 }
 

@@ -22,7 +22,7 @@ const (
 )
 
 func classifyHoldingsError(err error) (holdingsFailure, int) {
-	if errors.Is(err, api.ErrCaptivePortal) || errors.Is(err, api.ErrRedirectRefused) {
+	if errors.Is(err, api.ErrSignInUnavailable) || errors.Is(err, api.ErrCaptivePortal) || errors.Is(err, api.ErrRedirectRefused) {
 		return holdingsOffline, 0
 	}
 	if apiErr, ok := errors.AsType[*api.Error](err); ok {

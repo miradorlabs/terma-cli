@@ -24,7 +24,7 @@ func (e bare401Error) Error() string {
 	return "the token endpoint answered 401 without the auth gateway's refusal: " + e.apiErr.Error()
 }
 
-func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func() bool, body tokenRequest) (*tokenResponse, error) {
+func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func() bool, path string, body tokenRequest) (*tokenResponse, error) {
 	var connected atomic.Bool
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
 		GotConn: func(httptrace.GotConnInfo) {
@@ -34,7 +34,7 @@ func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func
 			}
 		},
 	})
-	req, err := c.newRequest(ctx, authHost, http.MethodPost, tokenPath, nil, nil, body)
+	req, err := c.newRequest(ctx, authHost, http.MethodPost, path, nil, nil, body)
 	if err != nil {
 		return nil, err
 	}
@@ -49,11 +49,11 @@ func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func
 	}
 	switch {
 	case err != nil && guard.heldBack.Load() && !guard.passed.Load():
-		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, errPastBudget)
+		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, path, errPastBudget)
 	case err != nil && (!connected.Load() || mayBeSent != nil && !guard.passed.Load()):
-		return nil, notConnectedError{fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, err)}
+		return nil, notConnectedError{fmt.Errorf("%s %s: %w", http.MethodPost, path, err)}
 	case err != nil:
-		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, err)
+		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, path, err)
 	}
 	defer resp.Body.Close()
 
@@ -64,7 +64,7 @@ func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func
 		case ok && apiErr.SignInRetired():
 			return nil, fmt.Errorf("%w: %w: %w", auth.ErrSignInRetired, auth.ErrNotLoggedIn, apiErr)
 		case !ok || !apiErr.Unauthenticated():
-		case body.GrantType == "refresh_token" && apiErr.Code != "UNAUTHENTICATED":
+		case body.GrantType == "refresh_token" && apiErr.Code != "UNAUTHENTICATED" && !apiErr.SessionEnded():
 			return nil, bare401Error{apiErr}
 		default:
 			return nil, fmt.Errorf("%w: %w", auth.ErrNotLoggedIn, apiErr)

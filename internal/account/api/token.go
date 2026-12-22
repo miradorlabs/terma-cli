@@ -16,6 +16,7 @@ import (
 
 const (
 	tokenPath        = "/v1/auth/user/token"
+	recoverPath      = "/v1/auth/user/token/recover"
 	revokePath       = "/v1/auth/user/revoke"
 	legacyRevokePath = "/v1/auth/cli/revoke"
 )
@@ -35,8 +36,6 @@ var updateCredential = func(tx *auth.Tx, profile string, cred *auth.Credential) 
 var spentLongAgo = time.Unix(1, 0).UTC()
 
 var errSessionExpired = fmt.Errorf("%w: session expired, run `terma setup`", auth.ErrNotLoggedIn)
-
-var errSignInAgain = fmt.Errorf("%w: the sign-in could not be renewed; run `terma setup` to sign in again", auth.ErrNotLoggedIn)
 
 type tokenRequest struct {
 	GrantType      string `json:"grant_type"`
@@ -72,7 +71,7 @@ func (c *Client) exchangeCode(ctx context.Context, code, verifier string, port i
 	if c.installationID == "" {
 		return nil, errors.New("signing in needs this installation's id")
 	}
-	resp, err := c.postToken(ctx, nil, nil, tokenRequest{
+	resp, err := c.postToken(ctx, nil, nil, tokenPath, tokenRequest{
 		GrantType:      "authorization_code",
 		Code:           code,
 		CodeVerifier:   verifier,
@@ -273,13 +272,6 @@ func (c *Client) keepRotation(tx *auth.Tx, current, cred *auth.Credential) error
 		return fmt.Errorf("persist refreshed credential: %w", err)
 	}
 	return nil
-}
-
-func (c *Client) endSignIn(tx *auth.Tx, current *auth.Credential) error {
-	if tx != nil {
-		_ = tx.DeleteIf(c.profile, current.RefreshToken)
-	}
-	return errSignInAgain
 }
 
 func (c *Client) save(tx *auth.Tx, cred *auth.Credential, spent string) error {

@@ -143,7 +143,7 @@ func credentialRetryable(err error) bool {
 			return false
 		}
 	}
-	if errors.Is(err, api.ErrCaptivePortal) || errors.Is(err, api.ErrRedirectRefused) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, api.ErrSignInUnavailable) || errors.Is(err, api.ErrCaptivePortal) || errors.Is(err, api.ErrRedirectRefused) || errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
 	if apiErr, ok := errors.AsType[*api.Error](err); ok {
