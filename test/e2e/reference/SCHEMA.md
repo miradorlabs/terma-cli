@@ -411,7 +411,9 @@ strings hold (`tengu_staged_sutton`). The build stores its strings glued togethe
 that differs from build to build, so a name is listed only where its shape is a codename's (two
 words) and another flag's name starts right where it ends. That still leaves a rare name with the
 start of a stray word on its end. `binary.internal_flag_stems` is every flag's first word and
-three letters of its second, glued or not: what the next build's names are looked up in.
+three letters of its second, glued or not: what the next build's names are looked up in. A build
+captured before flags were read gets them from `refgen -flags-from harness=version=path`, which
+takes only that build's own executable and changes nothing else on its page.
 
 ### docs
 
@@ -818,6 +820,10 @@ counted by `summary`. `size_bytes` is the executable's size (a desktop app's bun
 and went, absent where either build was captured before flags were read. A flag counts as added
 only where nothing in `from` starts like it, so one may be missed but none is made up. Builds
 captured on different platforms have no `build`.
+
+A published diff keeps the changes it was published with, whatever the engine has learned since;
+`refgen -rediff`, run by hand, compares every pair again. It keeps each diff's `changelog` and its
+changes' `source`, and leaves a diff that comes out the same as it was, `generated_at` included.
 
 A change:
 

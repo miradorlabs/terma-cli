@@ -1,0 +1,153 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/e2e"
+	"github.com/miradorlabs/terma-cli/e2e/refdiff"
+)
+
+func publishedBuilds(t *testing.T, builds ...e2e.Profile) string {
+	t.Helper()
+	dir := t.TempDir()
+	for i, p := range builds {
+		n := night{now: time.Date(2026, 12, 1+i, 5, 0, 0, 0, time.UTC), profiles: []e2e.Profile{p}}
+		if _, err := publish(dir, n, options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestRediffComparesPublishedPairsAgain(t *testing.T) {
+	dir := publishedBuilds(t,
+		claudeProfile("2.1.1", "Be brief.", []string{"Bash"}, "a-2025", ""),
+		claudeProfile("2.1.2", "Be thorough.", []string{"Bash"}, "a-2025", ""),
+		claudeProfile("2.1.3", "Be thorough and kind.", []string{"Bash"}, "a-2025", ""))
+	stale := filepath.Join(dir, "claude", "diffs", "2.1.1..2.1.2.json")
+	var want Diff
+	if err := readJSON(stale, &want); err != nil {
+		t.Fatal(err)
+	}
+	if len(want.Changes) == 0 {
+		t.Fatal("the builds do not differ")
+	}
+	was := want
+	was.Changes = slices.Clone(want.Changes)
+	was.Changes[0].Title = "Injected context changed (+1798 −1798 chars)"
+	was.Changes[0].Source = &SourceNote{Gone: true}
+	was.Changes = append(was.Changes, refdiff.Change{ID: "filesystem.gone", Category: "filesystem", Title: "No longer told"})
+	was.Summary.Changes++
+	was.Changelog = refdiff.BoundedNote("https://example.com", "- Kept")
+	if err := writeJSON(stale, &was); err != nil {
+		t.Fatal(err)
+	}
+	before := treeBytes(t, dir)
+	at := night{now: time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC)}
+
+	if _, err := publish(dir, at, options{}); err != nil {
+		t.Fatal(err)
+	}
+	var got Diff
+	if err := readJSON(stale, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Changes[0].Title != was.Changes[0].Title {
+		t.Fatal("a published diff was recomputed unasked")
+	}
+
+	news, err := publish(dir, at, options{rediff: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(news) != 0 {
+		t.Errorf("announced %d builds", len(news))
+	}
+	got = Diff{}
+	if err := readJSON(stale, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Changes) != len(want.Changes) || got.Summary.Changes != want.Summary.Changes || got.Changes[0].Title != want.Changes[0].Title {
+		t.Errorf("recomputed = %+v, want %+v", got.Changes, want.Changes)
+	}
+	if got.Changelog == nil || got.Changelog.Text != "- Kept" || got.Changes[0].Source == nil || !got.Changes[0].Source.Gone {
+		t.Errorf("lost the changelog or a source link: %+v, %+v", got.Changelog, got.Changes[0].Source)
+	}
+	after := treeBytes(t, dir)
+	for path, data := range before {
+		pages := strings.Contains(path, "/diffs/") || strings.Contains(path, "/versions/")
+		if pages && !strings.HasSuffix(path, "2.1.1..2.1.2.json") && after[path] != data {
+			t.Errorf("%s changed though nothing in it did", path)
+		}
+	}
+}
+
+func TestFlagsAreAddedToThePublishedBuildAlone(t *testing.T) {
+	exe := func(version, flags string) string {
+		path := filepath.Join(t.TempDir(), "claude")
+		if err := os.WriteFile(path, fmt.Appendf(nil, "%-80s", "Remote Control v"+version+"Code "+flags), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	one, two := exe("2.1.1", "tengu_kind_orbittengu_x"), exe("2.1.2", "tengu_kind_orbittengu_staged_suttontengu_x")
+	facts := func(path string) string {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf(`{"form":"executable","size_bytes":%d}`, info.Size())
+	}
+	dir := publishedBuilds(t, buildProfile("2.1.1", facts(one)), buildProfile("2.1.2", facts(two)))
+	page := filepath.Join(dir, "claude", "versions", "2.1.2.json")
+	var before Snapshot
+	if err := readJSON(page, &before); err != nil {
+		t.Fatal(err)
+	}
+
+	for why, arg := range map[string]string{
+		"the published build":     "claude=2.1.2=" + exe("2.1.2", strings.Repeat("x", 80)),
+		"does not name":           "claude=2.1.2=" + exe("2.1.9", "tengu_kind_orbittengu_staged_suttontengu_x"),
+		"name the version":        "claude=2.1.2=" + exe("2.1.23", "tengu_kind_orbittengu_staged_suttontengu"),
+		"no such file":            "claude=2.1.7=" + two,
+		"version":                 "claude=../2.1.2=" + two,
+		"want harness=version=pa": "claude=2.1.2",
+	} {
+		if err := addFlags(dir, []string{arg}); err == nil || !strings.Contains(err.Error(), why) {
+			t.Errorf("%s: %v, want %q", arg, err, why)
+		}
+	}
+
+	if err := addFlags(dir, []string{"claude=2.1.1=" + one, "claude=2.1.2=" + two}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := publish(dir, night{now: time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC)}, options{}); err != nil {
+		t.Fatal(err)
+	}
+	var after Snapshot
+	if err := readJSON(page, &after); err != nil {
+		t.Fatal(err)
+	}
+	if after.Binary["internal_flag_stems"] == nil {
+		t.Fatal("no flags on the page")
+	}
+	delete(after.Binary, "internal_flags")
+	delete(after.Binary, "internal_flag_stems")
+	if a, b := jsonOf(before), jsonOf(after); !reflect.DeepEqual(a, b) {
+		t.Errorf("more than the flags changed:\n%v\n%v", a, b)
+	}
+	var d Diff
+	if err := readJSON(filepath.Join(dir, "claude", "diffs", "2.1.1..2.1.2.json"), &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.Summary.Changes != 0 || d.Build == nil || d.Build.InternalFlags == nil || !slices.Equal(d.Build.InternalFlags.Added, []string{"tengu_staged_sutton"}) {
+		t.Errorf("diff = %+v, build = %+v", d.Summary, d.Build)
+	}
+}

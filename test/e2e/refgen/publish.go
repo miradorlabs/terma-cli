@@ -16,7 +16,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/e2e"
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
-	"github.com/miradorlabs/terma-cli/e2e/sourcelink"
 )
 
 type options struct {
@@ -24,6 +23,7 @@ type options struct {
 	linker  linker
 	site    string
 	lineage func(harness string) lineageSourcer
+	rediff  bool
 }
 
 type linker interface {
@@ -259,35 +259,14 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			fresh := !changed[buildID{h, from}] && !changed[buildID{h, to}] && !pub.rescrubbed[buildID{h, from}] && !pub.rescrubbed[buildID{h, to}]
 			if old != nil && fresh {
 				old.Build = refdiff.BuildOf(byVersion[from], byVersion[to])
-				diffs[key] = old
-				continue
-			}
-			var note *ChangelogNote
-			switch {
-			case old != nil && old.Changelog != nil:
-				note = old.Changelog
-			case opt.fetch:
-				note = notes.of(h, to)
-			}
-			d := refdiff.New(byVersion[from], byVersion[to], note, n.now)
-			c := sourcelink.Compare(h, from, to)
-			if c == "" {
-				c = meta.compare(from, to)
-			}
-			if c != "" {
-				d.Source = &DiffSource{Compare: c}
-			}
-			for j := range d.Changes {
-				if old != nil {
-					for _, oc := range old.Changes {
-						if oc.ID == d.Changes[j].ID && oc.Source != nil {
-							d.Changes[j].Source = oc.Source
-						}
-					}
+				if !opt.rediff {
+					diffs[key] = old
+					continue
 				}
-				if d.Changes[j].Source == nil && opt.linker != nil {
-					d.Changes[j].Source = opt.linker.link(h, from, to, &d.Changes[j])
-				}
+			}
+			d := compared(byVersion[from], byVersion[to], old, meta, &notes, n.now, opt)
+			if old != nil && fresh && sameComparison(old, d) {
+				d = old
 			}
 			diffs[key] = d
 		}

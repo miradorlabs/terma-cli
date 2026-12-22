@@ -108,7 +108,7 @@ func BinaryFactsOf(b Binary) (BinaryFacts, error) {
 			facts.Heuristic = append(facts.Heuristic, "settings_keys")
 		}
 	}
-	facts.InternalFlags, facts.FlagStems = InternalFlagsIn(corpus, internalFlagPrefixes[harness])
+	facts.InternalFlags, facts.FlagStems = InternalFlagsOf(harness, corpus)
 	if len(facts.Settings) > 0 {
 		facts.Heuristic = append(facts.Heuristic, "settings")
 	}
