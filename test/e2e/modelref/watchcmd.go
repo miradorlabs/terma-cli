@@ -36,7 +36,7 @@ func watch(c *client, statePath string, length, every time.Duration, dryRun bool
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), length)
 	defer cancel()
-	w := &watcher{state: state, patience: readPatience, now: func() time.Time { return time.Now().UTC() }, log: os.Stdout,
+	w := &watcher{state: state, patience: readPatience, retry: retryAfter, now: func() time.Time { return time.Now().UTC() }, log: os.Stdout,
 		save: func(s *watchState) error { return writeJSON(statePath, s) },
 		post: slackPoster(c, webhook)}
 	if dryRun {

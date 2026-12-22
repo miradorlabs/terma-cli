@@ -22,7 +22,7 @@ type fakeSlack struct {
 }
 
 func newWatcher(slack *fakeSlack) *watcher {
-	return &watcher{patience: time.Minute, state: &watchState{Sources: map[string]string{}, Models: map[string]KnownModel{}},
+	return &watcher{patience: time.Minute, retry: time.Minute, state: &watchState{Sources: map[string]string{}, Models: map[string]KnownModel{}},
 		now: func() time.Time { return time.Date(2026, 12, 21, 18, 30, 0, 0, time.UTC) }, log: io.Discard,
 		save: func(*watchState) error { return nil },
 		post: func(m *SlackMessage) error {
@@ -150,6 +150,49 @@ func TestASourceThatStallsLaterIsReported(t *testing.T) {
 	}}})
 	if len(never) != 0 || !strings.Contains(log.String(), "::warning::claude-code: no answer in 20ms") {
 		t.Errorf("never read %q, logged %q", never, log.String())
+	}
+}
+
+func TestALateReadIsNotOverlapped(t *testing.T) {
+	w := newWatcher(&fakeSlack{})
+	w.patience = 5 * time.Millisecond
+	var reads, running, most atomic.Int32
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	w.run(ctx, []watched{{name: "claude-code", every: time.Millisecond, read: func(context.Context, string) (reading, error) {
+		most.Store(max(most.Load(), running.Add(1)))
+		defer running.Add(-1)
+		if reads.Add(1) == 4 {
+			cancel()
+		}
+		time.Sleep(40 * time.Millisecond)
+		return reading{models: spottedIDs([]string{"claude-opus-5-6"})}, nil
+	}}})
+	if reads.Load() != 4 || most.Load() != 1 {
+		t.Errorf("%d reads, %d at once; want each after the one before it", reads.Load(), most.Load())
+	}
+}
+
+func TestAFailedCatalogPostIsTriedSoon(t *testing.T) {
+	slack := &fakeSlack{}
+	w := newWatcher(slack)
+	w.retry = time.Millisecond
+	w.mustTake(t, "openrouter", reading{models: spottedIDs([]string{"grok-4.20"})})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	post, tries := w.post, 0
+	w.post = func(m *SlackMessage) error {
+		if tries++; tries == 1 {
+			return errors.New("HTTP 502")
+		}
+		cancel()
+		return post(m)
+	}
+	w.run(ctx, []watched{{name: "openrouter", every: time.Hour, read: func(context.Context, string) (reading, error) {
+		return reading{label: "OpenRouter", models: spottedIDs([]string{"grok-4.20", "grok-5"})}, nil
+	}}})
+	if len(slack.posts) != 1 {
+		t.Errorf("posted %q after %d tries", slack.posts, tries)
 	}
 }
 

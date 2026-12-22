@@ -19,6 +19,7 @@ const (
 	backfillAge   = 14 * 24 * time.Hour
 	catalogEvery  = 10 * time.Minute
 	readPatience  = 5 * time.Minute
+	retryAfter    = time.Minute
 	maxNamed      = 10
 )
 
@@ -82,7 +83,7 @@ type watcher struct {
 	log   io.Writer
 	dirty bool
 
-	patience time.Duration
+	patience, retry time.Duration
 }
 
 func watchedSources(c *client, every time.Duration) []watched {
@@ -182,16 +183,23 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 		version := w.state.Sources[src.name]
 		wg.Go(func() {
 			for ctx.Err() == nil {
-				got, err := readWithin(ctx, w.patience, src, version)
+				got, over, err := readWithin(ctx, w.patience, src, version)
 				if ctx.Err() != nil && err != nil {
 					return
 				}
 				done := make(chan bool)
 				results <- result{src.name, got, err, done}
+				wait := src.every
 				if <-done {
 					version = got.version
+				} else {
+					wait = min(wait, w.retry)
 				}
-				if sleep(ctx, src.every) != nil {
+				select {
+				case <-over:
+				case <-ctx.Done():
+				}
+				if sleep(ctx, wait) != nil {
 					return
 				}
 			}
@@ -221,26 +229,27 @@ func (w *watcher) run(ctx context.Context, sources []watched) (never []string) {
 	return never
 }
 
-func readWithin(ctx context.Context, patience time.Duration, src watched, version string) (reading, error) {
+func readWithin(ctx context.Context, patience time.Duration, src watched, version string) (_ reading, over <-chan struct{}, _ error) {
 	type answer struct {
 		reading
 		err error
 	}
 	limited, cancel := context.WithTimeout(ctx, patience)
 	defer cancel()
-	got := make(chan answer, 1)
+	got, finished := make(chan answer, 1), make(chan struct{})
 	go func() {
+		defer close(finished)
 		r, err := src.read(limited, version)
 		got <- answer{r, err}
 	}()
 	select {
 	case a := <-got:
-		return a.reading, a.err
+		return a.reading, finished, a.err
 	case <-limited.Done():
 		if err := ctx.Err(); err != nil {
-			return reading{}, err
+			return reading{}, finished, err
 		}
-		return reading{}, fmt.Errorf("no answer in %s", patience)
+		return reading{}, finished, fmt.Errorf("no answer in %s", patience)
 	}
 }
 

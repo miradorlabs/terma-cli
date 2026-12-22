@@ -295,7 +295,7 @@ named each first and when. A source's first read, and a catalog's first of each 
 knows already, never news. Ids that differ only by a dot, a trailing `.0`, a date or `-latest` are
 one model. A model a catalog dates more than 14 days back is remembered and logged but not posted
 (`dated`), until a source that is not a catalog names it. Anything else is posted, whatever its
-version: an old model a source names for the first time can get through. One post names at most 10
-models. A failed post is
-tried again on the next read. A read that takes more than 5 minutes is given up with a warning and
-tried again. A source that never answers in a run fails it.
+version: an old model a source names for the first time can get through. Only models.dev
+gives dates, so OpenRouter can name an old one first. One post names at most 10 models. A
+failed read or post is tried again a minute later. A read that takes more than 5 minutes is warned
+about, and tried again once it has ended. A source that never answers in a run fails it.
