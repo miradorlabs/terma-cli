@@ -211,7 +211,7 @@ func (sb *Sandbox) UseAntigravity(b Binary, url string) {
 	sb.T.Helper()
 	_ = os.Remove(filepath.Join(sb.pathDir(), exeName("agy")))
 	sb.LinkHarness(b.Path, "agy")
-	sb.ExtraEnv = append(sb.ExtraEnv, "GEMINI_API_KEY=synthetic", "GOOGLE_GEMINI_BASE_URL="+url, "AGY_CLI_DISABLE_AUTO_UPDATE=1")
+	sb.ExtraEnv = append(sb.ExtraEnv, "GEMINI_API_KEY=synthetic", "GOOGLE_GEMINI_BASE_URL="+url, "AGY_CLI_DISABLE_AUTO_UPDATE=true")
 	settingsPath := filepath.Join(sb.Home, ".gemini", "antigravity-cli", "settings.json")
 	if fileExists(settingsPath) {
 		editJSON(sb.T, settingsPath, func(doc map[string]any) {
