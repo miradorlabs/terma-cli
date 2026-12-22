@@ -38,12 +38,14 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 	defer rotationsActive.Add(-1)
 	defer done()
 	first := current.RefreshInDoubtSince
-	if !first.IsZero() && !withinBudget(first, 0) {
+	if !first.IsZero() && !withinGrace(first, 0) {
 		return c.endSignIn(tx, current)
 	}
 	clean := first.IsZero()
+	startedInDoubt := !clean
+	started := time.Now()
 	if clean {
-		first = time.Now().Round(0)
+		first = started.Round(0)
 	}
 	superseded := false
 	if err := ctx.Err(); err != nil {
@@ -51,7 +53,7 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 	}
 	exchange := context.WithoutCancel(ctx)
 	for {
-		if !clean && !withinBudget(first, 0) {
+		if !clean && !withinGrace(first, 0) {
 			return c.endSignIn(tx, current)
 		}
 		var markErr error
@@ -62,8 +64,12 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 				marked.Store(markErr == nil)
 			}
 		}
-		mayBeSent := func() bool { return marked.Load() && withinBudget(first, 0) }
-		attempt, cancel := context.WithDeadline(exchange, first.Add(refreshAttemptBudget))
+		mayBeSent := func() bool { return marked.Load() && withinGrace(first, 0) }
+		deadline := started.Add(refreshAttemptBudget)
+		if graceEnd := first.Add(refreshGraceWindow); graceEnd.Before(deadline) {
+			deadline = graceEnd
+		}
+		attempt, cancel := context.WithDeadline(exchange, deadline)
 		resp, err := c.postToken(attempt, onConnect, mayBeSent, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
 		cancel()
 		if markErr != nil {
@@ -93,23 +99,35 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 					return nil
 				}
 			}
-			if superseded || !withinBudget(first, 0) {
+			if !withinGrace(first, 0) {
 				return c.endSignIn(tx, current)
+			}
+			if superseded {
+				return err
 			}
 			superseded = true
 		case refreshInDoubt:
 			clean = false
-			wait, ok := retryWait(first, wait)
+			if startedInDoubt {
+				if !withinGrace(first, retryMargin()) {
+					return c.endSignIn(tx, current)
+				}
+				return err
+			}
+			wait, ok := retryWait(started, first, wait)
 			if !ok {
-				return c.endSignIn(tx, current)
+				if !withinGrace(first, retryMargin()) {
+					return c.endSignIn(tx, current)
+				}
+				return err
 			}
 			time.Sleep(wait)
 		default:
-			if !clean && errors.Is(err, errPastBudget) {
+			if !clean && errors.Is(err, errPastGrace) {
 				return c.endSignIn(tx, current)
 			}
-			if !clean && retryable(err) {
-				if wait, ok := retryWait(first, cmp.Or(retryAfterOf(err), defaultRetryAfter)); ok {
+			if !clean && !startedInDoubt && retryable(err) {
+				if wait, ok := retryWait(started, first, cmp.Or(retryAfterOf(err), defaultRetryAfter)); ok {
 					time.Sleep(wait)
 					continue
 				}
@@ -119,16 +137,31 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 	}
 }
 
-func withinBudget(first time.Time, wait time.Duration) bool {
-	elapsed := time.Since(first)
-	return elapsed >= 0 && elapsed+wait <= refreshAttemptBudget
+func clockSkewTolerance() time.Duration {
+	return min(time.Hour, refreshGraceWindow/2)
 }
 
-func retryWait(first time.Time, wait time.Duration) (time.Duration, bool) {
-	margin := refreshAttemptBudget / 10
+func withinGrace(first time.Time, wait time.Duration) bool {
 	elapsed := time.Since(first)
-	left := refreshAttemptBudget - margin - elapsed
-	if elapsed < 0 || left <= 0 {
+	if elapsed < -clockSkewTolerance() {
+		return false
+	}
+	return max(elapsed, 0)+wait <= refreshGraceWindow
+}
+
+func retryMargin() time.Duration {
+	return min(refreshAttemptBudget, refreshGraceWindow) / 10
+}
+
+func retryWait(started, first time.Time, wait time.Duration) (time.Duration, bool) {
+	margin := retryMargin()
+	attemptElapsed := time.Since(started)
+	graceElapsed := time.Since(first)
+	if attemptElapsed < 0 || graceElapsed < -clockSkewTolerance() {
+		return 0, false
+	}
+	left := min(refreshAttemptBudget-attemptElapsed, refreshGraceWindow-max(graceElapsed, 0)) - margin
+	if left <= 0 {
 		return 0, false
 	}
 	return min(wait, left), true
@@ -168,7 +201,7 @@ func classifyRefresh(err error) (kind int, wait time.Duration) {
 		return refreshSuperseded, 0
 	case isAPI && (apiErr.StatusCode >= 500 || apiErr.StatusCode == http.StatusRequestTimeout):
 		return refreshInDoubt, cmp.Or(apiErr.RetryAfter, defaultRetryAfter)
-	case errors.Is(err, errPastBudget):
+	case errors.Is(err, errPastGrace):
 		return refreshUnspent, 0
 	case isBare401(err):
 		return refreshUnspent, 0

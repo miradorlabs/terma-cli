@@ -20,9 +20,15 @@ const (
 	legacyRevokePath = "/v1/auth/cli/revoke"
 )
 
-const RefreshBudget = 50 * time.Second
+const (
+	RefreshBudget = 50 * time.Second
+	RefreshGrace  = 29 * 24 * time.Hour
+)
 
-var refreshAttemptBudget = RefreshBudget
+var (
+	refreshAttemptBudget = RefreshBudget
+	refreshGraceWindow   = RefreshGrace
+)
 
 var unsavedLockWait = 2 * time.Second
 
@@ -31,8 +37,6 @@ var defaultRetryAfter = 5 * time.Second
 var updateCredential = func(tx *auth.Tx, profile string, cred *auth.Credential) error {
 	return tx.Update(profile, cred)
 }
-
-var spentLongAgo = time.Unix(1, 0).UTC()
 
 var errSessionExpired = fmt.Errorf("%w: session expired, run `terma setup`", auth.ErrNotLoggedIn)
 
@@ -246,7 +250,6 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 		}
 		if c.spent(stored.RefreshToken) {
 			if err := c.save(tx, held, ""); err != nil {
-				_ = tx.MarkRefreshInDoubt(c.profile, stored.SessionID, stored.RefreshToken, spentLongAgo)
 				return fmt.Errorf("save the refreshed credential before refreshing it again: %w", err)
 			}
 			return c.redeem(ctx, held, held, redeem, tx)

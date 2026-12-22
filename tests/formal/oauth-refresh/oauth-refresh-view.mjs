@@ -21,7 +21,7 @@ export const state = (v) => {
   if (v.badCrossSessionDelete) bad.push("cross-session-del");
   if (v.badFalseSignOut) bad.push("false-sign-out");
   if (v.badStaleTokenReplay) bad.push("stale-replay");
-  if (v.badPostPastBudget) bad.push("past-budget");
+  if (v.badPostPastGrace) bad.push("past-grace");
   if (v.badRetiredAccepted) bad.push("retired-accepted");
   const badTag = bad.length > 0 ? ` BAD(${bad.join(",")})` : "";
 
@@ -38,12 +38,12 @@ const labels = {
   AcquireRefreshing: "client acquires in-process refresh lock",
   AcquireFileLock: "process acquires credential file lock",
   TxLoadAndCheck: "process loads stored credential",
-  RedeemEntry: "process checks expiry, retirement, and budget",
-  LoopPastBudget: "in-doubt refresh past budget ends sign-in",
+  RedeemEntry: "process checks expiry, retirement, and grace",
+  LoopPastGrace: "in-doubt refresh past grace ends sign-in",
   LoopMark: "process connects and marks refresh in-doubt on disk",
   PostNotConnected: "dial fails before connecting (nothing marked)",
-  PostHeldBackPastBudget: "sendGuard holds back past-budget POST",
-  PostHeldBack: "sendGuard holds back past-budget POST",
+  PostHeldBackPastGrace: "sendGuard holds back past-grace POST",
+  PostHeldBack: "sendGuard holds back past-grace POST",
   PostRotated: "server rotates refresh token (200 OK)",
   PostSuperseded: "server returns 409 REFRESH_SUPERSEDED",
   PostInDoubt: "server 5xx or lost reply leaves refresh in doubt",
@@ -73,7 +73,10 @@ export const step = (action, from, to) => {
   }
   if (base === "PostSuperseded" && from && to) {
     if (from.storePresent && !to.storePresent) {
-      return "second 409 REFRESH_SUPERSEDED wipes stored sign-in";
+      return "409 REFRESH_SUPERSEDED past grace wipes stored sign-in";
+    }
+    if (from.fileLock !== "none" && to.fileLock === "none") {
+      return "second 409 REFRESH_SUPERSEDED within grace keeps stored sign-in";
     }
     return "first 409 REFRESH_SUPERSEDED schedules retry";
   }
@@ -87,14 +90,14 @@ export const step = (action, from, to) => {
       return "redeem sees non-expired token and returns nil before checking RetiredAt";
     }
     if (from.storePresent && !to.storePresent) {
-      return "in-doubt mark past budget wipes stored sign-in";
+      return "in-doubt mark past grace wipes stored sign-in";
     }
   }
   return labels[action] ?? labels[base] ?? action;
 };
 
 export const group = (v) => {
-  if (v.badCrossSessionDelete || v.badFalseSignOut || v.badStaleTokenReplay || v.badPostPastBudget || v.badRetiredAccepted) {
+  if (v.badCrossSessionDelete || v.badFalseSignOut || v.badStaleTokenReplay || v.badPostPastGrace || v.badRetiredAccepted) {
     return "violation";
   }
   if (!v.storePresent) return "signed_out";

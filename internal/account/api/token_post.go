@@ -12,7 +12,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 )
 
-var errPastBudget = errors.New("refresh not sent: the wall clock moved past its budget")
+var errPastGrace = errors.New("refresh not sent: the wall clock moved past its grace window")
 
 type notConnectedError struct{ error }
 
@@ -49,7 +49,7 @@ func (c *Client) postToken(ctx context.Context, onConnect func(), mayBeSent func
 	}
 	switch {
 	case err != nil && guard.heldBack.Load() && !guard.passed.Load():
-		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, errPastBudget)
+		return nil, fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, errPastGrace)
 	case err != nil && (!connected.Load() || mayBeSent != nil && !guard.passed.Load()):
 		return nil, notConnectedError{fmt.Errorf("%s %s: %w", http.MethodPost, tokenPath, err)}
 	case err != nil:
@@ -108,7 +108,7 @@ func (b *guardedBody) Read(p []byte) (int, error) {
 		}
 	}
 	if !b.ok {
-		return 0, errPastBudget
+		return 0, errPastGrace
 	}
 	return b.ReadCloser.Read(p)
 }

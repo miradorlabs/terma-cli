@@ -21,6 +21,7 @@ import (
 
 func TestARefreshThatNeverConnectedSurvivesAStoreThatCannotBeWritten(t *testing.T) {
 	shortRetries(t, 150*time.Millisecond, 10*time.Millisecond)
+	shortGrace(t, 150*time.Millisecond)
 	script := &refreshScript{}
 	srv := httptest.NewServer(http.HandlerFunc(script.serve))
 	t.Cleanup(srv.Close)
