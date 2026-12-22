@@ -1,7 +1,43 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T13:53:47.87172019Z",
+  "generated_at": "2026-12-22T16:22:06.316076652Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "19.56994.0",
+      "released_at": "2026-12-22T09:57:25.938Z",
+      "captured_at": "2026-12-22T16:22:06.316076652Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "19.39161.7",
+      "changes": 78,
+      "categories": {
+        "binary": 3,
+        "cli": 30,
+        "model": 38,
+        "network": 2,
+        "prompt": 2,
+        "tools": 3
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 75
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.rules.allow.3.rule: mcp__ccd_session__mark_chapter → mcp__ccd_session_mgmt__list_sessions",
+        "Model parameter safeguards.0.classifier_context.rules.allow.4.rule: mcp__ccd_session_mgmt__list_sessions → mcp__ccd_session_mgmt__get_session",
+        "Model parameter safeguards.0.classifier_context.rules.allow.5.rule: mcp__ccd_session_mgmt__get_session → mcp__ccd_session_mgmt__get_usage"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-22T16:22:06.316076652Z",
+      "attempts": 1
+    },
     {
       "harness": "antigravity",
       "name": "Antigravity CLI",
@@ -6353,44 +6389,6 @@
         "New setting: attributionProjectPolicy",
         "Setting policyHelper.refreshIntervalMs lost value 60000",
         "Setting policyHelper.timeoutMs lost value 1000"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.304",
-      "released_at": "2026-10-19T19:47:15.337Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.303",
-      "changes": 83,
-      "categories": {
-        "behavior": 12,
-        "cli": 9,
-        "config": 17,
-        "filesystem": 2,
-        "hooks": 11,
-        "network": 1,
-        "prompt": 17,
-        "request": 1,
-        "tools": 13
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 38,
-        "notable": 45
-      },
-      "undocumented": 39,
-      "highlights": [
-        "Injected context changed (+627 −268 chars)",
-        "Interactive session's injected context changed (+652 −268 chars)",
-        "Interactive system prompt added"
       ],
       "signing": "valid"
     }

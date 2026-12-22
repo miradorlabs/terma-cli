@@ -7841,7 +7841,8 @@
           }
         },
         "unobserved": [
-          "desktop_ccd_fixed_path_missed"
+          "desktop_ccd_fixed_path_missed",
+          "desktop_main_event_loop_stall"
         ]
       }
     }
