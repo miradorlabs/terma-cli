@@ -124,6 +124,35 @@ func (s TextStats) Note() string {
 	return fmt.Sprintf(" (+%d −%d chars)", s.AddedChars, s.RemovedChars)
 }
 
+func changedWords(was, now []string) (removed, added int) {
+	if len(was)*len(now) > maxWordLCS {
+		return missingFrom(now, was), missingFrom(was, now)
+	}
+	for _, w := range edits(was, now, maxWordLCS) {
+		switch w.op {
+		case '-':
+			removed += utf8.RuneCountInString(w.text)
+		case '+':
+			added += utf8.RuneCountInString(w.text)
+		}
+	}
+	return removed, added
+}
+
+func missingFrom(have, words []string) int {
+	left := map[string]int{}
+	for _, w := range have {
+		left[w]++
+	}
+	chars := 0
+	for _, w := range words {
+		if left[w]--; left[w] < 0 {
+			chars += utf8.RuneCountInString(w)
+		}
+	}
+	return chars
+}
+
 func countChanged(es []edit) TextStats {
 	balance := map[string]int{}
 	for _, e := range es {
@@ -137,14 +166,9 @@ func countChanged(es []edit) TextStats {
 	var stats TextStats
 	var was, now []string
 	flush := func() {
-		for _, w := range edits(was, now, maxWordLCS) {
-			switch w.op {
-			case '-':
-				stats.RemovedChars += utf8.RuneCountInString(w.text)
-			case '+':
-				stats.AddedChars += utf8.RuneCountInString(w.text)
-			}
-		}
+		removed, added := changedWords(was, now)
+		stats.RemovedChars += removed
+		stats.AddedChars += added
 		was, now = nil, nil
 	}
 	for _, e := range es {

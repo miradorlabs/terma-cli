@@ -818,10 +818,10 @@ checks ran (`2.1.318`, `0.166.0`) and hold `support` alone.
 counted by `summary`. `size_bytes` is the executable's size (a desktop app's bundle) on
 `platform`, absent where either build's is unknown; `internal_flags` the feature flags that came
 and went, absent where either build was captured before flags were read. A flag counts as added
-only where nothing in `from` starts like it, so one may be missed, and one that was there before
-is not told as new. A name can still end in the start of the string stored after it
-(`tengu_parsed_karplovelace` is `tengu_parsed_karp`), and a one-word flag stored before a
-`snake_case` string reads as a two-word one. Builds
+only where nothing in `from` starts like it, so one may be missed, and a
+codename that was there before is not told as new. A name can still end in the start of the string stored after it
+(`tengu_parsed_karplovelace` is `tengu_parsed_karp`), and a one-word flag that comes to be stored
+before a `snake_case` string reads as a new two-word one. Builds
 captured on different platforms have no `build`.
 
 A published diff keeps the changes it was published with, whatever the engine has learned since;

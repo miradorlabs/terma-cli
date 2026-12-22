@@ -81,3 +81,11 @@ func TestLaunchValueTitle(t *testing.T) {
 		t.Errorf("changes = %+v", cs)
 	}
 }
+
+func TestStatsOfAVeryLongLineCountWhatChanged(t *testing.T) {
+	middle := strings.Repeat("alpha beta gamma ", 800)
+	_, stats := unifiedDiff("first "+middle+"last", "opening "+middle+"end")
+	if stats.AddedChars != len("opening")+len("end") || stats.RemovedChars != len("first")+len("last") {
+		t.Errorf("stats = %+v", stats)
+	}
+}

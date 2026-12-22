@@ -84,9 +84,13 @@ func addFlagsOf(dir string, id buildID, executable string) error {
 	if size, _ := s.Binary["size_bytes"].(float64); int64(size) != int64(len(data)) {
 		return fmt.Errorf("%s is %d bytes, the published build %d", executable, len(data), int64(size))
 	}
-	named := regexp.MustCompile(`(^|[^0-9.])` + regexp.QuoteMeta(id.version) + `([^0-9]|$)`)
-	if !named.Match(data) {
-		return fmt.Errorf("%s does not name the version", executable)
+	version := id.version
+	if agent, ok := s.Binary["agent"].(map[string]any); ok {
+		version, _ = agent["version"].(string)
+	}
+	named := regexp.MustCompile(`(^|[^0-9.])` + regexp.QuoteMeta(version) + `([^0-9]|$)`)
+	if version == "" || !named.Match(data) {
+		return fmt.Errorf("%s does not name the version %q", executable, version)
 	}
 	names, stems := e2e.InternalFlagsOf(id.harness, data)
 	if stems == "" {

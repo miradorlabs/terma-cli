@@ -195,3 +195,24 @@ func TestNamesMaskedAlikeAreMerged(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func TestFlagsOfADesktopAppAreItsAgents(t *testing.T) {
+	data := []byte("Remote Control v2.1.2Code tengu_staged_suttontengu_x")
+	path := filepath.Join(t.TempDir(), "claude")
+	if err := os.WriteFile(path, data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := buildProfile("19.1.0", fmt.Sprintf(`{"form":"executable","size_bytes":%d,"agent":{"version":"2.1.2"}}`, len(data)))
+	p.Harness = "claude-desktop"
+	dir := publishedBuilds(t, p)
+	if err := addFlags(dir, []string{"claude-desktop=19.1.0=" + path}); err != nil {
+		t.Fatal(err)
+	}
+	var s Snapshot
+	if err := readJSON(filepath.Join(dir, "claude-desktop", "versions", "19.1.0.json"), &s); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(s.Binary["internal_flags"], []any{"tengu_staged_sutton"}) {
+		t.Errorf("flags = %v", s.Binary["internal_flags"])
+	}
+}
