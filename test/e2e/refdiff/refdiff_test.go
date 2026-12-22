@@ -163,9 +163,9 @@ func TestBinarySizeTitle(t *testing.T) {
 
 func TestBinaryModels(t *testing.T) {
 	build := func(version string, models ...any) *Snapshot {
-		s := &Snapshot{Harness: "claude", Version: version, Binary: map[string]any{"form": "executable"}}
+		s := &Snapshot{Harness: "claude", Version: version, Binary: map[string]any{"form": "executable", "heuristic": []any{"flags"}}}
 		if len(models) > 0 {
-			s.Binary["models"] = models
+			s.Binary["models"], s.Binary["heuristic"] = models, []any{"flags", "models"}
 		}
 		return s
 	}

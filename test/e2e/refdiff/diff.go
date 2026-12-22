@@ -89,7 +89,7 @@ func compare(a, b *Snapshot) []Change {
 		if c.Path[0] == "storage" && c.Op != "changed" && (len(c.Path) > 2 || !structured(c.Before, c.After)) {
 			continue
 		}
-		if c.Path[0] == "binary" && len(c.Path) == 2 && c.Path[1] == "models" {
+		if c.Path[0] == "binary" && (len(c.Path) == 2 && c.Path[1] == "models" || len(c.Path) == 3 && c.Path[1] == "heuristic" && c.Path[2] == "models") {
 			continue
 		}
 		if c.Path[0] == "support" && c.Path[len(c.Path)-1] == "why" {
