@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T01:00:41.159235847Z",
+  "generated_at": "2026-12-22T06:08:36.749336676Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.355",
+      "released_at": "2026-12-22T05:44:20.272Z",
+      "captured_at": "2026-12-22T06:08:36.749336676Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.354",
+      "changes": 8,
+      "categories": {
+        "filesystem": 8
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 8,
+        "notable": 0
+      },
+      "undocumented": 8,
+      "highlights": [
+        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at turn (darwin/arm64)",
+        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at startup (darwin/arm64)",
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-22T06:08:36.749336676Z",
+      "attempts": 1
+    },
     {
       "harness": "pi",
       "name": "Pi",
@@ -711,7 +744,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
-      "needs_checks": true,
       "attempted_at": "2026-12-17T14:25:41.860983168Z",
       "attempts": 4
     },
@@ -6350,29 +6382,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid"
-    },
-    {
-      "harness": "dsh",
-      "name": "DeepSeek Harness",
-      "version": "0.2.1-rc.2",
-      "released_at": "2026-10-17T08:36:31.655Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "0.2.0-rc.2",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
     }
   ]
 }
