@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -9,6 +12,15 @@ const (
 	modelsDevURL  = "https://models.dev/api.json"
 	openRouterURL = "https://openrouter.ai/api/v1/models"
 )
+
+var reNonChatModel = regexp.MustCompile(`(?i)(?:(?:^|[-_.])(?:embed(?:ding)?s?|rerank(?:er)?|tts|asr|ocr|moderation)|guard)(?:$|[-_.0-9])`)
+
+func isCatalogTextModel(id string, ins, outs []string) bool {
+	if reNonChatModel.MatchString(id) {
+		return false
+	}
+	return slices.Contains(ins, "text") && slices.Equal(outs, []string{"text"})
+}
 
 func modelsDev(ctx context.Context, c *client) ([]observation, error) {
 	var cat map[string]struct {
@@ -52,8 +64,17 @@ func modelsDev(ctx context.Context, c *client) ([]observation, error) {
 			if id == "" {
 				id = key
 			}
+			ins := lower(m.Modalities.Input)
+			outs := lower(m.Modalities.Output)
+			if v.catalogLists {
+				if !v.owns(id) || !isCatalogTextModel(id, ins, outs) {
+					continue
+				}
+				id = strings.ToLower(id)
+			}
 			f := map[string]any{}
 			setFact(f, factName, m.Name)
+			setFact(f, factDescription, m.Description)
 			setFact(f, factReleasedAt, isoDate(m.ReleaseDate))
 			setFact(f, factKnowledgeCutoff, isoDate(m.Knowledge))
 			if m.Limit.Context > 0 {
@@ -65,8 +86,8 @@ func modelsDev(ctx context.Context, c *client) ([]observation, error) {
 			if m.Limit.Output > 0 {
 				f[factMaxOutput] = m.Limit.Output
 			}
-			setFact(f, factInputModalities, lower(m.Modalities.Input))
-			setFact(f, factOutputModalities, lower(m.Modalities.Output))
+			setFact(f, factInputModalities, ins)
+			setFact(f, factOutputModalities, outs)
 			setBool(f, factReasoning, m.Reasoning)
 			setBool(f, factToolCalling, m.ToolCall)
 			setBool(f, factStructuredOutputs, m.StructuredOutput)
@@ -77,8 +98,11 @@ func modelsDev(ctx context.Context, c *client) ([]observation, error) {
 					setFact(f, factReasoningEfforts, lower(o.Values))
 				}
 			}
-			out = append(out, observation{source: "models.dev", vendor: v.id, id: id, url: "https://models.dev", facts: f})
+			out = append(out, observation{source: "models.dev", vendor: v.id, id: id, url: "https://models.dev", listed: v.catalogLists, facts: f})
 		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: no models parsed", modelsDevURL)
 	}
 	return out, nil
 }
@@ -112,7 +136,9 @@ func openRouter(ctx context.Context, c *client) ([]observation, error) {
 	}
 	byPrefix := map[string]*vendor{}
 	for _, v := range vendors {
-		byPrefix[v.openrouter] = v
+		for _, prefix := range v.openrouter {
+			byPrefix[prefix] = v
+		}
 	}
 	var out []observation
 	for _, m := range list.Data {
@@ -120,6 +146,14 @@ func openRouter(ctx context.Context, c *client) ([]observation, error) {
 		v := byPrefix[prefix]
 		if !ok || v == nil || strings.Contains(slug, ":") {
 			continue
+		}
+		ins := lower(m.Architecture.Input)
+		outs := lower(m.Architecture.Output)
+		if v.catalogLists {
+			if strings.Contains(slug, "/") || !isCatalogTextModel(slug, ins, outs) {
+				continue
+			}
+			slug = strings.ToLower(slug)
 		}
 		f := map[string]any{}
 		name := m.Name
@@ -139,8 +173,8 @@ func openRouter(ctx context.Context, c *client) ([]observation, error) {
 		if m.TopProvider.MaxCompletionTokens > 0 {
 			f[factMaxOutput] = m.TopProvider.MaxCompletionTokens
 		}
-		setFact(f, factInputModalities, lower(m.Architecture.Input))
-		setFact(f, factOutputModalities, lower(m.Architecture.Output))
+		setFact(f, factInputModalities, ins)
+		setFact(f, factOutputModalities, outs)
 		if m.Reasoning != nil {
 			f[factReasoning] = true
 			setFact(f, factReasoningEfforts, lower(m.Reasoning.SupportedEfforts))
@@ -154,7 +188,10 @@ func openRouter(ctx context.Context, c *client) ([]observation, error) {
 		}
 		f[factToolCalling] = hasTools
 		out = append(out, observation{source: "openrouter", vendor: v.id, id: slug,
-			url: "https://openrouter.ai/" + m.ID, facts: f})
+			url: "https://openrouter.ai/" + m.ID, listed: v.catalogLists, facts: f})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: no models parsed", openRouterURL)
 	}
 	return out, nil
 }
@@ -181,6 +218,15 @@ var catalogs = []struct {
 }{
 	{"models.dev", modelsDev},
 	{"openrouter", openRouter},
+}
+
+func isCatalog(src string) bool {
+	for _, cat := range catalogs {
+		if cat.name == src {
+			return true
+		}
+	}
+	return false
 }
 
 func pageRead(title, url, text string) Page {

@@ -21,7 +21,7 @@ var google = &vendor{
 		}
 		return ""
 	},
-	openrouter: "google", modelsdev: "google",
+	openrouter: []string{"google"}, modelsdev: "google",
 	keyEnv: "GEMINI_API_KEY",
 	docs:   googleDocs,
 	api:    googleAPI,

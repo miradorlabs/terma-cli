@@ -29,7 +29,7 @@ var openAI = &vendor{
 		}
 		return ""
 	},
-	openrouter: "openai", modelsdev: "openai",
+	openrouter: []string{"openai"}, modelsdev: "openai",
 	keyEnv: "OPENAI_API_KEY",
 	docs:   openAIDocs,
 	api:    openAIAPI,

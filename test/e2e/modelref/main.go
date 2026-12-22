@@ -70,7 +70,7 @@ func main() {
 	uses := harnessUses(&builds)
 	changelogs := map[string][]ChangelogEntry{}
 	for _, v := range vendors {
-		if len(wanted) > 0 && !wanted[v.id] {
+		if len(wanted) > 0 && !wanted[v.id] || v.changelogMD == "" {
 			continue
 		}
 		entries, err := changelogEntries(ctx, c, v, now)
@@ -89,6 +89,9 @@ func main() {
 	if mode != "none" {
 		probe = func(s *Snapshot) *Probes {
 			v := vendorByID(s.Vendor)
+			if v == nil || v.probe == nil || v.keyEnv == "" {
+				return nil
+			}
 			key := os.Getenv(v.keyEnv)
 			if key == "" || (len(wanted) > 0 && !wanted[v.id]) {
 				return nil
@@ -126,7 +129,7 @@ func main() {
 func read(ctx context.Context, c *client, wanted map[string]bool, now time.Time) *run {
 	r := &run{now: now, read: map[string]bool{}, failed: map[string]string{}, wanted: wanted, keyed: map[string]bool{}}
 	for _, v := range vendors {
-		r.keyed[v.id] = os.Getenv(v.keyEnv) != ""
+		r.keyed[v.id] = v.keyEnv != "" && os.Getenv(v.keyEnv) != ""
 	}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -148,21 +151,39 @@ func read(ctx context.Context, c *client, wanted map[string]bool, now time.Time)
 		if len(wanted) > 0 && !wanted[v.id] {
 			continue
 		}
-		wg.Go(func() {
-			obs, err := v.docs(ctx, c, now)
-			got(v.id+"-docs", obs, err)
-		})
-		if key := os.Getenv(v.keyEnv); key != "" {
+		if v.docs != nil {
 			wg.Go(func() {
-				obs, err := v.api(ctx, c, key)
-				got(v.id+"-api", obs, err)
+				obs, err := v.docs(ctx, c, now)
+				got(v.id+"-docs", obs, err)
 			})
+		}
+		if v.api != nil && v.keyEnv != "" {
+			if key := os.Getenv(v.keyEnv); key != "" {
+				wg.Go(func() {
+					obs, err := v.api(ctx, c, key)
+					got(v.id+"-api", obs, err)
+				})
+			}
 		}
 	}
 	for _, cat := range catalogs {
 		wg.Go(func() {
 			obs, err := cat.read(ctx, c)
 			got(cat.name, obs, err)
+			if err != nil {
+				return
+			}
+			seen := map[string]bool{}
+			for _, o := range obs {
+				seen[o.vendor] = true
+			}
+			mu.Lock()
+			for _, v := range vendors {
+				if v.catalogLists && v.inCatalog(cat.name) && (len(wanted) == 0 || wanted[v.id]) && !seen[v.id] {
+					r.failed[cat.name+"/"+v.id] = "no models parsed"
+				}
+			}
+			mu.Unlock()
 		})
 	}
 	wg.Wait()

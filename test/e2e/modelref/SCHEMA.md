@@ -15,11 +15,15 @@ run that finds nothing new writes the same bytes.
 
 ## Vendors and sources
 
-The reference follows Anthropic (`anthropic`), OpenAI (`openai`), Google's Gemini API (`google`)
-and xAI (`xai`). It follows a model its vendor lists: a model in the vendor's own docs (Anthropic's
-model status table; OpenAI's, Google's and xAI's model indexes) or, where a key is configured, its
-API's model list (Anthropic's, xAI's). For OpenAI and Google, it follows a model that reads and
-writes text (not an embedding, image, voice, live or moderation model).
+The reference follows Anthropic (`anthropic`), OpenAI (`openai`), Google's Gemini API (`google`),
+and xAI (`xai`) from their own docs and APIs, plus Mistral (`mistral`), Moonshot AI (`moonshot`),
+DeepSeek (`deepseek`), Alibaba (`alibaba`), Z.ai (`zai`), MiniMax (`minimax`), and Meta (`meta`)
+from public catalogs (`models.dev` and `openrouter`). For first-party vendors, it follows a model
+in the vendor's own docs (Anthropic's model status table; OpenAI's, Google's and xAI's model
+indexes) or, where a key is configured, its API's model list (Anthropic's, xAI's). For catalog-listed
+vendors, it follows each vendor's own text-in, text-out models listed in `models.dev` or
+`openrouter`. For OpenAI, Google, and catalog-listed vendors, it follows models that read and write
+text (not embedding, image, voice, live, OCR, or moderation models).
 
 | source           | what it is                                                                   |
 | ---------------- | ---------------------------------------------------------------------------- |
@@ -50,7 +54,7 @@ docs/models/probes.json                when each model's probes last observed it
 ```
 
 `<model>` is the vendor's API id (`claude-fable-5-2`, `gpt-6.1-sol`, `gemini-4-argon`, `grok-4.7`):
-a letter or digit, then letters, digits and `.`, `_`, `-`. Ids are unique across the four vendors.
+a letter or digit, then letters, digits and `.`, `_`, `-`. Ids are unique across vendors.
 The site's pages are `/models` and `/models/<model>`, and `terma.ai/m/<model>` is the short link.
 
 ## index.json

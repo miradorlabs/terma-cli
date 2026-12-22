@@ -533,3 +533,124 @@ func TestHeadingStripsAttributes(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogVendors(t *testing.T) {
+	const mdJSON = `{
+  "anthropic": {
+    "models": {
+      "claude-opus-5-6": {"id": "claude-opus-5-6", "name": "Claude Opus 5.6", "modalities": {"input": ["text"], "output": ["text"]}, "limit": {"context": 1000000, "output": 128000}}
+    }
+  },
+  "mistral": {
+    "models": {
+      "mistral-5-flash": {"id": "mistral-5-flash", "name": "Mistral 5 Flash", "release_date": "2026-12-17", "modalities": {"input": ["text", "image"], "output": ["text"]}, "limit": {"context": 1048576, "output": 256000}},
+      "open-mistral-7b": {"id": "open-mistral-7b", "name": "Open Mistral 7B", "modalities": {"input": ["text"], "output": ["text"]}},
+      "mistral-embed": {"id": "mistral-embed", "name": "Mistral Embed", "modalities": {"input": ["text"], "output": ["text"]}, "limit": {"context": 8000, "output": 3072}},
+      "mistral-ocr2": {"id": "mistral-ocr2", "name": "Mistral OCR 2", "modalities": {"input": ["text", "image"], "output": ["text"]}},
+      "voxtral-mini-tts-latest": {"id": "voxtral-mini-tts-latest", "name": "Voxtral TTS", "modalities": {"input": ["text"], "output": ["audio"]}},
+      "zai-glm-5-4": {"id": "zai-glm-5-4", "name": "GLM 5.4", "modalities": {"input": ["text"], "output": ["text"]}},
+      "deepseek-v4-1-flash-1017": {"id": "deepseek-v4-1-flash-1017", "name": "DeepSeek", "modalities": {"input": ["text"], "output": ["text"]}}
+    }
+  },
+  "moonshotai": {
+    "models": {
+      "kimi-k3.1-pro": {"id": "kimi-k3.1-pro", "name": "Kimi K3.1 Pro", "release_date": "2026-10-23", "modalities": {"input": ["text", "image"], "output": ["text"]}, "limit": {"context": 262144, "output": 65536}}
+    }
+  },
+  "alibaba": {
+    "models": {
+      "qwen4-max": {"id": "qwen4-max", "name": "Qwen4 Max", "release_date": "2026-11-16", "modalities": {"input": ["text"], "output": ["text"]}, "limit": {"context": 1000000, "output": 262144}},
+      "qwen-vl-ocr": {"id": "qwen-vl-ocr", "name": "Qwen OCR", "modalities": {"input": ["text", "image"], "output": ["text"]}},
+      "qwen3-asr-flash": {"id": "qwen3-asr-flash", "name": "Qwen ASR", "modalities": {"input": ["audio"], "output": ["text"]}},
+      "qwen3-omni-flash": {"id": "qwen3-omni-flash", "name": "Qwen3 Omni", "modalities": {"input": ["text", "audio"], "output": ["text", "audio"]}},
+      "qwen3-reranker-8b": {"id": "qwen3-reranker-8b", "name": "Qwen3 Reranker", "modalities": {"input": ["text"], "output": ["text"]}},
+      "qwen3guard-gen-8b": {"id": "qwen3guard-gen-8b", "name": "Qwen3Guard", "modalities": {"input": ["text"], "output": ["text"]}},
+      "qwen-text-embeddings": {"id": "qwen-text-embeddings", "name": "Qwen Embeddings", "modalities": {"input": ["text"], "output": ["text"]}},
+      "kimi-k3": {"id": "kimi-k3", "name": "Kimi K3", "modalities": {"input": ["text"], "output": ["text"]}},
+      "ZHIPU/GLM-5.2": {"id": "ZHIPU/GLM-5.2", "name": "GLM 5.2", "modalities": {"input": ["text"], "output": ["text"]}}
+    }
+  },
+  "minimax": {
+    "models": {
+      "MiniMax-M4": {"id": "MiniMax-M4", "name": "MiniMax-M4", "release_date": "2026-12-03", "modalities": {"input": ["text"], "output": ["text"]}, "limit": {"context": 1000000, "output": 262144}},
+      "DeepSeek-Flash": {"id": "DeepSeek-Flash", "name": "DeepSeek Flash", "modalities": {"input": ["text"], "output": ["text"]}}
+    }
+  }
+}`
+	const orJSON = `{
+  "data": [
+    {"id": "anthropic/claude-opus-5-6", "name": "Anthropic: Claude Opus 5.6", "context_length": 1000000, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "meta/muse-glimmer-1.5", "name": "Meta: Muse Glimmer 1.5", "context_length": 1048576, "top_provider": {"max_completion_tokens": 131072}, "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]}},
+    {"id": "meta-llama/llama-4-maverick", "name": "Meta: Llama 4 Maverick", "context_length": 1048576, "top_provider": {"max_completion_tokens": 65536}, "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]}},
+    {"id": "meta-llama/llama-guard-4-12b", "name": "Meta: Llama Guard 4", "context_length": 131072, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "meta-llama/llama-guard3-8b", "name": "Meta: Llama Guard 3", "context_length": 131072, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "meta-llama/llamaguard-7b", "name": "Meta: LlamaGuard 7B", "context_length": 4096, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "meta/muse-glimmer-1.5:batch", "name": "Meta: Muse Glimmer 1.5 (batch)", "context_length": 1048576, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "z-ai/glm-5.4", "name": "Z.ai: GLM 5.4", "context_length": 1000000, "top_provider": {"max_completion_tokens": 131072}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "deepseek/deepseek-v4.1-flash", "name": "DeepSeek: DeepSeek V4.1 Flash", "context_length": 1048576, "top_provider": {"max_completion_tokens": 393216}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "deepseek/deepseek-v4.1-flash:free", "name": "DeepSeek: Free", "context_length": 1048576, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}},
+    {"id": "mistralai/new-family-1", "name": "Mistral: New Family 1", "context_length": 262144, "top_provider": {"max_completion_tokens": 65536}, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]}}
+  ]
+}`
+	c, _ := newFakeWeb(t, map[string]string{
+		modelsDevURL:  mdJSON,
+		openRouterURL: orJSON,
+	})
+	mdObs, err := modelsDev(context.Background(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	md := byID(mdObs)
+	if len(md) != 6 {
+		t.Fatalf("modelsDev parsed %d models, want 6: %v", len(md), md)
+	}
+	if md["claude-opus-5-6"].listed {
+		t.Error("first-party vendor anthropic must not be listed by models.dev")
+	}
+	for id, wantVendor := range map[string]string{
+		"mistral-5-flash": "mistral",
+		"open-mistral-7b": "mistral",
+		"kimi-k3.1-pro":   "moonshot",
+		"qwen4-max":       "alibaba",
+		"minimax-m4":      "minimax",
+	} {
+		o, ok := md[id]
+		if !ok || !o.listed || o.vendor != wantVendor {
+			t.Errorf("modelsDev[%s] = %+v, want listed vendor %s", id, o, wantVendor)
+		}
+	}
+	orObs, err := openRouter(context.Background(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orMap := byID(orObs)
+	if len(orMap) != 6 {
+		t.Fatalf("openRouter parsed %d models, want 6: %v", len(orMap), orMap)
+	}
+	if orMap["claude-opus-5-6"].listed {
+		t.Error("first-party vendor anthropic must not be listed by openrouter")
+	}
+	for id, wantVendor := range map[string]string{
+		"muse-glimmer-1.5":    "meta",
+		"llama-4-maverick":    "meta",
+		"glm-5.4":             "zai",
+		"deepseek-v4.1-flash": "deepseek",
+		"new-family-1":        "mistral",
+	} {
+		o, ok := orMap[id]
+		if !ok || !o.listed || o.vendor != wantVendor {
+			t.Errorf("openRouter[%s] = %+v, want listed vendor %s", id, o, wantVendor)
+		}
+	}
+
+	emptyClient, _ := newFakeWeb(t, map[string]string{
+		modelsDevURL:  `{}`,
+		openRouterURL: `{"data":[]}`,
+	})
+	if _, err := modelsDev(context.Background(), emptyClient); err == nil || !strings.Contains(err.Error(), "no models parsed") {
+		t.Errorf("empty modelsDev err = %v, want no models parsed", err)
+	}
+	if _, err := openRouter(context.Background(), emptyClient); err == nil || !strings.Contains(err.Error(), "no models parsed") {
+		t.Errorf("empty openRouter err = %v, want no models parsed", err)
+	}
+}
