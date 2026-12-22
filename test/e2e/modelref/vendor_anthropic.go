@@ -20,7 +20,7 @@ var anthropic = &vendor{
 		}
 		return ""
 	},
-	openrouter: "anthropic", modelsdev: "anthropic",
+	openrouter: []string{"anthropic"}, modelsdev: "anthropic",
 	keyEnv: "ANTHROPIC_API_KEY", apiLists: true,
 	docs:  anthropicDocs,
 	api:   anthropicAPI,

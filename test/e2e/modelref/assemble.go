@@ -20,23 +20,48 @@ type run struct {
 
 func (r *run) covers(vendor string) bool { return len(r.wanted) == 0 || r.wanted[vendor] }
 
-func followed(r *run, prev map[string]*Snapshot) map[string]bool {
-	listed := map[string]bool{}
-	for _, o := range r.obs {
-		if o.listed && !o.stale {
-			listed[o.id] = true
+type followedModel struct {
+	vendor string
+	listed bool
+}
+
+func followed(r *run, prev map[string]*Snapshot) map[string]followedModel {
+	canonByNorm := map[string]string{}
+	for _, id := range sortedKeys(prev) {
+		s := prev[id]
+		nk := s.Vendor + "/" + norm(id)
+		if _, ok := canonByNorm[nk]; !ok {
+			canonByNorm[nk] = id
 		}
 	}
-	out := map[string]bool{}
-	for id := range listed {
-		out[id] = true
+	obs := slices.Clone(r.obs)
+	sort.SliceStable(obs, func(i, j int) bool {
+		ri, rj := sourceRank(obs[i].source), sourceRank(obs[j].source)
+		if ri != rj {
+			return ri < rj
+		}
+		return obs[i].id < obs[j].id
+	})
+	out := map[string]followedModel{}
+	for _, o := range obs {
+		if !o.listed || o.stale {
+			continue
+		}
+		id := o.id
+		nk := o.vendor + "/" + norm(id)
+		if canon, ok := canonByNorm[nk]; ok {
+			id = canon
+		} else {
+			canonByNorm[nk] = id
+		}
+		out[id] = followedModel{vendor: o.vendor, listed: true}
 	}
 	for id, s := range prev {
-		if out[id] {
+		if _, ok := out[id]; ok {
 			continue
 		}
 		if s.Listed && stalePage(r, s) != "" {
-			out[id] = true
+			out[id] = followedModel{vendor: s.Vendor, listed: true}
 			continue
 		}
 		listers, unread, keyless := 0, 0, 0
@@ -53,7 +78,7 @@ func followed(r *run, prev map[string]*Snapshot) map[string]bool {
 				unread++
 			}
 		}
-		out[id] = s.Listed && (listers == 0 && keyless == 0 || unread > 0)
+		out[id] = followedModel{vendor: s.Vendor, listed: s.Listed && (listers == 0 && keyless == 0 || unread > 0)}
 	}
 	return out
 }
@@ -69,7 +94,13 @@ func stalePage(r *run, s *Snapshot) string {
 
 func listsModels(src, vendorID string) bool {
 	v := vendorByID(vendorID)
-	return v != nil && (src == v.id+"-docs" || src == v.id+"-api" && v.apiLists)
+	if v == nil {
+		return false
+	}
+	if v.catalogLists {
+		return src == "models.dev" || src == "openrouter"
+	}
+	return src == v.id+"-docs" || src == v.id+"-api" && v.apiLists
 }
 
 func assemble(id, vendorID string, r *run, prev *Snapshot, listed bool) *Snapshot {

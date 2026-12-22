@@ -33,20 +33,46 @@ func sourceRank(source string) int {
 }
 
 type vendor struct {
-	id, name              string
-	docsURL               string
-	changelogURL          string
-	changelogMD           string
-	changelogDate         func(heading string, level int, st *dateState) string
-	openrouter, modelsdev string
-	keyEnv                string
-	apiLists              bool
-	docs                  func(ctx context.Context, c *client, now time.Time) ([]observation, error)
-	api                   func(ctx context.Context, c *client, key string) ([]observation, error)
-	probe                 func(ctx context.Context, c *client, key string, m *Snapshot) *Probes
+	id, name      string
+	docsURL       string
+	changelogURL  string
+	changelogMD   string
+	changelogDate func(heading string, level int, st *dateState) string
+	openrouter    []string
+	modelsdev     string
+	keyEnv        string
+	apiLists      bool
+	catalogLists  bool
+	ownPrefixes   []string
+	docs          func(ctx context.Context, c *client, now time.Time) ([]observation, error)
+	api           func(ctx context.Context, c *client, key string) ([]observation, error)
+	probe         func(ctx context.Context, c *client, key string, m *Snapshot) *Probes
 }
 
-var vendors = []*vendor{anthropic, openAI, google, xAI}
+func (v *vendor) owns(id string) bool {
+	if strings.Contains(id, "/") {
+		return false
+	}
+	if len(v.ownPrefixes) == 0 {
+		return true
+	}
+	low := strings.ToLower(id)
+	for _, p := range v.ownPrefixes {
+		if !strings.HasPrefix(low, p) {
+			continue
+		}
+		if len(low) == len(p) {
+			return true
+		}
+		c := low[len(p)]
+		if c == '-' || c == '.' || c == '_' || isDigit(c) {
+			return true
+		}
+	}
+	return false
+}
+
+var vendors = []*vendor{anthropic, openAI, google, xAI, mistral, moonshot, deepseek, alibaba, zai, minimax, meta}
 
 func vendorByID(id string) *vendor {
 	for _, v := range vendors {

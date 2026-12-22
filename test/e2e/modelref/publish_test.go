@@ -519,3 +519,73 @@ func TestGeneratedAtFollowsEveryTimeline(t *testing.T) {
 		t.Errorf("generated_at = %v, want the page edit's time", idx.GeneratedAt)
 	}
 }
+
+func TestCatalogVendorLifecycle(t *testing.T) {
+	dir := t.TempDir()
+	k31MD := observation{
+		source: "models.dev", vendor: "moonshot", id: "kimi-k3.1-pro", url: "https://models.dev", listed: true,
+		facts: map[string]any{
+			factName: "Kimi K3.1 Pro", factReleasedAt: "2026-10-23",
+			factContextWindow: int64(262_144), factMaxOutput: int64(65_536),
+		},
+	}
+	k31OR := observation{
+		source: "openrouter", vendor: "moonshot", id: "kimi-k3-1-pro", url: "https://openrouter.ai/moonshotai/kimi-k3-1-pro", listed: true,
+		facts: map[string]any{
+			factName: "Kimi K3.1 Pro", factReasoning: true, factToolCalling: true,
+		},
+	}
+	r1 := testRun(testNow, k31MD, k31OR)
+	res1 := mustPublish(t, dir, r1)
+	if len(res1.snaps) != 1 || res1.snaps["kimi-k3.1-pro"] == nil {
+		t.Fatalf("expected single canonical snapshot kimi-k3.1-pro, got %v", res1.snaps)
+	}
+	if s := res1.snaps["kimi-k3.1-pro"]; !s.Listed || s.Facts[factReasoning] != true {
+		t.Fatalf("merged snapshot = %+v", s)
+	}
+	var state probeState
+	if a := announcements(res1, "https://terma.ai", "", &state); len(a) != 0 || len(state.Pending) != 0 {
+		t.Fatalf("first publish announced %+v pending %v", a, state.Pending)
+	}
+
+	k32MD := observation{
+		source: "models.dev", vendor: "moonshot", id: "kimi-k3.2", url: "https://models.dev", listed: true,
+		facts: map[string]any{
+			factName: "Kimi K3.2", factReleasedAt: "2026-12-20",
+			factContextWindow: int64(524_288), factMaxOutput: int64(131_072),
+		},
+	}
+	r2 := testRun(testNow.Add(time.Hour), k31MD, k31OR, k32MD)
+	res2 := mustPublish(t, dir, r2)
+	a := announcements(res2, "https://terma.ai", "", &state)
+	if len(a) != 1 || a[0].Model != "kimi-k3.2" || len(state.Pending) != 0 {
+		t.Fatalf("second publish announcements = %+v, pending = %v", a, state.Pending)
+	}
+	if data, _ := json.Marshal(a[0].Slack); strings.Contains(string(data), "API parameter checks") {
+		t.Errorf("unprobed vendor slack message must omit probe checks: %s", data)
+	}
+
+	rOutage := &run{
+		now:    testNow.Add(2 * time.Hour),
+		read:   map[string]bool{"openrouter": true},
+		failed: map[string]string{"models.dev": "503"},
+		keyed:  map[string]bool{},
+		obs:    []observation{k31OR},
+	}
+	resOutage := mustPublish(t, dir, rOutage)
+	if !resOutage.snaps["kimi-k3.2"].Listed {
+		t.Error("models.dev outage must not unlist kimi-k3.2")
+	}
+
+	rDropped := &run{
+		now:    testNow.Add(3 * time.Hour),
+		read:   map[string]bool{"models.dev": true, "openrouter": true},
+		failed: map[string]string{},
+		keyed:  map[string]bool{},
+		obs:    []observation{k31MD, k31OR},
+	}
+	resDropped := mustPublish(t, dir, rDropped)
+	if resDropped.snaps["kimi-k3.2"].Listed {
+		t.Error("kimi-k3.2 removed from both catalogs must be unlisted")
+	}
+}

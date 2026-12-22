@@ -66,8 +66,10 @@ func announcements(res *result, site, since string, state *probeState) []Announc
 		n := res.notes[id]
 		context, _ := s.Facts[factContextWindow].(int64)
 		output, _ := s.Facts[factMaxOutput].(int64)
+		v := vendorByID(s.Vendor)
+		needsProbe := v != nil && v.probe != nil
 		if site == "" || n == nil || n.ID != id || context <= 0 || output <= 0 ||
-			s.API == nil || s.API.Probes == nil || !s.API.Probes.complete {
+			needsProbe && (s.API == nil || s.API.Probes == nil || !s.API.Probes.complete) {
 			state.Pending = append(state.Pending, id)
 			continue
 		}
@@ -75,14 +77,16 @@ func announcements(res *result, site, since string, state *probeState) []Announc
 			Facts: headline(s)}
 		a.Predecessor = n.Predecessor
 		a.Highlights = append(append([]string{}, n.VendorHighlights...), n.Highlights...)
-		for name, check := range s.API.Probes.Params {
-			if name == "baseline" {
-				continue
-			}
-			if check.Accepted {
-				a.Accepted++
-			} else {
-				a.Rejected++
+		if s.API != nil && s.API.Probes != nil {
+			for name, check := range s.API.Probes.Params {
+				if name == "baseline" {
+					continue
+				}
+				if check.Accepted {
+					a.Accepted++
+				} else {
+					a.Rejected++
+				}
 			}
 		}
 		a.Text = postText(a, res.snaps)
@@ -163,7 +167,9 @@ func slackMessage(a Announcement, snaps map[string]*Snapshot) *SlackMessage {
 	if len(a.Facts) > 0 {
 		summary += ": " + slackEscape(strings.Join(a.Facts, " · "))
 	}
-	summary += fmt.Sprintf("\nAPI parameter checks · %d accepted · %d rejected", a.Accepted, a.Rejected)
+	if a.Accepted+a.Rejected > 0 {
+		summary += fmt.Sprintf("\nAPI parameter checks · %d accepted · %d rejected", a.Accepted, a.Rejected)
+	}
 	blocks := []SlackBlock{{Type: "section", Text: &SlackText{Type: "mrkdwn", Text: summary}}}
 	if len(a.Highlights) > 0 {
 		lines := []string{slackEscape(newsHead(a, snaps))}

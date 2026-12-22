@@ -103,23 +103,12 @@ type result struct {
 func publish(out string, r *run, prev *published, uses map[string][]HarnessUse, changelogs map[string][]ChangelogEntry,
 	probe func(*Snapshot) *Probes) (*result, error) {
 	ids := followed(r, prev.snaps)
-	vendorOf := map[string]string{}
-	for _, o := range r.obs {
-		if o.listed {
-			vendorOf[o.id] = o.vendor
-		}
-	}
-	for id, s := range prev.snaps {
-		if _, ok := vendorOf[id]; !ok {
-			vendorOf[id] = s.Vendor
-		}
-	}
 	snaps := map[string]*Snapshot{}
-	for id, listed := range ids {
+	for id, m := range ids {
 		if !validID.MatchString(id) {
 			continue
 		}
-		s := assemble(id, vendorOf[id], r, prev.snaps[id], listed)
+		s := assemble(id, m.vendor, r, prev.snaps[id], m.listed)
 		s.Harnesses = usesFor(uses, s)
 		snaps[id] = s
 	}

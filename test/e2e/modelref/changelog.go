@@ -13,6 +13,9 @@ type dateState struct {
 }
 
 func changelogEntries(ctx context.Context, c *client, v *vendor, now time.Time) ([]ChangelogEntry, error) {
+	if v.changelogMD == "" {
+		return nil, nil
+	}
 	text, err := c.text(ctx, v.changelogMD)
 	if err != nil {
 		return nil, err
