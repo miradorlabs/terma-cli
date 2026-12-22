@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T18:53:41.041986323Z",
+  "generated_at": "2026-12-22T19:07:51.191488549Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.356",
+      "released_at": "2026-12-22T18:39:24.378Z",
+      "captured_at": "2026-12-22T19:07:51.191488549Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.355",
+      "changes": 6,
+      "categories": {
+        "filesystem": 6
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 0
+      },
+      "undocumented": 6,
+      "highlights": [
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
+        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-tklmhknfkmpb.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+        "No longer writes <claude-config>/shell-snapshots/snapshot-bash-ivaceshcmivh.sh (linux/amd64)"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-22T19:07:51.191488549Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -862,7 +895,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
-      "needs_checks": true,
       "attempted_at": "2026-12-17T18:08:33.958678071Z",
       "attempts": 4
     },
@@ -6386,30 +6418,6 @@
         "Beta dropped: prompt-caching-scope-2026-01-05",
         "Setting no longer read: command"
       ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.306",
-      "released_at": "2026-10-21T02:28:47.495Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.305",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
       "signing": "valid"
     }
   ]

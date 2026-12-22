@@ -7,15 +7,15 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.355",
+    "latest": "2.1.356",
     "support": "supported",
-    "versions_tracked": 132,
+    "versions_tracked": 133,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.354",
-      "to": "2.1.355",
-      "at": "2026-12-22T18:53:41.041986323Z",
-      "released_at": "2026-12-22T05:44:20.272Z",
+      "from": "2.1.355",
+      "to": "2.1.356",
+      "at": "2026-12-22T19:07:51.191488549Z",
+      "released_at": "2026-12-22T18:39:24.378Z",
       "changes": 6,
       "categories": {
         "filesystem": 6
@@ -23,6 +23,37 @@
     }
   },
   "versions": [
+    {
+      "version": "2.1.356",
+      "released_at": "2026-12-22T18:39:24.378Z",
+      "captured_at": "2026-12-22T19:07:51.191488549Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.355",
+      "changes": 6,
+      "categories": {
+        "filesystem": 6
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 0
+      },
+      "undocumented": 6,
+      "highlights": [
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
+        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-tklmhknfkmpb.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+        "No longer writes <claude-config>/shell-snapshots/snapshot-bash-ivaceshcmivh.sh (linux/amd64)"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-22T19:07:51.191488549Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.355",
       "released_at": "2026-12-22T05:44:20.272Z",
@@ -180,7 +211,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
-      "needs_checks": true,
       "attempted_at": "2026-12-17T18:08:33.958678071Z",
       "attempts": 4
     },

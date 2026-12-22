@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.355",
-    "builds": 132
+    "newest": "2.1.356",
+    "builds": 133
   },
   "items": {
     "cli.commands.claude accept-program": {
