@@ -492,16 +492,16 @@ func TestCleanRefreshToleratesSmallBackwardClockSkewButRejectsStoredFutureMark(t
 	slightFuture := started.Add(time.Second).Round(0)
 	farFuture := started.Add(time.Minute).Round(0)
 
-	if !withinBudget(started, slightFuture, false, 0) {
+	if !(refreshBudget{started: started, first: slightFuture}).open() {
 		t.Fatal("clean call rejected a 1s backward wall-clock step within tolerance")
 	}
-	if _, ok := retryWait(started, slightFuture, false, defaultRetryAfter); !ok {
+	if _, ok := (refreshBudget{started: started, first: slightFuture}).retryWait(defaultRetryAfter); !ok {
 		t.Fatal("clean call retryWait rejected a 1s backward wall-clock step within tolerance")
 	}
-	if withinBudget(started, farFuture, false, 0) {
+	if (refreshBudget{started: started, first: farFuture}).open() {
 		t.Fatal("clean call accepted a 1m backward clock jump past tolerance")
 	}
-	if withinBudget(started, slightFuture, true, 0) {
+	if (refreshBudget{started: started, first: slightFuture, resumed: true}).open() {
 		t.Fatal("already-in-doubt stored mark in the future was accepted inside budget")
 	}
 }

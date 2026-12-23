@@ -174,7 +174,7 @@ func (c *Client) saveUnsaved(ctx context.Context) error {
 	return nil
 }
 
-func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeemFunc) error {
+func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, needed redeemFunc) error {
 	unlock, err := c.lockRefresh(ctx)
 	if err != nil {
 		return err
@@ -188,7 +188,7 @@ func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeem
 			return nil
 		}
 	}
-	return c.refresh(ctx, redeem)
+	return c.refresh(ctx, needed)
 }
 
 func (c *Client) lockRefresh(ctx context.Context) (unlock func(), err error) {
@@ -233,7 +233,7 @@ func TokenSHA256(token string) string {
 
 type redeemFunc func(held, current *auth.Credential) bool
 
-func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
+func (c *Client) refresh(ctx context.Context, needed redeemFunc) error {
 	c.mu.Lock()
 	held := c.credential
 	c.mu.Unlock()
@@ -244,7 +244,7 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 		return errRetired
 	}
 	if c.profile == "" {
-		return c.redeem(ctx, held, held, redeem, nil)
+		return c.redeem(ctx, held, held, needed, nil)
 	}
 	return auth.Locked(ctx, c.dir, func(tx *auth.Tx) error {
 		stored, err := tx.Load(c.profile)
@@ -266,7 +266,7 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 				_ = tx.MarkRefreshInDoubt(c.profile, stored.SessionID, stored.RefreshToken, spentLongAgo)
 				return fmt.Errorf("save the refreshed credential before refreshing it again: %w", err)
 			}
-			return c.redeem(ctx, held, held, redeem, tx)
+			return c.redeem(ctx, held, held, needed, tx)
 		}
 		c.dropUnsaved()
 		if stored.RefreshToken != held.RefreshToken {
@@ -275,7 +275,7 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 		if !samePair(stored, held) {
 			c.replace(stored)
 		}
-		return c.redeem(ctx, held, stored, redeem, tx)
+		return c.redeem(ctx, held, stored, needed, tx)
 	})
 }
 

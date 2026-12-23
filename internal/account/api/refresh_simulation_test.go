@@ -89,44 +89,39 @@ func deleteAtTheBudgetRule(ctx context.Context, c *Client) error {
 }
 
 func (c *Client) redeemOrDelete(tx *auth.Tx, current *auth.Credential) error {
-	first := current.RefreshInDoubtSince
-	started := time.Now()
-	clean, superseded := first.IsZero(), false
-	startedInDoubt := !clean
-	if clean {
-		first = started.Round(0)
-	}
+	budget := startBudget(current.RefreshInDoubtSince)
+	clean, superseded := !budget.resumed, false
 	for {
-		if !clean && !withinBudget(started, first, startedInDoubt, 0) {
+		if !clean && !budget.open() {
 			return c.endSignIn(tx, current)
 		}
 		var markErr error
 		var marked atomic.Bool
 		onConnect := func() {
-			current, markErr = c.markInDoubt(tx, current, first)
+			current, markErr = c.markInDoubt(tx, current, budget.first)
 			marked.Store(markErr == nil)
 		}
-		mayBeSent := func() bool { return marked.Load() && withinBudget(started, first, startedInDoubt, 0) }
-		attempt, cancel := context.WithDeadline(context.Background(), first.Add(refreshAttemptBudget))
+		mayBeSent := func() bool { return marked.Load() && budget.open() }
+		attempt, cancel := context.WithDeadline(context.Background(), budget.first.Add(refreshAttemptBudget))
 		resp, err := c.postToken(attempt, onConnect, mayBeSent, tokenPath, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
 		cancel()
 		if markErr != nil {
 			return markErr
 		}
-		switch kind, wait := classifyRefresh(err); kind {
+		switch classifyRefresh(err) {
 		case refreshRotated:
 			return c.keepRotation(tx, current, c.credentialFrom(resp))
 		case refreshOver:
 			return c.endSignIn(tx, current)
 		case refreshSuperseded:
 			clean = false
-			if superseded || !withinBudget(started, first, startedInDoubt, 0) {
+			if superseded || !budget.open() {
 				return c.endSignIn(tx, current)
 			}
 			superseded = true
 		case refreshInDoubt:
 			clean = false
-			wait, ok := retryWait(started, first, startedInDoubt, wait)
+			wait, ok := budget.retryWait(cmp.Or(retryAfterOf(err), defaultRetryAfter))
 			if !ok {
 				return c.endSignIn(tx, current)
 			}
@@ -136,7 +131,7 @@ func (c *Client) redeemOrDelete(tx *auth.Tx, current *auth.Credential) error {
 				return c.endSignIn(tx, current)
 			}
 			if !clean && retryable(err) {
-				if wait, ok := retryWait(started, first, startedInDoubt, cmp.Or(retryAfterOf(err), defaultRetryAfter)); ok {
+				if wait, ok := budget.retryWait(cmp.Or(retryAfterOf(err), defaultRetryAfter)); ok {
 					time.Sleep(wait)
 					continue
 				}

@@ -486,7 +486,7 @@ func TestATokenHeldBackPastTheBudgetIsNotSent(t *testing.T) {
 			t.Fatalf("the server read %q", sent)
 		}
 	}
-	if kind, _ := classifyRefresh(err); kind != refreshUnspent {
+	if kind := classifyRefresh(err); kind != refreshUnspent {
 		t.Fatalf("a held-back refresh classified %d, want unspent", kind)
 	}
 }
@@ -546,7 +546,7 @@ func TestASpentStoredTokenIsOnlyRecovered(t *testing.T) {
 		t.Fatalf("presented %v, want only the first refresh", sent)
 	}
 	stored := storedPair(t, c)
-	if stored.RefreshToken != "refresh-0" || stored.RefreshInDoubtSince.IsZero() || withinBudget(time.Now(), stored.RefreshInDoubtSince, true, 0) {
+	if stored.RefreshToken != "refresh-0" || stored.RefreshInDoubtSince.IsZero() || startBudget(stored.RefreshInDoubtSince).open() {
 		t.Fatalf("stored %+v, want the spent token marked past the budget", stored)
 	}
 	other, err := New(&config.Config{Dir: c.dir, ProfileName: config.DefaultProfile, APIURL: c.authURL, AuthURL: c.authURL}, Options{Version: "test"})
