@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T08:16:28.489609793Z",
+  "generated_at": "2026-12-23T13:24:15.766732237Z",
   "events": [
+    {
+      "at": "2026-12-23T13:24:15.766732237Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 4,096 → 393,216"
+      ]
+    },
     {
       "at": "2026-12-23T08:16:28.489609793Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1929,19 +1940,6 @@
       "event": "listed",
       "changes": 0,
       "highlights": []
-    },
-    {
-      "at": "2026-12-21T19:37:31.746835842Z",
-      "model": "claude-sonnet-5-5",
-      "vendor": "anthropic",
-      "name": "Claude Sonnet 5.5",
-      "event": "changed",
-      "changes": 8,
-      "highlights": [
-        "Alias: no longer stated (was claude-sonnet-5-5)",
-        "Description: no longer stated (was The best combination of speed and intelligence)",
-        "Latency: no longer stated (was fast)"
-      ]
     }
   ]
 }

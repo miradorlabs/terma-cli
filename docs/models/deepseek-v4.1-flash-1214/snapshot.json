@@ -13,7 +13,7 @@
       "text",
       "image"
     ],
-    "max_output": 4096,
+    "max_output": 393216,
     "name": "DeepSeek V4.1 Flash 1214",
     "output_modalities": [
       "text"
@@ -41,7 +41,7 @@
       ]
     },
     "max_output": {
-      "openrouter": 4096
+      "openrouter": 393216
     },
     "name": {
       "openrouter": "DeepSeek V4.1 Flash 1214"
