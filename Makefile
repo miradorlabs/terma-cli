@@ -88,6 +88,15 @@ test-plugin:
 .PHONY: check
 check: fmt-check vet lint semconv-check test test-plugin
 
+# The real terma under random faults: a fake Terma cloud that fails, relays and flushes killed
+# or frozen, a broken spool (test/e2e/chaos_*_test.go). SEED replays a run's faults, FOR sets
+# how long they are injected, FAULTS narrows them; see "Chaos" in test/e2e/README.md.
+.PHONY: chaos
+chaos: build
+	cd test/e2e && TERMA_E2E=1 TERMA_E2E_CHAOS=1 TERMA_E2E_BINARY="$(CURDIR)/$(BINARY)" \
+		TERMA_E2E_CHAOS_SEED="$(SEED)" TERMA_E2E_CHAOS_FOR="$(FOR)" TERMA_E2E_CHAOS_FAULTS="$(FAULTS)" \
+		go test -count=1 -v -timeout 60m -run '^TestChaos$$' .
+
 # internal/semconv is rendered from the Weaver registry in semconv/registry. Weaver is a
 # development tool: semconv-check skips without it, and CI installs the pinned release.
 .PHONY: semconv

@@ -521,6 +521,44 @@ ask (emulated: a failed relay is started again at once once it ran 5 seconds, or
 seconds after it exits). A killed relay loses what the agent exports before another
 starts, so those cells fail by design; what they lost is the measurement.
 
+## Chaos
+
+`make chaos`, from the repository root, runs the real `terma` binary while parts of it and of
+its cloud fail at random. It needs no agent, account, credential or Docker, and does not run on
+Windows.
+
+```sh
+make chaos                                    # a new seed, 2 minutes, every fault
+make chaos SEED=4711 FOR=5m                   # deal the faults of an earlier run again
+make chaos FOR=20s FAULTS=relay_sigkill       # one fault, or several separated by commas
+```
+
+Three workers run agent sessions: hooks as an agent calls them, exports through the relay and
+real git commits. Meanwhile two lanes deal faults from a shuffled deck, holding back a fault
+that needs a part another one is using. A seed fixes the order and length of the faults, not how
+processes interleave, so a rare failure can need several replays. The faults are listed in
+`chaos_faults_test.go`: add one there with the parts it occupies, and have it return whether it
+took effect.
+
+When the faults stop, the run waits up to 90 seconds for terma to catch up, then checks:
+
+| check | what must hold |
+|---|---|
+| `no_silent_loss` | every record the relay accepted arrives, and every hook event arrives or is counted as lost |
+| `never_signed_out` | no fault removes a sign-in whose session is still live |
+| `accounts_stay_apart` | each record goes to its own user's project, with that user's token |
+| `no_token_reuse` | no replaced refresh token is presented once its replacement was used |
+| `hooks_never_fail`, `hooks_never_block` | every hook exits 0 within 10 seconds |
+| `commits_never_fail`, `commits_stamped` | every commit succeeds, and one of an agent's edit carries its session's trailer |
+| `setup_recovers` | `terma setup` works during and after faults |
+| `relay_comes_back`, `no_leftover_processes` | one relay answers at the end, and no flush is left running |
+| `repositories_untouched` | nothing but the workers' own files appears in their repositories |
+| `faults_land` | with `FAULTS` set, each named fault took effect at least once |
+
+Repeated records, and records accepted while signed out, are reported without failing the run.
+The report goes to `report/chaos.md` and `report/chaos.json`. The nightly run is
+`.github/workflows/chaos.yml`; start it by hand to replay a seed.
+
 ## Versions
 
 Each scenario runs against the installed binary and the last three releases
