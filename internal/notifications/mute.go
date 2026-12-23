@@ -9,62 +9,14 @@ import (
 )
 
 const (
-	MuteEnv        = "TERMA_NOTIFICATIONS"
-	CoachEnv       = "TERMA_COACH"
-	NudgesGuide    = "guide"
-	NudgesBalanced = "balanced"
-	NudgesQuiet    = "quiet"
-	MuteHint       = "Type `terma coach` for coach options."
-	Welcome        = "New (experimental): the Terma coach adds short coaching lines to your agent's replies. Type `terma coach` to see its options."
-	muteFile       = "mute"
-	welcomeFile    = "welcomed"
-	enabledFile    = "enabled"
-	nudgesFile     = "nudges"
+	MuteEnv     = "TERMA_NOTIFICATIONS"
+	CoachEnv    = "TERMA_COACH"
+	MuteHint    = "Type `terma coach` for coach options."
+	Welcome     = "New (experimental): the Terma coach adds short coaching lines to your agent's replies. Type `terma coach` to see its options."
+	muteFile    = "mute"
+	welcomeFile = "welcomed"
+	enabledFile = "enabled"
 )
-
-type nudgesSetting struct {
-	Level string `json:"level"`
-}
-
-func nudgesPath(stateDir string) string { return filepath.Join(Dir(stateDir), nudgesFile) }
-
-func parseNudges(v string) (string, bool) {
-	switch lv := strings.ToLower(strings.TrimSpace(v)); lv {
-	case NudgesGuide, NudgesBalanced, NudgesQuiet:
-		return lv, true
-	}
-	return "", false
-}
-
-func NudgesLabel(level string) string {
-	lv, _ := parseNudges(level)
-	switch lv {
-	case NudgesBalanced:
-		return "Balanced"
-	case NudgesQuiet:
-		return "Quiet"
-	default:
-		return "Guide me"
-	}
-}
-
-func Nudges(stateDir string) string {
-	var s nudgesSetting
-	if stateDir != "" && read(nudgesPath(stateDir), &s) {
-		if lv, ok := parseNudges(s.Level); ok {
-			return lv
-		}
-	}
-	return NudgesGuide
-}
-
-func SetNudges(stateDir, level string) error {
-	lv, ok := parseNudges(level)
-	if !ok {
-		return fmt.Errorf("invalid nudges level %q: valid values are %s, %s, %s", level, NudgesGuide, NudgesBalanced, NudgesQuiet)
-	}
-	return write(nudgesPath(stateDir), nudgesSetting{Level: lv})
-}
 
 type optIn struct {
 	At time.Time `json:"at"`
@@ -157,8 +109,7 @@ const (
 )
 
 type Command struct {
-	Verb  string
-	Level string
+	Verb string
 }
 
 func ParseCommand(prompt string) (Command, bool) {
@@ -170,12 +121,8 @@ func ParseCommand(prompt string) (Command, bool) {
 	switch {
 	case len(f) == 2 || len(f) == 3 && f[2] == "help":
 		return Command{Verb: "help"}, true
-	case len(f) == 3 && (f[2] == "on" || f[2] == "off" || f[2] == "snooze" || f[2] == "nudges"):
+	case len(f) == 3 && (f[2] == "on" || f[2] == "off" || f[2] == "snooze"):
 		return Command{Verb: f[2]}, true
-	case len(f) == 4 && f[2] == "nudges":
-		if lv, ok := parseNudges(f[3]); ok {
-			return Command{Verb: "nudges", Level: lv}, true
-		}
 	}
 	return Command{}, false
 }
@@ -217,14 +164,6 @@ func (c Command) Run(stateDir string, now time.Time, getenv func(string) string,
 			return "", fmt.Errorf("save the Terma coach setting: %w", err)
 		}
 		return "Terma coach is on (experimental). Type `terma coach` to see its options." + envNote(envOff), nil
-	case "nudges":
-		if c.Level == "" {
-			return nudgesMenu(stateDir, f), nil
-		}
-		if err := SetNudges(stateDir, c.Level); err != nil {
-			return "", fmt.Errorf("save the Terma coach setting: %w", err)
-		}
-		return "Terma coach nudges set to " + NudgesLabel(c.Level) + ".", nil
 	}
 	return "", fmt.Errorf("unknown Terma coach command %q", c.Verb)
 }
@@ -244,7 +183,7 @@ func State(stateDir string, now time.Time, getenv func(string) string) string {
 	case m.Active(now):
 		return "paused until " + m.Until.In(now.Location()).Format("Mon Jan 2 15:04")
 	}
-	return "on, nudges: " + NudgesLabel(Nudges(stateDir))
+	return "on"
 }
 
 type menuRow struct{ cmd, does string }
@@ -266,16 +205,7 @@ func Menu(stateDir string, now time.Time, getenv func(string) string, f Form) st
 		{"terma coach on", "turn the coach on, or resume it"},
 		{"terma coach snooze", "pause it until tomorrow"},
 		{"terma coach off", "turn it off"},
-		{"terma coach nudges <level>", "how often it nudges: guide, balanced or quiet"},
 		{"terma coach", "show this menu"},
-	})
-}
-
-func nudgesMenu(stateDir string, f Form) string {
-	return "Terma coach nudges: " + NudgesLabel(Nudges(stateDir)) + ".\n\n" + rows(f, []menuRow{
-		{"terma coach nudges guide", "nudge after any tool call or edit (the default)"},
-		{"terma coach nudges balanced", "nudge after bigger turns"},
-		{"terma coach nudges quiet", "only for failures, loops and reverts"},
 	})
 }
 

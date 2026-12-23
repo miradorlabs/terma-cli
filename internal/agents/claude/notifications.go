@@ -3,7 +3,6 @@ package claude
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -27,21 +26,18 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	if msg, ok := env.NotificationCommand(in.Prompt); ok {
-		if env.Stdout == nil {
-			return nil
-		}
-		return json.NewEncoder(env.Stdout).Encode(promptOutput{HookSpecificOutput: promptContext{HookEventName: "UserPromptSubmit", AdditionalContext: notifications.CommandNote(msg)}})
+		return emitContext(env, "UserPromptSubmit", notifications.CommandNote(msg))
 	}
-	if harnessTurn(in.Prompt) {
+	if harnessTurn(in.Prompt) || env.Stdout == nil {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coached, s := coachPrompt(env, in)
+	coached := coachTake(env, in)
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(claudeFiles, claudeAsk), d)
 	}
-	return emitCoach(ctx, env, in, "UserPromptSubmit", s, coach.Join(coached, note))
+	return emitContext(env, "UserPromptSubmit", coach.Join(coached, note))
 }
 
 func harnessTurn(prompt string) bool {

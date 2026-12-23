@@ -13,29 +13,6 @@
     "OTEL_TRACES_EXPORTER": "otlp"
   },
   "hooks": {
-    "Interrupt": [
-      {
-        "hooks": [
-          {
-            "command": "[ -x '/usr/local/bin/terma' ] && '/usr/local/bin/terma' hook --user interrupt || true",
-            "timeout": 10,
-            "type": "command"
-          }
-        ],
-        "matcher": "user"
-      }
-    ],
-    "PostToolBatch": [
-      {
-        "hooks": [
-          {
-            "command": "[ -x '/usr/local/bin/terma' ] && '/usr/local/bin/terma' hook --user post-tool-batch || true",
-            "timeout": 10,
-            "type": "command"
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "hooks": [
@@ -45,18 +22,7 @@
             "type": "command"
           }
         ],
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Agent|Task|Bash"
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "hooks": [
-          {
-            "command": "[ -x '/usr/local/bin/terma' ] && '/usr/local/bin/terma' hook --user post-tool-use-failure || true",
-            "timeout": 10,
-            "type": "command"
-          }
-        ]
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Agent|Task"
       }
     ],
     "SessionEnd": [

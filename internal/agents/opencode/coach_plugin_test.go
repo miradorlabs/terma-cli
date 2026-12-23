@@ -1,7 +1,6 @@
 package opencode
 
 import (
-	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -9,10 +8,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
 type pluginHook struct {
@@ -77,27 +72,6 @@ func pluginHooks(hooks []pluginHook, event string) []map[string]any {
 	return out
 }
 
-func TestOpenCodePluginSendsAFailedShellCommandsOutput(t *testing.T) {
-	hooks := runPluginV1(t, `
-await hooks.event(created("ses_x"))
-const args = { command: "sh -c 'ls /nope; exit 3'" }
-await hooks["tool.execute.before"]({ tool: "bash", sessionID: "ses_x", callID: "c1" }, { args })
-await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_x", callID: "c1", args }, { title: "t", output: "ls: /nope: No such file or directory\n" + "x".repeat(5000), metadata: { exit: 3 } })
-await hooks["tool.execute.after"]({ tool: "bash", sessionID: "ses_x", callID: "c2", args }, { title: "t", output: "fine", metadata: { exit: 0 } })
-`)
-	tools := pluginHooks(hooks, eventCoachTool)
-	if len(tools) != 2 {
-		t.Fatalf("tool hooks = %v", hooks)
-	}
-	errText, _ := tools[0]["error"].(string)
-	if tools[0]["failed"] != true || !strings.HasPrefix(errText, "ls: /nope: No such file or directory\n") || len(errText) > 2100 {
-		t.Errorf("failed shell payload = %v", tools[0])
-	}
-	if _, ok := tools[1]["error"]; ok || tools[1]["failed"] != false {
-		t.Errorf("successful shell payload = %v", tools[1])
-	}
-}
-
 func TestOpenCodePluginForwardsACompactionToTheCoach(t *testing.T) {
 	hooks := runPluginV1(t, `
 await hooks.event(created("ses_x"))
@@ -111,26 +85,18 @@ await hooks.event({ event: { type: "session.compacted", properties: { sessionID:
 	}
 }
 
-func TestOpenCodeCoachResendsTheGuideAfterCompaction(t *testing.T) {
-	dir := t.TempDir()
-	hookruntest.CoachOn(t, dir)
-	run := func(event string) string {
-		t.Helper()
-		out := &bytes.Buffer{}
-		env := hookrun.Env{StateDir: dir, Cwd: dir, Getenv: func(string) string { return "" }, Now: time.Now(), Stdout: out, Stdin: strings.NewReader(`{"session_id":"ses_1"}`)}
-		if err := (Agent{}).Events()[event](t.Context(), env); err != nil {
-			t.Fatal(err)
+func TestOpenCodePluginCallsNoCoachHookAroundV1Tools(t *testing.T) {
+	hooks := runPluginV1(t, `
+await hooks.event(created("ses_x"))
+const args = { command: "ls" }
+await hooks["tool.execute.before"]?.({ tool: "bash", sessionID: "ses_x", callID: "c1" }, { args })
+await hooks["tool.execute.after"]?.({ tool: "bash", sessionID: "ses_x", callID: "c1", args }, { title: "t", output: "ok", metadata: { exit: 1 } })
+await hooks.event({ event: { type: "session.idle", properties: { sessionID: "ses_x" } } })
+await hooks.event({ event: { type: "session.error", properties: { sessionID: "ses_x", error: { name: "MessageAbortedError" } } } })
+`)
+	for _, h := range hooks {
+		if h.event == eventCoachTool || h.event == "opencode-stop" || h.event == "opencode-interrupt" {
+			t.Errorf("coach hook %s %v", h.event, h.payload)
 		}
-		return out.String()
-	}
-	if got := run(eventNotify); !strings.Contains(got, "Terma coach v8 is on") {
-		t.Fatalf("first = %q", got)
-	}
-	if got := run(eventNotify); got != "" {
-		t.Fatalf("second = %q", got)
-	}
-	run(eventCoachCompact)
-	if got := run(eventNotify); !strings.Contains(got, "Terma coach v8 is on") {
-		t.Fatalf("after compaction = %q", got)
 	}
 }

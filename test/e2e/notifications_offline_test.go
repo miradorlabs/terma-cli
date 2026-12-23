@@ -51,22 +51,19 @@ func TestClaudePromptHookCoachesOfflineWithoutServerNotes(t *testing.T) {
 	if out := prompt("terma coach on"); strings.Contains(out, `"decision"`) || !strings.Contains(out, `"additionalContext"`) || !strings.Contains(out, "Terma coach is on (experimental)") {
 		t.Fatalf("terma coach on printed %q", out)
 	}
-	if out := prompt("hi"); out != "" {
-		t.Fatalf("a prompt without a guide printed %q", out)
+	if out := prompt("hi"); !strings.Contains(out, "Terma coach v10") || strings.Contains(out, "### **:: Terma**") {
+		t.Fatalf("the first prompt printed %q, want only the built-in coach guide", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); !os.IsNotExist(err) {
+		t.Fatalf("the prompt hook subscribed to server notifications, which this build keeps off: %v", err)
 	}
 	guide, err := filepath.Abs("../../internal/coach/testdata/coach.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	sb.terma(sb.Repo, "coach", "guide", "use", guide)
-	if out := prompt("hi"); !strings.Contains(out, "Terma coach v") || strings.Contains(out, "### **:: Terma**") {
-		t.Fatalf("the first prompt with an override printed %q, want only the coach rules", out)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "claude~"+session+".sub.json")); !os.IsNotExist(err) {
-		t.Fatalf("the prompt hook subscribed to server notifications, which this build keeps off: %v", err)
-	}
-	if again := prompt("hi"); !strings.Contains(again, "Terma coach: still on") || strings.Contains(again, "Terma coach v") || strings.Contains(again, "### **:: Terma**") {
-		t.Fatalf("at the default Guide me level the next prompt did not send only the one-line refresh: %q", again)
+	if again := prompt("hi"); again != "" {
+		t.Fatalf("the guide was resent on a later prompt: %q", again)
 	}
 	if out := prompt("terma coach off"); strings.Contains(out, `"decision"`) || !strings.Contains(out, `"additionalContext"`) || !strings.Contains(out, "Terma coach is off") {
 		t.Fatalf("terma coach off printed %q", out)

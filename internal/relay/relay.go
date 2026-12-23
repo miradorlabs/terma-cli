@@ -106,7 +106,7 @@ func New(opts Options) *Relay {
 		opts:            opts,
 		rules:           compose(opts.Correlators, opts.Capturers),
 		stats:           newStats(opts.HistoryBackfill),
-		cache:           lookupCache{claims: map[string]cachedClaim{}, policies: map[string]cachedPolicy{}},
+		cache:           lookupCache{claims: map[string]cachedClaim{}, policies: map[string]cachedPolicy{}, guides: map[string]cachedGuide{}},
 		held:            map[string][]heldPart{},
 		index:           newLaneIndex(),
 		senders:         map[route]*sender{},

@@ -16,7 +16,6 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 	args := []string{semconv.GenAIToolCallArgumentsKey, semconv.TermaSkillNameKey}
 	skillName := []string{semconv.TermaSkillNameKey}
 	kept := want{keep: true}
-	legacyNudge := want{true, []string{legacyNudgeTextKey}}
 	policies := []struct {
 		name           string
 		prompts, tools bool
@@ -39,7 +38,6 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 		semconv.TermaSubagentCallEvent:     {kept, kept, kept, kept, kept},
 		semconv.TermaSubagentEndEvent:      {kept, kept, kept, kept, kept},
 		semconv.TermaCompactionEvent:       {kept, kept, kept, kept, kept},
-		semconv.TermaNudgeEvent:            {legacyNudge, legacyNudge, legacyNudge, legacyNudge, legacyNudge},
 		semconv.TermaSkillLoadedEvent:      {{true, skillName}, {true, skillName}, {true, skillName}, kept, {true, skillName}},
 	}
 	for event, wants := range matrix {

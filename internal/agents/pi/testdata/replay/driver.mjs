@@ -109,7 +109,7 @@ let registered = 0
 const tables = new Map()
 const errors = []
 const settled = []
-const rewritten = new Map()
+const injected = []
 
 function hooksLogged() {
   const log = process.env.TERMA_TEST_HOOK_LOG
@@ -185,16 +185,13 @@ for (const l of lines) {
     await load(false)
     table = await runFactory(id)
   }
-  if (l.e === "tool_execution_end" && rewritten.has(l.event?.toolCallId)) {
-    l.event.result = { ...l.event.result, content: rewritten.get(l.event.toolCallId) }
-  }
   for (const fn of table.get(l.e) ?? []) {
     try {
       const began = performance.now()
       const p = fn(l.event, ctx)
       const r = await p
       if (l.e === "session_shutdown") shutdownMs.push(performance.now() - began)
-      if (l.e === "tool_result" && opts.coachReply && Array.isArray(r?.content)) rewritten.set(l.event.toolCallId, r.content)
+      if (l.e === "before_agent_start" && opts.coachReply && r?.message) injected.push(r.message)
       else if (r !== undefined) errors.push(`${l.e} returned ${JSON.stringify(r)}`)
       if (opts.trace) settled.push({ e: l.e, tool: l.event?.toolName ?? "", promise: !!p && typeof p.then === "function", hooks: hooksLogged() })
     } catch (err) {
@@ -246,7 +243,7 @@ writeFileSync(
     hadPrev,
     exporterVersion: state?.exporter?.version ?? null,
     dropped: state?.exporter?.dropped ?? 0,
-    rewritten: Object.fromEntries(rewritten),
+    injected,
   }),
 )
 process.exit(0)

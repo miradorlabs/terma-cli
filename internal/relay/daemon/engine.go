@@ -68,6 +68,7 @@ func (d Deps) Engine(ctx context.Context, stateDir string, cfg *config.Config, s
 	opts := relay.Options{Correlators: d.Correlators, Capturers: d.Capturers,
 		Hold: s.Hold, Dir: filepath.Join(claim.Dir(stateDir), relay.OutboxDir), Version: d.Version,
 		Lookup:         func(sessionID string, now time.Time) (claim.Claim, bool) { return claim.Read(stateDir, sessionID, now) },
+		Guide:          func(sessionID string) (relay.Guide, bool) { return sessionGuide(stateDir, sessionID) },
 		HeartbeatEvery: s.Heartbeat,
 		PeerPID:        procinfo.FindSender, ProcessAlive: procinfo.Alive, ClaimCacheTTL: time.Second, PolicyCacheTTL: time.Second,
 		HomeDir: homeDir()}

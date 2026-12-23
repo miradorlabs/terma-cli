@@ -25,11 +25,12 @@ func publishGuide(t *testing.T, dir string, e Envelope) {
 	}
 }
 
-func TestLoadWithoutGuideIsEmpty(t *testing.T) {
-	for _, dir := range []string{"", t.TempDir()} {
-		if d := Load(dir, firstAccount); d.Loaded() {
-			t.Fatalf("unexpected guide for %q: %+v", dir, d)
-		}
+func TestLoadFallsBackToTheEmbeddedGuide(t *testing.T) {
+	if d := Load("", firstAccount); d.Loaded() {
+		t.Fatalf("guide with no state dir: %s v%d", d.Source, d.Version)
+	}
+	if d := Load(t.TempDir(), firstAccount); d.Source != SourceEmbedded || d.Version != 10 {
+		t.Fatalf("guide = %s v%d", d.Source, d.Version)
 	}
 }
 
@@ -37,11 +38,11 @@ func TestLoadSelectsOverrideThenAccountGuide(t *testing.T) {
 	dir := t.TempDir()
 	publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	for _, account := range []string{"", secondAccount} {
-		if d := Load(dir, account); d.Loaded() {
+		if d := Load(dir, account); d.Source != SourceEmbedded {
 			t.Fatalf("account %q got %s", account, d.Source)
 		}
 	}
-	if d := Load(dir, firstAccount); d.Source != SourceServer || d.Version != 4 || !strings.Contains(d.Section(SectionCore), "SERVER") {
+	if d := Load(dir, firstAccount); d.Source != SourceServer || d.Version != 4 || !strings.Contains(d.Core(), "SERVER") {
 		t.Fatalf("guide = %s v%d", d.Source, d.Version)
 	}
 	path := filepath.Join(t.TempDir(), "coach.md")
@@ -86,7 +87,7 @@ func TestLoadRejectsInvalidServerEnvelope(t *testing.T) {
 			if err := os.WriteFile(ServerPath(dir, firstAccount), data, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if d := Load(dir, firstAccount); d.Loaded() {
+			if d := Load(dir, firstAccount); d.Source != SourceEmbedded {
 				t.Fatalf("used invalid guide: %s v%d", d.Source, d.Version)
 			}
 		})
@@ -173,101 +174,39 @@ func serverSession(t *testing.T) Session {
 	return s
 }
 
-func TestSessionWaitsForGuideAndKeepsLocalMetrics(t *testing.T) {
+func TestSessionUsesTheEmbeddedGuideUntilAServerGuideArrives(t *testing.T) {
 	s := serverSession(t)
-	silent := func(out string) {
-		t.Helper()
-		if out != "" || len(s.Nudges()) != 0 {
-			t.Fatalf("delivery without guide: %q, %+v", out, s.Nudges())
-		}
+	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
+		t.Fatalf("start without a server guide: %q", out)
 	}
-	silent(s.Start(prof))
-	silent(s.Prompt(prof, "fix the failing test"))
-	fail := Call{Tool: "Bash", Input: "test", Failed: true}
-	silent(s.Tool(prof, nil, []Call{fail, fail, fail}, false))
-	s.update(func(st *state) {
-		if st.Calls != 3 || st.KindAt[kindFail] != 3 || len(st.Pending) != 1 || st.LastNudge != "" || st.Guide != "" {
-			t.Fatalf("unexpected tool state: %+v", st)
-		}
-	})
-	s.Stop("> **:: Terma tip:** run the narrowest test first.", false)
-
+	if g, _ := SessionGuide(s.StateDir, s.ID); g.Source != SourceEmbedded || g.Version != 10 {
+		t.Fatalf("guide = %+v", g)
+	}
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
-	out := s.Prompt(prof, "continue")
-	if got := s.Nudges(); !strings.Contains(out, "SERVER") || strings.Contains(out, "updated") || len(got) != 2 || got[0].Kind != kindCore || got[1].Kind != kindFail {
-		t.Fatalf("first prompt with guide: %q, %+v", out, got)
-	}
 	if out := s.Take(prof); out != "" {
-		t.Fatalf("repeated core: %q", out)
+		t.Fatalf("a server guide arriving resent the core: %q", out)
+	}
+	s.Compacted()
+	if out := s.Take(prof); !strings.Contains(out, "SERVER") {
+		t.Fatalf("after compaction: %q", out)
+	}
+	if g, _ := SessionGuide(s.StateDir, s.ID); g != (Guide{ID: DefaultID, Version: 4, Source: SourceServer}) {
+		t.Fatalf("guide = %+v", g)
 	}
 }
 
-func TestLegacySessionResendsCoreAndCheckIns(t *testing.T) {
-	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
-	if err := os.MkdirAll(filepath.Dir(s.path()), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	legacy := `{"version":3,"pack":"default","sections":{"check-ins":true}}`
-	if err := os.WriteFile(s.path(), []byte(legacy), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	d := s.load()
-	if out := s.Take(prof); out != render(d, prof, SectionCore, "") {
-		t.Fatalf("first core resend: %q", out)
-	}
-	for _, f := range []string{"/a.go", "/b.go", "/c.go"} {
-		s.Observe(Call{Tool: "Edit", Shape: f, Input: f, Edit: true})
-	}
-	if out := s.Take(prof); !strings.Contains(out, render(d, prof, SectionCheckIns, "")) {
-		t.Fatal("check-ins missing after legacy core resend")
-	}
-}
-
-func TestServerRevisionResendsCoreAndSectionsOnce(t *testing.T) {
-	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "FIRST")))
-	if out := s.Start(prof); !strings.Contains(out, "FIRST") || strings.Contains(out, "updated to") {
-		t.Fatalf("start: %q", out)
-	}
-	repeat := func(prompt string) string {
-		s.Prompt(prof, prompt)
-		return s.Prompt(prof, prompt)
-	}
-	section := render(testGuide(t), prof, SectionLoops, "")
-	if out := repeat("first repeated prompt"); !strings.Contains(out, section) {
-		t.Fatalf("first section missing: %q", out)
-	}
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SECOND")))
-	if out := s.Take(prof); !strings.HasPrefix(out, "Terma coach updated to v4.\n") || !strings.Contains(out, "SECOND") {
-		t.Fatalf("revision: %q", out)
-	}
-	if out := s.Take(prof); out != "" {
-		t.Fatalf("repeated update: %q", out)
-	}
-	if out := repeat("second repeated prompt"); !strings.Contains(out, section) {
-		t.Fatalf("section not reset: %q", out)
-	}
-	next := guideEnvelope(firstAccount, liveDoc(t, "5", "THIRD"))
-	next.Version = 5
-	publishGuide(t, s.StateDir, next)
-	if out := s.Prompt(prof, "next"); !strings.HasPrefix(out, "Terma coach updated to v5.\n") || !strings.Contains(out, "THIRD") {
-		t.Fatalf("new version: %q", out)
-	}
-	if out := s.Prompt(prof, "more"); out != "" {
-		t.Fatalf("repeated update: %q", out)
-	}
-}
-
-func TestWipingServerGuideStopsDelivery(t *testing.T) {
+func TestWipingTheServerGuideFallsBackToTheEmbeddedGuide(t *testing.T) {
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	s.Start(prof)
 	if err := WipeServer(s.StateDir, ""); err != nil {
 		t.Fatal(err)
 	}
-	if out := s.Take(prof); out != "" || len(s.Nudges()) != 0 {
-		t.Fatalf("after wipe: %q, %+v", out, s.Nudges())
+	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
+		t.Fatalf("after wipe: %q", out)
+	}
+	if g, _ := SessionGuide(s.StateDir, s.ID); g.Source != SourceEmbedded {
+		t.Fatalf("guide after wipe = %+v", g)
 	}
 }
 
@@ -286,69 +225,5 @@ func TestIdenticalServerCopyDoesNotReinject(t *testing.T) {
 	}
 	if out := s.Take(prof); out != "" {
 		t.Fatalf("identical copy: %q", out)
-	}
-}
-
-func TestCoachKeepsNoLocalMetricsAndRemovesLegacyState(t *testing.T) {
-	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
-	coachDir := filepath.Join(s.StateDir, DirName)
-	metrics := filepath.Join(coachDir, "metrics.jsonl")
-	s.Start(prof)
-	s.Interrupted()
-	if got := s.Take(prof); got == "" || len(s.Nudges()) != 1 || s.Nudges()[0].GuideSource != SourceServer {
-		t.Fatalf("interrupt nudge = %q, %+v", got, s.Nudges())
-	}
-	s.Stop("> **:: Terma tip:** run the narrowest test first.", false)
-	if _, err := os.Stat(metrics); !os.IsNotExist(err) {
-		t.Fatalf("coach wrote %s: %v", metrics, err)
-	}
-	override := filepath.Join(t.TempDir(), "coach.md")
-	if err := os.WriteFile(override, liveDoc(t, "7", "LOCAL"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := UseGuide(s.StateDir, override); err != nil {
-		t.Fatal(err)
-	}
-	legacy := []string{metrics, filepath.Join(coachDir, "coach.md"), filepath.Join(coachDir, "following", "list")}
-	for _, p := range legacy {
-		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte("old\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	RemoveLegacyCoachState(s.StateDir)
-	for _, p := range []string{metrics, filepath.Join(coachDir, "coach.md"), filepath.Join(coachDir, "following")} {
-		if _, err := os.Stat(p); !os.IsNotExist(err) {
-			t.Fatalf("%s left behind: %v", p, err)
-		}
-	}
-	for _, p := range []string{filepath.Join(coachDir, sessionsDir), OverridePath(s.StateDir), filepath.Join(coachDir, serverDir, firstAccount+".json")} {
-		if _, err := os.Stat(p); err != nil {
-			t.Fatalf("%s removed: %v", p, err)
-		}
-	}
-	RemoveLegacyCoachState(s.StateDir)
-	RemoveLegacyCoachState("")
-}
-
-func TestStartAfterARevisionResetsSections(t *testing.T) {
-	s := serverSession(t)
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "FIRST")))
-	s.Start(prof)
-	section := render(testGuide(t), prof, SectionLoops, "")
-	s.Prompt(prof, "first repeated prompt")
-	if out := s.Prompt(prof, "first repeated prompt"); !strings.Contains(out, section) {
-		t.Fatalf("first section missing: %q", out)
-	}
-	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SECOND")))
-	if out := s.Start(prof); !strings.Contains(out, "SECOND") {
-		t.Fatalf("start: %q", out)
-	}
-	s.Prompt(prof, "second repeated prompt")
-	if out := s.Prompt(prof, "second repeated prompt"); !strings.Contains(out, section) {
-		t.Fatalf("section not reset by start: %q", out)
 	}
 }

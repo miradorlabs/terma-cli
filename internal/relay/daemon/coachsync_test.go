@@ -3,8 +3,6 @@ package daemon
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -113,19 +111,4 @@ func TestCoachSyncSkipsInactiveAndServerKeyProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	worker.Pass(t.Context())
-}
-
-func TestCoachSyncRemovesLegacyCoachState(t *testing.T) {
-	dir := t.TempDir()
-	legacy := filepath.Join(dir, coach.DirName, "metrics.jsonl")
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(legacy, []byte("{}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	(&CoachSync{StateDir: dir}).Run(t.Context())
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatalf("metrics log left behind: %v", err)
-	}
 }

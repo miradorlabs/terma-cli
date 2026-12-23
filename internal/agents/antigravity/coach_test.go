@@ -10,8 +10,9 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
-	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
+
+const agyCoachGuide = "Terma coach v10 is observing"
 
 func agyCoachRun(t *testing.T, dir string, h func(context.Context, hookrun.Env) error, payload string) string {
 	t.Helper()
@@ -27,45 +28,28 @@ func agyCoachRun(t *testing.T, dir string, h func(context.Context, hookrun.Env) 
 	return got.InjectSteps[0].SystemMessage.SystemMessage
 }
 
-func TestAntigravityCoachInjectsAtInvocationZeroAndNudgesMidTurn(t *testing.T) {
+func TestAntigravityCoachDeliversTheCoreOncePerSession(t *testing.T) {
 	dir := t.TempDir()
 	hookruntest.CoachOn(t, dir)
-	if got := agyCoachRun(t, dir, preInvocation, `{"conversationId":"c1","invocationNum":0,"lastUserInput":"hi"}`); !strings.Contains(got, "Terma coach v8 is on") {
-		t.Fatalf("invocation 0 = %q", got)
+	if got := agyCoachRun(t, dir, preInvocation, `{"conversationId":"c1","invocationNum":0,"lastUserInput":"hi"}`); !strings.Contains(got, agyCoachGuide) {
+		t.Fatalf("first invocation = %q", got)
 	}
-	for _, c := range []string{"a", "b", "c"} {
-		agyCoachRun(t, dir, postToolUse, `{"conversationId":"c1","toolCall":{"name":"run_command","args":{"CommandLine":"go test `+c+`"}},"error":"exit status 1"}`)
+	agyCoachRun(t, dir, postToolUse, `{"conversationId":"c1","toolCall":{"name":"run_command","args":{"CommandLine":"go test"}},"error":"exit status 1"}`)
+	agyCoachRun(t, dir, stop, `{"conversationId":"c1","terminationReason":"NO_TOOL_CALL"}`)
+	for _, payload := range []string{`{"conversationId":"c1","invocationNum":1}`, `{"conversationId":"c1","invocationNum":0,"lastUserInput":"next"}`} {
+		if got := agyCoachRun(t, dir, preInvocation, payload); got != "" {
+			t.Fatalf("%s injected %q", payload, got)
+		}
 	}
-	if got := agyCoachRun(t, dir, preInvocation, `{"conversationId":"c1","invocationNum":3}`); !strings.Contains(got, "`run_command` has failed 3 times") {
-		t.Fatalf("mid-turn = %q", got)
+	if got := agyCoachRun(t, dir, preInvocation, `{"conversationId":"c2","invocationNum":0,"lastUserInput":"hi"}`); !strings.Contains(got, agyCoachGuide) {
+		t.Fatalf("other conversation = %q", got)
 	}
 }
 
-func TestAntigravityCoachReusesInvocationTurn(t *testing.T) {
-	root, dir, sp := hookruntest.Project(t)
-	hookruntest.CoachOn(t, dir)
-	env := hookrun.Env{StateDir: dir, Cwd: root, Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }, Stdout: &bytes.Buffer{}}
-	env.Stdin = strings.NewReader(`{"conversationId":"c1","invocationNum":0,"initialNumSteps":8,"lastUserInput":"hi"}`)
-	if err := preInvocation(t.Context(), env); err != nil {
-		t.Fatal(err)
-	}
-	for _, arg := range []string{"0", "1", "2", "3", "4", "5", "6", "7"} {
-		env.Stdin = strings.NewReader(`{"conversationId":"c1","toolCall":{"name":"run_command","args":{"CommandLine":"ls ` + arg + `"}}}`)
-		if err := postToolUse(t.Context(), env); err != nil {
-			t.Fatal(err)
-		}
-	}
-	env.Stdin = strings.NewReader(`{"conversationId":"c1","invocationNum":1,"initialNumSteps":10}`)
-	if err := preInvocation(t.Context(), env); err != nil {
-		t.Fatal(err)
-	}
-	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
-	if len(evs) != 2 {
-		t.Fatalf("nudges = %+v", evs)
-	}
-	for _, ev := range evs {
-		if ev.Attrs[semconv.TermaTurnIDKey] != "turn-8" {
-			t.Fatalf("nudge = %+v", ev)
-		}
+func TestAntigravityCoachOffInjectsNothing(t *testing.T) {
+	dir := t.TempDir()
+	hookruntest.CoachGuide(t, dir)
+	if got := agyCoachRun(t, dir, preInvocation, `{"conversationId":"c1","invocationNum":0,"lastUserInput":"hi"}`); got != "" {
+		t.Fatalf("coach off injected %q", got)
 	}
 }

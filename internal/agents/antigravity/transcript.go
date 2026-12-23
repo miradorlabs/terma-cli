@@ -121,13 +121,8 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 			}
 		}
 		sent := c.send(ctx, s, own)
-		if sent && *s.StepIndex > c.state.Step {
-			switch {
-			case c.acp && s.Type == "USER_INPUT":
-				coachTurn(e, c.in, s.Content)
-			case isAntigravityCompactionStep(s.Type):
-				coachCompacted(e, c.in)
-			}
+		if sent && *s.StepIndex > c.state.Step && isAntigravityCompactionStep(s.Type) {
+			coachCompacted(e, c.in)
 		}
 		return sent
 	})

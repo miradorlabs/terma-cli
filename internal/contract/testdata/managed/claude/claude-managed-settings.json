@@ -1,46 +1,12 @@
 {
   "hooks": {
-    "Interrupt": [
-      {
-        "matcher": "user",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -x \"$HOME/.local/bin/terma\" ] && \"$HOME/.local/bin/terma\" hook --user interrupt || true",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolBatch": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -x \"$HOME/.local/bin/terma\" ] && \"$HOME/.local/bin/terma\" hook --user post-tool-batch || true",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Agent|Task|Bash",
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Agent|Task",
         "hooks": [
           {
             "type": "command",
             "command": "[ -x \"$HOME/.local/bin/terma\" ] && \"$HOME/.local/bin/terma\" hook --user post-tool-use || true",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -x \"$HOME/.local/bin/terma\" ] && \"$HOME/.local/bin/terma\" hook --user post-tool-use-failure || true",
             "timeout": 10
           }
         ]

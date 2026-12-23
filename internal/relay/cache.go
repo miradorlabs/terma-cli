@@ -13,6 +13,13 @@ type lookupCache struct {
 	mu       sync.Mutex
 	claims   map[string]cachedClaim
 	policies map[string]cachedPolicy
+	guides   map[string]cachedGuide
+}
+
+type cachedGuide struct {
+	g  Guide
+	ok bool
+	at time.Time
 }
 
 type cachedClaim struct {
@@ -68,6 +75,26 @@ func (r *Relay) lookup(session string) (claim.Claim, bool) {
 		r.cache.mu.Unlock()
 	}
 	return c, ok
+}
+
+func (r *Relay) guide(session string) (Guide, bool) {
+	now := r.opts.Now()
+	ttl := r.opts.ClaimCacheTTL
+	if ttl > 0 {
+		r.cache.mu.Lock()
+		e, hit := r.cache.guides[session]
+		r.cache.mu.Unlock()
+		if hit && now.Sub(e.at) < ttl {
+			return e.g, e.ok
+		}
+	}
+	g, ok := r.opts.Guide(session)
+	if ttl > 0 {
+		r.cache.mu.Lock()
+		r.cache.guides[session] = cachedGuide{g: g, ok: ok, at: now}
+		r.cache.mu.Unlock()
+	}
+	return g, ok
 }
 
 func (r *Relay) resolve(c claim.Claim, lane string) (Policy, bool) {

@@ -2,8 +2,8 @@ package claude
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -49,7 +49,7 @@ func TestClaudeSettingsMergeKeepsUnknownKeys(t *testing.T) {
 	if len(doc.Hooks["PostToolUse"]) != 2 || doc.Hooks["PostToolUse"][0].Hooks[0].Command != "./lint.sh" {
 		t.Fatalf("existing PostToolUse hook lost: %+v", doc.Hooks["PostToolUse"])
 	}
-	if doc.Hooks["PostToolUse"][1].Matcher != "Edit|Write|MultiEdit|NotebookEdit|Agent|Task|Bash" || doc.Hooks["PostToolUse"][1].Hooks[0].Command != testCommand("post-tool-use") {
+	if doc.Hooks["PostToolUse"][1].Matcher != "Edit|Write|MultiEdit|NotebookEdit|Agent|Task" || doc.Hooks["PostToolUse"][1].Hooks[0].Command != testCommand("post-tool-use") {
 		t.Fatalf("terma hook wrong: %+v", doc.Hooks["PostToolUse"][1])
 	}
 	if len(doc.Hooks["SessionStart"]) != 1 || len(doc.Hooks["SessionEnd"]) != 1 {
@@ -159,69 +159,27 @@ func TestManagedSettings(t *testing.T) {
 	}
 }
 
-func TestNewHookEventsNeedARecentClaudeCode(t *testing.T) {
-	for version, want := range map[string]bool{"": true, "2.1.283": false, "2.1.334": false, "2.1.335": true, "2.2.0": true, "3.0.1": true, "garbage": false} {
-		if got := supportsNewEvents(version); got != want {
-			t.Errorf("supportsNewEvents(%q) = %v", version, got)
-		}
+func TestClaudeInstallRemovesRetiredTermaHooks(t *testing.T) {
+	root := t.TempDir()
+	var hooks []string
+	for _, h := range []struct{ event, hook string }{{"PreToolUse", "pre-tool-use"}, {"PostToolUseFailure", "post-tool-use-failure"}, {"PostToolBatch", "post-tool-batch"}, {"Interrupt", "interrupt"}} {
+		hooks = append(hooks, fmt.Sprintf(`%q:[{"hooks":[{"type":"command","command":"./mine.sh"}]},{"hooks":[{"type":"command","command":%q}]}]`, h.event, testCommand(h.hook)))
 	}
-	saved := claudeVersion
-	t.Cleanup(func() { claudeVersion = saved })
-	claudeVersion = func() string { return "2.1.283" }
-	plan, err := planUserHooks(t.TempDir(), func(e string) string { return "terma hook " + e }, true)
+	hookruntest.WriteFile(t, root, "settings.json", `{"hooks":{`+strings.Join(hooks, ",")+`}}`)
+	plan, err := planUserHooks(root, testCommand, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range plan.Changes {
-		if strings.Contains(string(c.After), `"Interrupt"`) || strings.Contains(string(c.After), `"PostToolBatch"`) || !strings.Contains(string(c.After), `"Stop"`) {
-			t.Fatalf("hooks for Claude Code 2.1.283:\n%s", c.After)
+	if err := hookmgr.Apply(root, plan); err != nil {
+		t.Fatal(err)
+	}
+	got := hookruntest.ReadFile(t, root, "settings.json")
+	for _, hook := range []string{"pre-tool-use", "post-tool-use-failure", "post-tool-batch", "interrupt"} {
+		if strings.Contains(got, "hook --user "+hook+" ||") {
+			t.Errorf("retired %s hook kept:\n%s", hook, got)
 		}
 	}
-}
-
-func TestClaudeVersionComesFromTheInstallPathWithoutRunningIt(t *testing.T) {
-	for _, layout := range []string{"versions/2.1.283", "2.1.283/claude"} {
-		root := t.TempDir()
-		target := filepath.Join(root, filepath.FromSlash(layout))
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		marker := filepath.Join(root, "ran")
-		if err := os.WriteFile(target, []byte("#!/bin/sh\ntouch "+marker+"\necho 2.1.283\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		bin := filepath.Join(root, "bin")
-		if err := os.MkdirAll(bin, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink(target, filepath.Join(bin, "claude")); err != nil {
-			t.Fatal(err)
-		}
-		t.Setenv("PATH", bin)
-		if got := claudeVersion(); got != "2.1.283" {
-			t.Errorf("%s: claudeVersion() = %q", layout, got)
-		}
-		if _, err := os.Stat(marker); err == nil {
-			t.Errorf("%s: claudeVersion ran the binary", layout)
-		}
-	}
-}
-
-func TestClaudeDowngradeRemovesOnlyOwnedNewEvents(t *testing.T) {
-	root := t.TempDir()
-	hookruntest.WriteFile(t, root, "settings.json", `{"hooks":{"Interrupt":[{"hooks":[{"type":"command","command":"./mine.sh"}]}]}}`)
-	for _, newer := range []bool{true, false} {
-		plan, err := planClaude(root, "settings.json", testCommand, true, newer)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := hookmgr.Apply(root, plan); err != nil {
-			t.Fatal(err)
-		}
-		got := hookruntest.ReadFile(t, root, "settings.json")
-		if !strings.Contains(got, "./mine.sh") || !strings.Contains(got, "hook --user stop") ||
-			strings.Contains(got, "hook --user interrupt") != newer || strings.Contains(got, "hook --user post-tool-batch") != newer {
-			t.Fatalf("wrong hooks with newer=%v: %s", newer, got)
-		}
+	if strings.Count(got, "./mine.sh") != 4 || !strings.Contains(got, "hook --user stop") {
+		t.Fatalf("install lost the person's hooks or its own:\n%s", got)
 	}
 }

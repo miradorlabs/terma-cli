@@ -1,73 +1,23 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
-const (
-	staleCoachSkill = "terma-coach"
-	noCoachGuide    = "no guide (not downloaded yet)"
-)
-
-func staleCoachSkillDirs(discovered []agents.AgentTools, home string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, at := range discovered {
-		for _, s := range at.Skills {
-			if !s.Managed || !strings.EqualFold(s.Name, staleCoachSkill) {
-				continue
-			}
-			path := s.Path
-			if rest, ok := strings.CutPrefix(path, "~/"); ok && home != "" {
-				path = filepath.Join(home, rest)
-			}
-			if !filepath.IsAbs(path) || seen[path] {
-				continue
-			}
-			if _, ok := agents.ReadManagedSkillMetadata(path, staleCoachSkill); ok {
-				seen[path] = true
-				out = append(out, path)
-			}
-		}
-	}
-	return out
-}
-
-func (app *App) removeStaleCoachSkills(say func(string)) error {
-	home, _ := os.UserHomeDir()
-	var errs []error
-	for _, dir := range staleCoachSkillDirs(app.agents.DiscoverTools(), home) {
-		if err := os.RemoveAll(dir); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		say("Removed the old Terma coach skill at " + dir + ".")
-	}
-	if err := errors.Join(errs...); err != nil {
-		return fmt.Errorf("remove old coach skills: %w", err)
-	}
-	return nil
-}
-
 func (app *App) coachSummary(now time.Time, getenv func(string) string) string {
 	state := notifications.State(app.stateDir, now, getenv)
 	if _, on := notifications.Active(app.stateDir, now); on && notifications.CoachOffEnv(getenv) == "" {
-		guide := noCoachGuide
 		if d := coach.Load(app.stateDir, app.coachAccount()); d.Loaded() {
-			guide = fmt.Sprintf("guide v%d", d.Version)
+			state += fmt.Sprintf(", %s guide v%d", d.Source, d.Version)
 		}
-		state += ", " + guide
 	}
 	return state + " (type `terma coach` for options)"
 }
@@ -90,9 +40,9 @@ func (app *App) runCoachCommand(cmd *cobra.Command, args []string) error {
 
 func (app *App) newCoachCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:    "coach [on|off|snooze|nudges <level>]",
+		Use:    "coach [on|off|snooze]",
 		Hidden: true,
-		Short:  "Turn the Terma coach on or off, snooze it, or set how often it nudges",
+		Short:  "Turn the Terma coach on or off, or snooze it",
 		Args:   cobra.ArbitraryArgs,
 		RunE:   app.runCoachCommand,
 	}
@@ -109,7 +59,7 @@ func (app *App) newCoachCommand() *cobra.Command {
 	cmd.AddCommand(&cobra.Command{
 		Use:    "guide [use <path>|reset]",
 		Hidden: true,
-		Short:  "Show the coach guide, override it with a local one (a coach.md file or a folder holding one), or reset to the server guide",
+		Short:  "Show the coach guide, override it with a local one (a coach.md file or a folder holding one), or reset to the server or built-in guide",
 		Args:   cobra.RangeArgs(0, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !app.stateReady() {
@@ -131,10 +81,6 @@ func (app *App) newCoachCommand() *cobra.Command {
 			}
 			d := coach.Load(app.stateDir, app.coachAccount())
 			switch {
-			case !d.Loaded() && len(args) == 1:
-				fmt.Fprintf(out, "coach guide reset; %s.\n", noCoachGuide)
-			case !d.Loaded():
-				fmt.Fprintln(out, noCoachGuide)
 			case len(args) == 0:
 				fmt.Fprintf(out, "%s v%d\n", d.Source, d.Version)
 			default:

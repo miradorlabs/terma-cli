@@ -74,7 +74,7 @@ func captureCodexReplies(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 			if !reply.At.IsZero() && !reply.At.After(at) {
 				at = reply.At
 			}
-			return e.Spool.Append(turns.Routed(r, reply.Cwd, spool.Event{Time: at, Name: semconv.TermaAssistantMessageEvent, SessionID: in.SessionID, TraceID: reply.TraceID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs}))
+			return e.Append(turns.Routed(r, reply.Cwd, spool.Event{Time: at, Name: semconv.TermaAssistantMessageEvent, SessionID: in.SessionID, TraceID: reply.TraceID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs}))
 		})
 		status = s
 		next.TitleDest, next.TitleMixed = titleDest, titleMixed

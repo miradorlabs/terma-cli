@@ -24,7 +24,7 @@ func deliverNotifications(ctx context.Context, env hookrun.Env, in *grokHookInpu
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coached, s := coachAfterTool(env, in)
+	coached := coachTake(env, in)
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, Agent{}.SourceSystem(), in.SessionID); ok {
 		intro := notifications.IntroWhen(grokWhen, notifications.InstructionFiles, notifications.AskWithTool("ask_user_question"))
@@ -34,12 +34,7 @@ func deliverNotifications(ctx context.Context, env hookrun.Env, in *grokHookInpu
 	if text == "" {
 		return nil
 	}
-	const hook = "PostToolUse"
-	if err := json.NewEncoder(env.Stdout).Encode(notifyOutput{notifyContext{HookEventName: hook, AdditionalContext: text}}); err != nil {
-		return err
-	}
-	env.EmitNudges(ctx, name, in.SessionID, hook, in.PromptID, s.Nudges())
-	return nil
+	return json.NewEncoder(env.Stdout).Encode(notifyOutput{notifyContext{HookEventName: "PostToolUse", AdditionalContext: text}})
 }
 
 const grokWhen = "This arrived mid-turn, after a tool call: finish the current task first."

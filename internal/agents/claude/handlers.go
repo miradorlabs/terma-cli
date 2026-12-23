@@ -29,15 +29,6 @@ type claudeHookInput struct {
 	ToolUseID           string          `json:"tool_use_id"`
 	ToolInput           claudeToolInput `json:"tool_input"`
 	ToolResponse        json.RawMessage `json:"tool_response"`
-	StopHookActive      bool            `json:"stop_hook_active"`
-	IsInterrupt         bool            `json:"is_interrupt"`
-	Reason              string          `json:"reason"`
-	ToolCalls           []struct {
-		ToolName  string          `json:"tool_name"`
-		ToolUseID string          `json:"tool_use_id"`
-		ToolInput json.RawMessage `json:"tool_input"`
-	} `json:"tool_calls"`
-	LastAssistantMessage string `json:"last_assistant_message"`
 }
 
 type claudeToolInput struct {
@@ -46,19 +37,7 @@ type claudeToolInput struct {
 	Edits        []struct {
 		FilePath string `json:"file_path"`
 	} `json:"edits"`
-	SubagentType string          `json:"subagent_type"`
-	Raw          json.RawMessage `json:"-"`
-}
-
-func (t *claudeToolInput) UnmarshalJSON(data []byte) error {
-	type plain claudeToolInput
-	var p plain
-	if err := json.Unmarshal(data, &p); err != nil {
-		return err
-	}
-	*t = claudeToolInput(p)
-	t.Raw = append(json.RawMessage(nil), data...)
-	return nil
+	SubagentType string `json:"subagent_type"`
 }
 
 func readClaudeInput(r io.Reader) (*claudeHookInput, error) {
@@ -80,7 +59,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if err := coachStart(ctx, env, in); err != nil {
+	if err := coachStart(env, in); err != nil {
 		env.Logf("coach: %v", err)
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
@@ -116,7 +95,6 @@ func stop(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	coachStop(env, in)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {
@@ -138,11 +116,6 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	}
 	if !session.ValidID(in.SessionID) {
 		return nil
-	}
-	if !session.ValidID(in.AgentID) {
-		if err := coachAfterTool(ctx, env, in); err != nil {
-			env.Logf("coach: %v", err)
-		}
 	}
 	if claudeReadTools[in.ToolName] {
 		return nil

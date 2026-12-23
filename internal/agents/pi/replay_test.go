@@ -59,6 +59,12 @@ type replayOptions struct {
 	CoachReply               string
 }
 
+type injected struct {
+	CustomType string `json:"customType"`
+	Content    string `json:"content"`
+	Display    bool   `json:"display"`
+}
+
 type hookCall struct {
 	Event   string
 	Payload map[string]any
@@ -79,19 +85,19 @@ type settle struct {
 }
 
 type replayed struct {
-	PID             int                        `json:"pid"`
-	Registered      int                        `json:"registered"`
-	Idle            bool                       `json:"idle"`
-	Errors          []string                   `json:"errors"`
-	Settled         []settle                   `json:"settled"`
-	EnvParent       *string                    `json:"envParent"`
-	Posts           []post                     `json:"posts"`
-	ShutdownMs      []float64                  `json:"shutdownMs"`
-	PrevDrained     bool                       `json:"prevDrained"`
-	HadPrev         bool                       `json:"hadPrev"`
-	ExporterVersion int                        `json:"exporterVersion"`
-	Dropped         int                        `json:"dropped"`
-	Rewritten       map[string]json.RawMessage `json:"rewritten"`
+	PID             int        `json:"pid"`
+	Registered      int        `json:"registered"`
+	Idle            bool       `json:"idle"`
+	Errors          []string   `json:"errors"`
+	Settled         []settle   `json:"settled"`
+	EnvParent       *string    `json:"envParent"`
+	Posts           []post     `json:"posts"`
+	ShutdownMs      []float64  `json:"shutdownMs"`
+	PrevDrained     bool       `json:"prevDrained"`
+	HadPrev         bool       `json:"hadPrev"`
+	ExporterVersion int        `json:"exporterVersion"`
+	Dropped         int        `json:"dropped"`
+	Injected        []injected `json:"injected"`
 	AuthRuns        int
 	Hooks           []hookCall
 	Spans           []otlpSpan
@@ -118,7 +124,7 @@ if [ -n "$TERMA_TEST_SLOW_HOOK" ] && [ "$1" = "$TERMA_TEST_SLOW_HOOK" ]; then
   sleep 0.3
 fi
 printf '%s\t%s\n' "$1" "$p" >> "$TERMA_TEST_HOOK_LOG"
-if [ "$1" = pi-coach-tool ] && [ -n "$TERMA_TEST_COACH_REPLY" ]; then
+if [ "$1" = pi-coach-prompt ] && [ -n "$TERMA_TEST_COACH_REPLY" ]; then
   printf '%s' "$TERMA_TEST_COACH_REPLY"
 fi
 exit 0

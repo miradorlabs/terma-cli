@@ -203,6 +203,7 @@ func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how 
 	if r.opts.Version != "" {
 		stamp(p, semconv.TermaVersionKey, r.opts.Version)
 	}
+	r.stampGuide(p)
 	home := ""
 	if r.rules.homeRelative(p) {
 		home = r.opts.HomeDir
@@ -220,6 +221,24 @@ func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how 
 	}
 	return true
 }
+
+func (r *Relay) stampGuide(p *part) {
+	for _, key := range guideKeys {
+		unstamp(p, key)
+	}
+	if r.opts.Guide == nil || p.session == "" {
+		return
+	}
+	g, ok := r.guide(p.session)
+	if !ok {
+		return
+	}
+	stamp(p, semconv.TermaGuideIDKey, g.ID)
+	stampValue(p, semconv.TermaGuideVersionKey, &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: int64(g.Version)}})
+	stamp(p, semconv.TermaGuideSourceKey, g.Source)
+}
+
+var guideKeys = []string{semconv.TermaGuideIDKey, semconv.TermaGuideVersionKey, semconv.TermaGuideSourceKey}
 
 func (r *Relay) lose(p *part) {
 	r.stats.dropped(p.signal, p.lost, p.records)

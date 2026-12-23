@@ -61,9 +61,9 @@ func TestEventNamesAreStable(t *testing.T) {
 	t.Parallel()
 	want := []string{
 		"antigravity-post-invocation", "antigravity-post-tool-use", "antigravity-pre-invocation", "antigravity-stop",
-		"codex-interrupt", "codex-notify", "codex-permission-request", "codex-post-tool-use", "codex-pre-tool-use", "codex-session-end", "codex-session-start", "codex-stop",
+		"codex-notify", "codex-permission-request", "codex-post-tool-use", "codex-pre-tool-use", "codex-session-end", "codex-session-start", "codex-stop",
 		"codex-subagent-start", "codex-subagent-stop", "codex-user-prompt-submit",
-		"copilot-post-tool-use", "copilot-post-tool-use-failure", "copilot-prompt", "copilot-session-end", "copilot-session-start", "copilot-stop",
+		"copilot-post-tool-use", "copilot-prompt", "copilot-session-end", "copilot-session-start", "copilot-stop",
 		"cursor-after-agent-response", "cursor-before-submit-prompt", "cursor-file-edit", "cursor-post-tool-use",
 		"cursor-post-tool-use-failure", "cursor-pre-compact", "cursor-session-end", "cursor-session-start",
 		"cursor-stop", "cursor-subagent-stop",
@@ -71,12 +71,11 @@ func TestEventNamesAreStable(t *testing.T) {
 		"grok-post-tool-use", "grok-session-end", "grok-session-start", "grok-stop", "grok-subagent-start",
 		"grok-user-prompt-submit",
 		"hermes-file-edit", "hermes-prompt", "hermes-session-end", "hermes-session-start", "hermes-tool-reach",
-		"interrupt",
 		"muse-drain", "muse-interrupt", "muse-post-tool-batch", "muse-post-tool-use", "muse-session-end", "muse-session-start", "muse-stop",
-		"omp-command", "omp-compaction", "omp-context", "omp-file-edit", "omp-interrupt", "omp-notify", "omp-prompt", "omp-session-end", "omp-session-start", "omp-skill", "omp-stop", "omp-title", "omp-tool", "omp-tool-reach",
-		"opencode-compact", "opencode-file-edit", "opencode-idle", "opencode-interrupt", "opencode-notify", "opencode-prompt", "opencode-session-end", "opencode-session-start", "opencode-stop", "opencode-tool", "opencode-tool-reach",
-		"pi-coach-compact", "pi-coach-prompt", "pi-coach-stop", "pi-coach-tool", "pi-command", "pi-file-edit", "pi-prompt", "pi-session-end", "pi-session-start", "pi-tool-reach",
-		"post-tool-batch", "post-tool-use", "post-tool-use-failure", "pre-tool-use", "session-end", "session-start", "stop", "stop-failure", "subagent-start", "subagent-stop",
+		"omp-command", "omp-compaction", "omp-context", "omp-file-edit", "omp-notify", "omp-prompt", "omp-session-end", "omp-session-start", "omp-skill", "omp-title", "omp-tool-reach",
+		"opencode-compact", "opencode-file-edit", "opencode-idle", "opencode-notify", "opencode-prompt", "opencode-session-end", "opencode-session-start", "opencode-tool", "opencode-tool-reach",
+		"pi-coach-compact", "pi-coach-prompt", "pi-command", "pi-file-edit", "pi-prompt", "pi-session-end", "pi-session-start", "pi-tool-reach",
+		"post-tool-use", "pre-tool-use", "session-end", "session-start", "stop", "stop-failure", "subagent-start", "subagent-stop",
 		"user-prompt-submit",
 	}
 	got := slices.Sorted(maps.Keys(reg.Handlers()))

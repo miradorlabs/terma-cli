@@ -21,7 +21,6 @@ var copilotHooks = []struct {
 	{"SessionStart", "copilot-session-start"},
 	{"UserPromptSubmit", "copilot-prompt"},
 	{"PostToolUse", "copilot-post-tool-use"},
-	{"PostToolUseFailure", "copilot-post-tool-use-failure"},
 	{"Stop", "copilot-stop"},
 	{"SessionEnd", "copilot-session-end"},
 }

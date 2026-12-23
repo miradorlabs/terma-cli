@@ -91,9 +91,6 @@ type codexHookInput struct {
 	Prompt         string          `json:"prompt"`
 	ToolUseID      string          `json:"tool_use_id"`
 	ToolInput      json.RawMessage `json:"tool_input"`
-	ToolResponse   json.RawMessage `json:"tool_response"`
-	StopHookActive bool            `json:"stop_hook_active"`
-	LastMessage    string          `json:"last_assistant_message"`
 }
 
 func codexDesktopRoute(e hookrun.Env, r *hookrun.Repo) bool {
@@ -117,7 +114,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if err := coachStart(ctx, env, in); err != nil {
+	if err := coachStart(env, in); err != nil {
 		env.Logf("coach: %v", err)
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
@@ -143,9 +140,6 @@ func stop(ctx context.Context, env hookrun.Env) error {
 	if err != nil {
 		env.Logf("%v", err)
 		return nil
-	}
-	if err := coachStop(env, in); err != nil {
-		env.Logf("coach: %v", err)
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
@@ -184,9 +178,6 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	}
 	if !session.ValidID(in.SessionID) {
 		return nil
-	}
-	if err := coachAfterTool(ctx, env, in); err != nil {
-		env.Logf("coach: %v", err)
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	sess := session.Session{ID: in.SessionID, Tool: codexTool, Model: in.Model}

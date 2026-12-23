@@ -95,7 +95,7 @@ func compaction(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if s, ok := env.OpenCoach(name, in.SessionID, in.Cwd); ok {
+	if s, ok := env.OpenCoach(name, in.SessionID); ok {
 		s.Compacted()
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)

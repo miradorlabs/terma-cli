@@ -28,18 +28,15 @@ func (Agent) Installed(ctx context.Context) bool { return exporter{}.Detect(ctx)
 
 func (Agent) Events() map[string]agents.Handler {
 	return map[string]agents.Handler{
-		"session-start":         sessionStart,
-		"session-end":           sessionEnd,
-		"pre-tool-use":          preToolUse,
-		"post-tool-use":         postToolUse,
-		"post-tool-use-failure": postToolUseFailure,
-		"post-tool-batch":       postToolBatch,
-		"interrupt":             interrupt,
-		"stop":                  stop,
-		"stop-failure":          stopFailure,
-		"user-prompt-submit":    userPromptSubmit,
-		"subagent-start":        subagentStart,
-		"subagent-stop":         subagentStop,
+		"session-start":      sessionStart,
+		"session-end":        sessionEnd,
+		"pre-tool-use":       preToolUse,
+		"post-tool-use":      postToolUse,
+		"stop":               stop,
+		"stop-failure":       stopFailure,
+		"user-prompt-submit": userPromptSubmit,
+		"subagent-start":     subagentStart,
+		"subagent-stop":      subagentStop,
 	}
 }
 

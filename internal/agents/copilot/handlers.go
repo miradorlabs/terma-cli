@@ -15,23 +15,15 @@ import (
 )
 
 type hookInput struct {
-	SessionID      string          `json:"session_id"`
-	Cwd            string          `json:"cwd"`
-	Prompt         string          `json:"prompt"`
-	ToolName       string          `json:"tool_name"`
-	ToolUseID      string          `json:"tool_use_id"`
-	ToolCallID     string          `json:"tool_call_id"`
-	ToolInput      json.RawMessage `json:"tool_input"`
-	TranscriptPath string          `json:"transcript_path"`
-	TranscriptAlt  string          `json:"transcriptPath"`
-	StopHookActive bool            `json:"stop_hook_active"`
-	ToolResult     struct {
+	SessionID  string          `json:"session_id"`
+	Cwd        string          `json:"cwd"`
+	Prompt     string          `json:"prompt"`
+	ToolName   string          `json:"tool_name"`
+	ToolInput  json.RawMessage `json:"tool_input"`
+	ToolResult struct {
 		ResultType string `json:"result_type"`
-		Text       string `json:"text_result_for_llm"`
 	} `json:"tool_result"`
 }
-
-func (in *hookInput) transcript() string { return cmp.Or(in.TranscriptPath, in.TranscriptAlt) }
 
 var editTools = map[string]bool{
 	"Edit": true, "Write": true, "MultiEdit": true, "NotebookEdit": true,
@@ -58,7 +50,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coachStart(ctx, env, in)
+	coachStart(env, in)
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil
@@ -108,7 +100,6 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coachTool(ctx, env, in, "PostToolUse")
 	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
 		return nil
 	}
@@ -175,20 +166,11 @@ func editedPaths(raw json.RawMessage) []string {
 	return out
 }
 
-func postToolUseFailure(ctx context.Context, env hookrun.Env) error {
-	if in, ok := readInput(env); ok {
-		env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-		coachTool(ctx, env, in, "PostToolUseFailure")
-	}
-	return nil
-}
-
 func stop(ctx context.Context, env hookrun.Env) error {
 	in, ok := readInput(env)
 	if !ok {
 		return nil
 	}
-	coachStop(env, in)
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {

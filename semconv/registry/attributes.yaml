@@ -164,72 +164,15 @@ attributes:
     brief: The agent hook that produced the record.
     examples: ["PermissionRequest", "afterAgentResponse"]
 
-  # Coach deliveries.
-  - key: terma.nudge.kind
-    type:
-      members:
-        - id: core
-          value: core
-          brief: Core guide instructions.
-          stability: development
-        - id: fail
-          value: fail
-          brief: Repeated tool failures.
-          stability: development
-        - id: loop
-          value: loop
-          brief: Repeated identical tool calls.
-          stability: development
-        - id: prompt
-          value: prompt
-          brief: A repeated prompt.
-          stability: development
-        - id: bigturn
-          value: bigturn
-          brief: A large turn.
-          stability: development
-        - id: revert
-          value: revert
-          brief: A repeated edit after a revert.
-          stability: development
-        - id: interrupt
-          value: interrupt
-          brief: An interrupted turn.
-          stability: development
-        - id: stop_no_test
-          value: stop_no_test
-          brief: A turn that ended with untested code changes.
-          stability: development
-        - id: backstop
-          value: backstop
-          brief: A backstop reminder.
-          stability: development
-        - id: delegate
-          value: delegate
-          brief: A suggestion to delegate work.
-          stability: development
-        - id: brief
-          value: brief
-          brief: A suggestion to clarify the task brief.
-          stability: development
-    stability: development
-    brief: The kind of coaching delivered to the agent.
-  - key: terma.nudge.tool
-    type: string
-    stability: development
-    brief: The tool that triggered the nudge, if any.
-  - key: terma.nudge.count
-    type: int
-    stability: development
-    brief: The number of occurrences that triggered the nudge, or zero when inapplicable.
+  # Coach guide.
   - key: terma.guide.id
     type: string
     stability: development
-    brief: The id of the guide used to render the nudge.
+    brief: The id of the coach guide most recently delivered into the session's context.
   - key: terma.guide.version
     type: int
     stability: development
-    brief: The version of the guide used to render the nudge.
+    brief: The version of the coach guide most recently delivered into the session's context.
   - key: terma.guide.source
     type:
       members:
@@ -237,12 +180,16 @@ attributes:
           value: server
           brief: The guide supplied by the server.
           stability: development
+        - id: embedded
+          value: embedded
+          brief: The guide built into terma, used when no server guide has been downloaded.
+          stability: development
         - id: override
           value: override
           brief: A locally selected guide.
           stability: development
     stability: development
-    brief: Where the guide used to render the nudge came from.
+    brief: Where the coach guide most recently delivered into the session's context came from.
 
   # Observations and evidence.
   - key: terma.observation.id
