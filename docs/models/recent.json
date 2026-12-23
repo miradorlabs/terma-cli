@@ -1,7 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T06:20:35.355162777Z",
+  "generated_at": "2026-12-23T07:13:33.545196417Z",
   "events": [
+    {
+      "at": "2026-12-23T07:13:33.545196417Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Context window: 1,048,576 → 131,072",
+        "Max output: 393,216 → 4,096"
+      ]
+    },
     {
       "at": "2026-12-23T06:20:35.355162777Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1928,19 +1940,6 @@
       "event": "listed",
       "changes": 0,
       "highlights": []
-    },
-    {
-      "at": "2026-12-21T19:37:31.746835842Z",
-      "model": "claude-opus-5-5",
-      "vendor": "anthropic",
-      "name": "Claude Opus 5.5",
-      "event": "changed",
-      "changes": 8,
-      "highlights": [
-        "Alias: no longer stated (was claude-opus-5-5)",
-        "Description: no longer stated (was For long-running agentic coding and knowledge work)",
-        "Latency: no longer stated (was moderate)"
-      ]
     }
   ]
 }
