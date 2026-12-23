@@ -172,6 +172,20 @@ func TestARefreshThatWaitedBehindAFailedOneDoesNotSucceedOnAnExpiredToken(t *tes
 	})
 }
 
+func TestARefreshThatWaitedDoesNotSucceedOnATokenRefusedMeanwhile(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := &delayingTransport{srv: newRotationServer()}
+		c := startProcess(t, signedInDir(t, expiredPair()), d)
+		waiting := c.currentGen()
+		if err := c.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		d.answer = &delayedAnswer{status: 503, seconds: 420}
+		requireUnavailable(t, c.RefreshRefused(t.Context(), TokenSHA256(c.Credential().AccessToken)))
+		requireUnavailable(t, c.refreshIfCurrent(t.Context(), waiting, func(_, current *auth.Credential) bool { return c.needsRenewal(current) }))
+	})
+}
+
 func TestNothingIsSentBeforeTheServersDelayIsOver(t *testing.T) {
 	for _, tc := range []struct {
 		name      string

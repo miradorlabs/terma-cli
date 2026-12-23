@@ -114,21 +114,23 @@ func (c *Client) currentGen() uint64 {
 
 func (c *Client) refreshIfNeeded(ctx context.Context) error {
 	c.mu.Lock()
-	needs := c.apiKey == "" && c.credential != nil && c.credential.RefreshToken != "" && needsRenewal(c.credential, c.refusedAccess)
+	held, gen := c.credential, c.tokenGen
 	pending := c.profile != "" && len(c.unsaved) > 0
-	gen, refused := c.tokenGen, c.refusedAccess
 	c.mu.Unlock()
-	if !needs {
+	if !c.canRefresh() || !c.needsRenewal(held) {
 		if pending {
 			return c.saveUnsaved(ctx)
 		}
 		return nil
 	}
-	return c.refreshIfCurrent(ctx, gen, func(_, current *auth.Credential) bool { return needsRenewal(current, refused) })
+	return c.refreshIfCurrent(ctx, gen, func(_, current *auth.Credential) bool { return c.needsRenewal(current) })
 }
 
-func needsRenewal(cred *auth.Credential, refusedSHA256 string) bool {
-	return cred.Expired() || refusedSHA256 != "" && TokenSHA256(cred.AccessToken) == refusedSHA256
+func (c *Client) needsRenewal(cred *auth.Credential) bool {
+	c.mu.Lock()
+	refused := c.refusedAccess
+	c.mu.Unlock()
+	return cred.Expired() || TokenSHA256(cred.AccessToken) == refused
 }
 
 func (c *Client) saveUnsaved(ctx context.Context) error {
@@ -182,7 +184,7 @@ func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeem
 		if c.retired() {
 			return errRetired
 		}
-		if !c.Credential().Expired() {
+		if !c.needsRenewal(c.Credential()) {
 			return nil
 		}
 	}
@@ -215,7 +217,9 @@ func (c *Client) RefreshRefused(ctx context.Context, refusedSHA256 string) error
 		return err
 	}
 	defer unlock()
-	return c.refresh(ctx, func(_, current *auth.Credential) bool { return needsRenewal(current, refused) })
+	return c.refresh(ctx, func(_, current *auth.Credential) bool {
+		return TokenSHA256(current.AccessToken) == refused || c.needsRenewal(current)
+	})
 }
 
 func TokenSHA256(token string) string {
