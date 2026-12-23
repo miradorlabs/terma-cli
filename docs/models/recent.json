@@ -1,7 +1,29 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T17:10:49.826994687Z",
+  "generated_at": "2026-12-23T00:29:28.419930561Z",
   "events": [
+    {
+      "at": "2026-12-23T00:29:28.419930561Z",
+      "model": "qwen3-next-80b-a3b-instruct",
+      "vendor": "alibaba",
+      "name": "Qwen3 Next 80B A3B Instruct",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 235,929 → 16,384"
+      ]
+    },
+    {
+      "at": "2026-12-23T00:29:28.419930561Z",
+      "model": "muse-ember",
+      "vendor": "meta",
+      "name": "Muse Ember",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 524,288 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-22T17:10:49.826994687Z",
       "model": "voxtral-small-latest",
@@ -1922,32 +1944,6 @@
         "Endpoint added: v1/batches",
         "Endpoint removed: v1/batch",
         "Platform id: no longer stated (was Amazon Bedrock openai.gpt-oss-20b)"
-      ]
-    },
-    {
-      "at": "2026-12-18T22:10:25.305246362Z",
-      "model": "gpt-oss-120b",
-      "vendor": "openai",
-      "name": "gpt-oss-120b",
-      "event": "changed",
-      "changes": 4,
-      "highlights": [
-        "Endpoint added: v1/batches",
-        "Endpoint removed: v1/batch",
-        "Platform id: no longer stated (was Amazon Bedrock openai.gpt-oss-120b)"
-      ]
-    },
-    {
-      "at": "2026-12-18T22:10:25.305246362Z",
-      "model": "gpt-6.3-astra",
-      "vendor": "openai",
-      "name": "GPT-6.3 Astra",
-      "event": "changed",
-      "changes": 4,
-      "highlights": [
-        "Endpoint added: v1/batches",
-        "Endpoint removed: v1/batch",
-        "Platform id: no longer stated (was Google Cloud gpt-6.3-astra)"
       ]
     }
   ]

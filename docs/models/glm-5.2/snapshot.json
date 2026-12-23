@@ -32,7 +32,7 @@
   "provenance": {
     "context_window": {
       "models.dev": 1000000,
-      "openrouter": 1048576
+      "openrouter": 1024000
     },
     "default_effort": {
       "openrouter": "high"
@@ -50,7 +50,7 @@
     },
     "max_output": {
       "models.dev": 131072,
-      "openrouter": 943718
+      "openrouter": 128000
     },
     "name": {
       "models.dev": "GLM-5.2",
@@ -97,8 +97,7 @@
     }
   },
   "disagreements": [
-    "name",
-    "max_output"
+    "name"
   ],
   "sources": {
     "models.dev": "https://models.dev",

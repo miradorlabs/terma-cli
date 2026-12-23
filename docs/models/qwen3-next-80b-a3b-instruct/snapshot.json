@@ -12,7 +12,7 @@
       "text"
     ],
     "knowledge_cutoff": "2025-09-30",
-    "max_output": 235929,
+    "max_output": 16384,
     "name": "Qwen3 Next 80B A3B Instruct",
     "output_modalities": [
       "text"
@@ -32,7 +32,7 @@
       "openrouter": "2025-09-30"
     },
     "max_output": {
-      "openrouter": 235929
+      "openrouter": 16384
     },
     "name": {
       "openrouter": "Qwen3 Next 80B A3B Instruct"
