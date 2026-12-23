@@ -1,7 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T05:37:47.966479543Z",
+  "generated_at": "2026-12-23T06:20:35.355162777Z",
   "events": [
+    {
+      "at": "2026-12-23T06:20:35.355162777Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Context window: 131,072 → 1,048,576",
+        "Max output: 4,096 → 393,216"
+      ]
+    },
     {
       "at": "2026-12-23T05:37:47.966479543Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1928,19 +1940,6 @@
         "Alias: no longer stated (was claude-opus-5-5)",
         "Description: no longer stated (was For long-running agentic coding and knowledge work)",
         "Latency: no longer stated (was moderate)"
-      ]
-    },
-    {
-      "at": "2026-12-21T18:52:33.327372647Z",
-      "model": "claude-sonnet-5-5",
-      "vendor": "anthropic",
-      "name": "Claude Sonnet 5.5",
-      "event": "changed",
-      "changes": 3,
-      "highlights": [
-        "Claude Code stopped using it as its opusplan alias",
-        "Claude Code stopped using it as its sonnet alias",
-        "Claude Code stopped using it as its sonnet[1m] alias"
       ]
     }
   ]
