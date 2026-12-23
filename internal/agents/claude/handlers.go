@@ -117,6 +117,9 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !session.ValidID(in.SessionID) {
 		return nil
 	}
+	if err := coachTake(env, in, "PostToolUse", ""); err != nil {
+		env.Logf("coach: %v", err)
+	}
 	if claudeReadTools[in.ToolName] {
 		return nil
 	}

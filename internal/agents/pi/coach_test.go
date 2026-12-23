@@ -85,3 +85,14 @@ func TestPiReplayForwardsEachCompactionToTheCoach(t *testing.T) {
 		}
 	}
 }
+
+func TestPiGuideReachesAnOpenSession(t *testing.T) {
+	for _, event := range []string{eventCoachPrompt, eventCoachTool} {
+		t.Run(event, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.GuideReachesAnOpenSession(t, dir, func() string {
+				return piCoachRun(t, dir, int(time.Now().Unix())-1_800_000_000+1, event, map[string]any{})
+			})
+		})
+	}
+}

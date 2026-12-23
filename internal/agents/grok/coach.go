@@ -7,12 +7,10 @@ import (
 
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's AGENTS.md"}
 
-func coachTake(env hookrun.Env, in *grokHookInput) string {
-	if in.child() {
-		return ""
+func openCoach(env hookrun.Env, in *grokHookInput) coach.Session {
+	s, ok := env.OpenCoach(name, in.SessionID)
+	if !ok || in.child() {
+		return coach.Session{}
 	}
-	if s, ok := env.OpenCoach(name, in.SessionID); ok {
-		return s.Take(coachProfile)
-	}
-	return ""
+	return s
 }

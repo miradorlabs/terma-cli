@@ -225,16 +225,42 @@ func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how 
 
 func (r *Relay) stampGuide(p *part, how attribution) {
 	session := cmp.Or(how.session, r.sessionForIn(p.idx, p.session))
-	if r.opts.Guide == nil || session == "" || strings.HasPrefix(session, procPrefix) {
+	if r.opts.Guides == nil || session == "" || strings.HasPrefix(session, procPrefix) {
 		return
 	}
-	g, ok := r.guide(p.account, session)
-	if !ok {
-		return
+	now := r.opts.Now()
+	guides := r.guides(p.account, session, nonZeroTime(p.endAt, now))
+	inForce := func(at time.Time) int { return guideAt(guides, nonZeroTime(at, nonZeroTime(p.arrived, now))) }
+	pieces := []*part{p}
+	if inForce(p.startAt) != inForce(p.endAt) {
+		pieces = partitionPart(p, func(iv timeInterval) string {
+			if p.signal == Metrics {
+				return strconv.Itoa(inForce(unixTime(iv.end)))
+			}
+			return strconv.Itoa(inForce(unixTime(iv.start)))
+		})
 	}
-	stamp(p, semconv.TermaGuideIDKey, g.ID)
-	stampValue(p, semconv.TermaGuideVersionKey, &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: int64(g.Version)}})
-	stamp(p, semconv.TermaGuideSourceKey, g.Source)
+	for _, pc := range pieces {
+		i := inForce(pc.at)
+		if i < 0 || guides[i].ID == "" {
+			continue
+		}
+		stamp(pc, semconv.TermaGuideIDKey, guides[i].ID)
+		stampValue(pc, semconv.TermaGuideVersionKey, &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: int64(guides[i].Version)}})
+		stamp(pc, semconv.TermaGuideSourceKey, guides[i].Source)
+	}
+	if len(pieces) > 1 {
+		p.msg = joinPieces(p.signal, pieces)
+	}
+}
+
+func guideAt(guides []Guide, at time.Time) int {
+	for i := len(guides) - 1; i >= 0; i-- {
+		if !guides[i].Since.After(at) {
+			return i
+		}
+	}
+	return -1
 }
 
 var guideKeys = []string{semconv.TermaGuideIDKey, semconv.TermaGuideVersionKey, semconv.TermaGuideSourceKey}

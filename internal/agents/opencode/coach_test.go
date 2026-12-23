@@ -127,3 +127,16 @@ func TestOpenCodeHeadlessRunIsNotCoached(t *testing.T) {
 		t.Fatalf("under opencode run: %v\n%s", err, out)
 	}
 }
+
+func TestOpenCodeGuideReachesAnOpenSession(t *testing.T) {
+	for _, event := range []string{eventNotify, eventCoachTool} {
+		t.Run(event, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.GuideReachesAnOpenSession(t, dir,
+				func() string { return ocCoachRun(t, dir, event, `{"session_id":"ses_1"}`, ocOn) },
+				func() string {
+					return ocCoachRun(t, dir, event, `{"session_id":"ses_1","parent_session_id":"ses_p"}`, ocOn)
+				})
+		})
+	}
+}

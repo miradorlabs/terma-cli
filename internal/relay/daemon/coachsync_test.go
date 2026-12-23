@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -111,4 +112,25 @@ func TestCoachSyncSkipsInactiveAndServerKeyProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	worker.Pass(t.Context())
+}
+
+func TestCoachSyncFetchesAsSoonAsTheRelayStarts(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		began := time.Now()
+		var fetched []time.Duration
+		worker := CoachSync{StateDir: t.TempDir(), Getenv: func(string) string { return "" }, Deps: Deps{
+			LoadConfig: func() (*config.Config, error) { return &config.Config{}, nil },
+			SyncCoachGuide: func(context.Context, *config.Config) error {
+				fetched = append(fetched, time.Since(began))
+				return nil
+			},
+		}}
+		ctx, cancel := context.WithCancel(t.Context())
+		go worker.Run(ctx)
+		synctest.Wait()
+		cancel()
+		if len(fetched) != 1 || fetched[0] != 0 {
+			t.Fatalf("fetched at %v, want once at the start", fetched)
+		}
+	})
 }

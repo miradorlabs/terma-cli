@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -92,10 +91,9 @@ func antigravityAck(env hookrun.Env) {
 }
 
 func preInvocation(ctx context.Context, env hookrun.Env) error {
-	inject, coached := "", ""
-	defer func() { antigravityRespond(env, coach.Join(coached, inject)) }()
 	in, ok := antigravityInput(env)
 	if !ok {
+		antigravityAck(env)
 		return nil
 	}
 	env.Cwd = in.cwd(env.Cwd)
@@ -103,20 +101,28 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 	invocation, _, invocationKnown := hookrun.JSONNumber(in.InvocationNum, true)
 	steps, _, stepsKnown := hookrun.JSONNumber(in.InitialNumSteps, true)
 	first := (!invocationKnown || invocation == 0) && (!stepsKnown || steps <= 1)
-	if !acp && invocationKnown && invocation == 0 {
-		inject = antigravityCommand(env, in.LastUserInput)
-	}
-	if inject == "" {
-		coached = coachTake(env, in)
+	prompted := !acp && invocationKnown && invocation == 0
+	command := ""
+	if prompted {
+		command = antigravityCommand(env, in.LastUserInput)
 	}
 	r, err := env.Repo(ctx)
+	var delivered error
+	switch {
+	case command != "":
+		delivered = antigravityRespond(env, command)
+	case prompted && err == nil:
+		delivered = coachTake(env, in, antigravityNotifications(ctx, env, in.id()))
+	default:
+		delivered = coachTake(env, in, "")
+	}
+	if delivered != nil {
+		env.Logf("coach: %v", delivered)
+	}
 	if err != nil {
 		env.Logf("not in a git repository: %v", err)
 		antigravitySkipCalls(env, in)
 		return nil
-	}
-	if !acp && invocationKnown && invocation == 0 && inject == "" {
-		inject = antigravityNotifications(ctx, env, in.id())
 	}
 	if !acp && invocationKnown && invocation != 0 {
 		return nil

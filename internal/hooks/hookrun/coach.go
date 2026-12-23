@@ -7,7 +7,7 @@ import (
 
 func (e Env) OpenCoach(harness, sessionID string) (coach.Session, bool) {
 	account := e.CoachAccount()
-	if account == sendas.AccountUnreadable {
+	if account == sendas.AccountUnreadable || e.Stdout == nil {
 		return coach.Session{}, false
 	}
 	s, ok := coach.Open(e.StateDir, account, e.Getenv, harness, sessionID, e.Time())

@@ -17,13 +17,15 @@ type coachInput struct {
 
 const (
 	eventCoachPrompt  = name + "-coach-prompt"
+	eventCoachTool    = name + "-coach-tool"
 	eventCoachCompact = name + "-coach-compact"
 	eventCommand      = name + "-command"
 )
 
 func coachEvents() map[string]agents.Handler {
 	return map[string]agents.Handler{
-		eventCoachPrompt:  coachPrompt,
+		eventCoachPrompt:  coachTake,
+		eventCoachTool:    coachTake,
 		eventCoachCompact: coachCompact,
 		eventCommand:      coachCommand,
 	}
@@ -38,26 +40,21 @@ func readCoach(env hookrun.Env) (*coachInput, bool) {
 	return in, true
 }
 
-func openCoach(env hookrun.Env) (coach.Session, bool) {
+func openCoach(env hookrun.Env) coach.Session {
 	in, ok := readCoach(env)
 	if !ok {
-		return coach.Session{}, false
+		return coach.Session{}
 	}
-	return env.OpenCoach(name, in.SessionID)
+	s, _ := env.OpenCoach(name, in.SessionID)
+	return s
 }
 
-func coachPrompt(_ context.Context, env hookrun.Env) error {
-	s, ok := openCoach(env)
-	if !ok {
-		return nil
-	}
-	return env.WriteCoach(s.Take(coachProfile))
+func coachTake(_ context.Context, env hookrun.Env) error {
+	return openCoach(env).Take(coachProfile, env.WriteCoach)
 }
 
 func coachCompact(_ context.Context, env hookrun.Env) error {
-	if s, ok := openCoach(env); ok {
-		s.Compacted()
-	}
+	openCoach(env).Compacted()
 	return nil
 }
 

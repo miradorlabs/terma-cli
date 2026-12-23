@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
@@ -26,15 +25,11 @@ func promptNotifications(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coached := ""
-	if s, ok := env.OpenCoach(name, in.SessionID); ok {
-		coached = s.Take(coachProfile)
-	}
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, Agent{}.SourceSystem(), in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask")), d)
 	}
-	return env.WriteCoach(coach.Join(coached, note))
+	return coachTake(env, in, note)
 }
 
 type ompCommandInput struct {

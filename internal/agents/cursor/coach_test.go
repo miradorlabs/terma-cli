@@ -89,11 +89,11 @@ func TestCursorCoachOffDeliversNothing(t *testing.T) {
 func cursorResponseGuide(t *testing.T, deliver bool) []any {
 	t.Helper()
 	env := testEnv(t)
-	hookruntest.CoachOn(t, env.StateDir)
+	hookruntest.CoachOnSince(t, env.StateDir, env.Now)
 	if deliver {
 		start := env
 		out := &bytes.Buffer{}
-		start.Getenv, start.Now, start.Stdout, start.Stdin = func(string) string { return "" }, time.Now(), out, strings.NewReader(cursorPayload(t, env, "turn-a", nil))
+		start.Getenv, start.Stdout, start.Stdin = func(string) string { return "" }, out, strings.NewReader(cursorPayload(t, env, "turn-a", nil))
 		if err := sessionStart(context.Background(), start); err != nil {
 			t.Fatal(err)
 		}
@@ -120,5 +120,21 @@ func TestCursorAgentResponsesCarryTheDeliveredGuide(t *testing.T) {
 func TestCursorAgentResponsesWithoutADeliveryCarryNoGuide(t *testing.T) {
 	if got := cursorResponseGuide(t, false); got[0] != nil || got[1] != nil || got[2] != nil {
 		t.Fatalf("undelivered response guide = %v", got)
+	}
+}
+
+func TestCursorGuideReachesAnOpenSessionAtTheNextToolResult(t *testing.T) {
+	for name, handler := range map[string]func(context.Context, hookrun.Env) error{"success": postToolUse, "failure": postToolUseFailure} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.GuideReachesAnOpenSession(t, dir,
+				func() string { return cursorCoachRun(t, dir, handler, cursorRead) },
+				func() string {
+					return cursorCoachRun(t, dir, handler, `{"parent_conversation_id":"c1","tool_name":"Read"}`)
+				},
+				func() string {
+					return cursorCoachRun(t, dir, handler, `{"conversation_id":"c1","subagent_id":"c2","tool_name":"Read"}`)
+				})
+		})
 	}
 }

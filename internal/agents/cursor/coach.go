@@ -18,30 +18,30 @@ type promptBlock struct {
 	UserMessage string `json:"user_message"`
 }
 
-func openCoach(env hookrun.Env, in *cursorHookInput) (coach.Session, bool) {
-	return env.OpenCoach(cursorTool, in.id())
+func openCoach(env hookrun.Env, in *cursorHookInput) coach.Session {
+	s, ok := env.OpenCoach(cursorTool, in.id())
+	if !ok || in.ParentConversationID != "" || in.SubagentID != "" {
+		return coach.Session{}
+	}
+	return s
 }
 
 func coachStart(env hookrun.Env, in *cursorHookInput) {
-	s, ok := openCoach(env, in)
-	if !ok {
-		return
+	s := openCoach(env, in)
+	if err := s.Start(coachProfile, func(guide string) error { return emitCoach(env, guide) }); err != nil {
+		env.Logf("coach: %v", err)
 	}
-	text := s.Start(coachProfile)
 	s.Compacted()
-	emitCoach(env, text)
 }
 
 func coachTake(env hookrun.Env, in *cursorHookInput) {
-	if s, ok := openCoach(env, in); ok {
-		emitCoach(env, s.Take(coachProfile))
+	if err := openCoach(env, in).Take(coachProfile, func(guide string) error { return emitCoach(env, guide) }); err != nil {
+		env.Logf("coach: %v", err)
 	}
 }
 
 func coachCompacted(env hookrun.Env, in *cursorHookInput) {
-	if s, ok := openCoach(env, in); ok {
-		s.Compacted()
-	}
+	openCoach(env, in).Compacted()
 }
 
 func coachCommand(env hookrun.Env, in *cursorHookInput) bool {
@@ -55,9 +55,9 @@ func coachCommand(env hookrun.Env, in *cursorHookInput) bool {
 	return true
 }
 
-func emitCoach(env hookrun.Env, text string) {
+func emitCoach(env hookrun.Env, text string) error {
 	if text == "" || env.Stdout == nil {
-		return
+		return nil
 	}
-	_ = json.NewEncoder(env.Stdout).Encode(coachOutput{AdditionalContext: text})
+	return json.NewEncoder(env.Stdout).Encode(coachOutput{AdditionalContext: text})
 }

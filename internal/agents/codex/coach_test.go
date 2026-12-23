@@ -36,7 +36,7 @@ func interactiveCodex(k string) string {
 func codexCoachRun(t *testing.T, env hookrun.Env, h func(context.Context, hookrun.Env) error, payload string) string {
 	t.Helper()
 	out := &bytes.Buffer{}
-	env.Stdout, env.Stdin, env.Now = out, strings.NewReader(payload), time.Now()
+	env.Stdout, env.Stdin = out, strings.NewReader(payload)
 	if err := h(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
@@ -118,8 +118,9 @@ func codexGuideAttrs(ev spool.Event) []any {
 func TestCodexAssistantRepliesCarryTheDeliveredGuide(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
-	hookruntest.CoachOn(t, env.StateDir)
-	env.Getenv = interactiveCodex
+	started := time.Date(2026, 9, 19, 18, 18, 38, 0, time.UTC)
+	hookruntest.CoachOnSince(t, env.StateDir, started)
+	env.Getenv, env.Now = interactiveCodex, started
 	path := replyRollout(t, env.Cwd)
 	if got := codexCoachRun(t, env, sessionStart, `{"session_id":"`+replySession+`","source":"startup","cwd":`+strings.TrimSpace(mustJSON(t, env.Cwd))+`}`); !strings.Contains(got, codexCore) {
 		t.Fatalf("start = %q", got)
@@ -157,4 +158,22 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+func TestCodexGuideReachesAnOpenSession(t *testing.T) {
+	for event, handler := range map[string]func(context.Context, hookrun.Env) error{"UserPromptSubmit": userPromptSubmit, "PostToolUse": postToolUse} {
+		t.Run(event, func(t *testing.T) {
+			env := codexCoachEnv(t, false)
+			hookruntest.GuideReachesAnOpenSession(t, env.StateDir, func() string {
+				got := codexCoachRun(t, env, handler, `{"session_id":"s1","prompt":"go on","tool_name":"Bash","tool_input":{"command":"ls"}}`)
+				text, named := strings.CutPrefix(got, event+"|")
+				if got != "" && !named {
+					t.Fatalf("output names another event: %q", got)
+				}
+				return text
+			}, func() string {
+				return codexCoachRun(t, env, handler, `{"session_id":"s1","agent_id":"agent-1","prompt":"go on","tool_name":"Bash","tool_input":{"command":"ls"}}`)
+			})
+		})
+	}
 }

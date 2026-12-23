@@ -69,9 +69,9 @@ func TestRelayStampsTheSessionsDeliveredGuideOnAgentReplies(t *testing.T) {
 	f.claim("claude-s", claim.Claim{ProjectID: "p1", Tool: "claude-code"})
 	f.claim("codex-s", claim.Claim{ProjectID: "p1", Tool: "codex"})
 	f.claim("bare-s", claim.Claim{ProjectID: "p1", Tool: "claude-code"})
-	f.guides = map[string]Guide{
-		"claude-s": {ID: "default", Version: 10, Source: semconv.TermaGuideSourceServer},
-		"codex-s":  {ID: "team", Version: 3, Source: semconv.TermaGuideSourceEmbedded},
+	f.guides = map[string][]Guide{
+		"claude-s": {{ID: "default", Version: 10, Source: semconv.TermaGuideSourceServer}},
+		"codex-s":  {{ID: "team", Version: 3, Source: semconv.TermaGuideSourceOverride}},
 	}
 	r, srv := f.relay(t, u, allPolicies(u))
 	for _, m := range []*logspb.LogsData{
@@ -88,7 +88,7 @@ func TestRelayStampsTheSessionsDeliveredGuideOnAgentReplies(t *testing.T) {
 		version    int64
 	}{
 		"claude_code.api_request": {"default", semconv.TermaGuideSourceServer, 10},
-		"codex.sse_event":         {"team", semconv.TermaGuideSourceEmbedded, 3},
+		"codex.sse_event":         {"team", semconv.TermaGuideSourceOverride, 3},
 	} {
 		g, ok := got[event]
 		if !ok {
@@ -115,7 +115,7 @@ func TestTheGuideSurvivesWithheldContentAndAForgedOneDoesNot(t *testing.T) {
 			t.Parallel()
 			u := newUpstream(t)
 			f := newFixture()
-			f.guides = map[string]Guide{"A": {ID: "default", Version: 10, Source: semconv.TermaGuideSourceServer}}
+			f.guides = map[string][]Guide{"A": {{ID: "default", Version: 10, Source: semconv.TermaGuideSourceServer}}}
 			r, srv := f.relay(t, u, map[string]Policy{"p1": {Endpoint: u.srv.URL, Key: "key-p1", IncludePrompts: content, IncludeToolContent: content}})
 			postProto(t, srv, "/v1/logs", &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
 				Resource: &resourcepb.Resource{Attributes: forgedGuide()},
@@ -182,8 +182,11 @@ func TestTheGuideFollowsTheAccountTheRecordsGoUnder(t *testing.T) {
 	signIn := &testSignIn{account: accountA}
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, ClaimCacheTTL: time.Hour, SignIn: signIn,
 		Lookup: func(string, time.Time) (claim.Claim, bool) { return claim.Claim{ProjectID: "p1"}, true },
-		Guide: func(account, _ string) (Guide, bool) {
-			return Guide{ID: "default", Version: 10, Source: semconv.TermaGuideSourceServer}, account == accountA
+		Guides: func(account, _ string) []Guide {
+			if account != accountA {
+				return nil
+			}
+			return []Guide{{ID: "default", Version: 10, Source: semconv.TermaGuideSourceServer}}
 		},
 		Resolve: func(claim.Claim) (Policy, error) {
 			return Policy{Endpoint: u.srv.URL, IncludePrompts: true, IncludeToolContent: true}, nil
@@ -211,9 +214,9 @@ func TestHeldSpansCarryTheGuideOfTheSessionTheyTurnOutToBelongTo(t *testing.T) {
 	u := newUpstream(t)
 	f := newFixture()
 	f.claim("A", claim.Claim{ProjectID: "p1", Tool: "claude-code", PIDs: []int{pid}})
-	f.guides = map[string]Guide{
-		"A": {ID: "team-a", Version: 10, Source: semconv.TermaGuideSourceServer},
-		"B": {ID: "team-b", Version: 11, Source: semconv.TermaGuideSourceServer},
+	f.guides = map[string][]Guide{
+		"A": {{ID: "team-a", Version: 10, Source: semconv.TermaGuideSourceServer}},
+		"B": {{ID: "team-b", Version: 11, Source: semconv.TermaGuideSourceServer}},
 	}
 	r, srv := f.relay(t, u, allPolicies(u))
 	spans := func(ss ...*tracepb.Span) *tracepb.TracesData {
@@ -256,5 +259,113 @@ func TestHeldSpansCarryTheGuideOfTheSessionTheyTurnOutToBelongTo(t *testing.T) {
 		if got[name] != want {
 			t.Errorf("%s guide = %q, want %q", name, got[name], want)
 		}
+	}
+}
+
+func TestRecordsCarryTheGuideInForceWhenTheyWereMade(t *testing.T) {
+	t.Parallel()
+	u := newUpstream(t)
+	f := newFixture()
+	first, second := f.clock().Add(-2*time.Hour), f.clock().Add(-time.Hour)
+	f.guides = map[string][]Guide{"A": {
+		{ID: "old", Version: 10, Source: semconv.TermaGuideSourceServer, Since: first},
+		{ID: "new", Version: 11, Source: semconv.TermaGuideSourceOverride, Since: second},
+	}}
+	r, srv := f.relay(t, u, allPolicies(u))
+	ns := func(at time.Time) uint64 { return uint64(at.UnixNano()) }
+	times := map[string]time.Time{
+		"undelivered": first.Add(-time.Second), "before": second.Add(-time.Second), "at the switch": second, "after": second.Add(time.Second),
+	}
+	id := kv("session.id", "A")
+	var logs []*logspb.LogRecord
+	var spans []*tracepb.Span
+	var points []*metricspb.NumberDataPoint
+	for name, at := range times {
+		logs = append(logs, &logspb.LogRecord{TimeUnixNano: ns(at), Attributes: []*commonpb.KeyValue{kv("event.name", name), id}})
+		spans = append(spans, &tracepb.Span{Name: name, StartTimeUnixNano: ns(at), EndTimeUnixNano: ns(at.Add(time.Minute)), Attributes: []*commonpb.KeyValue{id}})
+		points = append(points, &metricspb.NumberDataPoint{StartTimeUnixNano: ns(first.Add(-time.Hour)), TimeUnixNano: ns(at), Attributes: []*commonpb.KeyValue{kv("type", name), id}})
+	}
+	postProto(t, srv, "/v1/logs", &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{Resource: &resourcepb.Resource{}, ScopeLogs: []*logspb.ScopeLogs{{LogRecords: logs}}}}})
+	postProto(t, srv, "/v1/traces", &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{Resource: &resourcepb.Resource{}, ScopeSpans: []*tracepb.ScopeSpans{{Spans: spans}}}}})
+	postProto(t, srv, "/v1/metrics", &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{Resource: &resourcepb.Resource{}, ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{
+		{Name: "claude_code.token.usage", Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA, DataPoints: points}}},
+	}}}}}})
+	waitForCounters(t, r, func(c map[string]int) bool {
+		return c["forwarded.logs"] == 4 && c["forwarded.traces"] == 4 && c["forwarded.metrics"] == 4
+	})
+	got := map[string]string{}
+	see := func(signal, name string, res *resourcepb.Resource) {
+		if _, seen := got[signal+name]; seen {
+			t.Errorf("%s %q was sent twice", signal, name)
+		}
+		got[signal+name] = attr(res.GetAttributes(), semconv.TermaGuideIDKey)
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, req := range u.requests {
+		switch req.path {
+		case "/v1/logs":
+			var m logspb.LogsData
+			mustUnmarshal(t, req.body, &m)
+			for _, rl := range m.ResourceLogs {
+				for _, lr := range rl.ScopeLogs[0].LogRecords {
+					see("logs ", attr(lr.Attributes, "event.name"), rl.Resource)
+				}
+			}
+		case "/v1/traces":
+			var m tracepb.TracesData
+			mustUnmarshal(t, req.body, &m)
+			for _, rs := range m.ResourceSpans {
+				for _, sp := range rs.ScopeSpans[0].Spans {
+					see("traces ", sp.Name, rs.Resource)
+				}
+			}
+		case "/v1/metrics":
+			var m metricspb.MetricsData
+			mustUnmarshal(t, req.body, &m)
+			for _, rm := range m.ResourceMetrics {
+				for _, pt := range rm.ScopeMetrics[0].Metrics[0].GetSum().DataPoints {
+					see("metrics ", attr(pt.Attributes, "type"), rm.Resource)
+				}
+			}
+		}
+	}
+	for _, signal := range []string{"logs ", "traces ", "metrics "} {
+		for name, want := range map[string]string{"undelivered": "", "before": "old", "at the switch": "new", "after": "new"} {
+			if g, sent := got[signal+name]; !sent || g != want {
+				t.Errorf("%s%s guide = %q (sent %v), want %q", signal, name, g, sent, want)
+			}
+		}
+	}
+}
+
+func TestARecordNewerThanTheCachedGuidesReadsThemAgain(t *testing.T) {
+	t.Parallel()
+	start := time.Unix(1_800_000_000, 0)
+	now, reads := start, 0
+	r := newRelay(Options{Dir: t.TempDir(), Token: token, ClaimCacheTTL: time.Hour, Now: func() time.Time { return now },
+		Guides: func(string, string) []Guide {
+			reads++
+			return []Guide{{ID: "default", Version: reads, Source: "server"}}
+		}})
+	for _, step := range []struct {
+		until time.Time
+		want  int
+	}{{start.Add(-time.Second), 1}, {start.Add(-time.Second), 1}, {start.Add(time.Second), 2}} {
+		if got := r.guides("a", "s", step.until); got[0].Version != step.want {
+			t.Fatalf("until %v = read %d, want %d", step.until, got[0].Version, step.want)
+		}
+		now = now.Add(time.Millisecond)
+	}
+	r.cache.expire(now.Add(2 * time.Minute))
+	if len(r.cache.guides) != 0 {
+		t.Fatal("an old session's guides stayed cached")
+	}
+}
+
+func mustUnmarshal(t *testing.T, body []byte, m proto.Message) {
+	t.Helper()
+	if err := proto.Unmarshal(body, m); err != nil {
+		t.Fatal(err)
 	}
 }

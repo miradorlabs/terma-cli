@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -25,12 +26,11 @@ func publishGuide(t *testing.T, dir string, e Envelope) {
 	}
 }
 
-func TestLoadFallsBackToTheEmbeddedGuide(t *testing.T) {
-	if d := Load("", firstAccount); d.Loaded() {
-		t.Fatalf("guide with no state dir: %s v%d", d.Source, d.Version)
-	}
-	if d := Load(t.TempDir(), firstAccount); d.Source != SourceEmbedded || d.Version != 10 {
-		t.Fatalf("guide = %s v%d", d.Source, d.Version)
+func TestLoadFindsNoGuideUntilOneIsDownloaded(t *testing.T) {
+	for _, dir := range []string{"", t.TempDir()} {
+		if d := Load(dir, firstAccount); d.Loaded() {
+			t.Fatalf("guide in %q: %s v%d", dir, d.Source, d.Version)
+		}
 	}
 }
 
@@ -38,7 +38,7 @@ func TestLoadSelectsOverrideThenAccountGuide(t *testing.T) {
 	dir := t.TempDir()
 	publishGuide(t, dir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	for _, account := range []string{"", secondAccount} {
-		if d := Load(dir, account); d.Source != SourceEmbedded {
+		if d := Load(dir, account); d.Loaded() {
 			t.Fatalf("account %q got %s", account, d.Source)
 		}
 	}
@@ -68,7 +68,7 @@ func TestLoadRejectsInvalidServerEnvelope(t *testing.T) {
 		"account":     func(e *Envelope) { e.Account = secondAccount },
 		"format":      func(e *Envelope) { e.FormatMajor++ },
 		"checksum":    func(e *Envelope) { e.Body += "\n" },
-		"unparseable": func(e *Envelope) { e.Body = "broken"; e.SHA256 = bodySum(e.Body) },
+		"unparseable": func(e *Envelope) { e.Body = "broken"; e.SHA256 = sumOf(e.Body) },
 		"guide ID":    func(e *Envelope) { e.GuideID = "wrong" },
 		"version":     func(e *Envelope) { e.Version++ },
 	} {
@@ -87,7 +87,12 @@ func TestLoadRejectsInvalidServerEnvelope(t *testing.T) {
 			if err := os.WriteFile(ServerPath(dir, firstAccount), data, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if d := Load(dir, firstAccount); d.Source != SourceEmbedded {
+			s := openSession(t, dir)
+			s.Account = firstAccount
+			if out := start(s) + take(s); out != "" {
+				t.Fatalf("delivered an invalid guide: %q", out)
+			}
+			if d := Load(dir, firstAccount); d.Loaded() {
 				t.Fatalf("used invalid guide: %s v%d", d.Source, d.Version)
 			}
 		})
@@ -174,38 +179,57 @@ func serverSession(t *testing.T) Session {
 	return s
 }
 
-func TestSessionUsesTheEmbeddedGuideUntilAServerGuideArrives(t *testing.T) {
+func TestAGuideArrivingMidSessionIsDeliveredOnTheNextTake(t *testing.T) {
 	s := serverSession(t)
-	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
-		t.Fatalf("start without a server guide: %q", out)
+	if out := start(s) + take(s); out != "" {
+		t.Fatalf("delivered %q with no guide downloaded", out)
 	}
-	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g.Source != SourceEmbedded || g.Version != 10 {
-		t.Fatalf("guide = %+v", g)
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); ok {
+		t.Fatalf("stamped %+v with no guide downloaded", g)
 	}
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
-	if out := s.Take(prof); out != "" {
-		t.Fatalf("a server guide arriving resent the core: %q", out)
+	if out := take(s); !strings.HasPrefix(out, "SERVER") {
+		t.Fatalf("take after the download = %q", out)
 	}
-	s.Compacted()
-	if out := s.Take(prof); !strings.Contains(out, "SERVER") {
-		t.Fatalf("after compaction: %q", out)
-	}
-	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g != (Guide{ID: DefaultID, Version: 4, Source: SourceServer}) {
+	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); g != (Guide{ID: DefaultID, Version: 4, Source: SourceServer, Since: s.Now.UTC()}) {
 		t.Fatalf("guide = %+v", g)
+	}
+	if out := take(s); out != "" {
+		t.Fatalf("second take = %q", out)
 	}
 }
 
-func TestWipingTheServerGuideFallsBackToTheEmbeddedGuide(t *testing.T) {
+func TestAnAccountWithoutAGuideGetsNothingAfterASwitch(t *testing.T) {
 	s := serverSession(t)
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
-	s.Start(prof)
+	start(s)
+	next := s
+	next.Account, next.Lane, next.Now = secondAccount, secondAccount, s.Now.Add(time.Minute)
+	if out := start(next) + take(next); out != "" {
+		t.Fatalf("the next account was given %q", out)
+	}
+	if g, ok := SessionGuide(s.StateDir, next.Lane, s.ID, next.Now); ok {
+		t.Fatalf("the next account is stamped %+v", g)
+	}
+	publishGuide(t, s.StateDir, guideEnvelope(secondAccount, liveDoc(t, "4", "SECOND")))
+	if out := take(next); !strings.HasPrefix(out, replacesLine+"\n\nSECOND") {
+		t.Fatalf("the next account's own guide = %q", out)
+	}
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); !ok || g.Version != 4 {
+		t.Fatalf("a record made before the switch = %+v, %v", g, ok)
+	}
+}
+
+func TestWipingTheServerGuideLeavesNothingToDeliver(t *testing.T) {
+	s := serverSession(t)
+	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
 	if err := WipeServer(s.StateDir, ""); err != nil {
 		t.Fatal(err)
 	}
-	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
+	if out := start(s); out != "" {
 		t.Fatalf("after wipe: %q", out)
 	}
-	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g.Source != SourceEmbedded {
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); ok {
 		t.Fatalf("guide after wipe = %+v", g)
 	}
 }
@@ -213,7 +237,7 @@ func TestWipingTheServerGuideFallsBackToTheEmbeddedGuide(t *testing.T) {
 func TestIdenticalServerCopyDoesNotReinject(t *testing.T) {
 	s := serverSession(t)
 	installGuide(t, s.StateDir)
-	s.Start(prof)
+	start(s)
 	e := guideEnvelope(firstAccount, guideData(t))
 	e.Version = testGuide(t).Version
 	publishGuide(t, s.StateDir, e)
@@ -223,7 +247,7 @@ func TestIdenticalServerCopyDoesNotReinject(t *testing.T) {
 	if d := Load(s.StateDir, firstAccount); d.Source != SourceServer {
 		t.Fatal("server copy missing")
 	}
-	if out := s.Take(prof); out != "" {
+	if out := take(s); out != "" {
 		t.Fatalf("identical copy: %q", out)
 	}
 }

@@ -180,10 +180,6 @@ attributes:
           value: server
           brief: The guide supplied by the server.
           stability: development
-        - id: embedded
-          value: embedded
-          brief: The guide built into terma, used when no server guide has been downloaded.
-          stability: development
         - id: override
           value: override
           brief: A locally selected guide.

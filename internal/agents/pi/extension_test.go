@@ -229,8 +229,10 @@ func TestReplayPrintBaseline(t *testing.T) {
 				t.Errorf("%s calls = %d, want %d", e, got, n)
 			}
 		}
-		if len(r.hooks(eventCoachPrompt)) == 0 {
-			t.Fatalf("missing %s", eventCoachPrompt)
+		for _, event := range []string{eventCoachPrompt, eventCoachTool} {
+			if len(r.hooks(event)) == 0 {
+				t.Fatalf("missing %s", event)
+			}
 		}
 		if n := len(r.hooks("pi-tool-reach")); n != 0 {
 			t.Errorf("pi-tool-reach calls = %d", n)
@@ -1105,7 +1107,7 @@ func TestReplaySubagent(t *testing.T) {
 			if len(r.hooks("pi-session-start")) == 0 {
 				t.Errorf("child %s: no session start", n)
 			}
-			for _, e := range []string{eventCoachPrompt, eventCoachCompact} {
+			for _, e := range []string{eventCoachPrompt, eventCoachTool, eventCoachCompact} {
 				if got := len(r.hooks(e)); got != 0 {
 					t.Errorf("child %s: %d %s hooks; nested workers stay uncoached", n, got, e)
 				}

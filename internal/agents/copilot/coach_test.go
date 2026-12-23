@@ -114,3 +114,18 @@ func TestCopilotHookRecordsWithoutADeliveryCarryNoGuide(t *testing.T) {
 		t.Fatalf("undelivered skill guide = %v", got)
 	}
 }
+
+func TestCopilotGuideReachesAnOpenSession(t *testing.T) {
+	for name, handler := range map[string]func(context.Context, hookrun.Env) error{"prompt": prompt, "tool result": postToolUse} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.GuideReachesAnOpenSession(t, dir,
+				func() string {
+					return copilotCoachRun(t, dir, handler, `{"session_id":"p1","prompt":"go on","tool_name":"bash"}`)
+				},
+				func() string {
+					return copilotCoachRun(t, dir, handler, `{"session_id":"p1","agent_id":"a1","prompt":"go on","tool_name":"bash"}`)
+				})
+		})
+	}
+}

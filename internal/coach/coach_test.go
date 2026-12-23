@@ -1,9 +1,9 @@
 package coach
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"errors"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -64,6 +64,29 @@ func openSession(t *testing.T, dir string) Session {
 	}
 	s.Lane = firstAccount
 	return s
+}
+
+func start(s Session) string {
+	var out string
+	_ = s.Start(prof, func(guide string) error { out = guide; return nil })
+	return out
+}
+
+func take(s Session) string {
+	var out string
+	_ = s.Take(prof, func(guide string) error { out = guide; return nil })
+	return out
+}
+
+func useLiveGuide(t testing.TB, dir, version, core string) {
+	t.Helper()
+	path := t.TempDir() + "/coach.md"
+	if err := os.WriteFile(path, liveDoc(t, version, core), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UseGuide(dir, path); err != nil {
+		t.Fatal(err)
+	}
 }
 
 const coreOpening = "Terma coach v10 is observing this session"
@@ -172,14 +195,14 @@ func liveDoc(t testing.TB, version, core string) []byte {
 
 func TestStartInjectsCoreAndTakeDoesNotRepeatIt(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
+	if out := start(s); !strings.Contains(out, coreOpening) {
 		t.Fatalf("start: %q", out)
 	}
-	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID); !ok || g != (Guide{ID: DefaultID, Version: 10, Source: SourceOverride}) {
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); !ok || g != (Guide{ID: DefaultID, Version: 10, Source: SourceOverride, Since: s.Now.UTC()}) {
 		t.Fatalf("session guide = %+v, %v", g, ok)
 	}
 	for range 20 {
-		if out := s.Take(prof); out != "" {
+		if out := take(s); out != "" {
 			t.Fatalf("take repeated core: %q", out)
 		}
 	}
@@ -187,142 +210,195 @@ func TestStartInjectsCoreAndTakeDoesNotRepeatIt(t *testing.T) {
 
 func TestSessionGuideIsAbsentUntilAGuideIsDelivered(t *testing.T) {
 	s := open(t, t.TempDir())
-	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID); ok {
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); ok {
 		t.Fatalf("guide before delivery = %+v", g)
 	}
 	s.Compacted()
-	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID); ok {
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); ok {
 		t.Fatalf("guide after a compaction with no delivery = %+v", g)
 	}
 	for _, id := range []string{"", "../sess-1", "other"} {
-		if _, ok := SessionGuide(s.StateDir, s.Lane, id); ok {
+		if _, ok := SessionGuide(s.StateDir, s.Lane, id, s.Now); ok {
 			t.Fatalf("SessionGuide(%q) found a guide", id)
 		}
 	}
-	if _, ok := SessionGuide("", s.Lane, s.ID); ok {
+	if _, ok := SessionGuide("", s.Lane, s.ID, s.Now); ok {
 		t.Fatal("SessionGuide with no state dir found a guide")
 	}
 }
 
-func TestSessionGuideFollowsTheMostRecentDelivery(t *testing.T) {
+func TestSessionGuideIsTheOneInForceAtThatTime(t *testing.T) {
 	s := open(t, t.TempDir())
-	s.Start(prof)
-	path := t.TempDir() + "/coach.md"
-	if err := os.WriteFile(path, liveDoc(t, "11", "CHANGED"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := UseGuide(s.StateDir, path); err != nil {
-		t.Fatal(err)
-	}
-	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g.Version != 10 {
+	first := s.Now
+	start(s)
+	useLiveGuide(t, s.StateDir, "11", "CHANGED")
+	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID, first.Add(time.Hour)); g.Version != 10 {
 		t.Fatalf("guide changed before it was delivered: %+v", g)
 	}
+	s.Now = first.Add(time.Minute)
+	take(s)
+	s.Now = first.Add(time.Hour)
 	s.Compacted()
-	s.Take(prof)
-	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g.Version != 11 || g.Source != SourceOverride {
-		t.Fatalf("guide after redelivery = %+v", g)
+	take(s)
+	for at, want := range map[time.Time]int{
+		first.Add(-time.Nanosecond):              0,
+		first:                                    10,
+		first.Add(time.Minute - time.Nanosecond): 10,
+		first.Add(time.Minute):                   11,
+		first.Add(2 * time.Hour):                 11,
+	} {
+		if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, at); g.Version != want || ok != (want > 0) {
+			t.Errorf("guide at %v = %+v, %v; want v%d", at.Sub(first), g, ok, want)
+		}
 	}
-	if err := ResetGuide(s.StateDir); err != nil {
-		t.Fatal(err)
+	if n := len(SessionGuides(s.StateDir, s.Lane, s.ID)); n != 2 {
+		t.Errorf("%d deliveries recorded, want 2: a redelivery is not a switch", n)
 	}
-	s.Start(prof)
-	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g != (Guide{ID: DefaultID, Version: 10, Source: SourceEmbedded}) {
-		t.Fatalf("guide after reset = %+v", g)
+}
+
+func TestTheDeliveryHistoryStaysBounded(t *testing.T) {
+	s := open(t, t.TempDir())
+	for i := range maxDelivered + 5 {
+		useLiveGuide(t, s.StateDir, strconv.Itoa(i+1), strconv.Itoa(i))
+		s.Now = s.Now.Add(time.Minute)
+		if take(s) == "" {
+			t.Fatalf("change %d was not delivered", i)
+		}
+	}
+	got := SessionGuides(s.StateDir, s.Lane, s.ID)
+	if len(got) != maxDelivered || got[len(got)-1].Version != maxDelivered+5 {
+		t.Fatalf("%d deliveries kept, last v%d", len(got), got[len(got)-1].Version)
 	}
 }
 
 func TestSessionGuideIsOnlyForTheAccountItWasDeliveredUnder(t *testing.T) {
 	s := open(t, t.TempDir())
-	s.Start(prof)
+	start(s)
 	for _, lane := range []string{"", "no_person", "2222222222222222"} {
-		if g, ok := SessionGuide(s.StateDir, lane, s.ID); ok {
+		if g, ok := SessionGuide(s.StateDir, lane, s.ID, s.Now); ok {
 			t.Errorf("lane %q reads the guide delivered under %q: %+v", lane, s.Lane, g)
 		}
 	}
 	next := s
 	next.Lane = "2222222222222222"
-	if out := next.Take(prof); !strings.Contains(out, coreOpening) {
+	if out := take(next); !strings.Contains(out, coreOpening) {
 		t.Fatalf("the next account's first take = %q", out)
 	}
-	if _, ok := SessionGuide(s.StateDir, next.Lane, s.ID); !ok {
+	if _, ok := SessionGuide(s.StateDir, next.Lane, s.ID, s.Now); !ok {
 		t.Error("no guide after delivery under the next account")
 	}
-	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID); ok {
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); ok {
 		t.Errorf("the previous account reads the next one's guide: %+v", g)
-	}
-}
-
-func TestEmbeddedGuideIsTheFallbackAndMatchesTestdata(t *testing.T) {
-	if string(embeddedGuide) != string(guideData(t)) {
-		t.Fatal("default.md and testdata/coach.md differ")
-	}
-	d := Load(t.TempDir(), "")
-	if !d.Loaded() || d.Source != SourceEmbedded || d.ID != DefaultID || d.Version != 10 {
-		t.Fatalf("fallback = %+v", d)
-	}
-	s := openSession(t, t.TempDir())
-	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
-		t.Fatalf("embedded start: %q", out)
 	}
 }
 
 func TestStartAlwaysResendsCore(t *testing.T) {
 	s := open(t, t.TempDir())
-	s.Start(prof)
-	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
+	start(s)
+	if out := start(s); !strings.Contains(out, coreOpening) {
 		t.Fatalf("resume start: %q", out)
 	}
 }
 
 func TestTakeInjectsCoreWhenStartNeverRan(t *testing.T) {
 	s := open(t, t.TempDir())
-	if out := s.Take(prof); !strings.Contains(out, coreOpening) {
+	if out := take(s); !strings.Contains(out, coreOpening) {
 		t.Fatalf("first take: %q", out)
 	}
-	if out := s.Take(prof); out != "" {
+	if out := take(s); out != "" {
 		t.Fatalf("take repeated core: %q", out)
 	}
 }
 
 func TestCompactionReinjectsCoreOnce(t *testing.T) {
 	s := open(t, t.TempDir())
-	s.Start(prof)
+	start(s)
 	s.Compacted()
-	if out := s.Take(prof); !strings.Contains(out, coreOpening) {
+	if out := take(s); !strings.Contains(out, coreOpening) {
 		t.Fatalf("after compaction: %q", out)
 	}
-	if out := s.Take(prof); out != "" {
+	if out := take(s); out != "" {
 		t.Fatalf("re-injected twice: %q", out)
 	}
 }
 
-func TestGuideUpdateMidSessionDoesNotResendCore(t *testing.T) {
+func TestAChangedGuideReplacesTheEarlierOneOnce(t *testing.T) {
+	for name, version := range map[string]string{"new version": "11", "same version": "10"} {
+		t.Run(name, func(t *testing.T) {
+			s := open(t, t.TempDir())
+			if out := start(s); strings.Contains(out, replacesLine) {
+				t.Fatalf("the first delivery claims to replace one: %q", out)
+			}
+			useLiveGuide(t, s.StateDir, version, "CHANGED")
+			if out := take(s); !strings.HasPrefix(out, replacesLine+"\n\nCHANGED") || !strings.Contains(out, "observing this session") {
+				t.Fatalf("changed guide = %q", out)
+			}
+			for range 3 {
+				if out := take(s); out != "" {
+					t.Fatalf("repeated an unchanged guide: %q", out)
+				}
+			}
+			s.Compacted()
+			if out := take(s); !strings.HasPrefix(out, "CHANGED") {
+				t.Fatalf("redelivery after compaction = %q", out)
+			}
+		})
+	}
+}
+
+func TestAnUndeliveredWriteIsNotRecorded(t *testing.T) {
 	s := open(t, t.TempDir())
-	s.Start(prof)
-	path := t.TempDir() + "/coach.md"
-	if err := os.WriteFile(path, liveDoc(t, "11", "CHANGED"), 0o600); err != nil {
-		t.Fatal(err)
+	closed := errors.New("broken pipe")
+	if err := s.Take(prof, func(string) error { return closed }); !errors.Is(err, closed) {
+		t.Fatalf("take = %v", err)
 	}
-	if _, err := UseGuide(s.StateDir, path); err != nil {
-		t.Fatal(err)
+	if g := SessionGuides(s.StateDir, s.Lane, s.ID); len(g) != 0 {
+		t.Fatalf("recorded a guide that was never written: %+v", g)
 	}
-	if out := s.Take(prof); out != "" {
-		t.Fatalf("guide update resent core: %q", out)
+	if out := take(s); !strings.Contains(out, coreOpening) {
+		t.Fatalf("next take = %q", out)
 	}
-	s.Compacted()
-	if out := s.Take(prof); !strings.Contains(out, "CHANGED") {
-		t.Fatalf("compaction after update: %q", out)
+}
+
+func TestTheWriterRunsOnceEvenWithNothingToDeliver(t *testing.T) {
+	delivered := open(t, t.TempDir())
+	start(delivered)
+	for name, s := range map[string]Session{"closed": {}, "no guide": openSession(t, t.TempDir()), "already delivered": delivered} {
+		var got []string
+		if err := s.Take(prof, func(guide string) error { got = append(got, guide); return nil }); err != nil || len(got) != 1 || got[0] != "" {
+			t.Errorf("%s: writes = %q, %v; want one empty write", name, got, err)
+		}
+	}
+}
+
+func TestMissingSaysWhenAnActiveCoachHasNoGuide(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Unix(1_800_000_000, 0)
+	on := func(string) string { return "" }
+	if got := Missing(dir, firstAccount, on, now); got != "" {
+		t.Fatalf("coach off = %q", got)
+	}
+	optIn(t, dir, now)
+	if got := Missing(dir, firstAccount, on, now); !strings.HasPrefix(got, "No coach guide has been downloaded yet") {
+		t.Fatalf("no guide = %q", got)
+	}
+	if got := Missing(dir, firstAccount, func(string) string { return "off" }, now); got != "" {
+		t.Fatalf("TERMA_COACH=off = %q", got)
+	}
+	installGuide(t, dir)
+	if got := Missing(dir, firstAccount, on, now); got != "" {
+		t.Fatalf("with a guide = %q", got)
 	}
 }
 
 func TestAnotherAccountStartsFromFreshSessionState(t *testing.T) {
 	a := open(t, t.TempDir())
 	a.Account = "acct-a"
-	a.Start(prof)
+	start(a)
 	b := a
 	b.Account = "acct-b"
 	installGuide(t, b.StateDir)
-	if out := b.Take(prof); !strings.Contains(out, coreOpening) {
+	if out := take(b); !strings.Contains(out, coreOpening) {
 		t.Fatalf("account B reused account A's state: %q", out)
 	}
 }
@@ -377,7 +453,7 @@ func TestCoachFollowsTheNotificationsOptIn(t *testing.T) {
 func TestOptingBackInReinjectsCoreOnTheNextTake(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)
-	s.Start(prof)
+	start(s)
 	if _, err := (notifications.Command{Verb: "off"}).Run(dir, s.Now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
@@ -387,22 +463,32 @@ func TestOptingBackInReinjectsCoreOnTheNextTake(t *testing.T) {
 	if !ok {
 		t.Fatal("not on after opting back in")
 	}
-	if out := s2.Take(prof); !strings.Contains(out, coreOpening) {
+	if out := take(s2); !strings.Contains(out, coreOpening) {
 		t.Fatalf("re-opt-in take = %q", out)
 	}
-	if out := s2.Take(prof); out != "" {
+	if out := take(s2); out != "" {
 		t.Fatalf("core twice = %q", out)
 	}
 }
 
 func TestConcurrentTakesDeliverCoreExactlyOnce(t *testing.T) {
-	s := open(t, t.TempDir())
+	first := open(t, t.TempDir())
+	changed := open(t, t.TempDir())
+	start(changed)
+	useLiveGuide(t, changed.StateDir, "11", "CHANGED")
+	for name, s := range map[string]Session{"first guide": first, "changed guide": changed} {
+		t.Run(name, func(t *testing.T) { concurrentTakesDeliverOnce(t, s) })
+	}
+}
+
+func concurrentTakesDeliverOnce(t *testing.T, s Session) {
+	t.Helper()
 	var mu sync.Mutex
 	got := 0
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			if s.Take(prof) != "" {
+			if take(s) != "" {
 				mu.Lock()
 				got++
 				mu.Unlock()
@@ -412,17 +498,6 @@ func TestConcurrentTakesDeliverCoreExactlyOnce(t *testing.T) {
 	wg.Wait()
 	if got != 1 {
 		t.Fatalf("core delivered %d times", got)
-	}
-}
-
-var guideHashes = map[int]string{
-	10: "8e4865294ac44ccefb428bc7781d33be728fafb17056a0bef50f6fd5999c78b1",
-}
-
-func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
-	sum := sha256.Sum256(guideData(t))
-	if got := hex.EncodeToString(sum[:]); guideHashes[testGuide(t).Version] != got {
-		t.Fatalf("coach.md changed (sha256 %s) without a version bump: bump the version so sessions pick it up, then add the new version and hash to guideHashes", got)
 	}
 }
 

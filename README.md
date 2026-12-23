@@ -120,7 +120,7 @@ terma teardown             # undo setup on this machine (--sign-out also revokes
 
 ## Coach (experimental)
 
-The coach is on by default: `terma setup` and `terma update` turn it on unless you turned it off. It gives the agent one short guide when a session starts and again after the context is compacted; the agent then adds a Terma line under a reply only when the session gives it something worth saying. The guide comes from the server, falling back to the one built into terma until the server's has downloaded. Every record terma sends for a session that has the guide carries `terma.guide.id`, `terma.guide.version` and `terma.guide.source`. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
+The coach is on by default: `terma setup` and `terma update` turn it on unless you turned it off. It gives the agent one short guide when a session starts and again after the context is compacted; when a new guide downloads, sessions already open get it at the next prompt or tool result their agent lets Terma add to. The agent then adds a Terma line under a reply only when the session gives it something worth saying. The guide comes from the server, is fetched as soon as you sign in or turn the coach on, and is kept for use offline. Until one has downloaded for your account the coach adds nothing, and `terma coach` says so. Every record terma sends for a session that has the guide carries `terma.guide.id`, `terma.guide.version` and `terma.guide.source`. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
 
 Type these as a whole message in any agent, or run them in a terminal. The words are the same in both places and apply machine-wide:
 

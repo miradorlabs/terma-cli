@@ -9,31 +9,20 @@ import (
 
 var coachProfile = coach.Profile{Harness: name, RulesFile: "the project's CLAUDE.md or AGENTS.md"}
 
-func openCoach(env hookrun.Env, in *claudeHookInput) (coach.Session, bool) {
+func openCoach(env hookrun.Env, in *claudeHookInput) coach.Session {
 	s, ok := env.OpenCoach(name, in.SessionID)
-	if !ok || headlessRun(env.Getenv) {
-		return coach.Session{}, false
+	if !ok || in.AgentID != "" || headlessRun(env.Getenv) {
+		return coach.Session{}
 	}
-	return s, true
+	return s
 }
 
 func coachStart(env hookrun.Env, in *claudeHookInput) error {
-	if env.Stdout == nil {
-		return nil
-	}
-	s, ok := openCoach(env, in)
-	if !ok {
-		return nil
-	}
-	return emitContext(env, "SessionStart", s.Start(coachProfile))
+	return openCoach(env, in).Start(coachProfile, func(guide string) error { return emitContext(env, "SessionStart", guide) })
 }
 
-func coachTake(env hookrun.Env, in *claudeHookInput) string {
-	s, ok := openCoach(env, in)
-	if !ok {
-		return ""
-	}
-	return s.Take(coachProfile)
+func coachTake(env hookrun.Env, in *claudeHookInput, event, note string) error {
+	return openCoach(env, in).Take(coachProfile, func(guide string) error { return emitContext(env, event, coach.Join(guide, note)) })
 }
 
 func emitContext(env hookrun.Env, event, text string) error {

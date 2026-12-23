@@ -18,6 +18,7 @@ type hookInput struct {
 	SessionID  string          `json:"session_id"`
 	Cwd        string          `json:"cwd"`
 	Prompt     string          `json:"prompt"`
+	AgentID    string          `json:"agent_id"`
 	ToolName   string          `json:"tool_name"`
 	ToolInput  json.RawMessage `json:"tool_input"`
 	ToolResult struct {
@@ -50,7 +51,9 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coachStart(env, in)
+	if err := coachStart(env, in); err != nil {
+		env.Logf("coach: %v", err)
+	}
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil
@@ -100,6 +103,9 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	if err := coachTake(env, in, ""); err != nil {
+		env.Logf("coach: %v", err)
+	}
 	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
 		return nil
 	}

@@ -179,6 +179,9 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !session.ValidID(in.SessionID) {
 		return nil
 	}
+	if err := coachTake(env, in, "PostToolUse", ""); err != nil {
+		env.Logf("coach: %v", err)
+	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	sess := session.Session{ID: in.SessionID, Tool: codexTool, Model: in.Model}
 	attrs := hookrun.AgentAttrs(map[string]any{}, in.AgentID, in.AgentType)

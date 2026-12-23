@@ -55,3 +55,14 @@ func TestOMPCoachOffDeliversNothing(t *testing.T) {
 		t.Fatalf("coach off: %q", got)
 	}
 }
+
+func TestOMPGuideReachesAnOpenSession(t *testing.T) {
+	for _, event := range []string{eventNotify, eventCoachTool} {
+		t.Run(event, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.GuideReachesAnOpenSession(t, dir, func() string {
+				return ompCoachRun(t, dir, (Agent{}).Events()[event], `{"session_id":"s1"}`)
+			})
+		})
+	}
+}

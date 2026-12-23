@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
@@ -22,7 +23,7 @@ func TestCoachSummaryFollowsTheNotificationsOptIn(t *testing.T) {
 	if _, err := (notifications.Command{Verb: "on"}).Run(dir, now, nil, notifications.InAgent); err != nil {
 		t.Fatal(err)
 	}
-	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, embedded guide v10") {
+	if got := testApp.coachSummary(now, none); !strings.HasPrefix(got, "on, no guide downloaded yet") {
 		t.Fatalf("opted in = %q", got)
 	}
 	if _, err := coach.UseGuide(dir, "../coach/testdata/coach.md"); err != nil {
@@ -69,7 +70,7 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 			t.Fatalf("guide %v = %q, %v, want %q", args, out, err, want)
 		}
 	}
-	check("embedded v10")
+	check("no coach guide downloaded yet")
 	body := "<!-- terma-coach version: 4 -->\n<!-- section: core -->\nexample\n"
 	env := coach.Envelope{Account: cred.Account(), GuideID: coach.DefaultID, Version: 4, FormatMajor: coach.FormatMajor, Body: body}
 	if err := coach.Publish(dir, env, nil); err != nil {
@@ -83,10 +84,12 @@ func TestCoachPackReportsTheActiveSourceForTheProfile(t *testing.T) {
 	if err := saveSignIn(testApp.dir, storedSessionOf(f, "u-2")); err != nil {
 		t.Fatal(err)
 	}
-	check("embedded v10")
+	check("no coach guide downloaded yet")
 	check("coach guide override v10 is active.", "use", path)
-	check("coach guide embedded v10 is active.", "reset")
+	check("no coach guide downloaded yet", "reset")
 }
+
+const missingGuide = "No coach guide has been downloaded yet, so your agents get no coaching until one is."
 
 func TestCoachCommand(t *testing.T) {
 	useConfigDir(t, t.TempDir())
@@ -103,11 +106,17 @@ func TestCoachCommand(t *testing.T) {
 			t.Errorf("%v = %q, %v; want the menu", args, out, err)
 		}
 	}
-	if out, err := runTerma(t, "coach", "on"); err != nil || out != "Terma coach is on (experimental). Type `terma coach` to see its options.\n" || !notifications.Enabled(testApp.stateDir) {
+	if out, err := runTerma(t, "coach", "on"); err != nil || out != "Terma coach is on (experimental). Type `terma coach` to see its options.\n\n"+missingGuide+"\n" || !notifications.Enabled(testApp.stateDir) {
 		t.Fatalf("on = %q, %v", out, err)
 	}
-	if out, err := runTerma(t, "coach"); err != nil || !strings.HasPrefix(out, "Terma coach is on.\n") {
+	if out, err := runTerma(t, "coach"); err != nil || !strings.HasPrefix(out, "Terma coach is on.\n") || !strings.HasSuffix(out, "\n\n"+missingGuide+"\n") {
 		t.Fatalf("menu when on = %q, %v", out, err)
+	}
+	if _, err := coach.UseGuide(testApp.stateDir, "../coach/testdata/coach.md"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "coach"); err != nil || strings.Contains(out, missingGuide) {
+		t.Fatalf("menu with a guide = %q, %v", out, err)
 	}
 	if out, err := runTerma(t, "coach", "snooze"); err != nil || !strings.HasPrefix(out, "Terma coach paused until ") {
 		t.Fatalf("snooze = %q, %v", out, err)
@@ -124,5 +133,51 @@ func TestCoachCommand(t *testing.T) {
 		if _, err := runTerma(t, gone); err == nil {
 			t.Errorf("`terma %s` still runs", gone)
 		}
+	}
+}
+
+func TestTheFirstGuideIsFetchedAtOnce(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	f.coachGuide = &api.CoachGuide{GuideID: coach.DefaultID, Version: 4, FormatMajor: coach.FormatMajor, Body: "<!-- terma-coach version: 4 -->\n<!-- section: core -->\nexample\n"}
+	dir := testApp.stateDir
+	if err := config.MarkStateReady(dir); err != nil {
+		t.Fatal(err)
+	}
+	cred := storedSession(f)
+	if err := saveSignIn(testApp.dir, cred); err != nil {
+		t.Fatal(err)
+	}
+	fetched := func(when, account string) {
+		t.Helper()
+		if d := coach.Load(dir, account); d.Source != coach.SourceServer || d.Version != 4 {
+			t.Fatalf("%s: guide = %q v%d, want the server's", when, d.Source, d.Version)
+		}
+		if err := coach.WipeServer(dir, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := runTerma(t, "coach", "on"); err != nil || strings.Contains(out, missingGuide) {
+		t.Fatalf("on = %q, %v", out, err)
+	}
+	fetched("opting in", cred.Account())
+	if out, err := runTerma(t, "coach", "guide", "sync"); err != nil || out != "" {
+		t.Fatalf("sync = %q, %v", out, err)
+	}
+	fetched("the hook's detached sync", cred.Account())
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := storedSessionOf(f, "u-2")
+	if err := testApp.storeLogin(t.Context(), cfg, next, nil); err != nil {
+		t.Fatal(err)
+	}
+	fetched("signing in", next.Account())
+	if _, err := (notifications.Command{Verb: "off"}).Run(dir, time.Now(), nil, notifications.InShell); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runTerma(t, "coach", "guide", "sync"); err != nil || coach.Load(dir, next.Account()).Loaded() {
+		t.Fatalf("fetched a guide with the coach off (%v)", err)
 	}
 }

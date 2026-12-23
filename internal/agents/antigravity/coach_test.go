@@ -53,3 +53,15 @@ func TestAntigravityCoachOffInjectsNothing(t *testing.T) {
 		t.Fatalf("coach off injected %q", got)
 	}
 }
+
+func TestAntigravityGuideReachesAnOpenSessionAtTheNextInvocation(t *testing.T) {
+	for name, payload := range map[string]string{
+		"new prompt":        `{"conversationId":"c1","invocationNum":0,"lastUserInput":"hi"}`,
+		"after tool result": `{"conversationId":"c1","invocationNum":3}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.GuideReachesAnOpenSession(t, dir, func() string { return agyCoachRun(t, dir, preInvocation, payload) })
+		})
+	}
+}

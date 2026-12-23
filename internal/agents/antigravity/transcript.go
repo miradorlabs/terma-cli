@@ -122,7 +122,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 		}
 		sent := c.send(ctx, s, own)
 		if sent && *s.StepIndex > c.state.Step && isAntigravityCompactionStep(s.Type) {
-			coachCompacted(e, c.in)
+			openCoach(e, c.in).Compacted()
 		}
 		return sent
 	})

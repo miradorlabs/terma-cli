@@ -19,7 +19,6 @@ import (
 const (
 	SourceOverride  = semconv.TermaGuideSourceOverride
 	SourceServer    = semconv.TermaGuideSourceServer
-	SourceEmbedded  = semconv.TermaGuideSourceEmbedded
 	FormatMajor     = 1
 	serverDir       = "server"
 	maxEnvelopeSize = 512 << 10
@@ -51,13 +50,13 @@ func ServerPath(stateDir, account string) string {
 
 func serverLock(stateDir string) string { return filepath.Join(stateDir, DirName, serverDir) }
 
-func bodySum(body string) string {
-	sum := sha256.Sum256([]byte(body))
+func sumOf(text string) string {
+	sum := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(sum[:])
 }
 
 func (e Envelope) doc() (Doc, error) {
-	if !accountKey.MatchString(e.Account) || e.FormatMajor != FormatMajor || e.SHA256 != bodySum(e.Body) {
+	if !accountKey.MatchString(e.Account) || e.FormatMajor != FormatMajor || e.SHA256 != sumOf(e.Body) {
 		return Doc{}, errBadEnvelope
 	}
 	d, err := Parse([]byte(e.Body))
@@ -102,7 +101,7 @@ func Publish(stateDir string, e Envelope, still func() bool) error {
 	if !accountKey.MatchString(e.Account) {
 		return errNotAnAccount
 	}
-	e.SHA256 = bodySum(e.Body)
+	e.SHA256 = sumOf(e.Body)
 	if _, err := e.doc(); err != nil {
 		return err
 	}

@@ -54,3 +54,14 @@ func TestGrokCoachSkipsSubagentsAndAnOffCoach(t *testing.T) {
 		t.Fatalf("coach off got %q", got)
 	}
 }
+
+func TestGrokGuideReachesAnOpenSessionAtTheNextToolResult(t *testing.T) {
+	dir := t.TempDir()
+	hookruntest.GuideReachesAnOpenSession(t, dir,
+		func() string {
+			return grokCoachRun(t, dir, postToolUse, `{"session_id":"g1","tool_name":"write","tool_input":{"path":"a"}}`)
+		},
+		func() string {
+			return grokCoachRun(t, dir, postToolUse, `{"session_id":"g1","subagentType":"explore","tool_name":"write","tool_input":{"path":"a"}}`)
+		})
+}

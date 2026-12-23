@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -88,16 +90,25 @@ func TestClaudeSessionStartDeliversAFullSizeServerGuideWhole(t *testing.T) {
 	}
 	filled := strings.NewReplacer("{{rules_file}}", coachProfile.RulesFile, "{{version}}", "12", "{{mute_hint}}", coach.MuteHint).Replace(core)
 	want := filled + "\n\n" + habits + "\n\n" + following
-	for _, source := range []string{"startup", "compact"} {
-		got := runCoachHook(t, env, sessionStart, sessionStartPayload(source))
+	check := func(name, got, want string) {
+		t.Helper()
 		if got != want {
-			t.Fatalf("%s: context is %d bytes, want the whole %d-byte guide", source, len(got), len(want))
+			t.Fatalf("%s: context is %d bytes, want the whole %d-byte guide", name, len(got), len(want))
 		}
-		if n := utf8.RuneCountInString(got); n > claudeContextCap {
-			t.Errorf("%s: context is %d characters, over Claude Code's cap", source, n)
+		if n := utf8.RuneCountInString(got); n >= claudeContextCap {
+			t.Errorf("%s: context is %d characters, over Claude Code's cap", name, n)
 		}
-		t.Logf("%s: a 9000-byte guide makes %d characters of context and %d bytes of hook output", source, utf8.RuneCountInString(got), out.Len())
+		t.Logf("%s: a 9000-byte guide makes %d characters of context and %d bytes of hook output", name, utf8.RuneCountInString(got), out.Len())
 	}
+	for _, source := range []string{"startup", "compact"} {
+		check(source, runCoachHook(t, env, sessionStart, sessionStartPayload(source)), want)
+	}
+	body = strings.Replace(body, following, strings.ToUpper(following), 1)
+	if err := coach.Publish(env.StateDir, coach.Envelope{Account: env.Account, GuideID: coach.DefaultID, Version: 12, FormatMajor: coach.FormatMajor, Body: body}, nil); err != nil {
+		t.Fatal(err)
+	}
+	check("replacement", runCoachHook(t, env, postToolUse, toolPayload("Edit", "")),
+		"This replaces the earlier Terma coach text in this session.\n\n"+strings.Replace(want, following, strings.ToUpper(following), 1))
 }
 
 func TestClaudeSessionStartDeliversTheCore(t *testing.T) {
@@ -185,13 +196,14 @@ func TestClaudeHeadlessRunDeliversNothing(t *testing.T) {
 }
 
 func TestClaudeHookRecordsCarryTheDeliveredGuide(t *testing.T) {
+	started := time.Date(2026, 10, 28, 3, 31, 0, 0, time.UTC)
 	spooled := func(t *testing.T, coached bool) []spool.Event {
 		t.Helper()
 		env := titleEnv(t)
 		if coached {
-			hookruntest.CoachOn(t, env.StateDir)
+			hookruntest.CoachOnSince(t, env.StateDir, started)
 		}
-		env.Getenv, env.Stdout, env.Now = interactive, &bytes.Buffer{}, time.Now()
+		env.Getenv, env.Stdout, env.Now = interactive, &bytes.Buffer{}, started
 		env.ConsentForTool = agents.New(Agent{}).ConsentForTool
 		path := transcript(t, t.TempDir(), assistantRecord("req_a", "2026-10-28T03:31:45Z", 76))
 		runClaudeHook(t, env, sessionStart, map[string]any{"hook_event_name": "SessionStart", "source": "startup", "transcript_path": path})
@@ -228,5 +240,71 @@ func TestClaudeHookRecordsCarryTheDeliveredGuide(t *testing.T) {
 				t.Errorf("%s without a delivered guide carries %s", e.Name, k)
 			}
 		}
+	}
+}
+
+func toolPayload(tool, agentID string) map[string]string {
+	return map[string]string{"session_id": "sess-1", "hook_event_name": "PostToolUse", "tool_name": tool, "agent_id": agentID}
+}
+
+func TestClaudeGuideReachesAnOpenSession(t *testing.T) {
+	for name, tc := range map[string]struct {
+		handler func(context.Context, hookrun.Env) error
+		payload map[string]string
+	}{
+		"prompt":      {userPromptSubmit, promptPayload("hi")},
+		"edit result": {postToolUse, toolPayload("Edit", "")},
+		"task result": {postToolUse, toolPayload("Task", "")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := hookrun.Env{StateDir: t.TempDir(), Cwd: t.TempDir(), Getenv: interactive, Stdout: &bytes.Buffer{}}
+			hookruntest.GuideReachesAnOpenSession(t, env.StateDir,
+				func() string { return runCoachHook(t, env, tc.handler, tc.payload) },
+				func() string { return runCoachHook(t, env, postToolUse, toolPayload("Edit", "agent-1")) })
+		})
+	}
+}
+
+func TestClaudeConcurrentToolResultsDeliverAChangedGuideOnce(t *testing.T) {
+	env, _ := coachEnv(t)
+	runCoachHook(t, env, sessionStart, sessionStartPayload("startup"))
+	hookruntest.WriteFile(t, env.Cwd, "coach.md", "<!-- terma-coach version: 10 -->\n<!-- section: core -->\nChanged.\n")
+	if _, err := coach.UseGuide(env.StateDir, env.Cwd); err != nil {
+		t.Fatal(err)
+	}
+	outs := make([]bytes.Buffer, 8)
+	var wg sync.WaitGroup
+	for i := range outs {
+		wg.Go(func() {
+			e := env
+			e.Stdout, e.Stdin = &outs[i], strings.NewReader(`{"session_id":"sess-1","hook_event_name":"PostToolUse","tool_name":"Edit"}`)
+			if err := postToolUse(context.Background(), e); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	delivered := 0
+	for i := range outs {
+		delivered += strings.Count(outs[i].String(), "Changed.")
+	}
+	if delivered != 1 {
+		t.Fatalf("delivered %d times, want once", delivered)
+	}
+}
+
+type brokenPipe struct{}
+
+func (brokenPipe) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
+
+func TestClaudeGuideThatCouldNotBeWrittenIsDeliveredNextTime(t *testing.T) {
+	env, _ := coachEnv(t)
+	broken := env
+	broken.Stdout, broken.Stdin = brokenPipe{}, strings.NewReader(`{"session_id":"sess-1","hook_event_name":"PostToolUse","tool_name":"Edit"}`)
+	if err := postToolUse(context.Background(), broken); err != nil {
+		t.Fatal(err)
+	}
+	if got := runCoachHook(t, env, postToolUse, toolPayload("Edit", "")); !strings.HasPrefix(got, coachCore) {
+		t.Fatalf("after a failed write = %q", got)
 	}
 }

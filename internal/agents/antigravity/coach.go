@@ -7,15 +7,11 @@ import (
 
 var coachProfile = coach.Profile{Harness: antigravityTool, RulesFile: "the project's AGENTS.md or GEMINI.md"}
 
-func coachTake(env hookrun.Env, in *antigravityHookInput) string {
-	if s, ok := env.OpenCoach(antigravityTool, in.id()); ok {
-		return s.Take(coachProfile)
-	}
-	return ""
+func openCoach(env hookrun.Env, in *antigravityHookInput) coach.Session {
+	s, _ := env.OpenCoach(antigravityTool, in.id())
+	return s
 }
 
-func coachCompacted(env hookrun.Env, in *antigravityHookInput) {
-	if s, ok := env.OpenCoach(antigravityTool, in.id()); ok {
-		s.Compacted()
-	}
+func coachTake(env hookrun.Env, in *antigravityHookInput, note string) error {
+	return openCoach(env, in).Take(coachProfile, func(guide string) error { return antigravityRespond(env, coach.Join(guide, note)) })
 }

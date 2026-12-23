@@ -22,15 +22,16 @@ type coachInput struct {
 	ObserveOnly bool   `json:"observe_only"`
 }
 
-func openCoach(env hookrun.Env, in *coachInput) (coach.Session, bool) {
-	if in.Parent != "" {
-		return coach.Session{}, false
-	}
+func openCoach(env hookrun.Env, in *coachInput) coach.Session {
 	s, ok := env.OpenCoach(name, in.SessionID)
-	if !ok || coach.Headless(env.Getenv, runCommand) {
-		return coach.Session{}, false
+	if !ok || in.Parent != "" || coach.Headless(env.Getenv, runCommand) {
+		return coach.Session{}
 	}
-	return s, true
+	return s
+}
+
+func coachTake(env hookrun.Env, in *coachInput, note string) error {
+	return openCoach(env, in).Take(coachProfile, func(guide string) error { return env.WriteCoach(coach.Join(guide, note)) })
 }
 
 func readCoachInput(env hookrun.Env) (*coachInput, bool) {
@@ -43,20 +44,15 @@ func readCoachInput(env hookrun.Env) (*coachInput, bool) {
 
 func coachTool(_ context.Context, env hookrun.Env) error {
 	in, ok := readCoachInput(env)
-	if !ok || env.Stdout == nil {
+	if !ok {
 		return nil
 	}
-	if s, ok := openCoach(env, in); ok {
-		return env.WriteCoach(s.Take(coachProfile))
-	}
-	return nil
+	return coachTake(env, in, "")
 }
 
 func coachCompact(_ context.Context, env hookrun.Env) error {
 	if in, ok := readCoachInput(env); ok {
-		if s, ok := openCoach(env, in); ok {
-			s.Compacted()
-		}
+		openCoach(env, in).Compacted()
 	}
 	return nil
 }

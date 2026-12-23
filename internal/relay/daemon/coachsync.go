@@ -101,7 +101,10 @@ func (s *CoachSync) refused(key string, err error) {
 	}
 }
 
-func sessionGuide(stateDir, account, sessionID string) (relay.Guide, bool) {
-	g, ok := coach.SessionGuide(stateDir, account, sessionID)
-	return relay.Guide{ID: g.ID, Version: g.Version, Source: g.Source}, ok
+func sessionGuides(stateDir, account, sessionID string) []relay.Guide {
+	var out []relay.Guide
+	for _, g := range coach.SessionGuides(stateDir, account, sessionID) {
+		out = append(out, relay.Guide(g))
+	}
+	return out
 }

@@ -103,7 +103,7 @@ type fixture struct {
 	warnings []string
 	version  string
 	signIn   SignIn
-	guides   map[string]Guide
+	guides   map[string][]Guide
 }
 
 func (f *fixture) warned() []string {
@@ -127,11 +127,10 @@ func (f *fixture) lookup(s string, _ time.Time) (claim.Claim, bool) {
 	return c, ok
 }
 
-func (f *fixture) guide(_, s string) (Guide, bool) {
+func (f *fixture) guidesOf(_, s string) []Guide {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	g, ok := f.guides[s]
-	return g, ok
+	return f.guides[s]
 }
 
 func (f *fixture) clock() time.Time {
@@ -147,7 +146,7 @@ func (f *fixture) relay(t *testing.T, u *upstream, policies map[string]Policy) (
 		Token:   token,
 		Hold:    time.Minute,
 		Lookup:  f.lookup,
-		Guide:   f.guide,
+		Guides:  f.guidesOf,
 		Now:     f.clock,
 		Warnf: func(format string, args ...any) {
 			f.mu.Lock()

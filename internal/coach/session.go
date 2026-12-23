@@ -2,9 +2,11 @@ package coach
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,6 +26,8 @@ const (
 	pruneScanEntries = 500
 	pruneCursor      = ".prune"
 	maxStateSize     = 16 << 10
+	maxDelivered     = 32
+	replacesLine     = "This replaces the earlier Terma coach text in this session."
 )
 
 var harnessName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
@@ -34,9 +38,10 @@ type Profile struct {
 }
 
 type Guide struct {
-	ID      string `json:"id"`
-	Version int    `json:"version"`
-	Source  string `json:"source"`
+	ID      string    `json:"id"`
+	Version int       `json:"version"`
+	Source  string    `json:"source"`
+	Since   time.Time `json:"since"`
 }
 
 type Session struct {
@@ -60,15 +65,27 @@ func Open(stateDir, account string, getenv func(string) string, harness, id stri
 	return Session{StateDir: stateDir, Account: account, Harness: harness, ID: id, Now: now, OptedIn: at.UTC()}, true
 }
 
+func Missing(stateDir, account string, getenv func(string) string, now time.Time) string {
+	if _, on := notifications.Active(stateDir, now); !on || EnvOff(getenv) || Load(stateDir, account).Loaded() {
+		return ""
+	}
+	return "No coach guide has been downloaded yet, so your agents get no coaching until one is."
+}
+
 type state struct {
-	Account   string    `json:"account,omitempty"`
-	Lane      string    `json:"lane,omitempty"`
-	Harness   string    `json:"harness,omitempty"`
-	Sent      bool      `json:"sent,omitempty"`
-	Compacted bool      `json:"compacted,omitempty"`
-	OptedIn   time.Time `json:"opted_in,omitzero"`
-	Guide     Guide     `json:"guide,omitzero"`
-	Updated   time.Time `json:"updated"`
+	Account   string     `json:"account,omitempty"`
+	Lane      string     `json:"lane,omitempty"`
+	Harness   string     `json:"harness,omitempty"`
+	Resend    bool       `json:"resend,omitempty"`
+	OptedIn   time.Time  `json:"opted_in,omitzero"`
+	Text      string     `json:"text_sha256,omitempty"`
+	Delivered []delivery `json:"delivered,omitempty"`
+	Updated   time.Time  `json:"updated"`
+}
+
+type delivery struct {
+	Lane string `json:"lane"`
+	Guide
 }
 
 func sessionPath(stateDir, id string) string {
@@ -77,46 +94,69 @@ func sessionPath(stateDir, id string) string {
 
 func (s Session) path() string { return sessionPath(s.StateDir, s.ID) }
 
-func SessionGuide(stateDir, lane, id string) (Guide, bool) {
+func SessionGuides(stateDir, lane, id string) []Guide {
 	if stateDir == "" || !session.ValidID(id) {
-		return Guide{}, false
+		return nil
 	}
 	path := sessionPath(stateDir, id)
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > maxStateSize {
-		return Guide{}, false
+		return nil
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Guide{}, false
+		return nil
 	}
 	var st state
-	if json.Unmarshal(data, &st) != nil || st.Lane != lane || st.Guide.Version < 1 || st.Guide.ID == "" || st.Guide.Source == "" {
-		return Guide{}, false
+	if json.Unmarshal(data, &st) != nil {
+		return nil
 	}
-	return st.Guide, true
+	var out []Guide
+	for _, d := range st.Delivered {
+		if d.Lane != lane || d.Version < 1 || d.ID == "" || d.Source == "" {
+			d.Guide = Guide{Since: d.Since}
+		}
+		out = append(out, d.Guide)
+	}
+	return out
 }
 
-func (s Session) update(fn func(*state)) {
+func SessionGuide(stateDir, lane, id string, at time.Time) (Guide, bool) {
+	for _, g := range slices.Backward(SessionGuides(stateDir, lane, id)) {
+		if !g.Since.After(at) {
+			return g, g.ID != ""
+		}
+	}
+	return Guide{}, false
+}
+
+func (s Session) update(fn func(st *state, save func() error) error) error {
+	if s.StateDir == "" {
+		return errors.New("no coach session")
+	}
 	path := s.path()
-	_ = flock.Locked(path, lockWait, func() error {
+	return flock.Locked(path, lockWait, func() error {
 		var st state
 		data, err := os.ReadFile(path)
 		fresh := err != nil || json.Unmarshal(data, &st) != nil
-		if fresh || st.Account != s.Account || st.Lane != s.Lane || st.Harness != s.Harness {
+		if fresh || st.Harness != s.Harness {
 			st = state{}
 		}
 		if fresh {
 			s.prune()
 		}
-		st.Account, st.Lane, st.Harness = s.Account, s.Lane, s.Harness
-		fn(&st)
-		st.Updated = s.Now.UTC()
-		out, err := json.Marshal(st)
-		if err != nil {
-			return err
+		if st.Account != s.Account || st.Lane != s.Lane {
+			st.Resend = true
 		}
-		return config.WriteFileAtomicNoSync(path, out, 0o600)
+		st.Account, st.Lane, st.Harness = s.Account, s.Lane, s.Harness
+		return fn(&st, func() error {
+			st.Updated = s.Now.UTC()
+			out, err := json.Marshal(st)
+			if err != nil {
+				return err
+			}
+			return config.WriteFileAtomicNoSync(path, out, 0o600)
+		})
 	})
 }
 
@@ -144,34 +184,67 @@ func (s Session) prune() {
 	}
 }
 
-func (s Session) Start(p Profile) string {
-	var out string
-	s.update(func(st *state) { out = s.deliver(st, p) })
-	return out
+func (s Session) Start(p Profile, write func(guide string) error) error {
+	return s.deliver(p, true, write)
+}
+
+func (s Session) Take(p Profile, write func(guide string) error) error {
+	return s.deliver(p, false, write)
 }
 
 func (s Session) Compacted() {
-	s.update(func(st *state) { st.Compacted = true })
-}
-
-func (s Session) Take(p Profile) string {
-	var out string
-	s.update(func(st *state) {
-		if !st.Sent || st.Compacted || !st.OptedIn.Equal(s.OptedIn) {
-			out = s.deliver(st, p)
-		}
+	_ = s.update(func(st *state, save func() error) error {
+		st.Resend = true
+		return save()
 	})
-	return out
 }
 
-func (s Session) deliver(st *state, p Profile) string {
-	d := Load(s.StateDir, s.Account)
-	st.Sent, st.Compacted, st.OptedIn = d.Loaded(), false, s.OptedIn
-	if !d.Loaded() {
-		return ""
+func (s Session) deliver(p Profile, always bool, write func(string) error) error {
+	var written bool
+	var failed error
+	_ = s.update(func(st *state, save func() error) error {
+		if err := save(); err != nil {
+			return err
+		}
+		d := Load(s.StateDir, s.Account)
+		if !d.Loaded() {
+			return nil
+		}
+		text := sumOf(d.text())
+		if !always && !st.Resend && st.Text == text && st.OptedIn.Equal(s.OptedIn) {
+			return nil
+		}
+		guide := d.render(p)
+		if st.Text != "" && st.Text != text {
+			guide = Join(replacesLine, guide)
+		}
+		written = true
+		if failed = write(guide); failed != nil {
+			return failed
+		}
+		st.Resend, st.OptedIn, st.Text = false, s.OptedIn, text
+		st.record(delivery{Lane: s.Lane, Guide: Guide{ID: d.ID, Version: d.Version, Source: d.Source, Since: s.Now.UTC()}})
+		return save()
+	})
+	if !written {
+		return write("")
 	}
-	st.Guide = Guide{ID: d.ID, Version: d.Version, Source: d.Source}
-	return d.render(p)
+	return failed
+}
+
+func (st *state) record(d delivery) {
+	if n := len(st.Delivered); n > 0 {
+		last := st.Delivered[n-1]
+		since := last.Since
+		if last.Since = d.Since; last == d {
+			return
+		}
+		if since.After(d.Since) {
+			d.Since = since
+		}
+	}
+	st.Delivered = append(st.Delivered, d)
+	st.Delivered = st.Delivered[max(0, len(st.Delivered)-maxDelivered):]
 }
 
 func (d Doc) render(p Profile) string {

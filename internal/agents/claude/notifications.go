@@ -5,7 +5,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
@@ -32,12 +31,11 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coached := coachTake(env, in)
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, claudeSourceSystem, in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(claudeFiles, claudeAsk), d)
 	}
-	return emitContext(env, "UserPromptSubmit", coach.Join(coached, note))
+	return coachTake(env, in, "UserPromptSubmit", note)
 }
 
 func harnessTurn(prompt string) bool {

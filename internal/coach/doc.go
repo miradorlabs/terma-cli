@@ -1,7 +1,6 @@
 package coach
 
 import (
-	_ "embed"
 	"errors"
 	"fmt"
 	"os"
@@ -21,9 +20,6 @@ const (
 )
 
 var sections = []string{sectionCore, sectionHabits, sectionFollowing}
-
-//go:embed default.md
-var embeddedGuide []byte
 
 const (
 	DirName     = "coach"
@@ -118,16 +114,7 @@ func Load(stateDir, account string) Doc {
 	if _, d, ok := ReadEnvelope(stateDir, account); ok {
 		return d
 	}
-	return embedded()
-}
-
-func embedded() Doc {
-	d, err := Parse(embeddedGuide)
-	if err != nil {
-		return Doc{}
-	}
-	d.Source = SourceEmbedded
-	return d
+	return Doc{}
 }
 
 func UseGuide(stateDir, src string) (Doc, error) {

@@ -433,5 +433,13 @@ export default async function (omp: any) {
         parent_session_id: parent,
       })
     }
+    const main = coached(ctx)
+    if (!main) return undefined
+    try {
+      const text = await hookOutput("omp-tool", { session_id: main, cwd: ctx?.cwd }, HOOK_TIMEOUT_MS)
+      return text ? { content: [...(Array.isArray(event?.content) ? event.content : []), { type: "text", text }] } : undefined
+    } catch {
+      return undefined
+    }
   })
 }

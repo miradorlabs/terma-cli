@@ -17,9 +17,8 @@ type lookupCache struct {
 }
 
 type cachedGuide struct {
-	g  Guide
-	ok bool
-	at time.Time
+	guides []Guide
+	at     time.Time
 }
 
 type cachedClaim struct {
@@ -77,7 +76,7 @@ func (r *Relay) lookup(session string) (claim.Claim, bool) {
 	return c, ok
 }
 
-func (r *Relay) guide(account, session string) (Guide, bool) {
+func (r *Relay) guides(account, session string, until time.Time) []Guide {
 	key := account + "\x00" + session
 	now := r.opts.Now()
 	ttl := r.opts.ClaimCacheTTL
@@ -85,17 +84,17 @@ func (r *Relay) guide(account, session string) (Guide, bool) {
 		r.cache.mu.Lock()
 		e, hit := r.cache.guides[key]
 		r.cache.mu.Unlock()
-		if hit && now.Sub(e.at) < ttl {
-			return e.g, e.ok
+		if hit && now.Sub(e.at) < ttl && until.Before(e.at) {
+			return e.guides
 		}
 	}
-	g, ok := r.opts.Guide(account, session)
+	guides := r.opts.Guides(account, session)
 	if ttl > 0 {
 		r.cache.mu.Lock()
-		r.cache.guides[key] = cachedGuide{g: g, ok: ok, at: now}
+		r.cache.guides[key] = cachedGuide{guides: guides, at: now}
 		r.cache.mu.Unlock()
 	}
-	return g, ok
+	return guides
 }
 
 func (r *Relay) resolve(c claim.Claim, lane string) (Policy, bool) {
@@ -130,6 +129,11 @@ func (lc *lookupCache) expire(now time.Time) {
 	for k, e := range lc.policies {
 		if now.Sub(e.at) > time.Minute {
 			delete(lc.policies, k)
+		}
+	}
+	for k, e := range lc.guides {
+		if now.Sub(e.at) > time.Minute {
+			delete(lc.guides, k)
 		}
 	}
 }

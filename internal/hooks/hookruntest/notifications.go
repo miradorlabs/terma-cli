@@ -76,6 +76,66 @@ func CoachOn(t *testing.T, stateDir string) {
 	}
 }
 
+func CoachOnSince(t *testing.T, stateDir string, at time.Time) {
+	t.Helper()
+	CoachGuide(t, stateDir)
+	if err := notifications.OptIn(stateDir, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func GuideReachesAnOpenSession(t *testing.T, stateDir string, main func() string, subagents ...func() string) {
+	t.Helper()
+	const replaces = "This replaces the earlier Terma coach text in this session.\n\n"
+	run := func(c notifications.Command) {
+		if _, err := c.Run(stateDir, time.Now(), nil, notifications.InAgent); err != nil {
+			t.Fatal(err)
+		}
+	}
+	quiet := func(when string) {
+		if got := main(); got != "" {
+			t.Fatalf("%s the main conversation was given %q", when, got)
+		}
+	}
+	use := func(rule string) {
+		path := filepath.Join(t.TempDir(), "coach.md")
+		if err := os.WriteFile(path, []byte("<!-- terma-coach version: 10 -->\n<!-- section: core -->\n"+rule+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := coach.UseGuide(stateDir, path); err != nil {
+			t.Fatal(err)
+		}
+		for _, subagent := range subagents {
+			if got := subagent(); got != "" {
+				t.Fatalf("a subagent was given %q", got)
+			}
+		}
+	}
+	if err := notifications.OptIn(stateDir, time.Now().Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	quiet("with no guide downloaded")
+	use("First guide.")
+	if got := main(); got != "First guide." {
+		t.Fatalf("a guide that arrived mid-session = %q", got)
+	}
+	quiet("after the first guide")
+	use("Second guide.")
+	if got := main(); got != replaces+"Second guide." {
+		t.Fatalf("a guide that changed mid-session = %q", got)
+	}
+	quiet("after the second guide")
+	run(notifications.Command{Verb: "snooze"})
+	use("Third guide.")
+	quiet("while snoozed")
+	run(notifications.Command{Verb: "off"})
+	quiet("with the coach off")
+	run(notifications.Command{Verb: "on"})
+	if got := main(); got != replaces+"Third guide." {
+		t.Fatalf("the guide after turning the coach back on = %q", got)
+	}
+}
+
 func CoachGuide(t *testing.T, stateDir string) coach.Doc {
 	t.Helper()
 	dir, err := os.Getwd()
