@@ -15,13 +15,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
+	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -29,6 +32,8 @@ const (
 	chaosHookLimit   = 10 * time.Second
 	chaosCommitLimit = 20 * time.Second
 	chaosRelayRecord = "relay record"
+	chaosRelaySpan   = "relay span"
+	chaosLargeExport = 600 << 10
 	chaosHookStart   = "terma.session.start"
 	chaosHookEnd     = "terma.session.end"
 	chaosHookFiles   = "terma.files.touched"
@@ -52,6 +57,8 @@ func (c *chaosRun) newWorker(id int) *chaosWorker {
 	}
 	return &chaosWorker{c: c, id: id, rng: rand.New(rand.NewSource(c.seed*1000 + int64(id))), repo: repo}
 }
+
+func (w *chaosWorker) label() string { return strconv.Itoa(w.id) }
 
 func (w *chaosWorker) loop(stop <-chan struct{}) {
 	for n := 0; ; n++ {
@@ -156,10 +163,14 @@ func (w *chaosWorker) export(session, request string) {
 		return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
 	}
 	began := time.Now()
+	text := "claude_code.api_request"
+	if w.rng.Intn(8) == 0 {
+		text += strings.Repeat(" padding", chaosLargeExport/8)
+	}
 	body, err := proto.Marshal(&collogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{
 		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{attr("service.name", "claude-code")}},
 		ScopeLogs: []*logspb.ScopeLogs{{Scope: &commonpb.InstrumentationScope{Name: "com.anthropic.claude_code.events"}, LogRecords: []*logspb.LogRecord{{
-			TimeUnixNano: uint64(began.UnixNano()), Body: attr("", "claude_code.api_request").Value,
+			TimeUnixNano: uint64(began.UnixNano()), Body: attr("", text).Value,
 			Attributes: []*commonpb.KeyValue{attr("event.name", "api_request"), attr("session.id", session), attr("request_id", request), attr("model", "claude-haiku-4-5")},
 		}}}},
 	}}})
@@ -167,9 +178,30 @@ func (w *chaosWorker) export(session, request string) {
 		w.c.t.Errorf("encode an export: %v", err)
 		return
 	}
+	w.post("logs", body, chaosRecord{session: session, kind: chaosRelayRecord, key: request}, began)
+	if w.rng.Intn(3) != 0 {
+		return
+	}
+	trace := make([]byte, 24)
+	w.rng.Read(trace)
+	body, err = proto.Marshal(&coltracepb.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{attr("service.name", "claude-code")}},
+		ScopeSpans: []*tracepb.ScopeSpans{{Scope: &commonpb.InstrumentationScope{Name: "com.anthropic.claude_code.tracing"}, Spans: []*tracepb.Span{{
+			TraceId: trace[:16], SpanId: trace[16:], Name: "claude_code.llm_request", StartTimeUnixNano: uint64(began.UnixNano()), EndTimeUnixNano: uint64(began.UnixNano() + 1),
+			Attributes: []*commonpb.KeyValue{attr("session.id", session), attr("request_id", request)},
+		}}}},
+	}}})
+	if err != nil {
+		w.c.t.Errorf("encode a trace: %v", err)
+		return
+	}
+	w.post("traces", body, chaosRecord{session: session, kind: chaosRelaySpan, key: request}, began)
+}
+
+func (w *chaosWorker) post(signal string, body []byte, record chaosRecord, began time.Time) {
 	for attempt := range 4 {
 		time.Sleep(time.Duration(attempt) * 400 * time.Millisecond)
-		req, _ := http.NewRequest(http.MethodPost, "http://"+w.c.sb.relayAddr+"/v1/logs", bytes.NewReader(body))
+		req, _ := http.NewRequest(http.MethodPost, "http://"+w.c.sb.relayAddr+"/v1/"+signal, bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/x-protobuf")
 		req.Header.Set("Authorization", "Bearer "+w.c.sb.relayToken())
 		resp, err := chaosAgentHTTP.Do(req)
@@ -179,7 +211,7 @@ func (w *chaosWorker) export(session, request string) {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		_ = resp.Body.Close()
 		if resp.StatusCode == http.StatusOK {
-			w.c.ledger.expect(chaosRecord{session: session, kind: chaosRelayRecord, key: request}, began, "")
+			w.c.ledger.expect(record, began, "")
 			return
 		}
 	}

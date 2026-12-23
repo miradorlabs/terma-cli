@@ -22,6 +22,7 @@ import (
 const (
 	chaosWorkers     = 3
 	chaosLanes       = 2
+	chaosCrowd       = 12
 	chaosSettleLimit = 90 * time.Second
 	chaosQuietLimit  = 45 * time.Second
 	chaosRelayLimit  = 75 * time.Second
@@ -53,7 +54,9 @@ type chaosRun struct {
 	world       sync.RWMutex
 	killHooks   atomic.Bool
 	hooksKilled atomic.Int64
+	flushesPeak atomic.Int64
 	visitors    int
+	crowd       []*chaosWorker
 
 	mu         sync.Mutex
 	freed      *sync.Cond
@@ -127,11 +130,19 @@ func newChaosRun(t *testing.T, seed int64) *chaosRun {
 	return c
 }
 
-func (c *chaosRun) signIn(u *chaosUser) bool {
-	_, out, err := c.sb.grantSetup(u.id, u.org, func(map[string]any) string { return c.cloud.delegate(u) },
+func (c *chaosRun) trySignIn(u *chaosUser) error {
+	_, out, err := c.sb.tryGrantSetup(u.id, u.org, func(map[string]any) string { return c.cloud.delegate(u) },
 		"--org", u.org, "--project", u.project, "--harness", "claude")
 	if err != nil {
-		c.violate("setup_recovers", "terma setup for %s: %v: %s", u.name, err, strings.Join(strings.Fields(tail(out, 600)), " "))
+		return fmt.Errorf("terma setup for %s: %w: %s", u.name, err, strings.Join(strings.Fields(tail(out, 600)), " "))
+	}
+	return nil
+}
+
+func (c *chaosRun) signIn(u *chaosUser) bool {
+	err := c.trySignIn(u)
+	if err != nil {
+		c.violate("setup_recovers", "%v", err)
 	}
 	c.user = u
 	return err == nil
@@ -170,6 +181,11 @@ func (c *chaosRun) storm(pool []chaosFault, length time.Duration) {
 	for i := range workers {
 		workers[i] = c.newWorker(i)
 	}
+	if slices.ContainsFunc(pool, func(f chaosFault) bool { return f.name == "hook_burst" }) {
+		for i := range chaosCrowd {
+			c.crowd = append(c.crowd, c.newWorker(1000+i))
+		}
+	}
 	c.began = time.Now()
 	stopLoad, stopHelp := make(chan struct{}), make(chan struct{})
 	var load, help, lanes sync.WaitGroup
@@ -178,6 +194,7 @@ func (c *chaosRun) storm(pool []chaosFault, length time.Duration) {
 	}
 	help.Go(func() { c.hurryRetries(stopHelp) })
 	help.Go(func() { c.watchSignIn(stopHelp) })
+	help.Go(func() { c.countFlushes(stopHelp) })
 	deck := make(chan int)
 	rng := rand.New(rand.NewSource(c.seed))
 	deadline := c.began.Add(length)
@@ -251,6 +268,17 @@ func (c *chaosRun) hurryRetries(stop <-chan struct{}) {
 			unlock()
 			c.flush()
 		}
+	}
+}
+
+func (c *chaosRun) countFlushes(stop <-chan struct{}) {
+	for {
+		select {
+		case <-stop:
+			return
+		case <-time.After(500 * time.Millisecond):
+		}
+		c.flushesPeak.Store(max(c.flushesPeak.Load(), int64(len(c.processes("spool flush")))))
 	}
 }
 
