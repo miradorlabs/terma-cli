@@ -3,16 +3,24 @@ package coach
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-const sectionCore = "core"
+const (
+	sectionCore      = "core"
+	sectionHabits    = "habits"
+	sectionFollowing = "following"
+)
+
+var sections = []string{sectionCore, sectionHabits, sectionFollowing}
 
 //go:embed default.md
 var embeddedGuide []byte
@@ -23,7 +31,7 @@ const (
 	overrideDir = "pack"
 	DefaultID   = "default"
 	maxDocSize  = 64 << 10
-	coreLimit   = 4000
+	textLimit   = 9000
 )
 
 var (
@@ -33,15 +41,17 @@ var (
 )
 
 type Doc struct {
-	ID      string
-	Version int
-	Source  string
-	core    string
+	ID       string
+	Version  int
+	Source   string
+	sections map[string]string
 }
 
 func (d Doc) Loaded() bool { return d.Version > 0 }
 
-func (d Doc) Core() string { return d.core }
+func (d Doc) text() string {
+	return Join(d.sections[sectionCore], d.sections[sectionHabits], d.sections[sectionFollowing])
+}
 
 func Parse(data []byte) (Doc, error) {
 	if len(data) == 0 || len(data) > maxDocSize {
@@ -56,31 +66,37 @@ func Parse(data []byte) (Doc, error) {
 	if err != nil || v < 1 {
 		return Doc{}, errors.New("coach doc has a bad version")
 	}
-	d := Doc{ID: DefaultID, Version: v}
-	inCore := false
-	var buf []string
+	d := Doc{ID: DefaultID, Version: v, sections: map[string]string{}}
+	section := ""
+	bodies := map[string][]string{}
 	for _, l := range lines[1:] {
-		if p := guideLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && !inCore {
+		if p := guideLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && section == "" {
 			d.ID = p[1]
 			continue
 		}
 		if h := sectionLine.FindStringSubmatch(strings.TrimSpace(l)); h != nil {
-			if h[1] != sectionCore || inCore {
-				return Doc{}, errors.New("coach doc has a section other than one " + sectionCore + " section: " + h[1])
+			section = h[1]
+			if !slices.Contains(sections, section) {
+				return Doc{}, errors.New("coach doc has an unknown section: " + section)
 			}
-			inCore = true
+			if _, seen := bodies[section]; seen {
+				return Doc{}, errors.New("coach doc has more than one " + section + " section")
+			}
+			bodies[section] = []string{}
 			continue
 		}
-		if inCore {
-			buf = append(buf, l)
+		if section != "" {
+			bodies[section] = append(bodies[section], l)
 		}
 	}
-	d.core = strings.TrimSpace(strings.Join(buf, "\n"))
-	if d.core == "" {
+	for name, body := range bodies {
+		d.sections[name] = strings.TrimSpace(strings.Join(body, "\n"))
+	}
+	if d.sections[sectionCore] == "" {
 		return Doc{}, errors.New("coach doc is missing the " + sectionCore + " section")
 	}
-	if len(d.core) > coreLimit {
-		return Doc{}, errors.New("coach doc's " + sectionCore + " section is over the size cap")
+	if n := len(d.text()); n > textLimit {
+		return Doc{}, fmt.Errorf("coach doc is %d bytes, over the %d-byte cap", n, textLimit)
 	}
 	return d, nil
 }

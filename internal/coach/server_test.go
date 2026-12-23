@@ -42,7 +42,7 @@ func TestLoadSelectsOverrideThenAccountGuide(t *testing.T) {
 			t.Fatalf("account %q got %s", account, d.Source)
 		}
 	}
-	if d := Load(dir, firstAccount); d.Source != SourceServer || d.Version != 4 || !strings.Contains(d.Core(), "SERVER") {
+	if d := Load(dir, firstAccount); d.Source != SourceServer || d.Version != 4 || !strings.Contains(d.text(), "SERVER") {
 		t.Fatalf("guide = %s v%d", d.Source, d.Version)
 	}
 	path := filepath.Join(t.TempDir(), "coach.md")
@@ -179,7 +179,7 @@ func TestSessionUsesTheEmbeddedGuideUntilAServerGuideArrives(t *testing.T) {
 	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
 		t.Fatalf("start without a server guide: %q", out)
 	}
-	if g, _ := SessionGuide(s.StateDir, s.ID); g.Source != SourceEmbedded || g.Version != 10 {
+	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g.Source != SourceEmbedded || g.Version != 10 {
 		t.Fatalf("guide = %+v", g)
 	}
 	publishGuide(t, s.StateDir, guideEnvelope(firstAccount, liveDoc(t, "4", "SERVER")))
@@ -190,7 +190,7 @@ func TestSessionUsesTheEmbeddedGuideUntilAServerGuideArrives(t *testing.T) {
 	if out := s.Take(prof); !strings.Contains(out, "SERVER") {
 		t.Fatalf("after compaction: %q", out)
 	}
-	if g, _ := SessionGuide(s.StateDir, s.ID); g != (Guide{ID: DefaultID, Version: 4, Source: SourceServer}) {
+	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g != (Guide{ID: DefaultID, Version: 4, Source: SourceServer}) {
 		t.Fatalf("guide = %+v", g)
 	}
 }
@@ -205,7 +205,7 @@ func TestWipingTheServerGuideFallsBackToTheEmbeddedGuide(t *testing.T) {
 	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
 		t.Fatalf("after wipe: %q", out)
 	}
-	if g, _ := SessionGuide(s.StateDir, s.ID); g.Source != SourceEmbedded {
+	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g.Source != SourceEmbedded {
 		t.Fatalf("guide after wipe = %+v", g)
 	}
 }

@@ -22,3 +22,7 @@ The note is the last thing in the reply: one or two plain sentences, true to thi
 <topic> is two to five words. Under the first Terma note of the session only, add a second line: `> {{mute_hint}}`. A note is an offer: act on it only if they say yes. No scores or grades.
 
 If they ask for the coaching to stop, in any wording, write no more notes this session, even after a compaction. Tell them once, in one line, that typing `terma coach off` as a whole message turns it off for good, `terma coach snooze` pauses it until tomorrow, `terma coach on` turns it back on and `terma coach` shows every option.
+
+<!-- section: habits -->
+
+<!-- section: following -->

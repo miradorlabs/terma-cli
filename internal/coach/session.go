@@ -42,6 +42,7 @@ type Guide struct {
 type Session struct {
 	StateDir string
 	Account  string
+	Lane     string
 	Harness  string
 	ID       string
 	Now      time.Time
@@ -61,6 +62,7 @@ func Open(stateDir, account string, getenv func(string) string, harness, id stri
 
 type state struct {
 	Account   string    `json:"account,omitempty"`
+	Lane      string    `json:"lane,omitempty"`
 	Harness   string    `json:"harness,omitempty"`
 	Sent      bool      `json:"sent,omitempty"`
 	Compacted bool      `json:"compacted,omitempty"`
@@ -75,7 +77,7 @@ func sessionPath(stateDir, id string) string {
 
 func (s Session) path() string { return sessionPath(s.StateDir, s.ID) }
 
-func SessionGuide(stateDir, id string) (Guide, bool) {
+func SessionGuide(stateDir, lane, id string) (Guide, bool) {
 	if stateDir == "" || !session.ValidID(id) {
 		return Guide{}, false
 	}
@@ -89,7 +91,7 @@ func SessionGuide(stateDir, id string) (Guide, bool) {
 		return Guide{}, false
 	}
 	var st state
-	if json.Unmarshal(data, &st) != nil || st.Guide.Version < 1 || st.Guide.ID == "" || st.Guide.Source == "" {
+	if json.Unmarshal(data, &st) != nil || st.Lane != lane || st.Guide.Version < 1 || st.Guide.ID == "" || st.Guide.Source == "" {
 		return Guide{}, false
 	}
 	return st.Guide, true
@@ -101,13 +103,13 @@ func (s Session) update(fn func(*state)) {
 		var st state
 		data, err := os.ReadFile(path)
 		fresh := err != nil || json.Unmarshal(data, &st) != nil
-		if fresh || st.Account != s.Account || st.Harness != s.Harness {
+		if fresh || st.Account != s.Account || st.Lane != s.Lane || st.Harness != s.Harness {
 			st = state{}
 		}
 		if fresh {
 			s.prune()
 		}
-		st.Account, st.Harness = s.Account, s.Harness
+		st.Account, st.Lane, st.Harness = s.Account, s.Lane, s.Harness
 		fn(&st)
 		st.Updated = s.Now.UTC()
 		out, err := json.Marshal(st)
@@ -169,7 +171,11 @@ func (s Session) deliver(st *state, p Profile) string {
 		return ""
 	}
 	st.Guide = Guide{ID: d.ID, Version: d.Version, Source: d.Source}
-	return fill(d, p, d.Core())
+	return d.render(p)
+}
+
+func (d Doc) render(p Profile) string {
+	return Join(fill(d, p, d.sections[sectionCore]), d.sections[sectionHabits], d.sections[sectionFollowing])
 }
 
 func fill(d Doc, p Profile, text string) string {

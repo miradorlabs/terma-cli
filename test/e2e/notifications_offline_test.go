@@ -42,6 +42,9 @@ func TestClaudePromptHookCoachesOfflineWithoutServerNotes(t *testing.T) {
 		return string(out)
 	}
 	dir := filepath.Join(sb.TermaConfig, "notifications")
+	if err := os.Remove(filepath.Join(dir, "enabled")); err != nil {
+		t.Fatalf("setup did not turn the coach on: %v", err)
+	}
 	if out := prompt("hi"); out != "" {
 		t.Fatalf("a prompt before opting in printed %q", out)
 	}

@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 
@@ -19,17 +18,17 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-func deliverGuide(t *testing.T, dir, id string) coach.Doc {
+func deliverGuide(t *testing.T, env hookrun.Env, id string) coach.Doc {
 	t.Helper()
-	hookruntest.CoachOn(t, dir)
-	s, ok := coach.Open(dir, "", func(string) string { return "" }, "testharness", id, time.Now())
+	hookruntest.CoachOn(t, env.StateDir)
+	s, ok := env.OpenCoach("testharness", id)
 	if !ok {
 		t.Fatal("coach did not open")
 	}
 	if s.Start(coach.Profile{Harness: "testharness"}) == "" {
 		t.Fatal("no core delivered")
 	}
-	return coach.Load(dir, "")
+	return coach.Load(env.StateDir, "")
 }
 
 func guideAttrs(t *testing.T, events ...spool.Event) []map[string]*commonpb.AnyValue {
@@ -51,8 +50,8 @@ func guideAttrs(t *testing.T, events ...spool.Event) []map[string]*commonpb.AnyV
 
 func TestHookRecordsCarryTheSessionsDeliveredGuide(t *testing.T) {
 	root, dir, sp := hookruntest.Project(t)
-	d := deliverGuide(t, dir, "s1")
 	env := hookrun.Env{Cwd: root, StateDir: dir, Spool: sp, Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID}
+	d := deliverGuide(t, env, "s1")
 	r, ok := env.Open(t.Context(), "s1", root)
 	if !ok {
 		t.Fatal("repo not admitted")
@@ -79,6 +78,40 @@ func TestHookRecordsCarryTheSessionsDeliveredGuide(t *testing.T) {
 	for _, key := range []string{semconv.TermaGuideIDKey, semconv.TermaGuideVersionKey, semconv.TermaGuideSourceKey} {
 		if _, ok := got[1][key]; ok {
 			t.Errorf("a session with no delivered guide carries %s", key)
+		}
+	}
+}
+
+func TestHookRecordsDoNotCarryAnotherAccountsGuide(t *testing.T) {
+	const next = "2222222222222222"
+	root, dir, sp := hookruntest.Project(t)
+	env := hookrun.Env{Cwd: root, StateDir: dir, Spool: sp, Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID}
+	deliverGuide(t, env, "s1")
+	title := spool.Event{Name: semconv.TermaSessionTitleEvent, SessionID: "s1"}
+	named := title
+	named.Account = next
+	if err := env.Append(title, named); err != nil {
+		t.Fatal(err)
+	}
+	sp.Bind(next)
+	if err := env.Append(title); err != nil {
+		t.Fatal(err)
+	}
+	deliverGuide(t, env, "s1")
+	if err := env.Append(title); err != nil {
+		t.Fatal(err)
+	}
+	events := hookruntest.Spooled(t, sp)
+	if len(events) != 4 {
+		t.Fatalf("spooled %s", hookruntest.Names(events))
+	}
+	for i, want := range []struct {
+		account string
+		guide   bool
+	}{{hookruntest.Account, true}, {next, false}, {next, false}, {next, true}} {
+		_, got := events[i].Attrs[semconv.TermaGuideIDKey]
+		if events[i].Account != want.account || got != want.guide {
+			t.Errorf("record %d: account %q, guide %v; want %+v", i, events[i].Account, got, want)
 		}
 	}
 }

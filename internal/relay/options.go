@@ -25,7 +25,7 @@ type Options struct {
 	Hold           time.Duration
 	TraceHold      time.Duration
 	Lookup         func(sessionID string, now time.Time) (claim.Claim, bool)
-	Guide          func(sessionID string) (Guide, bool)
+	Guide          func(account, sessionID string) (Guide, bool)
 	Resolve        func(c claim.Claim) (Policy, error)
 	SignIn         SignIn
 	CatchAll       func() (claim.Claim, bool)

@@ -34,7 +34,11 @@ func (e Env) stampGuides(events []spool.Event) []spool.Event {
 }
 
 func (e Env) stampGuide(ev spool.Event) spool.Event {
-	g, ok := coach.SessionGuide(e.StateDir, ev.SessionID)
+	lane := spool.Lane{Account: ev.Account, NoPerson: ev.NoPerson}
+	if lane == (spool.Lane{}) {
+		lane = e.lane()
+	}
+	g, ok := coach.SessionGuide(e.StateDir, laneName(lane), ev.SessionID)
 	if !ok {
 		return ev
 	}

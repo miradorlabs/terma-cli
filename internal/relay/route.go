@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -203,14 +204,14 @@ func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how 
 	if r.opts.Version != "" {
 		stamp(p, semconv.TermaVersionKey, r.opts.Version)
 	}
-	r.stampGuide(p)
+	strip(p, append(guideKeys, semconv.TermaSessionHistoricalKey)...)
+	r.stampGuide(p, how)
 	home := ""
 	if r.rules.homeRelative(p) {
 		home = r.opts.HomeDir
 	}
 	stampCheckout(p, ran, pol.IncludeToolContent, home)
 	stampParent(p, ran)
-	stripHistorical(p)
 	nameUser(p, pol)
 	if how.how != "" {
 		stamp(p, semconv.TermaRelayAttributionKey, how.how)
@@ -222,14 +223,12 @@ func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how 
 	return true
 }
 
-func (r *Relay) stampGuide(p *part) {
-	for _, key := range guideKeys {
-		unstamp(p, key)
-	}
-	if r.opts.Guide == nil || p.session == "" {
+func (r *Relay) stampGuide(p *part, how attribution) {
+	session := cmp.Or(how.session, r.sessionForIn(p.idx, p.session))
+	if r.opts.Guide == nil || session == "" || strings.HasPrefix(session, procPrefix) {
 		return
 	}
-	g, ok := r.guide(p.session)
+	g, ok := r.guide(p.account, session)
 	if !ok {
 		return
 	}

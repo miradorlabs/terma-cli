@@ -1,11 +1,16 @@
 package relay
 
 import (
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -96,5 +101,160 @@ func TestRelayStampsTheSessionsDeliveredGuideOnAgentReplies(t *testing.T) {
 	}
 	if g := got["claude_code.user_prompt"]; g.id != "" || g.source != "" || g.version != nil {
 		t.Errorf("a session with no delivered guide carries %+v", g)
+	}
+}
+
+func forgedGuide(extra ...*commonpb.KeyValue) []*commonpb.KeyValue {
+	return append([]*commonpb.KeyValue{kv(semconv.TermaGuideIDKey, "forged"), kv(semconv.TermaGuideVersionKey, "forged"), kv(semconv.TermaGuideSourceKey, "forged")}, extra...)
+}
+
+func TestTheGuideSurvivesWithheldContentAndAForgedOneDoesNot(t *testing.T) {
+	t.Parallel()
+	for name, content := range map[string]bool{"withheld": false, "included": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := newUpstream(t)
+			f := newFixture()
+			f.guides = map[string]Guide{"A": {ID: "default", Version: 10, Source: semconv.TermaGuideSourceServer}}
+			r, srv := f.relay(t, u, map[string]Policy{"p1": {Endpoint: u.srv.URL, Key: "key-p1", IncludePrompts: content, IncludeToolContent: content}})
+			postProto(t, srv, "/v1/logs", &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+				Resource: &resourcepb.Resource{Attributes: forgedGuide()},
+				ScopeLogs: []*logspb.ScopeLogs{{
+					Scope:      &commonpb.InstrumentationScope{Attributes: forgedGuide()},
+					LogRecords: []*logspb.LogRecord{{Attributes: forgedGuide(kv("event.name", "user_prompt"), kv("session.id", "A"))}},
+				}},
+			}}})
+			waitForCounters(t, r, func(c map[string]int) bool { return c["forwarded.logs"] == 1 })
+			g := u.guidesByEvent(t)["user_prompt"]
+			if g.id != "default" || g.version.GetIntValue() != 10 || g.source != semconv.TermaGuideSourceServer {
+				t.Errorf("guide sent = %+v", g)
+			}
+			u.mu.Lock()
+			for _, req := range u.requests {
+				if strings.Contains(string(req.body), "forged") {
+					t.Errorf("an agent's own guide value was sent: %q", req.body)
+				}
+			}
+			u.mu.Unlock()
+			for name := range r.Stats().Snapshot().Counters {
+				if strings.HasPrefix(name, "unclassified") {
+					t.Errorf("counted %s", name)
+				}
+			}
+		})
+	}
+}
+
+func TestStripRemovesAForgedGuideFromEverySite(t *testing.T) {
+	t.Parallel()
+	scope := func() *commonpb.InstrumentationScope {
+		return &commonpb.InstrumentationScope{Attributes: forgedGuide()}
+	}
+	res := func() *resourcepb.Resource { return &resourcepb.Resource{Attributes: forgedGuide()} }
+	exemplars := func() []*metricspb.Exemplar { return []*metricspb.Exemplar{{FilteredAttributes: forgedGuide()}} }
+	number := func() []*metricspb.NumberDataPoint {
+		return []*metricspb.NumberDataPoint{{Attributes: forgedGuide(), Exemplars: exemplars()}}
+	}
+	for name, msg := range map[Signal]proto.Message{
+		Logs: &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{Resource: res(), ScopeLogs: []*logspb.ScopeLogs{{
+			Scope: scope(), LogRecords: []*logspb.LogRecord{{Attributes: forgedGuide()}}}}}}},
+		Traces: &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{Resource: res(), ScopeSpans: []*tracepb.ScopeSpans{{
+			Scope: scope(), Spans: []*tracepb.Span{{Attributes: forgedGuide(), Events: []*tracepb.Span_Event{{Attributes: forgedGuide()}}, Links: []*tracepb.Span_Link{{Attributes: forgedGuide()}}}}}}}}},
+		Metrics: &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{Resource: res(), ScopeMetrics: []*metricspb.ScopeMetrics{{
+			Scope: scope(), Metrics: []*metricspb.Metric{
+				{Metadata: forgedGuide(), Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{DataPoints: number()}}},
+				{Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: number()}}},
+				{Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{DataPoints: []*metricspb.HistogramDataPoint{{Attributes: forgedGuide(), Exemplars: exemplars()}}}}},
+				{Data: &metricspb.Metric_ExponentialHistogram{ExponentialHistogram: &metricspb.ExponentialHistogram{DataPoints: []*metricspb.ExponentialHistogramDataPoint{{Attributes: forgedGuide(), Exemplars: exemplars()}}}}},
+				{Data: &metricspb.Metric_Summary{Summary: &metricspb.Summary{DataPoints: []*metricspb.SummaryDataPoint{{Attributes: forgedGuide()}}}}},
+			}}}}}},
+	} {
+		strip(&part{signal: name, msg: msg}, guideKeys...)
+		if body := mustMarshal(t, msg); strings.Contains(string(body), "forged") {
+			t.Errorf("%s keeps a forged guide: %v", name, msg)
+		}
+	}
+}
+
+func TestTheGuideFollowsTheAccountTheRecordsGoUnder(t *testing.T) {
+	t.Parallel()
+	u := newUpstream(t)
+	signIn := &testSignIn{account: accountA}
+	r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, ClaimCacheTTL: time.Hour, SignIn: signIn,
+		Lookup: func(string, time.Time) (claim.Claim, bool) { return claim.Claim{ProjectID: "p1"}, true },
+		Guide: func(account, _ string) (Guide, bool) {
+			return Guide{ID: "default", Version: 10, Source: semconv.TermaGuideSourceServer}, account == accountA
+		},
+		Resolve: func(claim.Claim) (Policy, error) {
+			return Policy{Endpoint: u.srv.URL, IncludePrompts: true, IncludeToolContent: true}, nil
+		}})
+	runRelay(t, r)
+	srv := httptest.NewServer(r.Handler())
+	t.Cleanup(srv.Close)
+	postProto(t, srv, "/v1/logs", agentReply("session.id", "s", "before"))
+	waitForCounters(t, r, func(c map[string]int) bool { return c["forwarded.logs"] == 1 })
+	signIn.set(accountB)
+	postProto(t, srv, "/v1/logs", agentReply("session.id", "s", "after"))
+	waitForCounters(t, r, func(c map[string]int) bool { return c["forwarded.logs"] == 2 })
+	got := u.guidesByEvent(t)
+	if g, ok := got["before"]; !ok || g.id != "default" {
+		t.Errorf("guide under the account it was delivered to = %+v, %v", g, ok)
+	}
+	if g, ok := got["after"]; !ok || g.id != "" || g.version != nil || g.source != "" {
+		t.Errorf("guide under the next account = %+v, %v", g, ok)
+	}
+}
+
+func TestHeldSpansCarryTheGuideOfTheSessionTheyTurnOutToBelongTo(t *testing.T) {
+	t.Parallel()
+	const pid = 4242
+	u := newUpstream(t)
+	f := newFixture()
+	f.claim("A", claim.Claim{ProjectID: "p1", Tool: "claude-code", PIDs: []int{pid}})
+	f.guides = map[string]Guide{
+		"A": {ID: "team-a", Version: 10, Source: semconv.TermaGuideSourceServer},
+		"B": {ID: "team-b", Version: 11, Source: semconv.TermaGuideSourceServer},
+	}
+	r, srv := f.relay(t, u, allPolicies(u))
+	spans := func(ss ...*tracepb.Span) *tracepb.TracesData {
+		return &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{Resource: &resourcepb.Resource{}, ScopeSpans: []*tracepb.ScopeSpans{{Spans: ss}}}}}
+	}
+	trace := []byte("fedcba9876543210")
+	postProto(t, srv, "/v1/traces", spans(&tracepb.Span{Name: "held", TraceId: trace}))
+	waitForCounters(t, r, func(c map[string]int) bool { return c["held_parts"] == 1 })
+	postProto(t, srv, "/v1/traces", spans(&tracepb.Span{Name: "names", TraceId: trace, Attributes: []*commonpb.KeyValue{kv("thread.id", "B")}}))
+	r.sweep()
+	r.learnProcess(pid, "A")
+	r.mu.Lock()
+	r.index.procs[pid].exitedAt = f.clock().Add(-exitGrace - time.Second)
+	r.mu.Unlock()
+	for _, p := range []*part{
+		{session: procKey(pid), msg: spans(&tracepb.Span{Name: "process"})},
+		{session: tracePrefix + "00", msg: spans(&tracepb.Span{Name: "unnamed trace"})},
+	} {
+		p.signal, p.records, p.pid, p.at, p.arrived, p.account = Traces, 1, pid, f.clock(), f.clock(), r.account()
+		r.route(p)
+	}
+	waitForCounters(t, r, func(c map[string]int) bool { return c["forwarded.traces"] == 4 })
+	got := map[string]string{}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, req := range u.requests {
+		var m tracepb.TracesData
+		if err := proto.Unmarshal(req.body, &m); err != nil {
+			t.Fatal(err)
+		}
+		for _, rs := range m.ResourceSpans {
+			for _, ss := range rs.ScopeSpans {
+				for _, sp := range ss.Spans {
+					got[sp.Name] = attr(rs.Resource.GetAttributes(), semconv.TermaGuideIDKey)
+				}
+			}
+		}
+	}
+	for name, want := range map[string]string{"held": "team-b", "names": "team-b", "process": "team-a", "unnamed trace": "team-a"} {
+		if got[name] != want {
+			t.Errorf("%s guide = %q, want %q", name, got[name], want)
+		}
 	}
 }

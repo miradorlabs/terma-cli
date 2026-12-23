@@ -427,9 +427,14 @@ func TestRelayPiInjectedMessage(t *testing.T) {
 		sid := sb.PiSession(b, sb.Repo, "TERMA_INJECT_PROMPT")
 		e := sb.waitPi(sid)
 		prompts, customs := piRecords(e, sid, "pi.user_prompt"), piRecords(e, sid, "pi.custom_message")
-		if len(prompts) != 1 || len(customs) != 1 {
-			t.Fatalf("prompts %d, custom messages %d", len(prompts), len(customs))
+		coached := slices.IndexFunc(customs, func(r LogRecord) bool { return strings.HasPrefix(r.Body, "Terma coach v") })
+		if len(prompts) != 1 || len(customs) != 2 || coached < 0 {
+			t.Fatalf("prompts %d, custom messages %d, coach guide at %d: want one prompt, the coach guide and the injected message", len(prompts), len(customs), coached)
 		}
+		if turn := customs[coached].Attrs["pi.turn.id"]; turn != prompts[0].Attrs["pi.turn.id"] {
+			t.Errorf("coach guide in turn %q, prompt's turn %q", turn, prompts[0].Attrs["pi.turn.id"])
+		}
+		customs = slices.Delete(customs, coached, coached+1)
 		if customs[0].Body != "TERMA_INJECTED_CONTEXT" || customs[0].Attrs["pi.turn.id"] != prompts[0].Attrs["pi.turn.id"] {
 			t.Errorf("custom message %q in turn %q, prompt's turn %q", customs[0].Body, customs[0].Attrs["pi.turn.id"], prompts[0].Attrs["pi.turn.id"])
 		}

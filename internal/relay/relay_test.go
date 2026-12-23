@@ -127,7 +127,7 @@ func (f *fixture) lookup(s string, _ time.Time) (claim.Claim, bool) {
 	return c, ok
 }
 
-func (f *fixture) guide(s string) (Guide, bool) {
+func (f *fixture) guide(_, s string) (Guide, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	g, ok := f.guides[s]

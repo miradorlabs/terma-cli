@@ -77,21 +77,22 @@ func (r *Relay) lookup(session string) (claim.Claim, bool) {
 	return c, ok
 }
 
-func (r *Relay) guide(session string) (Guide, bool) {
+func (r *Relay) guide(account, session string) (Guide, bool) {
+	key := account + "\x00" + session
 	now := r.opts.Now()
 	ttl := r.opts.ClaimCacheTTL
 	if ttl > 0 {
 		r.cache.mu.Lock()
-		e, hit := r.cache.guides[session]
+		e, hit := r.cache.guides[key]
 		r.cache.mu.Unlock()
 		if hit && now.Sub(e.at) < ttl {
 			return e.g, e.ok
 		}
 	}
-	g, ok := r.opts.Guide(session)
+	g, ok := r.opts.Guide(account, session)
 	if ttl > 0 {
 		r.cache.mu.Lock()
-		r.cache.guides[session] = cachedGuide{g: g, ok: ok, at: now}
+		r.cache.guides[key] = cachedGuide{g: g, ok: ok, at: now}
 		r.cache.mu.Unlock()
 	}
 	return g, ok

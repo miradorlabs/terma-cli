@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/coach"
@@ -64,6 +65,39 @@ func sessionStartPayload(source string) map[string]string {
 
 func promptPayload(prompt string) map[string]string {
 	return map[string]string{"session_id": "sess-1", "hook_event_name": "UserPromptSubmit", "prompt": prompt}
+}
+
+func TestClaudeSessionStartDeliversAFullSizeServerGuideWhole(t *testing.T) {
+	const claudeContextCap = 10_000
+	env, out := coachEnv(t)
+	if err := coach.ResetGuide(env.StateDir); err != nil {
+		t.Fatal(err)
+	}
+	env.Account = hookruntest.Account
+	core := "Save it in {{rules_file}}. v{{version}}. {{mute_hint}}"
+	habits := "## Your habits\n\n- " + strings.Repeat("h", 2000)
+	following := "- " + strings.Repeat("f", 2000)
+	core += strings.Repeat("c", 9000-len(core)-len(habits)-len(following)-4)
+	body := "<!-- terma-coach version: 12 -->\n<!-- terma-coach guide: default -->\n<!-- section: core -->\n" + core +
+		"\n\n<!-- section: habits -->\n" + habits + "\n\n<!-- section: following -->\n" + following + "\n"
+	if err := coach.Publish(env.StateDir, coach.Envelope{Account: env.Account, GuideID: coach.DefaultID, Version: 12, FormatMajor: coach.FormatMajor, Body: body}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if d := coach.Load(env.StateDir, env.Account); d.Source != coach.SourceServer || d.Version != 12 {
+		t.Fatalf("loaded %s v%d", d.Source, d.Version)
+	}
+	filled := strings.NewReplacer("{{rules_file}}", coachProfile.RulesFile, "{{version}}", "12", "{{mute_hint}}", coach.MuteHint).Replace(core)
+	want := filled + "\n\n" + habits + "\n\n" + following
+	for _, source := range []string{"startup", "compact"} {
+		got := runCoachHook(t, env, sessionStart, sessionStartPayload(source))
+		if got != want {
+			t.Fatalf("%s: context is %d bytes, want the whole %d-byte guide", source, len(got), len(want))
+		}
+		if n := utf8.RuneCountInString(got); n > claudeContextCap {
+			t.Errorf("%s: context is %d characters, over Claude Code's cap", source, n)
+		}
+		t.Logf("%s: a 9000-byte guide makes %d characters of context and %d bytes of hook output", source, utf8.RuneCountInString(got), out.Len())
+	}
 }
 
 func TestClaudeSessionStartDeliversTheCore(t *testing.T) {

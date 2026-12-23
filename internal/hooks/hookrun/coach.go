@@ -10,5 +10,7 @@ func (e Env) OpenCoach(harness, sessionID string) (coach.Session, bool) {
 	if account == sendas.AccountUnreadable {
 		return coach.Session{}, false
 	}
-	return coach.Open(e.StateDir, account, e.Getenv, harness, sessionID, e.Time())
+	s, ok := coach.Open(e.StateDir, account, e.Getenv, harness, sessionID, e.Time())
+	s.Lane = laneName(e.lane())
+	return s, ok
 }

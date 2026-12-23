@@ -62,6 +62,7 @@ func openSession(t *testing.T, dir string) Session {
 	if !ok {
 		t.Fatal("Open refused a valid session")
 	}
+	s.Lane = firstAccount
 	return s
 }
 
@@ -72,8 +73,8 @@ func TestGuideParsesToASmallFilledCore(t *testing.T) {
 	if d.Version != 10 || d.ID != DefaultID {
 		t.Fatalf("guide = %s v%d", d.ID, d.Version)
 	}
-	core := fill(d, prof, d.Core())
-	if len(core) >= coreLimit {
+	core := d.render(prof)
+	if len(core) >= textLimit {
 		t.Errorf("core is %d chars", len(core))
 	}
 	for _, want := range []string{coreOpening, "`:: Terma suggestion · <topic>`", "`:: Terma tip · <topic>`", "RULES.md"} {
@@ -106,10 +107,58 @@ func TestParseRejectsBrokenDocs(t *testing.T) {
 		"variant":         head + "<!-- section: core -->\nx\n<!-- section: core@quiet -->\ny",
 		"variant only":    head + "<!-- section: core@guide -->\nx",
 		"two cores":       head + "<!-- section: core -->\nx\n<!-- section: core -->\ny",
-		"oversized core":  head + "<!-- section: core -->\n" + strings.Repeat("x", coreLimit+1),
+		"two habits":      head + "<!-- section: core -->\nx\n<!-- section: habits -->\n<!-- section: habits -->\ny",
+		"two followings":  head + "<!-- section: core -->\nx\n<!-- section: following -->\ny\n<!-- section: following -->",
+		"habits only":     head + "<!-- section: habits -->\nx\n<!-- section: following -->\ny",
+		"blank core":      head + "<!-- section: core -->\n \t\n<!-- section: habits -->\nx",
 	} {
 		if _, err := Parse([]byte(doc)); err == nil {
 			t.Errorf("%s: parsed", name)
+		}
+	}
+}
+
+const guideHead = "<!-- terma-coach version: 10 -->\n<!-- terma-coach guide: default -->\n"
+
+func TestSectionsAreCombinedInOrder(t *testing.T) {
+	const core, habits, following = "<!-- section: core -->\n", "<!-- section: habits -->\n", "<!-- section: following -->\n"
+	for name, tc := range map[string]struct{ body, want string }{
+		"core only":        {core + "Guide v{{version}}.\n", "Guide v10."},
+		"both empty":       {core + "Guide v{{version}}.\n\n" + habits + "\n" + following, "Guide v10."},
+		"both whitespace":  {core + "Guide v{{version}}.\n\n" + habits + " \n\t\n" + following + "  \n\n", "Guide v10."},
+		"following absent": {core + "Guide v{{version}}.\n\n" + habits, "Guide v10."},
+		"habits absent":    {core + "Guide v{{version}}.\n\n" + following, "Guide v10."},
+		"only habits":      {core + "Guide v{{version}}.\n\n" + habits + "- H\n\n" + following, "Guide v10.\n\n- H"},
+		"only following":   {core + "Guide v{{version}}.\n\n" + habits + "\n" + following + "- F\n", "Guide v10.\n\n- F"},
+		"all filled":       {core + "Guide v{{version}}.\n\n" + habits + "## H\n\n- one {{version}}\n\n" + following + "- F\n", "Guide v10.\n\n## H\n\n- one {{version}}\n\n- F"},
+		"out of order":     {following + "- F\n" + habits + "- H\n" + core + "Guide v{{version}}.\n", "Guide v10.\n\n- H\n\n- F"},
+	} {
+		d, err := Parse([]byte(guideHead + tc.body))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if got := d.render(prof); got != tc.want {
+			t.Errorf("%s: rendered %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestTheSizeCapIsOnTheCombinedText(t *testing.T) {
+	doc := func(size int) []byte {
+		return []byte(guideHead + "<!-- section: core -->\n" + strings.Repeat("c", 5000) + "\n\n<!-- section: habits -->\n" +
+			strings.Repeat("h", 2000) + "\n\n<!-- section: following -->\n" + strings.Repeat("f", size-7004) + "\n")
+	}
+	coreOnly := func(size int) []byte {
+		return []byte(guideHead + "<!-- section: core -->\n" + strings.Repeat("c", size) + "\n")
+	}
+	for name, sized := range map[string]func(int) []byte{"three sections": doc, "core only": coreOnly} {
+		d, err := Parse(sized(9000))
+		if err != nil || len(d.text()) != 9000 {
+			t.Errorf("%s: 9,000 bytes: %d, %v", name, len(d.text()), err)
+		}
+		if _, err := Parse(sized(9001)); err == nil {
+			t.Errorf("%s: 9,001 bytes parsed", name)
 		}
 	}
 }
@@ -126,7 +175,7 @@ func TestStartInjectsCoreAndTakeDoesNotRepeatIt(t *testing.T) {
 	if out := s.Start(prof); !strings.Contains(out, coreOpening) {
 		t.Fatalf("start: %q", out)
 	}
-	if g, ok := SessionGuide(s.StateDir, s.ID); !ok || g != (Guide{ID: DefaultID, Version: 10, Source: SourceOverride}) {
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID); !ok || g != (Guide{ID: DefaultID, Version: 10, Source: SourceOverride}) {
 		t.Fatalf("session guide = %+v, %v", g, ok)
 	}
 	for range 20 {
@@ -138,19 +187,19 @@ func TestStartInjectsCoreAndTakeDoesNotRepeatIt(t *testing.T) {
 
 func TestSessionGuideIsAbsentUntilAGuideIsDelivered(t *testing.T) {
 	s := open(t, t.TempDir())
-	if g, ok := SessionGuide(s.StateDir, s.ID); ok {
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID); ok {
 		t.Fatalf("guide before delivery = %+v", g)
 	}
 	s.Compacted()
-	if g, ok := SessionGuide(s.StateDir, s.ID); ok {
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID); ok {
 		t.Fatalf("guide after a compaction with no delivery = %+v", g)
 	}
 	for _, id := range []string{"", "../sess-1", "other"} {
-		if _, ok := SessionGuide(s.StateDir, id); ok {
+		if _, ok := SessionGuide(s.StateDir, s.Lane, id); ok {
 			t.Fatalf("SessionGuide(%q) found a guide", id)
 		}
 	}
-	if _, ok := SessionGuide("", s.ID); ok {
+	if _, ok := SessionGuide("", s.Lane, s.ID); ok {
 		t.Fatal("SessionGuide with no state dir found a guide")
 	}
 }
@@ -165,20 +214,41 @@ func TestSessionGuideFollowsTheMostRecentDelivery(t *testing.T) {
 	if _, err := UseGuide(s.StateDir, path); err != nil {
 		t.Fatal(err)
 	}
-	if g, _ := SessionGuide(s.StateDir, s.ID); g.Version != 10 {
+	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g.Version != 10 {
 		t.Fatalf("guide changed before it was delivered: %+v", g)
 	}
 	s.Compacted()
 	s.Take(prof)
-	if g, _ := SessionGuide(s.StateDir, s.ID); g.Version != 11 || g.Source != SourceOverride {
+	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g.Version != 11 || g.Source != SourceOverride {
 		t.Fatalf("guide after redelivery = %+v", g)
 	}
 	if err := ResetGuide(s.StateDir); err != nil {
 		t.Fatal(err)
 	}
 	s.Start(prof)
-	if g, _ := SessionGuide(s.StateDir, s.ID); g != (Guide{ID: DefaultID, Version: 10, Source: SourceEmbedded}) {
+	if g, _ := SessionGuide(s.StateDir, s.Lane, s.ID); g != (Guide{ID: DefaultID, Version: 10, Source: SourceEmbedded}) {
 		t.Fatalf("guide after reset = %+v", g)
+	}
+}
+
+func TestSessionGuideIsOnlyForTheAccountItWasDeliveredUnder(t *testing.T) {
+	s := open(t, t.TempDir())
+	s.Start(prof)
+	for _, lane := range []string{"", "no_person", "2222222222222222"} {
+		if g, ok := SessionGuide(s.StateDir, lane, s.ID); ok {
+			t.Errorf("lane %q reads the guide delivered under %q: %+v", lane, s.Lane, g)
+		}
+	}
+	next := s
+	next.Lane = "2222222222222222"
+	if out := next.Take(prof); !strings.Contains(out, coreOpening) {
+		t.Fatalf("the next account's first take = %q", out)
+	}
+	if _, ok := SessionGuide(s.StateDir, next.Lane, s.ID); !ok {
+		t.Error("no guide after delivery under the next account")
+	}
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID); ok {
+		t.Errorf("the previous account reads the next one's guide: %+v", g)
 	}
 }
 
@@ -346,7 +416,7 @@ func TestConcurrentTakesDeliverCoreExactlyOnce(t *testing.T) {
 }
 
 var guideHashes = map[int]string{
-	10: "076dbc2eb48db33f5688490e46c5f18bbd39775d3cabcea9ca07276f8e1051a8",
+	10: "8e4865294ac44ccefb428bc7781d33be728fafb17056a0bef50f6fd5999c78b1",
 }
 
 func TestEditingTheGuideBumpsItsVersion(t *testing.T) {
