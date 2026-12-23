@@ -543,6 +543,14 @@
           "documented": true
         },
         {
+          "id": "filesystem.linux/amd64.paths.<home>/.config/git/attributes",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "No longer looks for ~/.config/git/attributes (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
           "id": "filesystem.linux/amd64.paths.<repo>/.agents.ops.create",
           "category": "filesystem",
           "op": "added",
@@ -563,6 +571,30 @@
           "category": "filesystem",
           "op": "added",
           "title": "Now creates <repo>/.codex (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<repo>/.git/info/attributes",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "No longer looks for <repo>/.git/info/attributes (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<repo>/.gitattributes",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "No longer looks for <repo>/.gitattributes (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<repo>/README.md.ops.read",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "No longer reads <repo>/README.md (linux/amd64)",
           "impact": "informational",
           "documented": true
         },

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T13:52:35.919970705Z",
+  "generated_at": "2026-12-23T15:07:59.579007608Z",
   "versions": [
     {
       "harness": "antigravity",
@@ -108,29 +108,29 @@
       "name": "Codex CLI",
       "version": "0.180.0",
       "released_at": "2026-12-23T01:52:57.45Z",
-      "captured_at": "2026-12-23T08:53:30.519841423Z",
+      "captured_at": "2026-12-23T15:07:59.579007608Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "0.179.0",
-      "changes": 75,
+      "changes": 79,
       "categories": {
         "binary": 1,
         "cli": 34,
         "config": 15,
-        "filesystem": 7,
+        "filesystem": 11,
         "support": 1,
         "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 66,
+        "informational": 70,
         "notable": 9
       },
-      "undocumented": 31,
+      "undocumented": 32,
       "highlights": [
         "Telemetry surfaces.traces/get_model_info.parents.traces/track_turn_resolved_config_analytics removed",
         "Telemetry surfaces.traces/persist_rollout_items.parents.traces/regular_task.prepare_run_turn removed",
@@ -138,8 +138,8 @@
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-23T08:53:30.519841423Z",
-      "attempts": 2
+      "attempted_at": "2026-12-23T15:07:59.579007608Z",
+      "attempts": 3
     },
     {
       "harness": "claude",
