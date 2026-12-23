@@ -78,13 +78,16 @@ func (o *otlpSender) send(ctx context.Context, events []spool.Event) error {
 		return err
 	}
 	defer resp.Body.Close()
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		detail := bytes.TrimSpace(body)
+		detail := bytes.TrimSpace(answer)
 		if len(detail) > 512 {
 			detail = detail[:512]
 		}
-		return &IngestError{Status: resp.StatusCode, Detail: string(detail), Reason: sendas.Reason(body)}
+		return &IngestError{Status: resp.StatusCode, Detail: string(detail), Reason: sendas.Reason(answer)}
+	}
+	if sendas.IsWebPage(resp.Header.Get("Content-Type"), answer) {
+		return fmt.Errorf("HTTP %d: %w", resp.StatusCode, sendas.ErrWebPage)
 	}
 	return nil
 }
