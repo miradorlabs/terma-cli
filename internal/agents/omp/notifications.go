@@ -3,15 +3,14 @@ package omp
 import (
 	"cmp"
 	"context"
-	"io"
 
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
+const eventNotify = "omp-notify"
+
 type ompPromptHookInput struct {
-	Prompt    string `json:"prompt"`
 	SessionID string `json:"session_id"`
 	Cwd       string `json:"cwd"`
 }
@@ -26,16 +25,11 @@ func promptNotifications(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
-	coached := ""
-	s, ok := env.OpenCoach(name, in.SessionID, in.Cwd)
-	if ok {
-		coached = s.Prompt(coachProfile, in.Prompt)
-	}
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, Agent{}.SourceSystem(), in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask")), d)
 	}
-	return env.WriteCoach(ctx, eventNotify, "", s, coach.Join(coached, note))
+	return coachTake(env, in, note)
 }
 
 type ompCommandInput struct {
@@ -53,9 +47,5 @@ func promptCommand(_ context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	if env.Stdout == nil {
-		return nil
-	}
-	_, err = io.WriteString(env.Stdout, msg)
-	return err
+	return env.WriteCoach(msg)
 }

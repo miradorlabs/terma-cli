@@ -120,7 +120,7 @@ terma teardown             # undo setup on this machine (--sign-out also revokes
 
 ## Coach (experimental)
 
-The coach is on by default: `terma setup` and `terma update` turn it on unless you turned it off. It watches structural signals in each session (a big turn, repeated failures, loops, a write that is reverted and repeated, an Esc interrupt, a code change finished without a test run) and asks the agent for one short Terma line when one fits. Codex does not report failed commands to hooks, so repeated failures are not noticed there. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
+The coach is on by default: `terma setup` and `terma update` turn it on unless you turned it off. It gives the agent one short guide when a session starts and again after the context is compacted; when a new guide downloads, sessions already open get it at the next prompt or tool result their agent lets Terma add to. The agent then adds a Terma line under a reply only when the session gives it something worth saying. The guide comes from the server, is fetched as soon as you sign in or turn the coach on, and is kept for use offline. Until one has downloaded for your account the coach adds nothing, and `terma coach` says so. Every record terma sends for a session that has the guide carries `terma.guide.id`, `terma.guide.version` and `terma.guide.source`. Server feedback notes are paused for everyone in this experimental build (`ServerNotes=false`).
 
 Type these as a whole message in any agent, or run them in a terminal. The words are the same in both places and apply machine-wide:
 
@@ -129,7 +129,6 @@ terma coach                   # show the state and these options
 terma coach on                # turn it on, or resume from a snooze
 terma coach snooze            # pause until tomorrow
 terma coach off               # turn it off; it stays off across updates
-terma coach nudges <level>    # how often it nudges: guide (default), balanced, quiet
 ```
 
 In OpenCode 2, a `terma coach` command typed in the agent takes effect but shows no reply, because OpenCode 2's prompt hook can only rewrite the prompt. Run `terma coach` in a terminal to see the options or confirm a change.
@@ -145,7 +144,7 @@ terma status               # quick, offline view of sign-in, repo admission, hoo
 terma agents               # list recognized agents, OS support, and connection status (--json)
 terma route explain [path] # check locally whether a repo/path is collected and why
 terma tools <list|install> # inspect user-level skills/MCP servers or install skills
-terma coach [on|off|snooze|nudges <level>] # the coach (experimental)
+terma coach [on|off|snooze] # the coach (experimental)
 terma config <subcommand>  # manage profiles and config (profiles | show | use | set)
 terma spool flush          # deliver queued local events to Terma now
 terma version              # print the terma version (also terma --version)

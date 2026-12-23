@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func copilotCoachRun(t *testing.T, dir string, h func(context.Context, hookrun.Env) error, payload string) string {
@@ -29,35 +31,101 @@ func copilotCoachRun(t *testing.T, dir string, h func(context.Context, hookrun.E
 	return got.AdditionalContext
 }
 
-func TestCopilotCoachStartsAndNudgesAfterTheFailingCall(t *testing.T) {
+const copilotCore = "Terma coach v10 is observing"
+
+func TestCopilotCoachDeliversTheCoreOnceAtSessionStart(t *testing.T) {
 	dir := t.TempDir()
 	hookruntest.CoachOn(t, dir)
-	if got := copilotCoachRun(t, dir, sessionStart, `{"session_id":"p1"}`); !strings.Contains(got, "copilot-instructions.md") {
+	if got := copilotCoachRun(t, dir, sessionStart, `{"session_id":"p1"}`); !strings.HasPrefix(got, copilotCore) || !strings.Contains(got, "copilot-instructions.md") {
 		t.Fatalf("start = %q", got)
 	}
-	var got string
-	for _, c := range []string{"a", "b", "c"} {
-		got = copilotCoachRun(t, dir, postToolUse, `{"session_id":"p1","tool_name":"bash","tool_input":{"command":"make test `+c+`"},"tool_result":{"result_type":"failure"}}`)
-	}
-	if !strings.Contains(got, "`bash` has failed 3 times") {
-		t.Fatalf("third failure = %q", got)
+	got := copilotCoachRun(t, dir, prompt, `{"session_id":"p1","prompt":"fix the build"}`)
+	got += copilotCoachRun(t, dir, postToolUse, `{"session_id":"p1","tool_name":"bash","tool_input":{"command":"ls"},"tool_result":{"result_type":"success"}}`)
+	got += copilotCoachRun(t, dir, stop, `{"session_id":"p1"}`)
+	if got != "" {
+		t.Fatalf("later hooks printed %q", got)
 	}
 }
 
-func TestCopilotCoachIgnoresCallsThatNeverRan(t *testing.T) {
-	for result, ran := range map[string]bool{"denied": false, "rejected": false, "failure": true} {
-		dir := t.TempDir()
-		hookruntest.CoachOn(t, dir)
-		copilotCoachRun(t, dir, sessionStart, `{"session_id":"p1"}`)
-		copilotCoachRun(t, dir, postToolUse, `{"session_id":"p1","tool_name":"Edit","tool_use_id":"e1","tool_input":{"path":"/r/a.go","old_str":"a","new_str":"b"},"tool_result":{"result_type":"success"}}`)
-		var got string
-		for _, id := range []string{"a", "b", "c"} {
-			got += copilotCoachRun(t, dir, postToolUse, `{"session_id":"p1","tool_name":"bash","tool_use_id":"`+id+`","tool_input":{"command":"go test ./..."},"tool_result":{"result_type":"`+result+`"}}`)
+func TestCopilotCoachTakesTheCoreAtTheFirstPromptWithoutAStart(t *testing.T) {
+	dir := t.TempDir()
+	hookruntest.CoachOn(t, dir)
+	if got := copilotCoachRun(t, dir, prompt, `{"session_id":"p1","prompt":"fix the build"}`); !strings.HasPrefix(got, copilotCore) {
+		t.Fatalf("first prompt = %q", got)
+	}
+	if got := copilotCoachRun(t, dir, prompt, `{"session_id":"p1","prompt":"and the tests"}`); got != "" {
+		t.Fatalf("second prompt = %q", got)
+	}
+}
+
+func TestCopilotCoachRedeliversTheCoreAtEverySessionStart(t *testing.T) {
+	dir := t.TempDir()
+	hookruntest.CoachOn(t, dir)
+	copilotCoachRun(t, dir, sessionStart, `{"session_id":"p1"}`)
+	if got := copilotCoachRun(t, dir, sessionStart, `{"session_id":"p1"}`); !strings.HasPrefix(got, copilotCore) {
+		t.Fatalf("resumed start = %q", got)
+	}
+}
+
+func TestCopilotCoachOffDeliversNothing(t *testing.T) {
+	dir := t.TempDir()
+	got := copilotCoachRun(t, dir, sessionStart, `{"session_id":"p1"}`)
+	got += copilotCoachRun(t, dir, prompt, `{"session_id":"p1","prompt":"fix the build"}`)
+	if got != "" {
+		t.Fatalf("coach off printed %q", got)
+	}
+}
+
+func copilotSkillGuide(t *testing.T, deliver bool) []any {
+	t.Helper()
+	root, stateDir, sp := hookruntest.Project(t)
+	hookruntest.CoachOn(t, stateDir)
+	env := hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Spool: sp, Version: "test", Getenv: func(string) string { return "" }}
+	if deliver {
+		out := &bytes.Buffer{}
+		start := env
+		start.Stdout, start.Stdin = out, strings.NewReader(payload("SessionStart", root, ""))
+		if err := sessionStart(context.Background(), start); err != nil {
+			t.Fatal(err)
 		}
-		copilotCoachRun(t, dir, stop, `{"session_id":"p1"}`)
-		got += copilotCoachRun(t, dir, postToolUse, `{"session_id":"p1","tool_name":"bash","tool_use_id":"d","tool_input":{"command":"ls"},"tool_result":{"result_type":"success"}}`)
-		if untested, failing := strings.Contains(got, "without running a test"), strings.Contains(got, "has failed 3 times"); untested == ran || failing != ran {
-			t.Errorf("%s: untested-change nudge %v, failure nudge %v", result, untested, failing)
+		if !strings.Contains(out.String(), copilotCore) {
+			t.Fatalf("start = %q", out.String())
 		}
+	}
+	env.Stdin = strings.NewReader(payload("PostToolUse", root, `"tool_name":"view_file","tool_input":{"path":"`+hookruntest.InJSON(filepath.Join(root, ".agents", "skills", "release", "SKILL.md"))+`"},"tool_result":{"result_type":"success"}`))
+	if err := postToolUse(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaSkillLoadedEvent)
+	if len(evs) != 1 {
+		t.Fatalf("skill events = %+v", evs)
+	}
+	return []any{evs[0].Attrs[semconv.TermaGuideIDKey], evs[0].Attrs[semconv.TermaGuideVersionKey], evs[0].Attrs[semconv.TermaGuideSourceKey]}
+}
+
+func TestCopilotHookRecordsCarryTheDeliveredGuide(t *testing.T) {
+	if got := copilotSkillGuide(t, true); got[0] != "default" || got[1] != float64(10) || got[2] != "override" {
+		t.Fatalf("skill guide = %v", got)
+	}
+}
+
+func TestCopilotHookRecordsWithoutADeliveryCarryNoGuide(t *testing.T) {
+	if got := copilotSkillGuide(t, false); got[0] != nil || got[1] != nil || got[2] != nil {
+		t.Fatalf("undelivered skill guide = %v", got)
+	}
+}
+
+func TestCopilotGuideReachesAnOpenSession(t *testing.T) {
+	for name, handler := range map[string]func(context.Context, hookrun.Env) error{"prompt": prompt, "tool result": postToolUse} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.GuideReachesAnOpenSession(t, dir,
+				func() string {
+					return copilotCoachRun(t, dir, handler, `{"session_id":"p1","prompt":"go on","tool_name":"bash"}`)
+				},
+				func() string {
+					return copilotCoachRun(t, dir, handler, `{"session_id":"p1","agent_id":"a1","prompt":"go on","tool_name":"bash"}`)
+				})
+		})
 	}
 }

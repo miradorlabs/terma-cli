@@ -60,7 +60,7 @@ func (e Env) CaptureFunding(r *Repo, id, tool, name string, evidence FundingEvid
 		return
 	}
 	ev := e.Routed(r, spool.Event{Time: e.Time(), Name: name, SessionID: id, Repository: r.Repository, Attrs: attrs})
-	if e.Spool.Append(ev) != nil {
+	if e.Append(ev) != nil {
 		return
 	}
 	data, _ := json.Marshal(next)

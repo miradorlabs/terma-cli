@@ -21,10 +21,11 @@ var copilotHooks = []struct {
 	{"SessionStart", "copilot-session-start"},
 	{"UserPromptSubmit", "copilot-prompt"},
 	{"PostToolUse", "copilot-post-tool-use"},
-	{"PostToolUseFailure", "copilot-post-tool-use-failure"},
 	{"Stop", "copilot-stop"},
 	{"SessionEnd", "copilot-session-end"},
 }
+
+var retiredEvents = []string{"PostToolUseFailure"}
 
 func copilotHome() (string, error) {
 	if d := os.Getenv("COPILOT_HOME"); d != "" {
@@ -68,7 +69,7 @@ func ownEntriesFor(command func(event string) string, windows bool) ([]hookmgr.E
 		PowerShell string `json:"powershell,omitempty"`
 		TimeoutSec int    `json:"timeoutSec"`
 	}
-	own := make([]hookmgr.EventHook, 0, len(copilotHooks))
+	own := make([]hookmgr.EventHook, 0, len(copilotHooks)+len(retiredEvents))
 	for _, h := range copilotHooks {
 		value := hookEntry{Type: "command", Command: command(h.Hook), TimeoutSec: 10}
 		if windows {
@@ -79,6 +80,9 @@ func ownEntriesFor(command func(event string) string, windows bool) ([]hookmgr.E
 			return nil, err
 		}
 		own = append(own, hookmgr.EventHook{Event: h.Event, Entry: entry})
+	}
+	for _, event := range retiredEvents {
+		own = append(own, hookmgr.EventHook{Event: event})
 	}
 	return own, nil
 }

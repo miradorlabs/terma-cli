@@ -75,11 +75,11 @@ func (e Env) Logf(format string, args ...any) {
 }
 
 func (e Env) emit(ev spool.Event) bool {
-	return e.emitWith(ev, e.Spool.Append)
+	return e.emitWith(ev, e.Append)
 }
 
 func (e Env) emitAsCollected(ev spool.Event) bool {
-	return e.emitWith(ev, e.Spool.AppendAsCollected)
+	return e.emitWith(ev, e.AppendAsCollected)
 }
 
 func (e Env) emitWith(ev spool.Event, appendEvents func(...spool.Event) error) bool {

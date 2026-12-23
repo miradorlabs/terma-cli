@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
@@ -58,6 +59,7 @@ type fakeAuth struct {
 	revoking            chan struct{}
 	holdRevokes         chan struct{}
 	onPolicy            func(w http.ResponseWriter, r *http.Request) bool
+	coachGuide          *api.CoachGuide
 }
 
 type fakeGrant struct {
@@ -142,6 +144,12 @@ func (f *fakeAuth) serve(w http.ResponseWriter, r *http.Request) {
 		return projectsIn(org)
 	}
 	switch r.URL.Path {
+	case "/v1/coach/guide":
+		if f.coachGuide == nil {
+			unavailable(w)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(f.coachGuide)
 	case "/v1/whoami":
 		f.whoamis.Add(1)
 		_ = json.NewEncoder(w).Encode(map[string]any{

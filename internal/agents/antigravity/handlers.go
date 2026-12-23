@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -39,12 +38,11 @@ type antigravityHookInput struct {
 		Name string          `json:"name"`
 		Args json.RawMessage `json:"args"`
 	} `json:"toolCall"`
-	InvocationNum      json.RawMessage `json:"invocationNum"`
-	InitialNumSteps    json.RawMessage `json:"initialNumSteps"`
-	ExecutionNum       json.RawMessage `json:"executionNum"`
-	TerminationReason  string          `json:"terminationReason"`
-	FullyIdle          *bool           `json:"fullyIdle"`
-	ContinuationActive *bool           `json:"continuationActive"`
+	InvocationNum     json.RawMessage `json:"invocationNum"`
+	InitialNumSteps   json.RawMessage `json:"initialNumSteps"`
+	ExecutionNum      json.RawMessage `json:"executionNum"`
+	TerminationReason string          `json:"terminationReason"`
+	FullyIdle         *bool           `json:"fullyIdle"`
 }
 
 const antigravityTool = "antigravity"
@@ -93,15 +91,9 @@ func antigravityAck(env hookrun.Env) {
 }
 
 func preInvocation(ctx context.Context, env hookrun.Env) error {
-	inject, coached, turn := "", "", ""
-	var s coach.Session
-	defer func() {
-		if antigravityRespond(env, coach.Join(coached, inject)) {
-			env.EmitNudges(ctx, antigravityTool, s.ID, "PreInvocation", turn, s.Nudges())
-		}
-	}()
 	in, ok := antigravityInput(env)
 	if !ok {
+		antigravityAck(env)
 		return nil
 	}
 	env.Cwd = in.cwd(env.Cwd)
@@ -109,25 +101,30 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 	invocation, _, invocationKnown := hookrun.JSONNumber(in.InvocationNum, true)
 	steps, _, stepsKnown := hookrun.JSONNumber(in.InitialNumSteps, true)
 	first := (!invocationKnown || invocation == 0) && (!stepsKnown || steps <= 1)
-	if !acp && invocationKnown && invocation == 0 {
-		inject = antigravityCommand(env, in.LastUserInput)
-	}
-	if inject == "" {
-		coached, s = coachInvocation(env, in, !acp && invocationKnown && invocation == 0)
+	prompted := !acp && invocationKnown && invocation == 0
+	command := ""
+	if prompted {
+		command = antigravityCommand(env, in.LastUserInput)
 	}
 	r, err := env.Repo(ctx)
+	var delivered error
+	switch {
+	case command != "":
+		delivered = antigravityRespond(env, command)
+	case prompted && err == nil:
+		delivered = coachTake(env, in, antigravityNotifications(ctx, env, in.id()))
+	default:
+		delivered = coachTake(env, in, "")
+	}
+	if delivered != nil {
+		env.Logf("coach: %v", delivered)
+	}
 	if err != nil {
 		env.Logf("not in a git repository: %v", err)
 		antigravitySkipCalls(env, in)
 		return nil
 	}
-	if !acp && invocationKnown && invocation == 0 && inject == "" {
-		inject = antigravityNotifications(ctx, env, in.id())
-	}
 	if !acp && invocationKnown && invocation != 0 {
-		if coached != "" {
-			turn = antigravityTurnID(env, r, in.id())
-		}
 		return nil
 	}
 	id := in.id()
@@ -141,7 +138,7 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		}
 		first = invocationKnown && invocation == 1 && (!stepsKnown || steps == 0) && (!conv.held || conv.began)
 	}
-	turn = beginAntigravityTurnAfter(env, r, in, conv.state.Step)
+	turn := beginAntigravityTurnAfter(env, r, in, conv.state.Step)
 	model := conv.modelFor(ctx, -1, in.ModelName)
 	sess := env.NewSession(r, id, antigravityTool, model)
 	now := sess.UpdatedAt
@@ -226,7 +223,6 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	defer coachObserve(env, in)
 	env.Cwd = in.cwd(env.Cwd)
 	id := in.id()
 	sess := session.Session{ID: id, Tool: antigravityTool, Model: in.ModelName}
@@ -346,9 +342,6 @@ func antigravityObserve(ctx context.Context, env hookrun.Env, hook string) error
 	in, ok := antigravityInput(env)
 	if !ok {
 		return nil
-	}
-	if hook == "Stop" {
-		coachStop(env, in)
 	}
 	env.Cwd = in.cwd(env.Cwd)
 	r, err := env.Repo(ctx)

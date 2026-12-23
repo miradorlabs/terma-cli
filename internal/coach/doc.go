@@ -2,6 +2,7 @@ package coach
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,19 +11,15 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
 
 const (
-	SectionCore         = "core"
-	SectionRefresh      = "refresh"
-	SectionToolFailures = "tool-failures"
-	SectionLoops        = "loops"
-	SectionPromptHabits = "prompt-habits"
-	SectionCheckIns     = "check-ins"
+	sectionCore      = "core"
+	sectionHabits    = "habits"
+	sectionFollowing = "following"
 )
 
-var Sections = []string{SectionCore, SectionToolFailures, SectionLoops, SectionPromptHabits, SectionCheckIns}
+var sections = []string{sectionCore, sectionHabits, sectionFollowing}
 
 const (
 	DirName     = "coach"
@@ -30,52 +27,26 @@ const (
 	overrideDir = "pack"
 	DefaultID   = "default"
 	maxDocSize  = 64 << 10
-	CoreLimit   = 4000
+	textLimit   = 9000
 )
 
 var (
-	versionLine     = regexp.MustCompile(`^<!-- terma-coach version: ([0-9]{1,9}) -->$`)
-	sectionLine     = regexp.MustCompile(`^<!-- section: (.*) -->$`)
-	sectionName     = regexp.MustCompile(`^([a-z-]{1,32})(?:@([a-z0-9_-]{1,32}))?$`)
-	guideLine       = regexp.MustCompile(`^<!-- terma-coach guide: ([a-z0-9][a-z0-9._-]{0,63}) -->$`)
-	variantSuffixes = map[string]string{
-		notifications.NudgesGuide: "@" + notifications.NudgesGuide,
-		notifications.NudgesQuiet: "@" + notifications.NudgesQuiet,
-	}
+	versionLine = regexp.MustCompile(`^<!-- terma-coach version: ([0-9]{1,9}) -->$`)
+	sectionLine = regexp.MustCompile(`^<!-- section: (.*) -->$`)
+	guideLine   = regexp.MustCompile(`^<!-- terma-coach guide: ([a-z0-9][a-z0-9._-]{0,63}) -->$`)
 )
 
 type Doc struct {
 	ID       string
 	Version  int
 	Source   string
-	Rev      string
 	sections map[string]string
 }
 
 func (d Doc) Loaded() bool { return d.Version > 0 }
 
-func (d Doc) Section(name string) string { return d.sections[name] }
-
-func (d Doc) sectionFor(name, level string) string {
-	if suffix := variantSuffixes[level]; suffix != "" {
-		if s := d.sections[name+suffix]; s != "" {
-			return s
-		}
-	}
-	return d.sections[name]
-}
-
-func isKnownSection(name string) bool {
-	if name == SectionRefresh || slices.Contains(Sections, name) {
-		return true
-	}
-	if suffix, ok := strings.CutPrefix(name, "nudge-"); ok {
-		k := strings.ReplaceAll(suffix, "-", "_")
-		if _, ok := kinds[k]; ok && nudgeSection(k) == name {
-			return true
-		}
-	}
-	return false
+func (d Doc) text() string {
+	return Join(d.sections[sectionCore], d.sections[sectionHabits], d.sections[sectionFollowing])
 }
 
 func Parse(data []byte) (Doc, error) {
@@ -91,69 +62,50 @@ func Parse(data []byte) (Doc, error) {
 	if err != nil || v < 1 {
 		return Doc{}, errors.New("coach doc has a bad version")
 	}
-	d := Doc{ID: DefaultID, Version: v, Rev: bodySum(string(data))[:16], sections: map[string]string{}}
-	cur := ""
-	seenSection := false
-	var buf []string
-	flush := func() {
-		if cur != "" {
-			d.sections[cur] = strings.TrimSpace(strings.Join(buf, "\n"))
-		}
-		buf = buf[:0]
-	}
+	d := Doc{ID: DefaultID, Version: v, sections: map[string]string{}}
+	section := ""
+	bodies := map[string][]string{}
 	for _, l := range lines[1:] {
-		if p := guideLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && !seenSection {
+		if p := guideLine.FindStringSubmatch(strings.TrimSpace(l)); p != nil && section == "" {
 			d.ID = p[1]
 			continue
 		}
 		if h := sectionLine.FindStringSubmatch(strings.TrimSpace(l)); h != nil {
-			flush()
-			seenSection = true
-			switch s := sectionName.FindStringSubmatch(h[1]); {
-			case s == nil:
-				cur = ""
-			case s[2] == "":
-				cur = s[1]
-			case isKnownSection(s[1]) && variantSuffixes[s[2]] != "":
-				cur = s[1] + "@" + s[2]
-			default:
-				cur = ""
+			section = h[1]
+			if !slices.Contains(sections, section) {
+				return Doc{}, errors.New("coach doc has an unknown section: " + section)
 			}
+			if _, seen := bodies[section]; seen {
+				return Doc{}, errors.New("coach doc has more than one " + section + " section")
+			}
+			bodies[section] = []string{}
 			continue
 		}
-		buf = append(buf, l)
-	}
-	flush()
-	for _, name := range Sections {
-		if d.sections[name] == "" {
-			return Doc{}, errors.New("coach doc is missing the " + name + " section")
+		if section != "" {
+			bodies[section] = append(bodies[section], l)
 		}
 	}
-	for _, name := range []string{SectionCore, SectionCore + "@" + notifications.NudgesGuide, SectionCore + "@" + notifications.NudgesQuiet} {
-		if len(d.sections[name]) > CoreLimit {
-			return Doc{}, errors.New("coach doc's " + name + " section is over the size cap")
-		}
+	for name, body := range bodies {
+		d.sections[name] = strings.TrimSpace(strings.Join(body, "\n"))
+	}
+	if d.sections[sectionCore] == "" {
+		return Doc{}, errors.New("coach doc is missing the " + sectionCore + " section")
+	}
+	if n := len(d.text()); n > textLimit {
+		return Doc{}, fmt.Errorf("coach doc is %d bytes, over the %d-byte cap", n, textLimit)
 	}
 	return d, nil
 }
 
-func (d Doc) guideKey() string { return d.ID + "@" + strconv.Itoa(d.Version) + "#" + d.Rev }
-
-func (d Doc) key() string { return d.guideKey() }
-
-func OverridePath(stateDir string) string {
+func overridePath(stateDir string) string {
 	return filepath.Join(stateDir, DirName, overrideDir, liveFile)
 }
 
 func Load(stateDir, account string) Doc {
-	return loadBase(stateDir, account)
-}
-
-func loadBase(stateDir, account string) Doc {
 	if stateDir == "" {
 		return Doc{}
 	}
-	if data, err := readBounded(OverridePath(stateDir)); err == nil {
+	if data, err := readBounded(overridePath(stateDir)); err == nil {
 		if d, err := Parse(data); err == nil {
 			d.Source = SourceOverride
 			return d
@@ -181,7 +133,7 @@ func UseGuide(stateDir, src string) (Doc, error) {
 		return Doc{}, err
 	}
 	d.Source = SourceOverride
-	path := OverridePath(stateDir)
+	path := overridePath(stateDir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return Doc{}, err
 	}
@@ -192,7 +144,7 @@ func ResetGuide(stateDir string) error {
 	if stateDir == "" {
 		return nil
 	}
-	return os.RemoveAll(filepath.Dir(OverridePath(stateDir)))
+	return os.RemoveAll(filepath.Dir(overridePath(stateDir)))
 }
 
 func readBounded(path string) ([]byte, error) {
@@ -204,11 +156,4 @@ func readBounded(path string) ([]byte, error) {
 		return nil, errors.New("coach doc is not a small regular file")
 	}
 	return os.ReadFile(path)
-}
-
-func Remove(stateDir string) error {
-	if stateDir == "" {
-		return nil
-	}
-	return os.RemoveAll(filepath.Join(stateDir, DirName))
 }

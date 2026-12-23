@@ -29,7 +29,7 @@ var openAI = &vendor{
 		}
 		return ""
 	},
-	openrouter: "openai", modelsdev: "openai",
+	openrouter: []string{"openai"}, modelsdev: "openai",
 	keyEnv: "OPENAI_API_KEY",
 	docs:   openAIDocs,
 	api:    openAIAPI,
@@ -70,6 +70,9 @@ func openAIDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 			out = append(out, o)
 		}
 	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: no models parsed", openAIDocsBase+"/api/docs/models")
+	}
 	dep := openAIDocsBase + "/api/docs/deprecations"
 	text, err := c.text(ctx, dep+".md")
 	if errors.Is(err, errNotFound) {
@@ -78,7 +81,11 @@ func openAIDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 	if err != nil {
 		return nil, err
 	}
-	return append(out, openAIDeprecations(text, dep, now)...), nil
+	deps := openAIDeprecations(text, dep, now)
+	if len(deps) == 0 {
+		return nil, fmt.Errorf("%s: no deprecations parsed", dep)
+	}
+	return append(out, deps...), nil
 }
 
 var (

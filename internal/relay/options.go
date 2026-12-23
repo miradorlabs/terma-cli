@@ -12,6 +12,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 )
 
+type Guide struct {
+	ID      string
+	Version int
+	Source  string
+	Since   time.Time
+}
+
 type Options struct {
 	Correlators    []shape.Correlator
 	Capturers      []shape.Capturer
@@ -19,6 +26,7 @@ type Options struct {
 	Hold           time.Duration
 	TraceHold      time.Duration
 	Lookup         func(sessionID string, now time.Time) (claim.Claim, bool)
+	Guides         func(account, sessionID string) []Guide
 	Resolve        func(c claim.Claim) (Policy, error)
 	SignIn         SignIn
 	CatchAll       func() (claim.Claim, bool)

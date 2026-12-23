@@ -59,6 +59,12 @@ type replayOptions struct {
 	CoachReply               string
 }
 
+type injected struct {
+	CustomType string `json:"customType"`
+	Content    string `json:"content"`
+	Display    bool   `json:"display"`
+}
+
 type hookCall struct {
 	Event   string
 	Payload map[string]any
@@ -91,6 +97,7 @@ type replayed struct {
 	HadPrev         bool                       `json:"hadPrev"`
 	ExporterVersion int                        `json:"exporterVersion"`
 	Dropped         int                        `json:"dropped"`
+	Injected        []injected                 `json:"injected"`
 	Rewritten       map[string]json.RawMessage `json:"rewritten"`
 	AuthRuns        int
 	Hooks           []hookCall
@@ -118,7 +125,7 @@ if [ -n "$TERMA_TEST_SLOW_HOOK" ] && [ "$1" = "$TERMA_TEST_SLOW_HOOK" ]; then
   sleep 0.3
 fi
 printf '%s\t%s\n' "$1" "$p" >> "$TERMA_TEST_HOOK_LOG"
-if [ "$1" = pi-coach-tool ] && [ -n "$TERMA_TEST_COACH_REPLY" ]; then
+if { [ "$1" = pi-coach-prompt ] || [ "$1" = pi-coach-tool ]; } && [ -n "$TERMA_TEST_COACH_REPLY" ]; then
   printf '%s' "$TERMA_TEST_COACH_REPLY"
 fi
 exit 0

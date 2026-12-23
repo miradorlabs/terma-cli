@@ -109,6 +109,7 @@ let registered = 0
 const tables = new Map()
 const errors = []
 const settled = []
+const injected = []
 const rewritten = new Map()
 
 function hooksLogged() {
@@ -195,6 +196,7 @@ for (const l of lines) {
       const r = await p
       if (l.e === "session_shutdown") shutdownMs.push(performance.now() - began)
       if (l.e === "tool_result" && opts.coachReply && Array.isArray(r?.content)) rewritten.set(l.event.toolCallId, r.content)
+      else if (l.e === "before_agent_start" && opts.coachReply && r?.message) injected.push(r.message)
       else if (r !== undefined) errors.push(`${l.e} returned ${JSON.stringify(r)}`)
       if (opts.trace) settled.push({ e: l.e, tool: l.event?.toolName ?? "", promise: !!p && typeof p.then === "function", hooks: hooksLogged() })
     } catch (err) {
@@ -246,6 +248,7 @@ writeFileSync(
     hadPrev,
     exporterVersion: state?.exporter?.version ?? null,
     dropped: state?.exporter?.dropped ?? 0,
+    injected,
     rewritten: Object.fromEntries(rewritten),
   }),
 )

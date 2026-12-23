@@ -7,13 +7,6 @@
         "timeoutSec": 10
       }
     ],
-    "PostToolUseFailure": [
-      {
-        "type": "command",
-        "command": "[ -x '/usr/local/bin/terma' ] && '/usr/local/bin/terma' hook --user copilot-post-tool-use-failure || true",
-        "timeoutSec": 10
-      }
-    ],
     "SessionEnd": [
       {
         "type": "command",

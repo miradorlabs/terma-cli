@@ -39,7 +39,7 @@ var xAI = &vendor{
 		st.lastMonth = int(mo)
 		return fmt.Sprintf("%04d-%02d", st.year, int(mo))
 	},
-	openrouter: "x-ai", modelsdev: "xai",
+	openrouter: []string{"x-ai"}, modelsdev: "xai",
 	keyEnv: "XAI_API_KEY", apiLists: true,
 	docs:  xaiDocs,
 	api:   xaiAPI,

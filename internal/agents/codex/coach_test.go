@@ -8,77 +8,172 @@ import (
 	"testing"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 )
+
+const codexCore = "Terma coach v10 is observing"
+
+func codexCoachEnv(t *testing.T, on bool) hookrun.Env {
+	t.Helper()
+	root, dir, sp := hookruntest.Project(t)
+	if on {
+		hookruntest.CoachOn(t, dir)
+	}
+	return hookrun.Env{StateDir: dir, Cwd: root, Spool: sp, Policy: hookruntest.Admitting(root), Getenv: interactiveCodex}
+}
+
+func interactiveCodex(k string) string {
+	if k == coach.HeadlessEnv {
+		return "1"
+	}
+	return ""
+}
 
 func codexCoachRun(t *testing.T, env hookrun.Env, h func(context.Context, hookrun.Env) error, payload string) string {
 	t.Helper()
 	out := &bytes.Buffer{}
-	env.Stdout, env.Stdin, env.Now = out, strings.NewReader(payload), time.Now()
+	env.Stdout, env.Stdin = out, strings.NewReader(payload)
 	if err := h(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
 	if out.Len() == 0 {
 		return ""
 	}
-	var got coachOutput
+	var got promptOutput
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatalf("%v: %q", err, out.String())
 	}
-	return got.HookSpecificOutput.HookEventName + "|" + got.SystemMessage + "|" + got.HookSpecificOutput.AdditionalContext
+	return got.HookSpecificOutput.HookEventName + "|" + got.HookSpecificOutput.AdditionalContext
 }
 
-func TestCodexCoachStartsAndNudgesAtTheToolCall(t *testing.T) {
-	root, dir, sp := hookruntest.Project(t)
-	hookruntest.CoachOn(t, dir)
-	env := hookrun.Env{StateDir: dir, Cwd: root, Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }}
-	env.Agents, env.ConsentForTool = []string{name}, agents.New(Agent{}).ConsentForTool
-	got := codexCoachRun(t, env, sessionStart, `{"session_id":"s1","hook_event_name":"SessionStart","source":"compact"}`)
-	if !strings.HasPrefix(got, "SessionStart||Terma coach v8 is on") || !strings.Contains(got, "AGENTS.md") {
+func TestCodexCoachDeliversTheCoreOnceAtSessionStart(t *testing.T) {
+	env := codexCoachEnv(t, true)
+	got := codexCoachRun(t, env, sessionStart, `{"session_id":"s1","hook_event_name":"SessionStart","source":"startup"}`)
+	if !strings.HasPrefix(got, "SessionStart|"+codexCore) || !strings.Contains(got, "AGENTS.md") {
 		t.Fatalf("start = %q", got)
 	}
-	for range 3 {
-		got = codexCoachRun(t, env, postToolUse, `{"session_id":"s1","turn_id":"turn-1","tool_name":"Bash","tool_input":{"command":"go test ./a"},"tool_response":"FAIL\tpkg/a\n"}`)
+	if got := codexCoachRun(t, env, userPromptSubmit, `{"session_id":"s1","prompt":"fix the build"}`); strings.Contains(got, codexCore) {
+		t.Fatalf("prompt after start delivered the core again: %q", got)
 	}
-	if !strings.Contains(got, "PostToolUse|Terma coach: repeated call — asked the agent to step back|") || !strings.Contains(got, "the same `Bash` call has run 3 times in a row") {
-		t.Fatalf("third call = %q", got)
+}
+
+func TestCodexCoachTakesTheCoreAtTheFirstPromptWithoutAStart(t *testing.T) {
+	env := codexCoachEnv(t, true)
+	if got := codexCoachRun(t, env, userPromptSubmit, `{"session_id":"s1","prompt":"fix the build"}`); !strings.HasPrefix(got, "UserPromptSubmit|"+codexCore) {
+		t.Fatalf("first prompt = %q", got)
 	}
-	evs := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent)
-	if len(evs) != 2 || evs[1].SessionID != "s1" {
-		t.Fatalf("nudges = %+v", evs)
+	if got := codexCoachRun(t, env, userPromptSubmit, `{"session_id":"s1","prompt":"and the tests"}`); got != "" {
+		t.Fatalf("second prompt = %q", got)
 	}
-	attrs := evs[1].Attrs
-	if attrs[semconv.GenAIMainAgentNameKey] != codexTool || attrs[semconv.TermaTurnIDKey] != "turn-1" || attrs[semconv.TermaHookEventKey] != "PostToolUse" ||
-		attrs[semconv.TermaNudgeKindKey] != semconv.TermaNudgeKindLoop || attrs[semconv.TermaNudgeToolKey] != "Bash" || attrs[semconv.TermaNudgeCountKey] != float64(3) ||
-		attrs[semconv.TermaGuideIDKey] != "default" || attrs[semconv.TermaGuideVersionKey] != float64(8) {
-		t.Fatalf("unexpected loop attributes: %+v", attrs)
+}
+
+func TestCodexCoachRedeliversTheCoreAfterCompaction(t *testing.T) {
+	env := codexCoachEnv(t, true)
+	codexCoachRun(t, env, sessionStart, `{"session_id":"s1","source":"startup"}`)
+	if got := codexCoachRun(t, env, sessionStart, `{"session_id":"s1","source":"compact"}`); !strings.HasPrefix(got, "SessionStart|"+codexCore) {
+		t.Fatalf("post-compaction start = %q", got)
+	}
+	if got := codexCoachRun(t, env, userPromptSubmit, `{"session_id":"s1","prompt":"go on"}`); got != "" {
+		t.Fatalf("prompt after compaction start = %q", got)
+	}
+}
+
+func TestCodexCoachOffDeliversNothing(t *testing.T) {
+	env := codexCoachEnv(t, false)
+	got := codexCoachRun(t, env, sessionStart, `{"session_id":"s1","source":"startup"}`)
+	got += codexCoachRun(t, env, userPromptSubmit, `{"session_id":"s1","prompt":"fix the build"}`)
+	if got != "" {
+		t.Fatalf("coach off printed %q", got)
 	}
 }
 
 func TestCodexCoachSkipsSubagents(t *testing.T) {
-	root, dir, sp := hookruntest.Project(t)
-	hookruntest.CoachOn(t, dir)
-	env := hookrun.Env{StateDir: dir, Cwd: root, Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }}
+	env := codexCoachEnv(t, true)
 	if got := codexCoachRun(t, env, sessionStart, `{"session_id":"s1","agent_id":"agent-1"}`); got != "" {
 		t.Fatalf("subagent start = %q", got)
 	}
-	if events := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaNudgeEvent); len(events) != 0 {
-		t.Fatal("subagent start spooled a nudge")
+}
+
+func TestCodexExecRunsAreHeadless(t *testing.T) {
+	for args, want := range map[string]bool{
+		"codex exec fix the build": true,
+		"codex e fix the build":    true,
+		"codex":                    false,
+		"codex resume":             false,
+	} {
+		if got := execRun(strings.Fields(args)); got != want {
+			t.Errorf("execRun(%q) = %v, want %v", args, got, want)
+		}
 	}
 }
 
-func TestCodexCoachCannotTellAFailedShellCommand(t *testing.T) {
-	g := newCodexGolden(t)
-	g.start()
-	g.prompt("fix the failing package")
-	var got string
-	for _, pkg := range []string{"a", "b", "c"} {
-		got += g.run(postToolUse, "PostToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "call_" + pkg, "tool_input": map[string]any{"command": "go test ./" + pkg}, "tool_response": "FAIL\tpkg [build failed]\n"})
+func codexGuideAttrs(ev spool.Event) []any {
+	return []any{ev.Attrs[semconv.TermaGuideIDKey], ev.Attrs[semconv.TermaGuideVersionKey], ev.Attrs[semconv.TermaGuideSourceKey]}
+}
+
+func TestCodexAssistantRepliesCarryTheDeliveredGuide(t *testing.T) {
+	env := fundingEnv(t)
+	routeCodex(t, &env)
+	started := time.Date(2026, 9, 19, 18, 18, 38, 0, time.UTC)
+	hookruntest.CoachOnSince(t, env.StateDir, started)
+	env.Getenv, env.Now = interactiveCodex, started
+	path := replyRollout(t, env.Cwd)
+	if got := codexCoachRun(t, env, sessionStart, `{"session_id":"`+replySession+`","source":"startup","cwd":`+strings.TrimSpace(mustJSON(t, env.Cwd))+`}`); !strings.Contains(got, codexCore) {
+		t.Fatalf("start = %q", got)
 	}
-	if strings.Contains(got, "has failed 3 times") {
-		t.Fatalf("a plain-text response was read as a failure: %q", got)
+	replies := stopCodex(t, env, path)
+	if len(replies) == 0 {
+		t.Fatal("no assistant replies spooled")
+	}
+	for _, ev := range replies {
+		if got := codexGuideAttrs(ev); got[0] != "default" || got[1] != float64(10) || got[2] != "override" {
+			t.Fatalf("reply guide = %v", got)
+		}
+	}
+}
+
+func TestCodexAssistantRepliesWithoutADeliveryCarryNoGuide(t *testing.T) {
+	env := fundingEnv(t)
+	routeCodex(t, &env)
+	hookruntest.CoachOn(t, env.StateDir)
+	replies := stopCodex(t, env, replyRollout(t, env.Cwd))
+	if len(replies) == 0 {
+		t.Fatal("no assistant replies spooled")
+	}
+	for _, ev := range replies {
+		if got := codexGuideAttrs(ev); got[0] != nil || got[1] != nil || got[2] != nil {
+			t.Fatalf("undelivered reply guide = %v", got)
+		}
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestCodexGuideReachesAnOpenSession(t *testing.T) {
+	for event, handler := range map[string]func(context.Context, hookrun.Env) error{"UserPromptSubmit": userPromptSubmit, "PostToolUse": postToolUse} {
+		t.Run(event, func(t *testing.T) {
+			env := codexCoachEnv(t, false)
+			hookruntest.GuideReachesAnOpenSession(t, env.StateDir, func() string {
+				got := codexCoachRun(t, env, handler, `{"session_id":"s1","prompt":"go on","tool_name":"Bash","tool_input":{"command":"ls"}}`)
+				text, named := strings.CutPrefix(got, event+"|")
+				if got != "" && !named {
+					t.Fatalf("output names another event: %q", got)
+				}
+				return text
+			}, func() string {
+				return codexCoachRun(t, env, handler, `{"session_id":"s1","agent_id":"agent-1","prompt":"go on","tool_name":"Bash","tool_input":{"command":"ls"}}`)
+			})
+		})
 	}
 }

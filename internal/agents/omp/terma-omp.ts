@@ -370,7 +370,7 @@ export default async function (omp: any) {
       const s = sessionOf(ctx)
       const prompt = typeof event?.prompt === "string" ? event.prompt : ""
       const notes = coached(ctx)
-        ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd, prompt }, PROMPT_TIMEOUT_MS)
+        ? hookOutput("omp-notify", { session_id: s, cwd: ctx?.cwd }, PROMPT_TIMEOUT_MS)
         : Promise.resolve("")
       const skills = extractPromptSkills(prompt)
       if (skills.length > 0 && s) {
@@ -401,27 +401,8 @@ export default async function (omp: any) {
   })
 
   const coached = (ctx: any): string => (ctx?.agent?.kind === "main" && !parentOf(ctx) ? sessionOf(ctx) : "")
-  const textOf = (content: any): string =>
-    Array.isArray(content) ? content.filter((c: any) => c?.type === "text" && typeof c.text === "string").map((c: any) => c.text).join("\n") : typeof content === "string" ? content : ""
-
-  const coachEnd = async (event: any, ctx: any) => {
-    const s = coached(ctx)
-    if (!s || event?.willContinue === true) return
-    const messages = Array.isArray(event?.messages) ? event.messages : []
-    let last: any
-    for (let i = messages.length - 1; i >= 0 && !last; i--) if (messages[i]?.role === "assistant") last = messages[i]
-    if (event?.aborted === true || last?.stopReason === "aborted") {
-      await termaHook("omp-interrupt", { session_id: s, cwd: ctx?.cwd }, true, HOOK_TIMEOUT_MS)
-      return
-    }
-    await termaHook("omp-stop", { session_id: s, cwd: ctx?.cwd, reply: textOf(last?.content).slice(0, MAX_PROMPT_OUTPUT) }, true, HOOK_TIMEOUT_MS)
-  }
-
-  omp.on("agent_end", async (event: any, ctx: any) => {
+  omp.on("agent_end", async (_event: any, ctx: any) => {
     sendTitle(ctx)
-    try {
-      await coachEnd(event, ctx)
-    } catch {}
   })
 
   omp.on("tool_result", async (event: any, ctx: any) => {
@@ -455,18 +436,8 @@ export default async function (omp: any) {
     const main = coached(ctx)
     if (!main) return undefined
     try {
-      const failed = event?.isError === true
-      const text = await hookOutput("omp-tool", {
-        session_id: main,
-        cwd: ctx?.cwd,
-        tool: String(event?.toolName ?? ""),
-        input: event?.input,
-        files,
-        failed,
-        error: failed ? textOf(event?.content).slice(0, 2000) : undefined,
-      }, HOOK_TIMEOUT_MS)
-      if (!text) return undefined
-      return { content: [...(Array.isArray(event?.content) ? event.content : []), { type: "text", text }] }
+      const text = await hookOutput("omp-tool", { session_id: main, cwd: ctx?.cwd }, HOOK_TIMEOUT_MS)
+      return text ? { content: [...(Array.isArray(event?.content) ? event.content : []), { type: "text", text }] } : undefined
     } catch {
       return undefined
     }
