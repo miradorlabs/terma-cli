@@ -1,7 +1,39 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T03:28:44.48391952Z",
+  "generated_at": "2026-12-23T04:20:22.575342833Z",
   "versions": [
+    {
+      "harness": "antigravity",
+      "name": "Antigravity CLI",
+      "version": "1.6.3",
+      "released_at": "2026-12-23T04:03:42Z",
+      "captured_at": "2026-12-23T04:20:22.575342833Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.2",
+      "changes": 4,
+      "categories": {
+        "config": 2,
+        "request": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 4,
+        "notable": 0
+      },
+      "undocumented": 4,
+      "highlights": [
+        "Header user-agent changed (+145 −145 chars)",
+        "Header x-goog-api-client changed (+145 −145 chars)",
+        "New environment variable: AGY_CLI_DISABLE_AUTO_UPDATE"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-23T04:20:22.575342833Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6416,29 +6448,6 @@
         "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<uuid>/filechanged-hook-0.sh → <claude-config>/session-env/<session>/filechanged-hook-0.sh"
       ],
       "signing": "valid"
-    },
-    {
-      "harness": "opencode",
-      "name": "OpenCode",
-      "version": "1.19.4",
-      "released_at": "2026-10-22T13:03:43.704Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "1.19.3",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
     }
   ]
 }

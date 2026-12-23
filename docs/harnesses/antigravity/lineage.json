@@ -3,8 +3,8 @@
   "harness": "antigravity",
   "window": {
     "oldest": "1.5.29",
-    "newest": "1.6.2",
-    "builds": 7
+    "newest": "1.6.3",
+    "builds": 8
   },
   "items": {
     "cli.commands.agy acp": {
@@ -1612,6 +1612,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.AGY_CLI_DISABLE_AUTO_UPDATE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.6.3",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.AGY_CLI_DISABLE_ESCAPE_SEQUENCE_OPTIMIZATIONS": {
       "kind": "env_var",
