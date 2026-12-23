@@ -460,8 +460,8 @@
       "name": "Claude Code",
       "role": "default",
       "first": "2.1.354",
-      "last": "2.1.356",
-      "builds": 3,
+      "last": "2.1.357",
+      "builds": 4,
       "current": true,
       "params": {
         "context_management": {
@@ -487,8 +487,8 @@
       "role": "alias",
       "label": "opus",
       "first": "2.1.354",
-      "last": "2.1.356",
-      "builds": 3,
+      "last": "2.1.357",
+      "builds": 4,
       "current": true
     },
     {
@@ -497,8 +497,8 @@
       "role": "alias",
       "label": "opus[1m]",
       "first": "2.1.354",
-      "last": "2.1.356",
-      "builds": 3,
+      "last": "2.1.357",
+      "builds": 4,
       "current": true
     },
     {
@@ -506,8 +506,8 @@
       "name": "Claude Code",
       "role": "subagents",
       "first": "2.1.354",
-      "last": "2.1.356",
-      "builds": 3,
+      "last": "2.1.357",
+      "builds": 4,
       "current": true
     },
     {
@@ -515,8 +515,8 @@
       "name": "Claude Code",
       "role": "compaction",
       "first": "2.1.354",
-      "last": "2.1.356",
-      "builds": 3,
+      "last": "2.1.357",
+      "builds": 4,
       "current": true
     }
   ]
