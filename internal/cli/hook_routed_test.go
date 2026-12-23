@@ -174,6 +174,54 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 	})
 }
 
+func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing.T) {
+	const authURL = "https://api.example.com"
+	acctA, acctB := auth.AccountKey(authURL, "user-a"), auth.AccountKey(authURL, "user-b")
+	for _, tc := range []struct {
+		name    string
+		midRead func(t *testing.T, app *App)
+		want    string
+	}{
+		{"token refresh", func(t *testing.T, app *App) {
+			if err := auth.UpdateCredential(app.dir, "default", &auth.Credential{
+				AuthURL: authURL, UserID: "user-a", SessionID: "sess-user-a", ExpiresAt: time.Now().Add(time.Hour),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}, acctA},
+		{"account switch", func(t *testing.T, app *App) {
+			if err := saveSignIn(app.dir, &auth.Credential{AuthURL: authURL, UserID: "user-b", SessionID: "sess-user-b"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := routing.Replace(app.stateDir, "default", nil, acctB, func(*routing.State) error { return nil }); err != nil {
+				t.Fatal(err)
+			}
+		}, sendas.AccountUnreadable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := &App{dir: t.TempDir(), stateDir: t.TempDir(), version: "0.5.0"}
+			seedProfileWithProject(t, app.dir, app.stateDir, "user-a", false)
+			seedRoutingState(t, app.stateDir, acctA)
+			reads := 0
+			app.betweenProfileReads = func() {
+				if reads++; reads == 1 {
+					tc.midRead(t, app)
+				}
+			}
+			p := app.hookProfile()
+			if p.Account != tc.want || p.Routing.Usable() != (tc.want == acctA) {
+				t.Fatalf("account = %q, routing usable = %v; want %q", p.Account, p.Routing.Usable(), tc.want)
+			}
+			if tc.want == acctA {
+				return
+			}
+			if p := app.hookProfile(); p.Account != acctB {
+				t.Fatalf("the hook after the switch reads %q, want %q", p.Account, acctB)
+			}
+		})
+	}
+}
+
 func TestHookProfileRelayVersionSkewSupersedesAndWithholdsPlacements(t *testing.T) {
 	dir, stateDir := t.TempDir(), t.TempDir()
 	seedProfileWithProject(t, dir, stateDir, "", true)
