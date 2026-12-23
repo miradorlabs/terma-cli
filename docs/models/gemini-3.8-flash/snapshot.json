@@ -30,6 +30,7 @@
       "audio",
       "pdf"
     ],
+    "knowledge_cutoff": "2026-03",
     "max_input": 1048576,
     "max_output": 65536,
     "name": "Gemini 3.8 Flash",
@@ -106,6 +107,9 @@
         "file",
         "audio"
       ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2026-03"
     },
     "max_input": {
       "google-docs": 1048576

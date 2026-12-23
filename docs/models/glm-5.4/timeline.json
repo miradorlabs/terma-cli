@@ -3,6 +3,29 @@
   "id": "glm-5.4",
   "steps": [
     {
+      "at": "2026-12-23T17:52:24.786114138Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/open_weights",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "open_weights"
+          ],
+          "title": "Open weights: no → yes",
+          "impact": "notable",
+          "before": false,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T17:10:49.826994687Z",
       "event": "listed",
       "changes": []

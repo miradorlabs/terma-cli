@@ -3,6 +3,29 @@
   "id": "gemini-helium",
   "steps": [
     {
+      "at": "2026-12-23T17:52:24.786114138Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/knowledge_cutoff",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "knowledge_cutoff"
+          ],
+          "title": "Knowledge cutoff: now 2026-03",
+          "impact": "notable",
+          "before": null,
+          "after": "2026-03",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T16:25:07.575405386Z",
       "event": "listed",
       "changes": []

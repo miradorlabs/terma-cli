@@ -33,6 +33,7 @@
       "office",
       "opendocument)"
     ],
+    "knowledge_cutoff": "2026-03",
     "max_output": 65536,
     "name": "Gemini Helium",
     "open_weights": false,
@@ -114,6 +115,9 @@
         "text",
         "video"
       ]
+    },
+    "knowledge_cutoff": {
+      "models.dev": "2026-03"
     },
     "max_output": {
       "google-docs": 65536,
