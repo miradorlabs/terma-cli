@@ -30,12 +30,10 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 		}
 		return errSessionExpired
 	}
-	first := current.RefreshInDoubtSince
-	if !first.IsZero() {
-		if err := c.renewalPaused(current.RefreshToken); err != nil {
-			return err
-		}
+	if err := c.renewalPaused(current.RefreshToken); err != nil {
+		return err
 	}
+	first := current.RefreshInDoubtSince
 	started := time.Now()
 	done, err := c.holdRotation(tx, current.RefreshToken)
 	if err != nil {
@@ -108,12 +106,19 @@ func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, red
 				return c.pauseRenewal(current.RefreshToken, err)
 			}
 			superseded = true
+			if wait == 0 {
+				continue
+			}
+			fallthrough
 		case refreshInDoubt, refreshUnspent:
 			if kind == refreshUnspent {
 				if !clean && errors.Is(err, errPastBudget) {
 					return recoverSignIn()
 				}
 				if clean || !retryable(err) {
+					if retryAfterOf(err) > 0 {
+						_ = c.pauseRenewal(current.RefreshToken, err)
+					}
 					return c.settle(tx, current, clean, err)
 				}
 				wait = cmp.Or(retryAfterOf(err), defaultRetryAfter)
@@ -167,14 +172,21 @@ func retryWait(started, first time.Time, startedInDoubt bool, wait time.Duration
 	return min(wait, left), true
 }
 
+func RenewalRetryable(err error) bool {
+	return errors.Is(err, ErrSignInUnavailable) || retryable(err)
+}
+
 func retryable(err error) bool {
 	apiErr, isAPI := errors.AsType[*Error](err)
 	return notSent(err) || isBare401(err) || isAPI && apiErr.StatusCode == http.StatusTooManyRequests
 }
 
 func retryAfterOf(err error) time.Duration {
+	if bare, ok := errors.AsType[bare401Error](err); ok {
+		err = bare.apiErr
+	}
 	if apiErr, ok := errors.AsType[*Error](err); ok {
-		return max(apiErr.RetryAfter, retryAfter(apiErr.RetryAfterHeader))
+		return min(max(apiErr.RetryAfter, retryAfter(apiErr.RetryAfterHeader)), maxServerPause)
 	}
 	return 0
 }
@@ -198,7 +210,7 @@ func classifyRefresh(err error) (kind int, wait time.Duration) {
 	case errors.Is(err, auth.ErrNotLoggedIn):
 		return refreshOver, 0
 	case isAPI && apiErr.Superseded():
-		return refreshSuperseded, 0
+		return refreshSuperseded, retryAfterOf(err)
 	case isAPI && (apiErr.StatusCode >= 500 || apiErr.StatusCode == http.StatusRequestTimeout):
 		return refreshInDoubt, cmp.Or(retryAfterOf(err), defaultRetryAfter)
 	case errors.Is(err, errPastBudget):

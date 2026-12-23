@@ -13,7 +13,10 @@ import (
 
 var ErrSignInUnavailable = errors.New("the sign-in is temporarily unavailable: its last refresh was interrupted, so it is kept and terma will try to renew it again; `terma setup` signs in anew")
 
-const maxRenewalPause = 5 * time.Minute
+const (
+	maxRenewalPause = 5 * time.Minute
+	maxServerPause  = time.Hour
+)
 
 type renewalPause struct {
 	until time.Time

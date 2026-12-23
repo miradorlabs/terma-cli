@@ -989,14 +989,29 @@ PostSuperseded(w) ==
                            storeInDoubtSince, storeInDoubtFor, storeRetired,
                            cSession, cTok, cExpired, cRetired, cTokenGen, wSuperseded,
                            badCrossSessionDelete, badFalseSignOut>>
-       ELSE \* refresh.go:105: first 409 -> set clean=false, superseded=true, loop back
-            /\ wClean' = [wClean EXCEPT ![w] = FALSE]
-            /\ wSuperseded' = [wSuperseded EXCEPT ![w] = TRUE]
-            /\ wPC' = [wPC EXCEPT ![w] = "loop_mark"]
-            /\ UNCHANGED <<storePresent, storeSession, storeTok, storeExpired,
-                           storeInDoubtSince, storeInDoubtFor, storeRetired,
-                           fileLock, procRefreshing, cSession, cTok, cExpired, cRetired,
-                           cTokenGen, wResult, badCrossSessionDelete, badFalseSignOut>>
+       ELSE \/ \* first 409 -> set clean=false, superseded=true, loop back (now may pass first: a
+               \* Retry-After that fits the budget is slept out)
+               /\ wClean' = [wClean EXCEPT ![w] = FALSE]
+               /\ wSuperseded' = [wSuperseded EXCEPT ![w] = TRUE]
+               /\ wPC' = [wPC EXCEPT ![w] = "loop_mark"]
+               /\ UNCHANGED <<storePresent, storeSession, storeTok, storeExpired,
+                              storeInDoubtSince, storeInDoubtFor, storeRetired,
+                              fileLock, procRefreshing, cSession, cTok, cExpired, cRetired,
+                              cTokenGen, wResult, badCrossSessionDelete, badFalseSignOut>>
+            \/ \* first 409 whose Retry-After outlasts the budget -> markInDoubt(spentLongAgo) and
+               \* pauseRenewal; a mark that cannot be written ends like the second 409 above
+               /\ wClean' = [wClean EXCEPT ![w] = FALSE]
+               /\ wSuperseded' = [wSuperseded EXCEPT ![w] = TRUE]
+               /\ IF storePresent /\ storeSession = wCurSession[w] /\ storeTok = tok
+                  THEN /\ storeInDoubtSince' = SpentLongAgo
+                       /\ storeInDoubtFor' = tok
+                  ELSE UNCHANGED <<storeInDoubtSince, storeInDoubtFor>>
+               /\ ReleaseAllLocks(w)
+               /\ wPC' = [wPC EXCEPT ![w] = "done"]
+               /\ wResult' = [wResult EXCEPT ![w] = "err_unavailable"]
+               /\ UNCHANGED <<storePresent, storeSession, storeTok, storeExpired, storeRetired,
+                              cSession, cTok, cExpired, cRetired, cTokenGen,
+                              badCrossSessionDelete, badFalseSignOut>>
     /\ UNCHANGED <<now, srvActiveTok, srvSpent, srvStatus, srvGraceMatch, persistedMaxTok,
                    procMu, procCrashed, cUnsaved, cRefused, wGen, wRefusedTok, wPasses,
                    wHeldTok, wHeldSession, wCurTok, wCurSession, wCurExpired,

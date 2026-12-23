@@ -48,6 +48,8 @@ type Client struct {
 	refused    string
 	refreshing chan struct{}
 
+	refusedAccess string
+
 	projectID string
 }
 
