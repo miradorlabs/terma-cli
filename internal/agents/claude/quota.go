@@ -184,7 +184,7 @@ func captureQuota(e hookrun.Env, p *statusLinePayload) bool {
 		attrs[hookrun.AttrProjectID] = projectID
 	}
 	ev.Time = now
-	if err := e.Spool.Append(e.Routed(r, ev)); err != nil {
+	if err := e.Append(e.Routed(r, ev)); err != nil {
 		e.Logf("quota append: %v", err)
 		return false
 	}

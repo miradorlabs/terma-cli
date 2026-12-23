@@ -13,7 +13,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
-	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -72,12 +71,9 @@ func (r *acpRun) add(step int, kind, content string) {
 }
 
 func TestAntigravityCoachRepeatsTheGuideAfterACompaction(t *testing.T) {
-	const guide = "Terma coach v8 is on"
+	const guide = "Terma coach v10 is observing"
 	for kind, want := range map[string]bool{"COMPACTION": true, "GENERIC": false} {
 		r := newACPRun(t)
-		if err := notifications.SetNudges(r.stateDir, notifications.NudgesQuiet); err != nil {
-			t.Fatal(err)
-		}
 		if got := r.run(preInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 0}); !strings.Contains(got, guide) {
 			t.Fatalf("first invocation = %q", got)
 		}
@@ -92,48 +88,4 @@ func TestAntigravityCoachRepeatsTheGuideAfterACompaction(t *testing.T) {
 			t.Errorf("%s: guide repeated twice", kind)
 		}
 	}
-}
-
-func TestAntigravityACPCoachCountsEachUserTurnOnce(t *testing.T) {
-	r := newACPRun(t)
-	run, add, root := r.run, r.add, r.root
-	edit := func(step int) {
-		run(postToolUse, map[string]any{"stepIdx": step, "toolCall": map[string]any{"name": "write_to_file", "args": map[string]any{"TargetFile": filepath.Join(root, "a.go"), "CodeContent": fmt.Sprint(step)}}})
-	}
-	want := func(turn, calls int) {
-		t.Helper()
-		data, err := os.ReadFile(filepath.Join(r.stateDir, "coach", "sessions", "antigravity~"+r.id+".json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var st struct {
-			Turn  int `json:"turn"`
-			Calls int `json:"turn_calls"`
-			Edits int `json:"turn_edits"`
-		}
-		if err := json.Unmarshal(data, &st); err != nil {
-			t.Fatal(err)
-		}
-		if st.Turn != turn || st.Calls != calls || st.Edits != calls {
-			t.Fatalf("turn %d with %d calls and %d edits, want turn %d with %d edits", st.Turn, st.Calls, st.Edits, turn, calls)
-		}
-	}
-
-	run(preInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 0})
-	add(0, "USER_INPUT", "add a retry to the upload client")
-	edit(1)
-	want(1, 1)
-	edit(2)
-	want(1, 2)
-	add(3, "PLANNER_RESPONSE", "done")
-	run(postInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 0})
-	want(1, 2)
-
-	run(preInvocation, map[string]any{"invocationNum": 2, "initialNumSteps": 1})
-	add(4, "USER_INPUT", "now the download client")
-	edit(5)
-	want(2, 1)
-	add(6, "PLANNER_RESPONSE", "done")
-	run(postInvocation, map[string]any{"invocationNum": 2, "initialNumSteps": 1})
-	want(2, 1)
 }

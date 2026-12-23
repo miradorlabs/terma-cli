@@ -1494,15 +1494,6 @@ function coachHook(event: string, payload: Record<string, unknown>): Promise<str
   })
 }
 
-function lastAssistant(messages: unknown) {
-  if (!Array.isArray(messages)) return undefined
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m: any = messages[i]
-    if (m?.role === "assistant") return m
-  }
-  return undefined
-}
-
 function coach(pi: any) {
   const guard = (fn: (event: any, ctx: any) => Promise<unknown>) => async (event: any, ctx: any) => {
     try {
@@ -1514,56 +1505,33 @@ function coach(pi: any) {
   pi.on("input", guard(async (event, ctx) => {
     const text = typeof event?.text === "string" ? event.text : ""
     if (text.length > 64 || !/^\s*["'`]?\s*terma\s+\S/i.test(text)) return undefined
-    const msg = await coachHook("command", { text, session_id: sessionIdOf(ctx), cwd: cwdOf(ctx) })
+    const msg = await coachHook("command", { text, session_id: sessionIdOf(ctx) })
     if (!msg) return undefined
     try {
       ctx?.ui?.notify?.(msg, "info")
     } catch {}
     return { action: "handled", handled: true }
   }))
-  pi.on("before_agent_start", guard(async (event, ctx) => {
+  pi.on("before_agent_start", guard(async (_event, ctx) => {
     const id = sessionIdOf(ctx)
     if (!id || link()) return undefined
-    const text = await coachHook("coach-prompt", { session_id: id, cwd: cwdOf(ctx), prompt: typeof event?.prompt === "string" ? event.prompt : "" })
+    const text = await coachHook("coach-prompt", { session_id: id })
     return text ? { message: { customType: "terma", content: text, display: false } } : undefined
   }))
   pi.on("tool_result", guard(async (event, ctx) => {
     const id = sessionIdOf(ctx)
-    const tool = str(event?.toolName)
-    if (!id || !tool || link()) return undefined
-    const s = st.sessions.get(id)
-    const call = str(event?.toolCallId)
-    const t = s?.tools.get(call)
-    const entry = t?.entry
-    const cwd = cwdOf(ctx)
-    const text = await coachHook("coach-tool", {
-      session_id: id,
-      cwd,
-      turn_id: s && entry ? turnOf(s, ctx, entry) || undefined : undefined,
-      tool,
-      tool_call_id: entry ? qualify(id, entry, call) : undefined,
-      input: event?.input,
-      is_error: event?.isError === true,
-      error: event?.isError === true ? cut(textOf(event?.content), MAX_ERROR) || undefined : undefined,
-      files: filesOf(tool, event?.input, cwd) ?? undefined,
-    })
+    if (!id || link()) return undefined
+    const text = await coachHook("coach-tool", { session_id: id })
     if (!text) return undefined
     const content = Array.isArray(event?.content) ? event.content : []
+    const t = st.sessions.get(id)?.tools.get(str(event?.toolCallId))
     if (t) t.uncoached = textOf(content)
     return { content: [...content, { type: "text", text }] }
-  }))
-  pi.on("agent_end", guard(async (event, ctx) => {
-    const id = sessionIdOf(ctx)
-    if (!id || link()) return undefined
-    const last = lastAssistant(event?.messages)
-    if (event?.aborted === true || last?.stopReason === "aborted") return undefined
-    await coachHook("coach-stop", { session_id: id, cwd: cwdOf(ctx), reply: textOf(last?.content) })
-    return undefined
   }))
   pi.on("session_compact", guard(async (_event, ctx) => {
     const id = sessionIdOf(ctx)
     if (!id || link()) return undefined
-    await coachHook("coach-compact", { session_id: id, cwd: cwdOf(ctx) })
+    await coachHook("coach-compact", { session_id: id })
     return undefined
   }))
 }

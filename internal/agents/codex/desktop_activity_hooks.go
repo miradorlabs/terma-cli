@@ -88,7 +88,7 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 		if r.ProjectID != "" {
 			attrs[hookrun.AttrProjectID] = r.ProjectID
 		}
-		return e.Spool.Append(turns.Routed(r, a.Cwd, ev))
+		return e.Append(turns.Routed(r, a.Cwd, ev))
 	})
 	if err != nil {
 		e.Logf("desktop activity (%s): %v", status, err)

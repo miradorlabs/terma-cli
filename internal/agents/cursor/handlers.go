@@ -46,12 +46,9 @@ type cursorHookInput struct {
 	ModifiedFiles        []string        `json:"modified_files"`
 	ToolName             string          `json:"tool_name"`
 	Prompt               string          `json:"prompt"`
-	Text                 string          `json:"text"`
-	ToolInput            json.RawMessage `json:"tool_input"`
 	ToolUseID            string          `json:"tool_use_id"`
 	Duration             json.RawMessage `json:"duration"`
 	FailureType          string          `json:"failure_type"`
-	ErrorMessage         string          `json:"error_message"`
 	IsInterrupt          json.RawMessage `json:"is_interrupt"`
 	ModelParams          []struct {
 		ID    string `json:"id"`
@@ -107,7 +104,7 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = in.cwd(env.Cwd)
-	coachStart(ctx, env, in)
+	coachStart(env, in)
 	r, err := env.Repo(ctx)
 	if err != nil {
 		env.Logf("not in a git repository: %v", err)

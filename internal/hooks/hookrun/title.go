@@ -73,7 +73,7 @@ func SpoolTitleWithSource(e Env, r *Repo, stateDir, sessionID string, attrs map[
 		out[semconv.TermaEvidenceSourceKey] = source
 	}
 	out[semconv.TermaSessionTitleKey], out[AttrProjectID] = title, r.ProjectID
-	if err := e.Spool.Append(e.Routed(r, spool.Event{Time: e.Time(), Name: semconv.TermaSessionTitleEvent, SessionID: sessionID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: out})); err != nil {
+	if err := e.Append(e.Routed(r, spool.Event{Time: e.Time(), Name: semconv.TermaSessionTitleEvent, SessionID: sessionID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: out})); err != nil {
 		e.Logf("title: %v", err)
 		return
 	}

@@ -13,12 +13,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-const legacyNudgeTextKey = "terma.nudge.text"
+const legacyNudgeEvent = "terma.nudge"
 
 var hookContent = map[string][]string{
 	semconv.TermaToolCallEvent:          {semconv.GenAIToolCallArgumentsKey, semconv.TermaSkillNameKey},
 	semconv.TermaSkillLoadedEvent:       {semconv.TermaSkillNameKey},
-	semconv.TermaNudgeEvent:             {legacyNudgeTextKey},
 	semconv.TermaApprovalRequestedEvent: {semconv.TermaApprovalReasonKey},
 }
 
@@ -65,14 +64,13 @@ func StripSkillName(skillSource string, prompts, toolContent bool) bool {
 func ClassifyEventContent(eventName string, prompts, toolContent bool, consented func() bool) EventContentRule {
 	var rule EventContentRule
 	switch {
+	case eventName == legacyNudgeEvent:
+		return rule
 	case promptContent[eventName] != nil:
 		rule.Keep = true
 		if !prompts || !consented() {
 			rule.StripKeys = append(rule.StripKeys, promptContent[eventName]...)
 		}
-	case eventName == semconv.TermaNudgeEvent:
-		rule.Keep = true
-		rule.StripKeys = append(rule.StripKeys, hookContent[eventName]...)
 	case eventName == semconv.TermaSkillLoadedEvent:
 		rule.Keep = true
 		if !prompts || !toolContent || !consented() {

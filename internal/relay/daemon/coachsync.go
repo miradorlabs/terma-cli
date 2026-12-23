@@ -8,6 +8,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
+	"github.com/miradorlabs/terma-cli/internal/relay"
 )
 
 const coachEvery = 15 * time.Minute
@@ -27,7 +28,6 @@ func BindCoachSync(d Deps, stateDir string) func(context.Context) {
 }
 
 func (s *CoachSync) Run(ctx context.Context) {
-	coach.RemoveLegacyCoachState(s.StateDir)
 	_ = notifications.DefaultOn(s.StateDir, s.now())
 	if s.Deps.SyncCoachGuide == nil || s.Deps.LoadConfig == nil {
 		return
@@ -99,4 +99,12 @@ func (s *CoachSync) refused(key string, err error) {
 	if until.After(s.until[key]) {
 		s.until[key] = until
 	}
+}
+
+func sessionGuides(stateDir, account, sessionID string) []relay.Guide {
+	var out []relay.Guide
+	for _, g := range coach.SessionGuides(stateDir, account, sessionID) {
+		out = append(out, relay.Guide(g))
+	}
+	return out
 }

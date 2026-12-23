@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 )
@@ -14,12 +13,11 @@ type promptOutput struct {
 }
 
 func showNotifications(ctx context.Context, env hookrun.Env, in *hookInput) error {
-	coached, s := coachPrompt(env, in)
 	note := ""
 	if d, ok := env.TakeNotifications(ctx, name, in.SessionID); ok {
 		note = notifications.Wrap(notifications.Intro(notifications.InstructionFiles, notifications.AskWithTool("ask_user")), d)
 	}
-	return printCoach(ctx, env, "UserPromptSubmit", s, coach.Join(coached, note))
+	return coachTake(env, in, note)
 }
 
 func commandNote(env hookrun.Env, msg string) error {

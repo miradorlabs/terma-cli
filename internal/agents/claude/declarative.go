@@ -36,7 +36,7 @@ func (Agent) DeclarativeConfig(req agents.DeclarativeRequest) (agents.Declarativ
 }
 
 func renderClaudeHooks(command func(event string) string) ([]byte, error) {
-	own, err := claudeEventHooks(command, true)
+	own, err := claudeEventHooks(command)
 	if err != nil {
 		return nil, err
 	}

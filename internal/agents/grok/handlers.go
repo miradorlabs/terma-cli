@@ -15,20 +15,18 @@ import (
 )
 
 type grokHookInput struct {
-	SessionID            string          `json:"session_id"`
-	Cwd                  string          `json:"cwd"`
-	Source               string          `json:"source"`
-	Prompt               string          `json:"prompt"`
-	PromptID             string          `json:"promptId"`
-	ToolName             string          `json:"tool_name"`
-	ToolUseID            string          `json:"tool_use_id"`
-	ToolInput            json.RawMessage `json:"tool_input"`
-	ToolResponse         json.RawMessage `json:"tool_response"`
-	SubagentID           string          `json:"subagentId"`
-	SubagentType         string          `json:"subagentType"`
-	TranscriptPath       string          `json:"transcript_path"`
-	StopHookActive       bool            `json:"stop_hook_active"`
-	LastAssistantMessage string          `json:"last_assistant_message"`
+	SessionID      string          `json:"session_id"`
+	Cwd            string          `json:"cwd"`
+	Source         string          `json:"source"`
+	Prompt         string          `json:"prompt"`
+	PromptID       string          `json:"promptId"`
+	ToolName       string          `json:"tool_name"`
+	ToolUseID      string          `json:"tool_use_id"`
+	ToolInput      json.RawMessage `json:"tool_input"`
+	ToolResponse   json.RawMessage `json:"tool_response"`
+	SubagentID     string          `json:"subagentId"`
+	SubagentType   string          `json:"subagentType"`
+	TranscriptPath string          `json:"transcript_path"`
 }
 
 func (in *grokHookInput) child() bool { return in.SubagentType != "" }
@@ -113,9 +111,6 @@ func stop(ctx context.Context, env hookrun.Env) error {
 	if err != nil {
 		env.Logf("%v", err)
 		return nil
-	}
-	if err := coachStop(env, in); err != nil {
-		env.Logf("coach: %v", err)
 	}
 	if !titled(in) && updatesPath(in) == "" {
 		return nil

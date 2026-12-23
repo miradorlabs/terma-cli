@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/statusline"
-	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
@@ -102,17 +101,12 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 			env.Logf("status line payload not captured: %v", err)
 		}
 	}
-	notice := ""
-	if payload != nil && !opts.CaptureOnly {
-		notice = coach.RecentNudge(env.StateDir, env.CoachAccount(), env.Getenv, name, payload.SessionID, env.Time())
-	}
-
 	var render *exec.Cmd
 	var renderDone chan error
 	var renderCtx context.Context
 	var drawn bytes.Buffer
 	renderOut := stdout
-	if opts.Indicator || notice != "" {
+	if opts.Indicator {
 		renderOut = &drawn
 	}
 	if renderer != "" && !opts.CaptureOnly {
@@ -132,12 +126,8 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 
 	if render != nil {
 		code := statusline.Wait(render, renderDone)
-		out := drawn.Bytes()
 		if opts.Indicator {
-			out = withIndicator(out)
-		}
-		if renderOut == &drawn {
-			_, _ = stdout.Write(withNotice(out, notice))
+			_, _ = stdout.Write(withIndicator(drawn.Bytes()))
 		}
 		if errors.Is(renderCtx.Err(), context.DeadlineExceeded) {
 			return 124
@@ -150,28 +140,7 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 	if renderer != "" && !opts.CaptureOnly {
 		return 1
 	}
-	if notice != "" {
-		_, _ = stdout.Write(withNotice(nil, notice))
-	}
 	return 0
-}
-
-func withNotice(out []byte, notice string) []byte {
-	if notice == "" {
-		return out
-	}
-	first, rest, cut := bytes.Cut(out, []byte("\n"))
-	var b bytes.Buffer
-	b.Write(bytes.TrimRight(first, " "))
-	if len(bytes.TrimSpace(first)) > 0 {
-		b.WriteString(" · ")
-	}
-	b.WriteString(notice)
-	b.WriteByte('\n')
-	if cut {
-		b.Write(rest)
-	}
-	return b.Bytes()
 }
 
 func withIndicator(out []byte) []byte {

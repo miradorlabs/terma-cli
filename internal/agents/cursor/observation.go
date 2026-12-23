@@ -31,7 +31,9 @@ func cursorObserve(ctx context.Context, env hookrun.Env, hook string) error {
 	if hook == "beforeSubmitPrompt" && coachCommand(env, in) {
 		return nil
 	}
-	coachHook(env, in, hook)
+	if hook == "preCompact" {
+		coachCompacted(env, in)
+	}
 	env.Cwd = in.cwd(env.Cwd)
 	r, err := env.Repo(ctx)
 	if err != nil {

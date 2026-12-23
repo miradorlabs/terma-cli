@@ -165,11 +165,11 @@ const (
 	TermaFilesPathsKey = "terma.files.paths"
 	// TermaFundingStatusKey is terma.funding.status: Whether the record carries who paid for the session.
 	TermaFundingStatusKey = "terma.funding.status"
-	// TermaGuideIDKey is terma.guide.id: The id of the guide used to render the nudge.
+	// TermaGuideIDKey is terma.guide.id: The id of the coach guide most recently delivered into the session's context.
 	TermaGuideIDKey = "terma.guide.id"
-	// TermaGuideSourceKey is terma.guide.source: Where the guide used to render the nudge came from.
+	// TermaGuideSourceKey is terma.guide.source: Where the coach guide most recently delivered into the session's context came from.
 	TermaGuideSourceKey = "terma.guide.source"
-	// TermaGuideVersionKey is terma.guide.version: The version of the guide used to render the nudge.
+	// TermaGuideVersionKey is terma.guide.version: The version of the coach guide most recently delivered into the session's context.
 	TermaGuideVersionKey = "terma.guide.version"
 	// TermaHomeDirectoryKey is terma.home_directory: The absolute path of the home directory of the user the relay runs as, symlink-resolved.
 	TermaHomeDirectoryKey = "terma.home_directory"
@@ -205,12 +205,6 @@ const (
 	TermaModelParamContextKey = "terma.model_param.context"
 	// TermaModelParamThinkingKey is terma.model_param.thinking: The thinking setting the developer selected for the model.
 	TermaModelParamThinkingKey = "terma.model_param.thinking"
-	// TermaNudgeCountKey is terma.nudge.count: The number of occurrences that triggered the nudge, or zero when inapplicable.
-	TermaNudgeCountKey = "terma.nudge.count"
-	// TermaNudgeKindKey is terma.nudge.kind: The kind of coaching delivered to the agent.
-	TermaNudgeKindKey = "terma.nudge.kind"
-	// TermaNudgeToolKey is terma.nudge.tool: The tool that triggered the nudge, if any.
-	TermaNudgeToolKey = "terma.nudge.tool"
 	// TermaObservationIDKey is terma.observation.id: The replay-stable id of one observation.
 	TermaObservationIDKey = "terma.observation.id"
 	// TermaObservationSequenceKey is terma.observation.sequence: The observation's position in its stream.
@@ -397,8 +391,6 @@ const (
 	TermaModelCallEvent = "terma.model_call"
 	// TermaModelCallResponseEvent is terma.model_call.response: What the API answered for one model call, as the agent recorded it and its telemetry does not say.
 	TermaModelCallResponseEvent = "terma.model_call.response"
-	// TermaNudgeEvent is terma.nudge: One coach nudge delivered to an agent.
-	TermaNudgeEvent = "terma.nudge"
 	// TermaPushEvent is terma.push: A branch was pushed, one event per branch the push updated.
 	TermaPushEvent = "terma.push"
 	// TermaRelayHeartbeatEvent is terma.relay.heartbeat: The relay is running; sent with service.name terma-relay.
@@ -471,28 +463,6 @@ const (
 	TermaInstallMethodNix = "nix"
 	// TermaModelCallCategoryAuxiliary is terma.model_call.category auxiliary: A call the agent made for itself, such as a reminder or a compaction summary, outside the conversation.
 	TermaModelCallCategoryAuxiliary = "auxiliary"
-	// TermaNudgeKindCore is terma.nudge.kind core: Core guide instructions.
-	TermaNudgeKindCore = "core"
-	// TermaNudgeKindFail is terma.nudge.kind fail: Repeated tool failures.
-	TermaNudgeKindFail = "fail"
-	// TermaNudgeKindLoop is terma.nudge.kind loop: Repeated identical tool calls.
-	TermaNudgeKindLoop = "loop"
-	// TermaNudgeKindPrompt is terma.nudge.kind prompt: A repeated prompt.
-	TermaNudgeKindPrompt = "prompt"
-	// TermaNudgeKindBigturn is terma.nudge.kind bigturn: A large turn.
-	TermaNudgeKindBigturn = "bigturn"
-	// TermaNudgeKindRevert is terma.nudge.kind revert: A repeated edit after a revert.
-	TermaNudgeKindRevert = "revert"
-	// TermaNudgeKindInterrupt is terma.nudge.kind interrupt: An interrupted turn.
-	TermaNudgeKindInterrupt = "interrupt"
-	// TermaNudgeKindStopNoTest is terma.nudge.kind stop_no_test: A turn that ended with untested code changes.
-	TermaNudgeKindStopNoTest = "stop_no_test"
-	// TermaNudgeKindBackstop is terma.nudge.kind backstop: A backstop reminder.
-	TermaNudgeKindBackstop = "backstop"
-	// TermaNudgeKindDelegate is terma.nudge.kind delegate: A suggestion to delegate work.
-	TermaNudgeKindDelegate = "delegate"
-	// TermaNudgeKindBrief is terma.nudge.kind brief: A suggestion to clarify the task brief.
-	TermaNudgeKindBrief = "brief"
 	// TermaOperationDurationStatusInvalid is terma.operation.duration_status invalid: The agent reported a duration that is not a non-negative integer.
 	TermaOperationDurationStatusInvalid = "invalid"
 	// TermaPushRangeUpdate is terma.push.range update: The commits in the new revision and not the old one, exactly.

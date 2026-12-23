@@ -151,9 +151,6 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	if err != nil {
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
 	}
-	if err := app.removeStaleCoachSkills(say); err != nil {
-		warn("Terma coach", err.Error())
-	}
 	if len(warned) > 0 {
 		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", len(warned))
 	}

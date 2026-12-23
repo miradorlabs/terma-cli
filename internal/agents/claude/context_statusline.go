@@ -123,7 +123,7 @@ func captureContextObservation(e hookrun.Env, p *statusLinePayload) bool {
 		attrs[hookrun.AttrProjectID] = r.ProjectID
 	}
 	ev := spool.Event{Time: now, Name: semconv.TermaSessionObservationEvent, SessionID: p.SessionID, Repository: r.Repository, Attrs: attrs}
-	if err := e.Spool.Append(e.Routed(r, ev)); err != nil {
+	if err := e.Append(e.Routed(r, ev)); err != nil {
 		e.Logf("context observation append: %v", err)
 		return false
 	}

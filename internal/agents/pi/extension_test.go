@@ -230,17 +230,8 @@ func TestReplayPrintBaseline(t *testing.T) {
 			}
 		}
 		for _, event := range []string{eventCoachPrompt, eventCoachTool} {
-			hooks := r.hooks(event)
-			if len(hooks) == 0 {
+			if len(r.hooks(event)) == 0 {
 				t.Fatalf("missing %s", event)
-			}
-			for _, h := range hooks {
-				eq(t, event+" cwd", gstr(h, "cwd"), cwd)
-				if event == eventCoachTool {
-					eq(t, "coach tool turn", gstr(h, "turn_id"), userID)
-				} else {
-					eq(t, "coach prompt turn", gstr(h, "turn_id"), "")
-				}
 			}
 		}
 		if n := len(r.hooks("pi-tool-reach")); n != 0 {
@@ -1116,7 +1107,7 @@ func TestReplaySubagent(t *testing.T) {
 			if len(r.hooks("pi-session-start")) == 0 {
 				t.Errorf("child %s: no session start", n)
 			}
-			for _, e := range []string{"pi-coach-prompt", "pi-coach-tool", "pi-coach-stop"} {
+			for _, e := range []string{eventCoachPrompt, eventCoachTool, eventCoachCompact} {
 				if got := len(r.hooks(e)); got != 0 {
 					t.Errorf("child %s: %d %s hooks; nested workers stay uncoached", n, got, e)
 				}
@@ -1139,7 +1130,7 @@ func TestReplaySubagent(t *testing.T) {
 					t.Errorf("unrelated pid: %s names a parent", h.Event)
 				}
 			}
-			if len(u.hooks("pi-coach-prompt")) == 0 {
+			if len(u.hooks(eventCoachPrompt)) == 0 {
 				t.Errorf("child %s, unrelated pid: not coached", n)
 			}
 		}

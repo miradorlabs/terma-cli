@@ -1,13 +1,18 @@
 package e2e
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -432,6 +437,52 @@ func TestRelayPiInjectedMessage(t *testing.T) {
 		}
 		if customs[0].Body != "TERMA_INJECTED_CONTEXT" || customs[0].Attrs["pi.turn.id"] != prompts[0].Attrs["pi.turn.id"] {
 			t.Errorf("custom message %q in turn %q, prompt's turn %q", customs[0].Body, customs[0].Attrs["pi.turn.id"], prompts[0].Attrs["pi.turn.id"])
+		}
+	})
+}
+
+func TestPiReceivesAGuideThatArrivesMidSession(t *testing.T) {
+	forEachPi(t, func(t *testing.T, b Binary) {
+		track(t)
+		sb := New(t, Isolated)
+		use := func(id, rule string) openCodeStep {
+			path := filepath.Join(sb.Dir, id+".md")
+			sb.writeAbs(path, "<!-- terma-coach version: 10 -->\n<!-- section: core -->\n"+rule+"\n")
+			return piCall(id, "bash", map[string]any{"command": fmt.Sprintf("%q coach guide use %q", sb.Terma, path)})
+		}
+		scripted := openCodeConversationProvider([]openCodeConversation{{key: "TERMA_MID_SESSION", steps: []openCodeStep{
+			use("call_first", "TERMA_GUIDE_ONE"), piCall("call_same", "bash", map[string]any{"command": "printf ok"}), use("call_second", "TERMA_GUIDE_TWO"),
+		}}})
+		var mu sync.Mutex
+		var bodies []string
+		provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			data, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			bodies = append(bodies, string(data))
+			mu.Unlock()
+			r.Body = io.NopCloser(bytes.NewReader(data))
+			scripted.ServeHTTP(w, r)
+		}))
+		t.Cleanup(provider.Close)
+		sb.UsePiProvider(provider.URL)
+		sb.UsePi(b)
+		sb.UseRelay(RelayOptions{Start: true, Content: true})
+		sid := sb.PiSession(b, sb.Repo, "TERMA_MID_SESSION")
+		mu.Lock()
+		defer mu.Unlock()
+		if len(bodies) != 4 {
+			t.Fatalf("the model was called %d times, want 4", len(bodies))
+		}
+		const replaces = "This replaces the earlier Terma coach text in this session."
+		for i, want := range [][3]int{{0, 0, 0}, {1, 0, 0}, {1, 0, 0}, {1, 1, 1}} {
+			if got := [3]int{strings.Count(bodies[i], "TERMA_GUIDE_ONE"), strings.Count(bodies[i], "TERMA_GUIDE_TWO"), strings.Count(bodies[i], replaces)}; got != want {
+				t.Errorf("model call %d carries the first guide, the second and the replacement line %v times, want %v", i, got, want)
+			}
+		}
+		for _, s := range piSpans(sb.waitPi(sid), sid) {
+			if result := s.Attrs["gen_ai.tool.call.result"]; strings.Contains(result, "TERMA_GUIDE") {
+				t.Errorf("a tool span exported the guide: %q", result)
+			}
 		}
 	})
 }

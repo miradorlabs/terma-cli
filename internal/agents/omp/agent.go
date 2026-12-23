@@ -41,14 +41,12 @@ func (a Agent) Surfaces() []agents.Surface {
 func (Agent) Events() map[string]agents.Handler {
 	events := hookrun.Extension{Tool: name, ClaimParent: true}.Events(name)
 	events[eventNotify] = promptNotifications
+	events[eventCoachTool] = coachTool
 	events["omp-command"] = promptCommand
 	events["omp-title"] = title
 	events["omp-context"] = contextObservation
 	events["omp-compaction"] = compaction
 	events["omp-skill"] = skillLoaded
-	events[eventCoachTool] = coachTool
-	events[eventCoachStop] = coachStop
-	events[eventCoachInterrupt] = coachInterrupt
 	return events
 }
 
