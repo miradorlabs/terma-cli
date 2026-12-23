@@ -57,6 +57,7 @@ type chaosRun struct {
 	flushesPeak atomic.Int64
 	visitors    int
 	crowd       []*chaosWorker
+	workers     []*chaosWorker
 
 	mu         sync.Mutex
 	freed      *sync.Cond
@@ -324,6 +325,15 @@ func (c *chaosRun) signedIn() bool {
 	return json.Unmarshal(data, &file) != nil || file["default"].Session != ""
 }
 
+func (c *chaosRun) openRepositories() {
+	c.mu.Lock()
+	workers := slices.Clone(c.workers)
+	c.mu.Unlock()
+	for _, w := range workers {
+		w.hook(fmt.Sprintf("%s-reopen-%d", c.user.name, w.id), "session-start", "SessionStart", map[string]any{"source": "startup"}, "", "", false)
+	}
+}
+
 func (c *chaosRun) settle() time.Duration {
 	agent := c.newVisitor(rand.New(rand.NewSource(c.seed)))
 	for began := time.Now(); !c.sb.waitRelay(time.Second) && time.Since(began) < chaosRelayLimit; {
@@ -335,6 +345,7 @@ func (c *chaosRun) settle() time.Duration {
 		if len(c.delivery().missing) == 0 {
 			break
 		}
+		c.openRepositories()
 		time.Sleep(500 * time.Millisecond)
 	}
 	return time.Since(healed)

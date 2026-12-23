@@ -548,7 +548,9 @@ refuses a body over 4 MiB with a 400; errors to a protobuf client are protobuf. 
 those of what stands between terma and the platform: a proxy's HTML 502, a network's sign-in
 page sent with a 200 or a redirect. When a gateway changes how it fails, change it there.
 
-When the faults stop, the run waits up to 90 seconds for terma to catch up, then checks:
+When the faults stop, the run waits up to 90 seconds for terma to catch up. A hook that cannot
+write to the queue leaves its event in the repository's `.git`, and the next hook there sends it,
+so while records are missing the run starts a session in every worker's repository. Then it checks:
 
 | check | what must hold |
 |---|---|

@@ -55,7 +55,11 @@ func (c *chaosRun) newWorker(id int) *chaosWorker {
 	} {
 		c.sb.gitIn(repo, args...)
 	}
-	return &chaosWorker{c: c, id: id, rng: rand.New(rand.NewSource(c.seed*1000 + int64(id))), repo: repo}
+	w := &chaosWorker{c: c, id: id, rng: rand.New(rand.NewSource(c.seed*1000 + int64(id))), repo: repo}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.workers = append(c.workers, w)
+	return w
 }
 
 func (w *chaosWorker) label() string { return strconv.Itoa(w.id) }
