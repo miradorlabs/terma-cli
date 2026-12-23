@@ -1,0 +1,61 @@
+name: Nightly CLI chaos
+
+# The real terma binary under a random mix of faults (make chaos, test/e2e/chaos_*_test.go):
+# a fake Terma cloud that fails, relays and flushes killed or frozen, a spool that cannot be
+# written, a laptop asleep in the middle of a token refresh. No agent, account or secret.
+
+on:
+  schedule:
+    - cron: "11 5 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed of the run to replay (empty for a new one)
+        default: ""
+      for:
+        description: How long faults are injected, such as 90s or 10m
+        default: 5m
+      faults:
+        description: Comma-separated faults to inject (empty for all)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-cli-chaos
+  cancel-in-progress: false
+
+jobs:
+  chaos:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: test/e2e/go.mod
+          cache-dependency-path: |
+            go.sum
+            test/e2e/go.sum
+      - name: Run the CLI under chaos
+        env:
+          SEED: ${{ inputs.seed || github.run_id }}
+          FOR: ${{ inputs.for || '5m' }}
+          FAULTS: ${{ inputs.faults }}
+        run: make chaos SEED="$SEED" FOR="$FOR" FAULTS="$FAULTS"
+      - name: Publish the report
+        if: always()
+        run: |
+          if [ -f test/e2e/report/chaos.md ]; then cat test/e2e/report/chaos.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cli-chaos-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test/e2e/report/chaos.json
+            test/e2e/report/chaos.md
+          if-no-files-found: ignore
+          retention-days: 90
