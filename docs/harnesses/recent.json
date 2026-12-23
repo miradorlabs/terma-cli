@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T15:07:59.579007608Z",
+  "generated_at": "2026-12-23T16:07:47.440103649Z",
   "versions": [
     {
       "harness": "antigravity",
@@ -39,7 +39,7 @@
       "name": "Claude Code",
       "version": "2.1.357",
       "released_at": "2026-12-23T02:55:03.622Z",
-      "captured_at": "2026-12-23T09:53:05.898385153Z",
+      "captured_at": "2026-12-23T16:07:47.440103649Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -59,13 +59,13 @@
       "undocumented": 6,
       "highlights": [
         "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
-        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-viuhmjoydysq.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-oqgivbmktqlc.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
         "No longer writes <claude-config>/shell-snapshots/snapshot-bash-nhyvdgkhfcqq.sh (linux/amd64)"
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-23T09:53:05.898385153Z",
-      "attempts": 2
+      "attempted_at": "2026-12-23T16:07:47.440103649Z",
+      "attempts": 3
     },
     {
       "harness": "codex-desktop",
