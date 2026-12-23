@@ -36,6 +36,7 @@ type night struct {
 	census     []CensusRun
 	history    []HistoryEntry
 	labels     map[string]string
+	listed     *listedModels
 	attempted  []buildID
 	unfinished []buildID
 	now        time.Time

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -31,6 +30,7 @@ var openAI = &vendor{
 	},
 	openrouter: []string{"openai"}, modelsdev: "openai",
 	keyEnv: "OPENAI_API_KEY",
+	index:  openAIIndex,
 	docs:   openAIDocs,
 	api:    openAIAPI,
 	probe:  openAIProbe,
@@ -38,28 +38,36 @@ var openAI = &vendor{
 
 const openAIDocsBase = "https://developers.openai.com"
 
-var reOpenAIModelLink = regexp.MustCompile(`\]\((/api/docs/models/([a-z0-9][a-z0-9.\-]*))\.md\)`)
+var reOpenAIModelLink = regexp.MustCompile(`\]\(/api/docs/models/([a-z0-9][a-z0-9.\-]*)\.md\)`)
 
-func openAIDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+func openAIIndex(ctx context.Context, c *client) ([]string, error) {
 	index, err := c.text(ctx, openAIDocsBase+"/api/docs/models.md")
 	if err != nil {
 		return nil, err
 	}
-	var paths []string
+	var ids []string
 	for _, m := range reOpenAIModelLink.FindAllStringSubmatch(index, -1) {
-		if m[2] != "all" && !slices.Contains(paths, m[1]) {
-			paths = append(paths, m[1])
+		if m[1] != "all" && !slices.Contains(ids, m[1]) {
+			ids = append(ids, m[1])
 		}
 	}
-	if len(paths) == 0 {
+	if len(ids) == 0 {
 		return nil, fmt.Errorf("%s: no model links", openAIDocsBase+"/api/docs/models")
 	}
+	return ids, nil
+}
+
+func openAIDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+	ids, err := openAIIndex(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	var out []observation
-	for _, p := range paths {
-		url := openAIDocsBase + p
+	for _, id := range ids {
+		url := openAIDocsBase + "/api/docs/models/" + id
 		text, err := c.text(ctx, url+".md")
 		if errors.Is(err, errNotFound) {
-			out = append(out, observation{source: "openai-docs", vendor: "openai", id: path.Base(p), url: url, listed: true, stale: true})
+			out = append(out, observation{source: "openai-docs", vendor: "openai", id: id, url: url, listed: true, stale: true})
 			continue
 		}
 		if err != nil {

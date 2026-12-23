@@ -44,6 +44,7 @@ type vendor struct {
 	apiLists      bool
 	catalogLists  bool
 	ownPrefixes   []string
+	index         func(ctx context.Context, c *client) ([]string, error)
 	docs          func(ctx context.Context, c *client, now time.Time) ([]observation, error)
 	api           func(ctx context.Context, c *client, key string) ([]observation, error)
 	probe         func(ctx context.Context, c *client, key string, m *Snapshot) *Probes

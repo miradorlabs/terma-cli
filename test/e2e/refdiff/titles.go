@@ -254,6 +254,12 @@ func title(c *Change, labels map[string]string) string {
 	case "filesystem":
 		return filesystemTitle(c)
 	case "binary":
+		if at(1) == "models" && len(p) == 3 {
+			if c.Op == "added" {
+				return "New model named in the build: " + at(2)
+			}
+			return "Model no longer named in the build: " + at(2)
+		}
 		if at(1) == "agent" && at(2) == "version" {
 			return "Runs its agent's build " + short(c.After) + " (was " + short(c.Before) + ")"
 		}

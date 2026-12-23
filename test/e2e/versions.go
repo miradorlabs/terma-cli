@@ -272,6 +272,30 @@ func NextLink(header string) string {
 
 const claudeDownloadBase = "https://downloads.claude.ai/claude-code-releases"
 
+func NewestClaude() (string, error) {
+	data, err := fetch(claudeDownloadBase + "/latest")
+	if err != nil {
+		return "", err
+	}
+	version := strings.TrimSpace(string(data))
+	if !isRelease(version) {
+		return "", fmt.Errorf("claude latest: no version in %d bytes", len(data))
+	}
+	return version, nil
+}
+
+func ClaudeModels(version string) ([]string, error) {
+	path, err := ensureClaude(version)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return ModelsIn(data, "claude"), nil
+}
+
 func claudeVersionList() ([]string, error) { return npmReleases("@anthropic-ai/claude-code") }
 
 func claudePlatform() string {

@@ -161,6 +161,24 @@ func TestBinarySizeTitle(t *testing.T) {
 	}
 }
 
+func TestBinaryModels(t *testing.T) {
+	build := func(version string, models ...any) *Snapshot {
+		s := &Snapshot{Harness: "claude", Version: version, Binary: map[string]any{"form": "executable", "heuristic": []any{"flags"}}}
+		if len(models) > 0 {
+			s.Binary["models"], s.Binary["heuristic"] = models, []any{"flags", "models"}
+		}
+		return s
+	}
+	note := &ChangelogNote{Text: "Fixed the list of models"}
+	d := New(build("1", "claude-opus-5-5"), build("2", "claude-opus-5-5", "claude-opus-5-6"), note, time.Now())
+	if len(d.Changes) != 1 || d.Changes[0].Title != "New model named in the build: claude-opus-5-6" || d.Changes[0].Impact != "notable" || *d.Changes[0].Documented {
+		t.Errorf("changes = %+v", d.Changes)
+	}
+	if d := New(build("1"), build("2", "claude-opus-5-5"), nil, time.Now()); len(d.Changes) != 0 {
+		t.Errorf("a build never scanned for models read as a change: %+v", d.Changes)
+	}
+}
+
 func TestSupportRoundTrips(t *testing.T) {
 	in := `{"capabilities":[{"id":"relay.telemetry","label":"Telemetry reaches the project","platform":"darwin/arm64","result":"pass"},{"id":"x","platform":"linux/amd64","result":"fail","why":"timed out"}],"status":"degraded"}`
 	var s Support

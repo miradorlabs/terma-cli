@@ -346,6 +346,11 @@ jobs:
             printf 'Capture results %s\n' "${flags[*]}"
             args+=("${flags[@]}")
           fi
+          # The models vendors list, as last published: an announcement leads with the ones a build
+          # names that are not among them. Without the index it claims none.
+          if git show origin/compat-matrix:docs/models/index.json >"$RUNNER_TEMP/models.json"; then
+            args+=(-models "$RUNNER_TEMP/models.json")
+          fi
           # Every step stays in timeline.json (-timeline-steps 1000) until the reader's pages
           # load the timeline-<n>.json archives; then the default pages it.
           go run ./refgen "${args[@]}" -catalog ../../docs/compat/fields.json -history ../../docs/compat/history.json -compat ../../docs/compat/compat.json -out ../../docs/harnesses -timeline-steps 1000 -fetch -source -announce "$RUNNER_TEMP/announcements.json"
