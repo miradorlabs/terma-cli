@@ -143,7 +143,7 @@ func TestDiffClassifies(t *testing.T) {
 
 	if c := changeByID(d, "prompt.system.1.text"); c == nil || c.TextDiff == nil || !strings.Contains(*c.TextDiff, "-Use tools.\n+Use tools well.") || c.Impact != "notable" {
 		t.Errorf("system prompt change = %+v", c)
-	} else if c.Title != "System prompt changed (+15 −10 chars)" || *c.Documented {
+	} else if c.Title != "System prompt changed (+4 −0 chars)" || *c.Documented {
 		t.Errorf("system prompt change title %q documented %v", c.Title, *c.Documented)
 	}
 	if c := changeByID(d, "tools.Monitor"); c == nil || c.Op != "added" || c.Title != "New tool: Monitor" || !*c.Documented {

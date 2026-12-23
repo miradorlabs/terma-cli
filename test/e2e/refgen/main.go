@@ -37,6 +37,9 @@ func main() {
 	clones := flag.String("source-clones", defaultCloneRoot(), "where local clones of public harnesses' sources are kept (<owner>-<name>); a release's source is read from its clone where there is one ($"+envSourceClones+")")
 	flag.IntVar(&timelineSteps, "timeline-steps", timelineSteps, "how many steps timeline.json holds, and each timeline-<n>.json archive of the older ones at most")
 	flag.BoolVar(&fullRender, "full", false, "rewrite every file, and walk every observed value to name the machine's paths and guard against them, rather than what one pass over each says to: a full render, to compare a republish with")
+	rediff := flag.Bool("rediff", false, "compare every published pair again with today's engine, keeping each diff's vendor changelog and source links: by hand, after the engine learns to tell changes better")
+	var flagsFrom listFlag
+	flag.Var(&flagsFrom, "flags-from", "harness=version=path (repeatable): read a published build's internal flags out of its executable, which must be that build, and add them to its page: by hand, for builds captured before flags were read")
 	nowFlag := flag.String("now", "", "the time the run takes for its own, RFC 3339 (default the current time): two runs over the same input then write the same bytes")
 	lineageSources := flag.Bool("lineage-sources", false, "look up, in a clone of each harness's source under -source-clones (cloned, or its tags fetched, first), the release and commit that introduced each item its oldest build tracked has (lineage.json); a one-time backfill, by hand")
 	flag.Parse()
@@ -106,7 +109,7 @@ func main() {
 		}
 		n.listed = listed
 	}
-	opt := options{fetch: *fetch, site: strings.TrimSuffix(*site, "/")}
+	opt := options{fetch: *fetch, site: strings.TrimSuffix(*site, "/"), rediff: *rediff, silent: *announcePath == ""}
 	links := newLinker(*source)
 	if links != nil {
 		opt.linker = links
@@ -118,6 +121,9 @@ func main() {
 	}
 	opt.lineage = lineage
 	n.sources = newSourceConfigs(links)
+	if err := addFlags(*out, flagsFrom); err != nil {
+		fail(err)
+	}
 	news, err := publish(*out, n, opt)
 	links.close()
 	if err != nil {

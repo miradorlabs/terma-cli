@@ -60,7 +60,7 @@ func TestConfigOptionsDiff(t *testing.T) {
 		"Setting approval_policy lost value untrusted":        "notable",
 		"Type of code_mode: boolean → boolean|object":         "notable",
 		"Setting personality deprecated":                      "notable",
-		"model description changed (+17 −13 chars)":           "informational",
+		"model description changed (+8 −5 chars)":             "informational",
 		"New environment variable: CODEX_ACCESS_TOKEN":        "informational",
 		"Environment variable no longer read: CODEX_API_KEY":  "informational",
 	} {

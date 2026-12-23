@@ -37,7 +37,7 @@ func title(c *Change, labels map[string]string) string {
 	arrow := func() string { return short(c.Before) + " → " + short(c.After) }
 	stats := ""
 	if c.Stats != nil {
-		stats = fmt.Sprintf(" (+%d −%d chars)", c.Stats.AddedChars, c.Stats.RemovedChars)
+		stats = c.Stats.Note()
 	}
 	switch c.Category {
 	case "prompt":
@@ -149,7 +149,7 @@ func title(c *Change, labels map[string]string) string {
 			return "Full help text of `" + at(2) + "` " + verb + stats
 		}
 		if at(1) == "launch" {
-			return launchTitle(c, verb, arrow, short)
+			return launchTitle(c, verb, stats, arrow, short)
 		}
 		if at(1) == "app_server" && len(p) == 4 {
 			if c.Op == "added" {
@@ -325,7 +325,7 @@ func title(c *Change, labels map[string]string) string {
 	return strings.Join(p, ".") + " " + verb + valueNote(c)
 }
 
-func launchTitle(c *Change, verb string, arrow func() string, short func(any) string) string {
+func launchTitle(c *Change, verb, stats string, arrow func() string, short func(any) string) string {
 	p := c.Path
 	switch {
 	case len(p) == 4 && p[2] == "argv" && c.Op == "added":
@@ -336,6 +336,8 @@ func launchTitle(c *Change, verb string, arrow func() string, short func(any) st
 		return "The app now sets its agent's " + short(c.After)
 	case len(p) == 4 && p[2] == "env" && c.Op == "removed":
 		return "The app no longer sets its agent's " + short(c.Before)
+	case len(p) == 4 && p[2] == "env_values" && c.TextDiff != nil:
+		return "The app's agent's " + p[3] + " " + verb + stats
 	case len(p) == 4 && p[2] == "env_values":
 		return "The app's agent's " + p[3] + ": " + arrow()
 	case len(p) >= 3 && p[2] == "parents":

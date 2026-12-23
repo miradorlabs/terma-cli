@@ -16,7 +16,6 @@ import (
 
 	"github.com/miradorlabs/terma-cli/e2e"
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
-	"github.com/miradorlabs/terma-cli/e2e/sourcelink"
 )
 
 type options struct {
@@ -24,6 +23,8 @@ type options struct {
 	linker  linker
 	site    string
 	lineage func(harness string) lineageSourcer
+	rediff  bool
+	silent  bool
 }
 
 type linker interface {
@@ -258,35 +259,15 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			old := pub.diffs[h][key]
 			fresh := !changed[buildID{h, from}] && !changed[buildID{h, to}] && !pub.rescrubbed[buildID{h, from}] && !pub.rescrubbed[buildID{h, to}]
 			if old != nil && fresh {
-				diffs[key] = old
-				continue
-			}
-			var note *ChangelogNote
-			switch {
-			case old != nil && old.Changelog != nil:
-				note = old.Changelog
-			case opt.fetch:
-				note = notes.of(h, to)
-			}
-			d := refdiff.New(byVersion[from], byVersion[to], note, n.now)
-			c := sourcelink.Compare(h, from, to)
-			if c == "" {
-				c = meta.compare(from, to)
-			}
-			if c != "" {
-				d.Source = &DiffSource{Compare: c}
-			}
-			for j := range d.Changes {
-				if old != nil {
-					for _, oc := range old.Changes {
-						if oc.ID == d.Changes[j].ID && oc.Source != nil {
-							d.Changes[j].Source = oc.Source
-						}
-					}
+				old.Build = refdiff.BuildOf(byVersion[from], byVersion[to])
+				if !opt.rediff {
+					diffs[key] = old
+					continue
 				}
-				if d.Changes[j].Source == nil && opt.linker != nil {
-					d.Changes[j].Source = opt.linker.link(h, from, to, &d.Changes[j])
-				}
+			}
+			d := compared(byVersion[from], byVersion[to], old, meta, &notes, n.now, opt)
+			if old != nil && fresh && sameComparison(old, d) {
+				d = old
 			}
 			diffs[key] = d
 		}
@@ -313,6 +294,7 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 				d := diffs[prev+".."+v]
 				e.Changes, e.Categories, e.Impact, e.Undocumented = d.Summary.Changes, d.Summary.Categories, d.Summary.Impact, d.Summary.Undocumented
 				e.Highlights = refdiff.Highlights(d, 3)
+				e.Build, e.Note = d.Build, refdiff.ShortNote(d.Changelog)
 			}
 			entries = append(entries, e)
 		}
@@ -354,7 +336,7 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			return writeLineage(filepath.Join(dir, h), h, versions, byVersion, src)
 		})
 		completed := func(v string) bool { return partialBefore[buildID{h, v}] }
-		news = append(news, n.announce(opt.site, entry, entries, diffs, byVersion, before[h], completed)...)
+		news = append(news, n.announce(opt.site, entry, entries, diffs, byVersion, before[h], completed, opt.silent)...)
 		for _, e := range entries {
 			if e.Previous != nil {
 				recent = append(recent, RecentEntry{Harness: h, Name: meta.name, VersionEntry: e})

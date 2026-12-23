@@ -1,7 +1,6 @@
 package refdiff
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -296,7 +295,7 @@ func filesystemTitle(c *Change) string {
 		case len(p) == 4 && c.Op == "changed":
 			stats := ""
 			if c.Stats != nil {
-				stats = fmt.Sprintf(" (+%d −%d chars)", c.Stats.AddedChars, c.Stats.RemovedChars)
+				stats = c.Stats.Note()
 			}
 			return "Command changed: " + cmd + stats + on
 		case len(p) == 4:

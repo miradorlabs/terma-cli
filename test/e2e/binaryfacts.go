@@ -33,6 +33,8 @@ type BinaryFacts struct {
 	EnvSource        string               `json:"env_source,omitempty"`
 	SettingsKeys     []string             `json:"settings_keys,omitempty"`
 	Settings         configschema.Options `json:"settings,omitempty"`
+	InternalFlags    []string             `json:"internal_flags,omitempty"`
+	FlagStems        string               `json:"internal_flag_stems,omitempty"`
 	Models           []string             `json:"models,omitempty"`
 	Heuristic        []string             `json:"heuristic,omitempty"`
 }
@@ -107,6 +109,7 @@ func BinaryFactsOf(b Binary) (BinaryFacts, error) {
 			facts.Heuristic = append(facts.Heuristic, "settings_keys")
 		}
 	}
+	facts.InternalFlags, facts.FlagStems = InternalFlagsOf(harness, corpus)
 	if len(facts.Settings) > 0 {
 		facts.Heuristic = append(facts.Heuristic, "settings")
 	}

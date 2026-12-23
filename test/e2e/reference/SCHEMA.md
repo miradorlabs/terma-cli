@@ -89,11 +89,18 @@ The harness's entry from `index.json`, and every version tracked, newest first:
       "impact": { "breaking": 0, "degrading": 0, "notable": 3, "informational": 4 },
       "undocumented": 5,
       "highlights": ["System prompt changed (+212 −40 chars)", "New tool: Monitor", "New telemetry event: tool_decision"],
-      "signing": "valid"
+      "signing": "valid",
+      "build": { "platform": "darwin/arm64", "size_bytes": { "before": 339628400, "after": 339611984 },
+                 "internal_flags": { "added": ["tengu_staged_sutton"], "removed": [] } },
+      "note": "Bug fixes and reliability improvements"
     }
   ]
 }
 ```
+
+`build` is the diff's (see below), absent where it has none. `note` is the vendor's changelog
+for the version where all it says is one line of up to 140 characters, without its bullet;
+absent otherwise. Together they say what is known of a release with no changes.
 
 `released_at` is the registry's publish time; `captured_at` when a capture last changed what
 the snapshot says. `partial` (present only when true) marks a build whose capture failed, whole
@@ -102,7 +109,8 @@ or in part, `attempted_at` when a run last set out to capture it, whatever it to
 apart, up to four attempts. It considers the newest five published builds for CLI harnesses
 and only the latest feed release for desktop apps. The snapshot's `capture.announcement_pending`
 marks a release awaiting a complete profile, comparison or verdict. It clears when the release
-is announced or leaves that window. `capture.announced_at` records the first announcement.
+is announced or leaves that window; a run without `-announce` leaves a release that is ready
+to announce waiting. `capture.announced_at` records the first announcement.
 
 The version index sets `needs_checks` when the profile is complete but the checks are
 missing or incomplete. It uses the same retry limits as `partial`.
@@ -403,6 +411,15 @@ build, still is.
 In `binary.signing`, the certificate is compared as one thing (a new certificate is one change),
 and `signed_at`, `checked_at`, `assessment`, `resigned` and `authority` are never read as
 changes: they differ by nature, or say again what `status` and the certificate say.
+
+`binary.internal_flags` (Claude Code) lists the codenames of the vendor's own feature flags its
+strings hold (`tengu_staged_sutton`). The build stores its strings glued together, in an order
+that differs from build to build, so a name is listed only where its shape is a codename's (two
+words) and another flag's name starts right where it ends. That still leaves a rare name with the
+start of a stray word on its end. `binary.internal_flag_stems` is every flag's first word and
+three letters of its second, glued or not: what the next build's names are looked up in. A build
+captured before flags were read gets them from `refgen -flags-from harness=version=path`, which
+takes only that build's own executable and changes nothing else on its page.
 
 ### docs
 
@@ -775,6 +792,8 @@ checks ran (`2.1.318`, `0.166.0`) and hold `support` alone.
   "generated_at": "2026-11-04T05:02:11Z",
   "source": { "compare": "https://github.com/openai/codex/compare/rust-v0.159.0...rust-v0.159.1" },
   "changelog": { "url": "…", "text": "- Added Monitor tool\n- Fixed …" },
+  "build": { "platform": "darwin/arm64", "size_bytes": { "before": 339628400, "after": 339611984 },
+             "internal_flags": { "added": ["tengu_staged_sutton"], "removed": [] } },
   "summary": {
     "changes": 7,
     "categories": { "prompt": 2, "tools": 1, "telemetry": 4 },
@@ -801,6 +820,20 @@ checks ran (`2.1.318`, `0.166.0`) and hold `support` alone.
 }
 ```
 
+`build` is what differs in the build itself and is not a change: nothing in it is in `changes` or
+counted by `summary`. `size_bytes` is the executable's size (a desktop app's bundle) on
+`platform`, absent where either build's is unknown; `internal_flags` the feature flags that came
+and went, absent where either build was captured before flags were read. A flag counts as added
+only where nothing in `from` starts like it, so one may be missed, and a
+codename that was there before is not told as new. A name can still end in the start of the string stored after it
+(`tengu_parsed_karplovelace` is `tengu_parsed_karp`), and a one-word flag that comes to be stored
+before a `snake_case` string reads as a new two-word one. Builds
+captured on different platforms have no `build`.
+
+A published diff keeps the changes it was published with, whatever the engine has learned since;
+`refgen -rediff`, run by hand, compares every pair again. It keeps each diff's `changelog` and its
+changes' `source`, and leaves a diff that comes out the same as it was, `generated_at` included.
+
 A change:
 
 | field | |
@@ -813,7 +846,7 @@ A change:
 | `impact` | `breaking` (a terma capability failed that passed on `from`), `degrading` (terma loses data it read), `notable` (prompt, tools, model, caching, network, a removed field), `informational` (the rest) |
 | `before`, `after` | the values, for anything short; null where `text_diff` says it |
 | `text_diff` | a unified diff, for text over one line (prompts, descriptions, help) |
-| `stats` | for text: characters added and removed |
+| `stats` | for text: characters added and removed, counted by word: spacing and lines that only moved don't count, so both are 0 when only the order or spacing changed. In a very long changed passage (thousands of words) moved words don't count either. Values that differ on every run (dates, random ids, process ids) are masked before comparing |
 | `terma` | `{ "capabilities": ["relay.telemetry"] }` where a capability's result changed with it |
 | `source` | where the harness's public source names the thing changed, at `to` (for one removed, `gone` and where `from` named it) |
 | `documented` | whether the vendor's changelog for `to` mentions it; null without a changelog. A heuristic: a named thing (a tool, field, flag, beta, model) is documented where the changelog names it; a prompt's change where it says "system prompt"; a text's change (a tool's description) where it names the thing and its wording ("description", "prompt", "instruction"). `undocumented` counts the rest, the history's verdicts aside |
