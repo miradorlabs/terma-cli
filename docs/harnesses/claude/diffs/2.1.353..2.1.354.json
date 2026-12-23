@@ -3,7 +3,7 @@
   "harness": "claude",
   "from": "2.1.353",
   "to": "2.1.354",
-  "generated_at": "2026-12-23T17:22:34.50374Z",
+  "generated_at": "2026-12-23T19:30:29.050970943Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
@@ -38,21 +38,20 @@
     }
   },
   "summary": {
-    "changes": 29,
+    "changes": 25,
     "categories": {
       "behavior": 3,
       "config": 3,
       "filesystem": 1,
       "hooks": 1,
       "model": 10,
-      "prompt": 7,
-      "support": 4
+      "prompt": 7
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 5,
-      "notable": 24
+      "notable": 20
     },
     "undocumented": 5
   },
@@ -573,98 +572,6 @@
       "terma": null,
       "source": null,
       "documented": false
-    },
-    {
-      "id": "support.capabilities.global.commits@darwin/arm64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.commits@darwin/arm64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.commits"
-        ]
-      },
-      "source": null,
-      "documented": true
-    },
-    {
-      "id": "support.capabilities.global.commits@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.commits@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every commit carries its session now not run on linux/amd64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.commits"
-        ]
-      },
-      "source": null,
-      "documented": true
-    },
-    {
-      "id": "support.capabilities.global.placement@darwin/arm64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.placement@darwin/arm64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.placement"
-        ]
-      },
-      "source": null,
-      "documented": true
-    },
-    {
-      "id": "support.capabilities.global.placement@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.placement@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.placement"
-        ]
-      },
-      "source": null,
-      "documented": true
     }
   ]
 }

@@ -5,51 +5,66 @@
     {
       "version": "2.1.357",
       "previous": "2.1.356",
-      "changes": []
+      "changes": [
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_headless_latency",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_headless_latency",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_startup_timing",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_startup_timing",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.global.commits@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.global.commits@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every commit carries its session now not run on linux/amd64",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.global.placement@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
+          "impact": "notable",
+          "documented": false
+        }
+      ]
     },
     {
       "version": "2.1.356",
       "previous": "2.1.355",
-      "changes": [
-        {
-          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin.phases.turn",
-          "category": "filesystem",
-          "op": "added",
-          "title": "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at turn (darwin/arm64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin.phases.startup",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at startup (darwin/arm64)",
-          "impact": "informational",
-          "documented": false
-        }
-      ]
+      "changes": []
     },
     {
       "version": "2.1.355",
       "previous": "2.1.354",
-      "changes": [
-        {
-          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin.phases.startup",
-          "category": "filesystem",
-          "op": "added",
-          "title": "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at startup (darwin/arm64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin.phases.turn",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at turn (darwin/arm64)",
-          "impact": "informational",
-          "documented": false
-        }
-      ]
+      "changes": []
     },
     {
       "version": "2.1.354",
@@ -254,38 +269,6 @@
           "title": "Command changed: `/bin/zsh -c -l …` (+208 −0 chars) (darwin/arm64)",
           "impact": "informational",
           "documented": false
-        },
-        {
-          "id": "support.capabilities.global.commits@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.global.commits@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every commit carries its session now not run on linux/amd64",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.global.placement@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.global.placement@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
-          "impact": "notable",
-          "documented": true
         }
       ]
     },
@@ -1827,22 +1810,6 @@
           "op": "changed",
           "title": "Environment variables: +6 −1414",
           "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_headless_latency",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: tengu_headless_latency",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_startup_timing",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: tengu_startup_timing",
-          "impact": "notable",
           "documented": false
         },
         {

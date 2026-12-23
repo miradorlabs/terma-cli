@@ -16,8 +16,11 @@
       "to": "2.1.357",
       "at": "2026-12-23T16:07:47.440103649Z",
       "released_at": "2026-12-23T02:55:03.622Z",
-      "changes": 0,
-      "categories": {}
+      "changes": 6,
+      "categories": {
+        "network": 2,
+        "support": 4
+      }
     }
   },
   "versions": [
@@ -31,16 +34,23 @@
       ],
       "support": "supported",
       "previous": "2.1.356",
-      "changes": 0,
-      "categories": {},
+      "changes": 6,
+      "categories": {
+        "network": 2,
+        "support": 4
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 0
+        "notable": 6
       },
-      "undocumented": 0,
-      "highlights": [],
+      "undocumented": 2,
+      "highlights": [
+        "Vendor telemetry event no longer sent: tengu_headless_latency",
+        "Vendor telemetry event no longer sent: tengu_startup_timing",
+        "Terma: Global mode: every commit carries its session now not run on darwin/arm64"
+      ],
       "signing": "valid",
       "build": {
         "platform": "darwin/arm64",
@@ -61,28 +71,23 @@
     {
       "version": "2.1.356",
       "released_at": "2026-12-22T18:39:24.378Z",
-      "captured_at": "2026-12-23T13:52:35.919970705Z",
+      "captured_at": "2026-12-23T19:30:29.050970943Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.355",
-      "changes": 2,
-      "categories": {
-        "filesystem": 2
-      },
+      "changes": 0,
+      "categories": {},
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 2,
+        "informational": 0,
         "notable": 0
       },
-      "undocumented": 2,
-      "highlights": [
-        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at turn (darwin/arm64)",
-        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at startup (darwin/arm64)"
-      ],
+      "undocumented": 0,
+      "highlights": [],
       "signing": "valid",
       "build": {
         "platform": "darwin/arm64",
@@ -96,35 +101,29 @@
         }
       },
       "note": "Bug fixes and reliability improvements",
-      "needs_checks": true,
-      "attempted_at": "2026-12-23T13:52:35.919970705Z",
-      "attempts": 4
+      "attempted_at": "2026-12-23T19:30:29.050970943Z",
+      "attempts": 5
     },
     {
       "version": "2.1.355",
       "released_at": "2026-12-22T05:44:20.272Z",
-      "captured_at": "2026-12-23T01:10:36.67808927Z",
+      "captured_at": "2026-12-23T19:30:29.050970943Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.354",
-      "changes": 2,
-      "categories": {
-        "filesystem": 2
-      },
+      "changes": 0,
+      "categories": {},
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 2,
+        "informational": 0,
         "notable": 0
       },
-      "undocumented": 2,
-      "highlights": [
-        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at startup (darwin/arm64)",
-        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at turn (darwin/arm64)"
-      ],
+      "undocumented": 0,
+      "highlights": [],
       "signing": "valid",
       "build": {
         "platform": "darwin/arm64",
@@ -140,35 +139,33 @@
         }
       },
       "note": "Bug fixes and reliability improvements",
-      "needs_checks": true,
-      "attempted_at": "2026-12-23T01:10:36.67808927Z",
-      "attempts": 4
+      "attempted_at": "2026-12-23T19:30:29.050970943Z",
+      "attempts": 5
     },
     {
       "version": "2.1.354",
       "released_at": "2026-12-21T18:16:34.665Z",
-      "captured_at": "2026-12-22T13:53:47.87172019Z",
+      "captured_at": "2026-12-23T19:30:29.050970943Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.353",
-      "changes": 29,
+      "changes": 25,
       "categories": {
         "behavior": 3,
         "config": 3,
         "filesystem": 1,
         "hooks": 1,
         "model": 10,
-        "prompt": 7,
-        "support": 4
+        "prompt": 7
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 5,
-        "notable": 24
+        "notable": 20
       },
       "undocumented": 5,
       "highlights": [
@@ -205,9 +202,8 @@
           "removed": []
         }
       },
-      "needs_checks": true,
-      "attempted_at": "2026-12-22T13:53:47.87172019Z",
-      "attempts": 4
+      "attempted_at": "2026-12-23T19:30:29.050970943Z",
+      "attempts": 5
     },
     {
       "version": "2.1.353",
@@ -756,23 +752,22 @@
       ],
       "support": "degraded",
       "previous": "2.1.337",
-      "changes": 40,
+      "changes": 38,
       "categories": {
         "binary": 6,
         "cli": 1,
         "config": 1,
         "filesystem": 7,
         "hooks": 22,
-        "network": 2,
         "tools": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 20,
         "informational": 16,
-        "notable": 4
+        "notable": 2
       },
-      "undocumented": 36,
+      "undocumented": 34,
       "highlights": [
         "Hook event no longer supported: ConfigChange",
         "Hook event no longer supported: CwdChanged",

@@ -3,7 +3,7 @@
   "harness": "codex",
   "from": "0.179.0",
   "to": "0.180.0",
-  "generated_at": "2026-12-23T17:22:34.50374Z",
+  "generated_at": "2026-12-23T19:30:29.050970943Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.179.0...rust-v0.180.0"
   },
@@ -19,20 +19,20 @@
     }
   },
   "summary": {
-    "changes": 79,
+    "changes": 81,
     "categories": {
       "binary": 1,
       "cli": 34,
       "config": 15,
       "filesystem": 11,
-      "support": 1,
+      "support": 3,
       "telemetry": 17
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 70,
-      "notable": 9
+      "notable": 11
     },
     "undocumented": 32
   },
@@ -2674,6 +2674,29 @@
       "documented": true
     },
     {
+      "id": "support.capabilities.global.managed@linux/amd64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "global.managed@linux/amd64",
+        "result"
+      ],
+      "title": "Terma: Global mode: organization-managed hooks, no trust step now passes on linux/amd64",
+      "impact": "notable",
+      "before": "not run",
+      "after": "pass",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "global.managed"
+        ]
+      },
+      "source": null,
+      "documented": false
+    },
+    {
       "id": "support.capabilities.global.placement@darwin/arm64.result",
       "category": "support",
       "op": "changed",
@@ -2687,6 +2710,29 @@
       "impact": "notable",
       "before": "pass",
       "after": "not run",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "global.placement"
+        ]
+      },
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "support.capabilities.global.placement@linux/amd64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "global.placement@linux/amd64",
+        "result"
+      ],
+      "title": "Terma: Global mode: every session placed in its project now passes on linux/amd64",
+      "impact": "notable",
+      "before": "not run",
+      "after": "pass",
       "text_diff": null,
       "terma": {
         "capabilities": [

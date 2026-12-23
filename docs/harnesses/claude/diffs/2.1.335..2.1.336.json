@@ -3,7 +3,7 @@
   "harness": "claude",
   "from": "2.1.335",
   "to": "2.1.336",
-  "generated_at": "2026-12-23T17:22:34.50374Z",
+  "generated_at": "2026-12-23T19:30:29.050970943Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",

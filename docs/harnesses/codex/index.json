@@ -20,13 +20,13 @@
       "to": "0.180.0",
       "at": "2026-12-23T15:07:59.579007608Z",
       "released_at": "2026-12-23T01:52:57.45Z",
-      "changes": 79,
+      "changes": 81,
       "categories": {
         "binary": 1,
         "cli": 34,
         "config": 15,
         "filesystem": 11,
-        "support": 1,
+        "support": 3,
         "telemetry": 17
       }
     }
@@ -42,20 +42,20 @@
       ],
       "support": "supported",
       "previous": "0.179.0",
-      "changes": 79,
+      "changes": 81,
       "categories": {
         "binary": 1,
         "cli": 34,
         "config": 15,
         "filesystem": 11,
-        "support": 1,
+        "support": 3,
         "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 70,
-        "notable": 9
+        "notable": 11
       },
       "undocumented": 32,
       "highlights": [

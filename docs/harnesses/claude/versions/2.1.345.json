@@ -8672,7 +8672,11 @@
               "user_type"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "tengu_headless_latency",
+          "tengu_startup_timing"
+        ]
       }
     }
   },
@@ -17730,12 +17734,7 @@
           }
         }
       },
-      "tracer": "strace",
-      "unobserved": {
-        "paths": [
-          "<claude-config>/.claude.json.tmp.<n>.<n>"
-        ]
-      }
+      "tracer": "strace"
     }
   },
   "binary": {

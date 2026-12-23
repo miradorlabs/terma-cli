@@ -39,7 +39,7 @@
     },
     "attempted_at": "2026-12-19T12:53:25.195566901Z",
     "attempts": 4,
-    "announcement_pending": true
+    "announced_at": "2026-12-23T19:30:29.050970943Z"
   },
   "model": {
     "aliases": {
@@ -8735,7 +8735,11 @@
               "user_type"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "tengu_headless_latency",
+          "tengu_startup_timing"
+        ]
       }
     }
   },
@@ -17861,12 +17865,7 @@
           }
         }
       },
-      "tracer": "strace",
-      "unobserved": {
-        "paths": [
-          "<claude-config>/.claude.json.tmp.<n>.<n>"
-        ]
-      }
+      "tracer": "strace"
     }
   },
   "binary": {
