@@ -74,12 +74,12 @@ func (app *App) relayHeartbeatSend(ctx context.Context, src *signInSource, beat 
 	}
 	var cfg *config.Config
 	var loadErr error
-	lane, _ := readLaneAsOne(app.dir, func() string {
+	lane, _ := readLaneAsOne(app.dir, func() (lane string, settled bool) {
 		cfg, loadErr = config.Load(app.dir, app.stateDir, overrides)
 		if loadErr != nil {
-			return sendas.AccountUnreadable
+			return sendas.AccountUnreadable, true
 		}
-		return app.profileLane(cfg)
+		return app.profileLane(cfg), true
 	})
 	if loadErr != nil {
 		return loadErr

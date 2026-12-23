@@ -152,7 +152,7 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 		}
 	})
 
-	t.Run("mid-read mutation of routing state fails closed", func(t *testing.T) {
+	t.Run("routing state that changes during every read fails closed", func(t *testing.T) {
 		dir, stateDir := t.TempDir(), t.TempDir()
 		seedProfileWithProject(t, dir, stateDir, "user-a", false)
 		seedRoutingState(t, stateDir, acctA)
@@ -174,13 +174,14 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 	})
 }
 
-func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing.T) {
+func TestHookProfileSurvivesARefreshMidReadButNotAnAccountSwitch(t *testing.T) {
 	const authURL = "https://api.example.com"
 	acctA, acctB := auth.AccountKey(authURL, "user-a"), auth.AccountKey(authURL, "user-b")
 	for _, tc := range []struct {
 		name    string
 		midRead func(t *testing.T, app *App)
 		want    string
+		next    string
 	}{
 		{"token refresh", func(t *testing.T, app *App) {
 			if err := auth.UpdateCredential(app.dir, "default", &auth.Credential{
@@ -188,7 +189,20 @@ func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing
 			}); err != nil {
 				t.Fatal(err)
 			}
-		}, acctA},
+		}, acctA, acctA},
+		{"policy refresh", func(t *testing.T, app *App) {
+			if _, err := routing.Update(app.stateDir, "default", routing.Expect{Account: acctA}, func(s *routing.State) error {
+				s.Projects[0].Policy.FetchedAt = s.Projects[0].Policy.FetchedAt.Add(time.Second)
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}, acctA, acctA},
+		{"replaced routing state", func(t *testing.T, app *App) {
+			if _, err := routing.Replace(app.stateDir, "default", nil, acctA, func(*routing.State) error { return nil }); err != nil {
+				t.Fatal(err)
+			}
+		}, sendas.AccountUnreadable, acctA},
 		{"account switch", func(t *testing.T, app *App) {
 			if err := saveSignIn(app.dir, &auth.Credential{AuthURL: authURL, UserID: "user-b", SessionID: "sess-user-b"}); err != nil {
 				t.Fatal(err)
@@ -196,7 +210,7 @@ func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing
 			if _, err := routing.Replace(app.stateDir, "default", nil, acctB, func(*routing.State) error { return nil }); err != nil {
 				t.Fatal(err)
 			}
-		}, sendas.AccountUnreadable},
+		}, sendas.AccountUnreadable, acctB},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := &App{dir: t.TempDir(), stateDir: t.TempDir(), version: "0.5.0"}
@@ -212,13 +226,29 @@ func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing
 			if p.Account != tc.want || p.Routing.Usable() != (tc.want == acctA) {
 				t.Fatalf("account = %q, routing usable = %v; want %q", p.Account, p.Routing.Usable(), tc.want)
 			}
-			if tc.want == acctA {
-				return
-			}
-			if p := app.hookProfile(); p.Account != acctB {
-				t.Fatalf("the hook after the switch reads %q, want %q", p.Account, acctB)
+			if p := app.hookProfile(); p.Account != tc.next {
+				t.Fatalf("the next hook reads %q, want %q", p.Account, tc.next)
 			}
 		})
+	}
+}
+
+func TestRoutedSnapshotIsUnreadableWhenTheServerKeySwitchesProjectMidRead(t *testing.T) {
+	app := &App{dir: t.TempDir(), stateDir: t.TempDir(), version: "0.5.0"}
+	seedProfileWithProject(t, app.dir, app.stateDir, "", true)
+	seedRoutingState(t, app.stateDir, sendas.NoPersonLane)
+	reads := 0
+	_, lane, rt := app.routedSnapshot(func() (*config.Config, error) {
+		cfg, err := config.Load(app.dir, app.stateDir, config.Overrides{})
+		if reads++; reads == 1 {
+			if err := config.UpdateProfile(app.dir, "default", func(p *config.Profile) { p.Project = "project_b" }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return cfg, err
+	})
+	if lane != sendas.AccountUnreadable || rt.Usable() {
+		t.Fatalf("lane = %q, routing usable = %v after %d reads; want unreadable", lane, rt.Usable(), reads)
 	}
 }
 

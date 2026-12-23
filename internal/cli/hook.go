@@ -127,28 +127,37 @@ func (app *App) claimed(cwd string, wanted func(gitDir string) bool) {
 
 func (app *App) routedSnapshot(loadCfg func() (*config.Config, error)) (*config.Config, string, *hookrun.Routing) {
 	var cfg *config.Config
+	var stateID string
 	rt := hookrun.NewRouting("", nil)
-	lane, _ := readLaneAsOne(app.dir, func() string {
+	lane, _ := readLaneAsOne(app.dir, func() (lane string, settled bool) {
 		c, err := loadCfg()
 		if err != nil {
 			cfg, rt = nil, hookrun.NewRouting("", nil)
-			return sendas.AccountUnreadable
+			return sendas.AccountUnreadable, true
 		}
+		was := cfg
 		cfg, rt = c, hookrun.NewRouting(c.ProfileName, nil)
+		if was != nil && c.ServerKeySignIn && (was.Project != c.Project || was.OrganizationID != c.OrganizationID || was.ServerKeyAuthURL != c.ServerKeyAuthURL) {
+			return sendas.AccountUnreadable, true
+		}
 		rpath, rperr := routing.StatePath(app.stateDir, c.ProfileName)
 		before := statOrNil(rpath)
-		lane, active := app.profileIdentity(c)
 		st, found, rerr := routing.Load(app.stateDir, c.ProfileName)
-		stable := rperr == nil && unchanged(before, statOrNil(rpath))
-		if stable && found && rerr == nil && lane != "" && lane != sendas.AccountUnreadable && st.Account == lane {
+		if stateID != "" && st.StateID != stateID {
+			return sendas.AccountUnreadable, true
+		}
+		stateID = st.StateID
+		lane, active := app.profileIdentity(c)
+		settled = unchanged(before, statOrNil(rpath))
+		if found && rerr == nil && lane != "" && lane != sendas.AccountUnreadable && st.Account == lane {
 			rt = hookrun.NewRouting(c.ProfileName, &st)
 			rt.WithholdNotifications = !active
-			return lane
+			return lane, settled
 		}
-		if stable && lane == "" {
-			return ""
+		if rperr == nil && lane == "" {
+			return "", settled
 		}
-		return sendas.AccountUnreadable
+		return sendas.AccountUnreadable, settled
 	})
 	if lane == sendas.AccountUnreadable {
 		rt = hookrun.NewRouting(rt.Profile, nil)
