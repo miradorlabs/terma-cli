@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T08:53:30.519841423Z",
+  "generated_at": "2026-12-23T09:53:05.898385153Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -39,7 +39,7 @@
       "last_change": {
         "from": "2.1.356",
         "to": "2.1.357",
-        "at": "2026-12-23T03:28:44.48391952Z",
+        "at": "2026-12-23T09:53:05.898385153Z",
         "released_at": "2026-12-23T02:55:03.622Z",
         "changes": 6,
         "categories": {
