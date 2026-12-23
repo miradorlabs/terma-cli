@@ -19485,7 +19485,7 @@
           ]
         },
         "0.177.1": {
-          "captured_at": "2026-12-11T06:40:49.674012655Z",
+          "captured_at": "2026-12-23T02:30:23.853547325Z",
           "captured": true,
           "uses": [
             {
@@ -19517,7 +19517,7 @@
           ]
         },
         "0.177.3": {
-          "captured_at": "2026-12-11T23:53:45.18931154Z",
+          "captured_at": "2026-12-23T02:30:23.853547325Z",
           "captured": true,
           "uses": [
             {
@@ -19549,7 +19549,7 @@
           ]
         },
         "0.177.4": {
-          "captured_at": "2026-12-12T22:29:10.071016412Z",
+          "captured_at": "2026-12-23T02:30:23.853547325Z",
           "captured": true,
           "uses": [
             {
@@ -19581,7 +19581,7 @@
           ]
         },
         "0.178.0": {
-          "captured_at": "2026-12-15T22:43:33.097261349Z",
+          "captured_at": "2026-12-23T02:30:23.853547325Z",
           "captured": true,
           "uses": [
             {
@@ -19613,7 +19613,39 @@
           ]
         },
         "0.179.0": {
-          "captured_at": "2026-12-17T23:24:19.069617892Z",
+          "captured_at": "2026-12-23T02:30:23.853547325Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-6.3-astra",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": false,
+                "reasoning": {
+                  "context": "all_turns",
+                  "effort": "low"
+                },
+                "text": {
+                  "verbosity": "low"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-6.3-astra",
+              "role": "compaction"
+            },
+            {
+              "model": "gpt-6.3-astra",
+              "role": "subagents"
+            }
+          ]
+        },
+        "0.180.0": {
+          "captured_at": "2026-12-23T02:30:23.853547325Z",
           "captured": true,
           "uses": [
             {
@@ -20185,6 +20217,34 @@
         },
         "26.1218.42203": {
           "captured_at": "2026-12-22T17:01:18.015765682Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "gpt-6.3-astra",
+              "role": "default",
+              "params": {
+                "include": [
+                  "reasoning.encrypted_content"
+                ],
+                "parallel_tool_calls": false,
+                "reasoning": {
+                  "context": "all_turns",
+                  "effort": "low"
+                },
+                "text": {
+                  "verbosity": "low"
+                },
+                "tool_choice": "auto"
+              }
+            },
+            {
+              "model": "gpt-6-luna",
+              "role": "side_request"
+            }
+          ]
+        },
+        "26.1218.51550": {
+          "captured_at": "2026-12-23T02:30:23.853547325Z",
           "captured": true,
           "uses": [
             {

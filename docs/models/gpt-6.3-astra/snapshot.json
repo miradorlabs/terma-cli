@@ -229,8 +229,8 @@
       "name": "Codex CLI",
       "role": "default",
       "first": "0.177.3",
-      "last": "0.179.0",
-      "builds": 4,
+      "last": "0.180.0",
+      "builds": 5,
       "current": true,
       "params": {
         "include": [
@@ -252,8 +252,8 @@
       "name": "Codex CLI",
       "role": "subagents",
       "first": "0.177.3",
-      "last": "0.179.0",
-      "builds": 4,
+      "last": "0.180.0",
+      "builds": 5,
       "current": true
     },
     {
@@ -261,8 +261,8 @@
       "name": "Codex CLI",
       "role": "compaction",
       "first": "0.177.3",
-      "last": "0.179.0",
-      "builds": 4,
+      "last": "0.180.0",
+      "builds": 5,
       "current": true
     },
     {
@@ -270,8 +270,8 @@
       "name": "Codex app",
       "role": "default",
       "first": "26.1212.42035",
-      "last": "26.1218.42203",
-      "builds": 6,
+      "last": "26.1218.51550",
+      "builds": 7,
       "current": true,
       "params": {
         "include": [
