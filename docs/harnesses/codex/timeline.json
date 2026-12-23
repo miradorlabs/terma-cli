@@ -3,6 +3,612 @@
   "harness": "codex",
   "steps": [
     {
+      "version": "0.180.0",
+      "previous": "0.179.0",
+      "changes": [
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.append",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.append (2 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.bytes_removed",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.bytes_removed (4 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.item_bytes_v2",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.item_bytes_v2 (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.turn_bytes_v2",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.turn_bytes_v2 (4 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.v2.bytes_removed",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.v2.bytes_removed (4 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.v2.item_bytes_v2",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.v2.item_bytes_v2 (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.rollout.persistence.v2.turn_bytes_v2",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.rollout.persistence.v2.turn_bytes_v2 (4 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.statsig.snapshot.configs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.statsig.snapshot.configs (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.statsig.snapshot.gates",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.statsig.snapshot.gates (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.statsig.snapshot.v2.configs",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.statsig.snapshot.v2.configs (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.statsig.snapshot.v2.gates",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.statsig.snapshot.v2.gates (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.statsig.update.count",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.statsig.update.count (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.statsig.update.duration",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.statsig.update.duration (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.statsig.update.v2.duration",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.statsig.update.v2.duration (3 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/get_model_info.parents.traces/track_turn_resolved_config_analytics",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surfaces.traces/get_model_info.parents.traces/track_turn_resolved_config_analytics removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/persist_rollout_items.parents.traces/regular_task.prepare_run_turn",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surfaces.traces/persist_rollout_items.parents.traces/regular_task.prepare_run_turn removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/realtime_conversation.running_state.parents.traces/regular_task.prepare_run_turn",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surfaces.traces/realtime_conversation.running_state.parents.traces/regular_task.prepare_run_turn removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "cli.commands.codex app-server.options.--forced-login-method",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex app-server --forced-login-method`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex archive.options.--worktree",
+          "category": "cli",
+          "op": "removed",
+          "title": "Flag removed: `codex archive --worktree`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex delete.options.--worktree",
+          "category": "cli",
+          "op": "removed",
+          "title": "Flag removed: `codex delete --worktree`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--approvals-reviewer",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --approvals-reviewer`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--effort",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --effort`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--no-read-memories",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --no-read-memories`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--read-memories",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --read-memories`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--reasoning-summary",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --reasoning-summary`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--remote.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec --remote`: description changed (+197 −199 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--service-tier",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --service-tier`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--verbosity",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --verbosity`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--web-search",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex exec --web-search`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex resume.options.--worktree",
+          "category": "cli",
+          "op": "removed",
+          "title": "Flag removed: `codex resume --worktree`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--effort",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex review --effort`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--no-read-memories",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex review --no-read-memories`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--read-memories",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex review --read-memories`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--reasoning-summary",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex review --reasoning-summary`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--service-tier",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex review --service-tier`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex review.options.--verbosity",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex review --verbosity`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex unarchive.options.--worktree",
+          "category": "cli",
+          "op": "removed",
+          "title": "Flag removed: `codex unarchive --worktree`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.help.app-server --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server --help` changed (+426 −182 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.app-server -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server -h` changed (+329 −182 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.archive --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `archive --help` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.archive -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `archive -h` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.delete --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `delete --help` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.delete -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `delete -h` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec --help` changed (+1574 −355 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec -h` changed (+1574 −395 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.resume --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `resume --help` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.resume -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `resume -h` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.review --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `review --help` changed (+1009 −196 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.review -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `review -h` changed (+1701 −949 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.unarchive --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `unarchive --help` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.unarchive -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `unarchive -h` changed (+0 −71 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.guardianv3.shadow_variant_split",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.shadow_variant_split",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.shadow_variant_split.dedicated_turn",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.shadow_variant_split.dedicated_turn",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.shadow_variant_split.persistent",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.shadow_variant_split.persistent",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.incremental_tools_legacy_gcp",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: features.incremental_tools_legacy_gcp",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.mcp_direct_call_mixed_output",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.mcp_direct_call_mixed_output",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.rollout_image_blobs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.rollout_image_blobs",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.otel.resource_attributes",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: otel.resource_attributes",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.otel.resource_attributes.<name>",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: otel.resource_attributes.<name>",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tools.image_generation",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tools.image_generation",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.tools.image_generation.storage",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tools.image_generation.storage",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.env_vars.MOSH_IP",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: MOSH_IP",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.REMOTE_CONTAINERS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: REMOTE_CONTAINERS",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.SSH_CLIENT",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: SSH_CLIENT",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_TUI_RECORD_SESSION",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_TUI_RECORD_SESSION",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_TUI_SESSION_LOG_PATH",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CODEX_TUI_SESSION_LOG_PATH",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<codex-home>/installation_id.ops.read",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now reads <codex-home>/installation_id (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<repo>/.agents.ops.create",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now creates <repo>/.agents (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<repo>/.aws.ops.create",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now creates <repo>/.aws (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<repo>/.codex.ops.create",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now creates <repo>/.codex (linux/amd64)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --bind-fd 4 <sandbox>/.. --bind-fd 5 <sandbox> --bind-fd 6 <repo> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --launcher-statm-fd=7 --launcher-statm-fd=3 --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+84 −84 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --tmpfs / --dev /dev --ro-bind /usr/bin /bin --ro-bind /etc /etc --ro-bind /usr/lib /lib --ro-bind /usr/lib64 /lib64 --ro-bind /usr/sbin /sbin --ro-bind /usr /usr --proc /proc --remount-ro /dev --remount-ro / --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL -- /usr/bin/true",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --tmpfs / --dev /dev --ro-bind /usr/bin /bin --ro-b …` (+98 −82 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --launcher-statm-fd=7 --launcher-statm-fd=3 --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `codex-linux-sandbox --launcher-statm-fd=7 --launcher-statm-fd=3 --sandbox-policy-cwd <repo> --comman …` (+21 −21 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "binary.sdk.sqlx-core",
+          "category": "binary",
+          "op": "added",
+          "title": "Binary sdk.sqlx-core: none → 0.9.1",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
+          "impact": "notable",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.179.0",
       "previous": "0.178.0",
       "changes": [
@@ -1152,52 +1758,6 @@
           "impact": "notable",
           "documented": false
         },
-        {
-          "id": "cli.help.login -h",
-          "category": "cli",
-          "op": "changed",
-          "title": "Full help text of `login -h` changed (+105 −0 chars)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "cli.help.review -h",
-          "category": "cli",
-          "op": "changed",
-          "title": "Full help text of `review -h` changed (+0 −88 chars)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "cli.help.update -h",
-          "category": "cli",
-          "op": "changed",
-          "title": "Full help text of `update -h` changed (+0 −88 chars)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"path\"… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "Command no longer run: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (linux/amd64)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"path\"… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "Command no longer run: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (linux/amd64)",
-          "impact": "informational",
-          "documented": false
-        }
-      ]
-    },
-    {
-      "version": "0.177.1",
-      "previous": "0.177.0",
-      "changes": [
         {
           "id": "telemetry.surfaces.logs/codex.api_request",
           "category": "telemetry",
@@ -2999,6 +3559,52 @@
           "documented": false
         },
         {
+          "id": "cli.help.login -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `login -h` changed (+105 −0 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.review -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `review -h` changed (+0 −88 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.update -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `update -h` changed (+0 −88 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"path\"… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "Command no longer run: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"path\"… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "Command no longer run: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
+      "version": "0.177.1",
+      "previous": "0.177.0",
+      "changes": [
+        {
           "id": "cli.help.review -h",
           "category": "cli",
           "op": "changed",
@@ -3011,14 +3617,6 @@
           "category": "cli",
           "op": "changed",
           "title": "Full help text of `update -h` changed (+88 −0 chars)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "filesystem.darwin/arm64.sockets.connections.tcp <proxy>",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "No longer connects to <proxy> (tcp) (darwin/arm64)",
           "impact": "informational",
           "documented": false
         },

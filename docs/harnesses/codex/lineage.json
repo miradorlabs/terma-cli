@@ -3,8 +3,8 @@
   "harness": "codex",
   "window": {
     "oldest": "0.90.0",
-    "newest": "0.179.0",
-    "builds": 120
+    "newest": "0.180.0",
+    "builds": 121
   },
   "items": {
     "cli.commands.codex agents": {
@@ -170,11 +170,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.43.0/codex-rs/cli/src/main.rs#L73",
         "verified": "absent at rust-v0.42.0, present at rust-v0.43.0; d9dbf4882879 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 175,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L175"
+          "line": 174,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L174"
         }
       }
     },
@@ -209,11 +209,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.58.0/codex-rs/cli/src/main.rs#L221",
         "verified": "absent at rust-v0.57.0, present at rust-v0.58.0; fbdedd9a0692 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 654,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L654"
+          "line": 658,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L658"
         }
       }
     },
@@ -237,11 +237,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.58.0/codex-rs/cli/src/main.rs#L218",
         "verified": "absent at rust-v0.57.0, present at rust-v0.58.0; fbdedd9a0692 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 651,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L651"
+          "line": 655,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L655"
         }
       }
     },
@@ -276,11 +276,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/cli/src/main.rs#L288",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; bde734fd1e2e adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 634,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L634"
+          "line": 638,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L638"
         }
       }
     },
@@ -326,11 +326,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.43.0/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.42.0, present at rust-v0.43.0; d9dbf4882879 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -354,11 +354,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -382,13 +382,24 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
+    },
+    "cli.commands.codex app-server.options.--forced-login-method": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex app-server.options.--help": {
       "kind": "option",
@@ -410,11 +421,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.43.0/#L0",
         "verified": "absent at rust-v0.42.0, present at rust-v0.43.0; d9dbf4882879 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 574,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L574"
+          "line": 578,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L578"
         }
       }
     },
@@ -968,8 +979,8 @@
       "ranges": [
         {
           "since": "0.154.0",
-          "until": null,
-          "removed": null
+          "until": "0.179.0",
+          "removed": "0.180.0"
         }
       ],
       "since_bounded": true
@@ -1225,11 +1236,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.4.0/codex-rs/cli/src/main.rs#L54",
         "verified": "absent at rust-v0.3.0, present at rust-v0.4.0; 4a15ebc1ca83 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 185,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L185"
+          "line": 184,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L184"
         }
       }
     },
@@ -1253,11 +1264,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.4.0/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.3.0, present at rust-v0.4.0; 4a15ebc1ca83 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -1281,11 +1292,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -1309,11 +1320,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -1337,11 +1348,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.4.0/codex-rs/cli/src/main.rs#L61",
         "verified": "absent at rust-v0.3.0, present at rust-v0.4.0; 4a15ebc1ca83 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 242,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L242"
+          "line": 241,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L241"
         }
       }
     },
@@ -1658,8 +1669,8 @@
       "ranges": [
         {
           "since": "0.154.0",
-          "until": null,
-          "removed": null
+          "until": "0.179.0",
+          "removed": "0.180.0"
         }
       ],
       "since_bounded": true
@@ -1827,11 +1838,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/exec/src/cli.rs#L79",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; a30e5e40ee44 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 210,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L210"
+          "line": 227,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L227"
         }
       }
     },
@@ -1855,11 +1866,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/exec/src/cli.rs#L96",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 217,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L217"
+          "line": 236,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L236"
         }
       }
     },
@@ -2268,13 +2279,24 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/exec/src/cli.rs#L62",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; b4a53aef4782 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 79,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L79"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L79"
         }
       }
+    },
+    "cli.commands.codex exec.options.--approvals-reviewer": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex exec.options.--approve-for-me": {
       "kind": "option",
@@ -2307,11 +2329,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505061740/codex-rs/exec/src/cli.rs#L25",
         "verified": "absent at rust-v0.0.2505021951, present at rust-v0.0.2505061740; 421e159888c7 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 71,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L71"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L71"
         }
       }
     },
@@ -2346,11 +2368,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2504291921/codex-rs/exec/src/cli.rs#L33",
         "verified": "present at rust-v0.0.2504291921, the first release; 3b39964f81ef adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 96,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L96"
+          "line": 113,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L113"
         }
       }
     },
@@ -2374,11 +2396,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505291458/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.0.2505270918, present at rust-v0.0.2505291458; d60f350cf8b7 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -2413,11 +2435,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506261603/codex-rs/exec/src/cli.rs#L28",
         "verified": "absent at rust-v0.0.2506060849, present at rust-v0.0.2506261603; 50924101d285 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 59,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L59"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L59"
         }
       }
     },
@@ -2452,13 +2474,24 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
+    },
+    "cli.commands.codex exec.options.--effort": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex exec.options.--enable": {
       "kind": "option",
@@ -2480,11 +2513,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -2595,11 +2628,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.8.0/codex-rs/exec/src/cli.rs#L55",
         "verified": "absent at rust-v0.7.0, present at rust-v0.8.0; e16657ca4545 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 101,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L101"
+          "line": 118,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L118"
         }
       }
     },
@@ -2623,11 +2656,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/exec/src/cli.rs#L27",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; 837bc98a1dcc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 35,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L35"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L35"
         }
       }
     },
@@ -2641,6 +2674,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex exec.options.--no-read-memories": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex exec.options.--no-subagents": {
       "kind": "option",
@@ -2673,11 +2717,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.13.0/codex-rs/exec/src/cli.rs#L17",
         "verified": "absent at rust-v0.12.0, present at rust-v0.13.0; 9285350842fc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 30,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L30"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L30"
         }
       }
     },
@@ -2701,11 +2745,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505191609/codex-rs/exec/src/cli.rs#L45",
         "verified": "absent at rust-v0.0.2505191518, present at rust-v0.0.2505191609; d766e845b391 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 110,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L110"
+          "line": 127,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L127"
         }
       }
     },
@@ -2729,11 +2773,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.41.0/codex-rs/exec/src/cli.rs#L56",
         "verified": "absent at rust-v0.40.0, present at rust-v0.41.0; fdb8dadcae9f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 89,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L89"
+          "line": 102,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L102"
         }
       }
     },
@@ -2757,11 +2801,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505141337/codex-rs/exec/src/cli.rs#L18",
         "verified": "absent at rust-v0.0.2505121726, present at rust-v0.0.2505141337; 3c03c25e56e3 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 39,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L39"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L39"
         }
       }
     },
@@ -2783,6 +2827,28 @@
           "since": "0.105.0",
           "until": "0.116.0",
           "removed": "0.117.0"
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex exec.options.--read-memories": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex exec.options.--reasoning-summary": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -2829,13 +2895,24 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.3.0/codex-rs/exec/src/cli.rs#L19",
         "verified": "absent at rust-v0.2.0, present at rust-v0.3.0; e0c08cea4fcf adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 44,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L44"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L44"
         }
       }
+    },
+    "cli.commands.codex exec.options.--service-tier": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex exec.options.--skip-git-repo-check": {
       "kind": "option",
@@ -2892,6 +2969,17 @@
       ],
       "since_bounded": true
     },
+    "cli.commands.codex exec.options.--verbosity": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.codex exec.options.--version": {
       "kind": "option",
       "ranges": [
@@ -2902,6 +2990,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.codex exec.options.--web-search": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex exec.options.--worktree": {
       "kind": "option",
@@ -2934,11 +3033,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L108",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 238,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L238"
+          "line": 237,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L237"
         }
       }
     },
@@ -2984,11 +3083,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L298",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1063,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1063"
+          "line": 1067,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1067"
         }
       }
     },
@@ -3012,11 +3111,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -3040,11 +3139,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -3068,11 +3167,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -3096,11 +3195,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L290",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1056,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1056"
+          "line": 1060,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1060"
         }
       }
     },
@@ -3124,11 +3223,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/cli/src/main.rs#L124",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
           "line": 227,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L227"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L227"
         }
       }
     },
@@ -3152,11 +3251,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L102",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 79,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L79"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L79"
         }
       }
     },
@@ -3180,11 +3279,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/cli/src/main.rs#L180",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 430,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L430"
+          "line": 434,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L434"
         }
       }
     },
@@ -3219,11 +3318,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L76",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/tui/src/cli.rs",
-          "line": 91,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/cli.rs#L91"
+          "line": 87,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/cli.rs#L87"
         }
       }
     },
@@ -3247,11 +3346,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L94",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 71,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L71"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L71"
         }
       }
     },
@@ -3286,11 +3385,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -3314,11 +3413,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L86",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 59,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L59"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L59"
         }
       }
     },
@@ -3353,11 +3452,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/cli/src/main.rs#L422",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -3381,11 +3480,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/cli/src/main.rs#L418",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -3441,11 +3540,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/cli/src/main.rs#L169",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 419,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L419"
+          "line": 423,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L423"
         }
       }
     },
@@ -3469,11 +3568,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L15",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 17,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L17"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L17"
         }
       }
     },
@@ -3497,11 +3596,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/cli/src/main.rs#L176",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 426,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L426"
+          "line": 430,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L430"
         }
       }
     },
@@ -3525,11 +3624,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L63",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 35,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L35"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L35"
         }
       }
     },
@@ -3553,11 +3652,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L54",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 27,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L27"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L27"
         }
       }
     },
@@ -3581,11 +3680,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L110",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/tui/src/cli.rs",
-          "line": 101,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/cli.rs#L101"
+          "line": 98,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/cli.rs#L98"
         }
       }
     },
@@ -3620,11 +3719,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L58",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 30,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L30"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L30"
         }
       }
     },
@@ -3648,11 +3747,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L67",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 39,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L39"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L39"
         }
       }
     },
@@ -3709,11 +3808,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L72",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 44,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L44"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L44"
         }
       }
     },
@@ -3737,11 +3836,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L98",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/tui/src/cli.rs",
-          "line": 95,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/cli.rs#L95"
+          "line": 91,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/cli.rs#L91"
         }
       }
     },
@@ -3776,11 +3875,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/cli/src/main.rs#L169",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 4223948cf5b1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 4850,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L4850"
+          "line": 4831,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L4831"
         }
       }
     },
@@ -3815,11 +3914,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506052135/codex-rs/cli/src/main.rs#L41",
         "verified": "absent at rust-v0.0.2506030956, present at rust-v0.0.2506052135; 515b6331bd1f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 159,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L159"
+          "line": 158,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L158"
         }
       }
     },
@@ -3843,11 +3942,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.11.0/codex-rs/cli/src/main.rs#L106",
         "verified": "absent at rust-v0.10.0, present at rust-v0.11.0; 301ec72107f1 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 564,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L564"
+          "line": 568,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L568"
         }
       }
     },
@@ -3871,11 +3970,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506052135/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.0.2506030956, present at rust-v0.0.2506052135; 515b6331bd1f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -3899,11 +3998,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.46.0/codex-rs/cli/src/main.rs#L160",
         "verified": "absent at rust-v0.45.0, present at rust-v0.46.0; b6165aee0c01 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 545,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L545"
+          "line": 549,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L549"
         }
       }
     },
@@ -3927,11 +4026,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -3955,11 +4054,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -3983,11 +4082,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506052135/codex-rs/cli/src/main.rs#L70",
         "verified": "absent at rust-v0.0.2506030956, present at rust-v0.0.2506052135; 515b6331bd1f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 519,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L519"
+          "line": 523,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L523"
         }
       }
     },
@@ -4033,11 +4132,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.45.0/codex-rs/cli/src/main.rs#L147",
         "verified": "absent at rust-v0.44.0, present at rust-v0.45.0; 69ac5153d421 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 524,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L524"
+          "line": 528,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L528"
         }
       }
     },
@@ -4061,11 +4160,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.15.0/codex-rs/cli/src/main.rs#L53",
         "verified": "absent at rust-v0.14.0, present at rust-v0.15.0; 6d19b73edf0f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 166,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L166"
+          "line": 165,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L165"
         }
       }
     },
@@ -4089,11 +4188,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.15.0/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.14.0, present at rust-v0.15.0; 6d19b73edf0f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -4117,11 +4216,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -4145,11 +4244,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -4173,11 +4272,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.15.0/codex-rs/cli/src/main.rs#L114",
         "verified": "absent at rust-v0.14.0, present at rust-v0.15.0; 6d19b73edf0f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 568,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L568"
+          "line": 572,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L572"
         }
       }
     },
@@ -4267,11 +4366,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505141337/codex-rs/cli/src/main.rs#L37",
         "verified": "absent at rust-v0.0.2505121726, present at rust-v0.0.2505141337; 497c5396c05a adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 169,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L169"
+          "line": 168,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L168"
         }
       }
     },
@@ -4295,11 +4394,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/cli/src/mcp_cmd.rs#L46",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 6a8e743d578c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/mcp_cmd.rs",
           "line": 78,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/mcp_cmd.rs#L78"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/mcp_cmd.rs#L78"
         }
       }
     },
@@ -4323,11 +4422,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/cli/src/mcp_cmd.rs#L43",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 6a8e743d578c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/mcp_cmd.rs",
           "line": 77,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/mcp_cmd.rs#L77"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/mcp_cmd.rs#L77"
         }
       }
     },
@@ -4351,11 +4450,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/cli/src/mcp_cmd.rs#L40",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 6a8e743d578c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/mcp_cmd.rs",
           "line": 76,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/mcp_cmd.rs#L76"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/mcp_cmd.rs#L76"
         }
       }
     },
@@ -4379,11 +4478,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.45.0/codex-rs/cli/src/mcp_cmd.rs#L51",
         "verified": "absent at rust-v0.44.0, present at rust-v0.45.0; 1d17ca1fa3f4 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/mcp_cmd.rs",
           "line": 80,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/mcp_cmd.rs#L80"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/mcp_cmd.rs#L80"
         }
       }
     },
@@ -4407,11 +4506,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.45.0/codex-rs/cli/src/mcp_cmd.rs#L55",
         "verified": "absent at rust-v0.44.0, present at rust-v0.45.0; 1d17ca1fa3f4 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/mcp_cmd.rs",
           "line": 81,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/mcp_cmd.rs#L81"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/mcp_cmd.rs#L81"
         }
       }
     },
@@ -4435,11 +4534,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/cli/src/mcp_cmd.rs#L49",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 6a8e743d578c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/mcp_cmd.rs",
           "line": 79,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/mcp_cmd.rs#L79"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/mcp_cmd.rs#L79"
         }
       }
     },
@@ -4579,11 +4678,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505291458/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.0.2505270918, present at rust-v0.0.2505291458; d60f350cf8b7 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -4607,11 +4706,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -4635,11 +4734,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -4663,11 +4762,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505141337/#L0",
         "verified": "absent at rust-v0.0.2505121726, present at rust-v0.0.2505141337; 497c5396c05a adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/mcp_cmd.rs",
           "line": 66,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/mcp_cmd.rs#L66"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/mcp_cmd.rs#L66"
         }
       }
     },
@@ -5329,11 +5428,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/cli/src/main.rs#L80",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; a30e5e40ee44 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
           "line": 206,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L206"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L206"
         }
       }
     },
@@ -5357,11 +5456,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.48.0/codex-rs/tui/src/cli.rs#L77",
         "verified": "absent at rust-v0.47.0, present at rust-v0.48.0; 4f46360aa493 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 79,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L79"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L79"
         }
       }
     },
@@ -5385,11 +5484,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/cli/src/main.rs#L138",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; 526eb3ff82b7 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 368,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L368"
+          "line": 371,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L371"
         }
       }
     },
@@ -5424,11 +5523,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L50",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/tui/src/cli.rs",
-          "line": 91,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/cli.rs#L91"
+          "line": 87,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/cli.rs#L87"
         }
       }
     },
@@ -5452,11 +5551,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L68",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 71,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L71"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L71"
         }
       }
     },
@@ -5491,11 +5590,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; a30e5e40ee44 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -5519,11 +5618,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L60",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 59,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L59"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L59"
         }
       }
     },
@@ -5558,11 +5657,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -5586,11 +5685,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -5646,11 +5745,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/cli/src/main.rs#L95",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; a30e5e40ee44 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 357,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L357"
+          "line": 360,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L360"
         }
       }
     },
@@ -5674,11 +5773,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L14",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 17,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L17"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L17"
         }
       }
     },
@@ -5713,11 +5812,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/cli/src/main.rs#L102",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; a30e5e40ee44 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 364,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L364"
+          "line": 367,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L367"
         }
       }
     },
@@ -5741,11 +5840,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/tui/src/cli.rs#L46",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; 837bc98a1dcc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 35,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L35"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L35"
         }
       }
     },
@@ -5769,11 +5868,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L32",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 27,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L27"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L27"
         }
       }
     },
@@ -5797,11 +5896,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L110",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 7daaabc795d5 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/tui/src/cli.rs",
-          "line": 101,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/cli.rs#L101"
+          "line": 98,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/cli.rs#L98"
         }
       }
     },
@@ -5836,11 +5935,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L37",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 30,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L30"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L30"
         }
       }
     },
@@ -5864,11 +5963,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L41",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 39,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L39"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L39"
         }
       }
     },
@@ -5925,11 +6024,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L46",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 44,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L44"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L44"
         }
       }
     },
@@ -5953,11 +6052,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/tui/src/cli.rs#L72",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/tui/src/cli.rs",
-          "line": 95,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/cli.rs#L95"
+          "line": 91,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/cli.rs#L91"
         }
       }
     },
@@ -5992,11 +6091,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/cli/src/main.rs#L95",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 2d52e3b40a07 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 4850,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L4850"
+          "line": 4831,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L4831"
         }
       }
     },
@@ -6005,8 +6104,8 @@
       "ranges": [
         {
           "since": "0.154.0",
-          "until": null,
-          "removed": null
+          "until": "0.179.0",
+          "removed": "0.180.0"
         }
       ],
       "since_bounded": true
@@ -6031,11 +6130,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/cli/src/main.rs#L78",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 156,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L156"
+          "line": 155,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L155"
         }
       }
     },
@@ -6059,11 +6158,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/exec/src/cli.rs#L127",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 344,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L344"
+          "line": 386,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L386"
         }
       }
     },
@@ -6087,11 +6186,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/exec/src/cli.rs#L135",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 344,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L344"
+          "line": 386,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L386"
         }
       }
     },
@@ -6115,11 +6214,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -6143,13 +6242,24 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/cli/src/main.rs#L364",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
+    },
+    "cli.commands.codex review.options.--effort": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex review.options.--enable": {
       "kind": "option",
@@ -6171,11 +6281,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/cli/src/main.rs#L360",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -6199,13 +6309,57 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/exec/src/cli.rs#L116",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 311,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L311"
+          "line": 310,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L310"
         }
       }
+    },
+    "cli.commands.codex review.options.--no-read-memories": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex review.options.--read-memories": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex review.options.--reasoning-summary": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "cli.commands.codex review.options.--service-tier": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex review.options.--strict-config": {
       "kind": "option",
@@ -6238,11 +6392,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/exec/src/cli.rs#L142",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 365,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L365"
+          "line": 407,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L407"
         }
       }
     },
@@ -6277,13 +6431,24 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.65.0/codex-rs/exec/src/cli.rs#L119",
         "verified": "absent at rust-v0.64.0, present at rust-v0.65.0; 4b78e2ab0938 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec/src/cli.rs",
-          "line": 342,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/cli.rs#L342"
+          "line": 384,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs#L384"
         }
       }
+    },
+    "cli.commands.codex review.options.--verbosity": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.codex sandbox": {
       "kind": "subcommand",
@@ -6305,11 +6470,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.45.0/codex-rs/cli/src/main.rs#L81",
         "verified": "absent at rust-v0.44.0, present at rust-v0.45.0; 77a8b7fdeb4f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 197,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L197"
+          "line": 196,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L196"
         }
       }
     },
@@ -6429,11 +6594,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.45.0/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.44.0, present at rust-v0.45.0; 77a8b7fdeb4f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -6457,11 +6622,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -6485,11 +6650,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -6513,11 +6678,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.45.0/codex-rs/cli/src/main.rs#L125",
         "verified": "absent at rust-v0.44.0, present at rust-v0.45.0; 77a8b7fdeb4f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 467,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L467"
+          "line": 471,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L471"
         }
       }
     },
@@ -6823,8 +6988,8 @@
       "ranges": [
         {
           "since": "0.154.0",
-          "until": null,
-          "removed": null
+          "until": "0.179.0",
+          "removed": "0.180.0"
         }
       ],
       "since_bounded": true
@@ -6904,11 +7069,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.48.0/codex-rs/tui/src/cli.rs#L77",
         "verified": "absent at rust-v0.47.0, present at rust-v0.48.0; 4f46360aa493 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 79,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L79"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L79"
         }
       }
     },
@@ -6954,11 +7119,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505061740/codex-rs/tui/src/cli.rs#L32",
         "verified": "absent at rust-v0.0.2505021951, present at rust-v0.0.2505061740; 421e159888c7 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 71,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L71"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L71"
         }
       }
     },
@@ -6993,11 +7158,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505291458/codex-rs/common/src/config_override.rs#L31",
         "verified": "absent at rust-v0.0.2505270918, present at rust-v0.0.2505291458; d60f350cf8b7 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/config_override.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/config_override.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/config_override.rs#L28"
         }
       }
     },
@@ -7021,11 +7186,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506261603/codex-rs/tui/src/cli.rs#L35",
         "verified": "absent at rust-v0.0.2506060849, present at rust-v0.0.2506261603; 50924101d285 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 59,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L59"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L59"
         }
       }
     },
@@ -7060,11 +7225,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L272",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1014,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1014"
+          "line": 1018,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1018"
         }
       }
     },
@@ -7088,11 +7253,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/cli/src/main.rs#L268",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/main.rs",
-          "line": 1010,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/main.rs#L1010"
+          "line": 1014,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs#L1014"
         }
       }
     },
@@ -7170,11 +7335,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/tui/src/cli.rs#L46",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; 837bc98a1dcc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 35,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L35"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L35"
         }
       }
     },
@@ -7209,11 +7374,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/tui/src/cli.rs#L110",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 7daaabc795d5 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/tui/src/cli.rs",
-          "line": 101,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/cli.rs#L101"
+          "line": 98,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/cli.rs#L98"
         }
       }
     },
@@ -7248,11 +7413,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.13.0/codex-rs/tui/src/cli.rs#L23",
         "verified": "absent at rust-v0.12.0, present at rust-v0.13.0; 9285350842fc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 30,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L30"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L30"
         }
       }
     },
@@ -7276,11 +7441,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505141337/codex-rs/tui/src/cli.rs#L21",
         "verified": "absent at rust-v0.0.2505121726, present at rust-v0.0.2505141337; 3c03c25e56e3 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 39,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L39"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L39"
         }
       }
     },
@@ -7337,11 +7502,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.3.0/codex-rs/tui/src/cli.rs#L26",
         "verified": "absent at rust-v0.2.0, present at rust-v0.3.0; e0c08cea4fcf adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/utils/cli/src/shared_options.rs",
           "line": 44,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/utils/cli/src/shared_options.rs#L44"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/utils/cli/src/shared_options.rs#L44"
         }
       }
     },
@@ -7365,11 +7530,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.24.0/codex-rs/tui/src/cli.rs#L58",
         "verified": "absent at rust-v0.23.0, present at rust-v0.24.0; 363636f5eb5c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/tui/src/cli.rs",
-          "line": 95,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/cli.rs#L95"
+          "line": 91,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/cli.rs#L91"
         }
       }
     },
@@ -7486,11 +7651,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.80.0/codex-rs/utils/cargo-bin/src/lib.rs#L97",
         "verified": "absent at rust-v0.79.0, present at rust-v0.80.0; f6b563ec6403 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec-server/src/fs_sandbox.rs",
           "line": 236,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec-server/src/fs_sandbox.rs#L236"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec-server/src/fs_sandbox.rs#L236"
         }
       }
     },
@@ -7535,11 +7700,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.80.0/codex-rs/utils/cargo-bin/src/lib.rs#L119",
         "verified": "absent at rust-v0.79.0, present at rust-v0.80.0; f6b563ec6403 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/bwrap/build.rs",
           "line": 13,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/bwrap/build.rs#L13"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/bwrap/build.rs#L13"
         }
       }
     },
@@ -7563,11 +7728,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505121520/codex-rs/core/src/mcp_connection_manager.rs#L99",
         "verified": "absent at rust-v0.0.2505101753, present at rust-v0.0.2505121520; 115fb0b95d3d adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/agent-identity/src/lib.rs",
           "line": 500,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/agent-identity/src/lib.rs#L500"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/agent-identity/src/lib.rs#L500"
         }
       }
     },
@@ -7591,11 +7756,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.66.0/codex-rs/core/src/openai_models/models_manager.rs#L175",
         "verified": "absent at rust-v0.65.0, present at rust-v0.66.0; cb45139244d5 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/models-manager/src/lib.rs",
           "line": 29,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/models-manager/src/lib.rs#L29"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/models-manager/src/lib.rs#L29"
         }
       }
     },
@@ -7619,11 +7784,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.66.0/codex-rs/core/src/openai_models/models_manager.rs#L176",
         "verified": "absent at rust-v0.65.0, present at rust-v0.66.0; cb45139244d5 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/models-manager/src/lib.rs",
           "line": 30,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/models-manager/src/lib.rs#L30"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/models-manager/src/lib.rs#L30"
         }
       }
     },
@@ -7647,11 +7812,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.66.0/codex-rs/core/src/openai_models/models_manager.rs#L177",
         "verified": "absent at rust-v0.65.0, present at rust-v0.66.0; cb45139244d5 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/models-manager/src/lib.rs",
           "line": 31,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/models-manager/src/lib.rs#L31"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/models-manager/src/lib.rs#L31"
         }
       }
     },
@@ -7729,11 +7894,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.44.0/codex-rs/core/src/auth.rs#L191",
         "verified": "absent at rust-v0.43.0, present at rust-v0.44.0; 2f6fb37d72d5 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec-server/src/client/route_aware_http_client.rs",
           "line": 51,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec-server/src/client/route_aware_http_client.rs#L51"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec-server/src/client/route_aware_http_client.rs#L51"
         }
       }
     },
@@ -7757,11 +7922,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.43.0/codex-rs/git-apply/src/lib.rs#L48",
         "verified": "absent at rust-v0.42.0, present at rust-v0.43.0; 5b038135dead adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/git-utils/src/apply.rs",
           "line": 63,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/git-utils/src/apply.rs#L63"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/git-utils/src/apply.rs#L63"
         }
       }
     },
@@ -7840,11 +8005,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.79.0/codex-rs/app-server/src/main.rs#L9",
         "verified": "absent at rust-v0.78.0, present at rust-v0.79.0; 7ecd0dc9b384 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/app-server/src/main.rs",
           "line": 28,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/app-server/src/main.rs#L28"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server/src/main.rs#L28"
         }
       }
     },
@@ -7944,11 +8109,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/app-server-test-client/src/main.rs#L64",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; c3951e505d77 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/app-server-test-client/src/lib.rs",
           "line": 119,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/app-server-test-client/src/lib.rs#L119"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-test-client/src/lib.rs#L119"
         }
       }
     },
@@ -8090,11 +8255,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.90.0/codex-rs/core/src/mcp/mod.rs#L25",
         "verified": "absent at rust-v0.89.0, present at rust-v0.90.0; a2c829a80803 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/codex-mcp/src/mcp/mod.rs",
           "line": 75,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/codex-mcp/src/mcp/mod.rs#L75"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/codex-mcp/src/mcp/mod.rs#L75"
         }
       }
     },
@@ -8238,11 +8403,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505151627/codex-rs/core/src/config.rs#L391",
         "verified": "absent at rust-v0.0.2505141652, present at rust-v0.0.2505151627; 5fc9fc3e3ee5 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/app-server-daemon/src/background_command.rs",
           "line": 16,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/app-server-daemon/src/background_command.rs#L16"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-daemon/src/background_command.rs#L16"
         }
       }
     },
@@ -8266,11 +8431,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.32.0/codex-rs/core/src/default_client.rs#L22",
         "verified": "absent at rust-v0.31.0, present at rust-v0.32.0; 5eab4c7ab41b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/login/src/auth/default_client.rs",
           "line": 45,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/login/src/auth/default_client.rs#L45"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/login/src/auth/default_client.rs#L45"
         }
       }
     },
@@ -8305,11 +8470,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/tui/src/lib.rs#L503",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; d6c5df9a0a82 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 939,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L939"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L939"
         }
       }
     },
@@ -8333,11 +8498,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.11.0/codex-rs/tui/src/lib.rs#L152",
         "verified": "absent at rust-v0.10.0, present at rust-v0.11.0; 7e0f506da208 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 1004,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L1004"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L1004"
         }
       }
     },
@@ -8416,11 +8581,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.13.0/codex-rs/core/src/model_provider_info.rs#L291",
         "verified": "absent at rust-v0.12.0, present at rust-v0.13.0; 9285350842fc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/model-provider-info/src/lib.rs",
           "line": 939,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/model-provider-info/src/lib.rs#L939"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/model-provider-info/src/lib.rs#L939"
         }
       }
     },
@@ -8444,11 +8609,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.13.0/codex-rs/core/src/model_provider_info.rs#L298",
         "verified": "absent at rust-v0.12.0, present at rust-v0.13.0; 9285350842fc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/model-provider-info/src/lib.rs",
           "line": 932,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/model-provider-info/src/lib.rs#L932"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/model-provider-info/src/lib.rs#L932"
         }
       }
     },
@@ -8483,11 +8648,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.56.0/codex-rs/core/src/auth.rs#L61",
         "verified": "absent at rust-v0.55.0, present at rust-v0.56.0; c4ebe4b07857 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/login/src/auth/manager.rs",
           "line": 263,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/login/src/auth/manager.rs#L263"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/login/src/auth/manager.rs#L263"
         }
       }
     },
@@ -8544,11 +8709,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.42.0/codex-rs/core/src/spawn.rs#L23",
         "verified": "absent at rust-v0.41.0, present at rust-v0.42.0; 4a5f05c1361e adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor/network.rs",
           "line": 180,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor/network.rs#L180"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor/network.rs#L180"
         }
       }
     },
@@ -8600,8 +8765,8 @@
       "ranges": [
         {
           "since": "0.22.0",
-          "until": null,
-          "removed": null
+          "until": "0.179.0",
+          "removed": "0.180.0"
         }
       ],
       "since_bounded": true,
@@ -8613,14 +8778,7 @@
         "file": "codex-rs/tui/src/session_log.rs",
         "line": 85,
         "permalink": "https://github.com/openai/codex/blob/rust-v0.22.0/codex-rs/tui/src/session_log.rs#L85",
-        "verified": "absent at rust-v0.21.0, present at rust-v0.22.0; 6340acd8852e adds it",
-        "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
-          "file": "codex-rs/tui/src/session_log.rs",
-          "line": 85,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/session_log.rs#L85"
-        }
+        "verified": "absent at rust-v0.21.0, present at rust-v0.22.0; 6340acd8852e adds it"
       }
     },
     "config.env_vars.CODEX_TUI_ROUNDED": {
@@ -8649,8 +8807,8 @@
       "ranges": [
         {
           "since": "0.22.0",
-          "until": null,
-          "removed": null
+          "until": "0.179.0",
+          "removed": "0.180.0"
         }
       ],
       "since_bounded": true,
@@ -8662,14 +8820,7 @@
         "file": "codex-rs/tui/src/session_log.rs",
         "line": 92,
         "permalink": "https://github.com/openai/codex/blob/rust-v0.22.0/codex-rs/tui/src/session_log.rs#L92",
-        "verified": "absent at rust-v0.21.0, present at rust-v0.22.0; 6340acd8852e adds it",
-        "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
-          "file": "codex-rs/tui/src/session_log.rs",
-          "line": 92,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/tui/src/session_log.rs#L92"
-        }
+        "verified": "absent at rust-v0.21.0, present at rust-v0.22.0; 6340acd8852e adds it"
       }
     },
     "config.env_vars.CODEX_WINDOWS_REGISTERED_CORE": {
@@ -8741,11 +8892,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/core/src/env.rs#L40",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 24d6e0114fab adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 153,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L153"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L153"
         }
       }
     },
@@ -8769,11 +8920,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.78.0/codex-rs/tui/src/external_editor.rs#L35",
         "verified": "absent at rust-v0.77.0, present at rust-v0.78.0; 4673090f733c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 841,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L841"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L841"
         }
       }
     },
@@ -8874,11 +9025,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/core/src/exec_env.rs#L29",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; 837bc98a1dcc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/desktop_app/mac.rs",
           "line": 77,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/desktop_app/mac.rs#L77"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/desktop_app/mac.rs#L77"
         }
       }
     },
@@ -8931,6 +9082,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.MOSH_IP": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.NO_COLOR": {
       "kind": "env_var",
       "ranges": [
@@ -8951,11 +9113,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.80.0/codex-rs/core/src/unified_exec/process_manager.rs#L54",
         "verified": "absent at rust-v0.79.0, present at rust-v0.80.0; 0318f30ed8a8 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 134,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L134"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L134"
         }
       }
     },
@@ -8979,11 +9141,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506052135/codex-rs/core/src/model_provider_info.rs#L92",
         "verified": "absent at rust-v0.0.2506030956, present at rust-v0.0.2506052135; 515b6331bd1f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/exec-server/src/client/route_aware_http_client.rs",
           "line": 49,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec-server/src/client/route_aware_http_client.rs#L49"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec-server/src/client/route_aware_http_client.rs#L49"
         }
       }
     },
@@ -9116,11 +9278,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.24.0/codex-rs/arg0/src/lib.rs#L187",
         "verified": "absent at rust-v0.23.0, present at rust-v0.24.0; 517ffd00c61d adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/app-server-test-client/src/lib.rs",
           "line": 577,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/app-server-test-client/src/lib.rs#L577"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-test-client/src/lib.rs#L577"
         }
       }
     },
@@ -9144,11 +9306,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.53.0/codex-rs/rmcp-client/src/utils.rs#L176",
         "verified": "absent at rust-v0.52.0, present at rust-v0.53.0; 87cce88f4865 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 3086,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L3086"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L3086"
         }
       }
     },
@@ -9180,6 +9342,17 @@
           "since": "0.111.0",
           "until": "0.116.0",
           "removed": "0.117.0"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.REMOTE_CONTAINERS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -9285,11 +9458,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.53.0/codex-rs/windows-sandbox-rs/src/logging.rs#L43",
         "verified": "absent at rust-v0.52.0, present at rust-v0.53.0; 87cce88f4865 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/windows-sandbox-rs/src/logging.rs",
           "line": 159,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/windows-sandbox-rs/src/logging.rs#L159"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/windows-sandbox-rs/src/logging.rs#L159"
         }
       }
     },
@@ -9322,6 +9495,11 @@
           "since": "0.81.0",
           "until": "0.120.0",
           "removed": "0.121.0"
+        },
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true,
@@ -9333,7 +9511,14 @@
         "file": "codex-rs/core/src/env.rs",
         "line": 32,
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/core/src/env.rs#L32",
-        "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 24d6e0114fab adds it"
+        "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 24d6e0114fab adds it",
+        "current": {
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
+          "file": "codex-rs/cli/src/doctor.rs",
+          "line": 146,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L146"
+        }
       }
     },
     "config.env_vars.SSH_CONNECTION": {
@@ -9356,11 +9541,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/core/src/env.rs#L31",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 24d6e0114fab adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 145,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L145"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L145"
         }
       }
     },
@@ -9384,11 +9569,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/core/src/env.rs#L33",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 24d6e0114fab adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 144,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L144"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L144"
         }
       }
     },
@@ -9516,11 +9701,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2504291921/codex-rs/core/src/protocol.rs#L160",
         "verified": "present at rust-v0.0.2504291921, the first release; 0a00b5ed294e adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor/filesystem_paths.rs",
           "line": 56,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor/filesystem_paths.rs#L56"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor/filesystem_paths.rs#L56"
         }
       }
     },
@@ -9566,11 +9751,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.73.0/codex-rs/otel/src/otel_provider.rs#L58",
         "verified": "absent at rust-v0.72.0, present at rust-v0.73.0; ad7b9d63c326 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/otel/src/trace_context.rs",
           "line": 21,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/otel/src/trace_context.rs#L21"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/otel/src/trace_context.rs#L21"
         }
       }
     },
@@ -9594,11 +9779,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.73.0/codex-rs/otel/src/otel_provider.rs#L59",
         "verified": "absent at rust-v0.72.0, present at rust-v0.73.0; ad7b9d63c326 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/otel/src/trace_context.rs",
           "line": 22,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/otel/src/trace_context.rs#L22"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/otel/src/trace_context.rs#L22"
         }
       }
     },
@@ -9633,11 +9818,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.70.0/codex-rs/core/src/exec_env.rs#L29",
         "verified": "absent at rust-v0.69.0, present at rust-v0.70.0; 13c0919bffbe adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/sandbox_setup.rs",
           "line": 136,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/sandbox_setup.rs#L136"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/sandbox_setup.rs#L136"
         }
       }
     },
@@ -9661,11 +9846,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.53.0/codex-rs/rmcp-client/src/utils.rs#L184",
         "verified": "absent at rust-v0.52.0, present at rust-v0.53.0; 87cce88f4865 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor/desktop.rs",
           "line": 142,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor/desktop.rs#L142"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor/desktop.rs#L142"
         }
       }
     },
@@ -9689,11 +9874,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.78.0/codex-rs/tui/src/external_editor.rs#L34",
         "verified": "absent at rust-v0.77.0, present at rust-v0.78.0; 4673090f733c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 841,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L841"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L841"
         }
       }
     },
@@ -9722,11 +9907,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/core/src/env.rs#L40",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 24d6e0114fab adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 152,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L152"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L152"
         }
       }
     },
@@ -9783,11 +9968,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.57.0/codex-rs/cli/src/wsl_paths.rs#L9",
         "verified": "absent at rust-v0.56.0, present at rust-v0.57.0; 2eecc1a2e4eb adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 148,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L148"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L148"
         }
       }
     },
@@ -9811,11 +9996,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.64.0/codex-rs/tui/src/clipboard_paste.rs#L207",
         "verified": "absent at rust-v0.63.0, present at rust-v0.64.0; 32e4a3a4d79b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 149,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L149"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L149"
         }
       }
     },
@@ -9839,11 +10024,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.24.0/codex-rs/core/src/terminal.rs#L66",
         "verified": "absent at rust-v0.23.0, present at rust-v0.24.0; 0ad4e11c8486 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/cli/src/doctor.rs",
           "line": 154,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/cli/src/doctor.rs#L154"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/doctor.rs#L154"
         }
       }
     },
@@ -9922,11 +10107,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L7",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; f1c961d5f7a0 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 5825,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L5825"
+          "line": 5939,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L5939"
         }
       }
     },
@@ -10114,11 +10299,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.79.0/codex-rs/core/src/config/mod.rs#L358",
         "verified": "absent at rust-v0.78.0, present at rust-v0.79.0; 915352b10cf7 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 805,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L805"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L805"
         }
       }
     },
@@ -10813,11 +10998,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.6.0/codex-rs/core/src/config.rs#L139",
         "verified": "absent at rust-v0.5.0, present at rust-v0.6.0; bfeb8c92a591 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 814,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L814"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L814"
         }
       }
     },
@@ -10841,11 +11026,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.64.0/codex-rs/core/src/config/mod.rs#L273",
         "verified": "absent at rust-v0.63.0, present at rust-v0.64.0; 3741f387e94c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 8428,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L8428"
+          "line": 8542,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L8542"
         }
       }
     },
@@ -10869,11 +11054,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.51.0/codex-rs/core/src/config/mod.rs#L562",
         "verified": "absent at rust-v0.50.0, present at rust-v0.51.0; 4a42c4e1420e adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 8432,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L8432"
+          "line": 8546,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L8546"
         }
       }
     },
@@ -10963,11 +11148,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.51.0/codex-rs/core/src/config/mod.rs#L132",
         "verified": "absent at rust-v0.50.0, present at rust-v0.51.0; f4f9695978c2 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 8457,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L8457"
+          "line": 8571,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L8571"
         }
       }
     },
@@ -11233,11 +11418,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.53.0/codex-rs/core/src/config/mod.rs#L132",
         "verified": "absent at rust-v0.52.0, present at rust-v0.53.0; 9572cfc78286 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 8478,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L8478"
+          "line": 8592,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L8592"
         }
       }
     },
@@ -11261,11 +11446,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.26.0/codex-rs/core/src/config.rs#L187",
         "verified": "absent at rust-v0.25.0, present at rust-v0.26.0; c9ca63dc1e7f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 5793,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L5793"
+          "line": 5907,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L5907"
         }
       }
     },
@@ -11289,11 +11474,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.51.0/codex-rs/core/src/config/mod.rs#L652",
         "verified": "absent at rust-v0.50.0, present at rust-v0.51.0; f4f9695978c2 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 817,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L817"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L817"
         }
       }
     },
@@ -11459,11 +11644,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/core/src/config.rs#L692",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; c09ed74a163e adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 820,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L820"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L820"
         }
       }
     },
@@ -11487,11 +11672,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/core/src/config.rs#L21",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; f7b4e296093b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 823,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L823"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L823"
         }
       }
     },
@@ -12196,11 +12381,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L84",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; f72f87fbeeea adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 976,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L976"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L976"
         }
       }
     },
@@ -12312,11 +12497,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.90.0/codex-rs/core/config.schema.json#L156",
         "verified": "absent at rust-v0.89.0, present at rust-v0.90.0; a2c829a80803 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 1003,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1003"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1003"
         }
       }
     },
@@ -13497,6 +13682,39 @@
       ],
       "since_bounded": true
     },
+    "config.options.features.guardianv3.shadow_variant_split": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.shadow_variant_split.dedicated_turn": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.guardianv3.shadow_variant_split.persistent": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.features.hide_model_catalog_in_context": {
       "kind": "setting",
       "ranges": [
@@ -13721,8 +13939,8 @@
         },
         {
           "since": "0.169.0",
-          "until": null,
-          "removed": null
+          "until": "0.179.0",
+          "removed": "0.180.0"
         }
       ],
       "since_bounded": true
@@ -13831,6 +14049,17 @@
       "ranges": [
         {
           "since": "0.166.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.mcp_direct_call_mixed_output": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
           "until": null,
           "removed": null
         }
@@ -14968,11 +15197,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L120",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; 527b7b4c02af adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 1405,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1405"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1405"
         }
       }
     },
@@ -15124,6 +15353,17 @@
       "ranges": [
         {
           "since": "0.142.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.features.rollout_image_blobs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
           "until": null,
           "removed": null
         }
@@ -16128,11 +16368,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/core/config.schema.json#L147",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; 5b5a5b92b5a6 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9335,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9335"
+          "line": 9452,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9452"
         }
       }
     },
@@ -16167,11 +16407,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505161708/codex-rs/core/src/config.rs#L90",
         "verified": "absent at rust-v0.0.2505151627, present at rust-v0.0.2505161708; 1e3918939379 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9343,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9343"
+          "line": 9460,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9460"
         }
       }
     },
@@ -16195,11 +16435,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.48.0/codex-rs/core/src/config.rs#L214",
         "verified": "absent at rust-v0.47.0, present at rust-v0.48.0; d87f87e25b67 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9351,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9351"
+          "line": 9468,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9468"
         }
       }
     },
@@ -16223,11 +16463,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.48.0/codex-rs/core/src/config.rs#L217",
         "verified": "absent at rust-v0.47.0, present at rust-v0.48.0; d87f87e25b67 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9360,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9360"
+          "line": 9477,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9477"
         }
       }
     },
@@ -16251,11 +16491,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.73.0/codex-rs/core/src/config/mod.rs#L272",
         "verified": "absent at rust-v0.72.0, present at rust-v0.73.0; 4274e6189a7c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9369,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9369"
+          "line": 9486,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9486"
         }
       }
     },
@@ -16334,11 +16574,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505302325/codex-rs/core/src/config.rs#L48",
         "verified": "absent at rust-v0.0.2505301630, present at rust-v0.0.2505302325; e81327e5f4ad adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9386,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9386"
+          "line": 9503,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9503"
         }
       }
     },
@@ -16362,11 +16602,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505151627/codex-rs/core/src/config.rs#L86",
         "verified": "absent at rust-v0.0.2505141652, present at rust-v0.0.2505151627; ce2ecbe72f2a adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9391,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9391"
+          "line": 9508,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9508"
         }
       }
     },
@@ -19052,11 +19292,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.81.0/codex-rs/core/config.schema.json#L203",
         "verified": "absent at rust-v0.80.0, present at rust-v0.81.0; d5562983d9cf adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9460,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9460"
+          "line": 9577,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9577"
         }
       }
     },
@@ -19091,11 +19331,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.46.0/codex-rs/core/src/config.rs#L745",
         "verified": "absent at rust-v0.45.0, present at rust-v0.46.0; 496cb801e114 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9470,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9470"
+          "line": 9587,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9587"
         }
       }
     },
@@ -19130,11 +19370,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505061740/codex-rs/core/src/config.rs#L63",
         "verified": "absent at rust-v0.0.2505021951, present at rust-v0.0.2505061740; 147a94044983 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 4576,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L4576"
+          "line": 4687,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L4687"
         }
       }
     },
@@ -19884,11 +20124,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/core/src/config.rs#L68",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; ea225df22e44 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9505,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9505"
+          "line": 9622,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9622"
         }
       }
     },
@@ -19934,11 +20174,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506261603/codex-rs/core/src/config.rs#L35",
         "verified": "absent at rust-v0.0.2506060849, present at rust-v0.0.2506261603; fcfe43c7df46 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9526,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9526"
+          "line": 9643,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9643"
         }
       }
     },
@@ -19962,11 +20202,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L246",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; f4d55319d147 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1659,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1659"
+          "line": 1662,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1662"
         }
       }
     },
@@ -20022,11 +20262,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505101753/codex-rs/core/src/config.rs#L33",
         "verified": "absent at rust-v0.0.2505061740, present at rust-v0.0.2505101753; 86022f097e5f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1667,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1667"
+          "line": 1670,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1670"
         }
       }
     },
@@ -20050,11 +20290,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505101753/codex-rs/core/src/config.rs#L79",
         "verified": "absent at rust-v0.0.2505061740, present at rust-v0.0.2505101753; 86022f097e5f adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9550,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9550"
+          "line": 9667,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9667"
         }
       }
     },
@@ -20650,11 +20890,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506030956/codex-rs/core/src/config.rs#L120",
         "verified": "absent at rust-v0.0.2505302325, present at rust-v0.0.2506030956; 0f3cc8f8420e adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1671,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1671"
+          "line": 1674,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1674"
         }
       }
     },
@@ -20678,11 +20918,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2506030956/codex-rs/core/src/config.rs#L124",
         "verified": "absent at rust-v0.0.2505302325, present at rust-v0.0.2506030956; 0f3cc8f8420e adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1674,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1674"
+          "line": 1677,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1677"
         }
       }
     },
@@ -20727,11 +20967,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.24.0/codex-rs/core/src/config.rs#L156",
         "verified": "absent at rust-v0.23.0, present at rust-v0.24.0; 80b00a193eee adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1677,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1677"
+          "line": 1680,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1680"
         }
       }
     },
@@ -20755,11 +20995,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.47.0/codex-rs/core/src/config.rs#L930",
         "verified": "absent at rust-v0.46.0, present at rust-v0.47.0; 78f278559533 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9572,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9572"
+          "line": 9689,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9689"
         }
       }
     },
@@ -20959,11 +21199,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505021951/codex-rs/core/src/config.rs#L54",
         "verified": "absent at rust-v0.0.2504301327, present at rust-v0.0.2505021951; a180ed44e8cf adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9580,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9580"
+          "line": 9697,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9697"
         }
       }
     },
@@ -21053,11 +21293,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/core/src/config/mod.rs#L717",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; 837bc98a1dcc adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1680,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1680"
+          "line": 1683,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1683"
         }
       }
     },
@@ -21081,11 +21321,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.43.0/codex-rs/core/src/config.rs#L208",
         "verified": "absent at rust-v0.42.0, present at rust-v0.43.0; 04c1782e5242 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9604,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9604"
+          "line": 9721,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9721"
         }
       }
     },
@@ -21380,6 +21620,28 @@
       "ranges": [
         {
           "since": "0.99.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.otel.resource_attributes": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.otel.resource_attributes.<name>": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
           "until": null,
           "removed": null
         }
@@ -21934,11 +22196,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505141337/codex-rs/core/src/config.rs#L124",
         "verified": "absent at rust-v0.0.2505121726, present at rust-v0.0.2505141337; 3c03c25e56e3 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 3495,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L3495"
+          "line": 3599,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L3599"
         }
       }
     },
@@ -21962,11 +22224,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505141337/codex-rs/core/src/config.rs#L128",
         "verified": "absent at rust-v0.0.2505121726, present at rust-v0.0.2505141337; 3c03c25e56e3 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9645,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9645"
+          "line": 9762,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9762"
         }
       }
     },
@@ -22671,11 +22933,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L84",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; f72f87fbeeea adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 976,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L976"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L976"
         }
       }
     },
@@ -22787,11 +23049,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.90.0/codex-rs/core/config.schema.json#L156",
         "verified": "absent at rust-v0.89.0, present at rust-v0.90.0; a2c829a80803 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 1003,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1003"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1003"
         }
       }
     },
@@ -23646,8 +23908,8 @@
         },
         {
           "since": "0.169.0",
-          "until": null,
-          "removed": null
+          "until": "0.179.0",
+          "removed": "0.180.0"
         }
       ],
       "since_bounded": true
@@ -23756,6 +24018,17 @@
       "ranges": [
         {
           "since": "0.166.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.mcp_direct_call_mixed_output": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
           "until": null,
           "removed": null
         }
@@ -24376,11 +24649,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L120",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; 527b7b4c02af adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 1405,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1405"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1405"
         }
       }
     },
@@ -24444,6 +24717,17 @@
       "ranges": [
         {
           "since": "0.142.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.profiles.<name>.features.rollout_image_blobs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
           "until": null,
           "removed": null
         }
@@ -25360,11 +25644,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L666",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; f4d55319d147 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1659,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1659"
+          "line": 1662,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1662"
         }
       }
     },
@@ -25521,6 +25805,17 @@
       ],
       "since_bounded": true
     },
+    "config.options.profiles.<name>.tools.image_generation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.options.profiles.<name>.tools.update_plan": {
       "kind": "setting",
       "ranges": [
@@ -25618,11 +25913,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.82.0/codex-rs/core/config.schema.json#L398",
         "verified": "absent at rust-v0.81.0, present at rust-v0.82.0; 5e426ac27030 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9305,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9305"
+          "line": 9422,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9422"
         }
       }
     },
@@ -25701,11 +25996,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.44.0/codex-rs/core/src/config.rs#L145",
         "verified": "absent at rust-v0.43.0, present at rust-v0.44.0; 400a5a90bfef adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9653,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9653"
+          "line": 9770,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9770"
         }
       }
     },
@@ -25729,11 +26024,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505101753/codex-rs/core/src/config.rs#L82",
         "verified": "absent at rust-v0.0.2505061740, present at rust-v0.0.2505101753; 2b122da087e5 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9661,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9661"
+          "line": 9778,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9778"
         }
       }
     },
@@ -25757,11 +26052,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.78.0/codex-rs/core/src/config/mod.rs#L804",
         "verified": "absent at rust-v0.77.0, present at rust-v0.78.0; 314937fb1194 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9668,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9668"
+          "line": 9785,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9785"
         }
       }
     },
@@ -25785,11 +26080,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.15.0/codex-rs/core/src/config.rs#L406",
         "verified": "absent at rust-v0.14.0, present at rust-v0.15.0; bc28b87c7bbb adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1935,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1935"
+          "line": 1975,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1975"
         }
       }
     },
@@ -25945,11 +26240,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.35.0/codex-rs/core/src/config.rs#L57",
         "verified": "absent at rust-v0.34.0, present at rust-v0.35.0; 90a0fd342f5d adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9706,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9706"
+          "line": 9823,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9823"
         }
       }
     },
@@ -26006,11 +26301,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.3.0/codex-rs/core/src/config.rs#L259",
         "verified": "absent at rust-v0.2.0, present at rust-v0.3.0; e0c08cea4fcf adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1694,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1694"
+          "line": 1697,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1697"
         }
       }
     },
@@ -26034,11 +26329,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.3.0/codex-rs/core/src/config.rs#L262",
         "verified": "absent at rust-v0.2.0, present at rust-v0.3.0; e0c08cea4fcf adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9726,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9726"
+          "line": 9843,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9843"
         }
       }
     },
@@ -26117,11 +26412,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505220956/codex-rs/core/src/config.rs#L42",
         "verified": "absent at rust-v0.0.2505212314, present at rust-v0.0.2505220956; cb379d779744 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9738,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9738"
+          "line": 9855,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9855"
         }
       }
     },
@@ -26244,11 +26539,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.13.0/codex-rs/core/src/config.rs#L66",
         "verified": "absent at rust-v0.12.0, present at rust-v0.13.0; e0303dbac06b adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9754,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9754"
+          "line": 9871,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9871"
         }
       }
     },
@@ -26272,11 +26567,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L398",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; ad8bf59cbfb6 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 658,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L658"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L658"
         }
       }
     },
@@ -26333,11 +26628,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L1373",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; ad8bf59cbfb6 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 5415,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L5415"
+          "line": 5526,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L5526"
         }
       }
     },
@@ -26361,11 +26656,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L489",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; ad8bf59cbfb6 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 5121,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L5121"
+          "line": 5232,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L5232"
         }
       }
     },
@@ -26400,11 +26695,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.88.0/codex-rs/core/config.schema.json#L1364",
         "verified": "absent at rust-v0.87.0, present at rust-v0.88.0; ad8bf59cbfb6 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 8574,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L8574"
+          "line": 8688,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L8688"
         }
       }
     },
@@ -26483,11 +26778,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.59.0/codex-rs/core/src/config/mod.rs#L199",
         "verified": "absent at rust-v0.58.0, present at rust-v0.59.0; 3de879071446 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 9784,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L9784"
+          "line": 9901,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L9901"
         }
       }
     },
@@ -26588,11 +26883,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.24.0/codex-rs/core/src/config.rs#L487",
         "verified": "absent at rust-v0.23.0, present at rust-v0.24.0; 363636f5eb5c adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
           "line": 178,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L178"
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L178"
         }
       }
     },
@@ -26623,6 +26918,28 @@
       "ranges": [
         {
           "since": "0.136.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tools.image_generation": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.tools.image_generation.storage": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "0.180.0",
           "until": null,
           "removed": null
         }
@@ -26770,11 +27087,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.0.2505161708/codex-rs/core/src/config.rs#L93",
         "verified": "absent at rust-v0.0.2505151627, present at rust-v0.0.2505161708; 7ca84087e691 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1704,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1704"
+          "line": 1707,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1707"
         }
       }
     },
@@ -29701,11 +30018,11 @@
         "permalink": "https://github.com/openai/codex/blob/rust-v0.82.0/codex-rs/core/config.schema.json#L135",
         "verified": "absent at rust-v0.81.0, present at rust-v0.82.0; 5e426ac27030 adds it",
         "current": {
-          "tag": "rust-v0.179.0",
-          "version": "0.179.0",
+          "tag": "rust-v0.180.0",
+          "version": "0.180.0",
           "file": "codex-rs/core/config.schema.json",
-          "line": 1603,
-          "permalink": "https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/core/config.schema.json#L1603"
+          "line": 1606,
+          "permalink": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json#L1606"
         }
       }
     },

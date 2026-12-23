@@ -3,7 +3,7 @@
   "harness": "codex",
   "version": "0.179.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-17T23:24:19.069617892Z",
+  "captured_at": "2026-12-23T02:30:23.853547325Z",
   "capture": {
     "command": [
       "codex",
@@ -49,7 +49,7 @@
       "side_requests": "2026-12-17T23:24:19.069617892Z",
       "storage": "2026-12-17T23:24:19.069617892Z",
       "support": "2026-12-22T12:31:14.931865926Z",
-      "telemetry": "2026-12-17T23:24:19.069617892Z",
+      "telemetry": "2026-12-23T02:30:23.853547325Z",
       "tools": "2026-12-17T23:24:19.069617892Z"
     },
     "attempted_at": "2026-12-17T23:24:19.069617892Z",
@@ -1604,7 +1604,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -1629,7 +1629,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -1654,7 +1654,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -1691,7 +1691,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -1764,7 +1764,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -1837,7 +1837,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -76329,7 +76329,12 @@
         "listening": {},
         "unix": {}
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "connections": [
+          "tcp <proxy>"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {

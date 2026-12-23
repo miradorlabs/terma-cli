@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T01:27:20.103689203Z",
+  "generated_at": "2026-12-23T02:30:23.853547325Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -87,23 +87,23 @@
         "language": "rust"
       },
       "changelog": "https://github.com/openai/codex/releases",
-      "latest": "0.179.0",
+      "latest": "0.180.0",
       "support": "supported",
-      "versions_tracked": 120,
+      "versions_tracked": 121,
       "first_tracked": "2026-01-25",
       "last_change": {
-        "from": "0.178.0",
-        "to": "0.179.0",
-        "at": "2026-12-17T23:24:19.069617892Z",
-        "released_at": "2026-12-17T23:07:06.769Z",
-        "changes": 63,
+        "from": "0.179.0",
+        "to": "0.180.0",
+        "at": "2026-12-23T02:30:23.853547325Z",
+        "released_at": "2026-12-23T01:52:57.45Z",
+        "changes": 75,
         "categories": {
-          "cli": 9,
-          "config": 9,
-          "filesystem": 12,
-          "hooks": 1,
-          "support": 4,
-          "telemetry": 28
+          "binary": 1,
+          "cli": 34,
+          "config": 15,
+          "filesystem": 7,
+          "support": 1,
+          "telemetry": 17
         }
       }
     },
@@ -113,24 +113,23 @@
       "vendor": "OpenAI",
       "homepage": "https://openai.com/codex",
       "source": null,
-      "latest": "26.1218.42203",
+      "latest": "26.1218.51550",
       "support": "supported",
-      "versions_tracked": 30,
+      "versions_tracked": 31,
       "first_tracked": "2026-11-04",
       "last_change": {
-        "from": "26.1215.61830",
-        "to": "26.1218.42203",
-        "at": "2026-12-22T17:01:18.015765682Z",
-        "released_at": "2026-12-22T16:42:45Z",
-        "changes": 72,
+        "from": "26.1218.42203",
+        "to": "26.1218.51550",
+        "at": "2026-12-23T02:30:23.853547325Z",
+        "released_at": "2026-12-23T02:09:34Z",
+        "changes": 14,
         "categories": {
-          "binary": 3,
-          "cli": 39,
-          "config": 15,
-          "network": 6,
+          "binary": 2,
+          "cli": 4,
+          "network": 1,
           "prompt": 2,
           "request": 1,
-          "storage": 6
+          "storage": 4
         }
       }
     },

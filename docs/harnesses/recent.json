@@ -1,7 +1,81 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T01:27:20.103689203Z",
+  "generated_at": "2026-12-23T02:30:23.853547325Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1218.51550",
+      "released_at": "2026-12-23T02:09:34Z",
+      "captured_at": "2026-12-23T02:30:23.853547325Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "26.1218.42203",
+      "changes": 14,
+      "categories": {
+        "binary": 2,
+        "cli": 4,
+        "network": 1,
+        "prompt": 2,
+        "request": 1,
+        "storage": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 8
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+1798 −1798 chars)",
+        "System prompt changed (+180 −180 chars)",
+        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-23T02:30:23.853547325Z",
+      "attempts": 1
+    },
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.180.0",
+      "released_at": "2026-12-23T01:52:57.45Z",
+      "captured_at": "2026-12-23T02:30:23.853547325Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "0.179.0",
+      "changes": 75,
+      "categories": {
+        "binary": 1,
+        "cli": 34,
+        "config": 15,
+        "filesystem": 7,
+        "support": 1,
+        "telemetry": 17
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 66,
+        "notable": 9
+      },
+      "undocumented": 31,
+      "highlights": [
+        "Telemetry surfaces.traces/get_model_info.parents.traces/track_turn_resolved_config_analytics removed",
+        "Telemetry surfaces.traces/persist_rollout_items.parents.traces/regular_task.prepare_run_turn removed",
+        "Telemetry surfaces.traces/realtime_conversation.running_state.parents.traces/regular_task.prepare_run_turn removed"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-23T02:30:23.853547325Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -599,7 +673,7 @@
       "name": "Codex CLI",
       "version": "0.179.0",
       "released_at": "2026-12-17T23:07:06.769Z",
-      "captured_at": "2026-12-17T23:24:19.069617892Z",
+      "captured_at": "2026-12-23T02:30:23.853547325Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -1135,7 +1209,7 @@
       "name": "Codex CLI",
       "version": "0.178.0",
       "released_at": "2026-12-15T22:19:09.151Z",
-      "captured_at": "2026-12-15T22:43:33.097261349Z",
+      "captured_at": "2026-12-23T02:30:23.853547325Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -1550,7 +1624,7 @@
       "name": "Codex CLI",
       "version": "0.177.4",
       "released_at": "2026-12-12T22:05:14.056Z",
-      "captured_at": "2026-12-12T22:29:10.071016412Z",
+      "captured_at": "2026-12-23T02:30:23.853547325Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -1696,28 +1770,29 @@
       "name": "Codex CLI",
       "version": "0.177.3",
       "released_at": "2026-12-11T23:31:13.381Z",
-      "captured_at": "2026-12-11T23:53:45.18931154Z",
+      "captured_at": "2026-12-23T02:30:23.853547325Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "degraded",
       "previous": "0.177.1",
-      "changes": 16,
+      "changes": 241,
       "categories": {
         "behavior": 8,
         "cli": 3,
         "filesystem": 2,
         "model": 1,
-        "prompt": 2
+        "prompt": 2,
+        "telemetry": 225
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 5,
+        "informational": 230,
         "notable": 11
       },
-      "undocumented": 11,
+      "undocumented": 236,
       "highlights": [
         "Default model: gpt-6.2-sol → gpt-6.3-astra",
         "System prompt changed (+9260 −16983 chars)",
@@ -1853,26 +1928,25 @@
       "name": "Codex CLI",
       "version": "0.177.1",
       "released_at": "2026-12-11T05:58:30.233Z",
-      "captured_at": "2026-12-11T06:40:49.674012655Z",
+      "captured_at": "2026-12-23T02:30:23.853547325Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "degraded",
       "previous": "0.177.0",
-      "changes": 232,
+      "changes": 6,
       "categories": {
         "cli": 2,
-        "filesystem": 5,
-        "telemetry": 225
+        "filesystem": 4
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 228,
+        "informational": 2,
         "notable": 4
       },
-      "undocumented": 232,
+      "undocumented": 6,
       "highlights": [
         "New command at turn: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (linux/amd64)",
         "New command at turn: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (linux/amd64)",
@@ -6362,61 +6436,6 @@
         "New environment variable: BUN_ENV",
         "Environment variable no longer read: BUN_ENVprocess",
         "On-disk telemetry added"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "pi",
-      "name": "Pi",
-      "version": "1.4.0",
-      "released_at": "2026-10-21T22:48:58.431Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "1.3.0",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.307",
-      "released_at": "2026-10-21T20:47:18.383Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.306",
-      "changes": 20,
-      "categories": {
-        "config": 18,
-        "request": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 15,
-        "notable": 5
-      },
-      "undocumented": 16,
-      "highlights": [
-        "Agent tool description changed (+1639 −410 chars)",
-        "Beta dropped: prompt-caching-scope-2026-01-05",
-        "Setting no longer read: command"
       ],
       "signing": "valid"
     }

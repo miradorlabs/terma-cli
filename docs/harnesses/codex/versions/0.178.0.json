@@ -3,7 +3,7 @@
   "harness": "codex",
   "version": "0.178.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-15T22:43:33.097261349Z",
+  "captured_at": "2026-12-23T02:30:23.853547325Z",
   "capture": {
     "command": [
       "codex",
@@ -49,7 +49,7 @@
       "side_requests": "2026-12-15T22:43:33.097261349Z",
       "storage": "2026-12-15T22:43:33.097261349Z",
       "support": "2026-12-16T15:54:50.700616073Z",
-      "telemetry": "2026-12-15T22:43:33.097261349Z",
+      "telemetry": "2026-12-23T02:30:23.853547325Z",
       "tools": "2026-12-15T22:43:33.097261349Z"
     },
     "attempted_at": "2026-12-15T22:43:33.097261349Z",
@@ -1555,7 +1555,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -1580,7 +1580,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -1617,7 +1617,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -1690,7 +1690,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -75115,7 +75115,12 @@
         "listening": {},
         "unix": {}
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "connections": [
+          "tcp <proxy>"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {

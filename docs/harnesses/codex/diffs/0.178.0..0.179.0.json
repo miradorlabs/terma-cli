@@ -3,7 +3,7 @@
   "harness": "codex",
   "from": "0.178.0",
   "to": "0.179.0",
-  "generated_at": "2026-12-22T12:31:14.931865926Z",
+  "generated_at": "2026-12-23T02:30:23.853547325Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.178.0...rust-v0.179.0"
   },
@@ -114,7 +114,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]
@@ -165,7 +165,7 @@
             ]
           },
           "operation": {
-            "class": "safe",
+            "class": "unclassified",
             "kinds": [
               "text"
             ]

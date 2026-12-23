@@ -6,28 +6,61 @@
     "vendor": "OpenAI",
     "homepage": "https://openai.com/codex",
     "source": null,
-    "latest": "26.1218.42203",
+    "latest": "26.1218.51550",
     "support": "supported",
-    "versions_tracked": 30,
+    "versions_tracked": 31,
     "first_tracked": "2026-11-04",
     "last_change": {
-      "from": "26.1215.61830",
-      "to": "26.1218.42203",
-      "at": "2026-12-22T17:01:18.015765682Z",
-      "released_at": "2026-12-22T16:42:45Z",
-      "changes": 72,
+      "from": "26.1218.42203",
+      "to": "26.1218.51550",
+      "at": "2026-12-23T02:30:23.853547325Z",
+      "released_at": "2026-12-23T02:09:34Z",
+      "changes": 14,
       "categories": {
-        "binary": 3,
-        "cli": 39,
-        "config": 15,
-        "network": 6,
+        "binary": 2,
+        "cli": 4,
+        "network": 1,
         "prompt": 2,
         "request": 1,
-        "storage": 6
+        "storage": 4
       }
     }
   },
   "versions": [
+    {
+      "version": "26.1218.51550",
+      "released_at": "2026-12-23T02:09:34Z",
+      "captured_at": "2026-12-23T02:30:23.853547325Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "26.1218.42203",
+      "changes": 14,
+      "categories": {
+        "binary": 2,
+        "cli": 4,
+        "network": 1,
+        "prompt": 2,
+        "request": 1,
+        "storage": 4
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 8
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+1798 −1798 chars)",
+        "System prompt changed (+180 −180 chars)",
+        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-23T02:30:23.853547325Z",
+      "attempts": 1
+    },
     {
       "version": "26.1218.42203",
       "released_at": "2026-12-22T16:42:45Z",
