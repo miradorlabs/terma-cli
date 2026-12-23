@@ -3,7 +3,7 @@
   "harness": "codex",
   "version": "0.180.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-23T02:30:23.853547325Z",
+  "captured_at": "2026-12-23T08:53:30.519841423Z",
   "capture": {
     "command": [
       "codex",
@@ -36,25 +36,25 @@
       "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live."
     ],
     "sections": {
-      "behavior": "2026-12-23T02:30:23.853547325Z",
-      "binary": "2026-12-23T02:30:23.853547325Z",
+      "behavior": "2026-12-23T08:53:30.519841423Z",
+      "binary": "2026-12-23T08:53:30.519841423Z",
       "caching": "2026-12-23T02:30:23.853547325Z",
       "cli": "2026-12-23T02:30:23.853547325Z",
       "config": "2026-12-23T02:30:23.853547325Z",
-      "filesystem": "2026-12-23T02:30:23.853547325Z",
-      "hooks": "2026-12-23T02:30:23.853547325Z",
+      "filesystem": "2026-12-23T08:53:30.519841423Z",
+      "hooks": "2026-12-23T08:53:30.519841423Z",
       "model": "2026-12-23T02:30:23.853547325Z",
       "network": "2026-12-23T02:30:23.853547325Z",
       "prompt": "2026-12-23T02:30:23.853547325Z",
       "request": "2026-12-23T02:30:23.853547325Z",
       "side_requests": "2026-12-23T02:30:23.853547325Z",
-      "storage": "2026-12-23T02:30:23.853547325Z",
+      "storage": "2026-12-23T08:53:30.519841423Z",
       "support": "2026-12-23T02:30:23.853547325Z",
-      "telemetry": "2026-12-23T02:30:23.853547325Z",
+      "telemetry": "2026-12-23T08:53:30.519841423Z",
       "tools": "2026-12-23T02:30:23.853547325Z"
     },
-    "attempted_at": "2026-12-23T02:30:23.853547325Z",
-    "attempts": 1,
+    "attempted_at": "2026-12-23T08:53:30.519841423Z",
+    "attempts": 2,
     "announcement_pending": true
   },
   "model": {
@@ -463,9 +463,9 @@
         "429": {
           "attempts": 4,
           "backoff_ms": [
+            2009,
             2011,
-            2007,
-            2008
+            2019
           ],
           "failed": 3,
           "failed_first": 3,
@@ -477,9 +477,9 @@
         "500": {
           "attempts": 4,
           "backoff_ms": [
-            2002,
-            2002,
-            2002
+            2003,
+            2003,
+            2003
           ],
           "failed": 3,
           "failed_first": 3,
@@ -592,12 +592,12 @@
     "export": {
       "interval_batches": {
         "logs": 1,
-        "metrics": 0,
+        "metrics": 2,
         "traces": 1
       },
       "interval_ms": {
         "logs": 1000,
-        "metrics": 0,
+        "metrics": 100,
         "traces": 10000
       },
       "protocol": "http/protobuf"
@@ -16653,7 +16653,7 @@
           "model": "gpt-6.3-astra",
           "permission_mode": "default",
           "session_id": "<uuid>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-03-<uuid>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-03-<uuid>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -16699,7 +16699,7 @@
             "sandbox_permissions": "require_escalated"
           },
           "tool_name": "Bash",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-02-<uuid>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-02-<uuid>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -16748,7 +16748,7 @@
           "hook_event_name": "PostCompact",
           "model": "gpt-6.3-astra",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl",
           "trigger": "auto",
           "turn_id": "<uuid>"
         },
@@ -16796,7 +16796,7 @@
           "tool_name": "collaborationspawn_agent",
           "tool_response": "{\"task_name\":\"<machine-path>\"}",
           "tool_use_id": "call_hooks_3",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -16851,7 +16851,7 @@
           "hook_event_name": "PreCompact",
           "model": "gpt-6.3-astra",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl",
           "trigger": "auto",
           "turn_id": "<uuid>"
         },
@@ -16902,7 +16902,7 @@
           },
           "tool_name": "collaborationspawn_agent",
           "tool_use_id": "call_hooks_3",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -16955,7 +16955,7 @@
           "hook_event_name": "SessionEnd",
           "reason": "other",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl"
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl"
         },
         "fired": true,
         "keys": [
@@ -16995,7 +16995,7 @@
           "permission_mode": "default",
           "session_id": "<thread>",
           "source": "startup",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl"
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl"
         },
         "fired": true,
         "keys": [
@@ -17040,7 +17040,7 @@
           "permission_mode": "default",
           "session_id": "<thread>",
           "stop_hook_active": false,
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -17086,7 +17086,7 @@
           "model": "gpt-6.3-astra",
           "permission_mode": "default",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<uuid>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<uuid>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -17126,7 +17126,7 @@
         },
         "example": {
           "agent_id": "<uuid>",
-          "agent_transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<uuid>.jsonl",
+          "agent_transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<uuid>.jsonl",
           "agent_type": "default",
           "cwd": "<repo>",
           "hook_event_name": "SubagentStop",
@@ -17135,7 +17135,7 @@
           "permission_mode": "default",
           "session_id": "<thread>",
           "stop_hook_active": false,
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -17191,7 +17191,7 @@
           "permission_mode": "default",
           "prompt": "<prompt>",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T02-20-01-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T08-43-01-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -27045,11 +27045,12 @@
       "path": "<codex-home>/thread-writer-locks/.coordination.lock"
     },
     "logs": {
-      "files": 2,
+      "files": 3,
       "format": "sqlite",
       "path": "<codex-home>/logs_2.sqlite",
       "paths": [
         "<codex-home>/logs_2.sqlite",
+        "<codex-home>/logs_2.sqlite-shm",
         "<codex-home>/logs_2.sqlite-wal"
       ],
       "tables": {
@@ -27082,14 +27083,9 @@
       }
     },
     "memories": {
-      "files": 3,
+      "files": 1,
       "format": "sqlite",
       "path": "<codex-home>/memories_1.sqlite",
-      "paths": [
-        "<codex-home>/memories_1.sqlite",
-        "<codex-home>/memories_1.sqlite-shm",
-        "<codex-home>/memories_1.sqlite-wal"
-      ],
       "tables": {
         "_sqlx_migrations": [
           "checksum",
@@ -27260,14 +27256,9 @@
       ]
     },
     "state": {
-      "files": 3,
+      "files": 1,
       "format": "sqlite",
       "path": "<codex-home>/state_5.sqlite",
-      "paths": [
-        "<codex-home>/state_5.sqlite",
-        "<codex-home>/state_5.sqlite-shm",
-        "<codex-home>/state_5.sqlite-wal"
-      ],
       "tables": {
         "_sqlx_migrations": [
           "checksum",
@@ -27430,14 +27421,9 @@
       }
     },
     "thread_history": {
-      "files": 3,
+      "files": 1,
       "format": "sqlite",
       "path": "<codex-home>/thread_history_1.sqlite",
-      "paths": [
-        "<codex-home>/thread_history_1.sqlite",
-        "<codex-home>/thread_history_1.sqlite-shm",
-        "<codex-home>/thread_history_1.sqlite-wal"
-      ],
       "tables": {
         "_sqlx_migrations": [
           "checksum",
@@ -27758,14 +27744,9 @@
       }
     },
     "turn_metadata": {
-      "files": 3,
+      "files": 1,
       "format": "sqlite",
       "path": "<codex-home>/turn_metadata_1.sqlite",
-      "paths": [
-        "<codex-home>/turn_metadata_1.sqlite",
-        "<codex-home>/turn_metadata_1.sqlite-shm",
-        "<codex-home>/turn_metadata_1.sqlite-wal"
-      ],
       "tables": {
         "facts": [
           "fact_index",
@@ -27801,7 +27782,7 @@
       },
       "dropped": {
         "dev": 387,
-        "helpers": 2028,
+        "helpers": 1928,
         "hooks": 838,
         "libraries": 29647,
         "machine": 327,
@@ -30023,7 +30004,7 @@
           ],
           "phases": [
             "startup",
-            "exit"
+            "turn"
           ]
         },
         "<codex-home>/state_5.sqlite-shm": {
@@ -76941,7 +76922,7 @@
       "dropped": {
         "dev": 92,
         "helpers": 16,
-        "hooks": 383,
+        "hooks": 384,
         "libraries": 571,
         "machine": 3,
         "path-search": 164,
@@ -76949,7 +76930,7 @@
         "sandbox-setup": 1258,
         "self": 257,
         "sys": 22,
-        "system": 64,
+        "system": 63,
         "test": 23
       },
       "exec": {
@@ -79084,7 +79065,8 @@
             "create"
           ],
           "phases": [
-            "startup"
+            "startup",
+            "exit"
           ]
         },
         "<codex-home>/state_5.sqlite-journal": {
@@ -79092,7 +79074,8 @@
             "create"
           ],
           "phases": [
-            "startup"
+            "startup",
+            "exit"
           ]
         },
         "<codex-home>/state_5.sqlite-shm": {
@@ -80359,7 +80342,7 @@
         "sha256": "b56f50f76177f32bcd23ef1bf0a2ecde5dcf1ced0e2296b5b20f812926cd8480",
         "subject": "Developer ID Application: OpenAI OpCo, LLC (2DC432GLL2)"
       },
-      "checked_at": "2026-12-23T02:19:46.454225Z",
+      "checked_at": "2026-12-23T08:42:42.372973Z",
       "format": "developer-id",
       "hardened_runtime": true,
       "identifier": "codex",

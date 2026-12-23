@@ -3,7 +3,7 @@
   "harness": "codex",
   "from": "0.179.0",
   "to": "0.180.0",
-  "generated_at": "2026-12-23T02:30:23.853547325Z",
+  "generated_at": "2026-12-23T08:53:30.519841423Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.179.0...rust-v0.180.0"
   },
