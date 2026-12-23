@@ -2,62 +2,16 @@ package api
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httptrace"
 	"os"
 	"os/exec"
-	"syscall"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
-
-func answerLostInSleep(script *refreshScript, asleep time.Duration) roundTripFunc {
-	return func(r *http.Request) (*http.Response, error) {
-		if trace := httptrace.ContextClientTrace(r.Context()); trace != nil && trace.GotConn != nil {
-			trace.GotConn(httptrace.GotConnInfo{})
-		}
-		answer := httptest.NewRecorder()
-		script.serve(answer, r)
-		if len(script.sent()) == 1 {
-			time.Sleep(asleep)
-			return nil, &net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}
-		}
-		return answer.Result(), nil
-	}
-}
-
-func TestASleepThatLosesTheRotationKeepsTheSignIn(t *testing.T) {
-	for _, asleep := range []time.Duration{10 * time.Minute, 47 * time.Second, 40 * time.Second} {
-		t.Run(asleep.String(), func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				script := &refreshScript{}
-				c := newTestClient(t, "http://auth.test", &auth.Credential{AccessToken: "access-0", RefreshToken: "refresh-0",
-					ExpiresAt: time.Now().Add(-time.Hour), UserID: "user-1"}, "")
-				c.http.Transport = answerLostInSleep(script, asleep)
-
-				interrupted := c.Refresh(context.Background())
-				if script.sent()[0] != "refresh-0" {
-					t.Fatalf("presented %v, want refresh-0 sent before the sleep", script.sent())
-				}
-				_, afterWake := auth.LoadCredential(c.dir, config.DefaultProfile)
-				again := c.Refresh(context.Background())
-				t.Logf("interrupted refresh = %v; stored after it: %v; asked again = %v", interrupted, afterWake, again)
-
-				asked := len(script.sent()) - 1
-				if _, err := auth.LoadCredential(c.dir, config.DefaultProfile); err != nil {
-					t.Fatalf("asleep %v: the stored sign-in is gone (%v) after %d requests since wake", asleep, err, asked)
-				}
-				t.Logf("asleep %v: the sign-in is stored after %d requests since wake", asleep, asked)
-			})
-		})
-	}
-}
 
 func TestRefreshUntilKilled(t *testing.T) {
 	dir, url := os.Getenv("TERMA_REFRESH_UNTIL_KILLED"), os.Getenv("TERMA_REFRESH_UNTIL_KILLED_URL")

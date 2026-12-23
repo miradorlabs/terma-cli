@@ -95,3 +95,17 @@ func TestALateRefusalOfAnOldTokenDoesNotCondemnItsReplacement(t *testing.T) {
 		t.Fatalf("sent %v with %d refreshes, want the replacement used after one refresh", s.sent, s.refreshes)
 	}
 }
+
+func TestALateRefusalOfAnOldTokenKeepsTheCurrentOneRefused(t *testing.T) {
+	s := startRefusingServer(t)
+	s.refresh = func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "420")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}
+	requireUnavailable(t, s.client.Get(t.Context(), "/v1/anything", nil, nil))
+	requireUnavailable(t, s.client.RefreshRefused(t.Context(), TokenSHA256("access-older")))
+	requireUnavailable(t, s.client.Get(t.Context(), "/v1/anything", nil, nil))
+	if !slices.Equal(s.sent, []string{"access-0"}) || s.refreshes != 1 {
+		t.Fatalf("sent %v with %d refreshes, want the refused token sent once", s.sent, s.refreshes)
+	}
+}
