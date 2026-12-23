@@ -109,7 +109,7 @@ func main() {
 		}
 		n.listed = listed
 	}
-	opt := options{fetch: *fetch, site: strings.TrimSuffix(*site, "/"), rediff: *rediff}
+	opt := options{fetch: *fetch, site: strings.TrimSuffix(*site, "/"), rediff: *rediff, silent: *announcePath == ""}
 	links := newLinker(*source)
 	if links != nil {
 		opt.linker = links

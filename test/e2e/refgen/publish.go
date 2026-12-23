@@ -24,6 +24,7 @@ type options struct {
 	site    string
 	lineage func(harness string) lineageSourcer
 	rediff  bool
+	silent  bool
 }
 
 type linker interface {
@@ -335,7 +336,7 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			return writeLineage(filepath.Join(dir, h), h, versions, byVersion, src)
 		})
 		completed := func(v string) bool { return partialBefore[buildID{h, v}] }
-		news = append(news, n.announce(opt.site, entry, entries, diffs, byVersion, before[h], completed)...)
+		news = append(news, n.announce(opt.site, entry, entries, diffs, byVersion, before[h], completed, opt.silent)...)
 		for _, e := range entries {
 			if e.Previous != nil {
 				recent = append(recent, RecentEntry{Harness: h, Name: meta.name, VersionEntry: e})

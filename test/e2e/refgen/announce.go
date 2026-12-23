@@ -127,7 +127,7 @@ func checked(s, previous *Snapshot) bool {
 }
 
 func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
-	partialBefore func(version string) bool) []Announcement {
+	partialBefore func(version string) bool, silent bool) []Announcement {
 	now := n.now
 	if before == "" || site == "" {
 		return nil
@@ -164,6 +164,7 @@ func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry,
 		if !release && !recovered && !c.PendingPost {
 			continue
 		}
+		waited := c.PendingPost
 		c.PendingPost = false
 		if !release && i >= window {
 			continue
@@ -171,6 +172,10 @@ func (n night) announce(site string, entry HarnessEntry, entries []VersionEntry,
 		if previous == nil || !verified {
 			c.PendingPost = i < window
 			entries[i].NeedsChecks = c.PendingPost && profile && !verified
+			continue
+		}
+		if silent && waited {
+			c.PendingPost = true
 			continue
 		}
 		d := diffs[previous.Version+".."+e.Version]

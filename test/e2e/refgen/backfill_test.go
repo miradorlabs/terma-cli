@@ -216,3 +216,36 @@ func TestFlagsOfADesktopAppAreItsAgents(t *testing.T) {
 		t.Errorf("flags = %v", s.Binary["internal_flags"])
 	}
 }
+
+func TestSilentRunLeavesAWaitingPostWaiting(t *testing.T) {
+	dir := t.TempDir()
+	at := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
+	run := func(n night, opt options) []Announcement {
+		t.Helper()
+		at = at.Add(time.Hour)
+		n.now, opt.site = at, "https://terma.ai"
+		news, err := publish(dir, n, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return news
+	}
+	id := buildID{"claude", "1.0.1"}
+	run(night{profiles: []e2e.Profile{claudeProfile("1.0.0", "Before", nil, "", "")}}, options{})
+	run(night{attempted: []buildID{id}, profiles: []e2e.Profile{claudeProfile("1.0.1", "Be brief.", []string{"Bash"}, "", "")}}, options{})
+	ready := night{history: []HistoryEntry{{Harness: "claude", Version: "1.0.1", Capability: "relay.telemetry", Result: "pass"}}}
+
+	if news := run(ready, options{rediff: true, silent: true}); len(news) != 0 {
+		t.Fatalf("a silent run announced %+v", news)
+	}
+	var s Snapshot
+	if err := readJSON(filepath.Join(dir, "claude", "versions", "1.0.1.json"), &s); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Capture.PendingPost || s.Capture.AnnouncedAt != nil {
+		t.Fatalf("a silent run took the post for made: %+v", s.Capture)
+	}
+	if news := run(night{}, options{}); len(news) != 1 || news[0].Version != "1.0.1" {
+		t.Fatalf("the next run announced %+v", news)
+	}
+}
