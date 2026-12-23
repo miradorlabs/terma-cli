@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T19:07:51.191488549Z",
+  "generated_at": "2026-12-23T01:10:36.67808927Z",
   "versions": [
     {
       "harness": "claude",
@@ -14,21 +14,21 @@
       ],
       "support": "supported",
       "previous": "2.1.355",
-      "changes": 6,
+      "changes": 8,
       "categories": {
-        "filesystem": 6
+        "filesystem": 8
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 6,
+        "informational": 8,
         "notable": 0
       },
-      "undocumented": 6,
+      "undocumented": 8,
       "highlights": [
-        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
-        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-tklmhknfkmpb.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
-        "No longer writes <claude-config>/shell-snapshots/snapshot-bash-ivaceshcmivh.sh (linux/amd64)"
+        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at turn (darwin/arm64)",
+        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at startup (darwin/arm64)",
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)"
       ],
       "signing": "valid",
       "needs_checks": true,
@@ -184,33 +184,33 @@
       "name": "Claude Code",
       "version": "2.1.355",
       "released_at": "2026-12-22T05:44:20.272Z",
-      "captured_at": "2026-12-22T18:53:41.041986323Z",
+      "captured_at": "2026-12-23T01:10:36.67808927Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "2.1.354",
-      "changes": 6,
+      "changes": 8,
       "categories": {
-        "filesystem": 6
+        "filesystem": 8
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 6,
+        "informational": 8,
         "notable": 0
       },
-      "undocumented": 6,
+      "undocumented": 8,
       "highlights": [
-        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
-        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-gcisihaxxjfz.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
-        "Now writes <claude-config>/shell-snapshots/snapshot-bash-ivaceshcmivh.sh (linux/amd64)"
+        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at startup (darwin/arm64)",
+        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at turn (darwin/arm64)",
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)"
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-22T18:53:41.041986323Z",
-      "attempts": 3
+      "attempted_at": "2026-12-23T01:10:36.67808927Z",
+      "attempts": 4
     },
     {
       "harness": "pi",
