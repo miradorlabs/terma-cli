@@ -90,7 +90,7 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 			_ = app.revokeSession(ctx, cfg, cred)
 			return nil, nil, workspace{}, err
 		}
-		if err := app.storeLogin(ctx, cfg, cred, storage); err != nil {
+		if err := app.storeLogin(ctx, cfg, cred, storage, cmd.ErrOrStderr()); err != nil {
 			return nil, nil, workspace{}, err
 		}
 		signedIn = cred

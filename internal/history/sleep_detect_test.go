@@ -225,6 +225,7 @@ func TestCredentialRetryableOnlyForNetworkAndServerErrors(t *testing.T) {
 		{"unexpected eof", fmt.Errorf("token: %w", io.ErrUnexpectedEOF), true},
 		{"server 503", &api.Error{StatusCode: 503}, true},
 		{"captive portal", fmt.Errorf("refresh: %w", api.ErrCaptivePortal), true},
+		{"sign-in temporarily unavailable", fmt.Errorf("refresh: %w", api.ErrSignInUnavailable), true},
 		{"captive portal redirect", &url.Error{Op: "Post", URL: "https://auth.example.test/token", Err: api.ErrRedirectRefused}, true},
 		{"refresh request timed out", &url.Error{Op: "Post", URL: "https://auth.example.test/token", Err: context.DeadlineExceeded}, true},
 		{"refresh deadline", fmt.Errorf("redeem: %w", context.DeadlineExceeded), true},

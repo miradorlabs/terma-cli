@@ -160,15 +160,15 @@ func exitProcess(c *Client) {
 	}
 }
 
-func TestASignInRenewedOnlyByAProcessThatExitedEndsOnASecondSupersededAnswer(t *testing.T) {
+func TestASignInRenewedOnlyByAProcessThatExitedIsKeptOnASecondSupersededAnswer(t *testing.T) {
 	a, b, srv := unsavedRotation(t, 1)
 	exitProcess(a)
 
-	if err := b.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("the peer's refresh = %v, want the sign-in over once refresh-1 left with its process", err)
+	if err := b.Refresh(context.Background()); !errors.Is(err, ErrSignInUnavailable) {
+		t.Fatalf("the peer's refresh = %v, want temporarily unavailable once refresh-1 left with its process", err)
 	}
-	if _, err := auth.LoadCredential(a.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
-		t.Fatalf("the stored sign-in survived: %v", err)
+	if got := storedPair(t, a); got.RefreshToken != "refresh-0" || got.RefreshInDoubtSince.IsZero() {
+		t.Fatalf("stored %+v, want refresh-0 kept in doubt for the recover route", got)
 	}
 	if sent := srv.sent(); !slices.Equal(sent, []string{"refresh-0", "refresh-0", "refresh-0"}) {
 		t.Fatalf("presented %v, want the peer's superseded refresh-0 twice", sent)

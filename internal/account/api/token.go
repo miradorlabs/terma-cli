@@ -16,6 +16,7 @@ import (
 
 const (
 	tokenPath        = "/v1/auth/user/token"
+	recoverPath      = "/v1/auth/user/token/recover"
 	revokePath       = "/v1/auth/user/revoke"
 	legacyRevokePath = "/v1/auth/cli/revoke"
 )
@@ -35,8 +36,6 @@ var updateCredential = func(tx *auth.Tx, profile string, cred *auth.Credential) 
 var spentLongAgo = time.Unix(1, 0).UTC()
 
 var errSessionExpired = fmt.Errorf("%w: session expired, run `terma setup`", auth.ErrNotLoggedIn)
-
-var errSignInAgain = fmt.Errorf("%w: the sign-in could not be renewed; run `terma setup` to sign in again", auth.ErrNotLoggedIn)
 
 type tokenRequest struct {
 	GrantType      string `json:"grant_type"`
@@ -72,7 +71,7 @@ func (c *Client) exchangeCode(ctx context.Context, code, verifier string, port i
 	if c.installationID == "" {
 		return nil, errors.New("signing in needs this installation's id")
 	}
-	resp, err := c.postToken(ctx, nil, nil, tokenRequest{
+	resp, err := c.postToken(ctx, nil, nil, tokenPath, tokenRequest{
 		GrantType:      "authorization_code",
 		Code:           code,
 		CodeVerifier:   verifier,
@@ -115,17 +114,23 @@ func (c *Client) currentGen() uint64 {
 
 func (c *Client) refreshIfNeeded(ctx context.Context) error {
 	c.mu.Lock()
-	needs := c.apiKey == "" && c.credential != nil && c.credential.Expired() && c.credential.RefreshToken != ""
+	held, gen := c.credential, c.tokenGen
 	pending := c.profile != "" && len(c.unsaved) > 0
-	gen := c.tokenGen
 	c.mu.Unlock()
-	if !needs {
+	if !c.canRefresh() || !c.needsRenewal(held) {
 		if pending {
 			return c.saveUnsaved(ctx)
 		}
 		return nil
 	}
-	return c.refreshIfCurrent(ctx, gen, func(_, current *auth.Credential) bool { return current.Expired() })
+	return c.refreshIfCurrent(ctx, gen, func(_, current *auth.Credential) bool { return c.needsRenewal(current) })
+}
+
+func (c *Client) needsRenewal(cred *auth.Credential) bool {
+	c.mu.Lock()
+	refused := c.refusedAccess
+	c.mu.Unlock()
+	return cred.Expired() || TokenSHA256(cred.AccessToken) == refused
 }
 
 func (c *Client) saveUnsaved(ctx context.Context) error {
@@ -169,7 +174,7 @@ func (c *Client) saveUnsaved(ctx context.Context) error {
 	return nil
 }
 
-func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeemFunc) error {
+func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, needed redeemFunc) error {
 	unlock, err := c.lockRefresh(ctx)
 	if err != nil {
 		return err
@@ -179,9 +184,11 @@ func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeem
 		if c.retired() {
 			return errRetired
 		}
-		return nil
+		if !c.needsRenewal(c.Credential()) {
+			return nil
+		}
 	}
-	return c.refresh(ctx, redeem)
+	return c.refresh(ctx, needed)
 }
 
 func (c *Client) lockRefresh(ctx context.Context) (unlock func(), err error) {
@@ -199,14 +206,24 @@ func (c *Client) RefreshRefused(ctx context.Context, refusedSHA256 string) error
 	if !c.canRefresh() {
 		return auth.ErrNotLoggedIn
 	}
+	refused := strings.ToLower(refusedSHA256)
+	c.noteRefused(refused)
 	unlock, err := c.lockRefresh(ctx)
 	if err != nil {
 		return err
 	}
 	defer unlock()
 	return c.refresh(ctx, func(_, current *auth.Credential) bool {
-		return TokenSHA256(current.AccessToken) == strings.ToLower(refusedSHA256) || current.Expired()
+		return TokenSHA256(current.AccessToken) == refused || c.needsRenewal(current)
 	})
+}
+
+func (c *Client) noteRefused(sha256Hex string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.credential != nil && TokenSHA256(c.credential.AccessToken) == sha256Hex {
+		c.refusedAccess = sha256Hex
+	}
 }
 
 func TokenSHA256(token string) string {
@@ -216,7 +233,7 @@ func TokenSHA256(token string) string {
 
 type redeemFunc func(held, current *auth.Credential) bool
 
-func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
+func (c *Client) refresh(ctx context.Context, needed redeemFunc) error {
 	c.mu.Lock()
 	held := c.credential
 	c.mu.Unlock()
@@ -227,7 +244,7 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 		return errRetired
 	}
 	if c.profile == "" {
-		return c.redeem(ctx, held, held, redeem, nil)
+		return c.redeem(ctx, held, held, needed, nil)
 	}
 	return auth.Locked(ctx, c.dir, func(tx *auth.Tx) error {
 		stored, err := tx.Load(c.profile)
@@ -249,13 +266,16 @@ func (c *Client) refresh(ctx context.Context, redeem redeemFunc) error {
 				_ = tx.MarkRefreshInDoubt(c.profile, stored.SessionID, stored.RefreshToken, spentLongAgo)
 				return fmt.Errorf("save the refreshed credential before refreshing it again: %w", err)
 			}
-			return c.redeem(ctx, held, held, redeem, tx)
+			return c.redeem(ctx, held, held, needed, tx)
 		}
 		c.dropUnsaved()
+		if stored.RefreshToken != held.RefreshToken {
+			c.resumeRenewal(held.RefreshToken)
+		}
 		if !samePair(stored, held) {
 			c.replace(stored)
 		}
-		return c.redeem(ctx, held, stored, redeem, tx)
+		return c.redeem(ctx, held, stored, needed, tx)
 	})
 }
 
@@ -273,13 +293,6 @@ func (c *Client) keepRotation(tx *auth.Tx, current, cred *auth.Credential) error
 		return fmt.Errorf("persist refreshed credential: %w", err)
 	}
 	return nil
-}
-
-func (c *Client) endSignIn(tx *auth.Tx, current *auth.Credential) error {
-	if tx != nil {
-		_ = tx.DeleteIf(c.profile, current.RefreshToken)
-	}
-	return errSignInAgain
 }
 
 func (c *Client) save(tx *auth.Tx, cred *auth.Credential, spent string) error {

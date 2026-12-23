@@ -170,7 +170,7 @@ func TestTheFirstGuideIsFetchedAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := storedSessionOf(f, "u-2")
-	if err := testApp.storeLogin(t.Context(), cfg, next, nil); err != nil {
+	if err := testApp.storeLogin(t.Context(), cfg, next, nil, t.Output()); err != nil {
 		t.Fatal(err)
 	}
 	fetched("signing in", next.Account())

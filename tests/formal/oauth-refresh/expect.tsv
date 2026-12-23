@@ -9,7 +9,8 @@ oauth-finding-unsaved-wipe	pass
 oauth-finding-retired-adopt	pass
 oauth-finding-retired-adopt-shared	pass
 oauth-finding-settle-clear-fail	pass
-oauth-limit-unconsumed-clear-fail	fail:NoFalseSignOut
+oauth-finding-budget-recover	pass
+oauth-limit-unconsumed-clear-fail	pass
 keychain-safety	pass
 keychain-chart	pass
 keychain-finding-delete-race	pass
