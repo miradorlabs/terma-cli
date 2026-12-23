@@ -3,6 +3,33 @@
   "id": "claude-opus-5-6",
   "steps": [
     {
+      "at": "2026-12-23T01:13:23.38277617Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+514 −547 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -16,7 +16,7 @@\n \n * [30-day data retention is required, except for eligible organizations](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#data-retention)\n * [Editing earlier turns returns an error by default](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#editing-earlier-turns)\n-* [Structured outputs can stop without matching your schema](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#schema-checks)\n+* [Structured outputs have a new stop reason](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#schema-checks)\n * [Most nonstandard schema keywords return an error](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#schema-keywords)\n * [Computer use on Amazon Bedrock requires the toolset](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#computer-use-toolset)\n * [Some MCP server names return an error](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6#mcp-server-names)\n@@ -46,10 +46,10 @@\n The same request might succeed on Claude Opus 5.5, so [check whether your code edits earlier turns](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#keep-earlier-turns-unchanged) before you switch.\n If another fix on this page changes your system prompt or tools, apply it in new conversations.\n \n-### Structured outputs can stop without matching your schema\n+### Structured outputs have a new stop reason\n \n-With [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) or [strict tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use), Claude Opus 5.6 can fail to produce output that matches your schema.\n-The response then ends with the `schema_enforcement_failed` stop reason.\n+With [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) or [strict tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use), Claude Opus 5.6 can return the `schema_enforcement_failed` stop reason in rare cases.\n+It means that the output didn’t match your schema.\n Amazon Bedrock returns an error instead.\n \n Before you parse JSON or run a strict tool call, [check the stop reason and handle failures](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#schema-checks).\n",
+          "stats": {
+            "added_chars": 514,
+            "removed_chars": 547
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T23:52:10.238090563Z",
       "event": "changed",
       "changes": [
