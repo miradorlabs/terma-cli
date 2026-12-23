@@ -350,7 +350,6 @@ func (c *Client) send(req *http.Request, method, path string) (*http.Response, e
 		}
 		return nil, fmt.Errorf("%s %s: %w", method, path, err)
 	}
-	resp.Request = req
 	return resp, nil
 }
 
