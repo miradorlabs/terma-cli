@@ -18,15 +18,15 @@
     "last_change": {
       "from": "0.179.0",
       "to": "0.180.0",
-      "at": "2026-12-23T15:07:59.579007608Z",
+      "at": "2026-12-23T21:24:41.364070173Z",
       "released_at": "2026-12-23T01:52:57.45Z",
-      "changes": 81,
+      "changes": 78,
       "categories": {
         "binary": 1,
-        "cli": 34,
+        "cli": 36,
         "config": 15,
-        "filesystem": 11,
-        "support": 3,
+        "filesystem": 7,
+        "support": 2,
         "telemetry": 17
       }
     }
@@ -35,29 +35,29 @@
     {
       "version": "0.180.0",
       "released_at": "2026-12-23T01:52:57.45Z",
-      "captured_at": "2026-12-23T15:07:59.579007608Z",
+      "captured_at": "2026-12-23T21:24:41.364070173Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "0.179.0",
-      "changes": 81,
+      "changes": 78,
       "categories": {
         "binary": 1,
-        "cli": 34,
+        "cli": 36,
         "config": 15,
-        "filesystem": 11,
-        "support": 3,
+        "filesystem": 7,
+        "support": 2,
         "telemetry": 17
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 70,
-        "notable": 11
+        "informational": 68,
+        "notable": 10
       },
-      "undocumented": 32,
+      "undocumented": 31,
       "highlights": [
         "Telemetry surfaces.traces/get_model_info.parents.traces/track_turn_resolved_config_analytics removed",
         "Telemetry surfaces.traces/persist_rollout_items.parents.traces/regular_task.prepare_run_turn removed",
@@ -71,9 +71,8 @@
           "after": 302923248
         }
       },
-      "needs_checks": true,
-      "attempted_at": "2026-12-23T15:07:59.579007608Z",
-      "attempts": 3
+      "attempted_at": "2026-12-23T21:24:41.364070173Z",
+      "attempts": 4
     },
     {
       "version": "0.179.0",

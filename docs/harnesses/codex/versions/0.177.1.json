@@ -60661,6 +60661,9 @@
       "unobserved": {
         "connections": [
           "tcp <proxy>"
+        ],
+        "paths": [
+          "<tmp>/etilqs_<id>"
         ]
       }
     },

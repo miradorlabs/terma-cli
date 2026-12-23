@@ -60680,7 +60680,12 @@
         "listening": {},
         "unix": {}
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "paths": [
+          "<tmp>/etilqs_<id>"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {

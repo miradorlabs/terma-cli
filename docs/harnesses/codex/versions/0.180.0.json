@@ -3,7 +3,7 @@
   "harness": "codex",
   "version": "0.180.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-23T15:07:59.579007608Z",
+  "captured_at": "2026-12-23T21:24:41.364070173Z",
   "capture": {
     "command": [
       "codex",
@@ -36,26 +36,26 @@
       "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live."
     ],
     "sections": {
-      "behavior": "2026-12-23T15:07:59.579007608Z",
-      "binary": "2026-12-23T15:07:59.579007608Z",
+      "behavior": "2026-12-23T21:24:41.364070173Z",
+      "binary": "2026-12-23T21:24:41.364070173Z",
       "caching": "2026-12-23T02:30:23.853547325Z",
-      "cli": "2026-12-23T02:30:23.853547325Z",
+      "cli": "2026-12-23T21:24:41.364070173Z",
       "config": "2026-12-23T02:30:23.853547325Z",
-      "filesystem": "2026-12-23T15:07:59.579007608Z",
-      "hooks": "2026-12-23T15:07:59.579007608Z",
+      "filesystem": "2026-12-23T21:24:41.364070173Z",
+      "hooks": "2026-12-23T21:24:41.364070173Z",
       "model": "2026-12-23T02:30:23.853547325Z",
       "network": "2026-12-23T02:30:23.853547325Z",
       "prompt": "2026-12-23T02:30:23.853547325Z",
       "request": "2026-12-23T02:30:23.853547325Z",
       "side_requests": "2026-12-23T02:30:23.853547325Z",
-      "storage": "2026-12-23T15:07:59.579007608Z",
-      "support": "2026-12-23T19:30:29.050970943Z",
-      "telemetry": "2026-12-23T15:07:59.579007608Z",
+      "storage": "2026-12-23T21:24:41.364070173Z",
+      "support": "2026-12-23T21:24:41.364070173Z",
+      "telemetry": "2026-12-23T21:24:41.364070173Z",
       "tools": "2026-12-23T02:30:23.853547325Z"
     },
-    "attempted_at": "2026-12-23T15:07:59.579007608Z",
-    "attempts": 3,
-    "announcement_pending": true
+    "attempted_at": "2026-12-23T21:24:41.364070173Z",
+    "attempts": 4,
+    "announced_at": "2026-12-23T21:24:41.364070173Z"
   },
   "model": {
     "default": "gpt-6.3-astra",
@@ -463,8 +463,8 @@
         "429": {
           "attempts": 4,
           "backoff_ms": [
+            2017,
             2010,
-            2035,
             2013
           ],
           "failed": 3,
@@ -477,9 +477,9 @@
         "500": {
           "attempts": 4,
           "backoff_ms": [
-            2002,
+            2005,
             2003,
-            2001
+            2003
           ],
           "failed": 3,
           "failed_first": 3,
@@ -592,12 +592,12 @@
     "export": {
       "interval_batches": {
         "logs": 1,
-        "metrics": 0,
+        "metrics": 2,
         "traces": 1
       },
       "interval_ms": {
         "logs": 1000,
-        "metrics": 0,
+        "metrics": 100,
         "traces": 10000
       },
       "protocol": "http/protobuf"
@@ -16653,7 +16653,7 @@
           "model": "gpt-6.3-astra",
           "permission_mode": "default",
           "session_id": "<uuid>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-38-<uuid>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-25-<uuid>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -16699,7 +16699,7 @@
             "sandbox_permissions": "require_escalated"
           },
           "tool_name": "Bash",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-37-<uuid>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-24-<uuid>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -16748,7 +16748,7 @@
           "hook_event_name": "PostCompact",
           "model": "gpt-6.3-astra",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl",
           "trigger": "auto",
           "turn_id": "<uuid>"
         },
@@ -16796,7 +16796,7 @@
           "tool_name": "collaborationspawn_agent",
           "tool_response": "{\"task_name\":\"<machine-path>\"}",
           "tool_use_id": "call_hooks_3",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -16851,7 +16851,7 @@
           "hook_event_name": "PreCompact",
           "model": "gpt-6.3-astra",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl",
           "trigger": "auto",
           "turn_id": "<uuid>"
         },
@@ -16902,7 +16902,7 @@
           },
           "tool_name": "collaborationspawn_agent",
           "tool_use_id": "call_hooks_3",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -16955,7 +16955,7 @@
           "hook_event_name": "SessionEnd",
           "reason": "other",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl"
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl"
         },
         "fired": true,
         "keys": [
@@ -16995,7 +16995,7 @@
           "permission_mode": "default",
           "session_id": "<thread>",
           "source": "startup",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl"
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl"
         },
         "fired": true,
         "keys": [
@@ -17040,7 +17040,7 @@
           "permission_mode": "default",
           "session_id": "<thread>",
           "stop_hook_active": false,
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -17086,7 +17086,7 @@
           "model": "gpt-6.3-astra",
           "permission_mode": "default",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<uuid>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-24-<uuid>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -17126,7 +17126,7 @@
         },
         "example": {
           "agent_id": "<uuid>",
-          "agent_transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<uuid>.jsonl",
+          "agent_transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-24-<uuid>.jsonl",
           "agent_type": "default",
           "cwd": "<repo>",
           "hook_event_name": "SubagentStop",
@@ -17135,7 +17135,7 @@
           "permission_mode": "default",
           "session_id": "<thread>",
           "stop_hook_active": false,
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -17191,7 +17191,7 @@
           "permission_mode": "default",
           "prompt": "<prompt>",
           "session_id": "<thread>",
-          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T14-57-36-<thread>.jsonl",
+          "transcript_path": "<codex-home>/sessions/2026/12/23/rollout-2026-12-23T21-14-23-<thread>.jsonl",
           "turn_id": "<uuid>"
         },
         "fired": true,
@@ -18169,7 +18169,7 @@
         ]
       },
       "codex doctor": {
-        "description": "Diagnose local Codex installation, config, auth, and runtime health",
+        "description": "WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2) Diagnose local Codex installation, config, auth, and runtime health",
         "helped": true,
         "options": {
           "--all": {
@@ -20249,7 +20249,7 @@
       "debug -h": "Debugging tools\n\nUsage: codex debug [OPTIONS] <COMMAND>\n\nCommands:\n  models        Render the raw model catalog as JSON\n  app-server    Tooling: helps debug the app server\n  prompt-input  Render the model-visible prompt input list as JSON\n  help          Print this message or the help of the given subcommand(s)\n\nOptions:\n  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n      --enable <FEATURE>    Enable a feature (repeatable)\n      --disable <FEATURE>   Disable a feature (repeatable)\n  -h, --help                Print help (see more with '--help')\n",
       "delete --help": "Permanently delete a saved session by id or session name\n\nUsage: codex delete [OPTIONS] <SESSION>\n\nArguments:\n  <SESSION>\n          Session id (UUID) or session name. UUIDs take precedence if it parses\n\nOptions:\n      --remote <ADDR>\n          Connect the TUI to a remote app server endpoint.\n          \n          Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n\n      --enable <FEATURE>\n          Enable a feature (repeatable)\n\n      --remote-auth-token-env <ENV_VAR>\n          Name of the environment variable containing the bearer token to send to a remote app\n          server websocket\n\n      --disable <FEATURE>\n          Disable a feature (repeatable)\n\n  -i, --image <FILE>...\n          Optional image(s) to attach to the initial prompt\n\n  -m, --model <MODEL>\n          Model the agent should use\n\n      --oss\n          Use open-source provider\n\n      --local-provider <OSS_PROVIDER>\n          Specify which local provider to use (lmstudio or ollama). If not specified with --oss,\n          will use config default or show selection\n\n  -p, --profile <CONFIG_PROFILE_V2>\n          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n\n  -s, --sandbox <SANDBOX_MODE>\n          Select the sandbox policy to use when executing model-generated shell commands\n          \n          [possible values: read-only, workspace-write, danger-full-access]\n\n      --approve-for-me\n          Route approval requests through automatic review using the workspace-write sandbox\n\n      --dangerously-bypass-approvals-and-sandbox\n          Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n          DANGEROUS. Intended solely for running in environments that are externally sandboxed\n\n      --dangerously-bypass-hook-trust\n          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n          Intended only for automation that already vets hook sources\n\n  -C, --cd <DIR>\n          Tell the agent to use the specified directory as its working root\n\n      --add-dir <DIR>\n          Additional directories that should be writable alongside the primary workspace\n\n      --strict-config\n          Error out when config.toml contains fields that are not recognized by this version of\n          Codex\n\n  -c, --config <key=value>\n          Deprecated. Override a legacy configuration key.\n          \n          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n          Values are parsed as TOML or, if parsing fails, as literal strings.\n\n      --force\n          Delete without prompting. SESSION must be a UUID\n\n  -h, --help\n          Print help (see a summary with '-h')\n",
       "delete -h": "Permanently delete a saved session by id or session name\n\nUsage: codex delete [OPTIONS] <SESSION>\n\nArguments:\n  <SESSION>  Session id (UUID) or session name. UUIDs take precedence if it parses\n\nOptions:\n      --remote <ADDR>\n          Connect the TUI to a remote app server endpoint\n      --enable <FEATURE>\n          Enable a feature (repeatable)\n      --remote-auth-token-env <ENV_VAR>\n          Name of the environment variable containing the bearer token to send to a remote app\n          server websocket\n      --disable <FEATURE>\n          Disable a feature (repeatable)\n  -i, --image <FILE>...\n          Optional image(s) to attach to the initial prompt\n  -m, --model <MODEL>\n          Model the agent should use\n      --oss\n          Use open-source provider\n      --local-provider <OSS_PROVIDER>\n          Specify which local provider to use (lmstudio or ollama). If not specified with --oss,\n          will use config default or show selection\n  -p, --profile <CONFIG_PROFILE_V2>\n          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n  -s, --sandbox <SANDBOX_MODE>\n          Select the sandbox policy to use when executing model-generated shell commands [possible\n          values: read-only, workspace-write, danger-full-access]\n      --approve-for-me\n          Route approval requests through automatic review using the workspace-write sandbox\n      --dangerously-bypass-approvals-and-sandbox\n          Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n          DANGEROUS. Intended solely for running in environments that are externally sandboxed\n      --dangerously-bypass-hook-trust\n          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n          Intended only for automation that already vets hook sources\n  -C, --cd <DIR>\n          Tell the agent to use the specified directory as its working root\n      --add-dir <DIR>\n          Additional directories that should be writable alongside the primary workspace\n      --strict-config\n          Error out when config.toml contains fields that are not recognized by this version of\n          Codex\n  -c, --config <key=value>\n          Deprecated. Override a legacy configuration key\n      --force\n          Delete without prompting. SESSION must be a UUID\n  -h, --help\n          Print help (see more with '--help')\n",
-      "doctor --help": "Diagnose local Codex installation, config, auth, and runtime health\n\nUsage: codex doctor [OPTIONS]\n\nOptions:\n  -c, --config <key=value>\n          Deprecated. Override a legacy configuration key.\n          \n          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n          Values are parsed as TOML or, if parsing fails, as literal strings.\n\n      --enable <FEATURE>\n          Enable a feature (repeatable)\n\n      --json\n          Emit a redacted machine-readable report\n\n      --disable <FEATURE>\n          Disable a feature (repeatable)\n\n      --network-only\n          Run config, network environment, provider HTTP, and Responses WebSocket checks\n\n      --summary\n          Only show grouped check rows and the final count summary\n\n      --all\n          Expand long lists in detailed human output\n\n      --no-color\n          Disable ANSI color in human output\n\n      --ascii\n          Use ASCII status labels and separators in human output\n\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "doctor --help": "WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2)\nDiagnose local Codex installation, config, auth, and runtime health\n\nUsage: codex doctor [OPTIONS]\n\nOptions:\n  -c, --config <key=value>\n          Deprecated. Override a legacy configuration key.\n          \n          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n          Values are parsed as TOML or, if parsing fails, as literal strings.\n\n      --enable <FEATURE>\n          Enable a feature (repeatable)\n\n      --json\n          Emit a redacted machine-readable report\n\n      --disable <FEATURE>\n          Disable a feature (repeatable)\n\n      --network-only\n          Run config, network environment, provider HTTP, and Responses WebSocket checks\n\n      --summary\n          Only show grouped check rows and the final count summary\n\n      --all\n          Expand long lists in detailed human output\n\n      --no-color\n          Disable ANSI color in human output\n\n      --ascii\n          Use ASCII status labels and separators in human output\n\n  -h, --help\n          Print help (see a summary with '-h')\n",
       "doctor -h": "Diagnose local Codex installation, config, auth, and runtime health\n\nUsage: codex doctor [OPTIONS]\n\nOptions:\n  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n      --enable <FEATURE>    Enable a feature (repeatable)\n      --json                Emit a redacted machine-readable report\n      --disable <FEATURE>   Disable a feature (repeatable)\n      --network-only        Run config, network environment, provider HTTP, and Responses WebSocket\n                            checks\n      --summary             Only show grouped check rows and the final count summary\n      --all                 Expand long lists in detailed human output\n      --no-color            Disable ANSI color in human output\n      --ascii               Use ASCII status labels and separators in human output\n  -h, --help                Print help (see more with '--help')\n",
       "exec --help": "Run Codex non-interactively\n\nUsage: codex exec [OPTIONS] [PROMPT]\n       codex exec [OPTIONS] <COMMAND> [ARGS]\n\nCommands:\n  resume  Resume a previous session by id or pick the most recent with --last\n  fork    Fork a previous session by id into a new session\n  review  Run a code review against the current repository\n  help    Print this message or the help of the given subcommand(s)\n\nArguments:\n  [PROMPT]\n          Initial instructions for the agent. If not provided as an argument (or if `-` is used),\n          instructions are read from stdin. If stdin is piped and a prompt is also provided, stdin\n          is appended as a `<stdin>` block\n\nOptions:\n  -c, --config <key=value>\n          Deprecated. Override a legacy configuration key.\n          \n          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n          Values are parsed as TOML or, if parsing fails, as literal strings.\n\n      --web-search <MODE>\n          Select the built-in web search mode for local exec. Full access can promote cached to live\n          \n          [possible values: disabled, cached, indexed, live]\n\n      --approvals-reviewer <APPROVALS_REVIEWER>\n          Choose the reviewer for on-request or granular approvals in local exec. Resume saves it\n          \n          [possible values: user, auto-review, auto_review]\n\n      --enable <FEATURE>\n          Enable a feature (repeatable)\n\n      --disable <FEATURE>\n          Disable a feature (repeatable)\n\n      --read-memories\n          Read saved memories for a new local prompt or review when memories are enabled\n\n      --no-read-memories\n          Skip reading saved memories for a new local prompt or review\n\n      --service-tier <TIER>\n          Request a service tier for a new local prompt, fork, or review (e.g. fast or flex)\n\n      --subagents\n          Enable subagent tools by default for a new local thread.\n          \n          With models that use the legacy tool selection, features.multi_agent=false can keep the\n          tools disabled.\n\n      --no-subagents\n          Disable subagent tools by default for a new local thread.\n          \n          The thread can retain this choice on resume and fork. Enabling features.multi_agent_v2\n          takes precedence over this preference.\n\n      --cloud\n          Open the session on Codex Cloud\n\n      --env <ENV_ID>\n          Use this saved Cloud environment when starting a thread with --cloud\n\n      --reasoning-summary <REASONING_SUMMARY>\n          Set the reasoning summary in local exec and review. On resume, replaces the saved summary\n          \n          [possible values: auto, concise, detailed, none]\n\n      --verbosity <VERBOSITY>\n          Set response detail for supported models in local exec and review\n          \n          [possible values: low, medium, high]\n\n      --effort <LEVEL>\n          Reasoning effort for the conversation (for example, high). Cloud saves it on the thread\n\n      --remote <ADDR>\n          Connect to an existing app server. New turns inherit the thread's model and effort. Use\n          --model and --effort to update those defaults. A prompt joining an active goal turn uses\n          that turn's settings\n\n      --remote-auth-token-env <ENV_VAR>\n          Environment variable containing the remote WebSocket bearer token\n\n      --strict-config\n          Error out when config.toml contains fields that are not recognized by this version of\n          Codex\n\n  -i, --image <FILE>...\n          Optional image(s) to attach to the initial prompt\n\n  -m, --model <MODEL>\n          Model the agent should use\n\n      --oss\n          Use open-source provider\n\n      --local-provider <OSS_PROVIDER>\n          Specify which local provider to use (lmstudio or ollama). If not specified with --oss,\n          will use config default or show selection\n\n  -p, --profile <CONFIG_PROFILE_V2>\n          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n\n  -s, --sandbox <SANDBOX_MODE>\n          Select the sandbox policy to use when executing model-generated shell commands\n          \n          [possible values: read-only, workspace-write, danger-full-access]\n\n      --approve-for-me\n          Route approval requests through automatic review using the workspace-write sandbox\n\n      --dangerously-bypass-approvals-and-sandbox\n          Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n          DANGEROUS. Intended solely for running in environments that are externally sandboxed\n\n      --dangerously-bypass-hook-trust\n          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n          Intended only for automation that already vets hook sources\n\n  -C, --cd <DIR>\n          Tell the agent to use the specified directory as its working root\n\n      --worktree\n          Run the session in a new managed Git worktree\n\n      --add-dir <DIR>\n          Additional directories that should be writable alongside the primary workspace\n\n      --thread-source <SOURCE>\n          Source classification for newly created or forked threads\n\n      --cyber-access-program <PROGRAM>\n          Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to\n          use server defaults. Not supported with review; fork requires a prompt\n          \n          [possible values: standard, daybreak_blue, daybreak_red]\n\n      --skip-git-repo-check\n          Allow running Codex outside a Git repository\n\n      --trust\n          Save trust for this project and future chats, including MCP commands outside the sandbox.\n          Persists even with --ephemeral. Does not override an explicitly untrusted project\n\n      --ephemeral\n          Run without persisting session files to disk\n\n      --ignore-user-config\n          Do not load `$CODEX_HOME/config.toml`; auth still uses `CODEX_HOME`\n\n      --ignore-rules\n          Do not load user or project execpolicy `.rules` files\n\n      --output-schema <FILE>\n          Path to a JSON Schema file describing the model's final response shape. Not supported with\n          review\n\n      --color <COLOR>\n          Specifies color settings for use in the output\n          \n          [default: auto]\n          [possible values: always, never, auto]\n\n      --json\n          Print events to stdout as JSONL\n\n  -o, --output-last-message <FILE>\n          Specifies file where the last message from the agent should be written\n\n  -h, --help\n          Print help (see a summary with '-h')\n\n  -V, --version\n          Print version\n",
       "exec -h": "Run Codex non-interactively\n\nUsage: codex exec [OPTIONS] [PROMPT]\n       codex exec [OPTIONS] <COMMAND> [ARGS]\n\nCommands:\n  resume  Resume a previous session by id or pick the most recent with --last\n  fork    Fork a previous session by id into a new session\n  review  Run a code review against the current repository\n  help    Print this message or the help of the given subcommand(s)\n\nArguments:\n  [PROMPT]  Initial instructions for the agent. If not provided as an argument (or if `-` is used),\n            instructions are read from stdin. If stdin is piped and a prompt is also provided, stdin\n            is appended as a `<stdin>` block\n\nOptions:\n  -c, --config <key=value>\n          Deprecated. Override a legacy configuration key\n      --web-search <MODE>\n          Select the built-in web search mode for local exec. Full access can promote cached to live\n          [possible values: disabled, cached, indexed, live]\n      --approvals-reviewer <APPROVALS_REVIEWER>\n          Choose the reviewer for on-request or granular approvals in local exec. Resume saves it\n          [possible values: user, auto-review, auto_review]\n      --enable <FEATURE>\n          Enable a feature (repeatable)\n      --disable <FEATURE>\n          Disable a feature (repeatable)\n      --read-memories\n          Read saved memories for a new local prompt or review when memories are enabled\n      --no-read-memories\n          Skip reading saved memories for a new local prompt or review\n      --service-tier <TIER>\n          Request a service tier for a new local prompt, fork, or review (e.g. fast or flex)\n      --subagents\n          Enable subagent tools by default for a new local thread\n      --no-subagents\n          Disable subagent tools by default for a new local thread\n      --cloud\n          Open the session on Codex Cloud\n      --env <ENV_ID>\n          Use this saved Cloud environment when starting a thread with --cloud\n      --reasoning-summary <REASONING_SUMMARY>\n          Set the reasoning summary in local exec and review. On resume, replaces the saved summary\n          [possible values: auto, concise, detailed, none]\n      --verbosity <VERBOSITY>\n          Set response detail for supported models in local exec and review [possible values: low,\n          medium, high]\n      --effort <LEVEL>\n          Reasoning effort for the conversation (for example, high). Cloud saves it on the thread\n      --remote <ADDR>\n          Connect to an existing app server. New turns inherit the thread's model and effort. Use\n          --model and --effort to update those defaults. A prompt joining an active goal turn uses\n          that turn's settings\n      --remote-auth-token-env <ENV_VAR>\n          Environment variable containing the remote WebSocket bearer token\n      --strict-config\n          Error out when config.toml contains fields that are not recognized by this version of\n          Codex\n  -i, --image <FILE>...\n          Optional image(s) to attach to the initial prompt\n  -m, --model <MODEL>\n          Model the agent should use\n      --oss\n          Use open-source provider\n      --local-provider <OSS_PROVIDER>\n          Specify which local provider to use (lmstudio or ollama). If not specified with --oss,\n          will use config default or show selection\n  -p, --profile <CONFIG_PROFILE_V2>\n          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n  -s, --sandbox <SANDBOX_MODE>\n          Select the sandbox policy to use when executing model-generated shell commands [possible\n          values: read-only, workspace-write, danger-full-access]\n      --approve-for-me\n          Route approval requests through automatic review using the workspace-write sandbox\n      --dangerously-bypass-approvals-and-sandbox\n          Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n          DANGEROUS. Intended solely for running in environments that are externally sandboxed\n      --dangerously-bypass-hook-trust\n          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n          Intended only for automation that already vets hook sources\n  -C, --cd <DIR>\n          Tell the agent to use the specified directory as its working root\n      --worktree\n          Run the session in a new managed Git worktree\n      --add-dir <DIR>\n          Additional directories that should be writable alongside the primary workspace\n      --thread-source <SOURCE>\n          Source classification for newly created or forked threads\n      --cyber-access-program <PROGRAM>\n          Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to\n          use server defaults. Not supported with review; fork requires a prompt [possible values:\n          standard, daybreak_blue, daybreak_red]\n      --skip-git-repo-check\n          Allow running Codex outside a Git repository\n      --trust\n          Save trust for this project and future chats, including MCP commands outside the sandbox.\n          Persists even with --ephemeral. Does not override an explicitly untrusted project\n      --ephemeral\n          Run without persisting session files to disk\n      --ignore-user-config\n          Do not load `$CODEX_HOME/config.toml`; auth still uses `CODEX_HOME`\n      --ignore-rules\n          Do not load user or project execpolicy `.rules` files\n      --output-schema <FILE>\n          Path to a JSON Schema file describing the model's final response shape. Not supported with\n          review\n      --color <COLOR>\n          Specifies color settings for use in the output [default: auto] [possible values: always,\n          never, auto]\n      --json\n          Print events to stdout as JSONL\n  -o, --output-last-message <FILE>\n          Specifies file where the last message from the agent should be written\n  -h, --help\n          Print help (see more with '--help')\n  -V, --version\n          Print version\n",
@@ -27001,9 +27001,14 @@
   },
   "storage": {
     "goals": {
-      "files": 1,
+      "files": 3,
       "format": "sqlite",
       "path": "<codex-home>/goals_1.sqlite",
+      "paths": [
+        "<codex-home>/goals_1.sqlite",
+        "<codex-home>/goals_1.sqlite-shm",
+        "<codex-home>/goals_1.sqlite-wal"
+      ],
       "tables": {
         "_sqlx_migrations": [
           "checksum",
@@ -27739,9 +27744,14 @@
       }
     },
     "turn_metadata": {
-      "files": 1,
+      "files": 3,
       "format": "sqlite",
       "path": "<codex-home>/turn_metadata_1.sqlite",
+      "paths": [
+        "<codex-home>/turn_metadata_1.sqlite",
+        "<codex-home>/turn_metadata_1.sqlite-shm",
+        "<codex-home>/turn_metadata_1.sqlite-wal"
+      ],
       "tables": {
         "facts": [
           "fact_index",
@@ -27777,13 +27787,13 @@
       },
       "dropped": {
         "dev": 387,
-        "helpers": 2008,
+        "helpers": 2070,
         "hooks": 838,
         "libraries": 29647,
         "machine": 327,
         "path-search": 247,
         "self": 46,
-        "system": 449,
+        "system": 443,
         "test": 58
       },
       "exec": {
@@ -32898,6 +32908,16 @@
           ]
         },
         "<tmp>/etilqs_<hash>": {
+          "ops": [
+            "stat",
+            "write",
+            "delete"
+          ],
+          "phases": [
+            "startup"
+          ]
+        },
+        "<tmp>/etilqs_<id>": {
           "ops": [
             "stat",
             "write",
@@ -76916,8 +76936,8 @@
       },
       "dropped": {
         "dev": 92,
-        "helpers": 14,
-        "hooks": 385,
+        "helpers": 16,
+        "hooks": 384,
         "libraries": 571,
         "machine": 3,
         "path-search": 164,
@@ -76925,7 +76945,7 @@
         "sandbox-setup": 1258,
         "self": 257,
         "sys": 22,
-        "system": 63,
+        "system": 65,
         "test": 23
       },
       "exec": {
@@ -77900,7 +77920,8 @@
             "write"
           ],
           "phases": [
-            "startup"
+            "startup",
+            "exit"
           ]
         },
         "<codex-home>/goals_1.sqlite-wal": {
@@ -77998,15 +78019,18 @@
             "write"
           ],
           "phases": [
-            "startup"
+            "startup",
+            "exit"
           ]
         },
         "<codex-home>/memories_1.sqlite-wal": {
           "ops": [
+            "read",
             "create"
           ],
           "phases": [
-            "startup"
+            "startup",
+            "exit"
           ]
         },
         "<codex-home>/memories_v2_1.sqlite": {
@@ -79189,7 +79213,8 @@
             "write"
           ],
           "phases": [
-            "turn"
+            "startup",
+            "exit"
           ]
         },
         "<codex-home>/turn_metadata_1.sqlite-wal": {
@@ -79261,6 +79286,18 @@
           ],
           "programs": [
             "bash"
+          ]
+        },
+        "<home>/.config/git/attributes": {
+          "ops": [
+            "probe"
+          ],
+          "phases": [
+            "startup",
+            "turn"
+          ],
+          "programs": [
+            "git"
           ]
         },
         "<home>/.config/git/ignore": {
@@ -79542,6 +79579,18 @@
             "denied"
           ],
           "phases": [
+            "turn"
+          ],
+          "programs": [
+            "git"
+          ]
+        },
+        "<repo>/.git/info/attributes": {
+          "ops": [
+            "probe"
+          ],
+          "phases": [
+            "startup",
             "turn"
           ],
           "programs": [
@@ -79893,6 +79942,18 @@
             "git"
           ]
         },
+        "<repo>/.gitattributes": {
+          "ops": [
+            "probe"
+          ],
+          "phases": [
+            "startup",
+            "turn"
+          ],
+          "programs": [
+            "git"
+          ]
+        },
         "<repo>/.gitignore": {
           "ops": [
             "probe"
@@ -79934,7 +79995,8 @@
         },
         "<repo>/README.md": {
           "ops": [
-            "stat"
+            "stat",
+            "read"
           ],
           "phases": [
             "startup",
@@ -80263,7 +80325,25 @@
     "heuristic": [
       "runtime",
       "sdk",
-      "env_vars"
+      "env_vars",
+      "models"
+    ],
+    "models": [
+      "codex-auto-review",
+      "gpt-5.5",
+      "gpt-5.6-luna",
+      "gpt-5.6-sol",
+      "gpt-5.6-terra",
+      "gpt-6-astra",
+      "gpt-6-luna",
+      "gpt-6-sol",
+      "gpt-6.1-sol",
+      "gpt-6.1-terra",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
+      "gpt-6.3-astra",
+      "gpt-daybreak-blue-latest",
+      "gpt-daybreak-red-latest"
     ],
     "runtime": "rust",
     "rustc_commit": "<hex>",
@@ -80294,7 +80374,7 @@
         "sha256": "b56f50f76177f32bcd23ef1bf0a2ecde5dcf1ced0e2296b5b20f812926cd8480",
         "subject": "Developer ID Application: OpenAI OpCo, LLC (2DC432GLL2)"
       },
-      "checked_at": "2026-12-23T14:57:18.898625Z",
+      "checked_at": "2026-12-23T21:13:55.100406Z",
       "format": "developer-id",
       "hardened_runtime": true,
       "identifier": "codex",
@@ -80317,8 +80397,7 @@
         "id": "global.placement",
         "label": "Global mode: every session placed in its project",
         "platform": "darwin/arm64",
-        "result": "not run",
-        "why": "Terma setup failed before the compatibility check could run"
+        "result": "pass"
       },
       {
         "id": "global.placement",

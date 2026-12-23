@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T19:30:29.050970943Z",
+  "generated_at": "2026-12-23T21:24:41.364070173Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -41,10 +41,10 @@
         "to": "2.1.357",
         "at": "2026-12-23T16:07:47.440103649Z",
         "released_at": "2026-12-23T02:55:03.622Z",
-        "changes": 6,
+        "changes": 4,
         "categories": {
           "network": 2,
-          "support": 4
+          "support": 2
         }
       }
     },
@@ -92,15 +92,15 @@
       "last_change": {
         "from": "0.179.0",
         "to": "0.180.0",
-        "at": "2026-12-23T15:07:59.579007608Z",
+        "at": "2026-12-23T21:24:41.364070173Z",
         "released_at": "2026-12-23T01:52:57.45Z",
-        "changes": 81,
+        "changes": 78,
         "categories": {
           "binary": 1,
-          "cli": 34,
+          "cli": 36,
           "config": 15,
-          "filesystem": 11,
-          "support": 3,
+          "filesystem": 7,
+          "support": 2,
           "telemetry": 17
         }
       }

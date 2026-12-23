@@ -16,10 +16,10 @@
       "to": "2.1.357",
       "at": "2026-12-23T16:07:47.440103649Z",
       "released_at": "2026-12-23T02:55:03.622Z",
-      "changes": 6,
+      "changes": 4,
       "categories": {
         "network": 2,
-        "support": 4
+        "support": 2
       }
     }
   },
@@ -34,16 +34,16 @@
       ],
       "support": "supported",
       "previous": "2.1.356",
-      "changes": 6,
+      "changes": 4,
       "categories": {
         "network": 2,
-        "support": 4
+        "support": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 6
+        "notable": 4
       },
       "undocumented": 2,
       "highlights": [

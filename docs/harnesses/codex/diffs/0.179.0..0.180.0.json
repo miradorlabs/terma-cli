@@ -3,7 +3,7 @@
   "harness": "codex",
   "from": "0.179.0",
   "to": "0.180.0",
-  "generated_at": "2026-12-23T19:30:29.050970943Z",
+  "generated_at": "2026-12-23T21:24:41.364070173Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.179.0...rust-v0.180.0"
   },
@@ -19,22 +19,22 @@
     }
   },
   "summary": {
-    "changes": 81,
+    "changes": 78,
     "categories": {
       "binary": 1,
-      "cli": 34,
+      "cli": 36,
       "config": 15,
-      "filesystem": 11,
-      "support": 3,
+      "filesystem": 7,
+      "support": 2,
       "telemetry": 17
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
-      "informational": 70,
-      "notable": 11
+      "informational": 68,
+      "notable": 10
     },
-    "undocumented": 32
+    "undocumented": 31
   },
   "changes": [
     {
@@ -918,6 +918,38 @@
       "documented": true
     },
     {
+      "id": "cli.commands.codex doctor.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "codex doctor",
+        "description"
+      ],
+      "title": "Description of `codex doctor` changed",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Diagnose local Codex installation, config, auth, and runtime health\n+WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2) Diagnose local Codex installation, config, auth, and runtime health\n",
+      "stats": {
+        "added_chars": 88,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/arg0/src/lib.rs",
+            "line": 199,
+            "url": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/arg0/src/lib.rs#L199"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
       "id": "cli.commands.codex exec.options.--approvals-reviewer",
       "category": "cli",
       "op": "added",
@@ -1742,6 +1774,37 @@
       "documented": true
     },
     {
+      "id": "cli.help.doctor --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "doctor --help"
+      ],
+      "title": "Full help text of `doctor --help` changed (+88 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2)\n Diagnose local Codex installation, config, auth, and runtime health\n \n Usage: codex doctor [OPTIONS]\n",
+      "stats": {
+        "added_chars": 88,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/arg0/src/lib.rs",
+            "line": 199,
+            "url": "https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/arg0/src/lib.rs#L199"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
       "id": "cli.help.exec --help",
       "category": "cli",
       "op": "changed",
@@ -2413,36 +2476,6 @@
       "documented": true
     },
     {
-      "id": "filesystem.linux/amd64.paths.<home>/.config/git/attributes",
-      "category": "filesystem",
-      "op": "removed",
-      "path": [
-        "filesystem",
-        "linux/amd64",
-        "paths",
-        "<home>/.config/git/attributes"
-      ],
-      "title": "No longer looks for ~/.config/git/attributes (linux/amd64)",
-      "impact": "informational",
-      "before": {
-        "ops": [
-          "probe"
-        ],
-        "phases": [
-          "startup",
-          "turn"
-        ],
-        "programs": [
-          "git"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": true
-    },
-    {
       "id": "filesystem.linux/amd64.paths.<repo>/.agents.ops.create",
       "category": "filesystem",
       "op": "added",
@@ -2500,87 +2533,6 @@
       "impact": "informational",
       "before": null,
       "after": "create",
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": true
-    },
-    {
-      "id": "filesystem.linux/amd64.paths.<repo>/.git/info/attributes",
-      "category": "filesystem",
-      "op": "removed",
-      "path": [
-        "filesystem",
-        "linux/amd64",
-        "paths",
-        "<repo>/.git/info/attributes"
-      ],
-      "title": "No longer looks for <repo>/.git/info/attributes (linux/amd64)",
-      "impact": "informational",
-      "before": {
-        "ops": [
-          "probe"
-        ],
-        "phases": [
-          "startup",
-          "turn"
-        ],
-        "programs": [
-          "git"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": true
-    },
-    {
-      "id": "filesystem.linux/amd64.paths.<repo>/.gitattributes",
-      "category": "filesystem",
-      "op": "removed",
-      "path": [
-        "filesystem",
-        "linux/amd64",
-        "paths",
-        "<repo>/.gitattributes"
-      ],
-      "title": "No longer looks for <repo>/.gitattributes (linux/amd64)",
-      "impact": "informational",
-      "before": {
-        "ops": [
-          "probe"
-        ],
-        "phases": [
-          "startup",
-          "turn"
-        ],
-        "programs": [
-          "git"
-        ]
-      },
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "filesystem.linux/amd64.paths.<repo>/README.md.ops.read",
-      "category": "filesystem",
-      "op": "removed",
-      "path": [
-        "filesystem",
-        "linux/amd64",
-        "paths",
-        "<repo>/README.md",
-        "ops",
-        "read"
-      ],
-      "title": "No longer reads <repo>/README.md (linux/amd64)",
-      "impact": "informational",
-      "before": "read",
-      "after": null,
       "text_diff": null,
       "terma": null,
       "source": null,
@@ -2691,29 +2643,6 @@
       "terma": {
         "capabilities": [
           "global.managed"
-        ]
-      },
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "support.capabilities.global.placement@darwin/arm64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.placement@darwin/arm64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.placement"
         ]
       },
       "source": null,

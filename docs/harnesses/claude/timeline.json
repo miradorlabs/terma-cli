@@ -31,26 +31,10 @@
           "documented": false
         },
         {
-          "id": "support.capabilities.global.commits@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every commit carries its session now not run on linux/amd64",
-          "impact": "notable",
-          "documented": false
-        },
-        {
           "id": "support.capabilities.global.placement@darwin/arm64.result",
           "category": "support",
           "op": "changed",
           "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "support.capabilities.global.placement@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
           "impact": "notable",
           "documented": false
         }

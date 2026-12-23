@@ -3,7 +3,7 @@
   "harness": "claude",
   "from": "2.1.356",
   "to": "2.1.357",
-  "generated_at": "2026-12-23T19:30:29.050970943Z",
+  "generated_at": "2026-12-23T21:24:41.364070173Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
@@ -21,16 +21,16 @@
     }
   },
   "summary": {
-    "changes": 6,
+    "changes": 4,
     "categories": {
       "network": 2,
-      "support": 4
+      "support": 2
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 0,
-      "notable": 6
+      "notable": 4
     },
     "undocumented": 2
   },
@@ -181,29 +181,6 @@
       "documented": false
     },
     {
-      "id": "support.capabilities.global.commits@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.commits@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every commit carries its session now not run on linux/amd64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.commits"
-        ]
-      },
-      "source": null,
-      "documented": false
-    },
-    {
       "id": "support.capabilities.global.placement@darwin/arm64.result",
       "category": "support",
       "op": "changed",
@@ -214,29 +191,6 @@
         "result"
       ],
       "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
-      "impact": "notable",
-      "before": "pass",
-      "after": "not run",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "global.placement"
-        ]
-      },
-      "source": null,
-      "documented": false
-    },
-    {
-      "id": "support.capabilities.global.placement@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "global.placement@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Global mode: every session placed in its project now not run on linux/amd64",
       "impact": "notable",
       "before": "pass",
       "after": "not run",

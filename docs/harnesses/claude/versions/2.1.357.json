@@ -33,7 +33,7 @@
       "request": "2026-12-23T03:28:44.48391952Z",
       "side_requests": "2026-12-23T03:28:44.48391952Z",
       "storage": "2026-12-23T16:07:47.440103649Z",
-      "support": "2026-12-23T03:28:44.48391952Z",
+      "support": "2026-12-23T21:24:41.364070173Z",
       "telemetry": "2026-12-23T03:28:44.48391952Z",
       "tools": "2026-12-23T03:28:44.48391952Z"
     },
@@ -18490,8 +18490,7 @@
         "id": "global.commits",
         "label": "Global mode: every commit carries its session",
         "platform": "linux/amd64",
-        "result": "not run",
-        "why": "The test did not create all repository commits"
+        "result": "pass"
       },
       {
         "id": "global.placement",
@@ -18504,8 +18503,7 @@
         "id": "global.placement",
         "label": "Global mode: every session placed in its project",
         "platform": "linux/amd64",
-        "result": "not run",
-        "why": "Terma setup failed before the compatibility check could run"
+        "result": "pass"
       },
       {
         "id": "relay.cold_start",
@@ -20951,7 +20949,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-23T19:30:29.050970943Z",
+    "fetched_at": "2026-12-23T21:24:41.364070173Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"
