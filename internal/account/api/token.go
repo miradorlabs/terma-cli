@@ -182,7 +182,9 @@ func (c *Client) refreshIfCurrent(ctx context.Context, gen uint64, redeem redeem
 		if c.retired() {
 			return errRetired
 		}
-		return nil
+		if !c.Credential().Expired() {
+			return nil
+		}
 	}
 	return c.refresh(ctx, redeem)
 }

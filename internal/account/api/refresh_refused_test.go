@@ -21,6 +21,7 @@ type delayedAnswer struct {
 	status  int
 	body    string
 	seconds int
+	asDate  bool
 }
 
 const supersededBody = `{"error":{"code":"ABORTED","reason":"REFRESH_SUPERSEDED","message":"another refresh is under way"}}`
@@ -46,7 +47,9 @@ func (d *delayingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	a := httptest.NewRecorder()
-	if d.answer.seconds > 0 {
+	if d.answer.asDate {
+		a.Header().Set("Retry-After", time.Now().Add(time.Duration(d.answer.seconds)*time.Second).UTC().Format(http.TimeFormat))
+	} else if d.answer.seconds > 0 {
 		a.Header().Set("Retry-After", strconv.Itoa(d.answer.seconds))
 	}
 	a.WriteHeader(d.answer.status)
@@ -150,6 +153,25 @@ func TestARefusedTokenIsForgottenOnceTheStoredSignInMovesOn(t *testing.T) {
 	})
 }
 
+func TestARefreshThatWaitedBehindAFailedOneDoesNotSucceedOnAnExpiredToken(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := &delayingTransport{srv: newRotationServer(), offline: true}
+		c := startProcess(t, signedInDir(t, expiredPair()), d)
+		peer := storedPair(t, c)
+		peer.AccessToken, peer.RefreshToken = "access-peer", "refresh-peer"
+		if err := auth.UpdateCredential(c.dir, config.DefaultProfile, peer); err != nil {
+			t.Fatal(err)
+		}
+		waiting := c.currentGen()
+		expired := func(_, current *auth.Credential) bool { return current.Expired() }
+		for range 2 {
+			if err := c.refreshIfCurrent(t.Context(), waiting, expired); err == nil || errors.Is(err, auth.ErrNotLoggedIn) {
+				t.Fatalf("a refresh that adopted an expired token = %v, want its failure", err)
+			}
+		}
+	})
+}
+
 func TestNothingIsSentBeforeTheServersDelayIsOver(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -163,6 +185,8 @@ func TestNothingIsSentBeforeTheServersDelayIsOver(t *testing.T) {
 		{"bare 401", false, delayedAnswer{status: 401, seconds: 420}, 420 * time.Second, false, tokenPath},
 		{"superseded", false, delayedAnswer{status: 409, body: supersededBody, seconds: 420}, 420 * time.Second, true, recoverPath},
 		{"bare 401 on recovery", true, delayedAnswer{status: 401, seconds: 420}, 420 * time.Second, true, recoverPath},
+		{"429 until a date", false, delayedAnswer{status: 429, seconds: 420, asDate: true}, 420 * time.Second, false, tokenPath},
+		{"superseded until a date", false, delayedAnswer{status: 409, body: supersededBody, seconds: 420, asDate: true}, 420 * time.Second, true, recoverPath},
 		{"429 capped", false, delayedAnswer{status: 429, seconds: 1 << 30}, time.Hour, false, tokenPath},
 		{"503 capped", false, delayedAnswer{status: 503, seconds: 1 << 30}, time.Hour, true, recoverPath},
 		{"bare 401 on recovery capped", true, delayedAnswer{status: 401, seconds: 1 << 30}, time.Hour, true, recoverPath},

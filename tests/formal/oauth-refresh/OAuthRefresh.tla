@@ -528,8 +528,8 @@ AcquireRefreshing(w) ==
             /\ wPC' = [wPC EXCEPT ![w] = "done"]
             /\ wResult' = [wResult EXCEPT ![w] = "err_retired"]
             /\ UNCHANGED <<procRefreshing, wHeldTok, wHeldSession, badRetiredAccepted>>
-       ELSE IF wRefusedTok[w] = 0 /\ cTokenGen[p] # wGen[w]
-       THEN \* token.go:178-183: another goroutine in this process already replaced the pair;
+       ELSE IF wRefusedTok[w] = 0 /\ cTokenGen[p] # wGen[w] /\ ~cExpired[p]
+       THEN \* another goroutine in this process already replaced the pair with one still fresh;
             \* returning nil with a retired pair held would let c.do send it
             /\ wPC' = [wPC EXCEPT ![w] = "done"]
             /\ wResult' = [wResult EXCEPT ![w] = "ok"]
