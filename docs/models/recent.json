@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T21:37:17.869504703Z",
+  "generated_at": "2026-12-23T22:37:43.62508495Z",
   "events": [
+    {
+      "at": "2026-12-23T22:37:43.62508495Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 4,096 → 32,768"
+      ]
+    },
     {
       "at": "2026-12-23T21:37:17.869504703Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1920,19 +1931,6 @@
         "Replacement: now gemini-3.5-flash-lite (gemini-2.5-flash is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.5-flash-lite.)",
         "Retires: now 2026-12-01",
         "Status: now retired"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-2.0-flash-lite",
-      "vendor": "google",
-      "name": "Gemini 2.0 Flash-Lite",
-      "event": "listed",
-      "changes": 18,
-      "highlights": [
-        "Listed by its vendor again",
-        "Feature: now context caching, function calling, structured outputs",
-        "Input: now audio, images, video, text"
       ]
     }
   ]
