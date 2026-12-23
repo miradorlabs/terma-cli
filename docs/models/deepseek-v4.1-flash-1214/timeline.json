@@ -3,6 +3,29 @@
   "id": "deepseek-v4.1-flash-1214",
   "steps": [
     {
+      "at": "2026-12-23T08:16:28.489609793Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/context_window",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "context_window"
+          ],
+          "title": "Context window: 131,072 → 1,048,576",
+          "impact": "notable",
+          "before": 131072,
+          "after": 1048576,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-23T07:13:33.545196417Z",
       "event": "changed",
       "changes": [
