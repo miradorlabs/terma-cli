@@ -207,11 +207,7 @@ func (c *Client) RefreshRefused(ctx context.Context, refusedSHA256 string) error
 		return auth.ErrNotLoggedIn
 	}
 	refused := strings.ToLower(refusedSHA256)
-	c.mu.Lock()
-	if c.credential != nil && TokenSHA256(c.credential.AccessToken) == refused {
-		c.refusedAccess = refused
-	}
-	c.mu.Unlock()
+	c.noteRefused(refused)
 	unlock, err := c.lockRefresh(ctx)
 	if err != nil {
 		return err
@@ -220,6 +216,14 @@ func (c *Client) RefreshRefused(ctx context.Context, refusedSHA256 string) error
 	return c.refresh(ctx, func(_, current *auth.Credential) bool {
 		return TokenSHA256(current.AccessToken) == refused || c.needsRenewal(current)
 	})
+}
+
+func (c *Client) noteRefused(sha256Hex string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.credential != nil && TokenSHA256(c.credential.AccessToken) == sha256Hex {
+		c.refusedAccess = sha256Hex
+	}
 }
 
 func TokenSHA256(token string) string {

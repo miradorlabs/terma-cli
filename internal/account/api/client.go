@@ -256,6 +256,7 @@ func (c *Client) do(ctx context.Context, h host, method, path string, query url.
 			c.markRetired()
 			return &Meta{StatusCode: resp.StatusCode}, fmt.Errorf("%w: %w", errRetired, refusal)
 		}
+		c.noteRefused(TokenSHA256(strings.TrimPrefix(resp.Request.Header.Get("Authorization"), "Bearer ")))
 		refused := func(held, current *auth.Credential) bool {
 			return current.AccessToken == held.AccessToken || current.Expired()
 		}
@@ -349,6 +350,7 @@ func (c *Client) send(req *http.Request, method, path string) (*http.Response, e
 		}
 		return nil, fmt.Errorf("%s %s: %w", method, path, err)
 	}
+	resp.Request = req
 	return resp, nil
 }
 
