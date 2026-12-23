@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T01:10:36.67808927Z",
+  "generated_at": "2026-12-23T01:27:20.103689203Z",
   "versions": [
     {
       "harness": "claude",
       "name": "Claude Code",
       "version": "2.1.356",
       "released_at": "2026-12-22T18:39:24.378Z",
-      "captured_at": "2026-12-22T19:07:51.191488549Z",
+      "captured_at": "2026-12-23T01:27:20.103689203Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
@@ -32,8 +32,8 @@
       ],
       "signing": "valid",
       "needs_checks": true,
-      "attempted_at": "2026-12-22T19:07:51.191488549Z",
-      "attempts": 1
+      "attempted_at": "2026-12-23T01:27:20.103689203Z",
+      "attempts": 2
     },
     {
       "harness": "claude-desktop",
