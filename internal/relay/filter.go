@@ -90,6 +90,7 @@ func StampTraces(msg *tracepb.TracesData, opts StampOptions) {
 }
 
 func stampPart(p *part, opts StampOptions) {
+	strip(p, guideKeys...)
 	if opts.ProjectID != "" {
 		stamp(p, semconv.MiradorProjectIDKey, opts.ProjectID)
 	}
@@ -164,11 +165,13 @@ func ParsePartialSuccess(body []byte) (rejected int64, errMsg string, err error)
 	return rejected, errMsg, nil
 }
 
-func stripHistorical(p *part) {
-	unstamp(p, semconv.TermaSessionHistoricalKey)
+func strip(p *part, keys ...string) {
+	for _, key := range keys {
+		unstamp(p, key)
+	}
 	dropKey := func(attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
 		return slices.DeleteFunc(attrs, func(kv *commonpb.KeyValue) bool {
-			return kv.GetKey() == semconv.TermaSessionHistoricalKey
+			return slices.Contains(keys, kv.GetKey())
 		})
 	}
 	dropExemplars := func(exs []*metricspb.Exemplar) {
@@ -212,6 +215,7 @@ func stripHistorical(p *part) {
 					sm.Scope.Attributes = dropKey(sm.Scope.Attributes)
 				}
 				for _, mt := range sm.GetMetrics() {
+					mt.Metadata = dropKey(mt.Metadata)
 					for _, pt := range mt.GetSum().GetDataPoints() {
 						pt.Attributes = dropKey(pt.Attributes)
 						dropExemplars(pt.GetExemplars())

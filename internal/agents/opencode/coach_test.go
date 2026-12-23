@@ -2,7 +2,6 @@ package opencode
 
 import (
 	"bytes"
-	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,83 +13,103 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
-	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-func TestOpenCodeNotifyCarriesTheCoachOncePerSession(t *testing.T) {
-	dir := t.TempDir()
-	hookruntest.CoachOn(t, dir)
-	run := func(getenv func(string) string) string {
-		out := &bytes.Buffer{}
-		env := hookrun.Env{StateDir: dir, Cwd: t.TempDir(), Getenv: getenv, Now: time.Now(), Stdout: out, Stdin: strings.NewReader(`{"session_id":"ses_1"}`)}
-		if err := notify(context.Background(), env); err != nil {
-			t.Fatal(err)
-		}
-		return out.String()
+const ocCore = "Terma coach v10 is observing"
+
+func ocCoachRun(t *testing.T, dir, event, payload string, getenv func(string) string) string {
+	t.Helper()
+	out := &bytes.Buffer{}
+	env := hookrun.Env{StateDir: dir, Cwd: dir, Getenv: getenv, Now: time.Now(), Stdout: out, Stdin: strings.NewReader(payload)}
+	if err := (Agent{}).Events()[event](t.Context(), env); err != nil {
+		t.Fatal(err)
 	}
-	on := func(string) string { return "" }
-	off := func(k string) string {
+	return out.String()
+}
+
+func ocOn(string) string { return "" }
+
+func TestOpenCodeCoachDeliversTheCoreOnceAndAgainAfterCompaction(t *testing.T) {
+	for _, event := range []string{eventNotify, eventCoachTool} {
+		t.Run(event, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.CoachOn(t, dir)
+			take := func() string { return ocCoachRun(t, dir, event, `{"session_id":"ses_1"}`, ocOn) }
+			if got := take(); !strings.Contains(got, ocCore) {
+				t.Fatalf("first = %q", got)
+			}
+			if got := take(); got != "" {
+				t.Fatalf("second = %q", got)
+			}
+			ocCoachRun(t, dir, eventCoachCompact, `{"session_id":"ses_1"}`, ocOn)
+			if got := take(); !strings.Contains(got, ocCore) {
+				t.Fatalf("after compaction = %q", got)
+			}
+			if got := take(); got != "" {
+				t.Fatalf("after re-delivery = %q", got)
+			}
+		})
+	}
+}
+
+func TestOpenCodeCoachOffDeliversNothing(t *testing.T) {
+	dir := t.TempDir()
+	if got := ocCoachRun(t, dir, eventNotify, `{"session_id":"ses_1"}`, ocOn); got != "" {
+		t.Fatalf("coach never turned on: %q", got)
+	}
+	hookruntest.CoachOn(t, dir)
+	envOff := func(k string) string {
 		if k == coach.OffEnv {
 			return "off"
 		}
 		return ""
 	}
-	if got := run(off); got != "" {
-		t.Fatalf("coach off = %q", got)
+	if got := ocCoachRun(t, dir, eventNotify, `{"session_id":"ses_1"}`, envOff); got != "" {
+		t.Fatalf("TERMA_COACH=off = %q", got)
 	}
-	if got := run(on); !strings.Contains(got, "Terma coach v8 is on") {
-		t.Fatalf("first = %q", got)
+	if got := ocCoachRun(t, dir, eventNotify, `{"session_id":"ses_1","prompt":"terma coach off"}`, ocOn); !strings.Contains(got, "Terma coach is off") {
+		t.Fatalf("terma coach off = %q", got)
 	}
-	if got := run(on); got != "" {
-		t.Fatalf("second = %q", got)
+	for _, event := range []string{eventNotify, eventCoachTool} {
+		if got := ocCoachRun(t, dir, event, `{"session_id":"ses_1"}`, ocOn); got != "" {
+			t.Fatalf("%s after terma coach off = %q", event, got)
+		}
 	}
 }
 
-func TestOpenCodeCoachObservesErrorsUntilInjection(t *testing.T) {
-	root, dir, sp := hookruntest.Project(t)
+func TestOpenCodeCoachSkipsSubagentsAndObserveOnlyPrompts(t *testing.T) {
+	dir := t.TempDir()
 	hookruntest.CoachOn(t, dir)
-	run := func(event, payload string) string {
-		t.Helper()
-		out := &bytes.Buffer{}
-		env := hookrun.Env{StateDir: dir, Cwd: root, Spool: sp, Policy: hookruntest.Admitting(root), Getenv: func(string) string { return "" }, Stdout: out, Stdin: strings.NewReader(payload)}
-		if err := (Agent{}).Events()[event](t.Context(), env); err != nil {
-			t.Fatal(err)
-		}
-		return out.String()
-	}
-	run(eventNotify, `{"session_id":"ses_1","turn_id":"msg_user"}`)
-	evs := hookruntest.Spooled(t, sp)
-	if len(evs) != 1 || evs[0].Attrs[semconv.TermaTurnIDKey] != "msg_user" {
-		t.Fatalf("prompt nudges = %+v", evs)
-	}
-	for _, id := range []string{"a", "b", "c"} {
-		got := run(eventCoachTool, `{"session_id":"ses_1","tool":"bash","call_id":"`+id+`","failed":true,"observe_only":true,"error":"exit 1"}`)
-		if got != "" {
-			t.Fatalf("error callback printed %q", got)
+	for _, event := range []string{eventNotify, eventCoachTool} {
+		if got := ocCoachRun(t, dir, event, `{"session_id":"ses_c","parent_session_id":"ses_p"}`, ocOn); got != "" {
+			t.Fatalf("%s for a subagent = %q", event, got)
 		}
 	}
-	if evs := hookruntest.Spooled(t, sp); len(evs) != 0 {
-		t.Fatalf("error callback spooled %+v", evs)
+	if got := ocCoachRun(t, dir, eventNotify, `{"session_id":"ses_1","observe_only":true}`, ocOn); got != "" {
+		t.Fatalf("observe-only notify printed %q", got)
 	}
-	got := run(eventCoachTool, `{"session_id":"ses_1","tool":"read","call_id":"d","turn_id":"msg_user"}`)
-	if !strings.Contains(got, "has failed 3 times") {
-		t.Fatalf("pending nudge = %q", got)
-	}
-	evs = hookruntest.Spooled(t, sp)
-	if len(evs) == 0 {
-		t.Fatal("no delivered nudge")
-	}
-	for _, ev := range evs {
-		if ev.Attrs[semconv.TermaTurnIDKey] != "msg_user" {
-			t.Fatalf("nudge = %+v", ev)
-		}
+	if got := ocCoachRun(t, dir, eventCoachTool, `{"session_id":"ses_1"}`, ocOn); !strings.Contains(got, ocCore) {
+		t.Fatalf("an observe-only notify used up the core: %q", got)
 	}
 }
 
-func TestOpenCodeHeadlessPromptLeavesCoachPending(t *testing.T) {
+func TestOpenCodeObserveOnlyNotifyStillRunsACommand(t *testing.T) {
+	dir := t.TempDir()
+	hookruntest.CoachOn(t, dir)
+	if got := ocCoachRun(t, dir, eventNotify, `{"session_id":"ses_1","observe_only":true,"prompt":"terma coach off"}`, ocOn); got != "" {
+		t.Fatalf("observe-only command printed %q", got)
+	}
+	if got := ocCoachRun(t, dir, eventCoachTool, `{"session_id":"ses_1"}`, ocOn); got != "" {
+		t.Fatalf("coached after terma coach off: %q", got)
+	}
+}
+
+func TestOpenCodeHeadlessRunIsNotCoached(t *testing.T) {
 	const child = "TERMA_TEST_UNDER_OPENCODE_RUN"
 	if os.Getenv(child) != "" {
-		if got := newOCGolden(t).prompt("run task"); got != "" {
+		dir := t.TempDir()
+		hookruntest.CoachOn(t, dir)
+		if got := ocCoachRun(t, dir, eventNotify, `{"session_id":"ses_1"}`, ocOn); got != "" {
 			t.Fatalf("headless coach = %q", got)
 		}
 		return
@@ -102,9 +121,22 @@ func TestOpenCodeHeadlessPromptLeavesCoachPending(t *testing.T) {
 	if err := os.Symlink("/bin/sh", opencode); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(opencode, "-c", `"$0" -test.run='^TestOpenCodeHeadlessPromptLeavesCoachPending$' -test.v; exit $?`, os.Args[0], "run")
+	cmd := exec.Command(opencode, "-c", `"$0" -test.run='^TestOpenCodeHeadlessRunIsNotCoached$' -test.v; exit $?`, os.Args[0], "run")
 	cmd.Env = append(os.Environ(), child+"=1")
 	if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "--- PASS") {
 		t.Fatalf("under opencode run: %v\n%s", err, out)
+	}
+}
+
+func TestOpenCodeGuideReachesAnOpenSession(t *testing.T) {
+	for _, event := range []string{eventNotify, eventCoachTool} {
+		t.Run(event, func(t *testing.T) {
+			dir := t.TempDir()
+			hookruntest.GuideReachesAnOpenSession(t, dir,
+				func() string { return ocCoachRun(t, dir, event, `{"session_id":"ses_1"}`, ocOn) },
+				func() string {
+					return ocCoachRun(t, dir, event, `{"session_id":"ses_1","parent_session_id":"ses_p"}`, ocOn)
+				})
+		})
 	}
 }

@@ -146,7 +146,7 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 		_ = app.revokeSession(ctx, cfg, cred)
 		return nil, workspace{}, err
 	}
-	if err := app.storeLogin(ctx, cfg, cred, opts.storage); err != nil {
+	if err := app.storeLogin(ctx, cfg, cred, opts.storage, cmd.ErrOrStderr()); err != nil {
 		return nil, workspace{}, err
 	}
 	return cred, ws, nil
@@ -163,7 +163,7 @@ func (app *App) checkWorkspace(ctx context.Context, cfg *config.Config, cred *au
 	return client.Credential(), ws, app.nothingWasSetUp(err)
 }
 
-func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential, storage *setupStorage) error {
+func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential, storage *setupStorage, warnings io.Writer) error {
 	if err := storage.apply(app.dir); err != nil {
 		_ = app.revokeSession(ctx, cfg, cred)
 		return err
@@ -180,7 +180,9 @@ func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.C
 	}
 	err = app.pairProfile(cfg, cred.Account())
 	if replaced != nil {
-		_ = app.revokeSession(ctx, cfg, replaced)
+		if revokeErr := app.revokeSession(ctx, cfg, replaced); revokeErr != nil {
+			fmt.Fprintln(warnings, "Warning: the previous session may still be active. Sign it out from the Terma web app.")
+		}
 	}
 	if err != nil {
 		return err
@@ -249,6 +251,9 @@ func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, acce
 		_ = auth.DeleteCredentialIf(app.dir, cfg.ProfileName, cred.RefreshToken)
 		return nil, false, nil
 	}
+	if errors.Is(err, api.ErrSignInUnavailable) {
+		return nil, false, nil
+	}
 	if err != nil {
 		return nil, false, err
 	}
@@ -307,17 +312,19 @@ func fetchOrganizations(ctx context.Context, client *api.Client) ([]organization
 	return resp.Organizations, nil
 }
 
-var errRefreshInDoubt = errors.New("a refresh of this session got no answer, so its refresh token may be spent; it is left to expire")
-
 func (app *App) revokeSession(ctx context.Context, cfg *config.Config, cred *auth.Credential) error {
 	if cred.RefreshToken == "" {
 		return nil
 	}
-	if !cred.RefreshInDoubtSince.IsZero() {
-		return errRefreshInDoubt
-	}
 	if err := cred.CheckEnvironment(cfg.AuthURL); err != nil {
 		return fmt.Errorf("the session was not revoked, and is left to expire: %w", err)
+	}
+	if !cred.RefreshInDoubtSince.IsZero() {
+		_, err := api.RevokeInterruptedToken(ctx, cfg.AuthURL, app.version, cred.RefreshToken)
+		if err != nil {
+			return fmt.Errorf("the interrupted session is left to expire: %w", err)
+		}
+		return nil
 	}
 	_, err := api.RevokeRefreshToken(ctx, cfg.AuthURL, app.version, cred.RefreshToken)
 	return err

@@ -334,7 +334,7 @@ func TestHeartbeatNeverPairsAnothersTokenWithTheLastProject(t *testing.T) {
 				return
 			}
 			switched = true
-			if err := testApp.storeLogin(context.Background(), cfg, storedSessionOf(f, "u-2"), nil); err != nil {
+			if err := testApp.storeLogin(context.Background(), cfg, storedSessionOf(f, "u-2"), nil, t.Output()); err != nil {
 				t.Error(err)
 			}
 		}

@@ -1,7 +1,6 @@
 package opencode
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -14,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
 func TestOpenCodeRefreshConnectDisconnectConcurrentLockSafety(t *testing.T) {
@@ -157,75 +155,3 @@ const created = (id, parentID) => ({ event: { type: "session.created", propertie
 const toolDone = (sessionID, callID, tool, input, output) => ({ event: { type: "message.part.updated", properties: { part: { id: "prt_" + callID, sessionID, messageID: "msg_" + sessionID, callID, type: "tool", tool, state: { status: "completed", input, output, title: tool, metadata: {}, time: { start: now - 20, end: now - 10 } } } } } })
 const assistantDone = (sessionID, id, modelID) => ({ event: { type: "message.updated", properties: { info: { id, sessionID, role: "assistant", parentID: "msg_user", modelID, time: { created: now - 10, completed: now } } } } })
 `
-
-func TestOpenCodeRepeatPromptThroughPlugin(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX shell hook")
-	}
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node is not installed")
-	}
-	dir := t.TempDir()
-	hook := filepath.Join(dir, "hook.sh")
-	script := `#!/bin/sh
-case "$1" in
-  opencode-notify) ;;
-  opencode-interrupt) sleep 0.2 ;;
-  *) exit 0 ;;
-esac
-printf '%s %s\n' "$1" "$(cat)" >> "$0.log"
-`
-	if err := os.WriteFile(hook, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	src, err := renderPlugin(opencodeConfig{Version: 1, Endpoint: "http://127.0.0.1:43180", Signals: []string{"traces"}, HookCommand: []string{hook}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "terma.mjs")
-	if err := os.WriteFile(path, src, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	driver := `
-globalThis.fetch = async () => new Response("{}")
-const mod = await import(process.argv[1])
-const hooks = await mod.default.server({ directory: "/repoA", worktree: "/repoA" })
-` + opencodeDriverHelpers + `
-await hooks.event(created("ses_repeat"))
-const send = (id, text, synthetic) => hooks["chat.message"]({sessionID:"ses_repeat"}, {message:{id},parts:[{type:"text",text,synthetic}]})
-await send("m1", "Please fix the login redirect")
-await hooks.event({event: {type: "session.error", properties: {sessionID: "ses_repeat", error: {name: "MessageAbortedError"}}}})
-await send("m2", "ignore this continuation", true)
-await send("m3", "please   fix the login redirect ")
-await hooks.dispose()
-`
-	if out, err := exec.Command(node, "--input-type=module", "-e", driver, path).CombinedOutput(); err != nil {
-		t.Fatalf("node: %v %s", err, out)
-	}
-	data, err := os.ReadFile(hook + ".log")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := bytes.Split(bytes.TrimSpace(data), []byte("\n"))
-	if len(lines) != 3 || bytes.Contains(data, []byte("redirect")) {
-		t.Fatalf("unexpected prompt payloads: %s", data)
-	}
-	hookruntest.CoachOn(t, dir)
-	for i, line := range lines {
-		event, payload, _ := bytes.Cut(line, []byte(" "))
-		if string(event) != []string{eventNotify, eventCoachInterrupt, eventNotify}[i] {
-			t.Fatalf("out of order: %s", data)
-		}
-		var out bytes.Buffer
-		env := hookrun.Env{StateDir: dir, Cwd: dir, Stdin: bytes.NewReader(payload), Stdout: &out, Getenv: func(string) string { return "" }}
-		if err := (Agent{}).Events()[string(event)](t.Context(), env); err != nil {
-			t.Fatal(err)
-		}
-		for _, hint := range []string{"nearly the same request", "stopped your last turn"} {
-			if strings.Contains(out.String(), hint) != (i == 2) {
-				t.Errorf("unexpected delivery of %q at step %d", hint, i)
-			}
-		}
-	}
-}

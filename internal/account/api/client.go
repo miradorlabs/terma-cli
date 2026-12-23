@@ -48,6 +48,8 @@ type Client struct {
 	refused    string
 	refreshing chan struct{}
 
+	refusedAccess string
+
 	projectID string
 }
 
@@ -254,6 +256,7 @@ func (c *Client) do(ctx context.Context, h host, method, path string, query url.
 			c.markRetired()
 			return &Meta{StatusCode: resp.StatusCode}, fmt.Errorf("%w: %w", errRetired, refusal)
 		}
+		c.noteRefused(TokenSHA256(strings.TrimPrefix(resp.Request.Header.Get("Authorization"), "Bearer ")))
 		refused := func(held, current *auth.Credential) bool {
 			return current.AccessToken == held.AccessToken || current.Expired()
 		}

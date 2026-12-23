@@ -19,11 +19,8 @@ func TestParseCommandMatchesOnlyTheWholePrompt(t *testing.T) {
 		"terma coach snooze":              {Verb: "snooze"},
 		"`terma coach snooze`":            {Verb: "snooze"},
 		"\"terma coach off!\"":            {Verb: "off"},
-		"terma coach nudges":              {Verb: "nudges"},
-		"terma coach nudges quiet":        {Verb: "nudges", Level: NudgesQuiet},
-		"Terma coach nudges Guide.":       {Verb: "nudges", Level: NudgesGuide},
-		"terma coach nudges high":         {},
-		"terma coach nudges loud":         {},
+		"terma coach nudges":              {},
+		"terma coach nudges quiet":        {},
 		"terma coach snooze 1h":           {},
 		"terma coach off please":          {},
 		"terma coach is broken, fix it":   {},
@@ -59,7 +56,7 @@ func TestCoachCommandsTurnTheCoachOnAndOff(t *testing.T) {
 		}
 		return msg
 	}
-	if got := run(Command{Verb: "help"}, at); !strings.HasPrefix(got, "Terma coach is off.\n\n") || !strings.Contains(got, "- `terma coach nudges <level>`: ") {
+	if got := run(Command{Verb: "help"}, at); !strings.HasPrefix(got, "Terma coach is off.\n\n") || !strings.Contains(got, "- `terma coach snooze`: ") || strings.Contains(got, "nudges") {
 		t.Errorf("menu before opting in = %q", got)
 	}
 	if got := run(Command{Verb: "snooze"}, at); !strings.HasPrefix(got, "Terma coach is off, so there is nothing to pause.") || Enabled(dir) {
@@ -71,7 +68,7 @@ func TestCoachCommandsTurnTheCoachOnAndOff(t *testing.T) {
 	if got := run(Command{Verb: "on"}, at); got != "Terma coach is on (experimental). Type `terma coach` to see its options." || !Enabled(dir) {
 		t.Errorf("on = %q, enabled %v", got, Enabled(dir))
 	}
-	if got := run(Command{Verb: "help"}, at); !strings.HasPrefix(got, "Terma coach is on, nudges: Guide me.\n\n") {
+	if got := run(Command{Verb: "help"}, at); !strings.HasPrefix(got, "Terma coach is on.\n\n") {
 		t.Errorf("menu = %q", got)
 	}
 	if got := run(Command{Verb: "snooze"}, at); got != "Terma coach paused until Wed Dec 9 00:00. Type `terma coach on` to resume sooner." {
@@ -113,20 +110,6 @@ func TestDefaultOnOptsAFreshMachineIn(t *testing.T) {
 	dir := t.TempDir()
 	if err := DefaultOn(dir, at); err != nil || !Enabled(dir) {
 		t.Fatalf("DefaultOn = %v, enabled %v", err, Enabled(dir))
-	}
-	if Nudges(dir) != NudgesGuide {
-		t.Errorf("default nudges = %q, want %q", Nudges(dir), NudgesGuide)
-	}
-}
-
-func TestNudgesCommandShowsAndSetsTheLevel(t *testing.T) {
-	dir := t.TempDir()
-	got, err := (Command{Verb: "nudges"}).Run(dir, at, nil, InShell)
-	if err != nil || !strings.HasPrefix(got, "Terma coach nudges: Guide me.\n\n  terma coach nudges guide") {
-		t.Fatalf("nudges = %q, %v", got, err)
-	}
-	if got, err := (Command{Verb: "nudges", Level: NudgesQuiet}).Run(dir, at, nil, InAgent); err != nil || got != "Terma coach nudges set to Quiet." || Nudges(dir) != NudgesQuiet {
-		t.Errorf("nudges quiet = %q, %v, level %q", got, err, Nudges(dir))
 	}
 }
 
@@ -320,52 +303,5 @@ func TestOnWhileAlreadyOnKeepsUnseenCards(t *testing.T) {
 	}
 	if d, ok := Take(dir, s, acct, at.Add(time.Hour)); !ok || !strings.Contains(d.Context, "Session score 70") {
 		t.Errorf("a second terma coach on dropped an unseen card: %+v, %v", d, ok)
-	}
-}
-
-func TestNudgesSetting(t *testing.T) {
-	dir := t.TempDir()
-	if got := Nudges(dir); got != NudgesGuide {
-		t.Fatalf("default Nudges = %q, want %q", got, NudgesGuide)
-	}
-	for in, want := range map[string]string{
-		NudgesGuide:    "Guide me",
-		NudgesBalanced: "Balanced",
-		NudgesQuiet:    "Quiet",
-		"":             "Guide me",
-		"unknown":      "Guide me",
-	} {
-		if got := NudgesLabel(in); got != want {
-			t.Errorf("NudgesLabel(%q) = %q, want %q", in, got, want)
-		}
-	}
-	if err := SetNudges(dir, "bogus"); err == nil || !strings.Contains(err.Error(), NudgesGuide) || !strings.Contains(err.Error(), NudgesBalanced) || !strings.Contains(err.Error(), NudgesQuiet) {
-		t.Fatalf("SetNudges(bogus) = %v", err)
-	}
-	for _, alias := range []string{"high", "medium", "low"} {
-		if err := SetNudges(dir, alias); err == nil {
-			t.Errorf("SetNudges(%q) accepted a removed alias", alias)
-		}
-	}
-	if err := SetNudges(dir, " QUIET "); err != nil {
-		t.Fatalf("SetNudges(QUIET) = %v", err)
-	}
-	if got := Nudges(dir); got != NudgesQuiet {
-		t.Fatalf("stored Nudges = %q, want %q", got, NudgesQuiet)
-	}
-	if err := os.WriteFile(nudgesPath(dir), []byte(`{bad`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got := Nudges(dir); got != NudgesGuide {
-		t.Fatalf("corrupt file = %q, want %q", got, NudgesGuide)
-	}
-	if _, err := (Command{Verb: "on"}).Run(dir, at, nil, InAgent); err != nil {
-		t.Fatal(err)
-	}
-	if err := SetNudges(dir, NudgesQuiet); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := (Command{Verb: "help"}).Run(dir, at, nil, InAgent); err != nil || !strings.HasPrefix(got, "Terma coach is on, nudges: Quiet.") {
-		t.Fatalf("menu with stored quiet = %q, %v", got, err)
 	}
 }

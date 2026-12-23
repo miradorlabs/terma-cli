@@ -1,12 +1,21 @@
 # base-config<TAB>break<TAB>check<TAB>expected-verdict<TAB>[kind: invariant|property|deadlock]
 oauth-safety-2p	noDeleteIfCheck	NoCrossSessionDelete	fail:NoCrossSessionDelete	invariant
-oauth-safety-2p	noCleanResetOnUnspent	NoFalseSignOut	fail:NoFalseSignOut	invariant
+oauth-safety-2p	noCleanResetOnUnspent	NoUnspentMarkLeft	fail:NoUnspentMarkLeft	invariant
 oauth-safety-2p	noReloadStored	NoStaleTokenReplay	fail:NoStaleTokenReplay	invariant
 oauth-safety-2p	noSendGuard	NoPostPastBudget	fail:NoPostPastBudget	invariant
+oauth-safety-2p	endSignInOnBudget	NoFalseSignOut	fail:NoFalseSignOut	invariant
+oauth-safety-2p	recoverToOldRoute	NoPostPastBudget	fail:NoPostPastBudget	invariant
+oauth-safety-2p	endOnAnyRecover401	NoFalseSignOut	fail:NoFalseSignOut	invariant
+oauth-safety-2p	noRecoverMarkBeforeSend	NoUnmarkedRecover	fail:NoUnmarkedRecover	invariant
 oauth-liveness	noSupersededCap	AllRefreshesTerminate	fail:AllRefreshesTerminate	property
 oauth-finding-retired-adopt	noStoredRetiredCheck	NoRetiredTokenAccepted	fail:NoRetiredTokenAccepted	invariant
 oauth-finding-retired-adopt-shared	noStoredRetiredCheck	NoRetiredTokenAccepted	fail:NoRetiredTokenAccepted	invariant
-oauth-finding-settle-clear-fail	markBeforeConnect	NoFalseSignOut	fail:NoFalseSignOut	invariant
+oauth-finding-settle-clear-fail	markBeforeConnect	NoUnspentMarkLeft	fail:NoUnspentMarkLeft	invariant
+oauth-finding-budget-recover	endSignInOnBudget	NoFalseSignOut	fail:NoFalseSignOut	invariant
+oauth-finding-budget-recover	endOnAnyRecover401	NoFalseSignOut	fail:NoFalseSignOut	invariant
+oauth-finding-budget-recover	recoverToOldRoute	NoPostPastBudget	fail:NoPostPastBudget	invariant
+oauth-finding-budget-recover	noRecoverMarkBeforeSend	NoUnmarkedRecover	fail:NoUnmarkedRecover	invariant
+oauth-limit-unconsumed-clear-fail	endSignInOnBudget	NoFalseSignOut	fail:NoFalseSignOut	invariant
 oauth-finding-unsaved-wipe	noRotationHold	NoFalseSignOut	fail:NoFalseSignOut	invariant
 oauth-safety-2p-savefail	noRotationHold	NoFalseSignOut	fail:NoFalseSignOut	invariant
 oauth-finding-retired-adopt	reentrantMarkRetired	NoDeadlock	fail:Deadlock	deadlock

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -41,6 +42,7 @@ var xAI = &vendor{
 	},
 	openrouter: []string{"x-ai"}, modelsdev: "xai",
 	keyEnv: "XAI_API_KEY", apiLists: true,
+	index: xaiNamed,
 	docs:  xaiDocs,
 	api:   xaiAPI,
 	probe: xaiProbe,
@@ -48,7 +50,33 @@ var xAI = &vendor{
 
 const xaiDocsBase = "https://docs.x.ai/developers"
 
-func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+var reXAIModel = regexp.MustCompile(`\bgrok-[a-z0-9.\-]*[a-z0-9]`)
+
+func xaiNamed(ctx context.Context, c *client) ([]string, error) {
+	index, err := c.text(ctx, xaiDocsBase+"/models.md")
+	if err != nil {
+		return nil, err
+	}
+	return grokModels(index), nil
+}
+
+func grokModels(text string) []string {
+	var ids []string
+	for _, id := range reXAIModel.FindAllString(text, -1) {
+		switch ext := path.Ext(id); ext {
+		case ".md", ".html":
+			id = strings.TrimSuffix(id, ext)
+		case ".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif", ".mp4":
+			continue
+		}
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func xaiTextModels(ctx context.Context, c *client) ([]string, error) {
 	index, err := c.text(ctx, xaiDocsBase+"/models.md")
 	if err != nil {
 		return nil, err
@@ -64,6 +92,14 @@ func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, erro
 	}
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("%s: no text models", xaiDocsBase+"/models")
+	}
+	return ids, nil
+}
+
+func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, error) {
+	ids, err := xaiTextModels(ctx, c)
+	if err != nil {
+		return nil, err
 	}
 	var out []observation
 	for _, id := range ids {

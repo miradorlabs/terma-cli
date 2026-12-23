@@ -91,6 +91,9 @@ func compare(a, b *Snapshot) []Change {
 		if c.Path[0] == "storage" && c.Op != "changed" && (len(c.Path) > 2 || !structured(c.Before, c.After)) {
 			continue
 		}
+		if c.Path[0] == "binary" && (len(c.Path) == 2 && c.Path[1] == "models" || len(c.Path) == 3 && c.Path[1] == "heuristic" && c.Path[2] == "models") {
+			continue
+		}
 		if c.Path[0] == "support" && c.Path[len(c.Path)-1] == "why" {
 			continue
 		}
@@ -361,6 +364,8 @@ func classify(c *Change, labels map[string]string) {
 		c.Impact = "notable"
 	case c.Category == "request" && len(c.Path) > 1 && (c.Path[1] == "betas" || c.Path[1] == "endpoint" || c.Path[1] == "identifiers"):
 		c.Impact = "notable"
+	case c.Category == "binary" && len(c.Path) == 3 && c.Path[1] == "models":
+		c.Impact = "notable"
 	case c.Category == "binary" && len(c.Path) > 2 && c.Path[1] == "signing" &&
 		(c.Path[2] == "status" || c.Path[2] == "team_id" || c.Path[2] == "format" || c.Path[2] == "certificate"):
 		c.Impact = "notable"
@@ -390,7 +395,7 @@ var genericSegments = map[string]bool{"keys": true, "surfaces": true, "system": 
 	"breakpoints": true, "statuses": true, "result": true, "status": true, "capabilities": true, "default": true,
 	"body_keys": true, "identifiers": true, "aliases": true, "prices": true, "type": true, "required": true,
 	"supported": true, "control": true, "env_paths": true, "matcher": true, "fired": true, "count": true,
-	"options": true, "enum": true, "deprecated": true, "env_vars": true, "settings_keys": true, "source": true, "env_source": true}
+	"options": true, "enum": true, "deprecated": true, "env_vars": true, "settings_keys": true, "source": true, "env_source": true, "models": true}
 
 var changelogWords = strings.NewReplacer("-", " ", "_", " ")
 

@@ -28,6 +28,7 @@ func main() {
 	flag.Var(&unfinished, "unfinished", "harness=version,… a job of the run did not finish capturing (repeatable): published partial")
 	history := flag.String("history", "", "the capability history, docs/compat/history.json")
 	compat := flag.String("compat", "", "the matrix, docs/compat/compat.json, for capability labels")
+	models := flag.String("models", "", "the Model Reference's index, docs/models/index.json: an announcement leads with the models a build names that it does not list")
 	out := flag.String("out", "docs/harnesses", "the published tree to merge into")
 	fetch := flag.Bool("fetch", false, "read release dates and changelogs from the web")
 	site := flag.String("site", "https://terma.ai", "the reference's public site, for the links announcements carry")
@@ -100,6 +101,13 @@ func main() {
 		for _, c := range m.Capabilities {
 			n.labels[c.ID] = c.Label
 		}
+	}
+	if *models != "" {
+		listed, err := readListedModels(*models)
+		if err != nil {
+			fail(err)
+		}
+		n.listed = listed
 	}
 	opt := options{fetch: *fetch, site: strings.TrimSuffix(*site, "/"), rediff: *rediff}
 	links := newLinker(*source)

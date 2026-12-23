@@ -97,7 +97,7 @@ func (e Env) CaptureObservation(ctx context.Context, r *Repo, o Observation) {
 		return WriteState(path, b)
 	}
 	if state.Pending != nil {
-		if err = e.Spool.AppendAsCollected(*state.Pending); err != nil {
+		if err = e.AppendAsCollected(*state.Pending); err != nil {
 			e.Logf("%s pending append: %v", o.Tool, err)
 			return
 		}
@@ -133,7 +133,7 @@ func (e Env) CaptureObservation(ctx context.Context, r *Repo, o Observation) {
 		e.Logf("%s checkpoint: %v", o.Tool, err)
 		return
 	}
-	if err = e.Spool.AppendAsCollected(*state.Pending); err != nil {
+	if err = e.AppendAsCollected(*state.Pending); err != nil {
 		e.Logf("%s observation append: %v", o.Tool, err)
 		return
 	}

@@ -119,7 +119,7 @@ func TestStoreLoginEndsTheReplacedSessionAfterStoring(t *testing.T) {
 	}
 	fresh := storedSession(f)
 	fresh.RefreshToken, fresh.SessionID = refreshTokenPrefix+"fresh", "s-fresh"
-	if err := testApp.storeLogin(context.Background(), cfg, fresh, nil); err != nil {
+	if err := testApp.storeLogin(context.Background(), cfg, fresh, nil, t.Output()); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.revokedTokens(); len(got) != 1 || got[0] != old.RefreshToken {
@@ -158,7 +158,7 @@ func TestStoreLoginRetiresAnOlderTermasSignIns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := testApp.storeLogin(context.Background(), cfg, storedSession(f), nil); err != nil {
+	if err := testApp.storeLogin(context.Background(), cfg, storedSession(f), nil, t.Output()); err != nil {
 		t.Fatal(err)
 	}
 	got := f.legacyRevokedTokens()
@@ -263,7 +263,7 @@ func TestSignOutRevokesTheSession(t *testing.T) {
 	}
 }
 
-func TestSignOutNeverPresentsATokenInDoubt(t *testing.T) {
+func TestSignOutNeverFallsBackToRegularRevokeForATokenInDoubt(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
 	cred := storedSession(f)

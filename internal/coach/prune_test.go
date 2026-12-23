@@ -26,7 +26,7 @@ func TestPruneReachesAnExpiredSessionBehindAFullScan(t *testing.T) {
 	if err := os.WriteFile(old, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	at := s.Now.Add(-Retention - 1)
+	at := s.Now.Add(-retention - 1)
 	if err := os.Chtimes(old, at, at); err != nil {
 		t.Fatal(err)
 	}

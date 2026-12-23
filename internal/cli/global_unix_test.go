@@ -379,9 +379,9 @@ func TestSetupInstallsTheCoachOnEachSelectedAgent(t *testing.T) {
 				}
 				return
 			}
-			event, ok := coachStopEvent[name]
+			event, ok := coachDeliveryEvent[name]
 			if !ok {
-				t.Fatalf("no coach stop event listed for %s", name)
+				t.Fatalf("no coach delivery event listed for %s", name)
 			}
 			roots := []string{home, os.Getenv("CODEX_HOME"), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("CLAUDE_CONFIG_DIR")}
 			if h, ok := a.(agents.UserHooks); ok {
@@ -414,17 +414,17 @@ func TestSetupInstallsTheCoachOnEachSelectedAgent(t *testing.T) {
 	}
 }
 
-var coachStopEvent = map[string]string{
-	"claude":      `"Stop"`,
-	"codex":       "codex-stop",
-	"copilot":     "copilot-stop",
-	"cursor":      "cursor-stop",
-	"grok":        "grok-stop",
-	"agy":         "antigravity-stop",
-	"antigravity": "antigravity-stop",
-	"omp":         "omp-stop",
-	"opencode":    "opencode-stop",
-	"pi":          `"coach-stop"`,
+var coachDeliveryEvent = map[string]string{
+	"claude":      `"SessionStart"`,
+	"codex":       "codex-session-start",
+	"copilot":     "copilot-session-start",
+	"cursor":      "cursor-session-start",
+	"grok":        "grok-post-tool-use",
+	"agy":         "antigravity-pre-invocation",
+	"antigravity": "antigravity-pre-invocation",
+	"omp":         "omp-notify",
+	"opencode":    "opencode-compact",
+	"pi":          `"coach-prompt"`,
 }
 
 func treeContains(t *testing.T, needle string, roots ...string) bool {

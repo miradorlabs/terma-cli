@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -203,13 +204,14 @@ func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how 
 	if r.opts.Version != "" {
 		stamp(p, semconv.TermaVersionKey, r.opts.Version)
 	}
+	strip(p, append(guideKeys, semconv.TermaSessionHistoricalKey)...)
+	r.stampGuide(p, how)
 	home := ""
 	if r.rules.homeRelative(p) {
 		home = r.opts.HomeDir
 	}
 	stampCheckout(p, ran, pol.IncludeToolContent, home)
 	stampParent(p, ran)
-	stripHistorical(p)
 	nameUser(p, pol)
 	if how.how != "" {
 		stamp(p, semconv.TermaRelayAttributionKey, how.how)
@@ -220,6 +222,48 @@ func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how 
 	}
 	return true
 }
+
+func (r *Relay) stampGuide(p *part, how attribution) {
+	session := cmp.Or(how.session, r.sessionForIn(p.idx, p.session))
+	if r.opts.Guides == nil || session == "" || strings.HasPrefix(session, procPrefix) {
+		return
+	}
+	now := r.opts.Now()
+	guides := r.guides(p.account, session, nonZeroTime(p.endAt, now))
+	inForce := func(at time.Time) int { return guideAt(guides, nonZeroTime(at, nonZeroTime(p.arrived, now))) }
+	pieces := []*part{p}
+	if inForce(p.startAt) != inForce(p.endAt) {
+		pieces = partitionPart(p, func(iv timeInterval) string {
+			if p.signal == Metrics {
+				return strconv.Itoa(inForce(unixTime(iv.end)))
+			}
+			return strconv.Itoa(inForce(unixTime(iv.start)))
+		})
+	}
+	for _, pc := range pieces {
+		i := inForce(pc.at)
+		if i < 0 || guides[i].ID == "" {
+			continue
+		}
+		stamp(pc, semconv.TermaGuideIDKey, guides[i].ID)
+		stampValue(pc, semconv.TermaGuideVersionKey, &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: int64(guides[i].Version)}})
+		stamp(pc, semconv.TermaGuideSourceKey, guides[i].Source)
+	}
+	if len(pieces) > 1 {
+		p.msg = joinPieces(p.signal, pieces)
+	}
+}
+
+func guideAt(guides []Guide, at time.Time) int {
+	for i := len(guides) - 1; i >= 0; i-- {
+		if !guides[i].Since.After(at) {
+			return i
+		}
+	}
+	return -1
+}
+
+var guideKeys = []string{semconv.TermaGuideIDKey, semconv.TermaGuideVersionKey, semconv.TermaGuideSourceKey}
 
 func (r *Relay) lose(p *part) {
 	r.stats.dropped(p.signal, p.lost, p.records)

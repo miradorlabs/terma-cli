@@ -275,3 +275,28 @@ during an outage but cannot qualify a release for an announcement.
 
 The Slack message reports `accepted` and `rejected` parameter counts excluding the baseline
 and links to `https://terma.ai/m/<model>`. The workflow also produces a short post for X.
+
+## Watching for new models
+
+`modelref -watch <duration>` publishes nothing here. It is the first word on a new model: it posts
+"New model: …" to Slack the first time any source names one, without waiting for a capture, a
+check or a probe. `new-models.yml` keeps it running, half an hour a run.
+
+| source | read | names |
+|---|---|---|
+| Claude Code | every minute | the model ids in the newest build's executable, once a build |
+| Codex, and the OpenAI and Anthropic Python SDKs | every minute | the model lists in their source, on GitHub's main branch |
+| Anthropic, OpenAI, Google and xAI docs | every minute | the models their index page lists |
+| vendor APIs, where the key is set | every minute | the models the API lists |
+| models.dev, OpenRouter | every 10 minutes | every followed vendor's models; only text models of the vendors read from catalogs alone |
+
+`new-models.json` (`-state`, kept in the Actions cache) holds the models known, with the source that
+named each first and when. A source's first read, and a catalog's first of each vendor, is what it
+knows already, never news. Ids that differ only by a dot, a trailing `.0`, a date or `-latest` are
+one model. A model a catalog dates more than 14 days back is remembered and logged but not posted
+(`dated`), until a source that is not a catalog names it. Anything else is posted, whatever its
+version: an old model a source names for the first time can get through. Only models.dev gives dates,
+so OpenRouter can name an old one first. One post names at most 10 models. A failed read or post is
+tried again a minute later. A read that takes more than 5 minutes is warned about, and tried again
+once it has ended. The run fails when a source never answered, or its reads or posts had failed for
+more than 5 minutes when the run ended.

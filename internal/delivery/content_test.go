@@ -1,9 +1,13 @@
 package delivery
 
 import (
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -16,7 +20,6 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 	args := []string{semconv.GenAIToolCallArgumentsKey, semconv.TermaSkillNameKey}
 	skillName := []string{semconv.TermaSkillNameKey}
 	kept := want{keep: true}
-	legacyNudge := want{true, []string{legacyNudgeTextKey}}
 	policies := []struct {
 		name           string
 		prompts, tools bool
@@ -39,7 +42,7 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 		semconv.TermaSubagentCallEvent:     {kept, kept, kept, kept, kept},
 		semconv.TermaSubagentEndEvent:      {kept, kept, kept, kept, kept},
 		semconv.TermaCompactionEvent:       {kept, kept, kept, kept, kept},
-		semconv.TermaNudgeEvent:            {legacyNudge, legacyNudge, legacyNudge, legacyNudge, legacyNudge},
+		"terma.nudge":                      {},
 		semconv.TermaSkillLoadedEvent:      {{true, skillName}, {true, skillName}, {true, skillName}, kept, {true, skillName}},
 	}
 	for event, wants := range matrix {
@@ -86,5 +89,25 @@ func TestSkillLoadedContentPolicyBySource(t *testing.T) {
 		if got := StripSkillName(tc.source, tc.prompts, tc.toolContent); got != tc.wantStripped {
 			t.Errorf("StripSkillName(%q, prompts=%v, tools=%v) = %v, want %v", tc.source, tc.prompts, tc.toolContent, got, tc.wantStripped)
 		}
+	}
+}
+
+func TestAQueuedLegacyNudgeIsDroppedAtDelivery(t *testing.T) {
+	t.Parallel()
+	m := newRoutedMachine(t)
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{orgProject("org-a", "project-a", "github.com/acme/app")}, nil)
+	srv, sent := recordingIngest(t, http.StatusOK)
+	nudge := routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", "terma.nudge")
+	nudge.Attrs["terma.nudge.text"] = "quoted prompt"
+	m.queueRaw(nudge, routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent))
+
+	res := m.router(&fakeSignIn{account: aliceLane, token: "tok-alice"}).Flush(
+		t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth}, true, 0)
+	reqs := sent()
+	if len(reqs) != 1 || strings.Contains(reqs[0].body, "terma.nudge") || strings.Contains(reqs[0].body, "quoted prompt") {
+		t.Fatalf("sent %+v, want the tool call alone", reqs)
+	}
+	if res.Sent != 1 || res.Withheld != 1 || res.Held != 0 || m.pending() != 0 {
+		t.Fatalf("Flush = %+v, pending = %d; want the nudge consumed", res, m.pending())
 	}
 }

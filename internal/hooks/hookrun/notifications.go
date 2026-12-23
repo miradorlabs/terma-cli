@@ -3,6 +3,7 @@ package hookrun
 import (
 	"context"
 
+	"github.com/miradorlabs/terma-cli/internal/coach"
 	"github.com/miradorlabs/terma-cli/internal/notifications"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
@@ -45,6 +46,12 @@ func (e Env) NotificationCommand(prompt string) (string, bool) {
 	if err != nil {
 		e.Logf("%v", err)
 		return "Terma could not save that setting: " + err.Error(), true
+	}
+	if c.Verb == "on" && e.Detach != nil {
+		e.Detach("", "coach", "guide", "sync")
+	}
+	if c.Verb == "on" || c.Verb == "help" {
+		msg = coach.Join(msg, coach.Missing(e.StateDir, e.CoachAccount(), e.Getenv, e.Time()))
 	}
 	return msg, true
 }

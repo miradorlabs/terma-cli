@@ -10,7 +10,7 @@ var genericSafeKeys = setOf(
 	"session.id", "gen_ai.conversation.id",
 	"tool_use_id", "gen_ai.tool.call.id", "gen_ai.response.id",
 	"event.name", "event.timestamp",
-	semconv.MiradorProjectIDKey, semconv.TermaVersionKey, semconv.TermaRelayAttributionKey, semconv.TermaRelaySessionIDKey, semconv.TermaAccountSeatIDKey,
+	semconv.MiradorProjectIDKey, semconv.TermaVersionKey, semconv.TermaGuideIDKey, semconv.TermaGuideVersionKey, semconv.TermaGuideSourceKey, semconv.TermaRelayAttributionKey, semconv.TermaRelaySessionIDKey, semconv.TermaAccountSeatIDKey,
 	semconv.GenAIMainAgentNameKey, semconv.GenAIConversationCompactedKey,
 	semconv.TermaEvidenceSourceKey, semconv.TermaTurnIDKey, semconv.TermaHookEventKey, semconv.TermaStepIndexKey, semconv.TermaOperationDurationMsKey,
 	semconv.TermaSessionHistoricalKey, semconv.TermaRecordTruncatedKey,

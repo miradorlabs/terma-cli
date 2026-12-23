@@ -102,7 +102,7 @@ func captureAntigravityContextStatusLine(e hookrun.Env, r *hookrun.Repo, p *anti
 	if r.ProjectID != "" {
 		attrs[hookrun.AttrProjectID] = r.ProjectID
 	}
-	if err := e.Spool.Append(e.Routed(r, spool.Event{
+	if err := e.Append(e.Routed(r, spool.Event{
 		Time:       now,
 		Name:       semconv.TermaSessionObservationEvent,
 		SessionID:  id,

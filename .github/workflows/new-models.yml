@@ -1,0 +1,67 @@
+name: New models
+
+# Terma wants to be first to say a new model is there. This watches where new ones turn up
+# (modelref -watch, test/e2e/modelref/watch.go) and posts it to Slack the first time any of them
+# names it: Claude Code's newest build, the source of Codex and of OpenAI's and Anthropic's SDKs,
+# each vendor's docs, its API where its key is set, and the public catalogs. It waits for no capture, check or probe: the Harness
+# Reference's release post and the Model Reference's notes follow with the details.
+#
+# None of these sources sends an event, and GitHub starts scheduled runs minutes late, so each run
+# reads them once a minute for half an hour, and the next one, already queued, takes over.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  # By hand it is a dry run beside the schedule's: five minutes, logging what it would post.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time: a run knows what the one before it posted.
+concurrency:
+  group: new-models-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # For the Slack webhook.
+    environment: live-harnesses
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: test/e2e/go.mod
+          cache-dependency-path: test/e2e/go.sum
+      # What is known already. Without it (the first run, or an evicted cache) each source's first
+      # read is taken as known, and nothing is posted for it. So is the first read of a source added
+      # later, or of an API whose key is set later. No entry has the exact key: the newest one is used.
+      - uses: actions/cache/restore@v6
+        with:
+          path: test/e2e/new-models.json
+          key: new-models-latest
+          restore-keys: new-models-
+      - name: Watch
+        working-directory: test/e2e
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          # Codex's and the SDKs' source, through the API: raw.githubusercontent.com is five minutes old.
+          GITHUB_TOKEN: ${{ github.token }}
+          ARGS: ${{ github.event_name == 'schedule' && '-watch 30m' || '-watch 5m -dry-run' }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_MODELS_WEBHOOK_URL || secrets.SLACK_RELEASES_WEBHOOK_URL || secrets.SLACK_WEBHOOK_URL }}
+        # A source that never answered, or was still failing at the end (its read or its post), fails
+        # the run, once every other has been watched.
+        run: go run ./modelref $ARGS -state new-models.json
+      # A cache is written once a key: a run that saw nothing new has the same key and saves nothing.
+      - if: always() && github.event_name == 'schedule'
+        uses: actions/cache/save@v6
+        with:
+          path: test/e2e/new-models.json
+          key: new-models-${{ hashFiles('test/e2e/new-models.json') }}

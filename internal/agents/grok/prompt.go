@@ -25,7 +25,6 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 			return blockPrompt(env, msg)
 		}
 	}
-	coachTurn(env, in)
 	if !uuidShape.MatchString(in.PromptID) {
 		return nil
 	}

@@ -311,6 +311,43 @@ export function claimOmpOtelEnvFileEntry(name, value) { globalThis.claimed = nam
 	}
 }
 
+func TestExtensionAppendsTheCoachGuideToTheMainAgentsToolResults(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	if out, err := exec.Command(node, "-p", "process.features.typescript").Output(); err != nil || !slices.Contains([]string{"strip", "transform"}, strings.TrimSpace(string(out))) {
+		t.Skip("node does not run TypeScript")
+	}
+	dir := t.TempDir()
+	hook := filepath.Join(dir, "hook.sh")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ncat > /dev/null\n[ \"$1\" = omp-tool ] && printf %s \"$REPLY\"\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ext := filepath.Join(dir, "terma-ext.ts")
+	if _, err := writeExtension(ext, []string{hook}, relayConfig().Endpoint); err != nil {
+		t.Fatal(err)
+	}
+	const script = `const handlers = {}
+const mod = await import(process.argv[1])
+await mod.default({ on: (name, fn) => { handlers[name] = fn } })
+const ctx = (kind) => ({ agent: { kind }, cwd: "/work", sessionManager: { getSessionId: () => "s-" + kind, getSessionFile: () => "/x/" + kind + ".jsonl", getHeader: () => ({}), getSessionName: () => "" } })
+const r = await handlers.tool_result({ toolName: "bash", toolCallId: "t1", isError: false, input: { command: "ls" }, content: [{ type: "text", text: "tool output" }], details: {} }, ctx(process.argv[2]))
+console.log(JSON.stringify(r ?? null))`
+	const given = `{"content":[{"type":"text","text":"tool output"},{"type":"text","text":"guide"}]}`
+	for _, c := range []struct{ kind, reply, want string }{{"main", "guide", given}, {"main", "", "null"}, {"sub", "guide", "null"}} {
+		cmd := exec.Command(node, "--input-type=module", "-e", script, ext, c.kind)
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "REPLY=" + c.reply}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("node: %v\n%s", err, out)
+		}
+		if got := strings.TrimSpace(string(out)); got != c.want {
+			t.Errorf("%s agent, hook printed %q: result %s, want %s", c.kind, c.reply, got, c.want)
+		}
+	}
+}
+
 func TestExtensionStandsDownOnlyInPi(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {

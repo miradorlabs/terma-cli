@@ -121,6 +121,22 @@ func partitionPart(p *part, keyOf func(timeInterval) string) []*part {
 	}
 	return out
 }
+
+func joinPieces(sig Signal, pieces []*part) proto.Message {
+	out := emptySignalMessage(sig)
+	for _, pc := range pieces {
+		switch m := out.(type) {
+		case *logspb.LogsData:
+			m.ResourceLogs = append(m.ResourceLogs, pc.msg.(*logspb.LogsData).ResourceLogs...)
+		case *tracepb.TracesData:
+			m.ResourceSpans = append(m.ResourceSpans, pc.msg.(*tracepb.TracesData).ResourceSpans...)
+		case *metricspb.MetricsData:
+			m.ResourceMetrics = append(m.ResourceMetrics, pc.msg.(*metricspb.MetricsData).ResourceMetrics...)
+		}
+	}
+	return out
+}
+
 func groupBy[T any](items []T, ivOf func(T) timeInterval, keyOf func(timeInterval) string) []grouped[T] {
 	idx, out := map[string]int{}, []grouped[T](nil)
 	for _, it := range items {

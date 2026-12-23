@@ -85,7 +85,7 @@ func (e Env) unpark(r *Repo) bool {
 			}
 		}
 		if moved = len(events) > 0; moved {
-			if err := e.Spool.AppendAsCollected(events...); err != nil {
+			if err := e.AppendAsCollected(events...); err != nil {
 				return err
 			}
 		}
