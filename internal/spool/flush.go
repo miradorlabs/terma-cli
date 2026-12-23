@@ -298,6 +298,9 @@ func (s *Spool) ackBatch(ctx context.Context, consumed int64, prefix [32]byte, h
 		heldBytes = append(heldBytes, line...)
 		heldBytes = append(heldBytes, '\n')
 	}
+	if heldBytes, err = onNewLine(f, info.Size(), heldBytes); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(s.dir, config.TempPrefix+"*")
 	if err != nil {
 		return err

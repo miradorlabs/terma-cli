@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -106,7 +107,7 @@ func Open(dir string) (*Spool, error) {
 func (s *Spool) path() string { return filepath.Join(s.dir, EventsFile) }
 
 func (s *Spool) Appendable() bool {
-	f, err := os.OpenFile(s.path(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, fileMode)
+	f, err := os.OpenFile(s.path(), os.O_CREATE|os.O_RDWR|os.O_APPEND, fileMode)
 	if err != nil {
 		return false
 	}
@@ -164,16 +165,37 @@ func (s *Spool) appendEvents(ctx context.Context, bind bool, events []Event) err
 		return err
 	}
 	defer unlock()
-	f, err := os.OpenFile(s.path(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, fileMode)
+	f, err := os.OpenFile(s.path(), os.O_CREATE|os.O_RDWR|os.O_APPEND, fileMode)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	if _, err = f.Write(lines); err != nil {
+	info, err := f.Stat()
+	if err != nil {
 		return err
+	}
+	if lines, err = onNewLine(f, info.Size(), lines); err != nil {
+		return err
+	}
+	if _, err = f.Write(lines); err != nil {
+		return errors.Join(err, os.Truncate(s.path(), info.Size()))
 	}
 	countLost()
 	return nil
+}
+
+func onNewLine(f *os.File, size int64, lines []byte) ([]byte, error) {
+	if size == 0 || len(lines) == 0 {
+		return lines, nil
+	}
+	var last [1]byte
+	if _, err := f.ReadAt(last[:], size-1); err != nil {
+		return nil, err
+	}
+	if last[0] == '\n' {
+		return lines, nil
+	}
+	return slices.Insert(lines, 0, '\n'), nil
 }
 
 func (s *Spool) Pending() (count int, size int64, err error) {
@@ -196,7 +218,7 @@ func (s *Spool) Writable() error {
 	}
 	defer unlock()
 
-	f, err := os.OpenFile(s.path(), os.O_CREATE|os.O_WRONLY, fileMode)
+	f, err := os.OpenFile(s.path(), os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
 		return err
 	}

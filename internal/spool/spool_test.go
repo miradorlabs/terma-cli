@@ -120,6 +120,59 @@ func TestFlushSkipsTornLinesAndKeepsConcurrentAppends(t *testing.T) {
 	}
 }
 
+func TestATornTailCostsOnlyItself(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s, _ := openBound(dir)
+	tear := func() {
+		t.Helper()
+		f, err := os.OpenFile(filepath.Join(dir, EventsFile), os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if _, err := f.WriteString(`{"name":"torn","acc`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(name string) {
+		t.Helper()
+		if err := s.Append(Event{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	flush := func(hold string) ([]string, Result) {
+		t.Helper()
+		var sent []string
+		res := s.Flush(context.Background(), SenderFunc(func(_ context.Context, events []Event) (held []Event, err error) {
+			for _, e := range events {
+				if e.Name == hold {
+					held = append(held, e)
+					continue
+				}
+				sent = append(sent, e.Name)
+			}
+			return held, nil
+		}), FlushOptions{})
+		if res.Err != nil {
+			t.Fatal(res.Err)
+		}
+		return sent, res
+	}
+
+	add("before")
+	tear()
+	add("after")
+	add("last")
+	tear()
+	if sent, res := flush("last"); !slices.Equal(sent, []string{"before", "after"}) || res.Dropped != 1 || res.Held != 1 {
+		t.Fatalf("appending after a torn line: sent %v, %+v", sent, res)
+	}
+	if sent, res := flush(""); !slices.Equal(sent, []string{"last"}) || res.Dropped != 1 {
+		t.Fatalf("requeueing after a torn line: sent %v, %+v", sent, res)
+	}
+}
+
 func TestHeldEventsRequeueWithoutLooping(t *testing.T) {
 	t.Parallel()
 	s, err := openBound(t.TempDir())
