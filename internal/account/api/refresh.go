@@ -184,7 +184,7 @@ func (b refreshBudget) sendDeadline() time.Time {
 func (b refreshBudget) recoverDeadline() time.Time { return b.started.Add(refreshAttemptBudget) }
 
 func RenewalRetryable(err error) bool {
-	return errors.Is(err, ErrSignInUnavailable) || retryable(err)
+	return errors.Is(err, ErrSignInUnavailable) || errors.Is(err, errPastBudget) || retryable(err)
 }
 
 func retryable(err error) bool {

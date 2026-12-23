@@ -39,7 +39,7 @@ func requireUnavailable(t *testing.T, err error) {
 }
 
 func TestASleepInTheMiddleOfARefreshIsRecovered(t *testing.T) {
-	for _, asleep := range []time.Duration{47 * time.Second, 10 * time.Minute, 5 * 24 * time.Hour} {
+	for _, asleep := range []time.Duration{40 * time.Second, 47 * time.Second, 10 * time.Minute, 5 * 24 * time.Hour} {
 		for _, kind := range []string{"answer lost", "request lost", "asleep before sending"} {
 			t.Run(asleep.String()+" "+kind, func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
