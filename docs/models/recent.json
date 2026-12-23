@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T19:52:38.486893441Z",
+  "generated_at": "2026-12-23T20:12:45.954597498Z",
   "events": [
+    {
+      "at": "2026-12-23T20:12:45.954597498Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 4,096 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-23T19:52:38.486893441Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1925,15 +1936,6 @@
         "Feature: now code execution, context caching, function calling, grounding with google maps, grounding with google search, structured outputs",
         "Input: now audio, images, video, text"
       ]
-    },
-    {
-      "at": "2026-12-21T20:24:22.544401347Z",
-      "model": "gpt-6.2-cyber",
-      "vendor": "openai",
-      "name": "GPT-6.2 Cyber",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
     }
   ]
 }
