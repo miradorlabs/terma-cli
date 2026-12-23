@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T20:12:45.954597498Z",
+  "generated_at": "2026-12-23T21:37:17.869504703Z",
   "events": [
+    {
+      "at": "2026-12-23T21:37:17.869504703Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 943,718 → 4,096"
+      ]
+    },
     {
       "at": "2026-12-23T20:12:45.954597498Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1921,19 +1932,6 @@
       "highlights": [
         "Listed by its vendor again",
         "Feature: now context caching, function calling, structured outputs",
-        "Input: now audio, images, video, text"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-2.0-flash",
-      "vendor": "google",
-      "name": "Gemini 2.0 Flash",
-      "event": "listed",
-      "changes": 18,
-      "highlights": [
-        "Listed by its vendor again",
-        "Feature: now code execution, context caching, function calling, grounding with google maps, grounding with google search, structured outputs",
         "Input: now audio, images, video, text"
       ]
     }
