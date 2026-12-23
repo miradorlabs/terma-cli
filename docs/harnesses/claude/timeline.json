@@ -21,22 +21,6 @@
           "title": "Vendor telemetry event no longer sent: tengu_startup_timing",
           "impact": "notable",
           "documented": false
-        },
-        {
-          "id": "support.capabilities.global.commits@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every commit carries its session now not run on darwin/arm64",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "support.capabilities.global.placement@darwin/arm64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Global mode: every session placed in its project now not run on darwin/arm64",
-          "impact": "notable",
-          "documented": false
         }
       ]
     },
