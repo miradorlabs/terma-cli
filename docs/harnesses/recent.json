@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T02:30:23.853547325Z",
+  "generated_at": "2026-12-23T03:28:44.48391952Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.357",
+      "released_at": "2026-12-23T02:55:03.622Z",
+      "captured_at": "2026-12-23T03:28:44.48391952Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.356",
+      "changes": 6,
+      "categories": {
+        "filesystem": 6
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 0
+      },
+      "undocumented": 6,
+      "highlights": [
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
+        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-wgreuunxjjlu.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+        "Now writes <claude-config>/shell-snapshots/snapshot-bash-jizmsgqisubw.sh (linux/amd64)"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-23T03:28:44.48391952Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -877,7 +910,6 @@
         "Read tool description changed (+157 −36 chars)"
       ],
       "signing": "valid",
-      "needs_checks": true,
       "attempted_at": "2026-12-18T11:07:28.024265076Z",
       "attempts": 4
     },
@@ -6407,37 +6439,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.308",
-      "released_at": "2026-10-22T04:19:48.902Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.307",
-      "changes": 3,
-      "categories": {
-        "config": 2,
-        "storage": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 3,
-        "notable": 0
-      },
-      "undocumented": 3,
-      "highlights": [
-        "New environment variable: BUN_ENV",
-        "Environment variable no longer read: BUN_ENVprocess",
-        "On-disk telemetry added"
-      ],
-      "signing": "valid"
     }
   ]
 }

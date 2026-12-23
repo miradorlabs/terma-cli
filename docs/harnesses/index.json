@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T02:30:23.853547325Z",
+  "generated_at": "2026-12-23T03:28:44.48391952Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -35,18 +35,18 @@
       "homepage": "https://claude.com/claude-code",
       "source": null,
       "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-      "latest": "2.1.356",
+      "latest": "2.1.357",
       "support": "supported",
-      "versions_tracked": 133,
+      "versions_tracked": 134,
       "first_tracked": "2026-07-09",
       "last_change": {
-        "from": "2.1.355",
-        "to": "2.1.356",
-        "at": "2026-12-23T01:27:20.103689203Z",
-        "released_at": "2026-12-22T18:39:24.378Z",
-        "changes": 8,
+        "from": "2.1.356",
+        "to": "2.1.357",
+        "at": "2026-12-23T03:28:44.48391952Z",
+        "released_at": "2026-12-23T02:55:03.622Z",
+        "changes": 6,
         "categories": {
-          "filesystem": 8
+          "filesystem": 6
         }
       }
     },

@@ -38,8 +38,7 @@
       "tools": "2026-12-17T16:08:26.142454329Z"
     },
     "attempted_at": "2026-12-18T11:07:28.024265076Z",
-    "attempts": 4,
-    "announcement_pending": true
+    "attempts": 4
   },
   "model": {
     "aliases": {

@@ -7,22 +7,53 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.356",
+    "latest": "2.1.357",
     "support": "supported",
-    "versions_tracked": 133,
+    "versions_tracked": 134,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.355",
-      "to": "2.1.356",
-      "at": "2026-12-23T01:27:20.103689203Z",
-      "released_at": "2026-12-22T18:39:24.378Z",
-      "changes": 8,
+      "from": "2.1.356",
+      "to": "2.1.357",
+      "at": "2026-12-23T03:28:44.48391952Z",
+      "released_at": "2026-12-23T02:55:03.622Z",
+      "changes": 6,
       "categories": {
-        "filesystem": 8
+        "filesystem": 6
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.357",
+      "released_at": "2026-12-23T02:55:03.622Z",
+      "captured_at": "2026-12-23T03:28:44.48391952Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.356",
+      "changes": 6,
+      "categories": {
+        "filesystem": 6
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 0
+      },
+      "undocumented": 6,
+      "highlights": [
+        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
+        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-wgreuunxjjlu.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
+        "Now writes <claude-config>/shell-snapshots/snapshot-bash-jizmsgqisubw.sh (linux/amd64)"
+      ],
+      "signing": "valid",
+      "needs_checks": true,
+      "attempted_at": "2026-12-23T03:28:44.48391952Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.356",
       "released_at": "2026-12-22T18:39:24.378Z",
@@ -186,7 +217,6 @@
         "Read tool description changed (+157 −36 chars)"
       ],
       "signing": "valid",
-      "needs_checks": true,
       "attempted_at": "2026-12-18T11:07:28.024265076Z",
       "attempts": 4
     },
