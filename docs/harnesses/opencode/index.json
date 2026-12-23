@@ -20,11 +20,9 @@
       "to": "1.19.6",
       "at": "2026-11-18T02:26:01.524949909Z",
       "released_at": "2026-11-17T07:22:20.263Z",
-      "changes": 7,
+      "changes": 3,
       "categories": {
-        "behavior": 3,
-        "cli": 3,
-        "prompt": 1
+        "behavior": 3
       }
     }
   },
@@ -38,25 +36,30 @@
       ],
       "support": "supported",
       "previous": "1.19.5",
-      "changes": 7,
+      "changes": 3,
       "categories": {
-        "behavior": 3,
-        "cli": 3,
-        "prompt": 1
+        "behavior": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 2,
-        "notable": 5
+        "informational": 0,
+        "notable": 3
       },
-      "undocumented": 7,
+      "undocumented": 3,
       "highlights": [
-        "System prompt changed (+31 −31 chars)",
         "Behaviour: tool_output kept_lines count changed: 1999 → 2000",
-        "Behaviour: tool_output kept_lines first changed: 12565 → 7"
+        "Behaviour: tool_output kept_lines first changed: 12565 → 7",
+        "Behaviour: tool_output kept_lines last changed: 14563 → 7281"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 180672544,
+          "after": 182133568
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-18T02:26:01.524949909Z",
       "attempts": 4

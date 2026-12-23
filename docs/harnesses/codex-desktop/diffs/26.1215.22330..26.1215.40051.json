@@ -3,96 +3,33 @@
   "harness": "codex-desktop",
   "from": "26.1215.22330",
   "to": "26.1215.40051",
-  "generated_at": "2026-12-18T17:18:33.657834853Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1656235701,
+      "after": 1656053239
+    }
+  },
   "summary": {
-    "changes": 10,
+    "changes": 7,
     "categories": {
       "binary": 1,
-      "cli": 4,
+      "cli": 3,
       "network": 2,
-      "prompt": 2,
       "storage": 1
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 2,
-      "notable": 8
+      "notable": 5
     },
     "undocumented": null
   },
   "changes": [
-    {
-      "id": "prompt.context.0.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "0",
-        "text"
-      ],
-      "title": "Injected context changed (+1798 −1798 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,5 +1,5 @@\n <environment_context>\n   <cwd><home>/Documents/Codex/<date>/say-hello-terma-profile</cwd>\n   <shell>zsh</shell>\n-  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/17/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/17/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n+  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/18/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/18/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/18/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/18/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/18/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/18/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n </environment_context>\n",
-      "stats": {
-        "added_chars": 1798,
-        "removed_chars": 1798
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "prompt.system.3.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "system",
-        "3",
-        "text"
-      ],
-      "title": "System prompt changed (+180 −180 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -16,5 +16,5 @@\n # request_permissions Tool\n \n The built-in `request_permissions` tool is available in this session. Invoke it when you need to request additional `network` or `file_system` permissions before later shell-like commands need them. Request only the specific permissions required for the task.\n- The writable roots are `<codex-home>/visualizations/2026/12/17/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n+ The writable roots are `<codex-home>/visualizations/2026/12/18/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n </permissions instructions>\n",
-      "stats": {
-        "added_chars": 180,
-        "removed_chars": 180
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
-      "category": "cli",
-      "op": "changed",
-      "path": [
-        "cli",
-        "launch",
-        "env_values",
-        "CODEX_MCP_PARENT_BINDING"
-      ],
-      "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,1 +1,1 @@\n-[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":2608}]\n+[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":2619}]\n",
-      "stats": {
-        "added_chars": 135,
-        "removed_chars": 135
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
     {
       "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
       "category": "cli",

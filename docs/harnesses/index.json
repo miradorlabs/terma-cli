@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T16:07:47.440103649Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -41,10 +41,8 @@
         "to": "2.1.357",
         "at": "2026-12-23T16:07:47.440103649Z",
         "released_at": "2026-12-23T02:55:03.622Z",
-        "changes": 6,
-        "categories": {
-          "filesystem": 6
-        }
+        "changes": 0,
+        "categories": {}
       }
     },
     {
@@ -62,12 +60,12 @@
         "to": "19.56994.1",
         "at": "2026-12-22T18:22:41.166729193Z",
         "released_at": "2026-12-22T17:20:08.662Z",
-        "changes": 12,
+        "changes": 11,
         "categories": {
           "binary": 3,
           "cli": 2,
           "network": 3,
-          "prompt": 2,
+          "prompt": 1,
           "request": 1,
           "side_requests": 1
         }
@@ -119,12 +117,11 @@
         "to": "26.1218.51550",
         "at": "2026-12-23T02:30:23.853547325Z",
         "released_at": "2026-12-23T02:09:34Z",
-        "changes": 14,
+        "changes": 11,
         "categories": {
           "binary": 2,
-          "cli": 4,
+          "cli": 3,
           "network": 1,
-          "prompt": 2,
           "request": 1,
           "storage": 4
         }
@@ -263,11 +260,9 @@
         "to": "1.19.6",
         "at": "2026-11-18T02:26:01.524949909Z",
         "released_at": "2026-11-17T07:22:20.263Z",
-        "changes": 7,
+        "changes": 3,
         "categories": {
-          "behavior": 3,
-          "cli": 3,
-          "prompt": 1
+          "behavior": 3
         }
       }
     },

@@ -59,6 +59,13 @@
         "Terma: The same telemetry through the relay as exported directly now fails on darwin/arm64"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98837847,
+          "after": 122264500
+        }
+      },
       "attempted_at": "2026-12-17T21:05:27.813518842Z",
       "attempts": 1
     },
@@ -90,6 +97,13 @@
         "Vendor telemetry event no longer sent: hook_call"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98895589,
+          "after": 98837847
+        }
+      },
       "attempted_at": "2026-12-16T16:21:22.887332788Z",
       "attempts": 4
     },
@@ -121,6 +135,13 @@
         "Binary size: 122,296,926 → 98,895,589 bytes (122.3 MB → 98.9 MB)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 122296926,
+          "after": 98895589
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-09T17:48:08.394857302Z",
       "attempts": 4
@@ -153,6 +174,13 @@
         "Binary size: 98,887,897 → 122,296,926 bytes (98.9 MB → 122.3 MB)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98887897,
+          "after": 122296926
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-08T04:23:39.823851615Z",
       "attempts": 4
@@ -185,6 +213,13 @@
         "New telemetry surface: logs/gemini_cli.config (25 fields)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 121875875,
+          "after": 98887897
+        }
+      },
       "attempted_at": "2026-12-03T01:21:02.901080457Z",
       "attempts": 4
     },
@@ -216,6 +251,13 @@
         "Telemetry surface no longer sent: logs/gemini_cli.config"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98574960,
+          "after": 121875875
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-24T23:02:10.147159457Z",
       "attempts": 4
@@ -244,6 +286,13 @@
         "On-disk transcript path changed"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98502179,
+          "after": 98574960
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-24T20:20:08.975404456Z",
       "attempts": 4
@@ -276,6 +325,13 @@
         "New vendor telemetry event: hook_call"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 99554128,
+          "after": 98502179
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-20T16:01:28.225877704Z",
       "attempts": 4
@@ -307,6 +363,13 @@
         "New environment variable: GEMINI_API_HEADERS_TIMEOUT_MS"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 99143752,
+          "after": 99554128
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-19T20:47:56.991304754Z",
       "attempts": 4
@@ -339,7 +402,14 @@
         "Default of modelConfigs: {\"aliases\":{\"agent-history-provider-summarizer\":{\"modelCo… → {\"aliases\":{\"agent-history-provider-summarizer\":{\"modelCo…",
         "Default of modelConfigs.modelDefinitions: {\"auto\":{\"displayName\":\"Auto\",\"features\":{\"multimodalTool… → {\"auto\":{\"displayName\":\"Auto\",\"features\":{\"multimodalTool…"
       ],
-      "signing": null
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 99016828,
+          "after": 99143752
+        }
+      }
     },
     {
       "version": "0.67.0",

@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.144.1",
     "text": "## Bug Fixes\n\n- Fixed standalone installs failing when GitHub returns compact or reordered release metadata. (#31913)\n- Ensured macOS package installs expose the code-mode host alongside the `codex` executable. (#31913)\n- Kept code mode working when the companion host binary is unavailable by falling back to the embedded runtime. (#31913)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.144.0...rust-v0.144.1\n\n- #31913 [0.144] Backport installer and code-mode reliability fixes @bolinfest"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 260370080,
+      "after": 260405808
+    }
+  },
   "summary": {
     "changes": 13,
     "categories": {

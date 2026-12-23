@@ -9,6 +9,13 @@
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "text": "- Bug fixes and reliability improvements"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 324973552,
+      "after": 325055632
+    }
+  },
   "summary": {
     "changes": 2,
     "categories": {

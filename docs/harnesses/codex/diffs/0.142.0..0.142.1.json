@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.142.1",
     "text": "## New Features\n\n- Added opt-in Windows system proxy support for authentication, including PAC, WPAD, static proxies, and bypass rules. (#26708)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.142.0...rust-v0.142.1\n\n- #26708 PAC 3 - Add Windows system proxy resolver @canvrno-oai"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 249332224,
+      "after": 249365456
+    }
+  },
   "summary": {
     "changes": 5,
     "categories": {

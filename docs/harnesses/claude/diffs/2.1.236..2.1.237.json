@@ -9,6 +9,13 @@
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "text": "- Fixed prompt caching for sessions using an LLM gateway or custom base URL\n- Added a built-in \"Concise\" output style: Claude leads with results and skips preamble and narration, while doing the work just as thoroughly. Select it under Output style in /config."
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 317044624,
+      "after": 317110288
+    }
+  },
   "summary": {
     "changes": 7,
     "categories": {

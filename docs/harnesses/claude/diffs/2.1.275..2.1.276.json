@@ -9,6 +9,13 @@
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "text": "- Fixed every request failing with `400 … Input tag 'advisor_20260301'` when `ANTHROPIC_BASE_URL` points at a proxy or gateway (2.1.275 regression)"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 215643408,
+      "after": 215643408
+    }
+  },
   "summary": {
     "changes": 2,
     "categories": {

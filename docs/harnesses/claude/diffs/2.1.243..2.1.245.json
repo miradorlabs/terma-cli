@@ -9,6 +9,13 @@
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "text": "- Fixed a crash on startup on Linux distributions that ship glibc 2.44 (for example Arch Linux, CachyOS and Fedora Rawhide)"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 361529696,
+      "after": 376109392
+    }
+  },
   "summary": {
     "changes": 2,
     "categories": {

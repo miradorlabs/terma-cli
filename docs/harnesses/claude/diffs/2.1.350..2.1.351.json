@@ -9,6 +9,19 @@
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "text": "- Bug fixes and reliability improvements"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 329482240,
+      "after": 329482240
+    },
+    "internal_flags": {
+      "added": [
+        "tengu_dreamy_sphinx"
+      ],
+      "removed": []
+    }
+  },
   "summary": {
     "changes": 0,
     "categories": {},

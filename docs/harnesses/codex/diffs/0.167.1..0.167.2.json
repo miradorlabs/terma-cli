@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.167.2",
     "text": "## New Features\n\n- Codex now sends tool updates incrementally by default on Google Cloud Vertex AI. To opt out, set `incremental_tools_legacy_gcp = false` under `[features]` in `config.toml`. ([#60617](https://github.com/openai/codex/pull/60617), [#60848](https://github.com/openai/codex/pull/60848))\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.167.1...rust-v0.167.2"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 271011440,
+      "after": 271027872
+    }
+  },
   "summary": {
     "changes": 205,
     "categories": {

@@ -15,12 +15,11 @@
       "to": "26.1218.51550",
       "at": "2026-12-23T02:30:23.853547325Z",
       "released_at": "2026-12-23T02:09:34Z",
-      "changes": 14,
+      "changes": 11,
       "categories": {
         "binary": 2,
-        "cli": 4,
+        "cli": 3,
         "network": 1,
-        "prompt": 2,
         "request": 1,
         "storage": 4
       }
@@ -36,12 +35,11 @@
       ],
       "support": "supported",
       "previous": "26.1218.42203",
-      "changes": 14,
+      "changes": 11,
       "categories": {
         "binary": 2,
-        "cli": 4,
+        "cli": 3,
         "network": 1,
-        "prompt": 2,
         "request": 1,
         "storage": 4
       },
@@ -49,15 +47,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 6,
-        "notable": 8
+        "notable": 5
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+        "The app's agent's CODEX_MCP_PARENT_PID: 2575 → 2165",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1646270404,
+          "after": 1646216546
+        }
+      },
       "attempted_at": "2026-12-23T02:30:23.853547325Z",
       "attempts": 1
     },
@@ -70,13 +75,12 @@
       ],
       "support": "supported",
       "previous": "26.1215.61830",
-      "changes": 72,
+      "changes": 69,
       "categories": {
         "binary": 3,
-        "cli": 39,
+        "cli": 38,
         "config": 15,
         "network": 6,
-        "prompt": 2,
         "request": 1,
         "storage": 6
       },
@@ -84,15 +88,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 54,
-        "notable": 18
+        "notable": 15
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "Flag removed: `codex-desktop archive --worktree`"
+        "Flag removed: `codex-desktop archive --worktree`",
+        "Flag removed: `codex-desktop delete --worktree`",
+        "Flag removed: `codex-desktop resume --worktree`"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1656215380,
+          "after": 1646270404
+        }
+      },
       "attempted_at": "2026-12-22T17:01:18.015765682Z",
       "attempts": 1
     },
@@ -105,12 +116,11 @@
       ],
       "support": "supported",
       "previous": "26.1215.41732",
-      "changes": 15,
+      "changes": 12,
       "categories": {
         "binary": 2,
-        "cli": 4,
+        "cli": 3,
         "network": 3,
-        "prompt": 2,
         "request": 1,
         "storage": 3
       },
@@ -118,15 +128,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 5,
-        "notable": 10
+        "notable": 7
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+        "The app's agent's CODEX_MCP_PARENT_PID: 2504 → 2557",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1656114356,
+          "after": 1656215380
+        }
+      },
       "attempted_at": "2026-12-21T20:01:02.098826999Z",
       "attempts": 2
     },
@@ -139,26 +156,32 @@
       ],
       "support": "supported",
       "previous": "26.1215.40051",
-      "changes": 10,
+      "changes": 7,
       "categories": {
         "binary": 1,
-        "cli": 4,
-        "network": 3,
-        "prompt": 2
+        "cli": 3,
+        "network": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 1,
-        "notable": 9
+        "notable": 6
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+        "The app's agent's CODEX_MCP_PARENT_PID: 2663 → 2504",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1656053239,
+          "after": 1656114356
+        }
+      },
       "attempted_at": "2026-12-19T05:00:51.682324624Z",
       "attempts": 1
     },
@@ -171,27 +194,33 @@
       ],
       "support": "supported",
       "previous": "26.1215.22330",
-      "changes": 10,
+      "changes": 7,
       "categories": {
         "binary": 1,
-        "cli": 4,
+        "cli": 3,
         "network": 2,
-        "prompt": 2,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 2,
-        "notable": 8
+        "notable": 5
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+        "The app's agent's CODEX_MCP_PARENT_PID: 2647 → 2663",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1656235701,
+          "after": 1656053239
+        }
+      },
       "attempted_at": "2026-12-18T17:18:33.657834853Z",
       "attempts": 1
     },
@@ -204,13 +233,13 @@
       ],
       "support": "supported",
       "previous": "26.1212.42035",
-      "changes": 41,
+      "changes": 40,
       "categories": {
         "binary": 2,
         "cli": 15,
         "config": 9,
         "network": 3,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 4,
         "storage": 4
@@ -219,15 +248,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 22,
-        "notable": 19
+        "notable": 18
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1861 chars)",
-        "System prompt changed (+0 −453 chars)",
-        "System prompt changed (+180 −180 chars)"
+        "Injected context changed (+0 −59 chars)",
+        "System prompt changed (+0 −395 chars)",
+        "Side request POST /responses gpt-6-luna system.3 removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1594683484,
+          "after": 1656235701
+        }
+      },
       "attempted_at": "2026-12-17T17:46:47.052490238Z",
       "attempts": 1
     },
@@ -787,13 +823,13 @@
       ],
       "support": "untested",
       "previous": "26.1029.70936",
-      "changes": 30,
+      "changes": 28,
       "categories": {
         "binary": 2,
         "cli": 7,
         "config": 12,
         "network": 1,
-        "prompt": 3,
+        "prompt": 1,
         "request": 1,
         "storage": 4
       },
@@ -801,15 +837,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 24,
-        "notable": 6
+        "notable": 4
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1135 −1135 chars)",
-        "System prompt changed (+429 −392 chars)",
-        "System prompt changed (+107 −107 chars)"
+        "System prompt changed (+34 −0 chars)",
+        "New setting: model_providers.<name>.gateway_oauth.credentials_store",
+        "Network request no longer made: POST chatgpt.com/ces/statsc/flush"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1962067953,
+          "after": 2000776453
+        }
+      }
     },
     {
       "version": "26.1029.70936",

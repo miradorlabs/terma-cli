@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.177.3",
   "to": "0.177.4",
-  "generated_at": "2026-12-23T02:30:23.853547325Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.177.3...rust-v0.177.4"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.177.4",
     "text": "## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.177.3...rust-v0.177.4"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 286956688,
+      "after": 287628112
+    }
   },
   "summary": {
     "changes": 3,
@@ -41,8 +48,8 @@
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Archive a saved session by id or session name\n+WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2) Archive a saved session by id or session name\n",
       "stats": {
-        "added_chars": 151,
-        "removed_chars": 45
+        "added_chars": 88,
+        "removed_chars": 0
       },
       "terma": null,
       "source": {
@@ -66,13 +73,13 @@
         "help",
         "archive --help"
       ],
-      "title": "Full help text of `archive --help` changed (+105 −0 chars)",
+      "title": "Full help text of `archive --help` changed (+88 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2)\n Archive a saved session by id or session name\n \n Usage: codex archive [OPTIONS] <SESSION>\n",
       "stats": {
-        "added_chars": 105,
+        "added_chars": 88,
         "removed_chars": 0
       },
       "terma": null,
@@ -97,14 +104,14 @@
         "help",
         "login -h"
       ],
-      "title": "Full help text of `login -h` changed (+0 −105 chars)",
+      "title": "Full help text of `login -h` changed (+0 −88 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,3 @@\n-WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2)\n Manage login\n \n Usage: codex login [OPTIONS] [COMMAND]\n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 105
+        "removed_chars": 88
       },
       "terma": null,
       "source": {

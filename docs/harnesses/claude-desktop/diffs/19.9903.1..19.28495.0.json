@@ -3,9 +3,16 @@
   "harness": "claude-desktop",
   "from": "19.9903.1",
   "to": "19.28495.0",
-  "generated_at": "2026-12-22T16:22:06.316076652Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1165670739,
+      "after": 1150503713
+    }
+  },
   "summary": {
     "changes": 156,
     "categories": {
@@ -570,13 +577,13 @@
         "0",
         "text"
       ],
-      "title": "Injected context changed (+570 −3 chars)",
+      "title": "Injected context changed (+489 −3 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,19 @@\n-foo\n+<system-reminder>\n+As you answer the user's questions, you can use the following context:\n+# gitStatus\n+This is the git status at the start of the conversation. Note that this status is a snapshot in time, and will not update during the conversation.\n+\n+Current branch: main\n+\n+Main branch (you will usually use this for PRs): main\n+\n+Git user: Terma Live\n+\n+Status:\n+(clean)\n+\n+Recent commits:\n+<commit> init\n+\n+Claude Code attached this context automatically; it isn't part of the user's message. It describes the user's own account and workspace, so they don't need it reported back.\n+</system-reminder>\n",
       "stats": {
-        "added_chars": 570,
+        "added_chars": 489,
         "removed_chars": 3
       },
       "terma": null,
@@ -626,7 +633,7 @@
         "chars": 66,
         "role": "user",
         "sha256": "5866ec1445573a568d6822339b41cb73ab17ebf1af5644f7bef92dee16cbcfa8",
-        "text": "\n\n<pasted_content id=\"1b5a\">\n<prompt>\n</pasted_content id=\"1b5a\">\n"
+        "text": "\n\n<pasted_content id=\"<id>\">\n<prompt>\n</pasted_content id=\"<id>\">\n"
       },
       "text_diff": null,
       "terma": null,
@@ -2768,14 +2775,14 @@
         "label",
         "description"
       ],
-      "title": "mcp__ccd_turn__wrap_up tool parameter actions: items.properties.label.description changed (+343 −297 chars)",
+      "title": "mcp__ccd_turn__wrap_up tool parameter actions: items.properties.label.description changed (+49 −8 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,5 @@\n-For a reply: the button text, 1–3 words (4 only when three cannot say it) / 24 characters — \"Yes, fix 1\", \"Not now\": a button, not a sentence. A click sends it to you as the user's answer. Never a go-ahead to commit: that is the commit app action. No leading / or !. Ignored for an app action.\n+For a reply: the button text, 1–3 words (4 only when three cannot say it) / 24 characters — \"Fix the rounding\", \"Not now\", never a list number or letter like \"Fix 1\": a button, not a sentence.\n+A click sends it to you as the user's answer.\n+Never a go-ahead to commit: that is the commit app action.\n+No leading / or !.\n+Ignored for an app action.\n",
       "stats": {
-        "added_chars": 343,
-        "removed_chars": 297
+        "added_chars": 49,
+        "removed_chars": 8
       },
       "terma": null,
       "source": null,
@@ -3377,14 +3384,14 @@
         "tab_id",
         "description"
       ],
-      "title": "mcp__terminal__read_terminal tool parameter tab_id: description changed (+164 −170 chars)",
+      "title": "mcp__terminal__read_terminal tool parameter tab_id: description changed (+43 −52 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Terminal tab; omit or \"0\" for the primary one. mcp__ccd_view__get_layout can say which tab the user has in front. An attached terminal snippet names its tab as `| tab:N`.\n+Terminal tab; omit for the one the user has in front. If the app finds none, it reads the primary one, \"0\". An attached terminal snippet names its tab as `| tab:N`.\n",
       "stats": {
-        "added_chars": 164,
-        "removed_chars": 170
+        "added_chars": 43,
+        "removed_chars": 52
       },
       "terma": null,
       "source": null,
@@ -3428,14 +3435,14 @@
         "widget_code",
         "description"
       ],
-      "title": "mcp__visualize__show_widget tool parameter widget_code: description changed (+218 −218 chars)",
+      "title": "mcp__visualize__show_widget tool parameter widget_code: description changed (+27 −28 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,7 +1,7 @@\n SVG or HTML code to render.\n-For SVG: raw SVG code starting with <svg> tag, must use CSS variables for colors.\n-Example: <svg viewBox=\"0 0 700 400\" xmlns=\"http://www.w3.org/2000/svg\">...</svg>.\n+For SVG: raw SVG code starting with <svg> tag, colors and sizes as read_me says.\n+Example: <svg viewBox=\"0 0 W H\" xmlns=\"http://www.w3.org/2000/svg\">...</svg>.\n For HTML: raw HTML content to render, do NOT include DOCTYPE, <html>, <head>, or <body> tags.\n Use CSS variables for theming.\n-Keep background transparent and avoid top-level padding.\n+Keep background transparent and avoid top-level side padding.\n Scripts are supported but execute after streaming completes.\n",
       "stats": {
-        "added_chars": 218,
-        "removed_chars": 218
+        "added_chars": 27,
+        "removed_chars": 28
       },
       "terma": null,
       "source": null,

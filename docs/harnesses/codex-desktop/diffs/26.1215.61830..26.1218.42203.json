@@ -3,17 +3,23 @@
   "harness": "codex-desktop",
   "from": "26.1215.61830",
   "to": "26.1218.42203",
-  "generated_at": "2026-12-22T17:01:18.015765682Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1656215380,
+      "after": 1646270404
+    }
+  },
   "summary": {
-    "changes": 72,
+    "changes": 69,
     "categories": {
       "binary": 3,
-      "cli": 39,
+      "cli": 38,
       "config": 15,
       "network": 6,
-      "prompt": 2,
       "request": 1,
       "storage": 6
     },
@@ -21,57 +27,11 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 54,
-      "notable": 18
+      "notable": 15
     },
     "undocumented": null
   },
   "changes": [
-    {
-      "id": "prompt.context.0.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "0",
-        "text"
-      ],
-      "title": "Injected context changed (+1798 −1798 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,5 +1,5 @@\n <environment_context>\n   <cwd><home>/Documents/Codex/<date>/say-hello-terma-profile</cwd>\n   <shell>zsh</shell>\n-  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/21/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/21/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/21/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/21/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/21/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/21/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n+  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/22/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/22/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/22/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/22/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/22/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/22/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n </environment_context>\n",
-      "stats": {
-        "added_chars": 1798,
-        "removed_chars": 1798
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "prompt.system.3.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "system",
-        "3",
-        "text"
-      ],
-      "title": "System prompt changed (+180 −180 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -16,5 +16,5 @@\n # request_permissions Tool\n \n The built-in `request_permissions` tool is available in this session. Invoke it when you need to request additional `network` or `file_system` permissions before later shell-like commands need them. Request only the specific permissions required for the task.\n- The writable roots are `<codex-home>/visualizations/2026/12/21/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n+ The writable roots are `<codex-home>/visualizations/2026/12/22/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n </permissions instructions>\n",
-      "stats": {
-        "added_chars": 180,
-        "removed_chars": 180
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
     {
       "id": "request.headers.user-agent",
       "category": "request",
@@ -340,14 +300,14 @@
         "--remote",
         "description"
       ],
-      "title": "`codex-desktop exec --remote`: description changed (+197 −199 chars)",
+      "title": "`codex-desktop exec --remote`: description changed (+107 −113 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server\n+Connect to an existing app server. New turns inherit the thread's model and effort. Use --model and --effort to update those defaults. A prompt joining an active goal turn uses that turn's settings\n",
       "stats": {
-        "added_chars": 197,
-        "removed_chars": 199
+        "added_chars": 107,
+        "removed_chars": 113
       },
       "terma": null,
       "source": null,
@@ -666,14 +626,14 @@
         "help",
         "app-server --help"
       ],
-      "title": "Full help text of `app-server --help` changed (+426 −182 chars)",
+      "title": "Full help text of `app-server --help` changed (+167 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -16,17 +16,24 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n-      --log-dir <DIR>\n-          Directory for this server's SQLite logs\n+      --forced-login-method <METHOD>\n+          Select a login method, subject to managed login restrictions.\n+          \n+          This server ignores saved credentials that use a different method.\n+          \n+          [possible values: chatgpt, api]\n \n       --enable <FEATURE>\n           Enable a feature (repeatable)\n \n-      --startup-sign-out\n-          Sign out using the managed auth path before loading fresh startup requirements\n+      --log-dir <DIR>\n+          Directory for this server's SQLite logs\n \n       --disable <FEATURE>\n           Disable a feature (repeatable)\n+\n+      --startup-sign-out\n+          Sign out using the managed auth path before loading fresh startup requirements\n \n       --startup-oauth\n           Serve startup requirements and configuration-server OAuth requests over standard input and\n",
       "stats": {
-        "added_chars": 426,
-        "removed_chars": 182
+        "added_chars": 167,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -688,14 +648,14 @@
         "help",
         "app-server -h"
       ],
-      "title": "Full help text of `app-server -h` changed (+329 −182 chars)",
+      "title": "Full help text of `app-server -h` changed (+109 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,14 +12,17 @@\n Options:\n   -c, --config <key=value>\n           Deprecated. Override a legacy configuration key\n-      --log-dir <DIR>\n-          Directory for this server's SQLite logs\n+      --forced-login-method <METHOD>\n+          Select a login method, subject to managed login restrictions [possible values: chatgpt,\n+          api]\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n-      --startup-sign-out\n-          Sign out using the managed auth path before loading fresh startup requirements\n+      --log-dir <DIR>\n+          Directory for this server's SQLite logs\n       --disable <FEATURE>\n           Disable a feature (repeatable)\n+      --startup-sign-out\n+          Sign out using the managed auth path before loading fresh startup requirements\n       --startup-oauth\n           Serve startup requirements and configuration-server OAuth requests over standard input and\n           output\n",
       "stats": {
-        "added_chars": 329,
-        "removed_chars": 182
+        "added_chars": 109,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -710,14 +670,14 @@
         "help",
         "archive --help"
       ],
-      "title": "Full help text of `archive --help` changed (+0 −71 chars)",
+      "title": "Full help text of `archive --help` changed (+0 −47 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -57,9 +57,6 @@\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n \n-      --worktree\n-          Run the session in a new managed Git worktree\n-\n       --add-dir <DIR>\n           Additional directories that should be writable alongside the primary workspace\n \n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 71
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,
@@ -732,14 +692,14 @@
         "help",
         "archive -h"
       ],
-      "title": "Full help text of `archive -h` changed (+0 −71 chars)",
+      "title": "Full help text of `archive -h` changed (+0 −47 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -39,8 +39,6 @@\n           Intended only for automation that already vets hook sources\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n-      --worktree\n-          Run the session in a new managed Git worktree\n       --add-dir <DIR>\n           Additional directories that should be writable alongside the primary workspace\n       --strict-config\n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 71
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,
@@ -754,14 +714,14 @@
         "help",
         "delete --help"
       ],
-      "title": "Full help text of `delete --help` changed (+0 −71 chars)",
+      "title": "Full help text of `delete --help` changed (+0 −47 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -57,9 +57,6 @@\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n \n-      --worktree\n-          Run the session in a new managed Git worktree\n-\n       --add-dir <DIR>\n           Additional directories that should be writable alongside the primary workspace\n \n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 71
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,
@@ -776,14 +736,14 @@
         "help",
         "delete -h"
       ],
-      "title": "Full help text of `delete -h` changed (+0 −71 chars)",
+      "title": "Full help text of `delete -h` changed (+0 −47 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -39,8 +39,6 @@\n           Intended only for automation that already vets hook sources\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n-      --worktree\n-          Run the session in a new managed Git worktree\n       --add-dir <DIR>\n           Additional directories that should be writable alongside the primary workspace\n       --strict-config\n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 71
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,
@@ -798,14 +758,14 @@
         "help",
         "exec --help"
       ],
-      "title": "Full help text of `exec --help` changed (+1574 −355 chars)",
+      "title": "Full help text of `exec --help` changed (+993 −113 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -22,34 +22,66 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n+      --web-search <MODE>\n+          Select the built-in web search mode for local exec. Full access can promote cached to live\n+          \n+          [possible values: disabled, cached, indexed, live]\n+\n+      --approvals-reviewer <APPROVALS_REVIEWER>\n+          Choose the reviewer for on-request or granular approvals in local exec. Resume saves it\n+          \n+          [possible values: user, auto-review, auto_review]\n+\n+      --enable <FEATURE>\n+          Enable a feature (repeatable)\n+\n+      --disable <FEATURE>\n+          Disable a feature (repeatable)\n+\n+      --read-memories\n+          Read saved memories for a new local prompt or review when memories are enabled\n+\n+      --no-read-memories\n+          Skip reading saved memories for a new local prompt or review\n+\n+      --service-tier <TIER>\n+          Request a service tier for a new local prompt, fork, or review (e.g. fast or flex)\n+\n       --subagents\n           Enable subagent tools by default for a new local thread.\n           \n           With models that use the legacy tool selection, features.multi_agent=false can keep the\n           tools disabled.\n \n-      --enable <FEATURE>\n-          Enable a feature (repeatable)\n-\n       --no-subagents\n           Disable subagent tools by default for a new local thread.\n           \n           The thread can retain this choice on resume and fork. Enabling features.multi_agent_v2\n           takes precedence over this preference.\n \n-      --disable <FEATURE>\n-          Disable a feature (repeatable)\n-\n       --cloud\n           Open the session on Codex Cloud\n \n       --env <ENV_ID>\n           Use this saved Cloud environment when starting a thread with --cloud\n \n+      --reasoning-summary <REASONING_SUMMARY>\n+          Set the reasoning summary in local exec and review. On resume, replaces the saved summary\n+          \n+          [possible values: auto, concise, detailed, none]\n+\n+      --verbosity <VERBOSITY>\n+          Set response detail for supported models in local exec and review\n+          \n+          [possible values: low, medium, high]\n+\n+      --effort <LEVEL>\n+          Reasoning effort for the conversation (for example, high). Cloud saves it on the thread\n+\n       --remote <ADDR>\n-          Connect to an existing app server. Explicit --model and -c model_reasoning_effort\n-          overrides update the remote thread for this turn and subsequent turns; omitted settings\n-          are inherited from the server\n+          Connect to an existing app server. New turns inherit the thread's model and effort. Use\n+          --model and --effort to update those defaults. A prompt joining an active goal turn uses\n+          that turn's settings\n \n       --remote-auth-token-env <ENV_VAR>\n           Environment variable containing the remote WebSocket bearer token\n",
       "stats": {
-        "added_chars": 1574,
-        "removed_chars": 355
+        "added_chars": 993,
+        "removed_chars": 113
       },
       "terma": null,
       "source": null,
@@ -820,14 +780,14 @@
         "help",
         "exec -h"
       ],
-      "title": "Full help text of `exec -h` changed (+1574 −395 chars)",
+      "title": "Full help text of `exec -h` changed (+993 −113 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -17,22 +17,42 @@\n Options:\n   -c, --config <key=value>\n           Deprecated. Override a legacy configuration key\n-      --subagents\n-          Enable subagent tools by default for a new local thread\n+      --web-search <MODE>\n+          Select the built-in web search mode for local exec. Full access can promote cached to live\n+          [possible values: disabled, cached, indexed, live]\n+      --approvals-reviewer <APPROVALS_REVIEWER>\n+          Choose the reviewer for on-request or granular approvals in local exec. Resume saves it\n+          [possible values: user, auto-review, auto_review]\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n-      --no-subagents\n-          Disable subagent tools by default for a new local thread\n       --disable <FEATURE>\n           Disable a feature (repeatable)\n+      --read-memories\n+          Read saved memories for a new local prompt or review when memories are enabled\n+      --no-read-memories\n+          Skip reading saved memories for a new local prompt or review\n+      --service-tier <TIER>\n+          Request a service tier for a new local prompt, fork, or review (e.g. fast or flex)\n+      --subagents\n+          Enable subagent tools by default for a new local thread\n+      --no-subagents\n+          Disable subagent tools by default for a new local thread\n       --cloud\n           Open the session on Codex Cloud\n       --env <ENV_ID>\n           Use this saved Cloud environment when starting a thread with --cloud\n+      --reasoning-summary <REASONING_SUMMARY>\n+          Set the reasoning summary in local exec and review. On resume, replaces the saved summary\n+          [possible values: auto, concise, detailed, none]\n+      --verbosity <VERBOSITY>\n+          Set response detail for supported models in local exec and review [possible values: low,\n+          medium, high]\n+      --effort <LEVEL>\n+          Reasoning effort for the conversation (for example, high). Cloud saves it on the thread\n       --remote <ADDR>\n-          Connect to an existing app server. Explicit --model and -c model_reasoning_effort\n-          overrides update the remote thread for this turn and subsequent turns; omitted settings\n-          are inherited from the server\n+          Connect to an existing app server. New turns inherit the thread's model and effort. Use\n+          --model and --effort to update those defaults. A prompt joining an active goal turn uses\n+          that turn's settings\n       --remote-auth-token-env <ENV_VAR>\n           Environment variable containing the remote WebSocket bearer token\n       --strict-config\n",
       "stats": {
-        "added_chars": 1574,
-        "removed_chars": 395
+        "added_chars": 993,
+        "removed_chars": 113
       },
       "terma": null,
       "source": null,
@@ -842,14 +802,14 @@
         "help",
         "resume --help"
       ],
-      "title": "Full help text of `resume --help` changed (+0 −71 chars)",
+      "title": "Full help text of `resume --help` changed (+0 −47 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -88,9 +88,6 @@\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n \n-      --worktree\n-          Run the session in a new managed Git worktree\n-\n       --add-dir <DIR>\n           Additional directories that should be writable alongside the primary workspace\n \n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 71
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,
@@ -864,14 +824,14 @@
         "help",
         "resume -h"
       ],
-      "title": "Full help text of `resume -h` changed (+0 −71 chars)",
+      "title": "Full help text of `resume -h` changed (+0 −47 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -58,8 +58,6 @@\n           Intended only for automation that already vets hook sources\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n-      --worktree\n-          Run the session in a new managed Git worktree\n       --add-dir <DIR>\n           Additional directories that should be writable alongside the primary workspace\n   -a, --ask-for-approval <APPROVAL_POLICY>\n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 71
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,
@@ -886,14 +846,14 @@
         "help",
         "review --help"
       ],
-      "title": "Full help text of `review --help` changed (+1009 −196 chars)",
+      "title": "Full help text of `review --help` changed (+589 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -13,19 +13,41 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n-      --strict-config\n-          Error out when config.toml contains fields that are not recognized by this version of\n-          Codex\n+      --reasoning-summary <REASONING_SUMMARY>\n+          Set the reasoning summary in local exec and review. On resume, replaces the saved summary\n+          \n+          [possible values: auto, concise, detailed, none]\n \n       --enable <FEATURE>\n           Enable a feature (repeatable)\n \n+      --verbosity <VERBOSITY>\n+          Set response detail for supported models in local exec and review\n+          \n+          [possible values: low, medium, high]\n+\n+      --disable <FEATURE>\n+          Disable a feature (repeatable)\n+\n+      --effort <LEVEL>\n+          Reasoning effort for the conversation (for example, high). Cloud saves it on the thread\n+\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n+\n       --trust\n           Save trust for this project and future chats, including MCP commands outside the sandbox.\n           Persists even with --ephemeral. Does not override an explicitly untrusted project\n \n-      --disable <FEATURE>\n-          Disable a feature (repeatable)\n+      --read-memories\n+          Read saved memories for a new local prompt or review when memories are enabled\n+\n+      --no-read-memories\n+          Skip reading saved memories for a new local prompt or review\n+\n+      --service-tier <TIER>\n+          Request a service tier for a new local prompt, fork, or review (e.g. fast or flex)\n \n       --uncommitted\n           Review staged, unstaged, and untracked changes\n",
       "stats": {
-        "added_chars": 1009,
-        "removed_chars": 196
+        "added_chars": 589,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -908,14 +868,14 @@
         "help",
         "review -h"
       ],
-      "title": "Full help text of `review -h` changed (+1701 −949 chars)",
+      "title": "Full help text of `review -h` changed (+670 −81 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -6,17 +6,40 @@\n   [PROMPT]  Custom review instructions. If `-` is used, read from stdin\n \n Options:\n-  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n-      --strict-config       Error out when config.toml contains fields that are not recognized by\n-                            this version of Codex\n-      --enable <FEATURE>    Enable a feature (repeatable)\n-      --trust               Save trust for this project and future chats, including MCP commands\n-                            outside the sandbox. Persists even with --ephemeral. Does not override\n-                            an explicitly untrusted project\n-      --disable <FEATURE>   Disable a feature (repeatable)\n-      --uncommitted         Review staged, unstaged, and untracked changes\n-      --base <BRANCH>       Review changes against the given base branch\n-      --commit <SHA>        Review the changes introduced by a commit\n-      --title <TITLE>       Optional commit title to display in the review summary\n-  -h, --help                Print help (see more with '--help')\n+  -c, --config <key=value>\n+          Deprecated. Override a legacy configuration key\n+      --reasoning-summary <REASONING_SUMMARY>\n+          Set the reasoning summary in local exec and review. On resume, replaces the saved summary\n+          [possible values: auto, concise, detailed, none]\n+      --enable <FEATURE>\n+          Enable a feature (repeatable)\n+      --verbosity <VERBOSITY>\n+          Set response detail for supported models in local exec and review [possible values: low,\n+          medium, high]\n+      --disable <FEATURE>\n+          Disable a feature (repeatable)\n+      --effort <LEVEL>\n+          Reasoning effort for the conversation (for example, high). Cloud saves it on the thread\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n+      --trust\n+          Save trust for this project and future chats, including MCP commands outside the sandbox.\n+          Persists even with --ephemeral. Does not override an explicitly untrusted project\n+      --read-memories\n+          Read saved memories for a new local prompt or review when memories are enabled\n+      --no-read-memories\n+          Skip reading saved memories for a new local prompt or review\n+      --service-tier <TIER>\n+          Request a service tier for a new local prompt, fork, or review (e.g. fast or flex)\n+      --uncommitted\n+          Review staged, unstaged, and untracked changes\n+      --base <BRANCH>\n+          Review changes against the given base branch\n+      --commit <SHA>\n+          Review the changes introduced by a commit\n+      --title <TITLE>\n+          Optional commit title to display in the review summary\n+  -h, --help\n+          Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 1701,
-        "removed_chars": 949
+        "added_chars": 670,
+        "removed_chars": 81
       },
       "terma": null,
       "source": null,
@@ -930,14 +890,14 @@
         "help",
         "unarchive --help"
       ],
-      "title": "Full help text of `unarchive --help` changed (+0 −71 chars)",
+      "title": "Full help text of `unarchive --help` changed (+0 −47 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -57,9 +57,6 @@\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n \n-      --worktree\n-          Run the session in a new managed Git worktree\n-\n       --add-dir <DIR>\n           Additional directories that should be writable alongside the primary workspace\n \n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 71
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,
@@ -952,37 +912,14 @@
         "help",
         "unarchive -h"
       ],
-      "title": "Full help text of `unarchive -h` changed (+0 −71 chars)",
+      "title": "Full help text of `unarchive -h` changed (+0 −47 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -39,8 +39,6 @@\n           Intended only for automation that already vets hook sources\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n-      --worktree\n-          Run the session in a new managed Git worktree\n       --add-dir <DIR>\n           Additional directories that should be writable alongside the primary workspace\n       --strict-config\n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 71
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
-      "category": "cli",
-      "op": "changed",
-      "path": [
-        "cli",
-        "launch",
-        "env_values",
-        "CODEX_MCP_PARENT_BINDING"
-      ],
-      "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,1 +1,1 @@\n-[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":2509}]\n+[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":2448}]\n",
-      "stats": {
-        "added_chars": 135,
-        "removed_chars": 135
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,

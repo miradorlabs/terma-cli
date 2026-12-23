@@ -3,20 +3,27 @@
   "harness": "claude-desktop",
   "from": "5.11492.0",
   "to": "5.11492.2",
-  "generated_at": "2026-12-03T18:03:36.264224957Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 982656268,
+      "after": 982736584
+    }
+  },
   "summary": {
-    "changes": 7,
+    "changes": 6,
     "categories": {
-      "cli": 2,
+      "cli": 1,
       "side_requests": 5
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 0,
-      "notable": 7
+      "notable": 6
     },
     "undocumented": null
   },
@@ -107,29 +114,6 @@
       "before": 14,
       "after": 85,
       "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "cli.launch.env_values.BAGGAGE",
-      "category": "cli",
-      "op": "changed",
-      "path": [
-        "cli",
-        "launch",
-        "env_values",
-        "BAGGAGE"
-      ],
-      "title": "The app's agent's BAGGAGE: none → none",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,1 +1,1 @@\n-sentry-environment=production,sentry-release=Claude%405.11492.0,sentry-public_key=<hex>,sentry-trace_id=<hex>,sentry-org_id=1158394\n+sentry-environment=production,sentry-release=Claude%405.11492.2,sentry-public_key=<hex>,sentry-trace_id=<hex>,sentry-org_id=1158394\n",
-      "stats": {
-        "added_chars": 131,
-        "removed_chars": 131
-      },
       "terma": null,
       "source": null,
       "documented": null

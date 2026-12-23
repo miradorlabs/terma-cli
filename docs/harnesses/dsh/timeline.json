@@ -61,7 +61,7 @@
           "id": "config.options.dsh-agent-loop.agents.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-agent-loop.agents description changed (+163 −137 chars)",
+          "title": "dsh-agent-loop.agents description changed (+80 −61 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -195,7 +195,7 @@
           "id": "prompt.system.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+489 −0 chars)",
+          "title": "System prompt changed (+414 −0 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -203,7 +203,7 @@
           "id": "tools.list_agents.description",
           "category": "tools",
           "op": "changed",
-          "title": "list_agents tool description changed (+89 −0 chars)",
+          "title": "list_agents tool description changed (+77 −0 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -275,7 +275,7 @@
           "id": "config.options.dsh-agent-loop.agents.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-agent-loop.agents description changed (+137 −123 chars)",
+          "title": "dsh-agent-loop.agents description changed (+102 −86 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -283,7 +283,7 @@
           "id": "config.options.dsh-agent-preset-registry.default.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-agent-preset-registry.default description changed (+84 −50 chars)",
+          "title": "dsh-agent-preset-registry.default description changed (+28 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -291,7 +291,7 @@
           "id": "config.options.dsh-agent-tool-presentation.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-agent-tool-presentation description changed (+112 −107 chars)",
+          "title": "dsh-agent-tool-presentation description changed (+12 −8 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -299,7 +299,7 @@
           "id": "config.options.dsh-api-workspace-files.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-api-workspace-files description changed (+84 −56 chars)",
+          "title": "dsh-api-workspace-files description changed (+35 −10 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -427,7 +427,7 @@
           "id": "config.options.dsh-client-connection.recovery.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-client-connection.recovery description changed (+119 −56 chars)",
+          "title": "dsh-client-connection.recovery description changed (+79 −27 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -555,7 +555,7 @@
           "id": "config.options.dsh-client-shortcuts.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-client-shortcuts description changed (+82 −33 chars)",
+          "title": "dsh-client-shortcuts description changed (+49 −8 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -563,7 +563,7 @@
           "id": "config.options.dsh-client-ui-account-notifications.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-client-ui-account-notifications description changed (+76 −67 chars)",
+          "title": "dsh-client-ui-account-notifications description changed (+37 −29 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -707,7 +707,7 @@
           "id": "config.options.dsh-client-ui-settings-models.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-client-ui-settings-models description changed (+80 −53 chars)",
+          "title": "dsh-client-ui-settings-models description changed (+70 −46 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -715,7 +715,7 @@
           "id": "config.options.dsh-client-ui-settings-models.credentialOnboarding.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-client-ui-settings-models.credentialOnboarding description changed (+93 −79 chars)",
+          "title": "dsh-client-ui-settings-models.credentialOnboarding description changed (+13 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -723,7 +723,7 @@
           "id": "config.options.dsh-client-ui-sidebar-documentpreview.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-client-ui-sidebar-documentpreview description changed (+119 −63 chars)",
+          "title": "dsh-client-ui-sidebar-documentpreview description changed (+100 −55 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -739,7 +739,7 @@
           "id": "config.options.dsh-client-ui-sidebar-documentpreview.excel.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-client-ui-sidebar-documentpreview.excel description changed (+34 −60 chars)",
+          "title": "dsh-client-ui-sidebar-documentpreview.excel description changed (+0 −22 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -763,7 +763,7 @@
           "id": "config.options.dsh-client-ui-sidebar-documentpreview.office.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-client-ui-sidebar-documentpreview.office description changed (+63 −79 chars)",
+          "title": "dsh-client-ui-sidebar-documentpreview.office description changed (+55 −69 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -963,7 +963,7 @@
           "id": "config.options.dsh-deepseek-account.desktopPlatform.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-deepseek-account.desktopPlatform description changed (+102 −103 chars)",
+          "title": "dsh-deepseek-account.desktopPlatform description changed (7 chars replaced)",
           "impact": "informational",
           "documented": false
         },
@@ -971,7 +971,7 @@
           "id": "config.options.dsh-deepseek-account.harnessOrigin.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-deepseek-account.harnessOrigin description changed (+69 −45 chars)",
+          "title": "dsh-deepseek-account.harnessOrigin description changed (+21 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -995,7 +995,7 @@
           "id": "config.options.dsh-deepseek-chat-import.maxUploadBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-deepseek-chat-import.maxUploadBytes description changed (+75 −113 chars)",
+          "title": "dsh-deepseek-chat-import.maxUploadBytes description changed (+17 −47 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1419,7 +1419,7 @@
           "id": "config.options.dsh-experimental-client-ui-forge.maxCachedReviewBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-client-ui-forge.maxCachedReviewBytes description changed (+213 −131 chars)",
+          "title": "dsh-experimental-client-ui-forge.maxCachedReviewBytes description changed (+67 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1435,7 +1435,7 @@
           "id": "config.options.dsh-experimental-client-ui-forge.maxUntrackedFiles.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-client-ui-forge.maxUntrackedFiles description changed (+68 −69 chars)",
+          "title": "dsh-experimental-client-ui-forge.maxUntrackedFiles description changed (+3 −4 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1475,7 +1475,7 @@
           "id": "config.options.dsh-experimental-client-ui-forge.reviewRefreshMs.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-client-ui-forge.reviewRefreshMs description changed (+251 −172 chars)",
+          "title": "dsh-experimental-client-ui-forge.reviewRefreshMs description changed (+65 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1523,7 +1523,7 @@
           "id": "config.options.dsh-experimental-forge-github.hosts.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-forge-github.hosts description changed (+150 −73 chars)",
+          "title": "dsh-experimental-forge-github.hosts description changed (+64 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1547,7 +1547,7 @@
           "id": "config.options.dsh-experimental-forge.activeIntervalMs.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-forge.activeIntervalMs description changed (+118 −74 chars)",
+          "title": "dsh-experimental-forge.activeIntervalMs description changed (+52 −16 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1555,7 +1555,7 @@
           "id": "config.options.dsh-experimental-forge.fetchTimeoutMs.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-forge.fetchTimeoutMs description changed (+98 −48 chars)",
+          "title": "dsh-experimental-forge.fetchTimeoutMs description changed (+41 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1635,7 +1635,7 @@
           "id": "config.options.dsh-experimental-speech-to-text.defaultProvider.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-speech-to-text.defaultProvider description changed (+90 −57 chars)",
+          "title": "dsh-experimental-speech-to-text.defaultProvider description changed (+28 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2259,7 +2259,7 @@
           "id": "config.options.dsh-office-kit.timeoutMs.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-office-kit.timeoutMs description changed (+113 −60 chars)",
+          "title": "dsh-office-kit.timeoutMs description changed (+61 −18 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2299,7 +2299,7 @@
           "id": "config.options.dsh-plugin-market.detailGitTimeoutMs.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-plugin-market.detailGitTimeoutMs description changed (+95 −50 chars)",
+          "title": "dsh-plugin-market.detailGitTimeoutMs description changed (+58 −23 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2307,7 +2307,7 @@
           "id": "config.options.dsh-plugin-market.fetchTimeoutMs.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-plugin-market.fetchTimeoutMs description changed (+70 −49 chars)",
+          "title": "dsh-plugin-market.fetchTimeoutMs description changed (+28 −11 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2323,7 +2323,7 @@
           "id": "config.options.dsh-ptc-runtime-node.executionMode.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-ptc-runtime-node.executionMode description changed (+131 −117 chars)",
+          "title": "dsh-ptc-runtime-node.executionMode description changed (+53 −41 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2331,7 +2331,7 @@
           "id": "config.options.dsh-ptc-runtime-node.maxOutputBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-ptc-runtime-node.maxOutputBytes description changed (+111 −61 chars)",
+          "title": "dsh-ptc-runtime-node.maxOutputBytes description changed (+62 −19 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2427,7 +2427,7 @@
           "id": "config.options.dsh-repeat-tool-reminder.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-repeat-tool-reminder description changed (+279 −259 chars)",
+          "title": "dsh-repeat-tool-reminder description changed (+20 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2443,7 +2443,7 @@
           "id": "config.options.dsh-sandbox-policy.workspaceRoot.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-sandbox-policy.workspaceRoot description changed (+216 −147 chars)",
+          "title": "dsh-sandbox-policy.workspaceRoot description changed (+69 −6 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2571,7 +2571,7 @@
           "id": "config.options.dsh-skill-office.pythonEnvironment.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-skill-office.pythonEnvironment description changed (+58 −73 chars)",
+          "title": "dsh-skill-office.pythonEnvironment description changed (+23 −38 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2627,7 +2627,7 @@
           "id": "config.options.dsh-system-prompt.personaPrefix.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-system-prompt.personaPrefix description changed (+326 −169 chars)",
+          "title": "dsh-system-prompt.personaPrefix description changed (+174 −40 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2635,7 +2635,7 @@
           "id": "config.options.dsh-system-prompt.personaSuffix.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-system-prompt.personaSuffix description changed (+248 −165 chars)",
+          "title": "dsh-system-prompt.personaSuffix description changed (+111 −40 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2643,7 +2643,7 @@
           "id": "config.options.dsh-system-prompt.toolOrder.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-system-prompt.toolOrder description changed (+358 −228 chars)",
+          "title": "dsh-system-prompt.toolOrder description changed (+153 −44 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2971,7 +2971,7 @@
           "id": "config.options.dsh-tool-fs-search.stderrMaxBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-tool-fs-search.stderrMaxBytes description changed (+142 −126 chars)",
+          "title": "dsh-tool-fs-search.stderrMaxBytes description changed (+44 −30 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -2979,7 +2979,7 @@
           "id": "config.options.dsh-tool-fs.applyPatch.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-tool-fs.applyPatch description changed (+79 −126 chars)",
+          "title": "dsh-tool-fs.applyPatch description changed (+20 −60 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -3067,7 +3067,7 @@
           "id": "config.options.dsh-tool-subagent.modelSelection.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-tool-subagent.modelSelection description changed (+221 −215 chars)",
+          "title": "dsh-tool-subagent.modelSelection description changed (+26 −22 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -3107,7 +3107,7 @@
           "id": "config.options.dsh-web-app.printUrl.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-web-app.printUrl description changed (+77 −74 chars)",
+          "title": "dsh-web-app.printUrl description changed (+9 −6 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -3481,7 +3481,7 @@
           "id": "prompt.context.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "Injected context changed (+290 −84 chars)",
+          "title": "Injected context changed (+256 −75 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -3489,7 +3489,7 @@
           "id": "prompt.system.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+749 −395 chars)",
+          "title": "System prompt changed (+313 −12 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -3505,7 +3505,7 @@
           "id": "tools.list_agents.description",
           "category": "tools",
           "op": "changed",
-          "title": "list_agents tool description changed (+706 −276 chars)",
+          "title": "list_agents tool description changed (+434 −66 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -3521,7 +3521,7 @@
           "id": "tools.send_message.description",
           "category": "tools",
           "op": "changed",
-          "title": "send_message tool description changed (+145 −169 chars)",
+          "title": "send_message tool description changed (+0 −20 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -3561,7 +3561,7 @@
           "id": "tools.subagent.description",
           "category": "tools",
           "op": "changed",
-          "title": "subagent tool description changed (+370 −263 chars)",
+          "title": "subagent tool description changed (+146 −56 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -3585,7 +3585,7 @@
           "id": "tools.subagent_fork.description",
           "category": "tools",
           "op": "changed",
-          "title": "subagent_fork tool description changed (+370 −263 chars)",
+          "title": "subagent_fork tool description changed (+146 −56 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -3641,7 +3641,7 @@
           "id": "config.options.dsh-api-workspace-files.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-api-workspace-files description changed (+56 −43 chars)",
+          "title": "dsh-api-workspace-files description changed (+13 −2 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -3961,7 +3961,7 @@
           "id": "config.options.dsh-experimental-client-ui-forge.maxBranches.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-client-ui-forge.maxBranches description changed (+125 −45 chars)",
+          "title": "dsh-experimental-client-ui-forge.maxBranches description changed (+66 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -3985,7 +3985,7 @@
           "id": "config.options.dsh-experimental-client-ui-forge.maxDiffBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-client-ui-forge.maxDiffBytes description changed (+87 −61 chars)",
+          "title": "dsh-experimental-client-ui-forge.maxDiffBytes description changed (+23 −2 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4009,7 +4009,7 @@
           "id": "config.options.dsh-experimental-cua-macos.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-cua-macos description changed (+97 −75 chars)",
+          "title": "dsh-experimental-cua-macos description changed (+20 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4033,7 +4033,7 @@
           "id": "config.options.dsh-experimental-forge-github.maxOutputBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-forge-github.maxOutputBytes description changed (+112 −97 chars)",
+          "title": "dsh-experimental-forge-github.maxOutputBytes description changed (+12 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4065,7 +4065,7 @@
           "id": "config.options.dsh-experimental-worktree.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-worktree description changed (+108 −80 chars)",
+          "title": "dsh-experimental-worktree description changed (+27 −3 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4073,7 +4073,7 @@
           "id": "config.options.dsh-experimental-worktree.maxOutputBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-experimental-worktree.maxOutputBytes description changed (+185 −52 chars)",
+          "title": "dsh-experimental-worktree.maxOutputBytes description changed (+114 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4105,7 +4105,7 @@
           "id": "config.options.dsh-mcp-client.serverName.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-mcp-client.serverName description changed (+209 −179 chars)",
+          "title": "dsh-mcp-client.serverName description changed (+31 −6 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4489,7 +4489,7 @@
           "id": "config.options.dsh-sandbox-policy.additionalWritableRoots.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-sandbox-policy.additionalWritableRoots description changed (+72 −0 chars)",
+          "title": "dsh-sandbox-policy.additionalWritableRoots description changed (+63 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4497,7 +4497,7 @@
           "id": "config.options.dsh-skill-office.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-skill-office description changed (+42 −31 chars)",
+          "title": "dsh-skill-office description changed (+37 −27 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4721,7 +4721,7 @@
           "id": "config.options.dsh-tool-web.searchMaxQueries.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-tool-web.searchMaxQueries description changed (+73 −57 chars)",
+          "title": "dsh-tool-web.searchMaxQueries description changed (+13 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4729,7 +4729,7 @@
           "id": "config.options.dsh-tool-web.searchMaxResults.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-tool-web.searchMaxResults description changed (+73 −57 chars)",
+          "title": "dsh-tool-web.searchMaxResults description changed (+13 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -4737,7 +4737,7 @@
           "id": "config.options.dsh-web-deepseek-api.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-web-deepseek-api description changed (+283 −0 chars)",
+          "title": "dsh-web-deepseek-api description changed (+244 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -5119,7 +5119,7 @@
           "id": "prompt.context.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "Injected context changed (+177 −153 chars)",
+          "title": "Injected context changed (+40 −20 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -5127,7 +5127,7 @@
           "id": "prompt.system.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+440 −411 chars)",
+          "title": "System prompt changed (+104 −87 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -5167,7 +5167,7 @@
           "id": "cli.help.headless --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `headless --help` changed (+1039 −369 chars)",
+          "title": "Full help text of `headless --help` changed (+394 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -5175,7 +5175,7 @@
           "id": "config.options.dsh-agent-instructions.maxBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-agent-instructions.maxBytes description changed (+227 −103 chars)",
+          "title": "dsh-agent-instructions.maxBytes description changed (+104 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -5183,7 +5183,7 @@
           "id": "config.options.dsh-agent-loop.agents.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-agent-loop.agents description changed (+123 −44 chars)",
+          "title": "dsh-agent-loop.agents description changed (+67 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -5191,7 +5191,7 @@
           "id": "config.options.dsh-agent-tool-presentation.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-agent-tool-presentation description changed (+107 −14 chars)",
+          "title": "dsh-agent-tool-presentation description changed (+79 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -5223,7 +5223,7 @@
           "id": "config.options.dsh-attachment-local.maxImageBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-attachment-local.maxImageBytes description changed (+72 −72 chars)",
+          "title": "dsh-attachment-local.maxImageBytes description changed (2 chars replaced)",
           "impact": "informational",
           "documented": false
         },
@@ -5231,7 +5231,7 @@
           "id": "config.options.dsh-attachment-local.maxImageDimension.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-attachment-local.maxImageDimension description changed (+105 −103 chars)",
+          "title": "dsh-attachment-local.maxImageDimension description changed (+8 −6 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -5615,7 +5615,7 @@
           "id": "config.options.dsh-plugin-market.cacheTtlMs.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-plugin-market.cacheTtlMs description changed (+111 −47 chars)",
+          "title": "dsh-plugin-market.cacheTtlMs description changed (+55 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -5695,7 +5695,7 @@
           "id": "config.options.dsh-ptc-runtime-node.executionMode.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-ptc-runtime-node.executionMode description changed (+117 −106 chars)",
+          "title": "dsh-ptc-runtime-node.executionMode description changed (+47 −37 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -5703,7 +5703,7 @@
           "id": "config.options.dsh-ptc-runtime-node.maxMessageBytes.description",
           "category": "config",
           "op": "changed",
-          "title": "dsh-ptc-runtime-node.maxMessageBytes description changed (+86 −76 chars)",
+          "title": "dsh-ptc-runtime-node.maxMessageBytes description changed (+15 −5 chars)",
           "impact": "informational",
           "documented": false
         },

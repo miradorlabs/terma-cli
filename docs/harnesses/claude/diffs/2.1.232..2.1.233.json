@@ -3,11 +3,18 @@
   "harness": "claude",
   "from": "2.1.232",
   "to": "2.1.233",
-  "generated_at": "2026-12-03T18:35:28.925556211Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "text": "- Added GitLab merge request URL support to the `--worktree` flag and the `claude agents` view (where MRs display as `!N`)\n- Added an opt-in `forward_user_identity` apps gateway setting on Anthropic upstreams that sends the signed-in user's identity as headers, so a proxy behind the gateway can attribute spend per user\n- Added opt-in memory cgroup support for Bash tool commands on Linux (`CLAUDE_CODE_TOOL_MEMORY_LIMIT`) so a runaway build can't stall the session\n- Added `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` environment variable to configure the WebFetch session URL cache TTL (default unchanged: 15 minutes)\n- Fixed cloud sessions occasionally being marked as lost when the environment shut down while Claude was waiting on a permission prompt\n- Fixed MCP v2 connections endlessly reopening the subscriptions/listen stream against servers that terminate long-held streams on a fixed timeout (e.g. serverless hosts)\n- Fixed Notification hooks not firing for permission prompts when running under Claude Desktop or VS Code\n- Fixed idle sessions on Linux sometimes keeping one CPU core at 100% when sandboxing is enabled\n- Fixed bundled skill aliases like `/checkup` and `/review` reporting \"Unknown command\" in `-p` mode or with plugins/MCP loaded when a user or project skill shadows the bundled skill\n- Fixed skill/command argument substitution to prevent argument values from being re-expanded as template markers\n- Fixed Windows paths spelled with the NT `\\??\\` device prefix bypassing UNC path validation, closing an NTLM credential-leak vector\n- Improved `claude self-hosted-runner` session start time: the session branch is now created without rewriting the working tree, and two server round trips no longer block the agent's launch\n- Improved apps gateway error forwarding: 400/413 errors from Vertex, Foundry, and Claude Platform on AWS upstreams now carry the upstream's own message; fixes a bug with auto-compact on apps gateway\n- Improved `claude plugin validate` to check a bare `.claude/skills` directory, reporting SKILL.md files whose frontmatter fails to parse\n- Improved screen reader mode: the `/effort` selector renders as a numbered list with a typed-number prompt, and hint and dialog text is no longer clipped\n- Improved print mode diagnostics: a `[claude-code:unrecognized_model]` line is written to stderr when a request goes out for a model ID Claude Code doesn't recognize; map it with `modelOverrides` to silence\n- Changed the GitHub app setup tip to no longer appear in repositories whose origin remote is on gitlab.com or bitbucket.org; the enterprise marketplace tip now covers non-GitHub internal git hosts\n- Todo/task-tracking tools (TaskCreate/Get/Update/List, TodoWrite) are no longer available on Opus 4.8, Sonnet 5, Fable 5, Mythos 5, and newer models; set `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` to bring them back\n- Windows: fixed auto mode repeatedly stopping for manual approval on ordinary `cd <dir> && <command> > file` Bash commands (a 2.1.232 regression)\n- Reverted the 2.1.232 Bash permission changes for Cygwin-style symlinks on Windows and for input redirections (`< file`); a narrower version will return in a later release"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 306111312,
+      "after": 306981408
+    }
   },
   "summary": {
     "changes": 26,
@@ -38,13 +45,13 @@
         "1",
         "text"
       ],
-      "title": "Injected context changed (+49 −0 chars)",
+      "title": "Injected context changed (+47 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -41,3 +41,5 @@\n First looks for a project skill that already covers launching the app; otherwise falls back to built-in patterns per project type (CLI, server, TUI, Electron, browser-driven, library).\n - init: Initialize a new CLAUDE.md file with codebase documentation\n - security-review: Complete a security review of the pending changes on the current branch\n+\n+<total_tokens>15000000 tokens left</total_tokens>\n",
       "stats": {
-        "added_chars": 49,
+        "added_chars": 47,
         "removed_chars": 0
       },
       "terma": null,
@@ -62,14 +69,14 @@
         "1",
         "text"
       ],
-      "title": "Interactive session's injected context changed (+934 −732 chars)",
+      "title": "Interactive session's injected context changed (+180 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,6 +1,6 @@\n Available agent types for the Agent tool:\n - claude: Catch-all for any task that doesn't fit a more specific agent. FleetView's default when no agent name is typed. (Tools: *)\n-- claude-code-guide: Use this agent when the user asks questions (\"Can Claude...\", \"Does Claude...\", \"How do I...\") about: (1) Claude Code (the CLI tool) - features, hooks, slash commands, MCP servers, settings, IDE integrations, keyboard shortcuts; (2) Claude Agent SDK - building custom agents; (3) Claude API (formerly Anthropic API) - Messages API for directly passing messages to Claude, Tool Runner (`client.beta.messages.tool_runner`) for running an agentic loop over your own tools, manual tool-use loops, Managed Agents for server-hosted agents with a managed sandbox, prompt caching, and general Anthropic SDK usage; (4) Claude Tag (Claude in Slack) - what it is, setting it up for a Slack workspace, `/install-slack-app`.\n+- claude-code-guide: Use this agent when the user asks questions (\"Can Claude...\", \"Does Claude...\", \"How do I...\") about: (1) Claude Code (the CLI tool) - features, hooks, slash commands, MCP servers, settings, IDE integrations, keyboard shortcuts; (2) Claude Agent SDK - building custom agents; (3) Claude API (formerly Anthropic API) - Messages API for directly passing messages to Claude, Tool Runner (`client.beta.messages.tool_runner`) for running an agentic loop over your own tools, manual tool-use loops, Managed Agents for server-hosted agents with a managed sandbox, prompt caching, and general Anthropic SDK usage; (4) Claude Tag (Claude in Slack) - what it is, setting it up for a Slack workspace, `/install-slack-app`; (5) `claude plugin eval` (writing and running plugin eval suites, its JSON/report, sandbox, CI, early-access enablement) and the `/skill-doctor` report.\n **IMPORTANT:** Before spawning a new agent, check if there is already a running or recently completed claude-code-guide agent that you can continue via SendMessage.\n (Tools: Bash, Read, WebFetch, WebSearch)\n - Explore: Read-only search agent for broad fan-out searches — when answering means sweeping many files, directories, or naming conventions and you only need the conclusion, not the file dumps.\n@@ -46,3 +46,5 @@\n First looks for a project skill that already covers launching the app; otherwise falls back to built-in patterns per project type (CLI, server, TUI, Electron, browser-driven, library).\n - init: Initialize a new CLAUDE.md file with codebase documentation\n - security-review: Complete a security review of the pending changes on the current branch\n+\n+<total_tokens>15000000 tokens left</total_tokens>\n",
       "stats": {
-        "added_chars": 934,
-        "removed_chars": 732
+        "added_chars": 180,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -86,13 +93,13 @@
         "2",
         "text"
       ],
-      "title": "Interactive system prompt changed (+49 −0 chars)",
+      "title": "Interactive system prompt changed (+47 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -110,6 +110,8 @@\n Do not call the AgentTool unless the user requested it\n Do not use workflows or deep-research unless the user requested it\n \n+<total_tokens>15000000 tokens left</total_tokens>\n+\n gitStatus: This is the git status at the start of the conversation. Note that this status is a snapshot in time, and will not update during the conversation.\n \n Current branch: main\n",
       "stats": {
-        "added_chars": 49,
+        "added_chars": 47,
         "removed_chars": 0
       },
       "terma": null,
@@ -185,13 +192,13 @@
         "2",
         "text"
       ],
-      "title": "System prompt changed (+49 −0 chars)",
+      "title": "System prompt changed (+47 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -109,6 +109,8 @@\n Do not call the AgentTool unless the user requested it\n Do not use workflows or deep-research unless the user requested it\n \n+<total_tokens>15000000 tokens left</total_tokens>\n+\n gitStatus: This is the git status at the start of the conversation. Note that this status is a snapshot in time, and will not update during the conversation.\n \n Current branch: main\n",
       "stats": {
-        "added_chars": 49,
+        "added_chars": 47,
         "removed_chars": 0
       },
       "terma": null,
@@ -488,14 +495,14 @@
         "help",
         "plugin --help"
       ],
-      "title": "Full help text of `plugin --help` changed (+208 −80 chars)",
+      "title": "Full help text of `plugin --help` changed (+43 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -35,5 +35,7 @@\n   uninstall|remove [options] <plugin>  Uninstall an installed plugin\n   update [options] <plugin>            Update a plugin to the latest version\n                                        (restart required to apply)\n-  validate [options] <path>            Validate a plugin or marketplace manifest\n+  validate [options] <path>            Validate a plugin or marketplace\n+                                       manifest, or the skills, agents, and\n+                                       commands in a directory\n \n",
       "stats": {
-        "added_chars": 208,
-        "removed_chars": 80
+        "added_chars": 43,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -511,14 +518,14 @@
         "totalTokensReminderAfterUserTurn",
         "description"
       ],
-      "title": "totalTokensReminderAfterUserTurn description changed (+15 −16 chars)",
+      "title": "totalTokensReminderAfterUserTurn description changed (+2 −3 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,4 @@\n @internal When true, emit the totalTokensReminder block after each regular user prompt and (for 'padded-countdown') re-anchor the task budget to the full configured value at the start of each user turn.\n When false, the reminder appears only in the system prompt and after each tool-result batch, and 'padded-countdown' counts down over the whole session.\n-Defaults to off.\n+Defaults to on.\n Env var CLAUDE_CODE_TOTAL_TOKENS_REMINDER_AFTER_USER_TURN overrides; server-controlled via GrowthBook tengu_lapis_anchor_user_turn.\n",
       "stats": {
-        "added_chars": 15,
-        "removed_chars": 16
+        "added_chars": 2,
+        "removed_chars": 3
       },
       "terma": null,
       "source": null,

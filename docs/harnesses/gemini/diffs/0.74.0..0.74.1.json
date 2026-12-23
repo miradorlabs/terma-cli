@@ -11,6 +11,13 @@
     "url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1",
     "text": "## What's Changed\n* fix(patch): cherry-pick 34a994f to release/v0.74.0-pr-30864 to patch version v0.74.0 and create version 0.74.1 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30908\n\n\n**Full Changelog**: https://github.com/google-gemini/gemini-cli/compare/v0.74.0...v0.74.1"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 98837847,
+      "after": 122264500
+    }
+  },
   "summary": {
     "changes": 10,
     "categories": {

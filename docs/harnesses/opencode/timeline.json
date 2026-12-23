@@ -7,14 +7,6 @@
       "previous": "1.19.5",
       "changes": [
         {
-          "id": "prompt.system.0.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+31 −31 chars)",
-          "impact": "notable",
-          "documented": false
-        },
-        {
           "id": "behavior.tool_output.kept_lines.count",
           "category": "behavior",
           "op": "changed",
@@ -36,30 +28,6 @@
           "op": "changed",
           "title": "Behaviour: tool_output kept_lines last changed: 14563 → 7281",
           "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "cli.commands.opencode acp.options.--cwd.default",
-          "category": "cli",
-          "op": "changed",
-          "title": "Default of `opencode acp --cwd`: <tmp> ressv1.19.52028492095/010 → <tmp> ressv1.19.61008169649/008",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "cli.help.acp --help",
-          "category": "cli",
-          "op": "changed",
-          "title": "Full help text of `acp --help` changed (+100 −100 chars)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "cli.help.acp -h",
-          "category": "cli",
-          "op": "changed",
-          "title": "Full help text of `acp -h` changed (+100 −100 chars)",
-          "impact": "informational",
           "documented": false
         }
       ]

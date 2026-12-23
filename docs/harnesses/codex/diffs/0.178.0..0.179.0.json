@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.178.0",
   "to": "0.179.0",
-  "generated_at": "2026-12-23T02:30:23.853547325Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.178.0...rust-v0.179.0"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.179.0",
     "text": "## New Features\n\n- Press `Ctrl+X` then `o` to hide both sidebars and focus on the conversation without losing your draft. (#68006)\n- Use Vim-style motions to copy transcript text and press `Enter` to open links in select mode. (#67780, #67667)\n- Pin Cloud tasks in the agents overview, with device-local pins available when shared sections are unavailable. (#68016, #68029)\n- Open files and reveal them in your desktop file manager from the TUI sidebar on macOS and Linux. (#68082, #68294)\n- Expand individual commands within grouped transcript entries. (#68270)\n- Autocomplete MCP server names when using `/mcp login`. (#67641)\n\n## Bug Fixes\n\n- Require separate approval when retrying a sandboxed command without sandbox restrictions. (#67933)\n- Preserve read-only sandbox restrictions when accessing directories through symlinks. (#68036)\n- Restore MCP tools on subsequent turns after temporary HTTP startup failures. (#67948)\n- Keep mouse-wheel scrolling working when TUI mouse capture is disabled. (#67596)\n- Fix pasting clipboard images that are available only as PNGs in WSL. (#67665)\n- Prevent duplicate or incomplete replies from appearing after reconnecting to Cloud threads. (#67796, #68277)\n\n## Documentation\n\n- Refresh the `$openai-docs` skill’s model migration and prompting guidance, including how to update reasoning and Fast mode settings. (#67984)\n\n## Chores\n\n- Bundle a statically linked ripgrep binary for Linux ARM64 so file searches work on Alpine Linux. (#68001)\n- Reduce startup overhead by overlapping Linux accessibility checks and avoiding redundant Git operations. (#67550, #67583, #67700)\n- Reuse HTTP connections across model requests to reduce connection setup overhead. (#68026, #68027, #68028)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.178.0...rust-v0.179.0\n\n- #67540 Retry interrupted model refreshes during initial TUI thread setup @etraut-openai\n- #67550 Overlap the Linux reduced-motion lookup with TUI startup @fcoury-oai\n- #67583 Reuse the thread's initial Git snapshot in the rollout header @chess-oai\n- #67596 Keep wheel scrolling working when TUI mouse capture is disabled @etraut-openai\n- #67597 Fix bidirectional text rendering in TUI Markdown headings @etraut-openai\n- #67617 Support Vim motions for Command Center navigation in the TUI @bc-openai\n- #67628 Tighten automatic approval criteria for TUI changes @bc-openai\n- #67630 Keep TUI sidebar titles and resize guides aligned across emoji redraws @bc-openai\n- #67635 Preload visible Cloud threads in the TUI agents overview @bc-openai\n- #67641 Add server name completion for `/mcp login` in the TUI @bc-openai\n- #67646 Open Cloud tasks in the TUI editor while they connect @bc-openai\n- #67661 Keep TUI model choices available during workspace routing refreshes @bc-openai\n- #67665 Support pasting PNG-only clipboard images in WSL @bc-openai\n- #67667 Open links with `Enter` in transcript select mode @bc-openai\n- #67680 Require consent to share Cloud thread history with a report @bc-openai\n- #67699 End active TUI voice sessions when Windows goes to sleep @bc-openai\n- #67700 Skip unnecessary Git enrichment and hide Git consoles on Windows @chess-oai\n- #67732 Handle Linux system sleep during TUI voice sessions @bc-openai\n- #67735 Use the live model catalog for managed Guardian reviews @ioanbudea-OAI\n- #67743 Handle existing realtime voice calls in the Cloud app-server client @bc-openai\n- #67745 Detect system sleep during TUI calls on macOS @bc-openai\n- #67747 Keep Cloud voice calls bound to their owning backend and account @bc-openai\n- #67749 Use the same side chat archive prompt for `Ctrl+C` and `/archive` @etraut-openai\n- #67780 Add Vim-style yank motions to TUI transcript select mode @bc-openai\n- #67791 Skip empty drives and unrecognized volumes in the MXC sandbox @chess-oai\n- #67795 Default SQLite to incremental auto-vacuum on Windows @chess-oai\n- #67796 Discard superseded partial replies when reconnecting to Cloud @bc-openai\n- #67809 Avoid reloading project files on workspace routing cache hits @malsamiri-oai\n- #67878 Show the selected model next to `/model` in the TUI slash menu @matthieucordier-oai\n- #67891 Test `Ctrl+D` response time separately from TUI shutdown @jif-oai\n- #67898 Offer TLS 1.3 for Statsig metrics under managed network policies on macOS @jif-oai\n- #67900 Preserve the installed apps snapshot after a failed refresh @jif-oai\n- #67913 Warn once per client when Statsig metrics exports fail TLS on macOS @jif-oai\n- #67916 Clarify how Guardian v3 reviews coordination between agents @felixxia-oai\n- #67933 Require fresh approval for command retries outside the sandbox @jif-oai\n- #67936 Add an option to auto-close Command Center after switching chats @fcoury-oai\n- #67948 Retry transient MCP HTTP startup failures on later turns @jif-oai\n- #67955 Defer MCP resource tools for models that opt in @dylan-hurd-oai\n- #67960 Pass provider info explicitly to realtime client setup @jiahao-oai\n- #67963 Add a local history check to existing realtime call validation @jiahao-oai\n- #67964 Stop retrying when an access program requires stronger sign-in @igorrybalka-oai\n- #67965 Preserve inherited access programs when helpers lack catalog metadata @eagle-oai\n- #67966 Add explicit session isolation for host-supplied instructions @Aismit\n- #67973 Support isolated dynamic tools in app-server `thread/start` @Aismit\n- #67975 Offer a Daybreak Blue model switch after cyber refusals in the TUI @eagle-oai\n- #67976 Use the Windows DNS resolver for network proxy TCP connections @chess-oai\n- #67977 Let `skills.list` discover host skills without exposing local paths @adaley-openai\n- #67978 Reuse unaffected MCP status catalogs when the OAuth store changes @jif-oai\n- #67979 Show saved side chat shortcuts only when available in the TUI @etraut-openai\n- #67980 Add `--log-dir` for direct app-server launches @bc-openai\n- #67981 Skip TUI status timer redraws when animations are disabled @etraut-openai\n- #67983 Keep TUI side chats from inheriting persistent reasoning effort @jif-oai\n- #67984 Update `$openai-docs` migration guidance for GPT-6.3 Astra @kkahadze-oai\n- #67985 Let users page through long questions in the TUI @imac-oai\n- #67990 Enable TUI multi-backend support by default without delaying startup @bc-openai\n- #67991 Distinguish MCP servers behind a shared HTTP proxy by upstream URL @zeno-oai\n- #67995 Preserve delegated and scheduled prompts in turn summaries @btraut-openai\n- #67996 Stop at group starts and list ends in Agent Center section navigation @bc-openai\n- #67998 Retry transient GitHub asset download failures when publishing to R2 @imac-oai\n- #68000 Give idle cloud plugin prewarming a full lookup budget @jaychen-openai\n- #68001 Bundle static ripgrep for Linux ARM64 @seanh-oai\n- #68003 Keep the TUI retry status visible across thread renames and goal refreshes @etraut-openai\n- #68004 Keep inline code distinct in Markdown replies on 256-color terminals @fcoury-oai\n- #68005 Retry macOS stapler operations on CloudKit ticket lookup disconnects @imac-oai\n- #68006 Add a Conversation only shortcut to the TUI @fcoury-oai\n- #68009 Repair interrupted thread archives during rollout scans @chess-oai\n- #68010 Enable durable read state for agent-created chats @yiqian-oai\n- #68011 Refresh the TUI palette when Orca regains focus @fcoury-oai\n- #68012 Preserve cached MCP inputs across repeated `Ready` reports @won-openai\n- #68014 Log timing and HTTP status for Apple Notary submissions @imac-oai\n- #68015 Keep the TUI responsive while loading visible cloud threads @bc-openai\n- #68016 Support cloud thread pins in the TUI agents overview @bc-openai\n- #68017 Report Linux sandbox launch routes and bubblewrap sealing metrics @iceweasel-oai\n- #68020 Respect ambiguous character widths in the Windows TUI @fcoury-oai\n- #68021 Preview shortcuts by holding modifiers in the TUI keyboard guide @bc-openai\n- #68023 Skip unnecessary work when building app and code mode prompts @dkovalenko-oai\n- #68024 Keep remote plugin cache writes serialized and bound receipt reads @TAFOYA-OAI\n- #68026 Reuse the Responses HTTP connection pool within a turn @dkovalenko-oai\n- #68027 Drain chunked SSE bodies after completion to allow connection reuse @dkovalenko-oai\n- #68028 Reuse direct HTTP connections on macOS when trust settings match @dkovalenko-oai\n- #68029 Support device-local pins for Cloud tasks in the TUI @bc-openai\n- #68030 Expose realtime history recovery status on `CodexThread` @kchainani-oai\n- #68032 Configure skill tool deferral and description length per model @paris-oai\n- #68036 Preserve sandbox restrictions across symlink aliases @viyatb-oai\n- #68038 Tag MCP discovery metrics with the session protocol flag and transport @tsarlandie-oai\n- #68042 Report remote plugin archive download failures separately from verification @caseysilver-oai\n- #68043 Let the standalone network proxy consult a Unix policy socket @viyatb-oai\n- #68044 Use the current thread Daybreak setting for automatic goal turns @sayan-oai\n- #68048 Control environment context deferral per model @anp-oai\n- #68050 Add an animated 2026 Codex recap to the TUI @etraut-openai\n- #68053 Include `originator` in Responses API client metadata @marksteinbrick-oai\n- #68057 Enable live palette notifications in iTerm2 and Herdr panes @fcoury-oai\n- #68058 Remove unused Landlock filesystem enforcement from the Linux sandbox @ioanbudea-OAI\n- #68060 Park the hidden cursor above the approval footer to avoid IME scrolling @etraut-openai\n- #68066 Parse and validate workspace announcements in managed requirements @willwang-openai\n- #68070 Support supervised startup of `codex-network-proxy` @viyatb-oai\n- #68071 Collect Git metadata with fewer subprocesses @dylan-hurd-oai\n- #68072 Encode local plugin mentions as links in TUI prompts @bc-openai\n- #68079 Record the launch environment in command execution analytics @anorth-oai\n- #68082 Open local files and reveal them in Finder from the macOS TUI sidebar @fcoury-oai\n- #68087 Keep tool search available on Codex model catalog misses @charliemarsh-oai\n- #68091 Accept hex color styles on Mermaid flowchart nodes @etraut-openai\n- #68094 Add environment-scoped credential masking for context text @viyatb-oai\n- #68097 Tie the Linux network proxy lifetime to a policy session @viyatb-oai\n- #68098 Reuse MCP tool catalogs across turns without retaining live bindings @apanasenko-oai\n- #68109 Queue remote Guardian checkpoints before delivering review decisions @bromano-oai\n- #68111 Read subagent media attachments through the sender's executor @anp-oai\n- #68119 Preserve `--approve-for-me` when leaving the resume picker with Esc @etraut-openai\n- #68147 Tag executor skill catalog metrics by discovery version @TAFOYA-OAI\n- #68162 Use bracketed paste for `/quit` in the late DA1 mouse report test @jif-oai\n- #68167 Preserve nested `guardianv2` settings across boolean overrides @ioanbudea-OAI\n- #68198 Separate sandbox denial detection from diagnostic recording @ioanbudea-OAI\n- #68222 Generate the fallback thread ID only when the session ID is absent @jif-oai\n- #68224 Cache thread ID strings when sorting stage 1 memory outputs @jif-oai\n- #68225 Log sandbox violations directly from denials and blocked requests @ioanbudea-OAI\n- #68227 Deliver each Guardian v3 inbox post as a separate reviewer input @felixxia-oai\n- #68229 Budget Guardian inbox evidence alongside the pending action @felixxia-oai\n- #68232 Honor Guardian review input limits and share one omission notice @felixxia-oai\n- #68237 Use `contains` to deduplicate `host_executable` paths @jif-oai\n- #68238 Avoid repeated ID scans during realtime handoff cleanup @jif-oai\n- #68246 Make Guardian v2 async scoring inherit sync budgeting by default @ioanbudea-OAI\n- #68252 Align unified exec start times across Windows sandbox backends @iceweasel-oai\n- #68258 Extend the `gh` timeout for TUI branch summaries @etraut-openai\n- #68262 Use the step context as the single source of turn state for tool calls @jif-oai\n- #68266 Skip the installed version check when the TUI reuses a daemon @bc-openai\n- #68270 Let users expand individual commands in TUI transcript groups @etraut-openai\n- #68274 Allow `skills.read` to resolve unlisted skills by exact name @adaley-openai\n- #68276 Allow turn-specific MCP config refreshes to defer prewarming @TAFOYA-OAI\n- #68277 Retry TUI cloud recovery when history lags behind a live reply @bc-openai\n- #68281 Start cloud plugin discovery during child turn startup @bromano-oai\n- #68283 Omit interruption markers from inherited V2 child forks @rhan-oai\n- #68285 Keep resume thread IDs positional in the TypeScript SDK @pakrym-oai\n- #68286 Enable external agent memory import by default @aramaraju-oai\n- #68289 Skip automatic gateway browser sign-in when device login is preferred @vishnu-oai\n- #68291 Use server-confirmed permissions for fresh TUI threads @etraut-openai\n- #68292 Let the app server resolve permissions for new TUI sessions @etraut-openai\n- #68293 Preserve non-UTF-8 paths in Linux sandbox mounts @viyatb-oai\n- #68294 Enable sidebar file actions on Linux desktops @fcoury-oai\n- #68297 Tag local compaction prompts as harness-generated content @jif-oai\n- #68303 Preserve custom model slugs in configured Vertex AI catalogs @andrewgu-oai\n- #68306 Gate requests by path in the runtime auth test proxy @won-openai\n- #68307 Avoid serializing the tool inventory twice for WebSocket requests @dkovalenko-oai\n- #68308 Export OTLP exponential histograms alongside fixed-bucket histograms @bromano-oai\n- #68311 Expose managed workspace announcements in `configRequirements/read` @willwang-openai\n- #68315 Exclude reasoning from the suffix retained after async compaction @rka-oai\n- #68319 Let models frame messages retained after async compaction @rka-oai\n- #68324 Add native Rex file links to the visible TUI transcript @fcoury-oai\n- #68325 Request a background update check for older local daemons on TUI startup @etraut-openai\n- #68326 Refresh the automatic TUI theme after color detection on Windows @etraut-openai\n- #68327 Defer inline visualization permission checks during TUI history replay @bc-openai\n- #68335 Handle oversized and malformed MCP responses with `rmcp` 3.14.0 @callie-openai\n- #68336 Pass per-call host data to thread reattach hooks @chiam-oai\n- #68337 Enable local Windows text previews in TUI sidebar tabs @fcoury-oai\n- #68341 Allow custom titles and dismiss button labels for workspace announcements @willwang-openai\n- #68345 Enforce offline Windows sandbox loopback restrictions with WFP @chess-oai\n- #68346 Honor loopback IPs and explicit ports in MCP OAuth callbacks @chess-oai\n- #68347 Warn once per TUI launch about deprecated `-c` overrides @bc-openai\n- #68348 List skills across enabled authorities by default @adaley-openai\n- #68354 Hide redundant authority labels in the grouped skill catalog @adaley-openai\n- #68355 Archive tasks in the background in Agent Command Center @bc-openai\n- #68356 Allow one-time HTTP request approval through the proxy policy socket @viyatb-oai\n- #68357 Update the managed background server with `codex update` @etraut-openai\n- #68359 Pass prepared image metadata to attachment stores @bkotsopoulos\n- #68365 Add subagent flags for new local `codex exec` threads @bc-openai"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 294045600,
+      "after": 298985840
+    }
   },
   "summary": {
     "changes": 63,
@@ -1866,8 +1873,8 @@
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Update Codex to the latest version\n+Update Codex to the latest version. If automatic updates are enabled, this also updates the managed background server. Restarting the server may interrupt active or queued work.\n",
       "stats": {
-        "added_chars": 177,
-        "removed_chars": 34
+        "added_chars": 122,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -1882,14 +1889,14 @@
         "help",
         "app-server --help"
       ],
-      "title": "Full help text of `app-server --help` changed (+319 −249 chars)",
+      "title": "Full help text of `app-server --help` changed (+48 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -16,18 +16,21 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n-      --startup-sign-out\n-          Sign out using the managed auth path before loading fresh startup requirements\n+      --log-dir <DIR>\n+          Directory for this server's SQLite logs\n \n       --enable <FEATURE>\n           Enable a feature (repeatable)\n \n-      --startup-oauth\n-          Serve startup requirements and configuration-server OAuth requests over standard input and\n-          output\n+      --startup-sign-out\n+          Sign out using the managed auth path before loading fresh startup requirements\n \n       --disable <FEATURE>\n           Disable a feature (repeatable)\n+\n+      --startup-oauth\n+          Serve startup requirements and configuration-server OAuth requests over standard input and\n+          output\n \n       --print-startup-config\n           Validate configuration and print requirements as JSON without starting the app server\n",
       "stats": {
-        "added_chars": 319,
-        "removed_chars": 249
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -1904,14 +1911,14 @@
         "help",
         "app-server -h"
       ],
-      "title": "Full help text of `app-server -h` changed (+247 −177 chars)",
+      "title": "Full help text of `app-server -h` changed (+48 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,15 +12,17 @@\n Options:\n   -c, --config <key=value>\n           Deprecated. Override a legacy configuration key\n-      --startup-sign-out\n-          Sign out using the managed auth path before loading fresh startup requirements\n+      --log-dir <DIR>\n+          Directory for this server's SQLite logs\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+      --startup-sign-out\n+          Sign out using the managed auth path before loading fresh startup requirements\n+      --disable <FEATURE>\n+          Disable a feature (repeatable)\n       --startup-oauth\n           Serve startup requirements and configuration-server OAuth requests over standard input and\n           output\n-      --disable <FEATURE>\n-          Disable a feature (repeatable)\n       --print-startup-config\n           Validate configuration and print requirements as JSON without starting the app server\n       --startup-client-info <STARTUP_CLIENT_INFO>\n",
       "stats": {
-        "added_chars": 247,
-        "removed_chars": 177
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -1926,13 +1933,13 @@
         "help",
         "exec --help"
       ],
-      "title": "Full help text of `exec --help` changed (+456 −0 chars)",
+      "title": "Full help text of `exec --help` changed (+319 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -22,8 +22,20 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n+      --subagents\n+          Enable subagent tools by default for a new local thread.\n+          \n+          With models that use the legacy tool selection, features.multi_agent=false can keep the\n+          tools disabled.\n+\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+\n+      --no-subagents\n+          Disable subagent tools by default for a new local thread.\n+          \n+          The thread can retain this choice on resume and fork. Enabling features.multi_agent_v2\n+          takes precedence over this preference.\n \n       --disable <FEATURE>\n           Disable a feature (repeatable)\n",
       "stats": {
-        "added_chars": 456,
+        "added_chars": 319,
         "removed_chars": 0
       },
       "terma": null,
@@ -1948,13 +1955,13 @@
         "help",
         "exec -h"
       ],
-      "title": "Full help text of `exec -h` changed (+168 −0 chars)",
+      "title": "Full help text of `exec -h` changed (+118 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -17,8 +17,12 @@\n Options:\n   -c, --config <key=value>\n           Deprecated. Override a legacy configuration key\n+      --subagents\n+          Enable subagent tools by default for a new local thread\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+      --no-subagents\n+          Disable subagent tools by default for a new local thread\n       --disable <FEATURE>\n           Disable a feature (repeatable)\n       --cloud\n",
       "stats": {
-        "added_chars": 168,
+        "added_chars": 118,
         "removed_chars": 0
       },
       "terma": null,
@@ -1970,14 +1977,14 @@
         "help",
         "update --help"
       ],
-      "title": "Full help text of `update --help` changed (+175 −34 chars)",
+      "title": "Full help text of `update --help` changed (+122 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,7 @@\n-Update Codex to the latest version\n+Update Codex to the latest version.\n+\n+If automatic updates are enabled, this also updates the managed background server. Restarting the\n+server may interrupt active or queued work.\n \n Usage: codex update [OPTIONS]\n \n",
       "stats": {
-        "added_chars": 175,
-        "removed_chars": 34
+        "added_chars": 122,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -1993,14 +2000,14 @@
         "features.guardianv2.async_elastic_budgeting",
         "description"
       ],
-      "title": "features.guardianv2.async_elastic_budgeting description changed (+93 −74 chars)",
+      "title": "features.guardianv2.async_elastic_budgeting description changed (+67 −50 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Use the shared elastic limits for asynchronous scoring. Defaults to false.\n+Asynchronous scoring follows synchronous budgeting by default. Set false to use fixed limits.\n",
       "stats": {
-        "added_chars": 93,
-        "removed_chars": 74
+        "added_chars": 67,
+        "removed_chars": 50
       },
       "terma": null,
       "source": null,
@@ -2761,13 +2768,13 @@
         "exec",
         "git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --revs-only HEAD --abbrev-ref HEAD"
       ],
-      "title": "Command changed: `git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse -- …` (+16 −0 chars) (darwin/arm64)",
+      "title": "Command changed: `git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse -- …` (+15 −0 chars) (darwin/arm64)",
       "impact": "informational",
       "before": "git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD",
       "after": "git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --revs-only HEAD --abbrev-ref HEAD",
       "text_diff": "@@ -2,4 +2,5 @@\n -c safe.bareRepository=explicit\n -c core.hooksPath=/dev/null\n -c core.fsmonitor=false rev-parse\n+--revs-only HEAD\n --abbrev-ref HEAD\n",
       "stats": {
-        "added_chars": 16,
+        "added_chars": 15,
         "removed_chars": 0
       },
       "terma": null,
@@ -2904,14 +2911,14 @@
         "exec",
         "bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --bind-fd 3 <sandbox>/.. --bind-fd 4 <sandbox> --bind-fd 5 <repo> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --launcher-statm-fd=7 --launcher-statm-fd=6 --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…"
       ],
-      "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+443 −445 chars) (linux/amd64)",
+      "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+3 −5 chars) (linux/amd64)",
       "impact": "informational",
       "before": "bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --bind-fd 3 <sandbox>/.. --bind-fd 4 <sandbox> --bind-fd 5 <repo> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --launcher-statm-fd=7 --launcher-statm-fd=6 --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"path\"… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
       "after": "bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --bind-fd 3 <sandbox>/.. --bind-fd 4 <sandbox> --bind-fd 5 <repo> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --launcher-statm-fd=7 --launcher-statm-fd=6 --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
       "text_diff": "@@ -49,7 +49,7 @@\n --launcher-statm-fd=6\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"path\"…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat…\n --apply-seccomp-then-exec\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n",
       "stats": {
-        "added_chars": 443,
-        "removed_chars": 445
+        "added_chars": 3,
+        "removed_chars": 5
       },
       "terma": null,
       "source": null,
@@ -2927,14 +2934,14 @@
         "exec",
         "codex-linux-sandbox --launcher-statm-fd=7 --launcher-statm-fd=6 --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…"
       ],
-      "title": "Command changed: `codex-linux-sandbox --launcher-statm-fd=7 --launcher-statm-fd=6 --sandbox-policy-cwd <repo> --comman …` (+443 −445 chars) (linux/amd64)",
+      "title": "Command changed: `codex-linux-sandbox --launcher-statm-fd=7 --launcher-statm-fd=6 --sandbox-policy-cwd <repo> --comman …` (+3 −5 chars) (linux/amd64)",
       "impact": "informational",
       "before": "codex-linux-sandbox --launcher-statm-fd=7 --launcher-statm-fd=6 --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"path\"… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
       "after": "codex-linux-sandbox --launcher-statm-fd=7 --launcher-statm-fd=6 --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
       "text_diff": "@@ -3,7 +3,7 @@\n --launcher-statm-fd=6\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"path\"…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat…\n --apply-seccomp-then-exec\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n",
       "stats": {
-        "added_chars": 443,
-        "removed_chars": 445
+        "added_chars": 3,
+        "removed_chars": 5
       },
       "terma": null,
       "source": null,
@@ -2950,13 +2957,13 @@
         "exec",
         "git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --revs-only HEAD --abbrev-ref HEAD"
       ],
-      "title": "Command changed: `git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse -- …` (+16 −0 chars) (linux/amd64)",
+      "title": "Command changed: `git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse -- …` (+15 −0 chars) (linux/amd64)",
       "impact": "informational",
       "before": "git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD",
       "after": "git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --revs-only HEAD --abbrev-ref HEAD",
       "text_diff": "@@ -2,4 +2,5 @@\n -c safe.bareRepository=explicit\n -c core.hooksPath=/dev/null\n -c core.fsmonitor=false rev-parse\n+--revs-only HEAD\n --abbrev-ref HEAD\n",
       "stats": {
-        "added_chars": 16,
+        "added_chars": 15,
         "removed_chars": 0
       },
       "terma": null,

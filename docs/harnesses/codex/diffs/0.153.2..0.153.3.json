@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.153.2",
   "to": "0.153.3",
-  "generated_at": "2026-11-10T05:19:19.197557181Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.153.2...rust-v0.153.3"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.153.3",
     "text": "## New Features\n- Added GPT-6-Astra to the Amazon Bedrock model picker for Mantle and Runtime global/US routes. (#42805)\n\n## Bug Fixes\n- Corrected GPT-6-Astra’s guidance for asynchronous clarification questions to use the supported tool and recognize that it accepts text only. (#42809)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.153.2...rust-v0.153.3\n\n- #42805 [0.153 hotfix] Add GPT-6-Astra to Amazon Bedrock catalogs @celia-oai\n- #42809 [0.153 hotfix] Update Astra async-question guidance @rhan-oai"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 220551344,
+      "after": 220584480
+    }
   },
   "summary": {
     "changes": 2,
@@ -41,8 +48,8 @@
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Start Codex as an MCP server (stdio)\n+WARNING: proceeding, even though we could not create PATH aliases: operation would block Start Codex as an MCP server (stdio)\n",
       "stats": {
-        "added_chars": 125,
-        "removed_chars": 36
+        "added_chars": 76,
+        "removed_chars": 0
       },
       "terma": null,
       "source": {
@@ -66,13 +73,13 @@
         "help",
         "mcp-server --help"
       ],
-      "title": "Full help text of `mcp-server --help` changed (+88 −0 chars)",
+      "title": "Full help text of `mcp-server --help` changed (+76 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not create PATH aliases: operation would block\n Start Codex as an MCP server (stdio)\n \n Usage: codex mcp-server [OPTIONS]\n",
       "stats": {
-        "added_chars": 88,
+        "added_chars": 76,
         "removed_chars": 0
       },
       "terma": null,

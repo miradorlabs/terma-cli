@@ -45,6 +45,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 10885572,
+          "after": 10885572
+        }
+      },
       "attempted_at": "2026-12-18T09:01:22.698601375Z",
       "attempts": 1
     },
@@ -75,6 +82,13 @@
         "New setting: dsh-tool-registry-native"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 10865071,
+          "after": 10885572
+        }
+      },
       "attempted_at": "2026-12-16T15:31:49.978520624Z",
       "attempts": 2
     },
@@ -100,11 +114,18 @@
       },
       "undocumented": 3,
       "highlights": [
-        "dsh-agent-loop.agents description changed (+163 −137 chars)",
+        "dsh-agent-loop.agents description changed (+80 −61 chars)",
         "New setting: dsh-cua.enabled",
         "Binary size: 9,736,546 → 10,865,071 bytes (9.7 MB → 10.9 MB)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 9736546,
+          "after": 10865071
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-15T07:01:02.327913716Z",
       "attempts": 4
@@ -140,6 +161,13 @@
         "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-executor-native: {\"name\":\"@deepseek-ai/dsh-tool-executor-native\",\"version\"… → none"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 6230712,
+          "after": 9736546
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-14T22:34:41.370324325Z",
       "attempts": 4
@@ -175,6 +203,13 @@
         "Model parameter dsh_session_log.events.0.time: 1794544976739 → 1795136086455"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 76416,
+          "after": 6230712
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-20T00:57:03.022869442Z",
       "attempts": 4
@@ -209,7 +244,14 @@
         "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-fs-observation-policy: {\"name\":\"@deepseek-ai/dsh-fs-observation-policy\",\"version… → none",
         "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-executor-native: none → {\"name\":\"@deepseek-ai/dsh-tool-executor-native\",\"version\"…"
       ],
-      "signing": null
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 75972,
+          "after": 76416
+        }
+      }
     },
     {
       "version": "0.2.1-rc.5",

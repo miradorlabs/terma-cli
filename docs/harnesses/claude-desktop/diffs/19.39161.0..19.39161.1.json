@@ -3,16 +3,23 @@
   "harness": "claude-desktop",
   "from": "19.39161.0",
   "to": "19.39161.1",
-  "generated_at": "2026-12-22T16:22:06.316076652Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1167153521,
+      "after": 1168530135
+    }
+  },
   "summary": {
-    "changes": 17,
+    "changes": 16,
     "categories": {
       "binary": 3,
       "cli": 1,
       "config": 5,
-      "prompt": 3,
+      "prompt": 2,
       "request": 1,
       "side_requests": 1,
       "tools": 3
@@ -21,34 +28,11 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 8,
-      "notable": 9
+      "notable": 8
     },
     "undocumented": null
   },
   "changes": [
-    {
-      "id": "prompt.context.2.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "2",
-        "text"
-      ],
-      "title": "Injected context changed (+53 −53 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"5e5f\">\n+<pasted_content id=\"0e74\">\n <prompt>\n-</pasted_content id=\"5e5f\">\n+</pasted_content id=\"0e74\">\n \n",
-      "stats": {
-        "added_chars": 53,
-        "removed_chars": 53
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
     {
       "id": "prompt.context.3.text",
       "category": "prompt",
@@ -59,14 +43,14 @@
         "3",
         "text"
       ],
-      "title": "Injected context changed (+638 −181 chars)",
+      "title": "Injected context changed (+375 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -195,7 +195,7 @@\n Triggers on: \"chart\", \"graph\", \"plot\", \"data viz\", \"visualization\", \"dashboard\", \"analytics\", \"visualize data\", \"categorical colors\", \"sequential / diverging palette\", \"stat tile\", \"sparkline\", \"heatmap\", \"legend\", \"axis\", \"tooltip\", \"chart colors\", \"color by series\".\n - update-config: Use this skill to configure the Claude Code harness via settings.json.\n Automated behaviors (\"from now on when X\", \"each time X\", \"whenever X\", \"before/after X\") require hooks configured in settings.json - the harness executes these, not Claude, so memory/preferences cannot fulfill them.\n-Also use for: permissions (\"allow X\", \"add permission\", \"move permission to\"), env vars (\"set X=Y\"), hook troubleshooting, or any changes to settings.json/settings.local.json files.\n+Also use for: permissions (\"allow X\", \"add permission\", \"move permission to\"), auto mode (\"what does auto mode approve\", \"where do I manage approvals\"), env vars (\"set X=Y\"), hook troubleshooting, or any changes to settings.json/settings.local.json files.\n Examples: \"allow npm commands\", \"add bq permission to global settings\", \"move permission to user settings\", \"set DEBUG=true\", \"when claude stops show X\".\n For simple settings like theme/model, suggest the /config command.\n - keybindings-help: Use when the user wants to customize keyboard shortcuts, rebind keys, add chord bindings, or modify ~/.claude/keybindings.json. Examples: \"rebind ctrl+s\", \"add a chord shortcut\", \"change the submit key\", \"customize keybindings\".\n@@ -205,6 +205,7 @@\n The choice stays until you pass --max-findings default.\n On Fable and on Opus 5.5 or later, at every level but max, nits and bugs that predate the change are left out unless you pass --include-nits or --include-pre-existing.\n - Use the max level only when the user, or instructions such as CLAUDE.md or a skill, explicitly ask for it, never on your own judgment: it is the costliest level and starts many reviewer subagents.\n+Pass --stack when asked to review a whole stack of branches.\n - simplify: Review the changed code for reuse, simplification, efficiency, and altitude cleanups, then apply the fixes. Quality only — it does not hunt for bugs; use /code-review for that.\n - fewer-permission-prompts: Scan your transcripts for common read-only Bash and MCP tool calls, then add a prioritized allowlist to project .claude/settings.json to reduce permission prompts.\n - loop: Run a prompt or slash command on a recurring interval (e.g.\n@@ -225,6 +226,10 @@\n - security-review: Complete a security review of the pending changes on the current branch\n \n While auto mode is active:\n+\n+If you ask the user in your message to approve an action, end with that question in a paragraph of its own, so they can see exactly what they would be approving.\n+Name each action and its target in plain words, without links (for example: Want me to send this draft to Dana by email?).\n+This changes how you ask, not how often.\n \n Stop only the programs that you started, by their task or process id, unless the user asks you to stop another.\n \n",
       "stats": {
-        "added_chars": 638,
-        "removed_chars": 181
+        "added_chars": 375,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -100,14 +84,14 @@
         "Read",
         "description"
       ],
-      "title": "Read tool description changed (+157 −36 chars)",
+      "title": "Read tool description changed (+114 −18 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,7 +1,7 @@\n Reads a file from the local filesystem.\n \n - `file_path` must be an absolute path.\n-- Reads up to 2000 lines by default.\n+- By default, returns up to 25,000 tokens a call, however many lines that is. A longer file comes as its first page, or as an error that says how to read it.\n - When you already know which part of the file you need, only read that part. This can be important for larger files.\n - Results are returned using cat -n format, with line numbers starting at 1\n - Reads images (PNG, JPG, …) and presents them visually. Reads PDFs via the `pages` parameter (e.g. \"1-5\", max 20 pages/request; not needed up to 10 pages). Reads Jupyter notebooks (.ipynb) as cells with outputs.\n",
       "stats": {
-        "added_chars": 157,
-        "removed_chars": 36
+        "added_chars": 114,
+        "removed_chars": 18
       },
       "terma": null,
       "source": null,
@@ -151,14 +135,14 @@
         "prompt",
         "description"
       ],
-      "title": "ScheduleWakeup tool parameter prompt: description changed (+137 −352 chars)",
+      "title": "ScheduleWakeup tool parameter prompt: description changed (+47 −238 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,1 @@\n-The /loop input to fire on wake-up.\n-Pass the same /loop input verbatim each turn so the next firing re-enters the skill and continues the loop.\n-For autonomous /loop (no user prompt), pass the literal sentinel `<<autonomous-loop-dynamic>>` instead (the dynamic-pacing variant, not the CronCreate-mode `<<autonomous-loop>>`).\n-Required unless `stop` is true.\n+The /loop input to fire on wake-up, exactly as /loop's instructions or the latest loop reminder gives it. Required unless `stop` is true.\n",
       "stats": {
-        "added_chars": 137,
-        "removed_chars": 352
+        "added_chars": 47,
+        "removed_chars": 238
       },
       "terma": null,
       "source": null,

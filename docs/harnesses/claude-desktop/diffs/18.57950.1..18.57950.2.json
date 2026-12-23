@@ -3,9 +3,16 @@
   "harness": "claude-desktop",
   "from": "18.57950.1",
   "to": "18.57950.2",
-  "generated_at": "2026-12-15T15:49:44.895150459Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1151976129,
+      "after": 1151666866
+    }
+  },
   "summary": {
     "changes": 49,
     "categories": {
@@ -570,14 +577,14 @@
         "help",
         "--help"
       ],
-      "title": "Full help text of `--help` changed (+361 −58 chars)",
+      "title": "Full help text of `--help` changed (+144 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -15,6 +15,10 @@\n                                         holds one (e.g. '{\"reviewer\":\n                                         {\"description\": \"Reviews code\",\n                                         \"prompt\": \"You are a code reviewer\"}}')\n+  --allow-account-switch                When resuming, let your claude.ai\n+                                        account continue a session that was\n+                                        started with another account or an API\n+                                        key (only works with --print)\n   --allow-dangerously-skip-permissions  Enable bypassing all permission checks\n                                         as an option, without it being enabled\n                                         by default. Recommended only for\n@@ -248,7 +252,7 @@\n                                         iterating on prompt text). (choices:\n                                         \"on\", \"off\")\n   --teleport [session]                  Resume a teleport session, optionally\n-                                        specify session ID\n+                                        specify session ID or link\n   --tmux                                Create a tmux session for the worktree\n                                         (requires --worktree). Uses iTerm2\n                                         native panes when available; use\n",
       "stats": {
-        "added_chars": 361,
-        "removed_chars": 58
+        "added_chars": 144,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -592,14 +599,14 @@
         "help",
         "attach --help"
       ],
-      "title": "Full help text of `attach --help` changed (+237 −230 chars)",
+      "title": "Full help text of `attach --help` changed (+22 −19 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,4 @@\n Usage: claude attach <id|name>\n \n-  Open the background session in this terminal. ← returns to agent view, Ctrl+Z drops back to your shell. The session keeps running either way. Part of the session name works in place of the id. Put a name with spaces in quotes.\n+  Open the background session in this terminal (← to return to agent view · ctrl+z to drop back to your shell). The session keeps running either way. Part of the session name works in place of the id. Put a name with spaces in quotes.\n \n",
       "stats": {
-        "added_chars": 237,
-        "removed_chars": 230
+        "added_chars": 22,
+        "removed_chars": 19
       },
       "terma": null,
       "source": null,

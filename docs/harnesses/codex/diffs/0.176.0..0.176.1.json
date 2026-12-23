@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.176.1",
     "text": "## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.176.0...rust-v0.176.1"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 286138768,
+      "after": 286167328
+    }
+  },
   "summary": {
     "changes": 225,
     "categories": {

@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.159.3",
     "text": "## New Features\n\n- Eligible local sessions signed in with ChatGPT can now show optional reminders to complete account security setup. (#49744)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.159.2...rust-v0.159.3\n\n- #49744 [0.159] Backport account security setup reminders for 0.159.3 @andrewgu-oai"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 240184096,
+      "after": 240351424
+    }
+  },
   "summary": {
     "changes": 1,
     "categories": {

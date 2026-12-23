@@ -9,6 +9,13 @@
     "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
     "text": "Fixes and changes"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 202229216,
+      "after": 202294880
+    }
+  },
   "summary": {
     "changes": 1,
     "categories": {

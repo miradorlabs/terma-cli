@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.114.0",
   "to": "0.115.0",
-  "generated_at": "2026-11-07T05:31:09Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.114.0...rust-v0.115.0"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.115.0",
     "text": "## New Features\n- Supported models can now request full-resolution image inspection through both `view_image` and `codex.emitImage(..., detail: \"original\")`, which helps with precision visual tasks. (#14175)\n- `js_repl` now exposes `codex.cwd` and `codex.homeDir`, and saved `codex.tool(...)` / `codex.emitImage(...)` references keep working across cells. (#14385, #14503)\n- Realtime websocket sessions gained a dedicated transcription mode, plus v2 handoff support through the `codex` tool, with a unified `[realtime]` session config. (#14554, #14556, #14606)\n- The v2 app-server now exposes filesystem RPCs for file reads, writes, copies, directory operations, and path watching, and there is a new Python SDK for integrating with that API. (#14245, #14435)\n- Smart Approvals can now route review requests through a guardian subagent in core, app-server, and TUI, reducing repeated setup work on follow-up approvals. (#13860, #14668)\n- App integrations now use the Responses API tool-search flow, can suggest missing tools, and fall back cleanly when the active model does not support search-based lookup. (#14274, #14287, #14732)\n\n## Bug Fixes\n- Spawned subagents now inherit sandbox and network rules more reliably, including project-profile layering, persisted host approvals, and symlinked writable roots. (#14619, #14650, #14674, #14807)\n- `js_repl` no longer hangs when dynamic tool responses contain literal U+2028 or U+2029 characters. (#14421)\n- The TUI no longer stalls on exit after creating subagents, and interrupting a turn no longer tears down background terminals by default. (#14816, #14602)\n- `codex exec --profile` once again preserves profile-scoped settings when starting or resuming a thread. (#14524)\n- MCP and elicitation flows are more robust, with safer tool-name normalization and preserved `tool_params` in approval prompts. (#14491, #14605, #14769)\n- The local network proxy now serves CONNECT traffic as explicit HTTP/1, improving compatibility with HTTP proxy clients. (#14395)\n\n## Chores\n- The subagent wait tool is now consistently named `wait_agent`, aligning it with `spawn_agent` and `send_input`. (#14631)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.114.0...rust-v0.115.0\n\n- #14395 fix(network-proxy): serve HTTP proxy listener as HTTP/1 @viyatb-oai\n- #14385 Add js_repl cwd and homeDir helpers @fjord-oai\n- #14376 Keep agent-switch word-motion keys out of draft editing @joshka-oai\n- #14175 Let models opt into original image detail @fjord-oai\n- #14382 check for large binaries in CI @owenlin0\n- #14392 chore(app-server): stop emitting codex/event/ notifications @owenlin0\n- #14274 feat: search_tool migrate to bring you own tool of Responses API @apanasenko-oai\n- #14174 refactor: centralize filesystem permissions precedence @viyatb-oai\n- #14394 chore(app-server): delete unused rpc methods from v1.rs @owenlin0\n- #14171 fix: align core approvals with split sandbox policies @viyatb-oai\n- #14410 Make collab model metadata accurate on completion @aibrahim-oai\n- #14387 feat(app-server): propagate traces across tasks and core ops @owenlin0\n- #14407 chore: use AVAILABLE and ON_INSTALL as default plugin install and auth policies @sayan-oai\n- #14287 [apps] Add tool_suggest tool. @mzeng-openai\n- #14432 Clarify spawn agent authorization @aibrahim-oai\n- #14295 Support waiting for code_mode sessions @pakrym-oai\n- #14427 feat: refactor on openai-curated plugins. @xl-openai\n- #13996 refactor: make bubblewrap the default Linux sandbox @viyatb-oai\n- #14440 fix: follow up on linux sandbox review nits @viyatb-oai\n- #14431 Handle pre-approved permissions in zsh fork @mousseau-oai\n- #14403 [elicitation] User-friendly tool call messages. @mzeng-openai\n- #14429 Use granted permissions when invoking apply_patch @mousseau-oai\n- #14471 Updated out-of-date tip about availability on free and go plans @etraut-openai\n- #14444 fix: move inline codex-rs/core unit tests into sibling files @bolinfest\n- #14437 Dispatch tools when code mode is not awaited directly @pakrym-oai\n- #14435 Add Python app-server SDK @shaqayeq-oai\n- #14473 fix(cli): support legacy use_linux_sandbox_bwrap flag @viyatb-oai\n- #13882 Fix stdio-to-uds peer-close flake @aibrahim-oai\n- #14476 Move code mode tool files under tools/code_mode and split functionality @pakrym-oai\n- #14475 rename spawn_csv feature flag to enable_fanout @daveaitel-openai\n- #14173 fix: preserve split filesystem semantics in linux sandbox @viyatb-oai\n- #14480 Cleanup code_mode tool descriptions @pakrym-oai\n- #14488 Handle malformed agent role definitions nonfatally @gabec-openai\n- #14398 Do not allow unified_exec for sandboxed scenarios on Windows @iceweasel-oai\n- #14419 use scopes_supported for OAuth when present on MCP servers @jgershen-oai\n- #14484 Add default code-mode yield timeout @pakrym-oai\n- #14494 Add parallel tool call test @pakrym-oai\n- #14478 chore(app-server): stop exporting EventMsg schemas @owenlin0\n- #14490 fix turn_start_jsonrpc_span_parents_core_turn_spans flakiness @owenlin0\n- #14496 Reuse tool runtime for code mode worker @pakrym-oai\n- #14421 Fix js_repl hangs on U+2028/U+2029 dynamic tool responses @aaronl-openai\n- #14505 Skip nested tool call parallel test on Windows @pakrym-oai\n- #14491 Fix MCP tool calling @pakrym-oai\n- #14493 memories: focus write prompts on user preferences @andi-oai\n- #14510 Rename exec session IDs to cell IDs @pakrym-oai\n- #14500 Update tool search prompts @mzeng-openai\n- #14426 Decouple request permissions feature and tool @mousseau-oai\n- #14503 Persist js_repl codex helpers across cells @fjord-oai\n- #14517 Expose code-mode tools through globals @pakrym-oai\n- #14502 feat(search_tool): gate search_tool on model supports_search_tool field @apanasenko-oai\n- #14521 Reapply \"Pass more params to compaction\" (#14298) @rasmusrygaard\n- #14524 Fix `codex exec --profile` handling @etraut-openai\n- #14516 Rename reject approval policy to granular @mousseau-oai\n- #14445 feat: add plugin/read. @xl-openai\n- #14178 login: add custom CA support for login flows @joshka-oai\n- #14535 Split multi-agent handlers per tool @pakrym-oai\n- #13329 [js_repl] Hard-stop active js_repl execs on explicit user interrupts @aaronl-openai\n- #14239 client: extend custom CA handling across HTTPS and websocket clients @joshka-oai\n- #14536 Add typed multi-agent tool outputs @pakrym-oai\n- #14514 fix: reopen writable linux carveouts under denied parents @viyatb-oai\n- #14531 Add plugin usage telemetry @alexsong-oai\n- #14511 code_mode: Move exec params from runtime declarations to @pragma @cconger\n- #14504 Refactor cloud requirements error and surface in JSON-RPC error @alexsong-oai\n- #14537 Add realtime v2 event parser behind feature flag @aibrahim-oai\n- #14529 Simplify permissions available in request permissions tool @mousseau-oai\n- #14522 feat: support skill-scoped managed network domain overrides in skill config @celia-oai\n- #14554 Add codex tool support for realtime v2 handoff @aibrahim-oai\n- #14556 Add realtime transcription mode for websocket sessions @aibrahim-oai\n- #14518 Add diagnostics for read_only_unless_trusted timeout flake @aibrahim-oai\n- #14603 Split multi-agent handler into dedicated files @pakrym-oai\n- #14526 code mode: single line tool declarations @pakrym-oai\n- #14400 Use a private desktop for Windows sandbox instead of Winsta0\\Default @iceweasel-oai\n- #14558 sending back imagaegencall response back to responseapi @won-openai\n- #14553 Improve granular approval policy prompt @mousseau-oai\n- #14541 chore: clarify plugin + app copy in model instructions @sayan-oai\n- #14542 [bazel] Bump up cc and rust toolchains @zbarsky-openai\n- #14512 Start TUI on embedded app server @etraut-openai\n- #14606 Unify realtime v1/v2 session config @aibrahim-oai\n- #14527 app-server: Add platform os and family to init response @euroelessar\n- #14618 Use subagents naming in the TUI @aibrahim-oai\n- #14304 Override local apps settings with requirements.toml settings @canvrno-oai\n- #14479 feat(app-server, core): add more spans @owenlin0\n- #13644 fix: preserve zsh-fork escalation fds across unified-exec spawn paths @bolinfest\n- #14617 Add code_mode_only feature @pakrym-oai\n- #13201 Slash copy osc52 wsl support @won-openai\n- #14631 Rename multi-agent wait tool to wait_agent @aibrahim-oai\n- #14622 Stabilize multi-agent feature flag @aibrahim-oai\n- #14245 app-server: add v2 filesystem APIs @euroelessar\n- #14605 Normalize MCP tool names to code-mode safe form @pakrym-oai\n- #14637 Fix wait_agent expectations in core tests @charley-oai\n- #13860 Add Smart Approvals guardian review across core, app-server, and TUI @charley-oai\n- #14639 Fix stale create_wait_tool reference @charley-oai\n- #14532 [hooks] stop continuation & stop_hook_active mechanics @eternal-openai\n- #14635 Fix realtime transcription session.update tools payload @aibrahim-oai\n- #14636 Use parser-specific realtime voice enum @aibrahim-oai\n- #14633 refactor: make unified-exec zsh-fork state explicit @bolinfest\n- #12031 Add openai_base_url config override for built-in provider @etraut-openai\n- #14645 Fix Windows CI assertions for guardian and Smart Approvals @aibrahim-oai\n- #14616 Fix turn context reconstruction after backtracking @charley-oai\n- #14619 fix: persist future network host approvals across sessions @viyatb-oai\n- #14650 fix: sync split sandbox policies for spawned subagents @viyatb-oai\n- #14609 move plugin/skill instructions into dev msg and reorder @sayan-oai\n- #12024 Enforce errors on overriding built-in model providers @etraut-openai\n- #14646 Refresh Python SDK generated types @sayan-oai\n- #14649 make defaultPrompt an array, keep backcompat @sayan-oai\n- #14501 dynamic tool calls: add param `exposeToContext` to optionally hide tool @cconger\n- #14651 Add argument-comment Dylint runner @bolinfest\n- #14674 fix: fix symlinked writable roots in sandbox policies @viyatb-oai\n- #14611 Add auth 401 recovery observability to client bug reports @ccy-oai\n- #14647 [apps] Add tool call meta. @mzeng-openai\n- #14732 [apps] Improve search tool fallback. @mzeng-openai\n- #14602 Preserve background terminals on interrupt and rename cleanup command to /stop @friel-openai\n- #14668 Reuse guardian session across approvals @charley-oai\n- #14769 fix(core): preserve tool_params for elicitations @mzeng-openai\n- #14807 fix: sub-agent role when using profiles @jif-oai\n- #14806 feat: improve skills cache key to take into account config layering @jif-oai\n- #13850 feat: make interrupt state not final for multi-agents @jif-oai\n- #14816 fix: tui freeze when sub-agents are present @jif-oai"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 103620752,
+      "after": 106367872
+    }
   },
   "summary": {
     "changes": 85,
@@ -42,14 +49,14 @@
         "0",
         "text"
       ],
-      "title": "Injected context changed (+152 −2940 chars)",
+      "title": "Injected context changed (+129 −2472 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,31 +1,6 @@\n-# AGENTS.md instructions for <repo>\n-\n-<INSTRUCTIONS>\n-## Skills\n-A skill is a set of local instructions to follow that is stored in a `SKILL.md` file. Below is the list of skills that can be used. Each entry includes a name, description, and file path so you can open the source for full instructions when using a specific skill.\n-### Available skills\n-- skill-creator: Guide for creating effective skills.\n-This skill should be used when users want to create a new skill (or update an existing skill) that extends Codex's capabilities with specialized knowledge, workflows, or tool integrations.\n-(file: <codex-home>/skills/.system/skill-creator/SKILL.md)\n-- skill-installer: Install Codex skills into $CODEX_HOME/skills from a curated list or a GitHub repo path.\n-Use when a user asks to list installable skills, install a curated skill, or install a skill from another repo (including private repos).\n-(file: <codex-home>/skills/.system/skill-installer/SKILL.md)\n-### How to use skills\n-- Discovery: The list above is the skills available in this session (name + description + file path). Skill bodies live on disk at the listed paths.\n-- Trigger rules: If the user names a skill (with `$SkillName` or plain text) OR the task clearly matches a skill's description shown above, you must use that skill for that turn. Multiple mentions mean use them all. Do not carry skills across turns unless re-mentioned.\n-- Missing/blocked: If a named skill isn't in the list or the path can't be read, say so briefly and continue with the best fallback.\n-- How to use a skill (progressive disclosure):\n-  1) After deciding to use a skill, open its `SKILL.md`. Read only enough to follow the workflow.\n-  2) When `SKILL.md` references relative paths (e.g., `scripts/foo.py`), resolve them relative to the skill directory listed above first, and only consider other paths if needed.\n-  3) If `SKILL.md` points to extra folders such as `references/`, load only the specific files needed for the request; don't bulk-load everything.\n-  4) If `scripts/` exist, prefer running or patching them instead of retyping large code blocks.\n-  5) If `assets/` or templates exist, reuse them instead of recreating from scratch.\n-- Coordination and sequencing:\n-  - If multiple skills apply, choose the minimal set that covers the request and state the order you'll use them.\n-  - Announce which skill(s) you're using and why (one short line). If you skip an obvious skill, say why.\n-- Context hygiene:\n-  - Keep context small: summarize long sections instead of pasting them; only load extra files when needed.\n-  - Avoid deep reference-chasing: prefer opening only files directly linked from `SKILL.md` unless you're blocked.\n-  - When variants exist (frameworks, providers, domains), pick only the relevant reference file(s) and note that choice.\n-- Safety and fallback: If a skill can't be applied cleanly (missing files, unclear instructions), state the issue, pick the next-best approach, and continue.\n-</INSTRUCTIONS>\n+<environment_context>\n+  <cwd><repo></cwd>\n+  <shell>zsh</shell>\n+  <current_date><date></current_date>\n+  <timezone><timezone></timezone>\n+</environment_context>\n",
       "stats": {
-        "added_chars": 152,
-        "removed_chars": 2940
+        "added_chars": 129,
+        "removed_chars": 2472
       },
       "terma": null,
       "source": null,
@@ -588,14 +595,14 @@
         "help",
         "sandbox --help"
       ],
-      "title": "Full help text of `sandbox --help` changed (+92 −80 chars)",
+      "title": "Full help text of `sandbox --help` changed (+30 −21 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,7 +4,7 @@\n \n Commands:\n   macos    Run a command under Seatbelt (macOS only) [aliases: seatbelt]\n-  linux    Run a command under Landlock+seccomp (Linux only) [aliases: landlock]\n+  linux    Run a command under the Linux sandbox (bubblewrap by default) [aliases: landlock]\n   windows  Run a command under Windows restricted token (Windows only)\n   help     Print this message or the help of the given subcommand(s)\n \n",
       "stats": {
-        "added_chars": 92,
-        "removed_chars": 80
+        "added_chars": 30,
+        "removed_chars": 21
       },
       "terma": null,
       "source": null,
@@ -610,14 +617,14 @@
         "help",
         "sandbox -h"
       ],
-      "title": "Full help text of `sandbox -h` changed (+92 −80 chars)",
+      "title": "Full help text of `sandbox -h` changed (+30 −21 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,7 +4,7 @@\n \n Commands:\n   macos    Run a command under Seatbelt (macOS only) [aliases: seatbelt]\n-  linux    Run a command under Landlock+seccomp (Linux only) [aliases: landlock]\n+  linux    Run a command under the Linux sandbox (bubblewrap by default) [aliases: landlock]\n   windows  Run a command under Windows restricted token (Windows only)\n   help     Print this message or the help of the given subcommand(s)\n \n",
       "stats": {
-        "added_chars": 92,
-        "removed_chars": 80
+        "added_chars": 30,
+        "removed_chars": 21
       },
       "terma": null,
       "source": null,
@@ -633,14 +640,14 @@
         "agents.<name>.description",
         "description"
       ],
-      "title": "agents.<name>.description description changed (+120 −60 chars)",
+      "title": "agents.<name>.description description changed (+51 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Human-facing role documentation used in spawn tool guidance.\n+Human-facing role documentation used in spawn tool guidance. Required unless supplied by the referenced agent role file.\n",
       "stats": {
-        "added_chars": 120,
-        "removed_chars": 60
+        "added_chars": 51,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -1197,14 +1204,14 @@
         "model_providers",
         "description"
       ],
-      "title": "model_providers description changed (+95 −69 chars)",
+      "title": "model_providers description changed (+30 −9 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-User-defined provider entries that extend/override the built-in list.\n+User-defined provider entries that extend the built-in list. Built-in IDs cannot be overridden.\n",
       "stats": {
-        "added_chars": 95,
-        "removed_chars": 69
+        "added_chars": 30,
+        "removed_chars": 9
       },
       "terma": null,
       "source": null,
@@ -2374,14 +2381,14 @@
         "exec",
         "codex-linux-sandbox --sandbox-policy-cwd <repo> --sandbox-policy {\"type\":\"workspace-write\",\"writable_roots\":[\"<codex-home>/memories\"],\"network_access\":false,\"exclude_tmpdir_env_var\":false,\"exclude_slash_tmp\":false} --file-system-sandbox-policy {\"kind\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"current_working_directory\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<codex-home>/memories\"},\"access\":\"write\"}]} --network-sandbox-policy \"restricted\" -- /bin/bash -c if . '<codex-home>/shell_snapshots/<uuid>.sh' >/dev/null 2>&1; then :; fi\n\nexec '/bin/bash' -c 'git status --short && git log --oneline -1'"
       ],
-      "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --sandbox-policy {\"type\":\"workspace-write\",\"writable …` (+109 −16 chars) (linux/amd64)",
+      "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --sandbox-policy {\"type\":\"workspace-write\",\"writable …` (+86 −2 chars) (linux/amd64)",
       "impact": "informational",
       "before": "codex-linux-sandbox --sandbox-policy-cwd <repo> --sandbox-policy {\"type\":\"workspace-write\",\"writable_roots\":[\"<codex-home>/memories\"],\"network_access\":false,\"exclude_tmpdir_env_var\":false,\"exclude_slash_tmp\":false} --file-system-sandbox-policy {\"kind\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"current_working_directory\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<codex-home>/memories\"},\"access\":\"write\"}]} --network-sandbox-policy \"restricted\" -- /bin/bash -lc git status --short && git log --oneline -1",
       "after": "codex-linux-sandbox --sandbox-policy-cwd <repo> --sandbox-policy {\"type\":\"workspace-write\",\"writable_roots\":[\"<codex-home>/memories\"],\"network_access\":false,\"exclude_tmpdir_env_var\":false,\"exclude_slash_tmp\":false} --file-system-sandbox-policy {\"kind\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"current_working_directory\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<codex-home>/memories\"},\"access\":\"write\"}]} --network-sandbox-policy \"restricted\" -- /bin/bash -c if . '<codex-home>/shell_snapshots/<uuid>.sh' >/dev/null 2>&1; then :; fi\n\nexec '/bin/bash' -c 'git status --short && git log --oneline -1'",
       "text_diff": "@@ -4,7 +4,10 @@\n --file-system-sandbox-policy {\"kind\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"current_working_directory\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<codex-home>/memories\"},\"access\":\"write\"}]}\n --network-sandbox-policy \"restricted\"\n -- /bin/bash\n--lc git status\n+-c if . '<codex-home>/shell_snapshots/<uuid>.sh' >/dev/null 2>&1; then :; fi\n+\n+exec '/bin/bash'\n+-c 'git status\n --short && git log\n --oneline\n--1\n+-1'\n",
       "stats": {
-        "added_chars": 109,
-        "removed_chars": 16
+        "added_chars": 86,
+        "removed_chars": 2
       },
       "terma": null,
       "source": null,

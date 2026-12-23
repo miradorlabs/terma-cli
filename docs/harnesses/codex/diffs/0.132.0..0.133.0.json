@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.132.0",
   "to": "0.133.0",
-  "generated_at": "2026-11-07T05:31:09Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.132.0...rust-v0.133.0"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.133.0",
     "text": "## New Features\n- Goals are now enabled by default, backed by dedicated storage, and track progress across active turns. (#23300, #23685, #23696, #23732)\n- `codex remote-control` now runs like a foreground command, waits for readiness, reports machine status, and keeps explicit daemon-style `start`/`stop` commands. (#22878)\n- Permission profiles gained list APIs, inheritance, managed `requirements.toml` support, runtime refresh behavior, and stronger Windows sandbox integration. (#22928, #23412, #22270, #23433, #22931, #23715)\n- Plugin discovery is easier to inspect, with marketplace-aware list output, installed versions, visible marketplace roots, and remote collection support. (#23372, #23584, #23727, #23730)\n- Extensions can observe more lifecycle events, including subagent start/stop, tool execution, turn metadata, and async approval/turn processing. (#22782, #22873, #23309, #23688, #23690, #23692)\n\n## Bug Fixes\n- Fixed TUI startup choosing the wrong working directory when reusing a local app-server socket. (#23538)\n- Fixed plan-mode free-form answers so modified Enter keys, like Shift+Enter, no longer submit unexpectedly. (#23536)\n- Removed stale background terminal poll events after a process exits. (#23231)\n- Preserved raw code-mode exec output unless an explicit output token limit is requested. (#23564)\n- Made AGENTS instruction loading more reliable, including local global reads and warnings for invalid UTF-8 instead of silent drops. (#23343, #23232)\n- Fixed app-server startup/shutdown races, empty resume/fork paths, plugin upgrade failures, and realtime v1 websocket compatibility. (#23516, #23578, #23400, #23356, #23771)\n\n## Documentation\n- Added clearer plugin-creator guidance for updating and reinstalling local personal plugins. (#23542)\n- Expanded app-server/API docs and schema coverage around managed permission profile requirements. (#23433, #23555)\n\n## Chores\n- Added a canonical Codex package archive pipeline and moved installers, npm packages, DotSlash, and SDK runtimes toward that shared layout. (#23513, #23582, #23586, #23596, #23635, #23636, #23637, #23638, #23786)\n- Fixed Linux Python runtime wheel tags so glibc-based systems can install the runtime artifacts. (#21812)\n- Improved release and CI reliability with package-builder tests, prebuilt resource packaging, DotSlash zstd handling, platform-sharded Rust tests, and Codex Linux release runners. (#23760, #23759, #23752, #23358, #23761)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.132.0...rust-v0.133.0\n\n- #23343 codex: route global AGENTS reads through LOCAL_FS @starr-openai\n- #22380 fix: default unknown tool schemas to empty schemas @celia-oai\n- #23309 Add tool lifecycle extension contributor @jif-oai\n- #23253 Reduce rust-ci-full Windows nextest timeout flakes @starr-openai\n- #22878 Improve `codex remote-control` CLI UX @owenlin0\n- #21812 Publish Linux runtime wheels with glibc-compatible tags @aibrahim-oai\n- #22709 [codex] Trim unused TurnContextItem fields @pakrym-oai\n- #23353 Include plugin id in plugin MCP tool metadata @mzeng-openai\n- #22728 [codex] Move pending input into input queue @pakrym-oai\n- #23371 fix(tui): warn on unsupported iTerm2 pet versions @fcoury-oai\n- #23376 [codex-analytics] preserve user thread source for exec threads @marksteinbrick-oai\n- #23360 app-server: use profile ids in v2 permission params @bolinfest\n- #23384 [codex] Remove external websocket session resets @pakrym-oai\n- #22721 cleanup: Remove skill env var dependency prompting @xl-openai\n- #23389 Remove ToolSearch feature toggle @sayan-oai\n- #23080 [1 of 7] Add thread settings to UserInput @etraut-openai\n- #23081 [2 of 7] Remove UserInputWithTurnContext @etraut-openai\n- #23075 [3 of 7] Remove UserTurn @etraut-openai\n- #23396 [codex] Extract turn skill and plugin injections @pakrym-oai\n- #23356 fix(plugins): keep version upgrades additive @iceweasel-oai\n- #22508 [5 of 7] Replace OverrideTurnContext with ThreadSettings @etraut-openai\n- #22086 CI: Customize v8 building @cconger\n- #23390 Remove explicit connector tool undeferral @sayan-oai\n- #22928 core: expose permission profile picker metadata @viyatb-oai\n- #23352 Preserve context baselines for full-history agent forks @jif-oai\n- #23300 feat: dedicated goal DB @jif-oai\n- #22835 Remove ToolsConfig from tool planning @jif-oai\n- #22870 Add `body_after_prefix` auto-compact token limit scope @jif-oai\n- #23144 Defer v1 multi-agent tools behind tool search @jif-oai\n- #23409 [codex] Allow empty turn/start requests @pakrym-oai\n- #23388 [codex] Move hook request plumbing into hook runtime @pakrym-oai\n- #23405 [codex] Preserve steer input as user input @pakrym-oai\n- #22914 [2 of 4] tui: route app and skill enablement through app server @etraut-openai\n- #23397 [codex] Make contextual user fragments dyn-renderable @pakrym-oai\n- #23475 chore: namespace v1 sub-agent tools @jif-oai\n- #23493 Make `deny` canonical for filesystem permission entries @viyatb-oai\n- #22929 Harden CLI rate limit window labels @ase-openai\n- #22782 Add SubagentStart hook @abhinav-oai\n- #23513 build: add Codex package builder @bolinfest\n- #23369 Make local environment optional in EnvironmentManager @starr-openai\n- #23327 Refactor exec-server websocket pump @starr-openai\n- #23536 fix(tui): preserve modified enter in plan questions @fcoury-oai\n- #23400 Fix empty rollout path app-server handling @wiltzius-openai\n- #23551 Route local-only app-server gating through processors @starr-openai\n- #23372 Split plugin install discovery into list and request tools @mzeng-openai\n- #23516 fix: serialize unix app-server startup @efrazer-oai\n- #22169 [codex] Honor role-defined spawn service tiers @aibrahim-oai\n- #23555 Add CUA requirements subsection for locked computer use @adams-oai\n- #23538 Fix: TUI starting in wrong CWD @canvrno-oai\n- #23526 build: fetch rg for Codex packages @bolinfest\n- #23573 Remove unused ARC monitor path @mzeng-openai\n- #23576 test: fix multi-agent service tier assertion @bolinfest\n- #23541 build: default Codex package target and output @bolinfest\n- #23358 Fan out rust-ci-full nextest by platform @starr-openai\n- #23593 feat: expose codex-app-server version flag @bolinfest\n- #23412 feat: add permission profile list api @viyatb-oai\n- #23535 Move plugin and skill warmup into session startup @aibrahim-oai\n- #23231 Fix stale background terminal poll events @etraut-openai\n- #23564 [codex] Preserve raw code-mode exec output by default @aibrahim-oai\n- #23232 Warn on invalid UTF-8 in AGENTS.md files @etraut-openai\n- #23584 feat: Add vertical remote plugin collection support @xl-openai\n- #23586 build: package prebuilt Codex entrypoints @bolinfest\n- #23582 ci: build Codex package archives in release workflow @bolinfest\n- #23596 runtime: detect Codex package layout @bolinfest\n- #23500 add encryptedcontent to functioncalloutput @sayan-oai\n- #23633 Migrate exec-server remote registration to environments @richardopenai\n- #23451 Add timeout for remote compaction requests @jif-oai\n- #23667 feat: rename 1 @jif-oai\n- #23669 feat: rename 3 @jif-oai\n- #23668 feat: rename 2 @jif-oai\n- #23675 fix: main @jif-oai\n- #23685 feat: wire goal extension tools to the dedicated goal store @jif-oai\n- #23690 feat: async approval contrib @jif-oai\n- #23692 feat: async turn item process @jif-oai\n- #23688 feat: expose turn-start metadata to extensions @jif-oai\n- #23605 [codex] Hide deferred tools from code mode prompt @pakrym-oai\n- #23634 runtime: use install context for bundled bwrap @bolinfest\n- #23635 release: publish Codex package archive checksums @bolinfest\n- #23592 feat: Add btw alias for side slash command @anp-oai\n- #23696 feat: account active goal progress in the goal extension @jif-oai\n- #23176 [2 of 2] Start fresh TUI thread in background @etraut-openai\n- #23578 fix(app-server): speed up shutdown @fcoury-oai\n- #22896 windows-sandbox: add resolved permissions helper @bolinfest\n- #23502 Add thread/settings/update app-server API @etraut-openai\n- #23507 Sync TUI thread settings through app server @etraut-openai\n- #23666 feat: add turn_id and truncation_policy to extension tool calls @jif-oai\n- #23636 install: consume Codex package archives @bolinfest\n- #23717 [codex] Preserve failed goal accounting flushes @jif-oai\n- #23655 add standalone websearch api client @sayan-oai\n- #23724 Fix thread settings clippy failure @etraut-openai\n- #23637 npm: ship platform packages in Codex package layout @bolinfest\n- #23729 fix(config): resolve cloud requirements deny-read globs @viyatb-oai\n- #23638 dotslash: publish Codex entrypoints from package archives @bolinfest\n- #22918 windows-sandbox: send permission profiles to elevated runner @bolinfest\n- #23735 windows-sandbox: share bundled helper lookup @bolinfest\n- #18868 Add MITM hook config model @evawong-oai\n- #22270 feat(permissions): resolve permission profile inheritance @viyatb-oai\n- #23719 cli: add strict config to exec-server @bolinfest\n- #23542 [skills] Create a personal update flow for plugin creator @caseychow-oai\n- #21272 Support compact SessionStart hooks @abhinav-oai\n- #20659 Wire MITM hooks into runtime enforcement @evawong-oai\n- #23752 release: use DotSlash zstd for package archives @bolinfest\n- #22923 windows-sandbox: drive write roots from resolved permissions @bolinfest\n- #23761 chore: use Codex Linux runners for Rust releases @bolinfest\n- #23759 release: package prebuilt resource binaries @bolinfest\n- #23167 windows-sandbox: feed setup from resolved permissions @bolinfest\n- #22931 core: refresh active permission profiles at runtime @viyatb-oai\n- #22873 Add SubagentStop hook @abhinav-oai\n- #23727 feat(plugins): tabulate plugin list output @caseychow-oai\n- #23732 Make goals feature on by default and no longer experimental @etraut-openai\n- #23537 Honor client-resolved service tier defaults @shijie-oai\n- #23771 [codex] Fix realtime v1 websocket compatibility @guinness-oai\n- #23764 Remove Windows sandbox resource stamping @iceweasel-oai\n- #23730 [codex] List marketplaces considered by plugin discovery @caseychow-oai\n- #23760 ci: run Codex package builder tests @bolinfest\n- #23737 [codex] Add plugin id to MCP tool call items @mzeng-openai\n- #18240 Use named MITM permissions config @evawong-oai\n- #23774 [codex] Reject read-only fallback with approvals disabled @viyatb-oai\n- #23714 windows-sandbox: add profile-native elevated APIs @bolinfest\n- #23433 feat: support managed permission profiles in requirements.toml @viyatb-oai\n- #23715 core: pass permission profiles to Windows runner @bolinfest\n- #23786 sdk: launch packaged Codex runtimes @bolinfest"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 193804960,
+      "after": 193760336
+    }
   },
   "summary": {
     "changes": 58,
@@ -42,14 +49,14 @@
         "2",
         "text"
       ],
-      "title": "System prompt changed (+276 −173 chars)",
+      "title": "System prompt changed (+91 −2 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,7 +9,7 @@\n - openai-docs: Use when the user asks how to build with OpenAI products or APIs and needs up-to-date official documentation with citations, help choosing the latest model for a use case, or model upgrade and prompt-upgrade guidance; prioritize OpenAI docs MCP tools, use bundled references only as helper context, and restrict any fallback browsing to official OpenAI domains.\n (file: <codex-home>/skills/.system/openai-docs/SKILL.md)\n - plugin-creator: Create and scaffold plugin directories for Codex with a required `.codex-plugin/plugin.json`, optional plugin folders/files, valid manifest defaults, and personal-marketplace entries by default.\n-Use when Codex needs to create a new personal plugin, add optional plugin structure, or generate or update marketplace entries for plugin ordering and availability metadata.\n+Use when Codex needs to create a new personal plugin, add optional plugin structure, generate or update marketplace entries for plugin ordering and availability metadata, or update an existing local plugin during development with the CLI-driven cachebuster and reinstall flow.\n (file: <codex-home>/skills/.system/plugin-creator/SKILL.md)\n - skill-creator: Guide for creating effective skills.\n This skill should be used when users want to create a new skill (or update an existing skill) that extends Codex's capabilities with specialized knowledge, workflows, or tool integrations.\n",
       "stats": {
-        "added_chars": 276,
-        "removed_chars": 173
+        "added_chars": 91,
+        "removed_chars": 2
       },
       "terma": null,
       "source": null,
@@ -1010,14 +1017,14 @@
         "help",
         "exec-server --help"
       ],
-      "title": "Full help text of `exec-server --help` changed (+483 −340 chars)",
+      "title": "Full help text of `exec-server --help` changed (+231 −127 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -11,23 +11,27 @@\n           Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n           shell_environment_policy.inherit=all`\n \n-      --listen <URL>\n-          Transport endpoint URL. Supported values: `ws://IP:PORT` (default), `stdio`, `stdio://`\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n \n       --enable <FEATURE>\n           Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n \n-      --remote <URL>\n-          Register this exec-server as a remote executor using the given base URL\n+      --listen <URL>\n+          Transport endpoint URL. Supported values: `ws://IP:PORT` (default), `stdio`, `stdio://`\n \n       --disable <FEATURE>\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n \n-      --executor-id <ID>\n-          Executor id to attach to when registering remotely\n+      --remote <URL>\n+          Register this exec-server as a remote environment using the given base URL\n \n+      --environment-id <ID>\n+          Environment id to attach to when registering remotely\n+\n       --name <NAME>\n-          Human-readable executor name\n+          Human-readable environment name\n \n       --use-agent-identity-auth\n           Use Agent Identity auth from CODEX_ACCESS_TOKEN for remote registration\n",
       "stats": {
-        "added_chars": 483,
-        "removed_chars": 340
+        "added_chars": 231,
+        "removed_chars": 127
       },
       "terma": null,
       "source": null,
@@ -1032,14 +1039,14 @@
         "help",
         "exec-server -h"
       ],
-      "title": "Full help text of `exec-server -h` changed (+597 −432 chars)",
+      "title": "Full help text of `exec-server -h` changed (+201 −97 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -7,16 +7,18 @@\n                                  `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to\n                                  override nested values. The `value` portion is parsed as TOML. If\n                                  it fails to parse as TOML, the raw string is used as a literal\n-      --listen <URL>             Transport endpoint URL. Supported values: `ws://IP:PORT` (default),\n-                                 `stdio`, `stdio://`\n+      --strict-config            Error out when config.toml contains fields that are not recognized\n+                                 by this version of Codex\n       --enable <FEATURE>         Enable a feature (repeatable). Equivalent to `-c\n                                  features.<name>=true`\n-      --remote <URL>             Register this exec-server as a remote executor using the given base\n-                                 URL\n+      --listen <URL>             Transport endpoint URL. Supported values: `ws://IP:PORT` (default),\n+                                 `stdio`, `stdio://`\n       --disable <FEATURE>        Disable a feature (repeatable). Equivalent to `-c\n                                  features.<name>=false`\n-      --executor-id <ID>         Executor id to attach to when registering remotely\n-      --name <NAME>              Human-readable executor name\n+      --remote <URL>             Register this exec-server as a remote environment using the given\n+                                 base URL\n+      --environment-id <ID>      Environment id to attach to when registering remotely\n+      --name <NAME>              Human-readable environment name\n       --use-agent-identity-auth  Use Agent Identity auth from CODEX_ACCESS_TOKEN for remote\n                                  registration\n   -h, --help                     Print help (see more with '--help')\n",
       "stats": {
-        "added_chars": 597,
-        "removed_chars": 432
+        "added_chars": 201,
+        "removed_chars": 97
       },
       "terma": null,
       "source": null,
@@ -1054,13 +1061,13 @@
         "help",
         "login -h"
       ],
-      "title": "Full help text of `login -h` changed (+80 −0 chars)",
+      "title": "Full help text of `login -h` changed (+69 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not update PATH: operation would block\n Manage login\n \n Usage: codex login [OPTIONS] [COMMAND]\n",
       "stats": {
-        "added_chars": 80,
+        "added_chars": 69,
         "removed_chars": 0
       },
       "terma": null,
@@ -1085,13 +1092,13 @@
         "help",
         "remote-control --help"
       ],
-      "title": "Full help text of `remote-control --help` changed (+48 −0 chars)",
+      "title": "Full help text of `remote-control --help` changed (+30 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -16,6 +16,9 @@\n           Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n           shell_environment_policy.inherit=all`\n \n+      --json\n+          Emit machine-readable JSON\n+\n       --enable <FEATURE>\n           Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n \n",
       "stats": {
-        "added_chars": 48,
+        "added_chars": 30,
         "removed_chars": 0
       },
       "terma": null,
@@ -1107,13 +1114,13 @@
         "help",
         "remote-control -h"
       ],
-      "title": "Full help text of `remote-control -h` changed (+54 −0 chars)",
+      "title": "Full help text of `remote-control -h` changed (+30 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,6 +12,7 @@\n                             `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n                             nested values. The `value` portion is parsed as TOML. If it fails to\n                             parse as TOML, the raw string is used as a literal\n+      --json                Emit machine-readable JSON\n       --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n       --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n   -h, --help                Print help (see more with '--help')\n",
       "stats": {
-        "added_chars": 54,
+        "added_chars": 30,
         "removed_chars": 0
       },
       "terma": null,
@@ -1779,14 +1786,14 @@
         "service_tier",
         "description"
       ],
-      "title": "service_tier description changed (+129 −117 chars)",
+      "title": "service_tier description changed (+11 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Optional explicit service tier request id for new turns (for example `priority` or `flex`; legacy `fast` also works).\n+Optional explicit service tier request id for new turns (for example `default`, `priority`, or `flex`; legacy `fast` also works).\n",
       "stats": {
-        "added_chars": 129,
-        "removed_chars": 117
+        "added_chars": 11,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,

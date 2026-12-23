@@ -3,47 +3,30 @@
   "harness": "claude-desktop",
   "from": "18.35363.0",
   "to": "18.35363.2",
-  "generated_at": "2026-12-11T06:58:31.710615436Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1037602901,
+      "after": 1038399546
+    }
+  },
   "summary": {
-    "changes": 2,
+    "changes": 1,
     "categories": {
-      "network": 1,
-      "prompt": 1
+      "network": 1
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 0,
-      "notable": 2
+      "notable": 1
     },
     "undocumented": null
   },
   "changes": [
-    {
-      "id": "prompt.context.2.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "2",
-        "text"
-      ],
-      "title": "Injected context changed (+53 −53 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"453a\">\n+<pasted_content id=\"2c03\">\n <prompt>\n-</pasted_content id=\"453a\">\n+</pasted_content id=\"2c03\">\n \n",
-      "stats": {
-        "added_chars": 53,
-        "removed_chars": 53
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
     {
       "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.claudeai.epitaxy.renderer.long_task",
       "category": "network",

@@ -3,13 +3,20 @@
   "harness": "dsh",
   "from": "0.2.2-rc.1",
   "to": "0.2.2-rc.5",
-  "generated_at": "2026-11-20T00:57:03.022869442Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.2.2-rc.1...dsh-v0.2.2-rc.5"
   },
   "changelog": {
     "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5",
     "text": "[中文](#cn-v0.2.2-rc.5) | [English](#en-v0.2.2-rc.5)\r\n\r\n<h3 id=\"cn-v0.2.2-rc.5\">体验优化</h3>\r\n\r\n- DeepSeek 模型使用 DeepSeek 服务端搜索，搜索不按次收费；其他模型默认使用 DeepSeek Search API。 @LegGasai\r\n\r\n<h3 id=\"en-v0.2.2-rc.5\">Improvements</h3>\r\n\r\n- DeepSeek models use DeepSeek server-side search with no per-search charge; other models default to DeepSeek Search API. by @LegGasai\r\n\r\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.2.2-rc.4...dsh-v0.2.2-rc.5"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 76416,
+      "after": 6230712
+    }
   },
   "summary": {
     "changes": 218,
@@ -371,8 +378,8 @@
       "after": null,
       "text_diff": "@@ -4,7 +4,7 @@\n \n Check the [exit code: N] marker on every bash result; investigate failures before moving on.\n \n-Use the read tool — not shell commands like cat — to inspect text files. Use offset and limit to continue reading large files.\n+Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.\n \n Read an existing file before overwriting it with write and prefer edit for targeted changes.\n \n@@ -30,4 +30,8 @@\n Use the workflow tool ONLY when the user explicitly asks for a workflow or for large multi-agent orchestration: you write a JavaScript script (the tool description documents the exact format) that fans work out across many subagents with phases and structured results.\n For one or two delegations, prefer plain subagent calls.\n \n-Start independent delegations with `subagent` or `subagent_fork` together in one assistant message and continue useful work while they run. When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn.\n+Start independent delegations with `subagent` or `subagent_fork` together in one assistant message and continue useful work while they run.\n+When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn.\n+Collect the subagent results required to complete the task before giving the user a final answer.\n+\n+Bash, formatters, code generators, and scripts can overwrite concurrent edits without conflict detection; coordinate their changes explicitly. The agent integrating the work must review the final diff and run relevant tests.\n",
       "stats": {
-        "added_chars": 749,
-        "removed_chars": 395
+        "added_chars": 313,
+        "removed_chars": 12
       },
       "terma": null,
       "source": {
@@ -483,8 +490,8 @@
       "after": null,
       "text_diff": "@@ -1,7 +1,14 @@\n-Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n+<system-reminder>\n+The following information describes your current session:\n \n Current working directory: \"<repo>\".\n \n Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: \"<repo>\". Some platform temporary areas may also be writable.\n \n Approval prompts are enabled in this session: operations that require approval may ask through the configured answerers; without an available answerer, the request fails closed.\n+\n+You are the root agent. Your name is \"lead\".\n+\n+To message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" }).\n+Use list_agents({}) to find your collaborator agents and their names.\n+</system-reminder>\n",
       "stats": {
-        "added_chars": 290,
-        "removed_chars": 84
+        "added_chars": 256,
+        "removed_chars": 75
       },
       "terma": null,
       "source": {
@@ -650,8 +657,8 @@
       "after": null,
       "text_diff": "@@ -1,1 +1,8 @@\n-List subagents you started, with their ids, labels, and status. running means it is working; inactive means it is not currently working. You will be notified when a subagent finishes; there is no need to keep checking its status. Use send_message to continue the conversation.\n+List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself.\n+Rows carry names, descriptions, and status.\n+A descendant's name is its path from the root, such as reviewer/checker.\n+You can message any other agent in the subagent tree.\n+running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure.\n+corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message.\n+While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status.\n+Use send_message to continue the conversation.\n",
       "stats": {
-        "added_chars": 706,
-        "removed_chars": 276
+        "added_chars": 434,
+        "removed_chars": 66
       },
       "terma": null,
       "source": {
@@ -736,8 +743,8 @@
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation, not the agent's answer.\n+Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation.\n",
       "stats": {
-        "added_chars": 145,
-        "removed_chars": 169
+        "added_chars": 0,
+        "removed_chars": 20
       },
       "terma": null,
       "source": {
@@ -944,8 +951,8 @@
       "after": null,
       "text_diff": "@@ -1,5 +1,6 @@\n Delegate a self-contained task to a subagent (a separate agent that works in its own context) to offload focused, independent work — research, a scoped implementation, an analysis — so it does not consume this conversation's context.\n The subagent returns its result, not its intermediate steps.\n-This tool starts an independently managed subagent and immediately returns its id.\n-The runtime notifies you when it finishes.\n-The child reports results with `send_message`; use `send_message` to steer it while running or continue its conversation after it finishes.\n+This tool starts an independently managed subagent and immediately returns its name.\n+If you are still online when it finishes, the runtime automatically delivers its completion notice.\n+The notice includes the final answer unless the child sent you a message just before finishing.\n+Use `send_message` to steer it while running or continue its conversation after it finishes.\n",
       "stats": {
-        "added_chars": 370,
-        "removed_chars": 263
+        "added_chars": 146,
+        "removed_chars": 56
       },
       "terma": null,
       "source": {
@@ -1068,8 +1075,8 @@
       "after": null,
       "text_diff": "@@ -1,6 +1,7 @@\n Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn).\n Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself.\n You receive its result, not its intermediate steps.\n-This tool starts an independently managed subagent and immediately returns its id.\n-The runtime notifies you when it finishes.\n-The child reports results with `send_message`; use `send_message` to steer it while running or continue its conversation after it finishes.\n+This tool starts an independently managed subagent and immediately returns its name.\n+If you are still online when it finishes, the runtime automatically delivers its completion notice.\n+The notice includes the final answer unless the child sent you a message just before finishing.\n+Use `send_message` to steer it while running or continue its conversation after it finishes.\n",
       "stats": {
-        "added_chars": 370,
-        "removed_chars": 263
+        "added_chars": 146,
+        "removed_chars": 56
       },
       "terma": null,
       "source": {
@@ -1446,14 +1453,14 @@
         "0",
         "text"
       ],
-      "title": "Injected context changed (+290 −84 chars)",
+      "title": "Injected context changed (+256 −75 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,7 +1,14 @@\n-Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n+<system-reminder>\n+The following information describes your current session:\n \n Current working directory: \"<repo>\".\n \n Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: \"<repo>\". Some platform temporary areas may also be writable.\n \n Approval prompts are enabled in this session: operations that require approval may ask through the configured answerers; without an available answerer, the request fails closed.\n+\n+You are the root agent. Your name is \"lead\".\n+\n+To message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" }).\n+Use list_agents({}) to find your collaborator agents and their names.\n+</system-reminder>\n",
       "stats": {
-        "added_chars": 290,
-        "removed_chars": 84
+        "added_chars": 256,
+        "removed_chars": 75
       },
       "terma": null,
       "source": {
@@ -1478,14 +1485,14 @@
         "0",
         "text"
       ],
-      "title": "System prompt changed (+749 −395 chars)",
+      "title": "System prompt changed (+313 −12 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,7 +4,7 @@\n \n Check the [exit code: N] marker on every bash result; investigate failures before moving on.\n \n-Use the read tool — not shell commands like cat — to inspect text files. Use offset and limit to continue reading large files.\n+Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.\n \n Read an existing file before overwriting it with write and prefer edit for targeted changes.\n \n@@ -30,4 +30,8 @@\n Use the workflow tool ONLY when the user explicitly asks for a workflow or for large multi-agent orchestration: you write a JavaScript script (the tool description documents the exact format) that fans work out across many subagents with phases and structured results.\n For one or two delegations, prefer plain subagent calls.\n \n-Start independent delegations with `subagent` or `subagent_fork` together in one assistant message and continue useful work while they run. When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn.\n+Start independent delegations with `subagent` or `subagent_fork` together in one assistant message and continue useful work while they run.\n+When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn.\n+Collect the subagent results required to complete the task before giving the user a final answer.\n+\n+Bash, formatters, code generators, and scripts can overwrite concurrent edits without conflict detection; coordinate their changes explicitly. The agent integrating the work must review the final diff and run relevant tests.\n",
       "stats": {
-        "added_chars": 749,
-        "removed_chars": 395
+        "added_chars": 313,
+        "removed_chars": 12
       },
       "terma": null,
       "source": {
@@ -1561,14 +1568,14 @@
         "list_agents",
         "description"
       ],
-      "title": "list_agents tool description changed (+706 −276 chars)",
+      "title": "list_agents tool description changed (+434 −66 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,8 @@\n-List subagents you started, with their ids, labels, and status. running means it is working; inactive means it is not currently working. You will be notified when a subagent finishes; there is no need to keep checking its status. Use send_message to continue the conversation.\n+List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself.\n+Rows carry names, descriptions, and status.\n+A descendant's name is its path from the root, such as reviewer/checker.\n+You can message any other agent in the subagent tree.\n+running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure.\n+corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message.\n+While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status.\n+Use send_message to continue the conversation.\n",
       "stats": {
-        "added_chars": 706,
-        "removed_chars": 276
+        "added_chars": 434,
+        "removed_chars": 66
       },
       "terma": null,
       "source": {
@@ -1633,14 +1640,14 @@
         "send_message",
         "description"
       ],
-      "title": "send_message tool description changed (+145 −169 chars)",
+      "title": "send_message tool description changed (+0 −20 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation, not the agent's answer.\n+Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation.\n",
       "stats": {
-        "added_chars": 145,
-        "removed_chars": 169
+        "added_chars": 0,
+        "removed_chars": 20
       },
       "terma": null,
       "source": {
@@ -1806,14 +1813,14 @@
         "subagent",
         "description"
       ],
-      "title": "subagent tool description changed (+370 −263 chars)",
+      "title": "subagent tool description changed (+146 −56 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,5 +1,6 @@\n Delegate a self-contained task to a subagent (a separate agent that works in its own context) to offload focused, independent work — research, a scoped implementation, an analysis — so it does not consume this conversation's context.\n The subagent returns its result, not its intermediate steps.\n-This tool starts an independently managed subagent and immediately returns its id.\n-The runtime notifies you when it finishes.\n-The child reports results with `send_message`; use `send_message` to steer it while running or continue its conversation after it finishes.\n+This tool starts an independently managed subagent and immediately returns its name.\n+If you are still online when it finishes, the runtime automatically delivers its completion notice.\n+The notice includes the final answer unless the child sent you a message just before finishing.\n+Use `send_message` to steer it while running or continue its conversation after it finishes.\n",
       "stats": {
-        "added_chars": 370,
-        "removed_chars": 263
+        "added_chars": 146,
+        "removed_chars": 56
       },
       "terma": null,
       "source": {
@@ -1909,14 +1916,14 @@
         "subagent_fork",
         "description"
       ],
-      "title": "subagent_fork tool description changed (+370 −263 chars)",
+      "title": "subagent_fork tool description changed (+146 −56 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,6 +1,7 @@\n Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn).\n Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself.\n You receive its result, not its intermediate steps.\n-This tool starts an independently managed subagent and immediately returns its id.\n-The runtime notifies you when it finishes.\n-The child reports results with `send_message`; use `send_message` to steer it while running or continue its conversation after it finishes.\n+This tool starts an independently managed subagent and immediately returns its name.\n+If you are still online when it finishes, the runtime automatically delivers its completion notice.\n+The notice includes the final answer unless the child sent you a message just before finishing.\n+Use `send_message` to steer it while running or continue its conversation after it finishes.\n",
       "stats": {
-        "added_chars": 370,
-        "removed_chars": 263
+        "added_chars": 146,
+        "removed_chars": 56
       },
       "terma": null,
       "source": {
@@ -2145,14 +2152,14 @@
         "dsh-api-workspace-files",
         "description"
       ],
-      "title": "dsh-api-workspace-files description changed (+56 −43 chars)",
+      "title": "dsh-api-workspace-files description changed (+13 −2 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Deployment caps on one page or one listing.\n+Deployment caps on one page, one listing, or one search.\n",
       "stats": {
-        "added_chars": 56,
-        "removed_chars": 43
+        "added_chars": 13,
+        "removed_chars": 2
       },
       "terma": null,
       "source": null,
@@ -3471,14 +3478,14 @@
         "dsh-experimental-client-ui-forge.maxBranches",
         "description"
       ],
-      "title": "dsh-experimental-client-ui-forge.maxBranches description changed (+125 −45 chars)",
+      "title": "dsh-experimental-client-ui-forge.maxBranches description changed (+66 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Most local branches listed as worktree bases.\n+Most local branches listed as worktree bases, and most branches in each group of base branches listed for the `branch` scope.\n",
       "stats": {
-        "added_chars": 125,
-        "removed_chars": 45
+        "added_chars": 66,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -3564,14 +3571,14 @@
         "dsh-experimental-client-ui-forge.maxDiffBytes",
         "description"
       ],
-      "title": "dsh-experimental-client-ui-forge.maxDiffBytes description changed (+87 −61 chars)",
+      "title": "dsh-experimental-client-ui-forge.maxDiffBytes description changed (+23 −2 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Largest diff, or file read to show unchanged lines, in bytes.\n+Largest diff, file read to show unchanged lines, or list of base branch refs, in bytes.\n",
       "stats": {
-        "added_chars": 87,
-        "removed_chars": 61
+        "added_chars": 23,
+        "removed_chars": 2
       },
       "terma": null,
       "source": null,
@@ -3657,14 +3664,14 @@
         "dsh-experimental-cua-macos",
         "description"
       ],
-      "title": "dsh-experimental-cua-macos description changed (+97 −75 chars)",
+      "title": "dsh-experimental-cua-macos description changed (+20 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Native preparation, operation bounds, and profile-local application grants.\n+Native preparation, source-build signing, operation bounds, and profile-local application grants.\n",
       "stats": {
-        "added_chars": 97,
-        "removed_chars": 75
+        "added_chars": 20,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -3749,14 +3756,14 @@
         "dsh-experimental-forge-github.maxOutputBytes",
         "description"
       ],
-      "title": "dsh-experimental-forge-github.maxOutputBytes description changed (+112 −97 chars)",
+      "title": "dsh-experimental-forge-github.maxOutputBytes description changed (+12 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Maximum captured bytes per `gh` output stream and combined JSON bytes of one complete check read.\n+Maximum captured bytes per `gh` output stream and combined JSON bytes of one complete check read or review read.\n",
       "stats": {
-        "added_chars": 112,
-        "removed_chars": 97
+        "added_chars": 12,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -3863,14 +3870,14 @@
         "dsh-experimental-worktree",
         "description"
       ],
-      "title": "dsh-experimental-worktree description changed (+108 −80 chars)",
+      "title": "dsh-experimental-worktree description changed (+27 −3 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Worktree location, generated names, executables, and subprocess resource limits.\n+Worktree location, generated names, executables, subprocess resource limits, and the archive cleanup switch.\n",
       "stats": {
-        "added_chars": 108,
-        "removed_chars": 80
+        "added_chars": 27,
+        "removed_chars": 3
       },
       "terma": null,
       "source": null,
@@ -3886,14 +3893,14 @@
         "dsh-experimental-worktree.maxOutputBytes",
         "description"
       ],
-      "title": "dsh-experimental-worktree.maxOutputBytes description changed (+185 −52 chars)",
+      "title": "dsh-experimental-worktree.maxOutputBytes description changed (+114 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Maximum captured bytes per subprocess output stream.\n+Maximum captured bytes per subprocess output stream; archive inspection streams `git status`, and inspection and restoration stream the worktree listing, so it bounds only their stderr.\n",
       "stats": {
-        "added_chars": 185,
-        "removed_chars": 52
+        "added_chars": 114,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -4014,14 +4021,14 @@
         "dsh-mcp-client.serverName",
         "description"
       ],
-      "title": "dsh-mcp-client.serverName description changed (+209 −179 chars)",
+      "title": "dsh-mcp-client.serverName description changed (+31 −6 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Stable local namespace for this server's model-facing tool names (`mcp__<serverName>__<rawName>`). Must match `[A-Za-z0-9_-]{1,32}` and be unique across live mcp-client instances.\n+Stable local namespace for this server's model-facing tool names (`mcp__<serverName>__<rawName>`). Must match `[A-Za-z0-9_-]{1,32}` and be unique among live mcp-client instances in the same registration scope.\n",
       "stats": {
-        "added_chars": 209,
-        "removed_chars": 179
+        "added_chars": 31,
+        "removed_chars": 6
       },
       "terma": null,
       "source": null,
@@ -5640,13 +5647,13 @@
         "dsh-sandbox-policy.additionalWritableRoots",
         "description"
       ],
-      "title": "dsh-sandbox-policy.additionalWritableRoots description changed (+72 −0 chars)",
+      "title": "dsh-sandbox-policy.additionalWritableRoots description changed (+63 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -2,3 +2,4 @@\n The supervisor names them explicitly; there is no automatic repository or gitfile discovery.\n Entries are execution-world paths: this service validates absoluteness and detaches the list, while the enforcing host rejects missing, non-directory, or symlinked paths.\n They grant nothing under `read-only`.\n+Windows process confinement ignores them; harness file tools honor them.\n",
       "stats": {
-        "added_chars": 72,
+        "added_chars": 63,
         "removed_chars": 0
       },
       "terma": null,
@@ -5663,14 +5670,14 @@
         "dsh-skill-office",
         "description"
       ],
-      "title": "dsh-skill-office description changed (+42 −31 chars)",
+      "title": "dsh-skill-office description changed (+37 −27 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Office skill resource location.\n+Configuration after schema defaults apply.\n",
       "stats": {
-        "added_chars": 42,
-        "removed_chars": 31
+        "added_chars": 37,
+        "removed_chars": 27
       },
       "terma": null,
       "source": null,
@@ -6588,14 +6595,14 @@
         "dsh-tool-web.searchMaxQueries",
         "description"
       ],
-      "title": "dsh-tool-web.searchMaxQueries description changed (+73 −57 chars)",
+      "title": "dsh-tool-web.searchMaxQueries description changed (+13 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Upper bound on queries accepted by one `web_search` call.\n+Upper bound on queries accepted by one `web_search` call. Defaults to 10.\n",
       "stats": {
-        "added_chars": 73,
-        "removed_chars": 57
+        "added_chars": 13,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -6611,14 +6618,14 @@
         "dsh-tool-web.searchMaxResults",
         "description"
       ],
-      "title": "dsh-tool-web.searchMaxResults description changed (+73 −57 chars)",
+      "title": "dsh-tool-web.searchMaxResults description changed (+13 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Upper bound on sources returned by one `web_search` call.\n+Upper bound on sources returned by one `web_search` call. Defaults to 10.\n",
       "stats": {
-        "added_chars": 73,
-        "removed_chars": 57
+        "added_chars": 13,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -6634,13 +6641,13 @@
         "dsh-web-deepseek-api",
         "description"
       ],
-      "title": "dsh-web-deepseek-api description changed (+283 −0 chars)",
+      "title": "dsh-web-deepseek-api description changed (+244 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,3 @@\n Settings read by the next search or fetch without re-registering either provider.\n+A non-empty `*BaseURL` or `*ApiKeyEnv` gives that capability its own endpoint and key; with neither, its `*Billing` chooses its DeepSeek credential.\n+Stored fields of earlier settings (`baseURL`, `apiKeyEnv`, `apiKey`) are not schema fields: they load without error and have no effect.\n",
       "stats": {
-        "added_chars": 283,
+        "added_chars": 244,
         "removed_chars": 0
       },
       "terma": null,

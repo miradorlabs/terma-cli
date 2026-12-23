@@ -3,11 +3,18 @@
   "harness": "claude-desktop",
   "from": "18.19841.1",
   "to": "18.35363.0",
-  "generated_at": "2026-12-08T14:46:43.629975047Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1043452088,
+      "after": 1037602901
+    }
+  },
   "summary": {
-    "changes": 96,
+    "changes": 95,
     "categories": {
       "binary": 3,
       "cli": 10,
@@ -15,7 +22,7 @@
       "hooks": 1,
       "model": 50,
       "network": 4,
-      "prompt": 3,
+      "prompt": 2,
       "request": 1,
       "side_requests": 6,
       "tools": 10
@@ -24,7 +31,7 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 11,
-      "notable": 85
+      "notable": 84
     },
     "undocumented": null
   },
@@ -1252,29 +1259,6 @@
       "documented": null
     },
     {
-      "id": "prompt.context.2.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "2",
-        "text"
-      ],
-      "title": "Injected context changed (+53 −53 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"7da7\">\n+<pasted_content id=\"453a\">\n <prompt>\n-</pasted_content id=\"7da7\">\n+</pasted_content id=\"453a\">\n \n",
-      "stats": {
-        "added_chars": 53,
-        "removed_chars": 53
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
       "id": "prompt.context.3.text",
       "category": "prompt",
       "op": "changed",
@@ -1284,14 +1268,14 @@
         "3",
         "text"
       ],
-      "title": "Injected context changed (+716 −701 chars)",
+      "title": "Injected context changed (+15 −3 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -8,7 +8,7 @@\n \n How the sandbox is configured in this session:\n Filesystem: {\"read\":{\"denyOnly\":[\"<claude-config>/seed-admin\",\"<claude-config>/daemon\",\"<claude-config>/file-history\",\"<tmp>\",\"<claude-config>/bridge-spawn\",\"<claude-config>/remote/run\",\"<tmp>\",\"/dev/tty[p-w]*\",\"<claude-config>/ide\"],\"allowWithinDeny\":[]},\"write\":{\"allowOnly\":[\"/dev/stdout\",\"/dev/stderr\",\"/dev/null\",\"/dev/tty\",\"/dev/dtracehelper\",\"/dev/autofs_nowait\",\"<tmp>\",\"<tmp>\",\"<home>/.npm/_logs\",\"<claude-config>/debug\",\".\",\"$TMPDIR\"],\"denyWithinAllow\":[\"<claude-config>/settings.json\",\"<repo>/.claude/settings.json\",\"<repo>/.claude/settings.local.json\",\"<tmp>\",\"/Library/Application Support/ClaudeCode/managed-settings.json\",\"/Library/Application Support/ClaudeCode/managed-settings.d\",\"<repo>/.claude/skills\",\"<repo>/.claude/hooks\",\"<claude-config>/local\",\"<repo>/.claude/.cc-writes\",\"<claude-config>/.cc-writes\",\"<claude-config>/jobs\",\"<claude-config>/seed-admin\",\"<claude-config>/daemon\",\"<claude-config>/file-history\",\"<tmp>\",\"<claude-config>/bridge-spawn\",\"<claude-config>/child-logs\",\"<home>/Library/Caches/claude-cli-nodejs\",\"<tmp>\",\"<claude-config>/shell-snapshots\",\"<claude-config>/session-env\",\"<claude-config>/plugins\",\"<claude-config>/hooks\",\"<claude-config>/skills\",\"<claude-config>/workflows\",\"<claude-config>/commands\",\"<claude-config>/agents\",\"<claude-config>/routines\",\"<claude-config>/rules\",\"<claude-config>/output-styles\",\"<claude-config>/scheduled_tasks.json\",\"<claude-config>/launch.json\",\"<claude-config>/CLAUDE.md\",\"<claude-config>/projects\",\"<claude-config>/daemon.json\",\"<claude-config>/policy-limits.json\",\"<claude-config>/policy-limits.json.signature.json\",\"<claude-config>/policy-limits.json.signature-iat.json\",\"<claude-config>/policy-limits.json.stamp.json\",\"<claude-config>/backups\",\"<claude-config>/loop.md\",\"<claude-config>/cowork_plugins\",\"<claude-config>/dev-mods\",\"<tmp><repo-slug>/<uuid>/tasks\",\"<tmp>\",\"<tmp>\",\"<app-data>/local-agent-mode-sessions/skills-plugin/<uuid>/<uuid>\",\"<claude-config>/mcp-skill-archives\",\"<claude-config>/mcp-discovery-cache\",\"...\n-and 232 more (truncated for prompt size)\"]}}\n+and 244 more (truncated for prompt size)\"]}}\n \n  - The `dangerouslyDisableSandbox` parameter is disabled in this session's configuration; setting it does not take a command out of the sandbox.\n  - If a command the task needs fails on a sandbox restriction, tell the user which restriction it hit; changing the sandbox settings is their decision, not yours.\n@@ -118,7 +118,7 @@\n \"check the deploy every 5 minutes\", \"keep running /babysit-prs\").\n Do NOT invoke for one-off tasks.\n - claude-api: Reference for the Claude API / Anthropic SDK — model ids, pricing, params, streaming, tool use, MCP, agents, caching, token counting, model migration.\n-TRIGGER — read FIRST, before you answer, run a command or open a file (already started? read it now); don't skip because it \"looks like a one-liner\" — whenever: the prompt names Claude/Anthropic in any form (Claude, Anthropic, Fable, Opus, Sonnet, Haiku, `anthropic`, `@anthropic-ai`, `claude-*`, `us.anthropic.*`, `[1m]`); the user asks about an LLM (pricing/model choice/limits/caching) — never answer from memory; OR the task is LLM-shaped with provider unstated (agent/MCP/tool-definition/multi-agent/RAG/LLM-judge/computer-use; generate/summarize/extract/classify/rewrite/converse over NL; debugging refusals/cutoffs/streaming/tool-calls/tokens).\n+TRIGGER — read FIRST, before you answer, run a command or open a file (already started? read it now); don't skip because it \"looks like a one-liner\" — whenever: the prompt names Claude/Anthropic in any form (Claude, Anthropic, Fable, Opus, Sonnet, Haiku, `anthropic`, `@anthropic-ai`, `claude-*`, `us.anthropic.*`, `[1m]`, `agent_01…`); the user asks about an LLM (pricing/model choice/limits/caching) — never answer from memory; OR the task is LLM-shaped with provider unstated (agent/MCP/tool-definition/multi-agent/RAG/LLM-judge/computer-use; generate/summarize/extract/classify/rewrite/converse over NL; debugging refusals/cutoffs/streaming/tool-calls/tokens).\n SKIP only when another provider is being worked on (overrides all triggers): OpenAI/GPT/Gemini/Llama/Mistral/Cohere/Ollama named in the query; OR `grep -rE 'openai|langchain_openai|google.generativeai|genai|mistralai|cohere|ollama'` over the project hits (run this grep FIRST if no provider named — don't Read the file; if nothing hits, load this skill).\n - workflow-authoring: Reference for writing a Workflow tool script (script API and gotchas, resume, quality patterns, worked examples). Load before authoring a script for a workflow the user already opted into; it does not itself authorize running one.\n - run: Launch and drive this project's app to see a change working.\n",
       "stats": {
-        "added_chars": 716,
-        "removed_chars": 701
+        "added_chars": 15,
+        "removed_chars": 3
       },
       "terma": null,
       "source": null,
@@ -1325,14 +1309,14 @@
         "AskUserQuestion",
         "description"
       ],
-      "title": "AskUserQuestion tool description changed (+0 −676 chars)",
+      "title": "AskUserQuestion tool description changed (+0 −583 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -13,16 +13,3 @@\n \n The user may see only the question dialog: tool results and text you wrote earlier in this turn may not be on their screen while it is open. Make each question stand on its own: if it depends on something you found, say so briefly, and name the items you are asking about in the question itself.\n \n-Preview feature:\n-Use the optional `preview` field on options when presenting concrete artifacts that users need to visually compare:\n-- ASCII mockups of UI layouts or components\n-- Code snippets showing different implementations\n-- Diagram variations\n-- Configuration examples\n-\n-Preview content is rendered as markdown in a monospace box.\n-Multi-line text with newlines is supported.\n-When any option has a preview, the UI switches to a side-by-side layout with a vertical option list on the left and preview on the right.\n-Do not use previews for simple preference questions where labels and descriptions suffice.\n-Note: previews are only supported for single-select questions (not multiSelect).\n-\n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 676
+        "removed_chars": 583
       },
       "terma": null,
       "source": null,
@@ -1350,14 +1334,14 @@
         "model",
         "description"
       ],
-      "title": "mcp__ccd_session__start_session tool parameter model: description changed (+223 −192 chars)",
+      "title": "mcp__ccd_session__start_session tool parameter model: description changed (+35 −9 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-\"fresh\" only, optional: a cheaper model id for mechanical or read-only pieces (e.g. a Sonnet or Haiku id). Same family or cheaper than yours; anything higher is ignored. Omit to inherit yours.\n+\"fresh\" only, optional: a cheaper model id for mechanical or read-only pieces (e.g. a Sonnet or Haiku id). Same family or cheaper than yours; anything higher is ignored. Omit for yours, or the user's cheaper subagent model.\n",
       "stats": {
-        "added_chars": 223,
-        "removed_chars": 192
+        "added_chars": 35,
+        "removed_chars": 9
       },
       "terma": null,
       "source": null,
@@ -1393,14 +1377,14 @@
         "mcp__ccd_session_mgmt__set_session_effort",
         "description"
       ],
-      "title": "mcp__ccd_session_mgmt__set_session_effort tool description changed (+781 −533 chars)",
+      "title": "mcp__ccd_session_mgmt__set_session_effort tool description changed (+254 −47 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,5 @@\n-Set another CCD session's effort level (low, medium, high, xhigh, max) from its next turn on; the app's menu names xhigh Extra or Extra high.\n+Set another CCD session's effort level (low, medium, high, xhigh, max) from its next turn on, or this session's own (\"self\") from its next request on; the app's menu names xhigh Extra or Extra high.\n A level that the menu does not offer for its model is refused or lowered, and the result names the level that will apply.\n-Same gate as set_session_model: usually no prompt for a session this session started at this session's own effort or lower, the app asks the user for a higher effort or any other session (auto mode may decide without asking; bypass permissions mode does not ask), so make those changes only when the user asked; refused for this session — a session must not silently re-price its own turns.\n+Same gate as set_session_model: usually no prompt for a session this session started at this session's own effort or lower, the app asks the user for a higher effort or any other session (auto mode may decide without asking; bypass permissions mode does not ask), so make those changes only when the user asked.\n+Change this session's own model or effort only when the user asks for that change; when they ask only about cost, speed or quality, propose the change and wait for their answer.\n+For this session the app asks (except in bypass permissions mode) or refuses, as for its model.\n",
       "stats": {
-        "added_chars": 781,
-        "removed_chars": 533
+        "added_chars": 254,
+        "removed_chars": 47
       },
       "terma": null,
       "source": null,
@@ -1418,14 +1402,14 @@
         "session_id",
         "description"
       ],
-      "title": "mcp__ccd_session_mgmt__set_session_effort tool parameter session_id: description changed (+158 −137 chars)",
+      "title": "mcp__ccd_session_mgmt__set_session_effort tool parameter session_id: description changed (+39 −21 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-The sessionId of the session to change (from list_sessions, or the session_id a start_session result reported). Must not be this session.\n+The literal string \"self\" for this session, or the sessionId of the session to change (from list_sessions, or the session_id a start_session result reported).\n",
       "stats": {
-        "added_chars": 158,
-        "removed_chars": 137
+        "added_chars": 39,
+        "removed_chars": 21
       },
       "terma": null,
       "source": null,
@@ -1440,14 +1424,14 @@
         "mcp__ccd_session_mgmt__set_session_model",
         "description"
       ],
-      "title": "mcp__ccd_session_mgmt__set_session_model tool description changed (+676 −395 chars)",
+      "title": "mcp__ccd_session_mgmt__set_session_model tool description changed (+336 −100 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,5 @@\n-Switch the model another CCD session uses, from its next turn on (a turn already in flight finishes on the current model). `model` must be one of the ids the app's model picker offers; when it is not, the result lists them.\n+Switch the model another CCD session uses, from its next turn on (a turn already in flight finishes on the current model), or this session's own (\"self\"), from its next request on. `model` must be one of the ids the app's model picker offers; when it is not, the result lists them.\n \n Usually no prompt when the target is a session this session started and the model is this session's exact model or one from a cheaper family (a permission rule can still require one); a more expensive model, or any other session, and the app asks the user first (in auto mode it may decide without asking; in bypass permissions mode it does not ask), so make those changes only when the user asked.\n-Refused for this session: a session must not silently re-price its own turns — if this session should run on a different model, ask the user to pick it in the model menu.\n+Change this session's own model or effort only when the user asks for that change; when they ask only about cost, speed or quality, propose the change and wait for their answer.\n+For this session the app asks the user whatever the model, in auto mode too, except in bypass permissions mode, and refuses when a schedule, Dispatch or a remote coordinator started it, or the app cannot rule that out.\n",
       "stats": {
-        "added_chars": 676,
-        "removed_chars": 395
+        "added_chars": 336,
+        "removed_chars": 100
       },
       "terma": null,
       "source": null,
@@ -1465,14 +1449,14 @@
         "session_id",
         "description"
       ],
-      "title": "mcp__ccd_session_mgmt__set_session_model tool parameter session_id: description changed (+158 −137 chars)",
+      "title": "mcp__ccd_session_mgmt__set_session_model tool parameter session_id: description changed (+39 −21 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-The sessionId of the session to switch (from list_sessions, or the session_id a start_session result reported). Must not be this session.\n+The literal string \"self\" for this session, or the sessionId of the session to switch (from list_sessions, or the session_id a start_session result reported).\n",
       "stats": {
-        "added_chars": 158,
-        "removed_chars": 137
+        "added_chars": 39,
+        "removed_chars": 21
       },
       "terma": null,
       "source": null,
@@ -1533,14 +1517,14 @@
         "mcp__scheduled-tasks__delete_scheduled_task",
         "description"
       ],
-      "title": "mcp__scheduled-tasks__delete_scheduled_task tool description changed (+147 −143 chars)",
+      "title": "mcp__scheduled-tasks__delete_scheduled_task tool description changed (+35 −32 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,6 +1,6 @@\n Delete an existing scheduled task. taskId must be an exact ID from list_scheduled_tasks. Delete only a task the user named and asked you to delete, or one you created in this session.\n \n This removes the task from the scheduler so it will no longer run.\n-As the page's Delete does, it also archives the sessions of the task's runs, except those in use: say so before you delete a task that has run.\n+It also stops the task's runs in progress and archives the sessions of its runs, except those in use: say so before you delete a task that has run.\n The task's SKILL.md file is left on disk so the prompt can be recovered.\n To pause a task without deleting it, use update_scheduled_task with enabled: false instead.\n",
       "stats": {
-        "added_chars": 147,
-        "removed_chars": 143
+        "added_chars": 35,
+        "removed_chars": 32
       },
       "terma": null,
       "source": null,
@@ -1932,14 +1916,14 @@
         "idleCompaction",
         "description"
       ],
-      "title": "idleCompaction description changed (+194 −113 chars)",
+      "title": "idleCompaction description changed (+67 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Set to false to stop Claude Code from compacting a long conversation while the session is idle. Defaults to true.\n+Set to false to stop Claude Code from compacting a long conversation while the session is idle, or before your first message when you resume one whose prompt cache has expired. Defaults to true.\n",
       "stats": {
-        "added_chars": 194,
-        "removed_chars": 113
+        "added_chars": 67,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,

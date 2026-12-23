@@ -3,9 +3,16 @@
   "harness": "claude",
   "from": "2.1.241",
   "to": "2.1.242",
-  "generated_at": "2026-12-03T18:35:28.925556211Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 325055632,
+      "after": 361529696
+    }
+  },
   "summary": {
     "changes": 105,
     "categories": {
@@ -32,13 +39,13 @@
         "ScheduleWakeup",
         "description"
       ],
-      "title": "ScheduleWakeup tool description changed (+462 −0 chars)",
+      "title": "ScheduleWakeup tool description changed (+387 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -8,6 +8,11 @@\n For an autonomous /loop (no user prompt), pass the literal sentinel `<<autonomous-loop-dynamic>>` as `prompt` instead — the runtime resolves it back to the autonomous-loop instructions at fire time.\n (There is a similar `<<autonomous-loop>>` sentinel for CronCreate-based autonomous loops; do not confuse the two — ScheduleWakeup always uses the `-dynamic` variant.) To end the loop, call this tool with `stop: true` (omit every other field) — the loop ends immediately and no further wakeups fire.\n \n+Set `noop: true` if nothing changed — you checked and there's nothing to report (\"no change\", \"still waiting\", \"quiet hold\").\n+Set `noop: false` if something happened worth keeping — you edited a file, posted a message, advanced state, or surfaced a finding.\n+Consecutive `noop: true` ticks are collapsed in the user's terminal view and tracked as a streak, so long quiet holds stay legible to the user without scrolling.\n+Omit `noop` when stopping (`stop: true`).\n+\n ## Picking delaySeconds\n \n This session's requests use the default 5-minute Anthropic prompt-cache TTL. Sleeping past 300 seconds means the next wake-up reads your full conversation context uncached — slower and more expensive. So the natural breakpoints:\n",
       "stats": {
-        "added_chars": 462,
+        "added_chars": 387,
         "removed_chars": 0
       },
       "terma": null,
@@ -517,14 +524,14 @@
         "disableArtifact",
         "description"
       ],
-      "title": "disableArtifact description changed (+107 −66 chars)",
+      "title": "disableArtifact description changed (+75 −44 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Disable the Artifact tool (also via CLAUDE_CODE_DISABLE_ARTIFACT).\n+Deprecated: use enableArtifact: false. Still honored — true disables the Artifact tool; false is ignored.\n",
       "stats": {
-        "added_chars": 107,
-        "removed_chars": 66
+        "added_chars": 75,
+        "removed_chars": 44
       },
       "terma": null,
       "source": null,
@@ -680,14 +687,14 @@
         "enableArtifact",
         "description"
       ],
-      "title": "enableArtifact description changed (+192 −107 chars)",
+      "title": "enableArtifact description changed (+97 −29 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Enable or disable the Artifact tool for this user. Unset defaults to enabled once the feature is available.\n+Turn the Artifact tool on or off. Off in any of managed, --settings, or user settings wins; project and local settings can only turn it off. Unset defaults to on once the feature is available.\n",
       "stats": {
-        "added_chars": 192,
-        "removed_chars": 107
+        "added_chars": 97,
+        "removed_chars": 29
       },
       "terma": null,
       "source": null,

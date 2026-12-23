@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.130.0",
   "to": "0.131.0",
-  "generated_at": "2026-11-07T05:31:09Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.130.0...rust-v0.131.0"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.131.0",
     "text": "## New Features\n- The TUI now offers richer session controls and display: data-driven service-tier commands, blended token usage, permissions/approval mode, effective workspace roots, and responsive Markdown tables. (#21745, #21906, #21991, #21669, #21677, #22052, #22612)\n- `@` mentions now search files, directories, plugins, and skills in one picker, backed by app-server plugin metadata. (#19068, #22375)\n- Plugin workflows gained marketplace CLI commands, version-aware sharing, share checkout, clearer shared-workspace buckets, and default-enabled plugin hooks. (#21396, #22397, #22425, #22435, #22549)\n- Remote workflows now support daemon-managed `codex remote-control`, runtime enable/disable APIs, status reads, and registry-backed/configured remote environments. (#20718, #22218, #22562, #22578, #22877, #20667, #21323)\n- The Python SDK moved to `openai-codex` / `openai_codex`, with pinned runtime-generated types, concurrent turn routing, approval modes, and integration coverage. (#21778, #21891, #21893, #21896, #21905, #21910, #22014)\n- Added `codex doctor` for support-ready diagnostics across runtime, auth, terminal, network, config, and local state. (#22336)\n\n## Bug Fixes\n- Fixed several TUI interaction and rendering issues, including URL wrapping, light-mode selection contrast, Shift+Enter in tmux, `/review` MCP startup status, `/side` Esc handling, and network approval history text. (#21760, #21950, #21943, #21624, #22710, #22229)\n- Hardened Windows sandbox behavior around deny-read rules, scoped write roots, ineffective firewall policy, and PowerShell edge cases. (#18202, #21479, #22353, #21400, #22643)\n- Preserved managed read restrictions during permission escalation and cleaned up workspace-root permission profile resolution. (#15977, #22624, #22683)\n- Made app-server and local state startup safer by preserving SQLite data, failing closed when state cannot open, adding recovery paths, and softening optional metadata sync failures. (#21831, #21847, #22580, #22734, #22899)\n- Improved Git and auth reliability by using root worktree hooks consistently, ignoring repo hook/fsmonitor config in helper commands, binding local MCP OAuth callbacks, and revoking superseded login tokens. (#21969, #22843, #22652, #20237, #21747)\n- Reduced remote and Windows cleanup friction with longer exec-server transport timeouts, quieter `taskkill` cleanup, and non-queued plugin reads. (#21825, #21759, #22058, #22703)\n\n## Documentation\n- Clarified that general Codex product docs should not be added to this repo, while app-server API docs remain in scope. (#21772)\n- Updated plugin-creator guidance for the simplified local plugin handoff links. (#22240)\n- Documented new app-server/API contracts for remote environments and the desktop-owned config namespace. (#21323, #22584)\n\n## Chores\n- Improved CI and release reliability across Rust CI, exact PR-head checkout, Windows Bazel sharding, unsigned macOS artifacts, and signed macOS promotion. (#21604, #21628, #21835, #22408, #22559, #22649, #22737, #22788, #22900)\n- Split large TUI ChatWidget, history, and composer code into focused modules without intended behavior changes. (#21866, #22269, #22407, #22433, #22518, #22537, #22704, #22581, #22656)\n- Continued extracting extension and tool internals, including shared tool contracts plus guardian and memory extension plumbing. (#21736, #21737, #21738, #22138, #22147, #22216, #22258, #22344, #22476, #22480, #22485, #22498)\n- Removed obsolete tool paths, feature flags, config gates, and legacy hooks as defaults stabilized. (#21651, #21805, #22173, #22246, #22565, #22711, #22717, #22724, #22730)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.130.0...rust-v0.131.0\n\n- #21550 [codex] make shutdown pending-touch test deterministic @jif-oai\n- #21697 Allow string service tiers in config TOML @aibrahim-oai\n- #21687 [codex] Enable apply_patch freeform by default @aibrahim-oai\n- #19896 Update models.json @github-actions\n- #21669 Display blended token count in status line @etraut-openai\n- #21677 Show permissions and approval mode in the TUI status line @etraut-openai\n- #21757 api: send hyphenated session and thread headers @jif-oai\n- #21763 nit: comment @jif-oai\n- #21749 codex-otel: validate provider span attributes consistently @bbrown-oai\n- #21767 chore: thread tui @jif-oai\n- #21443 [sandboxing] Remove Darwin user cache write from Seatbelt network policy @evawong-oai\n- #21604 Fix `rust-ci-full` failures due to missing `bwrap` @zanie-oai\n- #21628 Use `CARGO_NET_GIT_FETCH_WITH_CLI` in `rust-ci-full` for more reliable git fetches @zanie-oai\n- #21745 [codex] Generalize service tier slash commands @aibrahim-oai\n- #21772 Clarify docs folder guidance in AGENTS.md @etraut-openai\n- #21622 [codex] Address some more GHA hygiene issues @ww-oai\n- #21662 feat: Use installation ID in remote enrollments @ddr-oai\n- #20667 Load configured environments from CODEX_HOME @starr-openai\n- #21776 Update models.json @github-actions\n- #21787 Support resource binaries in Python runtime staging @aibrahim-oai\n- #21784 Publish Python runtime wheels on release @aibrahim-oai\n- #21601 Emit accepted line fingerprint analytics @alexsong-oai\n- #21465 Remove ToolName display helper @pakrym-oai\n- #20619 [codex] request desktop attestation from app @jiamingz42\n- #21810 Revert \"Publish Python runtime wheels on release\" @aibrahim-oai\n- #21651 [codex] Delete function-style apply_patch @pakrym-oai\n- #21805 [codex] Remove legacy after tool use hooks @pakrym-oai\n- #21616 Enable `--deny-warnings` for `cargo shear` @charliemarsh-oai\n- #21497 Using cached connector directory for discoverable tools list @mzeng-openai\n- #21835 ci: check out PR head commits in workflows @bolinfest\n- #21794 Make environment provider snapshots path-free @starr-openai\n- #21831 app-server: support daemon-safe restart handling @euroelessar\n- #20293 Support openai library tool @lt-oai\n- #21323 [codex] support executor registry remote environments @miz-openai\n- #21825 Increase exec-server environment transport timeouts @starr-openai\n- #20718 [daemon] Add app-server daemon lifecycle management @euroelessar\n- #21840 feat: add Bedrock Mantle client agent header @celia-oai\n- #21847 sqlite: no more destructive version bumps @owenlin0\n- #21652 Reapply \"Move skills watcher to app-server\" @pakrym-oai\n- #21290 Move file watcher out of core @pakrym-oai\n- #21867 feat: Add role-aware plugin share context APIs @xl-openai\n- #21875 [codex] compact network context rendering @sayan-oai\n- #21778 Route Python SDK turn notifications by ID @aibrahim-oai\n- #21906 [codex] Lowercase TUI service tier commands @aibrahim-oai\n- #21819 tests: cover sandbox link write behavior @bolinfest\n- #21760 fix(tui): preserve wrapped prose beside URLs @fcoury-oai\n- #21950 fix(tui): improve light-mode selection contrast @fcoury-oai\n- #21755 Improve hooks trust flow in TUI @abhinav-oai\n- #21870 Avoid blocking TUI on agent metadata hydration @etraut-openai\n- #21866 Split ChatWidget state into focused modules @etraut-openai\n- #21991 Persist 'priority' service tier as fast in config @aibrahim-oai\n- #21943 fix(tui): preserve Shift+Enter in tmux csi-u panes @fcoury-oai\n- #21759 fix(tui): suppress taskkill output for MCP teardown on Windows @fcoury-oai\n- #22039 Deduplicate issue digest interactions by user @etraut-openai\n- #22052 feat(tui): render responsive Markdown tables in TUI @fcoury-oai\n- #20825 Read cached metadata for installed Git plugins @xli-oai\n- #21736 extension: add initial typed extension API @jif-oai\n- #21737 extension: wire extension registries into sessions @jif-oai\n- #21738 extension: move git attribution into an extension @jif-oai\n- #22138 refactor: extract executable tool contracts into codex-tool-api @jif-oai\n- #22140 feat: drop `CodexExtension` @jif-oai\n- #22143 [codex] default unknown contributed tools to mutating @jif-oai\n- #22147 feat: wire extension tool bundles into core @jif-oai\n- #22163 feat: move extensions tool @jif-oai\n- #22113 Add x-codex-ws-stream-request-start-ms @andmis\n- #21860 Persist /goal commands in history @etraut-openai\n- #22141 [codex] Harden overflow auto-compaction recovery @aibrahim-oai\n- #22170 Revert \"[codex] Harden overflow auto-compaction recovery\" @aibrahim-oai\n- #22106 Fix side conversation config inheritance @etraut-openai\n- #22045 Improve goal continuation based on feedback @etraut-openai\n- #21981 Use goal preview metadata for goal-first threads @etraut-openai\n- #21843 app-server: remove TCP websocket listener @euroelessar\n- #22173 chore: drop built-in MCPs @jif-oai\n- #21954 Fix goal update and add `/goal edit` command in TUI @etraut-openai\n- #22110 Make auto-review denial short-circuit use a rolling review window @won-openai\n- #21431 [codex-analytics] add turn tool counts to turn events @rhan-oai\n- #22154 Add process-scoped SQLite telemetry @jif-oai\n- #19068 Unified mentions in TUI @canvrno-oai\n- #20305 fix(exec-policy) use is_known_safe_command less @dylan-hurd-oai\n- #22058 fix(exec-server): suppress Windows taskkill output @fcoury-oai\n- #22178 fix(app-server): thread history redaction for remote clients @owenlin0\n- #15977 fix(permissions): preserve managed deny-read during escalation @viyatb-oai\n- #21061 feat(connectors): support managed app tool approval requirements @viyatb-oai\n- #22188 [elicitation] Advertise new url elicitation capability when auth_elicitation is enabled. @mzeng-openai\n- #22192 config: accept `minus` in TUI keymap config @fcoury-oai\n- #21853 daemon: refresh updater after validated binary rollout @euroelessar\n- #21747 [login] revoke superseded auth tokens on relogin @cooper-oai\n- #20147 feat: add network proxy feature flag @viyatb-oai\n- #21891 [1/8] Pin Python SDK runtime dependency @aibrahim-oai\n- #21893 [2/8] Generate Python SDK types from pinned runtime @aibrahim-oai\n- #21895 [3/8] Run Python SDK tests in CI @aibrahim-oai\n- #21896 [4/8] Define Python SDK public API surface @aibrahim-oai\n- #21905 [5/8] Rename Python SDK package to openai-codex @aibrahim-oai\n- #21910 [6/8] Add high-level Python SDK approval mode @aibrahim-oai\n- #22014 [7/8] Add Python SDK app-server integration harness @aibrahim-oai\n- #22021 [8/8] Add Python SDK Ruff formatting @aibrahim-oai\n- #18748 [codex-analytics] emit terminal review events @rhan-oai\n- #22159 Add Windows hook command overrides @abhinav-oai\n- #22218 Update codex remote-control to start the daemon @owenlin0\n- #22180 Stop uploading accepted line fingerprints @alexsong-oai\n- #21617 Support multi-environment apply_patch selection @starr-openai\n- #22198 Add production startup and TTFT telemetry @mzeng-openai\n- #21963 [exec-server] serve websocket listener via HTTP upgrade @euroelessar\n- #21946 fix(tui): handle hidden app git directives @fcoury-oai\n- #21595 Simplify MCP tool handler plumbing @pakrym-oai\n- #22221 feat(skills): default plugin creator to personal share flow @efrazer-oai\n- #21861 Apply sandbox context to local view_image reads @starr-openai\n- #20527 Support PreToolUse updatedInput rewrites @abhinav-oai\n- #22243 [codex] Filter legacy warning messages during compaction @pakrym-oai\n- #22254 [codex] Make handlers own parallel tool support @pakrym-oai\n- #18202 feat(sandbox): add Windows deny-read parity @viyatb-oai\n- #22265 feat: Normalize remote plugin summary identities. @xl-openai\n- #22216 feat: guardian as an extension (contributors part) @jif-oai\n- #22311 [rollout-trace] Add x-codex-inference-call-id header to inference calls. @cassirer-openai\n- #21206 feat(tui): add ambient terminal pets @fcoury-oai\n- #22323 fix: uv lock @jif-oai\n- #22207 [codex] Tighten unified exec sandbox setup @bookholt-oai\n- #22382 tools: remove is_mutating dispatch gating @pakrym-oai\n- #22383 chore(config) include_collaboration_mode_instructions @dylan-hurd-oai\n- #22377 code-mode: carry nested tool kind through runtime @pakrym-oai\n- #22392 test(tui): relax configured pet load timeout @fcoury-oai\n- #22343 feat(exec-server): use protobuf relay frames @apanasenko-oai\n- #20509 [codex] Remove workspace owner usage nudge gate @richardopenai\n- #22256 Refactor namespaced tool spec registration @pakrym-oai\n- #22280 code-mode: Add pending-aware code mode execution @cconger\n- #22266 core: box multi-agent handler futures @bolinfest\n- #22398 [codex] Add search term coverage for tool_search @pakrym-oai\n- #22236 Unify thread metadata updates above store @wiltzius-openai\n- #22269 Refactor chatwidget state into modules @etraut-openai\n- #22381 [codex] Remove tool search bucket limit override @sayan-oai\n- #22386 mark Feature::RemoteControl as removed @owenlin0\n- #22240 docs(skills): simplify plugin creator deeplink shape @efrazer-oai\n- #22397 feat: Expose plugin versions and gate plugin sharing @xl-openai\n- #22404 Restore app-server websocket listener with auth guard @etraut-openai\n- #22258 feat: route guardian review model selection through providers @celia-oai\n- #22268 hooks: use new session IDs instead of thread IDs for hooks, apply parent's session ID to subagents' hooks @eternal-openai\n- #20319 Add allow_managed_hooks_only hook requirement @eternal-openai\n- #22413 Remove CODEX_RS_SSE_FIXTURE test hook @pakrym-oai\n- #22406 tools: infer code-mode namespace descriptions from specs @pakrym-oai\n- #22261 Encapsulate tool search entries in handlers @pakrym-oai\n- #22425 feat: Split shared workspace plugins by discoverability @xl-openai\n- #22414 Add support for UDS in `codex --remote` @etraut-openai\n- #22407 Refactor chatwidget input flow into modules @etraut-openai\n- #22439 Remove unavailable MCP placeholder tool backfill @sayan-oai\n- #21969 Use root repo hooks in linked worktrees @abhinav-oai\n- #21768 add --dangerously-bypass-hook-trust CLI flag @abhinav-oai\n- #22435 feat: Add plugin share checkout @xl-openai\n- #22355 chore: Keep view_image sandbox test in temp dir @jif-oai\n- #22344 extension-api: add approval review contributor flow @jif-oai\n- #22359 feat: extract shared tool executor interface @jif-oai\n- #22369 Refactor extension tools onto shared ToolExecutor @jif-oai\n- #22338 [app-server] Gate login issuer override constant @cassirer-openai\n- #22437 [codex] isolate plugin/list from config serialization queue @xli-oai\n- #22476 feat: add thread lifecycle contributor hooks @jif-oai\n- #22479 nit: codeowners @jif-oai\n- #22480 feat: add turn lifecycle contributors @jif-oai\n- #22482 fix: emit thread stop lifecycle on implicit shutdown @jif-oai\n- #22485 feat: add token usage contributor hook @jif-oai\n- #22443 Scope macOS signing secrets to release environment @shijie-oai\n- #22490 feat: move extension scope ids into ExtensionData @jif-oai\n- #22491 Make context contributors async @jif-oai\n- #22214 feat(tui): remove Zellij TUI workarounds @fcoury-oai\n- #22139 Add service tier overrides to spawned agents @aibrahim-oai\n- #22488 feat: add config-change extension contributor @jif-oai\n- #22498 feat: memories ext @jif-oai\n- #22503 fix: main @jif-oai\n- #22347 feat(tui): standardize picker navigation keys @fcoury-oai\n- #22500 refactor: split memories extension crate modules @jif-oai\n- #22433 Refactor chatwidget protocol flows into modules (phase 3) @etraut-openai\n- #22505 fix: prevent fmt from updating Python SDK lockfile @jif-oai\n- #22326 [rollout-trace] Add a trace ID to MCP calls. @cassirer-openai\n- #20559 config: add strict config parsing @bolinfest\n- #22489 Introduce tool exposure for deferred registration @jif-oai\n- #22193 fix: drop underscored id headers @jif-oai\n- #22246 [codex] Remove unused legacy shell tools @pakrym-oai\n- #22520 revert: mark Feature::RemoteControl as removed @owenlin0\n- #22513 Revert \"Scope macOS signing secrets to release environment\" @shijie-oai\n- #22514 feat: expose multi-agent v2 as model-only tools @jif-oai\n- #22366 Pass Codex product SKU to ChatGPT backend @ericning-o\n- #22519 Deprecate TurnContext cwd and resolve_path @pakrym-oai\n- #22518 Refactor chatwidget settings surfaces into modules (phase 4) @etraut-openai\n- #21479 [codex] Scope Windows sandbox write-root capability SIDs @adrianbravo-oai\n- #22353 windows-sandbox: fail elevated setup when firewall policy is ineffective @iceweasel-oai\n- #22527 [codex] Reuse Apps MCP path override for plugin-service rollout @adaley-openai\n- #22412 chore(config) rm Feature::CodexGitCommit @dylan-hurd-oai\n- #22501 chore(config) rm tools.view_image @dylan-hurd-oai\n- #22533 fix: prevent codex-backend from stealing originator @owenlin0\n- #22408 Shard Bazel Windows tests across jobs @starr-openai\n- #22542 Use selected environment cwd for filesystem helpers @pakrym-oai\n- #20237 Add callback ids to local MCP OAuth redirects @stevenlee-oai\n- #22549 Enable plugin hooks by default @abhinav-oai\n- #22375 Use plugin/list to get list of plugins for mentions @canvrno-oai\n- #21235 [codex] Fix TUI wrapping for external borrowed slices @canvrno-oai\n- #22336 feat(cli): add codex doctor diagnostics @fcoury-oai\n- #22543 clean up instructions @sayan-oai\n- #21400 Avoid PowerShell profiles in elevated Windows sandbox @iceweasel-oai\n- #22528 Make multi_agent_v2 wait_agent timeouts configurable @andmis\n- #22529 Spill oversized PreToolUse additionalContext @abhinav-oai\n- #22556 feat: namespace in ext @jif-oai\n- #22535 Remove resurrected `/collab` slash command @etraut-openai\n- #22537 Refactor chatwidget orchestration into modules (phase 5) @etraut-openai\n- #22564 [codex] Canonicalize shared workspace plugin IDs @xl-openai\n- #22559 Add unsigned macOS release artifacts @shijie-oai\n- #22574 Deprecate issue labeler @maxb-openai\n- #22555 Remove connector_openai prefix filtering @ericning-o\n- #22580 fix: Block appserver startup if state db can't be opened @ddr-oai\n- #22565 chore(config) rm experimental_use_freeform_apply_patch @dylan-hurd-oai\n- #22562 Improve remote-control daemon UX @owenlin0\n- #22578 enable/disable remote control at runtime, not via features @owenlin0\n- #22573 Simplify TUI startup test coverage @etraut-openai\n- #22594 Relax remote plugin sync gate @xli-oai\n- #22587 Defer startup NUX impressions until startup succeeds @etraut-openai\n- #22560 feat: make ToolExecutor an async trait @jif-oai\n- #22494 Wire turn item contributors into stream output @jif-oai\n- #17141 feat: add layered --profile-v2 config files @jif-oai\n- #22643 [codex] treat PowerShell stop-parsing forms as unsupported @bookholt-oai\n- #22646 Fix abort-path turn extension data plumbing @jif-oai\n- #22624 permissions: canonicalize workspace_roots and danger-full-access names @bolinfest\n- #22649 Chore: better published unsigned artifacts @shijie-oai\n- #22581 tui: split composer attachment and popup state @etraut-openai\n- #21396 [codex] add plugin marketplace CLI commands @caseychow-oai\n- #22576 tests: avoid ambient temp sandbox roots @starr-openai\n- #22652 [codex] Ignore fsmonitor config in Git metadata reads @bookholt-oai\n- #22229 fix(tui): render network approval history by target @fcoury-oai\n- #22547 Prefer the model list fetched from the backend for SIWC users @jeevnayak\n- #22666 [codex] fix plugin CLI active user layer compile @caseychow-oai\n- #22575 Support explicit MCP OAuth client IDs @mzeng-openai\n- #22512 test: isolate exec review policy config test @bolinfest\n- #22572 Fix remote environment test fixtures @starr-openai\n- #22563 tests: isolate codex home for live cli @starr-openai\n- #18161 [codex] Support multiple forced ChatGPT workspaces @rreichel3-oai\n- #22702 make rust-release-prepare use env secret @sayan-oai\n- #22703 Unqueue plugin list and read requests @xli-oai\n- #22687 Fix Windows sandbox clippy clones @starr-openai\n- #22711 chore(features) rm Feature::ApplyPatchFreeform @dylan-hurd-oai\n- #22717 chore(config) rm windows_wsl_setup_acknowledged @dylan-hurd-oai\n- #22695 Trim TUI legacy core helper usage @etraut-openai\n- #21624 Fix /review mode MCP startup render issue @canvrno-oai\n- #22684 Remove SSE fixture loaders @pakrym-oai\n- #22730 [codex] Group removed feature flags @dylan-hurd-oai\n- #22724 [codex] Remove experimental instructions file config @dylan-hurd-oai\n- #22237 Add `user_input_requested_during_turn` to MCP turn metadata @mchen-oai\n- #22737 ci: support signed macOS release promotion @bolinfest\n- #22303 Stabilize compact rollback follow-up test @dylan-hurd-oai\n- #22683 permissions: resolve profile identity with constraints @bolinfest\n- #22734 tui: recover local state db startup failures @etraut-openai\n- #22584 [codex] Add opaque desktop config namespace @guinness-oai\n- #22710 Prevent Esc from dismissing or rewinding `/side` @etraut-openai\n- #22704 TUI: split history cells into focused modules @etraut-openai\n- #22611 app-server: use permission ids and runtime workspace roots @bolinfest\n- #22612 tui/exec: show effective workspace roots in summaries @bolinfest\n- #22788 Fix signed macOS release promotion follow-up jobs @shijie-oai\n- #22647 Reject legacy [profiles] when using profile-v2 @jif-oai\n- #22809 [codex] Use compaction_trigger item for remote compaction v2 @jif-oai\n- #22636 Simplify tool executor and registry plumbing @jif-oai\n- #22820 Remove zombie tools spec module @jif-oai\n- #22828 Run compact hooks for remote compaction v2 @jif-oai\n- #22841 Move memory prompt injection to app-server extension @jif-oai\n- #22789 guardian: use permission profile for review sandbox @bolinfest\n- #22656 tui: split remaining composer draft and footer state @etraut-openai\n- #22843 Ignore configured hooks in git helpers @bookholt-oai\n- #22790 context: remove legacy permissions instructions helper @bolinfest\n- #22791 telemetry: tag sandboxes from permission profiles @bolinfest\n- #22872 Forward apps MCP product SKU from Codex config @kumquatexpress\n- #22582 Workflow updates @viyatb-oai\n- #22792 app-server: stop returning thread permission profiles @bolinfest\n- #22795 core: construct test permission profiles directly @bolinfest\n- #22900 Disable DMG staging for signed macOS promotion @shijie-oai\n- #22877 feat(app-server): update remote control APIs for better UX @owenlin0\n- #22899 [codex] Soften SQLite metadata sync failures @wiltzius-openai"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 191510992,
+      "after": 193573472
+    }
   },
   "summary": {
     "changes": 171,
@@ -42,14 +49,14 @@
         "1",
         "text"
       ],
-      "title": "System prompt changed (+81 −81 chars)",
+      "title": "System prompt changed (9 chars replaced)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,5 +1,5 @@\n <permissions instructions>\n Filesystem sandboxing defines which files can be read or written. `sandbox_mode` is `workspace-write`: The sandbox permits reading files, and editing files in `cwd` and `writable_roots`. Editing files in other directories requires approval. Network access is restricted.\n Approval policy is currently never. Do not provide the `sandbox_permissions` for any reason, commands will be rejected.\n- The writable roots are `<repo>`, `/private/tmp`, `<tmp> `<codex-home>/memories`.\n+ The writable roots are `/private/tmp`, `<tmp> `<codex-home>/memories`, `<repo>`.\n </permissions instructions>\n",
       "stats": {
-        "added_chars": 81,
-        "removed_chars": 81
+        "added_chars": 9,
+        "removed_chars": 9
       },
       "terma": null,
       "source": null,
@@ -65,14 +72,14 @@
         "2",
         "text"
       ],
-      "title": "System prompt changed (+218 −203 chars)",
+      "title": "System prompt changed (+18 −5 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,7 +9,7 @@\n - openai-docs: Use when the user asks how to build with OpenAI products or APIs and needs up-to-date official documentation with citations, help choosing the latest model for a use case, or model upgrade and prompt-upgrade guidance; prioritize OpenAI docs MCP tools, use bundled references only as helper context, and restrict any fallback browsing to official OpenAI domains.\n (file: <codex-home>/skills/.system/openai-docs/SKILL.md)\n - plugin-creator: Create and scaffold plugin directories for Codex with a required `.codex-plugin/plugin.json`, optional plugin folders/files, and baseline placeholders you can edit before publishing or testing.\n-Use when Codex needs to create a new local plugin, add optional plugin structure, or generate or update repo-root `.agents/plugins/marketplace.json` entries for plugin ordering and availability metadata.\n+Use when Codex needs to create a new personal plugin, add optional plugin structure, or generate or update personal or repo-root `.agents/plugins/marketplace.json` entries for plugin ordering and availability metadata.\n (file: <codex-home>/skills/.system/plugin-creator/SKILL.md)\n - skill-creator: Guide for creating effective skills.\n This skill should be used when users want to create a new skill (or update an existing skill) that extends Codex's capabilities with specialized knowledge, workflows, or tool integrations.\n",
       "stats": {
-        "added_chars": 218,
-        "removed_chars": 203
+        "added_chars": 18,
+        "removed_chars": 5
       },
       "terma": null,
       "source": null,
@@ -87,14 +94,14 @@
         "spawn_agent",
         "description"
       ],
-      "title": "spawn_agent tool description changed (+263 −32 chars)",
+      "title": "spawn_agent tool description changed (+211 −5 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,18 +4,23 @@\n - GPT-5.5 (`gpt-5.5`): Frontier model for complex coding, research, and real-world work.\n Default reasoning effort: medium.\n Supported reasoning efforts: low (Fast responses with lighter reasoning), medium (Balances speed and reasoning depth for everyday tasks), high (Greater reasoning depth for complex problems), xhigh (Extra high reasoning depth for complex problems).\n+Supported service tiers: priority (Fast: 1.5x speed, increased usage).\n - gpt-5.4 (`gpt-5.4`): Strong model for everyday coding.\n-Default reasoning effort: xhigh.\n+Default reasoning effort: medium.\n Supported reasoning efforts: low (Fast responses with lighter reasoning), medium (Balances speed and reasoning depth for everyday tasks), high (Greater reasoning depth for complex problems), xhigh (Extra high reasoning depth for complex problems).\n+Supported service tiers: priority (Fast: 1.5x speed, increased usage).\n - GPT-5.4-Mini (`gpt-5.4-mini`): Small, fast, and cost-efficient model for simpler coding tasks.\n Default reasoning effort: medium.\n Supported reasoning efforts: low (Fast responses with lighter reasoning), medium (Balances speed and reasoning depth for everyday tasks), high (Greater reasoning depth for complex problems), xhigh (Extra high reasoning depth for complex problems).\n+Supported service tiers: none.\n - gpt-5.3-codex (`gpt-5.3-codex`): Coding-optimized model.\n Default reasoning effort: medium.\n Supported reasoning efforts: low (Fast responses with lighter reasoning), medium (Balances speed and reasoning depth for everyday tasks), high (Greater reasoning depth for complex problems), xhigh (Extra high reasoning depth for complex problems).\n+Supported service tiers: none.\n - gpt-5.2 (`gpt-5.2`): Optimized for professional work and long-running agents.\n Default reasoning effort: medium.\n Supported reasoning efforts: low (Balances speed with some reasoning; useful for straightforward queries and short explanations), medium (Provides a solid balance of reasoning depth and latency for general-purpose tasks), high (Maximizes reasoning depth for complex or ambiguous problems), xhigh (Extra high reasoning for complex problems).\n+Supported service tiers: none.\n         Spawn a sub-agent for a well-scoped task. Returns the spawned agent id plus the user-facing nickname when available. Spawned agents inherit your current model by default. Omit `model` to use that preferred default; set `model` only when an explicit override is needed.\n This spawn_agent tool provides you access to sub-agents that inherit your current model by default. Do not set the `model` field unless the user explicitly asks for a different model or there is a clear task-specific reason. You should follow the rules and guidelines below to use this tool.\n \n",
       "stats": {
-        "added_chars": 263,
-        "removed_chars": 32
+        "added_chars": 211,
+        "removed_chars": 5
       },
       "terma": null,
       "source": null,
@@ -490,14 +497,14 @@
         "--no-alt-screen",
         "description"
       ],
-      "title": "`codex --no-alt-screen`: description changed (+68 −208 chars)",
+      "title": "`codex --no-alt-screen`: description changed (+0 −119 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n Disable alternate screen mode\n-Runs the TUI in inline mode, preserving terminal scrollback history. This is useful in terminal multiplexers like Zellij that follow the xterm spec strictly and disable scrollback in alternate screen buffers.\n+Runs the TUI in inline mode, preserving terminal scrollback history.\n",
       "stats": {
-        "added_chars": 68,
-        "removed_chars": 208
+        "added_chars": 0,
+        "removed_chars": 119
       },
       "terma": null,
       "source": null,
@@ -555,14 +562,14 @@
         "--remote",
         "description"
       ],
-      "title": "`codex --remote`: description changed (+129 −112 chars)",
+      "title": "`codex --remote`: description changed (+27 −11 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Connect the TUI to a remote app server websocket endpoint.\n-Accepted forms: `ws://host:port` or `wss://host:port`.\n+Connect the TUI to a remote app server endpoint.\n+Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n",
       "stats": {
-        "added_chars": 129,
-        "removed_chars": 112
+        "added_chars": 27,
+        "removed_chars": 11
       },
       "terma": null,
       "source": null,
@@ -949,14 +956,14 @@
         "--no-alt-screen",
         "description"
       ],
-      "title": "`codex fork --no-alt-screen`: description changed (+68 −208 chars)",
+      "title": "`codex fork --no-alt-screen`: description changed (+0 −119 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n Disable alternate screen mode\n-Runs the TUI in inline mode, preserving terminal scrollback history. This is useful in terminal multiplexers like Zellij that follow the xterm spec strictly and disable scrollback in alternate screen buffers.\n+Runs the TUI in inline mode, preserving terminal scrollback history.\n",
       "stats": {
-        "added_chars": 68,
-        "removed_chars": 208
+        "added_chars": 0,
+        "removed_chars": 119
       },
       "terma": null,
       "source": null,
@@ -1014,14 +1021,14 @@
         "--remote",
         "description"
       ],
-      "title": "`codex fork --remote`: description changed (+129 −112 chars)",
+      "title": "`codex fork --remote`: description changed (+27 −11 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Connect the TUI to a remote app server websocket endpoint.\n-Accepted forms: `ws://host:port` or `wss://host:port`.\n+Connect the TUI to a remote app server endpoint.\n+Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n",
       "stats": {
-        "added_chars": 129,
-        "removed_chars": 112
+        "added_chars": 27,
+        "removed_chars": 11
       },
       "terma": null,
       "source": null,
@@ -1450,14 +1457,14 @@
         "--no-alt-screen",
         "description"
       ],
-      "title": "`codex resume --no-alt-screen`: description changed (+68 −208 chars)",
+      "title": "`codex resume --no-alt-screen`: description changed (+0 −119 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n Disable alternate screen mode\n-Runs the TUI in inline mode, preserving terminal scrollback history. This is useful in terminal multiplexers like Zellij that follow the xterm spec strictly and disable scrollback in alternate screen buffers.\n+Runs the TUI in inline mode, preserving terminal scrollback history.\n",
       "stats": {
-        "added_chars": 68,
-        "removed_chars": 208
+        "added_chars": 0,
+        "removed_chars": 119
       },
       "terma": null,
       "source": null,
@@ -1515,14 +1522,14 @@
         "--remote",
         "description"
       ],
-      "title": "`codex resume --remote`: description changed (+129 −112 chars)",
+      "title": "`codex resume --remote`: description changed (+27 −11 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Connect the TUI to a remote app server websocket endpoint.\n-Accepted forms: `ws://host:port` or `wss://host:port`.\n+Connect the TUI to a remote app server endpoint.\n+Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n",
       "stats": {
-        "added_chars": 129,
-        "removed_chars": 112
+        "added_chars": 27,
+        "removed_chars": 11
       },
       "terma": null,
       "source": null,
@@ -1615,14 +1622,14 @@
         "help",
         "--help"
       ],
-      "title": "Full help text of `--help` changed (+851 −456 chars)",
+      "title": "Full help text of `--help` changed (+448 −144 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -14,10 +14,11 @@\n   plugin          Manage Codex plugins\n   mcp-server      Start Codex as an MCP server (stdio)\n   app-server      [experimental] Run the app server or related tooling\n-  remote-control  [experimental] Start a headless app-server with remote control enabled\n+  remote-control  [experimental] Manage the app-server daemon with remote control enabled\n   app             Launch the Codex desktop app (opens the app installer if missing)\n   completion      Generate shell completion scripts\n   update          Update Codex to the latest version\n+  doctor          Diagnose local Codex installation, config, auth, and runtime health\n   sandbox         Run commands within a Codex-provided sandbox\n   debug           Debugging tools\n   apply           Apply the latest diff produced by Codex agent as a `git apply` to your local\n@@ -51,14 +52,18 @@\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n \n       --remote <ADDR>\n-          Connect the TUI to a remote app server websocket endpoint.\n+          Connect the TUI to a remote app server endpoint.\n           \n-          Accepted forms: `ws://host:port` or `wss://host:port`.\n+          Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n \n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n \n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n+\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n \n@@ -75,6 +80,9 @@\n   -p, --profile <CONFIG_PROFILE>\n           Configuration profile from config.toml to specify default options\n \n+      --profile-v2 <CONFIG_PROFILE_V2>\n+          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n+\n   -s, --sandbox <SANDBOX_MODE>\n           Select the sandbox policy to use when executing model-generated shell commands\n           \n@@ -84,6 +92,10 @@\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n \n+      --dangerously-bypass-hook-trust\n+          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n+          Intended only for automation that already vets hook sources\n+\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n \n@@ -112,9 +124,7 @@\n       --no-alt-screen\n           Disable alternate screen mode\n           \n-          Runs the TUI in inline mode, preserving terminal scrollback history. This is useful in\n-          terminal multiplexers like Zellij that follow the xterm spec strictly and disable\n-          scrollback in alternate screen buffers.\n+          Runs the TUI in inline mode, preserving terminal scrollback history.\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 851,
-        "removed_chars": 456
+        "added_chars": 448,
+        "removed_chars": 144
       },
       "terma": null,
       "source": null,
@@ -1637,14 +1644,14 @@
         "help",
         "-h"
       ],
-      "title": "Full help text of `-h` changed (+681 −155 chars)",
+      "title": "Full help text of `-h` changed (+421 −23 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,10 +12,11 @@\n   plugin          Manage Codex plugins\n   mcp-server      Start Codex as an MCP server (stdio)\n   app-server      [experimental] Run the app server or related tooling\n-  remote-control  [experimental] Start a headless app-server with remote control enabled\n+  remote-control  [experimental] Manage the app-server daemon with remote control enabled\n   app             Launch the Codex desktop app (opens the app installer if missing)\n   completion      Generate shell completion scripts\n   update          Update Codex to the latest version\n+  doctor          Diagnose local Codex installation, config, auth, and runtime health\n   sandbox         Run commands within a Codex-provided sandbox\n   debug           Debugging tools\n   apply           Apply the latest diff produced by Codex agent as a `git apply` to your local\n@@ -42,10 +43,13 @@\n       --disable <FEATURE>\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n       --remote <ADDR>\n-          Connect the TUI to a remote app server websocket endpoint\n+          Connect the TUI to a remote app server endpoint\n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n   -m, --model <MODEL>\n@@ -57,12 +61,17 @@\n           will use config default or show selection\n   -p, --profile <CONFIG_PROFILE>\n           Configuration profile from config.toml to specify default options\n+      --profile-v2 <CONFIG_PROFILE_V2>\n+          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n   -s, --sandbox <SANDBOX_MODE>\n           Select the sandbox policy to use when executing model-generated shell commands [possible\n           values: read-only, workspace-write, danger-full-access]\n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n+      --dangerously-bypass-hook-trust\n+          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n+          Intended only for automation that already vets hook sources\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n       --add-dir <DIR>\n",
       "stats": {
-        "added_chars": 681,
-        "removed_chars": 155
+        "added_chars": 421,
+        "removed_chars": 23
       },
       "terma": null,
       "source": null,
@@ -1659,13 +1666,13 @@
         "help",
         "app-server --help"
       ],
-      "title": "Full help text of `app-server --help` changed (+189 −0 chars)",
+      "title": "Full help text of `app-server --help` changed (+128 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,6 +3,7 @@\n Usage: codex app-server [OPTIONS] [COMMAND]\n \n Commands:\n+  daemon                Manage the local app-server daemon\n   proxy                 Proxy stdio bytes to the running app-server control socket\n   generate-ts           [experimental] Generate TypeScript bindings for the app server protocol\n   generate-json-schema  [experimental] Generate JSON Schema for the app server protocol\n@@ -22,6 +23,10 @@\n \n       --disable <FEATURE>\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n \n       --listen <URL>\n           Transport endpoint URL. Supported values: `stdio://` (default), `unix://`, `unix://PATH`,\n",
       "stats": {
-        "added_chars": 189,
+        "added_chars": 128,
         "removed_chars": 0
       },
       "terma": null,
@@ -1681,13 +1688,13 @@
         "help",
         "app-server -h"
       ],
-      "title": "Full help text of `app-server -h` changed (+189 −0 chars)",
+      "title": "Full help text of `app-server -h` changed (+128 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,6 +3,7 @@\n Usage: codex app-server [OPTIONS] [COMMAND]\n \n Commands:\n+  daemon                Manage the local app-server daemon\n   proxy                 Proxy stdio bytes to the running app-server control socket\n   generate-ts           [experimental] Generate TypeScript bindings for the app server protocol\n   generate-json-schema  [experimental] Generate JSON Schema for the app server protocol\n@@ -17,6 +18,9 @@\n           Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n       --disable <FEATURE>\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n       --listen <URL>\n           Transport endpoint URL. Supported values: `stdio://` (default), `unix://`, `unix://PATH`,\n           `ws://IP:PORT`, `off` [default: stdio://]\n",
       "stats": {
-        "added_chars": 189,
+        "added_chars": 128,
         "removed_chars": 0
       },
       "terma": null,
@@ -1739,13 +1746,13 @@
         "help",
         "exec --help"
       ],
-      "title": "Full help text of `exec --help` changed (+450 −0 chars)",
+      "title": "Full help text of `exec --help` changed (+341 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -29,6 +29,10 @@\n       --disable <FEATURE>\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n \n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n+\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n \n@@ -45,6 +49,9 @@\n   -p, --profile <CONFIG_PROFILE>\n           Configuration profile from config.toml to specify default options\n \n+      --profile-v2 <CONFIG_PROFILE_V2>\n+          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n+\n   -s, --sandbox <SANDBOX_MODE>\n           Select the sandbox policy to use when executing model-generated shell commands\n           \n@@ -53,6 +60,10 @@\n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n+\n+      --dangerously-bypass-hook-trust\n+          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n+          Intended only for automation that already vets hook sources\n \n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n",
       "stats": {
-        "added_chars": 450,
+        "added_chars": 341,
         "removed_chars": 0
       },
       "terma": null,
@@ -1761,13 +1768,13 @@
         "help",
         "exec -h"
       ],
-      "title": "Full help text of `exec -h` changed (+450 −0 chars)",
+      "title": "Full help text of `exec -h` changed (+341 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -22,6 +22,9 @@\n           Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n       --disable <FEATURE>\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n   -m, --model <MODEL>\n@@ -33,12 +36,17 @@\n           will use config default or show selection\n   -p, --profile <CONFIG_PROFILE>\n           Configuration profile from config.toml to specify default options\n+      --profile-v2 <CONFIG_PROFILE_V2>\n+          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n   -s, --sandbox <SANDBOX_MODE>\n           Select the sandbox policy to use when executing model-generated shell commands [possible\n           values: read-only, workspace-write, danger-full-access]\n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n+      --dangerously-bypass-hook-trust\n+          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n+          Intended only for automation that already vets hook sources\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n       --add-dir <DIR>\n",
       "stats": {
-        "added_chars": 450,
+        "added_chars": 341,
         "removed_chars": 0
       },
       "terma": null,
@@ -1783,14 +1790,14 @@
         "help",
         "fork --help"
       ],
-      "title": "Full help text of `fork --help` changed (+677 −368 chars)",
+      "title": "Full help text of `fork --help` changed (+368 −130 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -32,14 +32,18 @@\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n \n       --remote <ADDR>\n-          Connect the TUI to a remote app server websocket endpoint.\n+          Connect the TUI to a remote app server endpoint.\n           \n-          Accepted forms: `ws://host:port` or `wss://host:port`.\n+          Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n \n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n \n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n+\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n \n@@ -56,6 +60,9 @@\n   -p, --profile <CONFIG_PROFILE>\n           Configuration profile from config.toml to specify default options\n \n+      --profile-v2 <CONFIG_PROFILE_V2>\n+          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n+\n   -s, --sandbox <SANDBOX_MODE>\n           Select the sandbox policy to use when executing model-generated shell commands\n           \n@@ -65,6 +72,10 @@\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n \n+      --dangerously-bypass-hook-trust\n+          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n+          Intended only for automation that already vets hook sources\n+\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n \n@@ -93,9 +104,7 @@\n       --no-alt-screen\n           Disable alternate screen mode\n           \n-          Runs the TUI in inline mode, preserving terminal scrollback history. This is useful in\n-          terminal multiplexers like Zellij that follow the xterm spec strictly and disable\n-          scrollback in alternate screen buffers.\n+          Runs the TUI in inline mode, preserving terminal scrollback history.\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 677,
-        "removed_chars": 368
+        "added_chars": 368,
+        "removed_chars": 130
       },
       "terma": null,
       "source": null,
@@ -1805,14 +1812,14 @@
         "help",
         "fork -h"
       ],
-      "title": "Full help text of `fork -h` changed (+507 −67 chars)",
+      "title": "Full help text of `fork -h` changed (+341 −9 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -21,10 +21,13 @@\n       --disable <FEATURE>\n           Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n       --remote <ADDR>\n-          Connect the TUI to a remote app server websocket endpoint\n+          Connect the TUI to a remote app server endpoint\n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n   -m, --model <MODEL>\n@@ -36,12 +39,17 @@\n           will use config default or show selection\n   -p, --profile <CONFIG_PROFILE>\n           Configuration profile from config.toml to specify default options\n+      --profile-v2 <CONFIG_PROFILE_V2>\n+          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n   -s, --sandbox <SANDBOX_MODE>\n           Select the sandbox policy to use when executing model-generated shell commands [possible\n           values: read-only, workspace-write, danger-full-access]\n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n+      --dangerously-bypass-hook-trust\n+          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n+          Intended only for automation that already vets hook sources\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n       --add-dir <DIR>\n",
       "stats": {
-        "added_chars": 507,
-        "removed_chars": 67
+        "added_chars": 341,
+        "removed_chars": 9
       },
       "terma": null,
       "source": null,
@@ -1827,13 +1834,13 @@
         "help",
         "mcp-server --help"
       ],
-      "title": "Full help text of `mcp-server --help` changed (+131 −0 chars)",
+      "title": "Full help text of `mcp-server --help` changed (+92 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -11,6 +11,10 @@\n           Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n           shell_environment_policy.inherit=all`\n \n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n+\n       --enable <FEATURE>\n           Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n \n",
       "stats": {
-        "added_chars": 131,
+        "added_chars": 92,
         "removed_chars": 0
       },
       "terma": null,
@@ -1849,13 +1856,13 @@
         "help",
         "mcp-server -h"
       ],
-      "title": "Full help text of `mcp-server -h` changed (+146 −0 chars)",
+      "title": "Full help text of `mcp-server -h` changed (+92 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -7,6 +7,8 @@\n                             `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n                             nested values. The `value` portion is parsed as TOML. If it fails to\n                             parse as TOML, the raw string is used as a literal\n+      --strict-config       Error out when config.toml contains fields that are not recognized by\n+                            this version of Codex\n       --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n       --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n   -h, --help                Print help (see more with '--help')\n",
       "stats": {
-        "added_chars": 146,
+        "added_chars": 92,
         "removed_chars": 0
       },
       "terma": null,
@@ -1871,14 +1878,14 @@
         "help",
         "plugin --help"
       ],
-      "title": "Full help text of `plugin --help` changed (+289 −51 chars)",
+      "title": "Full help text of `plugin --help` changed (+196 −14 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,7 +3,10 @@\n Usage: codex plugin [OPTIONS] <COMMAND>\n \n Commands:\n-  marketplace  Manage plugin marketplaces for Codex\n+  add          Install a plugin from a configured marketplace snapshot\n+  list         List plugins available from configured marketplace snapshots\n+  marketplace  Add, list, upgrade, or remove configured plugin marketplaces\n+  remove       Remove an installed plugin from local config and cache\n   help         Print this message or the help of the given subcommand(s)\n \n Options:\n",
       "stats": {
-        "added_chars": 289,
-        "removed_chars": 51
+        "added_chars": 196,
+        "removed_chars": 14
       },
       "terma": null,
       "source": null,
@@ -1893,14 +1900,14 @@
         "help",
         "plugin -h"
       ],
-      "title": "Full help text of `plugin -h` changed (+289 −51 chars)",
+      "title": "Full help text of `plugin -h` changed (+196 −14 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,7 +3,10 @@\n Usage: codex plugin [OPTIONS] <COMMAND>\n \n Commands:\n-  marketplace  Manage plugin marketplaces for Codex\n+  add          Install a plugin from a configured marketplace snapshot\n+  list         List plugins available from configured marketplace snapshots\n+  marketplace  Add, list, upgrade, or remove configured plugin marketplaces\n+  remove       Remove an installed plugin from local config and cache\n   help         Print this message or the help of the given subcommand(s)\n \n Options:\n",
       "stats": {
-        "added_chars": 289,
-        "removed_chars": 51
+        "added_chars": 196,
+        "removed_chars": 14
       },
       "terma": null,
       "source": null,
@@ -1915,14 +1922,14 @@
         "help",
         "remote-control --help"
       ],
-      "title": "Full help text of `remote-control --help` changed (+292 −107 chars)",
+      "title": "Full help text of `remote-control --help` changed (+165 −14 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,6 +1,11 @@\n-[experimental] Start a headless app-server with remote control enabled\n+[experimental] Manage the app-server daemon with remote control enabled\n \n-Usage: codex remote-control [OPTIONS]\n+Usage: codex remote-control [OPTIONS] [COMMAND]\n+\n+Commands:\n+  start  Start the app-server daemon with remote control enabled\n+  stop   Stop the app-server daemon\n+  help   Print this message or the help of the given subcommand(s)\n \n Options:\n   -c, --config <key=value>\n",
       "stats": {
-        "added_chars": 292,
-        "removed_chars": 107
+        "added_chars": 165,
+        "removed_chars": 14
       },
       "terma": null,
       "source": null,
@@ -1937,14 +1944,14 @@
         "help",
         "remote-control -h"
       ],
-      "title": "Full help text of `remote-control -h` changed (+292 −107 chars)",
+      "title": "Full help text of `remote-control -h` changed (+165 −14 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,6 +1,11 @@\n-[experimental] Start a headless app-server with remote control enabled\n+[experimental] Manage the app-server daemon with remote control enabled\n \n-Usage: codex remote-control [OPTIONS]\n+Usage: codex remote-control [OPTIONS] [COMMAND]\n+\n+Commands:\n+  start  Start the app-server daemon with remote control enabled\n+  stop   Stop the app-server daemon\n+  help   Print this message or the help of the given subcommand(s)\n \n Options:\n   -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n",
       "stats": {
-        "added_chars": 292,
-        "removed_chars": 107
+        "added_chars": 165,
+        "removed_chars": 14
       },
       "terma": null,
       "source": null,
@@ -1959,14 +1966,14 @@
         "help",
         "resume --help"
       ],
-      "title": "Full help text of `resume --help` changed (+677 −368 chars)",
+      "title": "Full help text of `resume --help` changed (+368 −130 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -35,14 +35,18 @@\n           Include non-interactive sessions in the resume picker and --last selection\n \n       --remote <ADDR>\n-          Connect the TUI to a remote app server websocket endpoint.\n+          Connect the TUI to a remote app server endpoint.\n           \n-          Accepted forms: `ws://host:port` or `wss://host:port`.\n+          Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n \n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n \n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n+\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n \n@@ -59,6 +63,9 @@\n   -p, --profile <CONFIG_PROFILE>\n           Configuration profile from config.toml to specify default options\n \n+      --profile-v2 <CONFIG_PROFILE_V2>\n+          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n+\n   -s, --sandbox <SANDBOX_MODE>\n           Select the sandbox policy to use when executing model-generated shell commands\n           \n@@ -68,6 +75,10 @@\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n \n+      --dangerously-bypass-hook-trust\n+          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n+          Intended only for automation that already vets hook sources\n+\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n \n@@ -96,9 +107,7 @@\n       --no-alt-screen\n           Disable alternate screen mode\n           \n-          Runs the TUI in inline mode, preserving terminal scrollback history. This is useful in\n-          terminal multiplexers like Zellij that follow the xterm spec strictly and disable\n-          scrollback in alternate screen buffers.\n+          Runs the TUI in inline mode, preserving terminal scrollback history.\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 677,
-        "removed_chars": 368
+        "added_chars": 368,
+        "removed_chars": 130
       },
       "terma": null,
       "source": null,
@@ -1981,14 +1988,14 @@
         "help",
         "resume -h"
       ],
-      "title": "Full help text of `resume -h` changed (+507 −67 chars)",
+      "title": "Full help text of `resume -h` changed (+341 −9 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -23,10 +23,13 @@\n       --include-non-interactive\n           Include non-interactive sessions in the resume picker and --last selection\n       --remote <ADDR>\n-          Connect the TUI to a remote app server websocket endpoint\n+          Connect the TUI to a remote app server endpoint\n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n   -m, --model <MODEL>\n@@ -38,12 +41,17 @@\n           will use config default or show selection\n   -p, --profile <CONFIG_PROFILE>\n           Configuration profile from config.toml to specify default options\n+      --profile-v2 <CONFIG_PROFILE_V2>\n+          Layer $CODEX_HOME/<name>.config.toml on top of the base user config\n   -s, --sandbox <SANDBOX_MODE>\n           Select the sandbox policy to use when executing model-generated shell commands [possible\n           values: read-only, workspace-write, danger-full-access]\n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n+      --dangerously-bypass-hook-trust\n+          Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS.\n+          Intended only for automation that already vets hook sources\n   -C, --cd <DIR>\n           Tell the agent to use the specified directory as its working root\n       --add-dir <DIR>\n",
       "stats": {
-        "added_chars": 507,
-        "removed_chars": 67
+        "added_chars": 341,
+        "removed_chars": 9
       },
       "terma": null,
       "source": null,
@@ -2003,14 +2010,14 @@
         "help",
         "review --help"
       ],
-      "title": "Full help text of `review --help` changed (+342 −211 chars)",
+      "title": "Full help text of `review --help` changed (+92 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -15,20 +15,24 @@\n           Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n           shell_environment_policy.inherit=all`\n \n+      --strict-config\n+          Error out when config.toml contains fields that are not recognized by this version of\n+          Codex\n+\n+      --enable <FEATURE>\n+          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+\n       --uncommitted\n           Review staged, unstaged, and untracked changes\n \n       --base <BRANCH>\n           Review changes against the given base branch\n \n-      --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+      --disable <FEATURE>\n+          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n \n       --commit <SHA>\n           Review the changes introduced by a commit\n-\n-      --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n \n       --title <TITLE>\n           Optional commit title to display in the review summary\n",
       "stats": {
-        "added_chars": 342,
-        "removed_chars": 211
+        "added_chars": 92,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -2025,14 +2032,14 @@
         "help",
         "review -h"
       ],
-      "title": "Full help text of `review -h` changed (+313 −167 chars)",
+      "title": "Full help text of `review -h` changed (+92 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -10,11 +10,13 @@\n                             `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n                             nested values. The `value` portion is parsed as TOML. If it fails to\n                             parse as TOML, the raw string is used as a literal\n+      --strict-config       Error out when config.toml contains fields that are not recognized by\n+                            this version of Codex\n+      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n       --uncommitted         Review staged, unstaged, and untracked changes\n       --base <BRANCH>       Review changes against the given base branch\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --commit <SHA>        Review the changes introduced by a commit\n       --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+      --commit <SHA>        Review the changes introduced by a commit\n       --title <TITLE>       Optional commit title to display in the review summary\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 313,
-        "removed_chars": 167
+        "added_chars": 92,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -2047,13 +2054,13 @@
         "help",
         "sandbox -h"
       ],
-      "title": "Full help text of `sandbox -h` changed (+97 −0 chars)",
+      "title": "Full help text of `sandbox -h` changed (+81 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not update PATH: No such file or directory (os error 2)\n Run commands within a Codex-provided sandbox\n \n Usage: codex sandbox [OPTIONS] <COMMAND>\n",
       "stats": {
-        "added_chars": 97,
+        "added_chars": 81,
         "removed_chars": 0
       },
       "terma": null,
@@ -2796,14 +2803,14 @@
         "forced_chatgpt_workspace_id",
         "description"
       ],
-      "title": "forced_chatgpt_workspace_id description changed (+71 −69 chars)",
+      "title": "forced_chatgpt_workspace_id description changed (+20 −19 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-When set, restricts ChatGPT login to a specific workspace identifier.\n+When set, restricts ChatGPT login to one or more workspace identifiers.\n",
       "stats": {
-        "added_chars": 71,
-        "removed_chars": 69
+        "added_chars": 20,
+        "removed_chars": 19
       },
       "terma": null,
       "source": null,
@@ -3314,14 +3321,14 @@
         "service_tier",
         "description"
       ],
-      "title": "service_tier description changed (+117 −75 chars)",
+      "title": "service_tier description changed (+49 −14 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Optional explicit service tier preference for new turns (`fast` or `flex`).\n+Optional explicit service tier request id for new turns (for example `priority` or `flex`; legacy `fast` also works).\n",
       "stats": {
-        "added_chars": 117,
-        "removed_chars": 75
+        "added_chars": 49,
+        "removed_chars": 14
       },
       "terma": null,
       "source": null,
@@ -3337,14 +3344,14 @@
         "shell_environment_policy",
         "description"
       ],
-      "title": "shell_environment_policy description changed (+75 −99 chars)",
+      "title": "shell_environment_policy description changed (+10 −30 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Policy for building the `env` when spawning a process via either the `shell` or `local_shell` tool.\n+Policy for building the `env` when spawning a process via shell-like tools.\n",
       "stats": {
-        "added_chars": 75,
-        "removed_chars": 99
+        "added_chars": 10,
+        "removed_chars": 30
       },
       "terma": null,
       "source": null,
@@ -3395,14 +3402,14 @@
         "tui.alternate_screen",
         "description"
       ],
-      "title": "tui.alternate_screen description changed (+162 −366 chars)",
+      "title": "tui.alternate_screen description changed (+3 −181 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,5 +1,3 @@\n Controls whether the TUI uses the terminal's alternate screen buffer.\n \n-- `auto` (default): Disable alternate screen in Zellij, enable elsewhere. - `always`: Always use alternate screen (original behavior). - `never`: Never use alternate screen (inline mode only, preserves scrollback).\n-\n-Using alternate screen provides a cleaner fullscreen experience but prevents scrollback in terminal multiplexers like Zellij that follow the xterm spec.\n+- `auto` (default): Use alternate screen. - `always`: Always use alternate screen. - `never`: Never use alternate screen (inline mode only, preserves scrollback).\n",
       "stats": {
-        "added_chars": 162,
-        "removed_chars": 366
+        "added_chars": 3,
+        "removed_chars": 181
       },
       "terma": null,
       "source": null,
@@ -4378,14 +4385,14 @@
         "exec",
         "git -c core.hooksPath=/dev/null -c core.fsmonitor=false remote get-url origin"
       ],
-      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false remote get-url origin` (+75 −25 chars) (darwin/arm64)",
+      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false remote get-url origin` (+48 −0 chars) (darwin/arm64)",
       "impact": "informational",
       "before": "git remote get-url origin",
       "after": "git -c core.hooksPath=/dev/null -c core.fsmonitor=false remote get-url origin",
       "text_diff": "@@ -1,1 +1,3 @@\n-git remote get-url origin\n+git\n+-c core.hooksPath=/dev/null\n+-c core.fsmonitor=false remote get-url origin\n",
       "stats": {
-        "added_chars": 75,
-        "removed_chars": 25
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -4401,14 +4408,14 @@
         "exec",
         "git -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD"
       ],
-      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD` (+63 −13 chars) (darwin/arm64)",
+      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD` (+48 −0 chars) (darwin/arm64)",
       "impact": "informational",
       "before": "git rev-parse --abbrev-ref HEAD",
       "after": "git -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD",
       "text_diff": "@@ -1,2 +1,4 @@\n-git rev-parse\n+git\n+-c core.hooksPath=/dev/null\n+-c core.fsmonitor=false rev-parse\n --abbrev-ref HEAD\n",
       "stats": {
-        "added_chars": 63,
-        "removed_chars": 13
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -4776,14 +4783,14 @@
         "exec",
         "bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <codex-home>/memories <codex-home>/memories --perms 555 --tmpfs <codex-home>/memories/.git --remount-ro <codex-home>/memories/.git --perms 555 --tmpfs <codex-home>/memories/.agents --remount-ro <codex-home>/memories/.agents --perms 555 --tmpfs <codex-home>/memories/.codex --remount-ro <codex-home>/memories/.codex --unshare-user --unshare-pid --unshare-net --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…"
       ],
-      "title": "Command changed: `bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpf …` (+560 −536 chars) (linux/amd64)",
+      "title": "Command changed: `bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpf …` (+145 −127 chars) (linux/amd64)",
       "impact": "informational",
       "before": "bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --ro-bind <repo>/.git <repo>/.git --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <codex-home>/memories <codex-home>/memories --perms 555 --tmpfs <codex-home>/memories/.git --remount-ro <codex-home>/memories/.git --perms 555 --tmpfs <codex-home>/memories/.agents --remount-ro <codex-home>/memories/.agents --perms 555 --tmpfs <codex-home>/memories/.codex --remount-ro <codex-home>/memories/.codex --unshare-user --unshare-pid --unshare-net --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subpath\":\".git\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subp… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…",
       "after": "bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <codex-home>/memories <codex-home>/memories --perms 555 --tmpfs <codex-home>/memories/.git --remount-ro <codex-home>/memories/.git --perms 555 --tmpfs <codex-home>/memories/.agents --remount-ro <codex-home>/memories/.agents --perms 555 --tmpfs <codex-home>/memories/.codex --remount-ro <codex-home>/memories/.codex --unshare-user --unshare-pid --unshare-net --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…",
       "text_diff": "@@ -14,6 +14,12 @@\n --tmpfs <tmp>/.codex\n --remount-ro <tmp>/.codex\n --ro-bind <repo>/.git <repo>/.git\n+--perms 555\n+--tmpfs <repo>/.agents\n+--remount-ro <repo>/.agents\n+--perms 555\n+--tmpfs <repo>/.codex\n+--remount-ro <repo>/.codex\n --bind <repo> <repo>\n --ro-bind <repo>/.git <repo>/.git\n --perms 555\n@@ -39,7 +45,7 @@\n -- <install>/codex\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subpath\":\".git\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subp…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path…\n --apply-seccomp-then-exec\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n",
       "stats": {
-        "added_chars": 560,
-        "removed_chars": 536
+        "added_chars": 145,
+        "removed_chars": 127
       },
       "terma": null,
       "source": null,
@@ -4799,13 +4806,13 @@
         "exec",
         "bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <codex-home>/memories <codex-home>/memories --perms 555 --tmpfs <codex-home>/memories/.git --remount-ro <codex-home>/memories/.git --perms 555 --tmpfs <codex-home>/memories/.agents --remount-ro <codex-home>/memories/.agents --perms 555 --tmpfs <codex-home>/memories/.codex --remount-ro <codex-home>/memories/.codex --unshare-user --unshare-pid --unshare-net --proc /proc -- /usr/bin/true"
       ],
-      "title": "Command changed: `bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpf …` (+118 −0 chars) (linux/amd64)",
+      "title": "Command changed: `bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpf …` (+112 −0 chars) (linux/amd64)",
       "impact": "informational",
       "before": "bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --ro-bind <repo>/.git <repo>/.git --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <codex-home>/memories <codex-home>/memories --perms 555 --tmpfs <codex-home>/memories/.git --remount-ro <codex-home>/memories/.git --perms 555 --tmpfs <codex-home>/memories/.agents --remount-ro <codex-home>/memories/.agents --perms 555 --tmpfs <codex-home>/memories/.codex --remount-ro <codex-home>/memories/.codex --unshare-user --unshare-pid --unshare-net --proc /proc -- /usr/bin/true",
       "after": "bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --bind <codex-home>/memories <codex-home>/memories --perms 555 --tmpfs <codex-home>/memories/.git --remount-ro <codex-home>/memories/.git --perms 555 --tmpfs <codex-home>/memories/.agents --remount-ro <codex-home>/memories/.agents --perms 555 --tmpfs <codex-home>/memories/.codex --remount-ro <codex-home>/memories/.codex --unshare-user --unshare-pid --unshare-net --proc /proc -- /usr/bin/true",
       "text_diff": "@@ -14,6 +14,12 @@\n --tmpfs <tmp>/.codex\n --remount-ro <tmp>/.codex\n --ro-bind <repo>/.git <repo>/.git\n+--perms 555\n+--tmpfs <repo>/.agents\n+--remount-ro <repo>/.agents\n+--perms 555\n+--tmpfs <repo>/.codex\n+--remount-ro <repo>/.codex\n --bind <repo> <repo>\n --ro-bind <repo>/.git <repo>/.git\n --perms 555\n",
       "stats": {
-        "added_chars": 118,
+        "added_chars": 112,
         "removed_chars": 0
       },
       "terma": null,
@@ -4822,14 +4829,14 @@
         "exec",
         "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…"
       ],
-      "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+442 −536 chars) (linux/amd64)",
+      "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+33 −127 chars) (linux/amd64)",
       "impact": "informational",
       "before": "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subpath\":\".git\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subp… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…",
       "after": "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…",
       "text_diff": "@@ -1,7 +1,7 @@\n codex-linux-sandbox\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subpath\":\".git\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subp…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path…\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n __CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n",
       "stats": {
-        "added_chars": 442,
-        "removed_chars": 536
+        "added_chars": 33,
+        "removed_chars": 127
       },
       "terma": null,
       "source": null,
@@ -4845,14 +4852,14 @@
         "exec",
         "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…"
       ],
-      "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+442 −536 chars) (linux/amd64)",
+      "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+33 −127 chars) (linux/amd64)",
       "impact": "informational",
       "before": "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subpath\":\".git\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subp… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…",
       "after": "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_THREAD_ID-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_0=\"${ALL_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_0=\"${ALL_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_1=\"${BUNDLE_HTTPS_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_1=\"${BUNDLE_HTTPS_PROXY-}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_SET_2=\"${BUNDLE_HTTP_PROXY+x}\"\n__CODEX_SNAPSHOT_PROXY_OVERRIDE_2=\"${BUNDLE_HTTP_PROXY-}\"\n…",
       "text_diff": "@@ -1,7 +1,7 @@\n codex-linux-sandbox\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subpath\":\".git\"}},\"access\":\"read\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"project_roots\",\"subp…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\"},{\"path\":{\"type\":\"path…\n --apply-seccomp-then-exec\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_THREAD_ID+x}\"\n",
       "stats": {
-        "added_chars": 442,
-        "removed_chars": 536
+        "added_chars": 33,
+        "removed_chars": 127
       },
       "terma": null,
       "source": null,
@@ -4868,14 +4875,14 @@
         "exec",
         "git -c core.hooksPath=/dev/null -c core.fsmonitor=false remote get-url origin"
       ],
-      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false remote get-url origin` (+75 −25 chars) (linux/amd64)",
+      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false remote get-url origin` (+48 −0 chars) (linux/amd64)",
       "impact": "informational",
       "before": "git remote get-url origin",
       "after": "git -c core.hooksPath=/dev/null -c core.fsmonitor=false remote get-url origin",
       "text_diff": "@@ -1,1 +1,3 @@\n-git remote get-url origin\n+git\n+-c core.hooksPath=/dev/null\n+-c core.fsmonitor=false remote get-url origin\n",
       "stats": {
-        "added_chars": 75,
-        "removed_chars": 25
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -4891,14 +4898,14 @@
         "exec",
         "git -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD"
       ],
-      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD` (+63 −13 chars) (linux/amd64)",
+      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD` (+48 −0 chars) (linux/amd64)",
       "impact": "informational",
       "before": "git rev-parse --abbrev-ref HEAD",
       "after": "git -c core.hooksPath=/dev/null -c core.fsmonitor=false rev-parse --abbrev-ref HEAD",
       "text_diff": "@@ -1,2 +1,4 @@\n-git rev-parse\n+git\n+-c core.hooksPath=/dev/null\n+-c core.fsmonitor=false rev-parse\n --abbrev-ref HEAD\n",
       "stats": {
-        "added_chars": 63,
-        "removed_chars": 13
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,

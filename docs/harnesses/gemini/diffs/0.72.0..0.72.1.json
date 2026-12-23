@@ -11,6 +11,13 @@
     "url": "https://github.com/google-gemini/gemini-cli/releases/tag/v0.72.1",
     "text": "## What's Changed\n* fix(patch): cherry-pick d2d10b9 to release/v0.72.0-pr-30415 to patch version v0.72.0 and create version 0.72.1 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30593\n\n\n**Full Changelog**: https://github.com/google-gemini/gemini-cli/compare/v0.72.0...v0.72.1"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 98887897,
+      "after": 122296926
+    }
+  },
   "summary": {
     "changes": 3,
     "categories": {

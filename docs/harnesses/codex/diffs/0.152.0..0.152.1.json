@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.152.1",
     "text": "## Bug Fixes\n- Guardian approval review now honors Node REPL policies provided through model metadata.\n\n**Full Changelog**: https://github.com/openai/codex/compare/rust-v0.152.0...rust-v0.152.1"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 217812496,
+      "after": 217778592
+    }
+  },
   "summary": {
     "changes": 0,
     "categories": {},

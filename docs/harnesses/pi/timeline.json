@@ -61,7 +61,7 @@
           "id": "prompt.system.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+63 −0 chars)",
+          "title": "System prompt changed (+55 −0 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -519,7 +519,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+358 −249 chars)",
+          "title": "Full help text of `--help` changed (+175 −68 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -605,7 +605,7 @@
           "id": "config.options.showCacheMissNotices.description",
           "category": "config",
           "op": "changed",
-          "title": "showCacheMissNotices description changed (+35 −46 chars)",
+          "title": "showCacheMissNotices description changed (+23 −32 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -651,7 +651,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+355 −158 chars)",
+          "title": "Full help text of `--help` changed (+232 −49 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -910,7 +910,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+92 −76 chars)",
+          "title": "Full help text of `--help` changed (+17 −5 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -918,7 +918,7 @@
           "id": "cli.help.auth --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `auth --help` changed (+1386 −208 chars)",
+          "title": "Full help text of `auth --help` changed (+984 −92 chars)",
           "impact": "informational",
           "documented": false
         },

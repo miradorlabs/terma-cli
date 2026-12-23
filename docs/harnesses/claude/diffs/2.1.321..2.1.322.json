@@ -3,11 +3,18 @@
   "harness": "claude",
   "from": "2.1.321",
   "to": "2.1.322",
-  "generated_at": "2026-12-04T01:39:20.259633608Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "text": "- Added fast mode on Vertex in the global, us and eu regions, falling back to standard speed if Vertex refuses it"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 323686048,
+      "after": 323702464
+    }
   },
   "summary": {
     "changes": 1,
@@ -33,14 +40,14 @@
         "fastMode",
         "description"
       ],
-      "title": "fastMode description changed (+132 −72 chars)",
+      "title": "fastMode description changed (+49 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-When true, fast mode is enabled. When absent or false, fast mode is off.\n+When true, fast mode is enabled. When absent or false, fast mode is off. On Vertex a saved value is ignored: use /fast each session.\n",
       "stats": {
-        "added_chars": 132,
-        "removed_chars": 72
+        "added_chars": 49,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,

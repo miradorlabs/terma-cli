@@ -3,17 +3,24 @@
   "harness": "codex-desktop",
   "from": "26.1212.42035",
   "to": "26.1215.22330",
-  "generated_at": "2026-12-17T17:46:47.052490238Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1594683484,
+      "after": 1656235701
+    }
+  },
   "summary": {
-    "changes": 41,
+    "changes": 40,
     "categories": {
       "binary": 2,
       "cli": 15,
       "config": 9,
       "network": 3,
-      "prompt": 3,
+      "prompt": 2,
       "request": 1,
       "side_requests": 4,
       "storage": 4
@@ -22,7 +29,7 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 22,
-      "notable": 19
+      "notable": 18
     },
     "undocumented": null
   },
@@ -37,14 +44,14 @@
         "0",
         "text"
       ],
-      "title": "Injected context changed (+1798 −1861 chars)",
+      "title": "Injected context changed (+0 −59 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
-      "text_diff": "@@ -1,7 +1,5 @@\n <environment_context>\n   <cwd><home>/Documents/Codex/<date>/say-hello-terma-profile</cwd>\n   <shell>zsh</shell>\n-  <current_date><date></current_date>\n-  <timezone>GMT</timezone>\n-  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/16/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/16/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/16/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/16/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/16/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/16/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n+  <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/2026/12/17/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/12/17/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/12/17/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n </environment_context>\n",
+      "text_diff": "@@ -1,7 +1,5 @@\n <environment_context>\n   <cwd><home>/Documents/Codex/<date>/say-hello-terma-profile</cwd>\n   <shell>zsh</shell>\n-  <current_date><date></current_date>\n-  <timezone>GMT</timezone>\n   <filesystem><workspace_roots><root><home>/Documents/Codex</root><root><home>/Documents/Codex/<date>/say-hello-terma-profile</root><root><codex-home>/visualizations/<date>/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><home>/Documents/Codex</path></entry><entry access=\"write\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile</path></entry><entry access=\"write\"><path><codex-home>/visualizations/<date>/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><home>/Documents/Codex/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/<date>/<uuid>/.git</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/<date>/<uuid>/.agents</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/<date>/<uuid>/.codex</path></entry><entry access=\"read\"><path><home>/Documents/Codex/.aws</path></entry><entry access=\"read\"><path><home>/Documents/Codex/<date>/say-hello-terma-profile/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/<date>/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n </environment_context>\n",
       "stats": {
-        "added_chars": 1798,
-        "removed_chars": 1861
+        "added_chars": 0,
+        "removed_chars": 59
       },
       "terma": null,
       "source": null,
@@ -60,37 +67,14 @@
         "1",
         "text"
       ],
-      "title": "System prompt changed (+0 −453 chars)",
+      "title": "System prompt changed (+0 −395 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -24,12 +24,6 @@\n If you need clarification or approval, ask directly for the missing information or decision and explain any relevant consequence of the action.\n - When writing code to perform non-coding tasks--such as writing and running python to build slide artifacts--avoid mentioning or citing these intermediate code items. Just focus on outputs.\n - However, if the user asks for detail or it would help the user debug, you can still decide to dive into technical details.\n-\n-### Git\n-- When creating a worktree, use git worktree add under \"<codex-home>/worktrees\" using <name>/<repo>, then link the checkout to this chat.\n-Pass its path to attach_worktree from attachment_management or a Desktop attach_worktree that supports Git-created checkouts.\n-If neither supports this checkout and create_attachment is available, call create_attachment with attachment_type \"worktree\" and path.\n-If no tool can link the checkout, report its path.\n </app-context>\n \n In Persistent mode, when the requested result is ready and only follow-up monitoring remains, share the usable result in chat.\n",
       "stats": {
         "added_chars": 0,
-        "removed_chars": 453
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "prompt.system.3.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "system",
-        "3",
-        "text"
-      ],
-      "title": "System prompt changed (+180 −180 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -16,5 +16,5 @@\n # request_permissions Tool\n \n The built-in `request_permissions` tool is available in this session. Invoke it when you need to request additional `network` or `file_system` permissions before later shell-like commands need them. Request only the specific permissions required for the task.\n- The writable roots are `<codex-home>/visualizations/2026/12/16/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n+ The writable roots are `<codex-home>/visualizations/2026/12/17/<uuid>`, `<home>/Documents/Codex`, `<home>/Documents/Codex/<date>/say-hello-terma-profile`, `/private/tmp`, `<tmp>`.\n </permissions instructions>\n",
-      "stats": {
-        "added_chars": 180,
-        "removed_chars": 180
+        "removed_chars": 395
       },
       "terma": null,
       "source": null,
@@ -293,8 +277,8 @@
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Update Codex to the latest version\n+Update Codex to the latest version. If automatic updates are enabled, this also updates the managed background server. Restarting the server may interrupt active or queued work.\n",
       "stats": {
-        "added_chars": 177,
-        "removed_chars": 34
+        "added_chars": 122,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -309,14 +293,14 @@
         "help",
         "app-server --help"
       ],
-      "title": "Full help text of `app-server --help` changed (+319 −249 chars)",
+      "title": "Full help text of `app-server --help` changed (+48 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -16,18 +16,21 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n-      --startup-sign-out\n-          Sign out using the managed auth path before loading fresh startup requirements\n+      --log-dir <DIR>\n+          Directory for this server's SQLite logs\n \n       --enable <FEATURE>\n           Enable a feature (repeatable)\n \n-      --startup-oauth\n-          Serve startup requirements and configuration-server OAuth requests over standard input and\n-          output\n+      --startup-sign-out\n+          Sign out using the managed auth path before loading fresh startup requirements\n \n       --disable <FEATURE>\n           Disable a feature (repeatable)\n+\n+      --startup-oauth\n+          Serve startup requirements and configuration-server OAuth requests over standard input and\n+          output\n \n       --print-startup-config\n           Validate configuration and print requirements as JSON without starting the app server\n",
       "stats": {
-        "added_chars": 319,
-        "removed_chars": 249
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -331,14 +315,14 @@
         "help",
         "app-server -h"
       ],
-      "title": "Full help text of `app-server -h` changed (+247 −177 chars)",
+      "title": "Full help text of `app-server -h` changed (+48 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,15 +12,17 @@\n Options:\n   -c, --config <key=value>\n           Deprecated. Override a legacy configuration key\n-      --startup-sign-out\n-          Sign out using the managed auth path before loading fresh startup requirements\n+      --log-dir <DIR>\n+          Directory for this server's SQLite logs\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+      --startup-sign-out\n+          Sign out using the managed auth path before loading fresh startup requirements\n+      --disable <FEATURE>\n+          Disable a feature (repeatable)\n       --startup-oauth\n           Serve startup requirements and configuration-server OAuth requests over standard input and\n           output\n-      --disable <FEATURE>\n-          Disable a feature (repeatable)\n       --print-startup-config\n           Validate configuration and print requirements as JSON without starting the app server\n       --startup-client-info <STARTUP_CLIENT_INFO>\n",
       "stats": {
-        "added_chars": 247,
-        "removed_chars": 177
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -353,13 +337,13 @@
         "help",
         "exec --help"
       ],
-      "title": "Full help text of `exec --help` changed (+456 −0 chars)",
+      "title": "Full help text of `exec --help` changed (+319 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -22,8 +22,20 @@\n           Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n           Values are parsed as TOML or, if parsing fails, as literal strings.\n \n+      --subagents\n+          Enable subagent tools by default for a new local thread.\n+          \n+          With models that use the legacy tool selection, features.multi_agent=false can keep the\n+          tools disabled.\n+\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+\n+      --no-subagents\n+          Disable subagent tools by default for a new local thread.\n+          \n+          The thread can retain this choice on resume and fork. Enabling features.multi_agent_v2\n+          takes precedence over this preference.\n \n       --disable <FEATURE>\n           Disable a feature (repeatable)\n",
       "stats": {
-        "added_chars": 456,
+        "added_chars": 319,
         "removed_chars": 0
       },
       "terma": null,
@@ -375,13 +359,13 @@
         "help",
         "exec -h"
       ],
-      "title": "Full help text of `exec -h` changed (+168 −0 chars)",
+      "title": "Full help text of `exec -h` changed (+118 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -17,8 +17,12 @@\n Options:\n   -c, --config <key=value>\n           Deprecated. Override a legacy configuration key\n+      --subagents\n+          Enable subagent tools by default for a new local thread\n       --enable <FEATURE>\n           Enable a feature (repeatable)\n+      --no-subagents\n+          Disable subagent tools by default for a new local thread\n       --disable <FEATURE>\n           Disable a feature (repeatable)\n       --cloud\n",
       "stats": {
-        "added_chars": 168,
+        "added_chars": 118,
         "removed_chars": 0
       },
       "terma": null,
@@ -397,14 +381,14 @@
         "help",
         "update --help"
       ],
-      "title": "Full help text of `update --help` changed (+175 −34 chars)",
+      "title": "Full help text of `update --help` changed (+122 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,7 @@\n-Update Codex to the latest version\n+Update Codex to the latest version.\n+\n+If automatic updates are enabled, this also updates the managed background server. Restarting the\n+server may interrupt active or queued work.\n \n Usage: codex update [OPTIONS]\n \n",
       "stats": {
-        "added_chars": 175,
-        "removed_chars": 34
+        "added_chars": 122,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -461,7 +445,7 @@
       "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → [{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_na…",
       "impact": "notable",
       "before": null,
-      "after": "[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":2608}]",
+      "after": "[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"<tmp><uuid>.sock.mcp\",\"pid\":<n>}]",
       "text_diff": null,
       "terma": null,
       "source": null,
@@ -534,14 +518,14 @@
         "features.guardianv2.async_elastic_budgeting",
         "description"
       ],
-      "title": "features.guardianv2.async_elastic_budgeting description changed (+93 −74 chars)",
+      "title": "features.guardianv2.async_elastic_budgeting description changed (+67 −50 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Use the shared elastic limits for asynchronous scoring. Defaults to false.\n+Asynchronous scoring follows synchronous budgeting by default. Set false to use fixed limits.\n",
       "stats": {
-        "added_chars": 93,
-        "removed_chars": 74
+        "added_chars": 67,
+        "removed_chars": 50
       },
       "terma": null,
       "source": null,

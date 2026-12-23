@@ -3,22 +3,28 @@
   "harness": "claude-desktop",
   "from": "19.28495.0",
   "to": "19.28495.1",
-  "generated_at": "2026-12-22T16:22:06.316076652Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1150503713,
+      "after": 1150325769
+    }
+  },
   "summary": {
-    "changes": 13,
+    "changes": 12,
     "categories": {
       "model": 4,
       "network": 7,
-      "prompt": 1,
       "storage": 1
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 1,
-      "notable": 12
+      "notable": 11
     },
     "undocumented": null
   },
@@ -129,29 +135,6 @@
         ]
       },
       "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "prompt.context.2.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "2",
-        "text"
-      ],
-      "title": "Injected context changed (+53 −53 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"1b5a\">\n+<pasted_content id=\"37a8\">\n <prompt>\n-</pasted_content id=\"1b5a\">\n+</pasted_content id=\"37a8\">\n \n",
-      "stats": {
-        "added_chars": 53,
-        "removed_chars": 53
-      },
       "terma": null,
       "source": null,
       "documented": null

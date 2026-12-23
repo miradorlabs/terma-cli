@@ -3,11 +3,18 @@
   "harness": "copilot",
   "from": "1.0.127",
   "to": "1.0.128",
-  "generated_at": "2026-12-16T13:21:49.660268583Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
     "text": "- Add Agent Plugins 1.1 support, including portable hooks and skills, plus MCP profiles and extensions.\n- Attach WAV, MP3, M4A, WebM, and Ogg recordings to prompts when using GPT-6.3 Astra.\n- Let organizations configure new CLI sessions to prefer a user's saved model over the organization's default.\n- Switch to an available Copilot model when your current model is retired or disabled for your account.\n- Wait until active `!` shell commands finish before responding to background task completions.\n- Avoid a second approval prompt in Assisted Permissions when you approve an eligible shell command that accesses paths outside your workspace.\n- Copilot CLI can save and vote on memories even when a valid memory scope or vote direction matches a redacted value.\n- Prevent repeated automatic context compaction when it does not free up space, and skip compaction when switching models in sessions without enough conversation history.\n- Stop recurring schedules after eight consecutive access denials or invalid request bodies, with a warning that explains why\n- Remote CLI sessions follow the host's approval and plugin policies instead of applying policies from your local machine.\n- With device policy, Copilot enters the alternate screen after settings load. Terminal hosts that wait for alternate-screen entry must also handle process exit.\n- PowerShell commands start faster on Windows. On PowerShell 7.6 and later, Copilot-launched shells no longer support debugger attachment through the default named pipe.\n- The /model picker shows when models are loading and lets you retry if they fail to load.\n- Improve pasting non-PNG images from the clipboard, including Windows bitmaps\n- Assisted shell approval prompts summarize what long or compound commands do before you decide whether to run them.\n- Assisted Permissions prompts less often for eligible read-only PowerShell commands and Git commands that use `git -C` to inspect workspace directories.\n- Replace RUNNER_LOG_LEVEL_NONE, RUNNER_LOG_LEVEL_ERROR, RUNNER_LOG_LEVEL_WARNING, RUNNER_LOG_LEVEL_INFO, and RUNNER_LOG_LEVEL_DEBUG with RunnerLogLevel values."
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 226821760,
+      "after": 227594368
+    }
   },
   "summary": {
     "changes": 7,
@@ -38,14 +45,14 @@
         "--attachment",
         "description"
       ],
-      "title": "`copilot --attachment`: description changed (+105 −127 chars)",
+      "title": "`copilot --attachment`: description changed (+22 −39 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Attach a file (image or native document) to the initial prompt; only valid in non-interactive mode (can be used multiple times)\n+Attach an image, audio file or native document to the initial prompt in non-interactive mode (repeatable)\n",
       "stats": {
-        "added_chars": 105,
-        "removed_chars": 127
+        "added_chars": 22,
+        "removed_chars": 39
       },
       "terma": null,
       "source": null,
@@ -60,14 +67,14 @@
         "help",
         "--help"
       ],
-      "title": "Full help text of `--help` changed (+124 −155 chars)",
+      "title": "Full help text of `--help` changed (+22 −39 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -87,9 +87,8 @@\n           engages. Ignored, with a warning, when managed policy\n           blocks it. (env: COPILOT_ASSISTED_APPROVAL)\n       --attachment <path>\n-          Attach a file (image or native document) to the initial\n-          prompt; only valid in non-interactive mode (can be used\n-          multiple times)\n+          Attach an image, audio file or native document to the\n+          initial prompt in non-interactive mode (repeatable)\n       --auto-tier <preference>\n           Set the Auto routing profile by its exact advertised ID\n           (validated against the available catalog)\n",
       "stats": {
-        "added_chars": 124,
-        "removed_chars": 155
+        "added_chars": 22,
+        "removed_chars": 39
       },
       "terma": null,
       "source": null,
@@ -82,14 +89,14 @@
         "help",
         "help environment"
       ],
-      "title": "Full help text of `help environment` changed (+201 −201 chars)",
+      "title": "Full help text of `help environment` changed (+66 −65 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -230,7 +230,7 @@\n \n   `COPILOT_PROJECT_DIR`: the repository root, or the working directory outside a repository, in hooks (also as `CLAUDE_PROJECT_DIR`).\n \n-  `COPILOT_PLUGIN_ROOT`, `COPILOT_PLUGIN_DATA`: a plugin's installation directory and its data directory, in that plugin's hooks (also as `PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT`, and `CLAUDE_PLUGIN_DATA`).\n+  `COPILOT_PLUGIN_ROOT`, `COPILOT_PLUGIN_DATA`: plugin paths in hooks (`PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT`, `CLAUDE_PLUGIN_DATA`). Agent Plugins hooks and stdio MCP get `PLUGIN_ROOT` and `PLUGIN_DATA`.\n \n   `COPILOT_HOOK_DIR`: in a command hook, the directory of the file that defines it.\n \n",
       "stats": {
-        "added_chars": 201,
-        "removed_chars": 201
+        "added_chars": 66,
+        "removed_chars": 65
       },
       "terma": null,
       "source": null,

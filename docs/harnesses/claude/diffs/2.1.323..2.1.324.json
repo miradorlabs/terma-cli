@@ -3,9 +3,16 @@
   "harness": "claude",
   "from": "2.1.323",
   "to": "2.1.324",
-  "generated_at": "2026-12-18T11:07:28.024265076Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 344369984,
+      "after": 348014368
+    }
+  },
   "summary": {
     "changes": 37,
     "categories": {
@@ -32,14 +39,14 @@
         "2",
         "text"
       ],
-      "title": "Injected context changed (+275 −266 chars)",
+      "title": "Injected context changed (+7 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -78,7 +78,7 @@\n - run: Launch and drive this project's app to see a change working.\n Use when asked to run, start, or screenshot the app, or to confirm a change works in the real app (not just tests).\n First looks for a project skill that already covers launching the app; otherwise falls back to built-in patterns per project type (CLI, server, TUI, Electron, browser-driven, library).\n-- plugin-authoring: Make a mod: a change to Claude's own interface or behaviour, such as a panel or pane that stays beside the chat and updates, a band, status line, toast, slash command, or hook on tool calls. Use to make, change or debug a mod or its hooks module.\n+- plugin-authoring: Make a mod: a change to Claude's own interface or behaviour, such as a theme, a panel or pane that stays beside the chat and updates, a band, status line, toast, slash command, or hook on tool calls. Use to make, change or debug a mod or its hooks module.\n - init: Initialize a new CLAUDE.md file with codebase documentation\n - security-review: Complete a security review of the pending changes on the current branch\n \n",
       "stats": {
-        "added_chars": 275,
-        "removed_chars": 266
+        "added_chars": 7,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -56,14 +63,14 @@
         "2",
         "text"
       ],
-      "title": "Interactive session's injected context changed (+275 −266 chars)",
+      "title": "Interactive session's injected context changed (+7 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -83,7 +83,7 @@\n - run: Launch and drive this project's app to see a change working.\n Use when asked to run, start, or screenshot the app, or to confirm a change works in the real app (not just tests).\n First looks for a project skill that already covers launching the app; otherwise falls back to built-in patterns per project type (CLI, server, TUI, Electron, browser-driven, library).\n-- plugin-authoring: Make a mod: a change to Claude's own interface or behaviour, such as a panel or pane that stays beside the chat and updates, a band, status line, toast, slash command, or hook on tool calls. Use to make, change or debug a mod or its hooks module.\n+- plugin-authoring: Make a mod: a change to Claude's own interface or behaviour, such as a theme, a panel or pane that stays beside the chat and updates, a band, status line, toast, slash command, or hook on tool calls. Use to make, change or debug a mod or its hooks module.\n - init: Initialize a new CLAUDE.md file with codebase documentation\n - security-review: Complete a security review of the pending changes on the current branch\n \n",
       "stats": {
-        "added_chars": 275,
-        "removed_chars": 266
+        "added_chars": 7,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -98,14 +105,14 @@
         "additionalMarketplaces.<name>.pluginDigests",
         "description"
       ],
-      "title": "additionalMarketplaces.<name>.pluginDigests description changed (+220 −1136 chars)",
+      "title": "additionalMarketplaces.<name>.pluginDigests description changed (+147 −918 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,8 +1,1 @@\n-Managed settings only: the plugins of this marketplace that an organization delivers with its own tier, by plugin name, each with the digests of its releases.\n-A plugin also enabled and listed in prependPlugins or appendPlugins by managed settings the session vouches for loads its hooks module only from a folder that proves one of them, and is then seated in that tier; any other copy does not load.\n-A digest is sha256- and the base64 SHA-256 of, for every regular file in the folder in UTF-16 code unit order of its path, not normalized, \"f PATH\" NUL BYTE-LENGTH NUL BYTES, with / in paths; .git, .in_use, .orphaned_at, .claude-plugin-link, .claude-directory-proof.json and .links_materialized at the root are left out.\n-The plugin keeps its manifest at .claude-plugin/plugin.json and names one module in hooks/hooks.json.\n-A string of any other form, or a list that is empty or of any other shape, matches no folder.\n-A symbolic link, or a surface module, proves nothing.\n-A proved plugin ships bundled with no install step: the digest covers the whole folder, node_modules included.\n-A checkout whose line endings were converted proves nothing.\n+Deprecated and ignored: settings that hold it still load. A plugin takes the organization tier when managed settings enable it, declare its marketplace with a remote source and list it in prependPlugins or appendPlugins.\n",
       "stats": {
-        "added_chars": 220,
-        "removed_chars": 1136
+        "added_chars": 147,
+        "removed_chars": 918
       },
       "terma": null,
       "source": null,
@@ -121,14 +128,14 @@
         "additionalMarketplaces.<name>.source.ref",
         "description"
       ],
-      "title": "additionalMarketplaces.<name>.source.ref description changed (+431 −89 chars)",
+      "title": "additionalMarketplaces.<name>.source.ref description changed (+288 −2 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,6 @@\n-Git branch or tag to use (e.g., \"main\", \"v1.0.0\"). Defaults to repository default branch.\n+Git branch, tag or full commit id to use (e.g., \"main\", \"v1.0.0\").\n+Defaults to repository default branch.\n+A full commit id (40 or 64 lowercase hex digits) holds the marketplace at that commit: refreshes and auto-updates do not move it.\n+A branch or tag of the repository must hold the commit.\n+Plugins listed with a remote source follow that source unless they name a `sha`.\n+Reserved Anthropic marketplace names do not accept a commit id.\n",
       "stats": {
-        "added_chars": 431,
-        "removed_chars": 89
+        "added_chars": 288,
+        "removed_chars": 2
       },
       "terma": null,
       "source": null,
@@ -144,14 +151,14 @@
         "allowedMarketplaces[].ref",
         "description"
       ],
-      "title": "allowedMarketplaces[].ref description changed (+431 −89 chars)",
+      "title": "allowedMarketplaces[].ref description changed (+288 −2 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,6 @@\n-Git branch or tag to use (e.g., \"main\", \"v1.0.0\"). Defaults to repository default branch.\n+Git branch, tag or full commit id to use (e.g., \"main\", \"v1.0.0\").\n+Defaults to repository default branch.\n+A full commit id (40 or 64 lowercase hex digits) holds the marketplace at that commit: refreshes and auto-updates do not move it.\n+A branch or tag of the repository must hold the commit.\n+Plugins listed with a remote source follow that source unless they name a `sha`.\n+Reserved Anthropic marketplace names do not accept a commit id.\n",
       "stats": {
-        "added_chars": 431,
-        "removed_chars": 89
+        "added_chars": 288,
+        "removed_chars": 2
       },
       "terma": null,
       "source": null,
@@ -167,14 +174,14 @@
         "blockedMarketplaces",
         "description"
       ],
-      "title": "blockedMarketplaces description changed (+260 −162 chars)",
+      "title": "blockedMarketplaces description changed (+79 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,4 @@\n Enterprise blocklist of marketplace sources.\n When set in managed settings, these sources are blocked from being added as marketplaces.\n-Entries match exactly, except that a github entry may use the owner-wildcard form {\"source\":\"github\",\"repo\":\"owner/*\"} to block every repository under that owner.\n+Entries match exactly, except that a github entry may use the owner-wildcard form {\"source\":\"github\",\"repo\":\"owner/*\"} to block every repository under that owner, and an entry naming a branch or tag in `ref` also blocks every full commit id in that repository.\n The check happens BEFORE downloading, so blocked sources never touch the filesystem.\n",
       "stats": {
-        "added_chars": 260,
-        "removed_chars": 162
+        "added_chars": 79,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -190,13 +197,13 @@
         "disableClaudeAiConnectors",
         "description"
       ],
-      "title": "disableClaudeAiConnectors description changed (+182 −0 chars)",
+      "title": "disableClaudeAiConnectors description changed (+149 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n When true in any settings source, claude.ai MCP cloud connectors are not auto-fetched or connected, and a claudeai-proxy server passed explicitly (e.g.\n via --mcp-config or the SDK mcpServers option) does not connect either.\n+Where a managed or served source sets it, the connectors that the desktop app's Code tab hands to a session do not connect either, from the app version that shows them as turned off.\n Any-source-true wins: a project can opt out, but a project-level false cannot override a user-level true.\n",
       "stats": {
-        "added_chars": 182,
+        "added_chars": 149,
         "removed_chars": 0
       },
       "terma": null,
@@ -274,14 +281,14 @@
         "extraKnownMarketplaces.<name>.pluginDigests",
         "description"
       ],
-      "title": "extraKnownMarketplaces.<name>.pluginDigests description changed (+220 −1136 chars)",
+      "title": "extraKnownMarketplaces.<name>.pluginDigests description changed (+147 −918 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,8 +1,1 @@\n-Managed settings only: the plugins of this marketplace that an organization delivers with its own tier, by plugin name, each with the digests of its releases.\n-A plugin also enabled and listed in prependPlugins or appendPlugins by managed settings the session vouches for loads its hooks module only from a folder that proves one of them, and is then seated in that tier; any other copy does not load.\n-A digest is sha256- and the base64 SHA-256 of, for every regular file in the folder in UTF-16 code unit order of its path, not normalized, \"f PATH\" NUL BYTE-LENGTH NUL BYTES, with / in paths; .git, .in_use, .orphaned_at, .claude-plugin-link, .claude-directory-proof.json and .links_materialized at the root are left out.\n-The plugin keeps its manifest at .claude-plugin/plugin.json and names one module in hooks/hooks.json.\n-A string of any other form, or a list that is empty or of any other shape, matches no folder.\n-A symbolic link, or a surface module, proves nothing.\n-A proved plugin ships bundled with no install step: the digest covers the whole folder, node_modules included.\n-A checkout whose line endings were converted proves nothing.\n+Deprecated and ignored: settings that hold it still load. A plugin takes the organization tier when managed settings enable it, declare its marketplace with a remote source and list it in prependPlugins or appendPlugins.\n",
       "stats": {
-        "added_chars": 220,
-        "removed_chars": 1136
+        "added_chars": 147,
+        "removed_chars": 918
       },
       "terma": null,
       "source": null,
@@ -297,14 +304,14 @@
         "extraKnownMarketplaces.<name>.source.ref",
         "description"
       ],
-      "title": "extraKnownMarketplaces.<name>.source.ref description changed (+431 −89 chars)",
+      "title": "extraKnownMarketplaces.<name>.source.ref description changed (+288 −2 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,6 @@\n-Git branch or tag to use (e.g., \"main\", \"v1.0.0\"). Defaults to repository default branch.\n+Git branch, tag or full commit id to use (e.g., \"main\", \"v1.0.0\").\n+Defaults to repository default branch.\n+A full commit id (40 or 64 lowercase hex digits) holds the marketplace at that commit: refreshes and auto-updates do not move it.\n+A branch or tag of the repository must hold the commit.\n+Plugins listed with a remote source follow that source unless they name a `sha`.\n+Reserved Anthropic marketplace names do not accept a commit id.\n",
       "stats": {
-        "added_chars": 431,
-        "removed_chars": 89
+        "added_chars": 288,
+        "removed_chars": 2
       },
       "terma": null,
       "source": null,
@@ -320,14 +327,14 @@
         "prependPlugins",
         "description"
       ],
-      "title": "prependPlugins description changed (+312 −178 chars)",
+      "title": "prependPlugins description changed (+111 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,5 +1,5 @@\n Managed plugins (plugin@marketplace ids that managed enabledPlugins sets true) whose hooks run first, outermost, in the listed order: the first id listed sees every event before any other plugin and every result after it.\n-Managed plugins not listed here or in appendPlugins follow the listed ones; user, project and marketplace plugins come after those; then appendPlugins; then the built-in plugins.\n+Managed plugins read in place from a local folder managed settings name, and not listed here or in appendPlugins, follow the listed ones; user, project and marketplace plugins come after those, with a managed plugin from a remote marketplace that neither key lists; then appendPlugins; then the built-in plugins.\n The bundled cc-plugin-sec-default@builtin seats itself outermost (on a machine with managed settings and for Team and Enterprise organizations) unless this list is set, in which case list it where it should sit or leave it out.\n Name it there as sec-default@builtin, the id every release reads, for as long as any machine in the organization may run a release from before its rename; a release that knows the new id reads either.\n Any other id that is not an enabled managed plugin is skipped; an id listed in both keys is prepended.\n",
       "stats": {
-        "added_chars": 312,
-        "removed_chars": 178
+        "added_chars": 111,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -385,13 +392,13 @@
         "sandbox.autoAllowBashIfSandboxed",
         "description"
       ],
-      "title": "sandbox.autoAllowBashIfSandboxed description changed (+313 −0 chars)",
+      "title": "sandbox.autoAllowBashIfSandboxed description changed (+263 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,3 @@\n-\n+macOS and Linux/WSL only: approve a Bash command that will run inside the sandbox without a permission prompt, unless a deny rule, a command-specific ask rule or a safety check stops it.\n+Default: false, so sandboxed commands go through the same permission flow as any other command.\n+Has no effect on native Windows.\n",
       "stats": {
-        "added_chars": 313,
+        "added_chars": 263,
         "removed_chars": 0
       },
       "terma": null,
@@ -408,14 +415,14 @@
         "strictKnownMarketplaces[].ref",
         "description"
       ],
-      "title": "strictKnownMarketplaces[].ref description changed (+431 −89 chars)",
+      "title": "strictKnownMarketplaces[].ref description changed (+288 −2 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,6 @@\n-Git branch or tag to use (e.g., \"main\", \"v1.0.0\"). Defaults to repository default branch.\n+Git branch, tag or full commit id to use (e.g., \"main\", \"v1.0.0\").\n+Defaults to repository default branch.\n+A full commit id (40 or 64 lowercase hex digits) holds the marketplace at that commit: refreshes and auto-updates do not move it.\n+A branch or tag of the repository must hold the commit.\n+Plugins listed with a remote source follow that source unless they name a `sha`.\n+Reserved Anthropic marketplace names do not accept a commit id.\n",
       "stats": {
-        "added_chars": 431,
-        "removed_chars": 89
+        "added_chars": 288,
+        "removed_chars": 2
       },
       "terma": null,
       "source": null,
@@ -686,14 +693,14 @@
         "exec",
         "/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh\n      # No user config file to source\n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n\n      \n\n      \n      cat >> \"$SNAPSHOT_FILE\" << 'CLAUDE_CODE_END_<id>'\n# Check for rg availability\nif ! hash rg 2>/dev/null && ! typeset -f rg >/dev/null 2>&1; then\n  function rg {\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=rg <install>/claude ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <install>/claude ${1+\"$@\"}\n  else\n    (exec -a rg <install>/claude ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n  else\n    (exec -a rg <home>/.local/bin/claude ${1+\"$@\"})\n  fi\n  else command rg ${1+\"$@\"}; fi\n}\nfi\n# Shadow find/grep with embedded bfs/ugrep\nunalias find 2>/dev/null || true\nunalias grep 2>/dev/null || true\nfunction find {\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  else command find ${1+\"$@\"}; fi\n}\nfunction grep {\n  local _cc_a\n  for _cc_a in ${1+\"$@\"}; do\n    case \"$_cc_a\" in -*-filter*|-*-pager*|-*-view*|-*-format-open*|-*-config*|---*|-@*|-*-save-config*|-[Zz]*|-[!-]*[Zz]*|--null|--null-data) command grep ${1+\"$@\"}; return ;; esac\n  done\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (exec -a ugrep <install>/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (exec -a ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  else command grep ${1+\"$@\"}; fi\n}\n# Shadow pkill to refuse patterns matching the CLI process\nunalias pkill 2>/dev/null || true\nfunction pkill {\n  if [ -n \"${CLAUDE_PID:-}\" ] && [ -r \"/proc/${CLAUDE_PID}/comm\" ]; then\n    local _cc_skip=\"\" _cc_a\n    local -a _cc_probe=()\n    for _cc_a in ${1+\"$@\"}; do\n      if [ -n \"$_cc_skip\" ]; then _cc_skip=\"\"; continue; fi\n      case \"$_cc_a\" in\n        --signal) _cc_skip=1 ;;\n        --signal=*|-e|--echo) ;;\n        -[0-9]*) ;;\n        -[PUGOF]?*) _cc_probe+=(\"$_cc_a\") ;;\n        -[ABCDEFGHIJKLMNOPQRSTUVWXYZ][ABCDEFGHIJKLMNOPQRSTUVWXYZ0-9]*) ;;\n        *) _cc_probe+=(\"$_cc_a\") ;;\n      esac\n    done\n    if command pgrep ${_cc_probe[@]+\"${_cc_probe[@]}\"} 2>/dev/null | command grep -qx \"${CLAUDE_PID}\"; then\n      printf 'pkill: refusing to run — this pattern matches the Claude CLI process (PID %s). Narrow the pattern, or target your own children with `pkill -P $$ ...`.\\n' \"${CLAUDE_PID}\" >&2\n      return 1\n    fi\n  fi\n  command pkill ${1+\"$@\"}\n}\nexport PATH=<path>\nCLAUDE_CODE_END_<id>\n  \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    "
       ],
-      "title": "Command changed: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (+1991 −710 chars) (darwin/arm64)",
+      "title": "Command changed: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (+1645 −508 chars) (darwin/arm64)",
       "impact": "informational",
       "before": "/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh\n      # No user config file to source\n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n\n      \n\n      \n      cat >> \"$SNAPSHOT_FILE\" << 'CLAUDE_CODE_END_<id>'\n# Check for rg availability\nif ! hash rg 2>/dev/null && ! typeset -f rg >/dev/null 2>&1; then\n  function rg {\n  local _cc_bin=\"${CLAUDE_CODE_EXECPATH:-}\"\n  [[ -x $_cc_bin ]] || _cc_bin=<home>/.local/bin/claude\n  if [[ ! -x $_cc_bin ]]; then command rg ${1+\"$@\"}; return; fi\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=rg \"$_cc_bin\" ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg \"$_cc_bin\" ${1+\"$@\"}\n  else\n    (exec -a rg \"$_cc_bin\" ${1+\"$@\"})\n  fi\n}\nfi\n# Shadow find/grep with embedded bfs/ugrep\nunalias find 2>/dev/null || true\nunalias grep 2>/dev/null || true\nfunction find {\n  local _cc_bin=\"${CLAUDE_CODE_EXECPATH:-}\"\n  [[ -x $_cc_bin ]] || _cc_bin=<home>/.local/bin/claude\n  if [[ ! -x $_cc_bin ]]; then command find ${1+\"$@\"}; return; fi\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=bfs \"$_cc_bin\" -S dfs -regextype findutils-default ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs \"$_cc_bin\" -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs \"$_cc_bin\" -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n}\nfunction grep {\n  local _cc_a\n  for _cc_a in ${1+\"$@\"}; do\n    case \"$_cc_a\" in -*-filter*|-*-pager*|-*-view*|-*-format-open*|-*-config*|---*|-@*|-*-save-config*|-[Zz]*|-[!-]*[Zz]*|--null|--null-data) command grep ${1+\"$@\"}; return ;; esac\n  done\n  local _cc_bin=\"${CLAUDE_CODE_EXECPATH:-}\"\n  [[ -x $_cc_bin ]] || _cc_bin=<home>/.local/bin/claude\n  if [[ ! -x $_cc_bin ]]; then command grep ${1+\"$@\"}; return; fi\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=ugrep \"$_cc_bin\" -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep \"$_cc_bin\" -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (exec -a ugrep \"$_cc_bin\" -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n}\n# Shadow pkill to refuse patterns matching the CLI process\nunalias pkill 2>/dev/null || true\nfunction pkill {\n  if [ -n \"${CLAUDE_PID:-}\" ] && [ -r \"/proc/${CLAUDE_PID}/comm\" ]; then\n    local _cc_skip=\"\" _cc_a\n    local -a _cc_probe=()\n    for _cc_a in ${1+\"$@\"}; do\n      if [ -n \"$_cc_skip\" ]; then _cc_skip=\"\"; continue; fi\n      case \"$_cc_a\" in\n        --signal) _cc_skip=1 ;;\n        --signal=*|-e|--echo) ;;\n        -[0-9]*) ;;\n        -[PUGOF]?*) _cc_probe+=(\"$_cc_a\") ;;\n        -[ABCDEFGHIJKLMNOPQRSTUVWXYZ][ABCDEFGHIJKLMNOPQRSTUVWXYZ0-9]*) ;;\n        *) _cc_probe+=(\"$_cc_a\") ;;\n      esac\n    done\n    if command pgrep ${_cc_probe[@]+\"${_cc_probe[@]}\"} 2>/dev/null | command grep -qx \"${CLAUDE_PID}\"; then\n      printf 'pkill: refusing to run — this pattern matches the Claude CLI process (PID %s). Narrow the pattern, or target your own children with `pkill -P $$ ...`.\\n' \"${CLAUDE_PID}\" >&2\n      return 1\n    fi\n  fi\n  command pkill ${1+\"$@\"}\n}\nexport PATH=<path>\nCLAUDE_CODE_END_<id>\n  \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ",
       "after": "/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh\n      # No user config file to source\n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n\n      \n\n      \n      cat >> \"$SNAPSHOT_FILE\" << 'CLAUDE_CODE_END_<id>'\n# Check for rg availability\nif ! hash rg 2>/dev/null && ! typeset -f rg >/dev/null 2>&1; then\n  function rg {\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=rg <install>/claude ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <install>/claude ${1+\"$@\"}\n  else\n    (exec -a rg <install>/claude ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n  else\n    (exec -a rg <home>/.local/bin/claude ${1+\"$@\"})\n  fi\n  else command rg ${1+\"$@\"}; fi\n}\nfi\n# Shadow find/grep with embedded bfs/ugrep\nunalias find 2>/dev/null || true\nunalias grep 2>/dev/null || true\nfunction find {\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  else command find ${1+\"$@\"}; fi\n}\nfunction grep {\n  local _cc_a\n  for _cc_a in ${1+\"$@\"}; do\n    case \"$_cc_a\" in -*-filter*|-*-pager*|-*-view*|-*-format-open*|-*-config*|---*|-@*|-*-save-config*|-[Zz]*|-[!-]*[Zz]*|--null|--null-data) command grep ${1+\"$@\"}; return ;; esac\n  done\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (exec -a ugrep <install>/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} ]]; then\n    ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (exec -a ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  else command grep ${1+\"$@\"}; fi\n}\n# Shadow pkill to refuse patterns matching the CLI process\nunalias pkill 2>/dev/null || true\nfunction pkill {\n  if [ -n \"${CLAUDE_PID:-}\" ] && [ -r \"/proc/${CLAUDE_PID}/comm\" ]; then\n    local _cc_skip=\"\" _cc_a\n    local -a _cc_probe=()\n    for _cc_a in ${1+\"$@\"}; do\n      if [ -n \"$_cc_skip\" ]; then _cc_skip=\"\"; continue; fi\n      case \"$_cc_a\" in\n        --signal) _cc_skip=1 ;;\n        --signal=*|-e|--echo) ;;\n        -[0-9]*) ;;\n        -[PUGOF]?*) _cc_probe+=(\"$_cc_a\") ;;\n        -[ABCDEFGHIJKLMNOPQRSTUVWXYZ][ABCDEFGHIJKLMNOPQRSTUVWXYZ0-9]*) ;;\n        *) _cc_probe+=(\"$_cc_a\") ;;\n      esac\n    done\n    if command pgrep ${_cc_probe[@]+\"${_cc_probe[@]}\"} 2>/dev/null | command grep -qx \"${CLAUDE_PID}\"; then\n      printf 'pkill: refusing to run — this pattern matches the Claude CLI process (PID %s). Narrow the pattern, or target your own children with `pkill -P $$ ...`.\\n' \"${CLAUDE_PID}\" >&2\n      return 1\n    fi\n  fi\n  command pkill ${1+\"$@\"}\n}\nexport PATH=<path>\nCLAUDE_CODE_END_<id>\n  \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ",
       "text_diff": "@@ -22,46 +22,70 @@\n if ! hash rg 2>/dev/null && ! typeset\n -f rg >/dev/null 2>&1; then\n   function rg {\n-  local _cc_bin=\"${CLAUDE_CODE_EXECPATH:-}\"\n-  [[\n--x $_cc_bin ]] || _cc_bin=<home>/.local/bin/claude\n-  if [[ !\n--x $_cc_bin ]]; then command rg ${1+\"$@\"}; return; fi\n   if [[\n+-x <install>/claude ]]; then\n+  if [[\n -n ${ZSH_VERSION:-} ]]; then\n-    ARGV0=rg \"$_cc_bin\" ${1+\"$@\"}\n+    ARGV0=rg <install>/claude ${1+\"$@\"}\n   elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n-    ARGV0=rg \"$_cc_bin\" ${1+\"$@\"}\n+    ARGV0=rg <install>/claude ${1+\"$@\"}\n   else\n     (exec\n--a rg \"$_cc_bin\" ${1+\"$@\"})\n+-a rg <install>/claude ${1+\"$@\"})\n   fi\n+  elif [[\n+-x <home>/.local/bin/claude ]]; then\n+  if [[\n+-n ${ZSH_VERSION:-} ]]; then\n+    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n+  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n+    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n+  else\n+    (exec\n+-a rg <home>/.local/bin/claude ${1+\"$@\"})\n+  fi\n+  else command rg ${1+\"$@\"}; fi\n }\n fi\n # Shadow find/grep with embedded bfs/ugrep\n unalias find 2>/dev/null || true\n unalias grep 2>/dev/null || true\n function find {\n-  local _cc_bin=\"${CLAUDE_CODE_EXECPATH:-}\"\n-  [[\n--x $_cc_bin ]] || _cc_bin=<home>/.local/bin/claude\n-  if [[ !\n--x $_cc_bin ]]; then command find ${1+\"$@\"}; return; fi\n   if [[\n+-x <install>/claude ]]; then\n+  if [[\n -n ${ZSH_VERSION:-} ]]; then\n-    ARGV0=bfs \"$_cc_bin\"\n+    ARGV0=bfs <install>/claude\n -S dfs\n -regextype findutils-default ${1+\"$@\"}\n   elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n-    ARGV0=bfs \"$_cc_bin\"\n+    ARGV0=bfs <install>/claude\n -S dfs\n -regextype findutils-default ${1+\"$@\"}\n   else\n     (exec\n--a bfs \"$_cc_bin\"\n+-a bfs <install>/claude\n -S dfs\n -regextype findutils-default ${1+\"$@\"})\n   fi\n+  elif [[\n+-x <home>/.local/bin/claude ]]; then\n+  if [[\n+-n ${ZSH_VERSION:-} ]]; then\n+    ARGV0=bfs <home>/.local/bin/claude\n+-S dfs\n+-regextype findutils-default ${1+\"$@\"}\n+  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n+    ARGV0=bfs <home>/.local/bin/claude\n+-S dfs\n+-regextype findutils-default ${1+\"$@\"}\n+  else\n+    (exec\n+-a bfs <home>/.local/bin/claude\n+-S dfs\n+-regextype findutils-default ${1+\"$@\"})\n+  fi\n+  else command find ${1+\"$@\"}; fi\n }\n function grep {\n   local _cc_a\n@@ -69,14 +93,11 @@\n     case \"$_cc_a\" in\n -*-filter*|-*-pager*|-*-view*|-*-format-open*|-*-config*|---*|-@*|-*-save-config*|-[Zz]*|-[!-]*[Zz]*|--null|--null-data) command grep ${1+\"$@\"}; return ;; esac\n   done\n-  local _cc_bin=\"${CLAUDE_CODE_EXECPATH:-}\"\n-  [[\n--x $_cc_bin ]] || _cc_bin=<home>/.local/bin/claude\n-  if [[ !\n--x $_cc_bin ]]; then command grep ${1+\"$@\"}; return; fi\n   if [[\n+-x <install>/claude ]]; then\n+  if [[\n -n ${ZSH_VERSION:-} ]]; then\n-    ARGV0=ugrep \"$_cc_bin\"\n+    ARGV0=ugrep <install>/claude\n -G\n --ignore-files\n --hidden\n@@ -88,7 +109,7 @@\n --exclude-dir=.jj\n --exclude-dir=.sl ${1+\"$@\"}\n   elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n-    ARGV0=ugrep \"$_cc_bin\"\n+    ARGV0=ugrep <install>/claude\n -G\n --ignore-files\n --hidden\n@@ -101,7 +122,7 @@\n --exclude-dir=.sl ${1+\"$@\"}\n   else\n     (exec\n--a ugrep \"$_cc_bin\"\n+-a ugrep <install>/claude\n -G\n --ignore-files\n --hidden\n@@ -113,6 +134,48 @@\n --exclude-dir=.jj\n --exclude-dir=.sl ${1+\"$@\"})\n   fi\n+  elif [[\n+-x <home>/.local/bin/claude ]]; then\n+  if [[\n+-n ${ZSH_VERSION:-} ]]; then\n+    ARGV0=ugrep <home>/.local/bin/claude\n+-G\n+--ignore-files\n+--hidden\n+-I\n+--exclude-dir=.git\n+--exclude-dir=.svn\n+--exclude-dir=.hg\n+--exclude-dir=.bzr\n+--exclude-dir=.jj\n+--exclude-dir=.sl ${1+\"$@\"}\n+  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n+    ARGV0=ugrep <home>/.local/bin/claude\n+-G\n+--ignore-files\n+--hidden\n+-I\n+--exclude-dir=.git\n+--exclude-dir=.svn\n+--exclude-dir=.hg\n+--exclude-dir=.bzr\n+--exclude-dir=.jj\n+--exclude-dir=.sl ${1+\"$@\"}\n+  else\n+    (exec\n+-a ugrep <home>/.local/bin/claude\n+-G\n+--ignore-files\n+--hidden\n+-I\n+--exclude-dir=.git\n+--exclude-dir=.svn\n+--exclude-dir=.hg\n+--exclude-dir=.bzr\n+--exclude-dir=.jj\n+--exclude-dir=.sl ${1+\"$@\"})\n+  fi\n+  else command grep ${1+\"$@\"}; fi\n }\n # Shadow pkill to refuse patterns matching the CLI process\n unalias pkill 2>/dev/null || true\n",
       "stats": {
-        "added_chars": 1991,
-        "removed_chars": 710
+        "added_chars": 1645,
+        "removed_chars": 508
       },
       "terma": null,
       "source": null,
@@ -709,14 +716,14 @@
         "exec",
         "git -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never ls-files --error-unmatch -- :(icase).claude/settings.local.json"
       ],
-      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file. …` (+68 −18 chars) (darwin/arm64)",
+      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file. …` (+56 −7 chars) (darwin/arm64)",
       "impact": "informational",
       "before": "git -c core.hooksPath=/dev/null -c core.fsmonitor= -C <repo> ls-files --error-unmatch -- :(icase).claude/settings.local.json",
       "after": "git -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never ls-files --error-unmatch -- :(icase).claude/settings.local.json",
       "text_diff": "@@ -1,6 +1,7 @@\n git\n -c core.hooksPath=/dev/null\n -c core.fsmonitor=\n--C <repo> ls-files\n+-c safe.bareRepository=explicit\n+-c protocol.file.allow=never ls-files\n --error-unmatch\n -- :(icase).claude/settings.local.json\n",
       "stats": {
-        "added_chars": 68,
-        "removed_chars": 18
+        "added_chars": 56,
+        "removed_chars": 7
       },
       "terma": null,
       "source": null,
@@ -805,14 +812,14 @@
         "exec",
         "git -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never ls-files --error-unmatch -- :(icase).claude/settings.local.json"
       ],
-      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file. …` (+68 −18 chars) (linux/amd64)",
+      "title": "Command changed: `git -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file. …` (+56 −7 chars) (linux/amd64)",
       "impact": "informational",
       "before": "git -c core.hooksPath=/dev/null -c core.fsmonitor= -C <repo> ls-files --error-unmatch -- :(icase).claude/settings.local.json",
       "after": "git -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never ls-files --error-unmatch -- :(icase).claude/settings.local.json",
       "text_diff": "@@ -1,6 +1,7 @@\n git\n -c core.hooksPath=/dev/null\n -c core.fsmonitor=\n--C <repo> ls-files\n+-c safe.bareRepository=explicit\n+-c protocol.file.allow=never ls-files\n --error-unmatch\n -- :(icase).claude/settings.local.json\n",
       "stats": {
-        "added_chars": 68,
-        "removed_chars": 18
+        "added_chars": 56,
+        "removed_chars": 7
       },
       "terma": null,
       "source": null,

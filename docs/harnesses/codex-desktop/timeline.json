@@ -7,35 +7,11 @@
       "previous": "26.1218.42203",
       "changes": [
         {
-          "id": "prompt.context.0.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "Injected context changed (+1798 −1798 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "prompt.system.3.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+180 −180 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
           "id": "request.headers.user-agent",
           "category": "request",
           "op": "changed",
           "title": "Header user-agent: Codex Desktop/0.180.0-alpha.5 (Mac OS <os-release>; arm64… → Codex Desktop/0.180.0-alpha.5.1 (Mac OS <os-release>; arm…",
           "impact": "informational",
-          "documented": null
-        },
-        {
-          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
-          "category": "cli",
-          "op": "changed",
-          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
-          "impact": "notable",
           "documented": null
         },
         {
@@ -125,22 +101,6 @@
       "previous": "26.1215.61830",
       "changes": [
         {
-          "id": "prompt.context.0.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "Injected context changed (+1798 −1798 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "prompt.system.3.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+180 −180 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
           "id": "request.headers.user-agent",
           "category": "request",
           "op": "changed",
@@ -224,7 +184,7 @@
           "id": "cli.commands.codex-desktop exec.options.--remote.description",
           "category": "cli",
           "op": "changed",
-          "title": "`codex-desktop exec --remote`: description changed (+197 −199 chars)",
+          "title": "`codex-desktop exec --remote`: description changed (+107 −113 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -320,7 +280,7 @@
           "id": "cli.help.app-server --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `app-server --help` changed (+426 −182 chars)",
+          "title": "Full help text of `app-server --help` changed (+167 −0 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -328,7 +288,7 @@
           "id": "cli.help.app-server -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `app-server -h` changed (+329 −182 chars)",
+          "title": "Full help text of `app-server -h` changed (+109 −0 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -336,7 +296,7 @@
           "id": "cli.help.archive --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `archive --help` changed (+0 −71 chars)",
+          "title": "Full help text of `archive --help` changed (+0 −47 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -344,7 +304,7 @@
           "id": "cli.help.archive -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `archive -h` changed (+0 −71 chars)",
+          "title": "Full help text of `archive -h` changed (+0 −47 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -352,7 +312,7 @@
           "id": "cli.help.delete --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `delete --help` changed (+0 −71 chars)",
+          "title": "Full help text of `delete --help` changed (+0 −47 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -360,7 +320,7 @@
           "id": "cli.help.delete -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `delete -h` changed (+0 −71 chars)",
+          "title": "Full help text of `delete -h` changed (+0 −47 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -368,7 +328,7 @@
           "id": "cli.help.exec --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `exec --help` changed (+1574 −355 chars)",
+          "title": "Full help text of `exec --help` changed (+993 −113 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -376,7 +336,7 @@
           "id": "cli.help.exec -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `exec -h` changed (+1574 −395 chars)",
+          "title": "Full help text of `exec -h` changed (+993 −113 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -384,7 +344,7 @@
           "id": "cli.help.resume --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `resume --help` changed (+0 −71 chars)",
+          "title": "Full help text of `resume --help` changed (+0 −47 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -392,7 +352,7 @@
           "id": "cli.help.resume -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `resume -h` changed (+0 −71 chars)",
+          "title": "Full help text of `resume -h` changed (+0 −47 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -400,7 +360,7 @@
           "id": "cli.help.review --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `review --help` changed (+1009 −196 chars)",
+          "title": "Full help text of `review --help` changed (+589 −0 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -408,7 +368,7 @@
           "id": "cli.help.review -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `review -h` changed (+1701 −949 chars)",
+          "title": "Full help text of `review -h` changed (+670 −81 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -416,7 +376,7 @@
           "id": "cli.help.unarchive --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `unarchive --help` changed (+0 −71 chars)",
+          "title": "Full help text of `unarchive --help` changed (+0 −47 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -424,16 +384,8 @@
           "id": "cli.help.unarchive -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `unarchive -h` changed (+0 −71 chars)",
+          "title": "Full help text of `unarchive -h` changed (+0 −47 chars)",
           "impact": "informational",
-          "documented": null
-        },
-        {
-          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
-          "category": "cli",
-          "op": "changed",
-          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
-          "impact": "notable",
           "documented": null
         },
         {
@@ -707,35 +659,11 @@
       "previous": "26.1215.41732",
       "changes": [
         {
-          "id": "prompt.context.0.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "Injected context changed (+1798 −1798 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "prompt.system.3.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+180 −180 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
           "id": "request.headers.user-agent",
           "category": "request",
           "op": "changed",
           "title": "Header user-agent: Codex Desktop/0.179.0-alpha.5.1 (Mac OS <os-release>; arm… → Codex Desktop/0.179.0 (Mac OS <os-release>; arm64) unknow…",
           "impact": "informational",
-          "documented": null
-        },
-        {
-          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
-          "category": "cli",
-          "op": "changed",
-          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
-          "impact": "notable",
           "documented": null
         },
         {
@@ -833,30 +761,6 @@
       "previous": "26.1215.40051",
       "changes": [
         {
-          "id": "prompt.context.0.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "Injected context changed (+1798 −1798 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "prompt.system.3.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+180 −180 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
-          "category": "cli",
-          "op": "changed",
-          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
-          "impact": "notable",
-          "documented": null
-        },
-        {
           "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
           "category": "cli",
           "op": "changed",
@@ -918,30 +822,6 @@
       "version": "26.1215.40051",
       "previous": "26.1215.22330",
       "changes": [
-        {
-          "id": "prompt.context.0.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "Injected context changed (+1798 −1798 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "prompt.system.3.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+180 −180 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "cli.launch.env_values.CODEX_MCP_PARENT_BINDING",
-          "category": "cli",
-          "op": "changed",
-          "title": "The app's agent's CODEX_MCP_PARENT_BINDING: none → none",
-          "impact": "notable",
-          "documented": null
-        },
         {
           "id": "cli.launch.env_values.CODEX_MCP_PARENT_PID",
           "category": "cli",
@@ -1008,7 +888,7 @@
           "id": "prompt.context.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "Injected context changed (+1798 −1861 chars)",
+          "title": "Injected context changed (+0 −59 chars)",
           "impact": "notable",
           "documented": null
         },
@@ -1016,15 +896,7 @@
           "id": "prompt.system.1.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+0 −453 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "prompt.system.3.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+180 −180 chars)",
+          "title": "System prompt changed (+0 −395 chars)",
           "impact": "notable",
           "documented": null
         },
@@ -1104,7 +976,7 @@
           "id": "cli.help.app-server --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `app-server --help` changed (+319 −249 chars)",
+          "title": "Full help text of `app-server --help` changed (+48 −0 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1112,7 +984,7 @@
           "id": "cli.help.app-server -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `app-server -h` changed (+247 −177 chars)",
+          "title": "Full help text of `app-server -h` changed (+48 −0 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1120,7 +992,7 @@
           "id": "cli.help.exec --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `exec --help` changed (+456 −0 chars)",
+          "title": "Full help text of `exec --help` changed (+319 −0 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1128,7 +1000,7 @@
           "id": "cli.help.exec -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `exec -h` changed (+168 −0 chars)",
+          "title": "Full help text of `exec -h` changed (+118 −0 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1136,7 +1008,7 @@
           "id": "cli.help.update --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `update --help` changed (+175 −34 chars)",
+          "title": "Full help text of `update --help` changed (+122 −0 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1192,7 +1064,7 @@
           "id": "config.options.features.guardianv2.async_elastic_budgeting.description",
           "category": "config",
           "op": "changed",
-          "title": "features.guardianv2.async_elastic_budgeting description changed (+93 −74 chars)",
+          "title": "features.guardianv2.async_elastic_budgeting description changed (+67 −50 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1454,26 +1326,10 @@
       "previous": "26.1029.70936",
       "changes": [
         {
-          "id": "prompt.context.0.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "Injected context changed (+1135 −1135 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
           "id": "prompt.system.1.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+429 −392 chars)",
-          "impact": "notable",
-          "documented": null
-        },
-        {
-          "id": "prompt.system.3.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+107 −107 chars)",
+          "title": "System prompt changed (+34 −0 chars)",
           "impact": "notable",
           "documented": null
         },
@@ -1513,7 +1369,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+79 −83 chars)",
+          "title": "Full help text of `--help` changed (+37 −41 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1521,7 +1377,7 @@
           "id": "cli.help.-h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `-h` changed (+79 −83 chars)",
+          "title": "Full help text of `-h` changed (+37 −41 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1529,7 +1385,7 @@
           "id": "cli.help.agents --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `agents --help` changed (+137 −63 chars)",
+          "title": "Full help text of `agents --help` changed (+91 −41 chars)",
           "impact": "informational",
           "documented": null
         },
@@ -1537,7 +1393,7 @@
           "id": "cli.help.agents -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `agents -h` changed (+137 −63 chars)",
+          "title": "Full help text of `agents -h` changed (+91 −41 chars)",
           "impact": "informational",
           "documented": null
         },

@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.153.1",
     "text": "## New Features\n\n- Added support for configuring GPT-6-Astra through the API without changing the default model or showing it in the model picker. (#42605)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.153.0...rust-v0.153.1\n\n- #42605 Backport GPT-6-Astra model catalog to 0.153 @anp-oai"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 220452192,
+      "after": 220568528
+    }
+  },
   "summary": {
     "changes": 7,
     "categories": {

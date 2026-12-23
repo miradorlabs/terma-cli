@@ -3,18 +3,25 @@
   "harness": "claude-desktop",
   "from": "18.19841.0",
   "to": "18.19841.1",
-  "generated_at": "2026-12-08T14:46:43.629975047Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1043496712,
+      "after": 1043452088
+    }
+  },
   "summary": {
-    "changes": 37,
+    "changes": 36,
     "categories": {
       "binary": 3,
       "cli": 6,
       "config": 12,
       "model": 4,
       "network": 3,
-      "prompt": 2,
+      "prompt": 1,
       "request": 1,
       "side_requests": 5,
       "tools": 1
@@ -23,7 +30,7 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 13,
-      "notable": 24
+      "notable": 23
     },
     "undocumented": null
   },
@@ -139,29 +146,6 @@
       "documented": null
     },
     {
-      "id": "prompt.context.2.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "2",
-        "text"
-      ],
-      "title": "Injected context changed (+53 −53 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"83e2\">\n+<pasted_content id=\"7da7\">\n <prompt>\n-</pasted_content id=\"83e2\">\n+</pasted_content id=\"7da7\">\n \n",
-      "stats": {
-        "added_chars": 53,
-        "removed_chars": 53
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
       "id": "prompt.system.0.text",
       "category": "prompt",
       "op": "changed",
@@ -189,13 +173,13 @@
         "Bash",
         "description"
       ],
-      "title": "Bash tool description changed (+295 −0 chars)",
+      "title": "Bash tool description changed (+251 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,6 +4,7 @@\n Outside them the shell returns to the start folder; otherwise it stays where it was.\n Prefer absolute paths — `cd` in a compound command can trigger a permission prompt.\n Shell state (env vars, functions) does not persist; the shell is initialized from the user's profile.\n+- `find` and `grep` each skip `~/Library/Containers` and `~/Library/Group Containers` (other apps' data) unless its own arguments name one, so a plain search from above says nothing about them. This is no safeguard: `find -exec`, `-delete`, `-print0`, `grep -Z`, `--null` and others still go in.\n - Command output is displayed to you, not reliably to the user.\n - `timeout` is in milliseconds: default 120000, max 600000 for a foreground command.\n - `run_in_background` runs the command detached: it keeps running across turns and re-invokes you when it exits. No `&` needed. You will be notified when it exits — do not poll its output file while waiting. Foreground `sleep` is blocked; use Monitor with an until-loop to wait on a condition.\n",
       "stats": {
-        "added_chars": 295,
+        "added_chars": 251,
         "removed_chars": 0
       },
       "terma": null,
@@ -326,8 +310,8 @@
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Check the health of your Claude Code installation. Reads settings files in the current directory without a trust prompt. For a full checkup that can also fix issues, run /doctor in a session.\n+Check the health of your Claude Code installation. Reads settings files in the current directory without a trust prompt.\n",
       "stats": {
-        "added_chars": 120,
-        "removed_chars": 191
+        "added_chars": 0,
+        "removed_chars": 57
       },
       "terma": null,
       "source": null,
@@ -368,14 +352,14 @@
         "help",
         "--help"
       ],
-      "title": "Full help text of `--help` changed (+47 −157 chars)",
+      "title": "Full help text of `--help` changed (+0 −57 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -273,8 +273,7 @@\n   doctor                                Check the health of your Claude Code\n                                         installation. Reads settings files in\n                                         the current directory without a trust\n-                                        prompt. For a full checkup that can also\n-                                        fix issues, run /doctor in a session.\n+                                        prompt.\n   gateway [options]                     Run the enterprise auth/telemetry\n                                         gateway\n   import [options] [source]             Import config from another AI coding\n",
       "stats": {
-        "added_chars": 47,
-        "removed_chars": 157
+        "added_chars": 0,
+        "removed_chars": 57
       },
       "terma": null,
       "source": null,
@@ -390,14 +374,14 @@
         "help",
         "doctor --help"
       ],
-      "title": "Full help text of `doctor --help` changed (+41 −111 chars)",
+      "title": "Full help text of `doctor --help` changed (+0 −57 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,8 +1,7 @@\n Usage: claude doctor [options]\n \n Check the health of your Claude Code installation. Reads settings files in the\n-current directory without a trust prompt. For a full checkup that can also fix\n-issues, run /doctor in a session.\n+current directory without a trust prompt.\n \n Options:\n   -h, --help  Display help for command\n",
       "stats": {
-        "added_chars": 41,
-        "removed_chars": 111
+        "added_chars": 0,
+        "removed_chars": 57
       },
       "terma": null,
       "source": null,
@@ -412,14 +396,14 @@
         "help",
         "gateway --help"
       ],
-      "title": "Full help text of `gateway --help` changed (+230 −89 chars)",
+      "title": "Full help text of `gateway --help` changed (+95 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,6 +3,8 @@\n Run the enterprise auth/telemetry gateway\n \n Options:\n-  --config <path>  Path to gateway YAML config\n-  -h, --help       Display help for command\n+  --check <checks...>  Run these checks (comma or space-separated) and exit\n+                       without starting. Available: config\n+  --config <path>      Path to gateway YAML config\n+  -h, --help           Display help for command\n \n",
       "stats": {
-        "added_chars": 230,
-        "removed_chars": 89
+        "added_chars": 95,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -555,13 +539,13 @@
         "precomputeArmTokens",
         "description"
       ],
-      "title": "precomputeArmTokens description changed (+114 −0 chars)",
+      "title": "precomputeArmTokens description changed (+98 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,3 @@\n @internal Read from the flag settings only, for a host that sends /compact below the automatic threshold: the main conversation starts its background compaction summary at this many tokens, when that is sooner than it would by itself, so that /compact finds it ready.\n+Once the prompt cache has expired, that summary can also compact the conversation, unless idleCompaction is false.\n A window set below the billing boundary compacts without a background summary, and this does not change that.\n",
       "stats": {
-        "added_chars": 114,
+        "added_chars": 98,
         "removed_chars": 0
       },
       "terma": null,

@@ -3,11 +3,18 @@
   "harness": "copilot",
   "from": "1.0.112",
   "to": "1.0.113",
-  "generated_at": "2026-11-18T11:32:24.109988376Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": {
     "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
     "text": "- Administrators can disable built-in Browser Use with the managed setting features.browserUse, including in running sessions."
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 202081472,
+      "after": 202229216
+    }
   },
   "summary": {
     "changes": 4,
@@ -37,14 +44,14 @@
         "--extension-sdk-path",
         "description"
       ],
-      "title": "`copilot --extension-sdk-path`: description changed (+160 −157 chars)",
+      "title": "`copilot --extension-sdk-path`: description changed (+9 −6 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Override the bundled @github/copilot-sdk injected into extension subprocesses with a local `copilot-sdk/` folder. Invalid paths fall back to the bundled SDK.\n+Override the bundled @microsoft/copilot-sdk injected into extension subprocesses with a local `copilot-sdk/` folder. Invalid paths fall back to the bundled SDK.\n",
       "stats": {
-        "added_chars": 160,
-        "removed_chars": 157
+        "added_chars": 9,
+        "removed_chars": 6
       },
       "terma": null,
       "source": null,
@@ -59,14 +66,14 @@
         "help",
         "--help"
       ],
-      "title": "Full help text of `--help` changed (+67 −64 chars)",
+      "title": "Full help text of `--help` changed (+9 −6 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -146,7 +146,7 @@\n       --experimental\n           Enable experimental features\n       --extension-sdk-path <directory>\n-          Override the bundled @github/copilot-sdk injected into\n+          Override the bundled @microsoft/copilot-sdk injected into\n           extension subprocesses with a local `copilot-sdk/` folder.\n           Invalid paths fall back to the bundled SDK.\n       --fleet\n",
       "stats": {
-        "added_chars": 67,
-        "removed_chars": 64
+        "added_chars": 9,
+        "removed_chars": 6
       },
       "terma": null,
       "source": null,

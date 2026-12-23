@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.91.0",
     "text": "## Chores\r\n- Reduced the maximum allowed number of sub-agents to 6 to tighten resource usage and guardrails in agent fan-out behavior (#9861)\r\n\r\n## Changelog\r\n\r\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.90.0...rust-v0.91.0\r\n\r\n- #9861 chore: half max number of sub-agents @jif-oai"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 46114544,
+      "after": 46196816
+    }
+  },
   "summary": {
     "changes": 0,
     "categories": {},

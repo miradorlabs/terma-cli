@@ -57,6 +57,13 @@
         "Header user-agent: pi/<version> (darwin; node/v24.23.0; arm64) → pi/<version> (darwin; node/v24.24.0; arm64)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25424320,
+          "after": 25735087
+        }
+      },
       "attempted_at": "2026-12-21T22:30:51.557157219Z",
       "attempts": 1
     },
@@ -80,6 +87,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25354951,
+          "after": 25424320
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-12T17:01:39.372817919Z",
       "attempts": 4
@@ -107,11 +121,18 @@
       },
       "undocumented": 2,
       "highlights": [
-        "System prompt changed (+63 −0 chars)",
+        "System prompt changed (+55 −0 chars)",
         "Header user-agent: pi/<version> (darwin; node/v24.22.3; arm64) → pi/<version> (darwin; node/v24.23.0; arm64)",
         "New setting: radiusIntroShown"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25211219,
+          "after": 25354951
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-11T16:51:27.773581955Z",
       "attempts": 4
@@ -143,6 +164,13 @@
         "New telemetry field: terma.context.breakdown.messages_bytes on traces/chat {target}"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25142540,
+          "after": 25211219
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-10T15:47:45.808410623Z",
       "attempts": 4
@@ -174,6 +202,13 @@
         "Telemetry field no longer sent: gen_ai.usage.total_tokens on traces/chat {target}"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25006804,
+          "after": 25142540
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-04T07:46:29.333860412Z",
       "attempts": 4
@@ -206,6 +241,13 @@
         "New telemetry field: session.id on logs/pi.user_prompt"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 24935730,
+          "after": 25006804
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-28T11:59:29.976692998Z",
       "attempts": 4
@@ -237,6 +279,13 @@
         "New setting: notices"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 24815212,
+          "after": 24935730
+        }
+      },
       "attempted_at": "2026-11-26T02:23:47.07151937Z",
       "attempts": 3
     },
@@ -268,6 +317,13 @@
         "Description of `pi` changed"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 115260216,
+          "after": 24815212
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-21T06:02:42.430396245Z",
       "attempts": 4
@@ -291,7 +347,14 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": null
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 115241410,
+          "after": 115260216
+        }
+      }
     },
     {
       "version": "1.5.1",
@@ -322,7 +385,14 @@
         "Telemetry surface no longer sent: traces/execute_tool {target}",
         "Caching across_turns: none → {\"breakpoints\":[[],[],[]],\"stable_cache_key\":false,\"stabl…"
       ],
-      "signing": null
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 114159943,
+          "after": 115241410
+        }
+      }
     },
     {
       "version": "1.5.0",

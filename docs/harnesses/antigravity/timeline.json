@@ -10,7 +10,7 @@
           "id": "request.headers.user-agent",
           "category": "request",
           "op": "changed",
-          "title": "Header user-agent changed (+145 −145 chars)",
+          "title": "Header user-agent changed (28 chars replaced)",
           "impact": "informational",
           "documented": false
         },
@@ -18,7 +18,7 @@
           "id": "request.headers.x-goog-api-client",
           "category": "request",
           "op": "changed",
-          "title": "Header x-goog-api-client changed (+145 −145 chars)",
+          "title": "Header x-goog-api-client changed (28 chars replaced)",
           "impact": "informational",
           "documented": false
         },
@@ -80,7 +80,7 @@
           "id": "prompt.context.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "Injected context changed (+240 −240 chars)",
+          "title": "Injected context changed (9 chars replaced)",
           "impact": "notable",
           "documented": false
         },
@@ -88,7 +88,7 @@
           "id": "prompt.system.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+560 −0 chars)",
+          "title": "System prompt changed (+475 −0 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -120,7 +120,7 @@
           "id": "cli.help.plugin --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `plugin --help` changed (+221 −179 chars)",
+          "title": "Full help text of `plugin --help` changed (+48 −42 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -128,7 +128,7 @@
           "id": "cli.help.plugins --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `plugins --help` changed (+221 −179 chars)",
+          "title": "Full help text of `plugins --help` changed (+48 −42 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -238,7 +238,7 @@
           "id": "tools.read_file.description",
           "category": "tools",
           "op": "changed",
-          "title": "read_file tool description changed (+497 −114 chars)",
+          "title": "read_file tool description changed (+351 −28 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -254,7 +254,7 @@
           "id": "tools.read_file.input_schema.properties.ByteOffset.description",
           "category": "tools",
           "op": "changed",
-          "title": "read_file tool parameter ByteOffset: description changed (+166 −101 chars)",
+          "title": "read_file tool parameter ByteOffset: description changed (+52 −0 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -270,7 +270,7 @@
           "id": "tools.read_file.input_schema.properties.EndLine.description",
           "category": "tools",
           "op": "changed",
-          "title": "read_file tool parameter EndLine: description changed (+162 −97 chars)",
+          "title": "read_file tool parameter EndLine: description changed (+52 −0 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -294,7 +294,7 @@
           "id": "tools.read_file.input_schema.properties.StartLine.description",
           "category": "tools",
           "op": "changed",
-          "title": "read_file tool parameter StartLine: description changed (+141 −76 chars)",
+          "title": "read_file tool parameter StartLine: description changed (+52 −0 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -310,7 +310,7 @@
           "id": "request.headers.user-agent",
           "category": "request",
           "op": "changed",
-          "title": "Header user-agent changed (+145 −145 chars)",
+          "title": "Header user-agent changed (2 chars replaced)",
           "impact": "informational",
           "documented": true
         },
@@ -318,7 +318,7 @@
           "id": "request.headers.x-goog-api-client",
           "category": "request",
           "op": "changed",
-          "title": "Header x-goog-api-client changed (+145 −145 chars)",
+          "title": "Header x-goog-api-client changed (2 chars replaced)",
           "impact": "informational",
           "documented": true
         },
@@ -334,7 +334,7 @@
           "id": "cli.help.remote-control --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `remote-control --help` changed (+71 −0 chars)",
+          "title": "Full help text of `remote-control --help` changed (+57 −0 chars)",
           "impact": "informational",
           "documented": true
         },

@@ -46,11 +46,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "Header user-agent changed (+145 −145 chars)",
-        "Header x-goog-api-client changed (+145 −145 chars)",
+        "Header user-agent changed (28 chars replaced)",
+        "Header x-goog-api-client changed (28 chars replaced)",
         "New environment variable: AGY_CLI_DISABLE_AUTO_UPDATE"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 313292080,
+          "after": 313703408
+        }
+      },
       "attempted_at": "2026-12-23T04:20:22.575342833Z",
       "attempts": 1
     },
@@ -84,6 +91,13 @@
         "Model parameter generationConfig.thinkingConfig.thinkingBudget: 1024 → none"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 300404064,
+          "after": 313292080
+        }
+      },
       "attempted_at": "2026-12-22T07:29:04.503816221Z",
       "attempts": 1
     },
@@ -111,11 +125,18 @@
       },
       "undocumented": 13,
       "highlights": [
-        "read_file tool description changed (+497 −114 chars)",
+        "read_file tool description changed (+351 −28 chars)",
         "read_file tool parameter AudioOptions added",
-        "read_file tool parameter ByteOffset: description changed (+166 −101 chars)"
+        "read_file tool parameter ByteOffset: description changed (+52 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 300404064
+        }
+      },
       "attempted_at": "2026-12-18T22:14:27.978215141Z",
       "attempts": 1
     },
@@ -145,6 +166,13 @@
         "Terma: Prompts and tool content withheld when the project says so now passes on darwin/arm64"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 297814368
+        }
+      },
       "attempted_at": "2026-12-18T15:17:30.631047756Z",
       "attempts": 1
     },
@@ -168,6 +196,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 297814368
+        }
+      },
       "attempted_at": "2026-12-18T15:32:56.06336742Z",
       "attempts": 1
     },
@@ -191,6 +226,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 297814368
+        }
+      },
       "attempted_at": "2026-12-18T15:32:56.06336742Z",
       "attempts": 1
     },
@@ -214,6 +256,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 297814368
+        }
+      },
       "attempted_at": "2026-12-18T15:32:56.06336742Z",
       "attempts": 1
     },

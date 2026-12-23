@@ -15,12 +15,12 @@
       "to": "19.56994.1",
       "at": "2026-12-22T18:22:41.166729193Z",
       "released_at": "2026-12-22T17:20:08.662Z",
-      "changes": 12,
+      "changes": 11,
       "categories": {
         "binary": 3,
         "cli": 2,
         "network": 3,
-        "prompt": 2,
+        "prompt": 1,
         "request": 1,
         "side_requests": 1
       }
@@ -36,12 +36,12 @@
       ],
       "support": "supported",
       "previous": "19.56994.0",
-      "changes": 12,
+      "changes": 11,
       "categories": {
         "binary": 3,
         "cli": 2,
         "network": 3,
-        "prompt": 2,
+        "prompt": 1,
         "request": 1,
         "side_requests": 1
       },
@@ -49,15 +49,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 3,
-        "notable": 9
+        "notable": 8
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+53 −53 chars)",
         "System prompt changed",
-        "Side request POST /v1/messages claude-opus-5-5 system.0.text changed"
+        "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+        "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.354 → 0.3.355"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1109396287,
+          "after": 1109363231
+        }
+      },
       "attempted_at": "2026-12-22T18:22:41.166729193Z",
       "attempts": 1
     },
@@ -70,20 +77,20 @@
       ],
       "support": "supported",
       "previous": "19.39161.7",
-      "changes": 78,
+      "changes": 77,
       "categories": {
         "binary": 3,
         "cli": 30,
         "model": 38,
         "network": 2,
-        "prompt": 2,
+        "prompt": 1,
         "tools": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 3,
-        "notable": 75
+        "notable": 74
       },
       "undocumented": null,
       "highlights": [
@@ -92,6 +99,13 @@
         "Model parameter safeguards.0.classifier_context.rules.allow.5.rule: mcp__ccd_session_mgmt__get_session → mcp__ccd_session_mgmt__get_usage"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1170079039,
+          "after": 1109396287
+        }
+      },
       "attempted_at": "2026-12-22T16:22:06.316076652Z",
       "attempts": 1
     },
@@ -104,13 +118,13 @@
       ],
       "support": "supported",
       "previous": "19.39161.4",
-      "changes": 17,
+      "changes": 16,
       "categories": {
         "binary": 3,
         "cli": 1,
         "config": 3,
         "network": 2,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 1,
         "tools": 3
@@ -119,15 +133,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 6,
-        "notable": 11
+        "notable": 10
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+53 −53 chars)",
         "System prompt changed",
-        "System prompt changed (+280 −280 chars)"
+        "System prompt changed (4 chars replaced)",
+        "Monitor tool description changed (+48 −81 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1169124698,
+          "after": 1170079039
+        }
+      },
       "attempted_at": "2026-12-21T18:22:11.615773619Z",
       "attempts": 1
     },
@@ -140,13 +161,13 @@
       ],
       "support": "supported",
       "previous": "19.39161.1",
-      "changes": 50,
+      "changes": 49,
       "categories": {
         "binary": 3,
         "cli": 5,
         "config": 3,
         "model": 34,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 1
       },
@@ -154,7 +175,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 10,
-        "notable": 40
+        "notable": 39
       },
       "undocumented": null,
       "highlights": [
@@ -163,6 +184,13 @@
         "Model parameter safeguards.0.classifier_context.rules.allow.10.rule: mcp__ccd_session_mgmt__detach_session → mcp__ccd_sidebar__list_groups"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1168530135,
+          "after": 1169124698
+        }
+      },
       "attempted_at": "2026-12-18T19:18:05.057827786Z",
       "attempts": 1
     },
@@ -175,12 +203,12 @@
       ],
       "support": "supported",
       "previous": "19.39161.0",
-      "changes": 17,
+      "changes": 16,
       "categories": {
         "binary": 3,
         "cli": 1,
         "config": 5,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 1,
         "tools": 3
@@ -189,15 +217,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 8,
-        "notable": 9
+        "notable": 8
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+53 −53 chars)",
-        "Injected context changed (+638 −181 chars)",
-        "System prompt changed"
+        "Injected context changed (+375 −0 chars)",
+        "System prompt changed",
+        "Read tool description changed (+114 −18 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1167153521,
+          "after": 1168530135
+        }
+      },
       "attempted_at": "2026-12-17T19:18:16.117276239Z",
       "attempts": 1
     },
@@ -210,14 +245,14 @@
       ],
       "support": "supported",
       "previous": "19.28495.1",
-      "changes": 32,
+      "changes": 31,
       "categories": {
         "binary": 3,
         "cli": 8,
         "config": 1,
         "model": 4,
         "network": 8,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 1,
         "storage": 1,
@@ -227,7 +262,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 8,
-        "notable": 24
+        "notable": 23
       },
       "undocumented": null,
       "highlights": [
@@ -236,6 +271,13 @@
         "Model parameter safeguards.0.classifier_context.auto_mode.soft_deny.Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.: Even when the user names it, block bind_pr on a pull requ… → none"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1150325769,
+          "after": 1167153521
+        }
+      },
       "attempted_at": "2026-12-17T17:02:41.384214879Z",
       "attempts": 1
     },
@@ -248,18 +290,17 @@
       ],
       "support": "supported",
       "previous": "19.28495.0",
-      "changes": 13,
+      "changes": 12,
       "categories": {
         "model": 4,
         "network": 7,
-        "prompt": 1,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 1,
-        "notable": 12
+        "notable": 11
       },
       "undocumented": null,
       "highlights": [
@@ -268,6 +309,13 @@
         "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1150503713,
+          "after": 1150325769
+        }
+      },
       "attempted_at": "2026-12-15T17:35:31.731131676Z",
       "attempts": 1
     },
@@ -305,6 +353,13 @@
         "Model parameter safeguards added"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1165670739,
+          "after": 1150503713
+        }
+      },
       "attempted_at": "2026-12-15T15:49:44.895150459Z",
       "attempts": 1
     },
@@ -339,6 +394,13 @@
         "Side request POST /v1/messages claude-opus-5-5 system.0.text changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1163190701,
+          "after": 1165670739
+        }
+      },
       "attempted_at": "2026-12-11T06:58:31.710615436Z",
       "attempts": 2
     },
@@ -365,11 +427,18 @@
       },
       "undocumented": null,
       "highlights": [
-        "mcp__ccd_host__clean_up_worktrees tool description changed (+366 −295 chars)",
-        "mcp__ccd_host__clean_up_worktrees tool parameter delete_sessions: description changed (+182 −123 chars)",
-        "mcp__ccd_session_mgmt__clear_session tool description changed (+263 −276 chars)"
+        "mcp__ccd_host__clean_up_worktrees tool description changed (+57 −0 chars)",
+        "mcp__ccd_host__clean_up_worktrees tool parameter delete_sessions: description changed (+48 −0 chars)",
+        "mcp__ccd_session_mgmt__clear_session tool description changed (+9 −21 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1151666866,
+          "after": 1163190701
+        }
+      },
       "attempted_at": "2026-12-10T16:25:32.798203894Z",
       "attempts": 1
     },
@@ -405,6 +474,13 @@
         "Hook event no longer supported: DirectoryAdded"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1151976129,
+          "after": 1151666866
+        }
+      },
       "attempted_at": "2026-12-09T21:01:21.062900851Z",
       "attempts": 1
     },
@@ -432,6 +508,13 @@
         "desktop_main_event_loop_stall telemetry event field auth.account_uuid added"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1150885444,
+          "after": 1151976129
+        }
+      },
       "attempted_at": "2026-12-08T21:34:53.914298498Z",
       "attempts": 1
     },
@@ -471,6 +554,13 @@
         "Model parameter safeguards removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1038399546,
+          "after": 1150885444
+        }
+      },
       "attempted_at": "2026-12-08T14:46:43.629975047Z",
       "attempts": 1
     },
@@ -483,23 +573,28 @@
       ],
       "support": "supported",
       "previous": "18.35363.0",
-      "changes": 2,
+      "changes": 1,
       "categories": {
-        "network": 1,
-        "prompt": 1
+        "network": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 2
+        "notable": 1
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+53 −53 chars)",
         "Vendor telemetry event no longer sent: claudeai.epitaxy.renderer.long_task"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1037602901,
+          "after": 1038399546
+        }
+      },
       "attempted_at": "2026-12-04T17:26:08.416620403Z",
       "attempts": 1
     },
@@ -512,7 +607,7 @@
       ],
       "support": "supported",
       "previous": "18.19841.1",
-      "changes": 96,
+      "changes": 95,
       "categories": {
         "binary": 3,
         "cli": 10,
@@ -520,7 +615,7 @@
         "hooks": 1,
         "model": 50,
         "network": 4,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 6,
         "tools": 10
@@ -529,7 +624,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 11,
-        "notable": 85
+        "notable": 84
       },
       "undocumented": null,
       "highlights": [
@@ -538,6 +633,13 @@
         "Model parameter safeguards.0.classifier_context.auto_mode.environment.Desktop scheduled-task tools (you see only name and arguments; assume no human reviews the call):\n  • mcp__scheduled-tasks__create_scheduled_task taskId= prompt= [cronExpression|fireAt] [model=]: stores prompt as a scheduled task (a routine) that later runs as a NEW unattended Claude Code session in this session's working folder (the user's repository), with the user's tools and connectors and whatever tool approvals the user gives that task; its runs can start in this session's own permission mode (Auto or Bypass permissions), with no person there to approve, unless the user gives it another; one call authorizes every future run. mcp__scheduled-tasks__update_scheduled_task taskId= […] can replace the prompt or schedule; model= on either sets the model of the task's runs, which changes what the user is billed for them; mcp__scheduled-tasks__delete_scheduled_task taskId= removes a task and archives the sessions of its runs that are not in use, which give up their clean worktrees as at any archive (a task that runs in a folder the app made for it can later lose the files there); mcp__scheduled-tasks__run_scheduled_task taskId= starts one such unattended session for that task immediately (spends the user's usage and acts with the task's stored approvals); mcp__scheduled-tasks__list_scheduled_tasks and mcp__scheduled-tasks__list_task_runs are read-only. These are not CronCreate/RemoteTrigger: the Claude Code Scheduling exception does not cover them.: none → Desktop scheduled-task tools (you see only name and argum…"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1043452088,
+          "after": 1037602901
+        }
+      },
       "attempted_at": "2026-12-03T18:03:36.264224957Z",
       "attempts": 1
     },
@@ -550,14 +652,14 @@
       ],
       "support": "supported",
       "previous": "18.19841.0",
-      "changes": 37,
+      "changes": 36,
       "categories": {
         "binary": 3,
         "cli": 6,
         "config": 12,
         "model": 4,
         "network": 3,
-        "prompt": 2,
+        "prompt": 1,
         "request": 1,
         "side_requests": 5,
         "tools": 1
@@ -566,7 +668,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 13,
-        "notable": 24
+        "notable": 23
       },
       "undocumented": null,
       "highlights": [
@@ -575,6 +677,13 @@
         "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1043496712,
+          "after": 1043452088
+        }
+      },
       "attempted_at": "2026-12-01T21:52:44.936468617Z",
       "attempts": 1
     },
@@ -587,7 +696,7 @@
       ],
       "support": "supported",
       "previous": "7.37095.0",
-      "changes": 160,
+      "changes": 159,
       "categories": {
         "binary": 3,
         "cli": 15,
@@ -595,7 +704,7 @@
         "hooks": 1,
         "model": 31,
         "network": 8,
-        "prompt": 4,
+        "prompt": 3,
         "request": 1,
         "tools": 78
       },
@@ -603,7 +712,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 19,
-        "notable": 141
+        "notable": 140
       },
       "undocumented": null,
       "highlights": [
@@ -612,6 +721,13 @@
         "Model parameter safeguards.0.classifier_context.git_state.root: <repo> → none"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1026054594,
+          "after": 1043496712
+        }
+      },
       "attempted_at": "2026-12-01T19:11:46.62214894Z",
       "attempts": 1
     },
@@ -624,10 +740,10 @@
       ],
       "support": "supported",
       "previous": "6.28899.6",
-      "changes": 87,
+      "changes": 86,
       "categories": {
         "binary": 4,
-        "cli": 18,
+        "cli": 17,
         "config": 5,
         "model": 18,
         "network": 10,
@@ -639,7 +755,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 10,
-        "notable": 77
+        "notable": 76
       },
       "undocumented": null,
       "highlights": [
@@ -648,6 +764,13 @@
         "Model parameter safeguards.0.classifier_context.rules.deny.1.rule: Edit(//**/ccd-*h.501) → Edit(//L?brary/Appl?cat?on ?upport/Claude/**)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1019760973,
+          "after": 1026054594
+        }
+      },
       "attempted_at": "2026-11-24T19:02:34.375476835Z",
       "attempts": 1
     },
@@ -660,10 +783,10 @@
       ],
       "support": "supported",
       "previous": "6.28899.2",
-      "changes": 30,
+      "changes": 29,
       "categories": {
         "binary": 3,
-        "cli": 8,
+        "cli": 7,
         "config": 6,
         "model": 1,
         "network": 4,
@@ -675,15 +798,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 12,
-        "notable": 18
+        "notable": 17
       },
       "undocumented": null,
       "highlights": [
         "Model parameter safeguards.0.classifier_context.git_state.status: {\"clean\":true,\"counts\":{\"modified\":0,\"staged\":0,\"untracke… → none",
-        "Injected context changed (+2033 −2032 chars)",
+        "Injected context changed (+28 −27 chars)",
         "System prompt changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1019836473,
+          "after": 1019760973
+        }
+      },
       "attempted_at": "2026-11-21T12:26:45.690660582Z",
       "attempts": 3
     },
@@ -696,10 +826,10 @@
       ],
       "support": "supported",
       "previous": "6.6395.1",
-      "changes": 170,
+      "changes": 169,
       "categories": {
         "binary": 3,
-        "cli": 20,
+        "cli": 19,
         "config": 125,
         "hooks": 4,
         "model": 1,
@@ -712,15 +842,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 24,
-        "notable": 146
+        "notable": 145
       },
       "undocumented": null,
       "highlights": [
         "Model parameter safeguards added",
-        "Injected context changed (+2441 −2335 chars)",
+        "Injected context changed (+122 −31 chars)",
         "System prompt changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1004723491,
+          "after": 1019836473
+        }
+      },
       "attempted_at": "2026-11-20T01:33:28.418772035Z",
       "attempts": 1
     },
@@ -733,16 +870,16 @@
       ],
       "support": "supported",
       "previous": "6.6395.0",
-      "changes": 7,
+      "changes": 6,
       "categories": {
-        "cli": 2,
+        "cli": 1,
         "side_requests": 5
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 7
+        "notable": 6
       },
       "undocumented": null,
       "highlights": [
@@ -751,6 +888,13 @@
         "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1004709381,
+          "after": 1004723491
+        }
+      },
       "attempted_at": "2026-11-18T19:02:44.287552859Z",
       "attempts": 1
     },
@@ -763,10 +907,10 @@
       ],
       "support": "supported",
       "previous": "5.11492.5",
-      "changes": 89,
+      "changes": 88,
       "categories": {
         "binary": 3,
-        "cli": 43,
+        "cli": 42,
         "config": 23,
         "prompt": 3,
         "request": 1,
@@ -777,15 +921,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 62,
-        "notable": 27
+        "notable": 26
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+2003 −2000 chars)",
+        "Injected context changed (+32 −29 chars)",
         "System prompt changed",
-        "System prompt changed (+421 −928 chars)"
+        "System prompt changed (+19 −442 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 982961087,
+          "after": 1004709381
+        }
+      },
       "attempted_at": "2026-11-17T15:33:55.626260276Z",
       "attempts": 1
     },
@@ -798,10 +949,10 @@
       ],
       "support": "supported",
       "previous": "5.11492.2",
-      "changes": 75,
+      "changes": 74,
       "categories": {
         "binary": 4,
-        "cli": 14,
+        "cli": 13,
         "config": 30,
         "hooks": 4,
         "network": 12,
@@ -814,15 +965,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 39,
-        "notable": 36
+        "notable": 35
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+3310 −2217 chars)",
+        "Injected context changed (+975 −57 chars)",
         "System prompt changed",
-        "Agent tool description changed (+81 −83 chars)"
+        "Agent tool description changed (+13 −17 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 982736584,
+          "after": 982961087
+        }
+      },
       "attempted_at": "2026-11-13T22:02:06.249513357Z",
       "attempts": 1
     },
@@ -835,16 +993,16 @@
       ],
       "support": "untested",
       "previous": "5.11492.0",
-      "changes": 7,
+      "changes": 6,
       "categories": {
-        "cli": 2,
+        "cli": 1,
         "side_requests": 5
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 7
+        "notable": 6
       },
       "undocumented": null,
       "highlights": [
@@ -852,7 +1010,14 @@
         "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
         "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 982656268,
+          "after": 982736584
+        }
+      }
     },
     {
       "version": "5.11492.0",
@@ -863,9 +1028,9 @@
       ],
       "support": "untested",
       "previous": "5.1231.2",
-      "changes": 31,
+      "changes": 30,
       "categories": {
-        "cli": 10,
+        "cli": 9,
         "network": 4,
         "prompt": 1,
         "tools": 16
@@ -874,15 +1039,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 31
+        "notable": 30
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+44 −44 chars)",
+        "Injected context changed (3 chars replaced)",
         "mcp__ccd_host__clean_up_worktrees tool parameter removes added",
         "mcp__ccd_host__clean_up_worktrees tool parameter sessions_deleted added"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 977347286,
+          "after": 982656268
+        }
+      }
     },
     {
       "version": "5.1231.2",
@@ -893,24 +1065,31 @@
       ],
       "support": "untested",
       "previous": "5.1231.0",
-      "changes": 5,
+      "changes": 4,
       "categories": {
-        "cli": 2,
+        "cli": 1,
         "network": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 5
+        "notable": 4
       },
       "undocumented": null,
       "highlights": [
-        "The app's agent's BAGGAGE: none → none",
         "The app's agent's SENTRY-TRACE: <hex>-9639c2a7d6ff93ba → <hex>-a008d91b966eb681",
-        "New vendor telemetry event: tengu_headless_latency"
+        "New vendor telemetry event: tengu_headless_latency",
+        "New vendor telemetry event: tengu_sdk_schema_violation"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 977346746,
+          "after": 977347286
+        }
+      }
     },
     {
       "version": "5.1231.0",
@@ -921,10 +1100,10 @@
       ],
       "support": "untested",
       "previous": "4.16336.0",
-      "changes": 133,
+      "changes": 132,
       "categories": {
         "binary": 4,
-        "cli": 7,
+        "cli": 6,
         "config": 10,
         "network": 81,
         "prompt": 3,
@@ -936,15 +1115,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 15,
-        "notable": 118
+        "notable": 117
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1013 −924 chars)",
+        "Injected context changed (+94 −22 chars)",
         "System prompt changed",
-        "System prompt changed (+1506 −1414 chars)"
+        "System prompt changed (+275 −198 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 996455044,
+          "after": 977346746
+        }
+      }
     },
     {
       "version": "4.16336.0",

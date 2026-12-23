@@ -64,6 +64,13 @@
         "Telemetry surfaces.traces/realtime_conversation.running_state.parents.traces/regular_task.prepare_run_turn removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 298985840,
+          "after": 302923248
+        }
+      },
       "needs_checks": true,
       "attempted_at": "2026-12-23T15:07:59.579007608Z",
       "attempts": 3
@@ -100,6 +107,13 @@
         "Terma: Global mode: organization-managed hooks, no trust step now not run on linux/amd64"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 294045600,
+          "after": 298985840
+        }
+      },
       "attempted_at": "2026-12-17T23:24:19.069617892Z",
       "attempts": 1
     },
@@ -133,9 +147,16 @@
       "highlights": [
         "Telemetry surface no longer sent: metrics/codex.mcp.binding_catalog.raw_definition_json_bytes",
         "Telemetry surface no longer sent: traces/record_context_updates_and_set_reference_context_item",
-        "exec tool description changed (+170 −184 chars)"
+        "exec tool description changed (+82 −94 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 287628112,
+          "after": 294045600
+        }
+      },
       "attempted_at": "2026-12-15T22:43:33.097261349Z",
       "attempts": 1
     },
@@ -162,10 +183,17 @@
       "undocumented": 3,
       "highlights": [
         "Description of `codex archive` changed",
-        "Full help text of `archive --help` changed (+105 −0 chars)",
-        "Full help text of `login -h` changed (+0 −105 chars)"
+        "Full help text of `archive --help` changed (+88 −0 chars)",
+        "Full help text of `login -h` changed (+0 −88 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286956688,
+          "after": 287628112
+        }
+      },
       "attempted_at": "2026-12-12T22:29:10.071016412Z",
       "attempts": 1
     },
@@ -197,10 +225,17 @@
       "undocumented": 236,
       "highlights": [
         "Default model: gpt-6.2-sol → gpt-6.3-astra",
-        "System prompt changed (+9260 −16983 chars)",
-        "System prompt changed (+647 −882 chars)"
+        "System prompt changed (+5291 −11919 chars)",
+        "System prompt changed (+379 −577 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286834592,
+          "after": 286956688
+        }
+      },
       "attempted_at": "2026-12-11T23:53:45.18931154Z",
       "attempts": 1
     },
@@ -232,6 +267,13 @@
         "New command at turn: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (linux/amd64)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286922368,
+          "after": 286834592
+        }
+      },
       "attempted_at": "2026-12-11T06:40:49.674012655Z",
       "attempts": 1
     },
@@ -262,6 +304,13 @@
         "New setting: features.defer_current_time_tool"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286167328,
+          "after": 286922368
+        }
+      },
       "attempted_at": "2026-12-11T01:16:45.070821051Z",
       "attempts": 1
     },
@@ -292,6 +341,13 @@
         "Telemetry surface no longer sent: logs/codex.guardian_probe_comparison"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286138768,
+          "after": 286167328
+        }
+      },
       "attempted_at": "2026-12-11T05:08:45.276371439Z",
       "attempts": 1
     },
@@ -324,11 +380,18 @@
       },
       "undocumented": 41,
       "highlights": [
-        "System prompt changed (+437 −1971 chars)",
-        "System prompt changed (+117 −2365 chars)",
-        "System prompt changed (+2365 −271 chars)"
+        "System prompt changed (+0 −1307 chars)",
+        "System prompt changed (+68 −1995 chars)",
+        "System prompt changed (+1976 −187 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 279833984,
+          "after": 286138768
+        }
+      },
       "attempted_at": "2026-12-10T20:28:44.106088139Z",
       "attempts": 1
     },
@@ -361,6 +424,13 @@
         "Command removed: `codex cloud apply`"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 279061520,
+          "after": 279833984
+        }
+      },
       "attempted_at": "2026-12-09T02:31:59.817026452Z",
       "attempts": 1
     },
@@ -398,6 +468,13 @@
         "Telemetry surface no longer sent: metrics/codex.skills.shadow_selection"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 290131264,
+          "after": 279061520
+        }
+      },
       "attempted_at": "2026-12-04T02:33:27.509079726Z",
       "attempts": 1
     },
@@ -434,6 +511,13 @@
         "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 304630320,
+          "after": 290131264
+        }
+      },
       "attempted_at": "2026-12-02T02:42:53.78310152Z",
       "attempts": 1
     },
@@ -466,6 +550,13 @@
         "Terma support: supported → degraded"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 298198944,
+          "after": 304630320
+        }
+      },
       "attempted_at": "2026-11-24T00:44:18.786549385Z",
       "attempts": 1
     },
@@ -494,11 +585,18 @@
       },
       "undocumented": 46,
       "highlights": [
-        "exec tool description changed (+50 −85 chars)",
-        "collaboration/spawn_agent tool description changed (+848 −0 chars)",
+        "exec tool description changed (+35 −63 chars)",
+        "collaboration/spawn_agent tool description changed (+738 −0 chars)",
         "New setting: features.guardian_nested_approval_context"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 284118160,
+          "after": 298198944
+        }
+      },
       "attempted_at": "2026-11-20T01:10:01.695546758Z",
       "attempts": 1
     },
@@ -529,6 +627,13 @@
         "New setting: otel.headers_helper_refresh_interval_ms"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 280788992,
+          "after": 284118160
+        }
+      },
       "attempted_at": "2026-11-18T04:07:23.351960273Z",
       "attempts": 1
     },
@@ -563,6 +668,13 @@
         "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.preparation_ms"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 280704736,
+          "after": 280788992
+        }
+      },
       "attempted_at": "2026-11-17T22:53:16.748029703Z",
       "attempts": 1
     },
@@ -593,11 +705,18 @@
       },
       "undocumented": 26,
       "highlights": [
-        "System prompt changed (+634 −476 chars)",
+        "System prompt changed (+475 −352 chars)",
         "Behaviour: subagents system 1 text changed",
         "Setting no longer read: auto_review.experimental_policy_template"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 273563504,
+          "after": 280704736
+        }
+      },
       "attempted_at": "2026-11-13T13:08:26.328461566Z",
       "attempts": 2
     },
@@ -630,7 +749,14 @@
         "Telemetry surface no longer sent: traces/prepare_tool_recommendations",
         "Telemetry surface no longer sent: traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 271027872,
+          "after": 273563504
+        }
+      }
     },
     {
       "version": "0.167.2",
@@ -659,7 +785,14 @@
         "Telemetry surface no longer sent: logs/codex.conversation_starts",
         "Telemetry surface no longer sent: logs/codex.sse_event"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 271011440,
+          "after": 271027872
+        }
+      }
     },
     {
       "version": "0.167.1",
@@ -685,10 +818,17 @@
       "undocumented": 5,
       "highlights": [
         "New setting: features.incremental_tools_legacy",
-        "Command changed: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (+424 −426 chars) (linux/amd64)",
-        "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+424 −426 chars) (linux/amd64)"
+        "Command changed: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (+3 −5 chars) (linux/amd64)",
+        "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+3 −5 chars) (linux/amd64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 270815376,
+          "after": 271011440
+        }
+      }
     },
     {
       "version": "0.167.0",
@@ -715,11 +855,18 @@
       },
       "undocumented": 17,
       "highlights": [
-        "Injected context changed (+47 −53 chars)",
+        "Injected context changed (+7 −13 chars)",
         "New setting: model_providers.<name>.gateway_oauth.credentials_store",
         "New command at turn: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (linux/amd64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 268972064,
+          "after": 270815376
+        }
+      }
     },
     {
       "version": "0.166.0",
@@ -749,7 +896,14 @@
         "Telemetry surface no longer sent: traces/thread/read",
         "Flag removed: `codex queue --add-dir`"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 261834624,
+          "after": 268972064
+        }
+      }
     },
     {
       "version": "0.165.0",
@@ -776,10 +930,17 @@
       "undocumented": 11,
       "highlights": [
         "Telemetry surface no longer sent: traces/codex.turn_input/events/event otel/src/events/session_telemetry.rs",
-        "Injected context changed (+53 −47 chars)",
+        "Injected context changed (+13 −7 chars)",
         "New telemetry surface: traces/run_hooks_and_record_inputs/events/event otel/src/events/session_telemetry.rs (18 fields)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260293200,
+          "after": 261834624
+        }
+      }
     },
     {
       "version": "0.164.0",
@@ -812,6 +973,13 @@
         "Behaviour: subagents system 4 text changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 249952688,
+          "after": 260293200
+        }
+      },
       "attempted_at": "2026-11-13T13:31:22.631672064Z",
       "attempts": 2
     },
@@ -847,6 +1015,13 @@
         "Telemetry surfaces.traces/load_with_cli_overrides.root removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 246642624,
+          "after": 249952688
+        }
+      },
       "attempted_at": "2026-11-13T13:31:22.631672064Z",
       "attempts": 2
     },
@@ -875,6 +1050,13 @@
         "Telemetry surfaces.traces/auth.parents.traces/load_with_cli_overrides added"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 246508160,
+          "after": 246642624
+        }
+      },
       "attempted_at": "2026-11-13T14:03:31.446427386Z",
       "attempts": 2
     },
@@ -905,11 +1087,18 @@
       },
       "undocumented": 16,
       "highlights": [
-        "System prompt changed (+201 −230 chars)",
-        "exec tool description changed (+3383 −0 chars)",
-        "collaboration/spawn_agent tool parameter fork_turns: description changed (+126 −148 chars)"
+        "System prompt changed (+0 −24 chars)",
+        "exec tool description changed (+2916 −0 chars)",
+        "collaboration/spawn_agent tool parameter fork_turns: description changed (+75 −90 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 245096256,
+          "after": 246508160
+        }
+      },
       "attempted_at": "2026-11-13T14:03:31.446427386Z",
       "attempts": 2
     },
@@ -939,11 +1128,18 @@
       },
       "undocumented": 13,
       "highlights": [
-        "Injected context changed (+47 −53 chars)",
+        "Injected context changed (+7 −13 chars)",
         "New setting: features.api_key_cyber_access_programs",
         "Default of tui.keymap: {\"agents\":{\"archive\":null,\"delete\":null,\"hide\":null,\"new_… → {\"agents\":{\"archive\":null,\"delete\":null,\"fork\":null,\"hide…"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 241556032,
+          "after": 245096256
+        }
+      },
       "attempted_at": "2026-11-13T14:03:31.446427386Z",
       "attempts": 2
     },
@@ -970,10 +1166,17 @@
       "undocumented": 3,
       "highlights": [
         "Description of `codex cloud` changed",
-        "Full help text of `cloud --help` changed (+0 −88 chars)",
-        "Full help text of `login -h` changed (+0 −105 chars)"
+        "Full help text of `cloud --help` changed (+0 −76 chars)",
+        "Full help text of `login -h` changed (+0 −88 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 241555024,
+          "after": 241556032
+        }
+      }
     },
     {
       "version": "0.160.0",
@@ -1002,9 +1205,16 @@
       "highlights": [
         "Behaviour: subagents added",
         "Description of `codex cloud` changed",
-        "Full help text of `cloud --help` changed (+88 −0 chars)"
+        "Full help text of `cloud --help` changed (+76 −0 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 240351424,
+          "after": 241555024
+        }
+      }
     },
     {
       "version": "0.159.3",
@@ -1030,7 +1240,14 @@
       "highlights": [
         "Behaviour: subagents removed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 240184096,
+          "after": 240351424
+        }
+      }
     },
     {
       "version": "0.159.2",
@@ -1052,7 +1269,14 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 240232512,
+          "after": 240184096
+        }
+      }
     },
     {
       "version": "0.159.1",
@@ -1082,10 +1306,17 @@
       "undocumented": 10,
       "highlights": [
         "Default model: gpt-6-astra → gpt-6.1-sol",
-        "System prompt changed (+451 −105 chars)",
-        "collaboration/spawn_agent tool description changed (+446 −454 chars)"
+        "System prompt changed (+295 −0 chars)",
+        "collaboration/spawn_agent tool description changed (+186 −191 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 240166592,
+          "after": 240232512
+        }
+      }
     },
     {
       "version": "0.159.0",
@@ -1113,11 +1344,18 @@
       },
       "undocumented": 27,
       "highlights": [
-        "Injected context changed (+616 −563 chars)",
-        "System prompt changed (+0 −522 chars)",
+        "Injected context changed (+52 −0 chars)",
+        "System prompt changed (+0 −459 chars)",
         "Behaviour: subagents system 1 text changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 239662592,
+          "after": 240166592
+        }
+      }
     },
     {
       "version": "0.158.0",
@@ -1147,7 +1385,14 @@
         "New setting: mcp_servers.<name>.oauth.client_secret",
         "New command at turn: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (linux/amd64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 238223808,
+          "after": 239662592
+        }
+      }
     },
     {
       "version": "0.157.1",
@@ -1171,9 +1416,16 @@
       },
       "undocumented": 1,
       "highlights": [
-        "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+442 −444 chars) (linux/amd64)"
+        "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+0 −2 chars) (linux/amd64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 238289440,
+          "after": 238223808
+        }
+      }
     },
     {
       "version": "0.157.0",
@@ -1201,11 +1453,18 @@
       },
       "undocumented": 19,
       "highlights": [
-        "System prompt changed (+283 −124 chars)",
-        "System prompt changed (+21 −426 chars)",
-        "collaboration/spawn_agent tool description changed (+145 −156 chars)"
+        "System prompt changed (+157 −30 chars)",
+        "System prompt changed (+0 −347 chars)",
+        "collaboration/spawn_agent tool description changed (+0 −10 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 238138912,
+          "after": 238289440
+        }
+      }
     },
     {
       "version": "0.156.1",
@@ -1229,9 +1488,16 @@
       },
       "undocumented": 1,
       "highlights": [
-        "collaboration/spawn_agent tool description changed (+768 −778 chars)"
+        "collaboration/spawn_agent tool description changed (+189 −199 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 237989072,
+          "after": 238138912
+        }
+      }
     },
     {
       "version": "0.156.0",
@@ -1260,11 +1526,18 @@
       },
       "undocumented": 48,
       "highlights": [
-        "collaboration/spawn_agent tool description changed (+0 −135 chars)",
+        "collaboration/spawn_agent tool description changed (+0 −116 chars)",
         "Behaviour: compaction added",
         "Behaviour: sandbox approval added"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 228803200,
+          "after": 237989072
+        }
+      }
     },
     {
       "version": "0.155.1",
@@ -1293,7 +1566,14 @@
         "Behaviour: sandbox approval removed",
         "Behaviour: sandbox model removed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 228770720,
+          "after": 228803200
+        }
+      }
     },
     {
       "version": "0.155.0",
@@ -1321,11 +1601,18 @@
       },
       "undocumented": 15,
       "highlights": [
-        "exec tool description changed (+470 −237 chars)",
+        "exec tool description changed (+244 −47 chars)",
         "New setting: features.api_key_model_discovery",
         "New setting: features.network_proxy.credentials"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 222655232,
+          "after": 228770720
+        }
+      }
     },
     {
       "version": "0.154.0",
@@ -1357,7 +1644,14 @@
         "Command removed: `codex mcp-server`",
         "New setting: allow_symlinked_codex_home"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220584000,
+          "after": 222655232
+        }
+      }
     },
     {
       "version": "0.153.4",
@@ -1386,10 +1680,17 @@
       "undocumented": 19,
       "highlights": [
         "Default model: gpt-5.6-sol → gpt-6-astra",
-        "System prompt changed (+17916 −14448 chars)",
-        "System prompt changed (+1310 −2230 chars)"
+        "System prompt changed (+13214 −10141 chars)",
+        "System prompt changed (+1064 −1839 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220584480,
+          "after": 220584000
+        }
+      }
     },
     {
       "version": "0.153.3",
@@ -1414,9 +1715,16 @@
       "undocumented": 2,
       "highlights": [
         "Description of `codex mcp-server` changed",
-        "Full help text of `mcp-server --help` changed (+88 −0 chars)"
+        "Full help text of `mcp-server --help` changed (+76 −0 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220551344,
+          "after": 220584480
+        }
+      }
     },
     {
       "version": "0.153.2",
@@ -1444,7 +1752,14 @@
         "Caching across_turns.stable_cache_key: none → true",
         "Caching across_turns.stable_prefix_chars: none → 972"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220568528,
+          "after": 220551344
+        }
+      }
     },
     {
       "version": "0.153.1",
@@ -1473,7 +1788,14 @@
         "Caching across_turns.stable_cache_key: true → none",
         "Caching across_turns.stable_prefix_chars: 972 → none"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220452192,
+          "after": 220568528
+        }
+      }
     },
     {
       "version": "0.153.0",
@@ -1502,7 +1824,14 @@
         "Default of tui.keymap: {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s… → {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s…",
         "Default of tui.keymap.vim_normal: {\"append_after_cursor\":null,\"append_line_end\":null,\"cance… → {\"append_after_cursor\":null,\"append_line_end\":null,\"cance…"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 217778592,
+          "after": 220452192
+        }
+      }
     },
     {
       "version": "0.152.1",
@@ -1524,7 +1853,14 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 217812496,
+          "after": 217778592
+        }
+      }
     },
     {
       "version": "0.152.0",
@@ -1551,11 +1887,18 @@
       },
       "undocumented": 9,
       "highlights": [
-        "exec tool description changed (+0 −479 chars)",
+        "exec tool description changed (+0 −403 chars)",
         "Default of tools.update_plan.enabled: true → false",
         "Default of tui.keymap: {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s… → {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s…"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 231563824,
+          "after": 217812496
+        }
+      }
     },
     {
       "version": "0.151.0",
@@ -1583,11 +1926,18 @@
       },
       "undocumented": 31,
       "highlights": [
-        "System prompt changed (+844 −1075 chars)",
+        "System prompt changed (+151 −379 chars)",
         "Behaviour: subagents system 1 text changed",
         "New setting: features.write_stdin_approval"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 228986048,
+          "after": 231563824
+        }
+      }
     },
     {
       "version": "0.150.1",
@@ -1613,7 +1963,14 @@
       "highlights": [
         "Now connects to the XPC service com.apple.analyticsd.messagetracer (darwin/arm64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 229004480,
+          "after": 228986048
+        }
+      }
     },
     {
       "version": "0.150.0",
@@ -1644,11 +2001,18 @@
       },
       "undocumented": 50,
       "highlights": [
-        "collaboration/spawn_agent tool description changed (+157 −146 chars)",
+        "collaboration/spawn_agent tool description changed (+10 −0 chars)",
         "Side request POST /analytics/codex/turn-costs added",
         "Behaviour: sandbox requests changed: 1 → 2"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220552944,
+          "after": 229004480
+        }
+      }
     },
     {
       "version": "0.149.1",
@@ -1677,7 +2041,14 @@
         "New flag `codex exec --thread-source`",
         "Description of `codex mcp` changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220538240,
+          "after": 220552944
+        }
+      }
     },
     {
       "version": "0.149.0",
@@ -1710,7 +2081,14 @@
         "Behaviour: subagents system 3 text changed",
         "Behaviour: subagents system 4 text changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 214716336,
+          "after": 220538240
+        }
+      }
     },
     {
       "version": "0.148.0",
@@ -1741,11 +2119,18 @@
       },
       "undocumented": 70,
       "highlights": [
-        "System prompt changed (+429 −553 chars)",
-        "exec tool description changed (+98 −98 chars)",
+        "System prompt changed (+119 −226 chars)",
+        "exec tool description changed (5 chars replaced)",
         "Caching across_turns.stable_prefix_chars: 1191 → 909"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 219997536,
+          "after": 214716336
+        }
+      }
     },
     {
       "version": "0.147.0",
@@ -1775,11 +2160,18 @@
       },
       "undocumented": 35,
       "highlights": [
-        "System prompt changed (+2815 −498 chars)",
-        "System prompt changed (+498 −2850 chars)",
-        "System prompt changed (+79 −0 chars)"
+        "System prompt changed (+2420 −386 chars)",
+        "System prompt changed (+380 −2437 chars)",
+        "System prompt changed (+69 −0 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 270973936,
+          "after": 219997536
+        }
+      }
     },
     {
       "version": "0.146.1",
@@ -1809,7 +2201,14 @@
         "Behaviour: tool_output added",
         "Description of `codex exec` changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 271056976,
+          "after": 270973936
+        }
+      }
     },
     {
       "version": "0.146.0",
@@ -1841,7 +2240,14 @@
         "Behaviour: compaction added",
         "Behaviour: subagents removed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 271134288,
+          "after": 271056976
+        }
+      }
     },
     {
       "version": "0.145.0",
@@ -1871,11 +2277,18 @@
       },
       "undocumented": 72,
       "highlights": [
-        "System prompt changed (+511 −462 chars)",
-        "System prompt changed (+338 −0 chars)",
-        "System prompt changed (+271 −186 chars)"
+        "System prompt changed (+46 −0 chars)",
+        "System prompt changed (+293 −0 chars)",
+        "System prompt changed (+75 −0 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260472144,
+          "after": 271134288
+        }
+      }
     },
     {
       "version": "0.144.6",
@@ -1901,11 +2314,18 @@
       },
       "undocumented": 14,
       "highlights": [
-        "System prompt changed (+2122 −705 chars)",
+        "System prompt changed (+1264 −58 chars)",
         "Behaviour: compaction removed",
         "Behaviour: sandbox approval added"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260455840,
+          "after": 260472144
+        }
+      }
     },
     {
       "version": "0.144.5",
@@ -1935,7 +2355,14 @@
         "Behaviour: compaction added",
         "Behaviour: sandbox approval removed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260406464,
+          "after": 260455840
+        }
+      }
     },
     {
       "version": "0.144.4",
@@ -1964,7 +2391,14 @@
         "Behaviour: sandbox added",
         "Behaviour: tool_output removed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260408304,
+          "after": 260406464
+        }
+      }
     },
     {
       "version": "0.144.3",
@@ -1993,9 +2427,16 @@
       "highlights": [
         "Caching across_turns: none → {\"breakpoints\":[[],[],[]],\"stable_cache_key\":true,\"stable…",
         "Behaviour: sandbox removed",
-        "Full help text of `exec-server -h` changed (+0 −105 chars)"
+        "Full help text of `exec-server -h` changed (+0 −88 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260353744,
+          "after": 260408304
+        }
+      }
     },
     {
       "version": "0.144.2",
@@ -2025,7 +2466,14 @@
         "Behaviour: sandbox approval added",
         "Behaviour: sandbox model added"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260405808,
+          "after": 260353744
+        }
+      }
     },
     {
       "version": "0.144.1",
@@ -2055,7 +2503,14 @@
         "Behaviour: compaction added",
         "Behaviour: sandbox approval removed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260370080,
+          "after": 260405808
+        }
+      }
     },
     {
       "version": "0.144.0",
@@ -2091,7 +2546,14 @@
         "Model parameter parallel_tool_calls: true → false",
         "Model parameter reasoning.context: none → all_turns"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 258785792,
+          "after": 260370080
+        }
+      }
     },
     {
       "version": "0.143.0",
@@ -2123,7 +2585,14 @@
         "Behaviour: tool_output added",
         "Flag removed: `codex sandbox --permissions-profile`"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 249404352,
+          "after": 258785792
+        }
+      }
     },
     {
       "version": "0.142.5",
@@ -2152,7 +2621,14 @@
         "Behaviour: tool_output removed",
         "Command no longer run: `bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpf …` (linux/amd64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 249436416,
+          "after": 249404352
+        }
+      }
     },
     {
       "version": "0.142.4",
@@ -2182,7 +2658,14 @@
         "Caching across_turns.stable_prefix_chars: none → 674",
         "Caching across_turns.turns: 1 → 3"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 249420128,
+          "after": 249436416
+        }
+      }
     },
     {
       "version": "0.142.3",
@@ -2211,7 +2694,14 @@
         "Caching across_turns.stable_prefix_chars: 674 → none",
         "Caching across_turns.turns: 3 → 1"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 249403840,
+          "after": 249420128
+        }
+      }
     },
     {
       "version": "0.142.2",
@@ -2242,7 +2732,14 @@
         "Behaviour: sandbox model removed",
         "Behaviour: sandbox provider removed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 249365456,
+          "after": 249403840
+        }
+      }
     },
     {
       "version": "0.142.1",
@@ -2271,7 +2768,14 @@
         "New command at turn: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (linux/amd64)",
         "New command at turn: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (linux/amd64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 249332224,
+          "after": 249365456
+        }
+      }
     },
     {
       "version": "0.142.0",
@@ -2301,7 +2805,14 @@
         "Behaviour: sandbox model added",
         "Behaviour: sandbox provider added"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 241216112,
+          "after": 249332224
+        }
+      }
     },
     {
       "version": "0.141.0",
@@ -2332,7 +2843,14 @@
         "Behaviour: sandbox approval removed",
         "Behaviour: sandbox model removed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 236008832,
+          "after": 241216112
+        }
+      }
     },
     {
       "version": "0.140.0",
@@ -2363,11 +2881,18 @@
       },
       "undocumented": 11,
       "highlights": [
-        "System prompt changed (+2195 −1221 chars)",
-        "create_goal tool description changed (+134 −122 chars)",
-        "create_goal tool parameter objective: description changed (+151 −164 chars)"
+        "System prompt changed (+1171 −299 chars)",
+        "create_goal tool description changed (+12 −1 chars)",
+        "create_goal tool parameter objective: description changed (+40 −51 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 212170720,
+          "after": 236008832
+        }
+      }
     },
     {
       "version": "0.139.0",
@@ -2395,11 +2920,18 @@
       },
       "undocumented": 6,
       "highlights": [
-        "System prompt changed (+742 −350 chars)",
+        "System prompt changed (+504 −169 chars)",
         "Caching across_turns.stable_prefix_chars: 7004 → 7442",
         "Now sends identifier client_metadata.x-codex-window-id"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 205539536,
+          "after": 212170720
+        }
+      }
     },
     {
       "version": "0.138.0",
@@ -2427,7 +2959,14 @@
         "Setting no longer read: features.responses_websocket_response_processed",
         "Setting model_reasoning_effort lost value none"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 200872576,
+          "after": 205539536
+        }
+      }
     },
     {
       "version": "0.137.0",
@@ -2456,7 +2995,14 @@
         "New command at turn: `bwrap --new-session --die-with-parent --ro-bind / / --dev /dev --bind <tmp> <tmp> --perms 555 --tmpf …` (linux/amd64)",
         "New setting: features.local_thread_store_compression"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 200173232,
+          "after": 200872576
+        }
+      }
     },
     {
       "version": "0.136.0",
@@ -2486,11 +3032,18 @@
       },
       "undocumented": 38,
       "highlights": [
-        "Injected context changed (+563 −0 chars)",
-        "System prompt changed (+56 −81 chars)",
-        "System prompt changed (+462 −376 chars)"
+        "Injected context changed (+552 −0 chars)",
+        "System prompt changed (+0 −24 chars)",
+        "System prompt changed (+119 −46 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 197709920,
+          "after": 200173232
+        }
+      }
     },
     {
       "version": "0.135.0",
@@ -2518,11 +3071,18 @@
       },
       "undocumented": 22,
       "highlights": [
-        "view_image tool description changed (+124 −171 chars)",
+        "view_image tool description changed (+70 −107 chars)",
         "Default of tui.keymap: {\"approval\":{\"approve\":null,\"approve_for_prefix\":null,\"ap… → {\"approval\":{\"approve\":null,\"approve_for_prefix\":null,\"ap…",
         "Default of tui.keymap.chat: {\"decrease_reasoning_effort\":null,\"edit_queued_message\":n… → {\"decrease_reasoning_effort\":null,\"edit_queued_message\":n…"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 196035072,
+          "after": 197709920
+        }
+      }
     },
     {
       "version": "0.134.0",
@@ -2552,7 +3112,14 @@
         "Flag removed: `codex exec --profile-v2`",
         "Flag removed: `codex fork --profile-v2`"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 193760336,
+          "after": 196035072
+        }
+      }
     },
     {
       "version": "0.133.0",
@@ -2583,11 +3150,18 @@
       },
       "undocumented": 29,
       "highlights": [
-        "System prompt changed (+276 −173 chars)",
+        "System prompt changed (+91 −2 chars)",
         "Tool removed: close_agent",
         "Tool removed: resume_agent"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 193804960,
+          "after": 193760336
+        }
+      }
     },
     {
       "version": "0.132.0",
@@ -2616,11 +3190,18 @@
       },
       "undocumented": 5,
       "highlights": [
-        "System prompt changed (+385 −429 chars)",
-        "spawn_agent tool description changed (+641 −2100 chars)",
-        "view_image tool parameter detail: description changed (+94 −85 chars)"
+        "System prompt changed (+58 −97 chars)",
+        "spawn_agent tool description changed (+94 −1377 chars)",
+        "view_image tool parameter detail: description changed (+31 −23 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 193573472,
+          "after": 193804960
+        }
+      }
     },
     {
       "version": "0.131.0",
@@ -2651,11 +3232,18 @@
       },
       "undocumented": 90,
       "highlights": [
-        "System prompt changed (+81 −81 chars)",
-        "System prompt changed (+218 −203 chars)",
-        "spawn_agent tool description changed (+263 −32 chars)"
+        "System prompt changed (9 chars replaced)",
+        "System prompt changed (+18 −5 chars)",
+        "spawn_agent tool description changed (+211 −5 chars)"
       ],
-      "signing": "rejected"
+      "signing": "rejected",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 191510992,
+          "after": 193573472
+        }
+      }
     },
     {
       "version": "0.130.0",
@@ -2684,7 +3272,14 @@
         "Setting no longer read: experimental_thread_store_endpoint",
         "New command: `codex remote-control`"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 190809632,
+          "after": 191510992
+        }
+      }
     },
     {
       "version": "0.129.0",
@@ -2717,7 +3312,14 @@
         "Behaviour: tool_output removed",
         "New hook event: PostCompact"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 198537584,
+          "after": 190809632
+        }
+      }
     },
     {
       "version": "0.128.0",
@@ -2746,11 +3348,18 @@
       },
       "undocumented": 109,
       "highlights": [
-        "System prompt changed (+81 −73 chars)",
+        "System prompt changed (+32 −24 chars)",
         "New beta: terminal_resize_reflow",
         "Flag removed: `codex --full-auto`"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 180863488,
+          "after": 198537584
+        }
+      }
     },
     {
       "version": "0.125.0",
@@ -2781,10 +3390,17 @@
       "undocumented": 7,
       "highlights": [
         "Default model: gpt-5.4 → gpt-5.5",
-        "System prompt changed (+17945 −11407 chars)",
-        "spawn_agent tool description changed (+689 −324 chars)"
+        "System prompt changed (+11488 −6017 chars)",
+        "spawn_agent tool description changed (+405 −86 chars)"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 178897504,
+          "after": 180863488
+        }
+      }
     },
     {
       "version": "0.124.0",
@@ -2812,11 +3428,18 @@
       },
       "undocumented": 54,
       "highlights": [
-        "System prompt changed (+376 −387 chars)",
+        "System prompt changed (+5 −15 chars)",
         "Behaviour: sandbox removed",
         "New setting: auto_review.policy"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 172701792,
+          "after": 178897504
+        }
+      }
     },
     {
       "version": "0.123.0",
@@ -2847,10 +3470,17 @@
       "undocumented": 25,
       "highlights": [
         "Default model: gpt-5.3-codex → gpt-5.4",
-        "System prompt changed (+6570 −4207 chars)",
-        "spawn_agent tool description changed (+1159 −1537 chars)"
+        "System prompt changed (+3353 −1326 chars)",
+        "spawn_agent tool description changed (+415 −757 chars)"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 170582272,
+          "after": 172701792
+        }
+      }
     },
     {
       "version": "0.122.0",
@@ -2881,7 +3511,14 @@
         "Default of `codex app --download-url`: https://persistent.oaistatic.com/codex-app-prod/Codex.dmg → none",
         "Command removed: `codex marketplace`"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 166923520,
+          "after": 170582272
+        }
+      }
     },
     {
       "version": "0.121.0",
@@ -2913,7 +3550,14 @@
         "New flag `codex app-server --ws-token-sha256`",
         "Description of `codex exec-server` changed"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 151910560,
+          "after": 166923520
+        }
+      }
     },
     {
       "version": "0.120.0",
@@ -2942,7 +3586,14 @@
         "New command at turn: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --sandbox-policy {\"type\":\"works …` (linux/amd64)",
         "New command at turn: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --sandbox-policy {\"type\":\"works …` (linux/amd64)"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 151626736,
+          "after": 151910560
+        }
+      }
     },
     {
       "version": "0.119.0",
@@ -2972,11 +3623,18 @@
       },
       "undocumented": 33,
       "highlights": [
-        "spawn_agent tool description changed (+803 −808 chars)",
+        "spawn_agent tool description changed (276 chars replaced)",
         "Now sends identifier client_metadata.x-codex-installation-id",
         "Now sends identifier header:x-codex-window-id"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 132697616,
+          "after": 151626736
+        }
+      }
     },
     {
       "version": "0.118.0",
@@ -3005,9 +3663,16 @@
       "highlights": [
         "Setting no longer read: features.voice_transcription",
         "New setting: model_providers.<name>.auth",
-        "`codex --remote`: description changed (+58 −76 chars)"
+        "`codex --remote`: description changed (+0 −17 chars)"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 148186864,
+          "after": 132697616
+        }
+      }
     },
     {
       "version": "0.117.0",
@@ -3038,11 +3703,18 @@
       },
       "undocumented": 50,
       "highlights": [
-        "System prompt changed (+1106 −0 chars)",
-        "close_agent tool description changed (+216 −172 chars)",
+        "System prompt changed (+971 −0 chars)",
+        "close_agent tool description changed (+45 −7 chars)",
         "close_agent tool parameter id removed"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 116978464,
+          "after": 148186864
+        }
+      }
     },
     {
       "version": "0.116.0",
@@ -3071,11 +3743,18 @@
       },
       "undocumented": 15,
       "highlights": [
-        "close_agent tool description changed (+172 −144 chars)",
+        "close_agent tool description changed (+34 −9 chars)",
         "New hook event: UserPromptSubmit",
         "Now looks for the program bwrap on the PATH (linux/amd64)"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 106367872,
+          "after": 116978464
+        }
+      }
     },
     {
       "version": "0.115.0",
@@ -3106,11 +3785,18 @@
       },
       "undocumented": 53,
       "highlights": [
-        "Injected context changed (+152 −2940 chars)",
+        "Injected context changed (+129 −2472 chars)",
         "Injected context block removed",
         "System prompt block added"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 103620752,
+          "after": 106367872
+        }
+      }
     },
     {
       "version": "0.114.0",
@@ -3140,7 +3826,14 @@
         "New hook event: Stop",
         "New setting: approval_policy.reject.request_permissions"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 101831840,
+          "after": 103620752
+        }
+      }
     },
     {
       "version": "0.113.0",
@@ -3171,11 +3864,18 @@
       },
       "undocumented": 59,
       "highlights": [
-        "Injected context changed (+0 −430 chars)",
+        "Injected context changed (+0 −388 chars)",
         "Caching across_turns: {\"breakpoints\":[[],[],[]],\"stable_cache_key\":true,\"stable… → none",
         "Behaviour: sandbox removed"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 84424896,
+          "after": 101831840
+        }
+      }
     },
     {
       "version": "0.112.0",
@@ -3204,10 +3904,17 @@
       "undocumented": 4,
       "highlights": [
         "Model parameter reasoning.summary: auto → none",
-        "System prompt changed (+184 −144 chars)",
+        "System prompt changed (+69 −31 chars)",
         "Caching across_turns: none → {\"breakpoints\":[[],[],[]],\"stable_cache_key\":true,\"stable…"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 84341760,
+          "after": 84424896
+        }
+      }
     },
     {
       "version": "0.111.0",
@@ -3235,11 +3942,18 @@
       },
       "undocumented": 25,
       "highlights": [
-        "Injected context changed (+430 −0 chars)",
+        "Injected context changed (+388 −0 chars)",
         "Caching across_turns: {\"breakpoints\":[[],[],[]],\"stable_cache_key\":true,\"stable… → none",
         "Behaviour: sandbox removed"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 83827360,
+          "after": 84341760
+        }
+      }
     },
     {
       "version": "0.110.0",
@@ -3267,11 +3981,18 @@
       },
       "undocumented": 44,
       "highlights": [
-        "System prompt changed (+73 −48 chars)",
+        "System prompt changed (+24 −0 chars)",
         "Behaviour: sandbox sandbox changed",
         "Setting no longer read: memories.max_raw_memories_for_global"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 77061920,
+          "after": 83827360
+        }
+      }
     },
     {
       "version": "0.107.0",
@@ -3297,11 +4018,18 @@
       },
       "undocumented": 9,
       "highlights": [
-        "Injected context changed (+70 −0 chars)",
+        "Injected context changed (+66 −0 chars)",
         "New setting: mcp_servers.<name>.oauth_resource",
         "`/usr/libexec/path_helper -s` now runs as the build's own doing (was both the build's own and the tool call's) (darwin/arm64)"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 76518896,
+          "after": 77061920
+        }
+      }
     },
     {
       "version": "0.106.0",
@@ -3334,9 +4062,16 @@
       "highlights": [
         "Default model: gpt-5.2-codex → gpt-5.3-codex",
         "Model parameter text added",
-        "System prompt changed (+7574 −4413 chars)"
+        "System prompt changed (+3882 −1233 chars)"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 75828576,
+          "after": 76518896
+        }
+      }
     },
     {
       "version": "0.105.0",
@@ -3364,11 +4099,18 @@
       },
       "undocumented": 48,
       "highlights": [
-        "exec_command tool parameter prefix_rule: description changed (+260 −252 chars)",
+        "exec_command tool parameter prefix_rule: description changed (order or spacing only)",
         "New setting: allow_login_shell",
         "Type of approval_policy: string → object|string"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 66797120,
+          "after": 75828576
+        }
+      }
     },
     {
       "version": "0.104.0",
@@ -3394,10 +4136,17 @@
       "undocumented": 8,
       "highlights": [
         "Description of `codex fork` changed",
-        "Full help text of `app-server -h` changed (+0 −97 chars)",
-        "Full help text of `fork --help` changed (+80 −0 chars)"
+        "Full help text of `app-server -h` changed (+0 −81 chars)",
+        "Full help text of `fork --help` changed (+69 −0 chars)"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 66731392,
+          "after": 66797120
+        }
+      }
     },
     {
       "version": "0.103.0",
@@ -3423,11 +4172,18 @@
       },
       "undocumented": 8,
       "highlights": [
-        "Full help text of `app-server -h` changed (+97 −0 chars)",
+        "Full help text of `app-server -h` changed (+81 −0 chars)",
         "New setting: commit_attribution",
         "New setting: features.codex_git_commit"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 66484896,
+          "after": 66731392
+        }
+      }
     },
     {
       "version": "0.102.0",
@@ -3458,7 +4214,14 @@
         "Tool removed: list_mcp_resources",
         "Tool removed: read_mcp_resource"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 65333616,
+          "after": 66484896
+        }
+      }
     },
     {
       "version": "0.101.0",
@@ -3480,7 +4243,14 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 65333648,
+          "after": 65333616
+        }
+      }
     },
     {
       "version": "0.100.0",
@@ -3508,11 +4278,18 @@
       },
       "undocumented": 12,
       "highlights": [
-        "exec_command tool parameter justification: description changed (+315 −319 chars)",
-        "exec_command tool parameter prefix_rule: description changed (+61 −62 chars)",
+        "exec_command tool parameter justification: description changed (order or spacing only)",
+        "exec_command tool parameter prefix_rule: description changed (order or spacing only)",
         "New setting: windows.sandbox"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 63836976,
+          "after": 65333648
+        }
+      }
     },
     {
       "version": "0.99.0",
@@ -3542,11 +4319,18 @@
       },
       "undocumented": 43,
       "highlights": [
-        "System prompt changed (+5606 −4070 chars)",
-        "System prompt changed (+119 −711 chars)",
+        "System prompt changed (+3981 −2669 chars)",
+        "System prompt changed (+85 −579 chars)",
         "Caching across_turns.stable_prefix_chars: 4722 → 4124"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 54013488,
+          "after": 63836976
+        }
+      }
     },
     {
       "version": "0.98.0",
@@ -3568,7 +4352,14 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 54013520,
+          "after": 54013488
+        }
+      }
     },
     {
       "version": "0.97.0",
@@ -3597,7 +4388,14 @@
         "New setting: log_dir",
         "Setting personality gained value none"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 53813840,
+          "after": 54013520
+        }
+      }
     },
     {
       "version": "0.96.0",
@@ -3627,7 +4425,14 @@
         "New tool: exec_command",
         "New tool: write_stdin"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 53698720,
+          "after": 53813840
+        }
+      }
     },
     {
       "version": "0.95.0",
@@ -3659,7 +4464,14 @@
         "Default of model_providers.<name>.wire_api: chat → responses",
         "Setting model_providers.<name>.wire_api lost value chat"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 51033312,
+          "after": 53698720
+        }
+      }
     },
     {
       "version": "0.94.0",
@@ -3686,11 +4498,18 @@
       },
       "undocumented": 22,
       "highlights": [
-        "Injected context changed (+504 −326 chars)",
+        "Injected context changed (+154 −2 chars)",
         "New tool: request_user_input",
         "Setting no longer read: model_personality"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 50918320,
+          "after": 51033312
+        }
+      }
     },
     {
       "version": "0.93.0",
@@ -3719,11 +4538,18 @@
       },
       "undocumented": 30,
       "highlights": [
-        "System prompt changed (+463 −458 chars)",
-        "shell_command tool parameter justification: description changed (+393 −114 chars)",
+        "System prompt changed (order or spacing only)",
+        "shell_command tool parameter justification: description changed (+193 −32 chars)",
         "shell_command tool parameter prefix_rule added"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 46328096,
+          "after": 50918320
+        }
+      }
     },
     {
       "version": "0.92.0",
@@ -3753,7 +4579,14 @@
         "New setting: mcp_servers.<name>.scopes",
         "New setting: suppress_unstable_features_warning"
       ],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 46196816,
+          "after": 46328096
+        }
+      }
     },
     {
       "version": "0.91.0",
@@ -3775,7 +4608,14 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "revoked"
+      "signing": "revoked",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 46114544,
+          "after": 46196816
+        }
+      }
     },
     {
       "version": "0.90.0",

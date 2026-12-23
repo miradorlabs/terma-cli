@@ -3,17 +3,24 @@
   "harness": "codex-desktop",
   "from": "26.1029.70936",
   "to": "26.1103.60933",
-  "generated_at": "2026-11-09T19:16:44.022458436Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1962067953,
+      "after": 2000776453
+    }
+  },
   "summary": {
-    "changes": 30,
+    "changes": 28,
     "categories": {
       "binary": 2,
       "cli": 7,
       "config": 12,
       "network": 1,
-      "prompt": 3,
+      "prompt": 1,
       "request": 1,
       "storage": 4
     },
@@ -21,34 +28,11 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 24,
-      "notable": 6
+      "notable": 4
     },
     "undocumented": null
   },
   "changes": [
-    {
-      "id": "prompt.context.0.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "0",
-        "text"
-      ],
-      "title": "Injected context changed (+1135 −1135 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -3,5 +3,5 @@\n   <shell>zsh</shell>\n   <current_date><date></current_date>\n   <timezone>GMT</timezone>\n-  <filesystem><workspace_roots><root><repo></root><root><codex-home>/visualizations/2026/11/05/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><repo></path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/11/05/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><repo>/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/11/05/<uuid>/.git</path></entry><entry access=\"read\"><path><repo>/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/11/05/<uuid>/.agents</path></entry><entry access=\"read\"><path><repo>/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/11/05/<uuid>/.codex</path></entry><entry access=\"read\"><path><repo>/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/11/05/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n+  <filesystem><workspace_roots><root><repo></root><root><codex-home>/visualizations/2026/11/09/<uuid></root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry><entry access=\"write\"><path><repo></path></entry><entry access=\"write\"><path><codex-home>/visualizations/2026/11/09/<uuid></path></entry><entry access=\"write\"><special>:slash_tmp</special></entry><entry access=\"write\"><special>:tmpdir</special></entry><entry access=\"read\"><path><repo>/.git</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/11/09/<uuid>/.git</path></entry><entry access=\"read\"><path><repo>/.agents</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/11/09/<uuid>/.agents</path></entry><entry access=\"read\"><path><repo>/.codex</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/11/09/<uuid>/.codex</path></entry><entry access=\"read\"><path><repo>/.aws</path></entry><entry access=\"read\"><path><codex-home>/visualizations/2026/11/09/<uuid>/.aws</path></entry></file_system></permission_profile></filesystem>\n </environment_context>\n",
-      "stats": {
-        "added_chars": 1135,
-        "removed_chars": 1135
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
     {
       "id": "prompt.system.1.text",
       "category": "prompt",
@@ -59,37 +43,14 @@
         "1",
         "text"
       ],
-      "title": "System prompt changed (+429 −392 chars)",
+      "title": "System prompt changed (+34 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -35,7 +35,7 @@\n \n ### Thread Coordination\n - Treat the terms \"task\", \"thread\", \"chat\", and \"conversation\" as synonyms when they clearly refer to conversations in Codex. Use \"chat\" when referring to conversations in the product. In technical discussions, preserve the terminology used by the code, APIs, logs, and documentation.\n-- When the user asks to create, fork, inspect, continue, hand off, pin, archive, unarchive, rename, or otherwise manage Codex threads, search for the relevant thread tool first: `create_thread`, `fork_thread`, `list_threads`, `list_archived_threads`, `read_thread`, `wait_threads`, `send_message_to_thread`, `handoff_thread`, `set_thread_pinned`, `set_thread_archived`, or `set_thread_title`.\n+- When the user asks to create, fork, inspect, continue, hand off, pin, archive, unarchive, permanently delete, rename, or otherwise manage Codex threads, search for the relevant thread tool first: `create_thread`, `fork_thread`, `list_threads`, `list_archived_threads`, `read_thread`, `wait_threads`, `send_message_to_thread`, `handoff_thread`, `set_thread_pinned`, `set_thread_archived`, `delete_thread`, or `set_thread_title`.\n - When following another task's progress, prefer compact `wait_threads` snapshots over repeated `read_thread` calls.\n Use one target for single-task coordination and `timeoutMs: 0` for a compact immediate snapshot.\n `create_thread` dispatches asynchronously, so explicitly wait for progress.\n",
       "stats": {
-        "added_chars": 429,
-        "removed_chars": 392
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "prompt.system.3.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "system",
-        "3",
-        "text"
-      ],
-      "title": "System prompt changed (+107 −107 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -60,5 +60,5 @@\n - [\"npm\", \"run\", \"dev\"]\n - [\"gh\", \"pr\", \"check\"]\n - [\"cargo\", \"test\"]\n- The writable roots are `<codex-home>/visualizations/2026/11/05/<uuid>`, `/private/tmp`, `<tmp>`, `<repo>`.\n+ The writable roots are `<codex-home>/visualizations/2026/11/09/<uuid>`, `/private/tmp`, `<tmp>`, `<repo>`.\n </permissions instructions>\n",
-      "stats": {
-        "added_chars": 107,
-        "removed_chars": 107
+        "added_chars": 34,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -185,14 +146,14 @@
         "help",
         "--help"
       ],
-      "title": "Full help text of `--help` changed (+79 −83 chars)",
+      "title": "Full help text of `--help` changed (+37 −41 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -6,7 +6,7 @@\n        codex [OPTIONS] <COMMAND> [ARGS]\n \n Commands:\n-  agents            Browse all agent sessions on the shared local app-server daemon\n+  agents            Open the agent command center to browse and switch sessions\n   exec              Run Codex non-interactively [aliases: e]\n   review            Run a code review non-interactively\n   login             Manage login\n",
       "stats": {
-        "added_chars": 79,
-        "removed_chars": 83
+        "added_chars": 37,
+        "removed_chars": 41
       },
       "terma": null,
       "source": null,
@@ -207,14 +168,14 @@
         "help",
         "-h"
       ],
-      "title": "Full help text of `-h` changed (+79 −83 chars)",
+      "title": "Full help text of `-h` changed (+37 −41 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,7 +4,7 @@\n        codex [OPTIONS] <COMMAND> [ARGS]\n \n Commands:\n-  agents            Browse all agent sessions on the shared local app-server daemon\n+  agents            Open the agent command center to browse and switch sessions\n   exec              Run Codex non-interactively [aliases: e]\n   review            Run a code review non-interactively\n   login             Manage login\n",
       "stats": {
-        "added_chars": 79,
-        "removed_chars": 83
+        "added_chars": 37,
+        "removed_chars": 41
       },
       "terma": null,
       "source": null,
@@ -229,14 +190,14 @@
         "help",
         "agents --help"
       ],
-      "title": "Full help text of `agents --help` changed (+137 −63 chars)",
+      "title": "Full help text of `agents --help` changed (+91 −41 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,4 @@\n-Browse all agent sessions on the shared local app-server daemon\n+Open the agent command center to browse and switch sessions\n \n Usage: codex agents [OPTIONS]\n \n@@ -10,6 +10,9 @@\n           \n           Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n           shell_environment_policy.inherit=all`\n+\n+      --no-daemon\n+          Run the agents overview with an embedded app server\n \n       --enable <FEATURE>\n           Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n",
       "stats": {
-        "added_chars": 137,
-        "removed_chars": 63
+        "added_chars": 91,
+        "removed_chars": 41
       },
       "terma": null,
       "source": null,
@@ -251,14 +212,14 @@
         "help",
         "agents -h"
       ],
-      "title": "Full help text of `agents -h` changed (+137 −63 chars)",
+      "title": "Full help text of `agents -h` changed (+91 −41 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,4 @@\n-Browse all agent sessions on the shared local app-server daemon\n+Open the agent command center to browse and switch sessions\n \n Usage: codex agents [OPTIONS]\n \n@@ -7,6 +7,8 @@\n           Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n           Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n           as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+      --no-daemon\n+          Run the agents overview with an embedded app server\n       --enable <FEATURE>\n           Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n       --remote <ADDR>\n",
       "stats": {
-        "added_chars": 137,
-        "removed_chars": 63
+        "added_chars": 91,
+        "removed_chars": 41
       },
       "terma": null,
       "source": null,

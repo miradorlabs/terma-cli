@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.174.0",
   "to": "0.175.0",
-  "generated_at": "2026-12-11T01:16:45.070821051Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.174.0...rust-v0.175.0"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.175.0",
     "text": "## New Features\n\n- Run Cloud tasks from scripts with `codex exec --cloud`, resume existing Cloud threads, and stream results as JSON. (#65586)\n- `/diff` now shows staged, unstaged, and untracked changes across the entire worktree, even from a subdirectory. (#65094, #65211)\n- Set `tui.max_conversation_width` in `config.toml` to limit the width of conversations and the prompt box on wide terminals. (#65216)\n- Configure Unicode keyboard shortcuts and explore modifier combinations and action labels in the shortcut guide. (#65112, #65176)\n- View rate limits reported by custom model providers in `/status`. (#65091)\n- Agent Plugins can now declare hooks in `plugin.json` using the existing hook approval flow. (#65316)\n\n## Bug Fixes\n\n- Keep the TUI responsive while loading image previews or pasting images from the Windows clipboard in WSL. (#65079, #65083, #65362)\n- Restore Ctrl+C and Ctrl+D on non-ASCII keyboard layouts in supported terminals. (#65162)\n- Preserve directories supplied with `--add-dir` when starting local conversations and respect workspace changes made by other clients. (#65084, #65087)\n- Keep `--approve-for-me` from carrying over to later conversations opened with `/new` or `/resume`. (#65563)\n- Allow local `codex exec` runs on Unix to be interrupted even when an output pipe is blocked. (#65099)\n- Refresh terminal colors when switching themes, regaining focus, or returning from an external editor. (#65221, #65238)\n\n## Documentation\n\n- Document streaming assistant text and reading provider-specific spending limits through the app-server API. (#65167, #65193)\n- Explain how to select WebSocket transport for SSH tunnels on networks that block HTTP `CONNECT`. (#65212)\n\n## Chores\n\n- Deprecated `-c` and `--config` and restricted them to legacy configuration keys. Use dedicated flags or `config.toml` for other settings. (#65357)\n- Removed the legacy `codex cloud` and `codex apply` commands. Use `codex exec --cloud` for non-interactive Cloud runs. (#65173, #65586)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.174.0...rust-v0.175.0\n\n- #65066 Validate config server policy before replacing login credentials @vishnu-oai\n- #65067 Trace per-step preparation for each tool contributor @wiltzius-openai\n- #65069 Reduce repeated work in filesystem sandbox path checks @dkovalenko-oai\n- #65070 Allow OTLP HTTP exports to approved destinations @karlr-openai\n- #65071 Allow larger text entries in Guardian context budgets @felixxia-oai\n- #65076 Require V3 workers to report results with `send_message` @jif-oai\n- #65077 Run patch hooks for intercepted `apply_patch` commands @Aismit\n- #65079 Load TUI image previews in the background and downscale large JPEGs @fcoury-oai\n- #65083 Keep the TUI responsive during WSL image paste @fcoury-oai\n- #65084 Preserve the thread's selected workspace when the TUI starts a turn @etraut-openai\n- #65086 Fix granular approval defaults at projectless TUI startup @etraut-openai\n- #65087 Preserve `--add-dir` when starting local TUI threads @etraut-openai\n- #65091 Show custom provider rate limits in `/status` @etraut-openai\n- #65092 Use model-specific speeds for `/model --speed` @etraut-openai\n- #65093 Fix Codex keyboard input when launching from a piped installer @etraut-openai\n- #65094 Make `/diff` worktree-wide from subdirectories @etraut-openai\n- #65099 Make local `codex exec` interruptible when output blocks @etraut-openai\n- #65101 Overlap remote MCP config reads with capability discovery @bromano-oai\n- #65103 Support `--search` with the shared background server @etraut-openai\n- #65105 Link startup prewarm to the first turn's OpenTelemetry trace @wiltzius-openai\n- #65106 Share runtime registration across app-server startup clients @iceweasel-oai\n- #65107 Share composer copy handling across keyboard and mouse input @fcoury-oai\n- #65108 Keep TUI background work tied to its originating app server @bc-openai\n- #65109 Stabilize the TUI worktree test during fork startup @dylan-hurd-oai\n- #65110 Count remote model catalog ETag hint outcomes @aakash-oai\n- #65111 Pass the last inherited turn ID when creating a fork @owenlin0\n- #65112 Show modifier layers and action labels in the TUI shortcut guide @bc-openai\n- #65113 Wait for reader cancellation in the RPC delay test @owenlin0\n- #65114 Treat Noise relay handshake failures as retryable disconnects @kchainani-oai\n- #65115 Add a multiplexed stdio transport to the exec server @hesham-oai\n- #65117 Preserve primary authentication for OAuth gateways @shuo-openai\n- #65118 Include the host subagent roster in initial environment context @wemmanuel-oai\n- #65119 Require a local runtime for MCP HTTP headers helpers @ostrowr\n- #65120 Record why MCP runtimes refresh @won-openai\n- #65123 Measure model catalog lookups and HTTP GET attempts @aakash-oai\n- #65126 Show task-opening progress inline in the Codex TUI @imac-oai\n- #65127 Avoid stale GitHub release asset redirects @imac-oai\n- #65128 Preserve active input context order during compaction @dylan-hurd-oai\n- #65130 List account skills and Cloud-compatible plugin installations @bc-openai\n- #65134 Centralize CLI config flag expansion @bc-openai\n- #65135 Standardize response request IDs across Codex clients @anp-oai\n- #65140 Add session-scoped aliases for registered environment IDs @anp-oai\n- #65142 Report workload identity authentication in `codex doctor` @ALVINF-OAI\n- #65145 Surface TLS failures during workload identity sign-in @ALVINF-OAI\n- #65146 Preserve deferred tool declarations in prediction forks @charliemarsh-oai\n- #65154 Scope TUI reconnect recovery to the affected backend @bc-openai\n- #65156 Reuse the transcript overlay's interaction check for its browsing footer @fcoury-oai\n- #65157 Reuse discovered OAuth for managed gateway inference @arnavpatidar-OAI\n- #65158 Refresh workspace Git status before sending WebSocket turn frames @ningyi-oai\n- #65159 Handle delayed terminal color replies without swallowing TUI input @fcoury-oai\n- #65162 Fix TUI Ctrl+C and Ctrl+D on non-ASCII keyboard layouts @fcoury-oai\n- #65164 Filter hosted TUI thread discovery by originator @bc-openai\n- #65167 Stream provisional text from `thread/sample` @dylan-hurd-oai\n- #65168 Add monthly spend reads for custom model providers @alexsong-oai\n- #65173 Remove the `codex cloud` and `codex apply` commands @yansenzhou-oai\n- #65176 Support Unicode characters in TUI keybindings @fcoury-oai\n- #65183 Send the installation ID header on authenticated Responses requests @tejsudha-openai\n- #65184 Inherit bundled tool capabilities on Amazon Bedrock @abhinav-oai\n- #65185 Enable Responses Lite for Amazon Bedrock Runtime profiles @abhinav-oai\n- #65186 Add Cloud voice signaling and protect realtime diagnostics @bc-openai\n- #65188 Extend OAuth configuration for managed gateways @arnavpatidar-OAI\n- #65190 Validate thread identity across TUI backends @bc-openai\n- #65193 Expose gateway spend in app-server account rate limits @alexsong-oai\n- #65200 Require a client ID for config server OAuth discovery @arnavpatidar-OAI\n- #65211 Show staged changes in `/diff` @etraut-openai\n- #65212 Add WebSocket fallback for OAuth SSH tunnels @apanasenko-oai\n- #65216 Add a configurable maximum width for TUI conversations @charlie-openai\n- #65218 Support model-facing IDs in environment context @anp-oai\n- #65221 Refresh TUI terminal colors after returning from an external editor @fcoury-oai\n- #65223 Describe exec-only tools in mixed Code Mode @jif-oai\n- #65234 Decouple local provider setup from `codex-core` @jif-oai\n- #65236 Default eligible OpenAI sessions to automatic approval review @jif-oai\n- #65237 Resolve approval reviewers from destination thread settings @jif-oai\n- #65238 Refresh TUI colors on terminal theme changes and focus regain @fcoury-oai\n- #65241 Prefetch Git attribution policy when a thread starts @dkovalenko-oai\n- #65244 Use reported token usage for Guardian v2 soft resets @jif-oai\n- #65254 Continue MCP callback traces into Guardian reviews @bromano-oai\n- #65262 Freeze the clock in permission and skill history tests @jif-oai\n- #65276 Correlate Guardian failure reports with review and response IDs @jif-oai\n- #65287 Enforce session ownership in V1 multi-agent tools @ioanbudea-OAI\n- #65297 Introduce a request type for enqueueing thread messages @toml-openai\n- #65299 Rebuild Guardian classifier history when the transcript profile changes @jif-oai\n- #65311 Limit Computer Use cleanup notifications to turn metadata @malsamiri-oai\n- #65312 Record Guardian token usage on the requesting turn @sdcoffey\n- #65313 Record input truncation in Guardian review reports @jif-oai\n- #65315 Link accepted steer requests to active turn spans @bromano-oai\n- #65316 Support explicitly declared hooks in Agent Plugins @tsarlandie-oai\n- #65317 Show workload identity account details in login status @ALVINF-OAI\n- #65318 Reuse Guardian v2 async history after large fresh reviews @jif-oai\n- #65319 Expose pagination cursors in history and notes tool schemas @euroelessar\n- #65323 Guide Guardian to reuse topic channel names @felixxia-oai\n- #65324 Keep cumulative summaries in Guardian evidence channels @felixxia-oai\n- #65325 Recognize host-selected MCP handoffs in Guardian context @rhan-oai\n- #65328 Preserve attached Guardian reviewer sessions across retries @felixxia-oai\n- #65330 Report remote plugin archive verification in install telemetry @aionescu-oai\n- #65332 Simplify local thread reads and rollout metadata resolution @ioanbudea-OAI\n- #65335 Return Guardian channel summaries on first subscription @felixxia-oai\n- #65340 Consolidate retained TUI conversation state in `BackendThreads` @bc-openai\n- #65341 Omit the turn-aborted marker when a turn goes to sleep @owenlin0\n- #65343 Overlap MCP refresh with executor capability discovery @dkovalenko-oai\n- #65348 Support conversation-scoped MCP tool approvals @dermanyang-oai\n- #65351 Deliver oversized Guardian inbox posts as truncated evidence @felixxia-oai\n- #65352 Trim Guardian evidence by serialized JSON size @felixxia-oai\n- #65353 Expose the managed local Codex policy to clients @willwang-openai\n- #65355 Use `mcp` as a `--strict-config` rejection example @yansenzhou-oai\n- #65356 Record provider error subreasons in turn analytics @yuhan-oai\n- #65357 Deprecate `--config` and limit it to legacy keys @bc-openai\n- #65359 Allow parent-aware thread ID allocation for local child agents @neerajrj-oai\n- #65362 Fix clipboard image paste in WSL terminals @fcoury-oai\n- #65364 Load initial Cloud history concurrently when switching threads @bc-openai\n- #65367 Enable bracketed paste in the Windows TUI @fcoury-oai\n- #65368 Support Vim editing in opt-in TUI list filters @fcoury-oai\n- #65369 Preserve client turn IDs across queueing and recovery @toml-openai\n- #65370 Expose realtime input origin to MCP tool lifecycle hooks @dominicklim\n- #65371 Add feature flags for pets and custom pet creation @willwang-openai\n- #65374 Use `x-request-id` in the route rate limit test @felixxia-oai\n- #65376 Report the first matching assistant text milestone at publication @akak-oai\n- #65401 Allow model catalog overrides for async user messages @rhan-oai\n- #65403 Track world-state contributor latency before first sampling @wiltzius-openai\n- #65406 Support `--oss` with the shared background server @etraut-openai\n- #65410 Keep TUI runtime overrides scoped to each backend @bc-openai\n- #65420 Preserve accepted assistant output metadata in rollout traces @maxj-oai\n- #65434 Require explicit tool targets in multi-environment turns @anp-oai\n- #65438 Preserve model-facing ID aliases across workers and forks @anp-oai\n- #65463 Share setup for managed permission profile tests @jif-oai\n- #65469 Reuse ConfigFixture in permission profile loader tests @jif-oai\n- #65472 Exclude the config fixture from Bazel core library sources @jif-oai\n- #65473 Respect thread auto-compaction settings in background compaction @jif-oai\n- #65479 Ground Guardian v3 authorization in original instructions @felixxia-oai\n- #65483 Move TUI config parsing tests to `codex-config` @jif-oai\n- #65484 Move `ConfigToml` parsing tests into `codex-config` @jif-oai\n- #65486 Move MCP and permission profile TOML tests to `codex-config` @jif-oai\n- #65488 Move config diagnostic tests into `codex-config` @jif-oai\n- #65492 Move managed requirements unit tests into codex-config @jif-oai\n- #65493 Expose the startup tool allowlist on `CodexThread` @jif-oai\n- #65494 Move config layer precedence tests to `codex-config` @jif-oai\n- #65496 Move macOS managed preferences loader tests to `codex-config` @jif-oai\n- #65498 Move cloud config layer tests into `codex-config` @jif-oai\n- #65499 Move config layer selection and discovery tests to codex-config @jif-oai\n- #65500 Move project trust tests into the config loader @jif-oai\n- #65505 Move worktree hook tests into the config loader crate @jif-oai\n- #65510 Deduplicate config layer loader test setup @jif-oai\n- #65511 Split core configuration tests into focused modules @jif-oai\n- #65514 Group core configuration tests by behavior @jif-oai\n- #65517 Organize configuration tests by behavior in `codex-config` @jif-oai\n- #65518 Wait for Codex CLI exit in the TypeScript turn failure test @jif-oai\n- #65520 Truncate oversized Guardian channel descriptions @felixxia-oai\n- #65522 Ignore unrouted channel descriptions in Guardian housekeeping @felixxia-oai\n- #65527 Keep the last duplicate channel description in Guardian routing @felixxia-oai\n- #65531 Skip guardian history checkpoints in reviewer compaction @swastik-oai\n- #65533 Simplify requirements and TUI config test fixtures @jif-oai\n- #65540 Share base configuration loaders across core tests @jif-oai\n- #65544 Deduplicate agent and MCP configuration tests @jif-oai\n- #65545 Simplify permission profile test setup @jif-oai\n- #65550 Deduplicate setup in managed config tests @jif-oai\n- #65551 Keep hosted multi-agent skill guidance with custom mode hints @rhan-oai\n- #65552 Parameterize web search and service tier config tests @jif-oai\n- #65554 Consolidate network permission configuration tests @jif-oai\n- #65555 Simplify MCP config tests with shared fixtures @jif-oai\n- #65560 Emit a turn milestone when a matching direct Apps tool starts @akak-oai\n- #65561 Consolidate keymap and notice config edit tests @jif-oai\n- #65562 Consolidate configuration layer tests @jif-oai\n- #65563 Scope `--approve-for-me` to the initial conversation @etraut-openai\n- #65564 Allow per-model overrides of the Code Mode tool catalog format @adaley-openai\n- #65569 Skip Guardian history checkpoints for reviewer forks @swastik-oai\n- #65570 Record request authorization denials in turn analytics @yuhan-oai\n- #65571 Lay groundwork for caching web search metadata per turn @btraut-openai\n- #65572 Show long first WebSocket retry waits @gpeal\n- #65575 Deduplicate agent configuration tests @jif-oai\n- #65577 Cap MCP planned actions in synchronous Guardian reviews @ioanbudea-OAI\n- #65578 Track legacy CLI config override usage @bc-openai\n- #65580 Refresh custom status lines on input changes and retry reads @joesavona\n- #65585 Ignore late interrupts in the Guardian V2 WebSocket mock @jif-oai\n- #65586 Support non-interactive Cloud runs in `codex exec` @bc-openai\n- #65588 Derive `Clone` for critical path analytics event parameters @akak-oai\n- #65589 Allow image edits to use references from multiple environments @sayan-oai\n- #65590 Drain pending mouse reports on exit when startup DA1 times out @fcoury-oai\n- #65591 Show clearer file preview messages in the TUI sidebar @fcoury-oai"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 279061520,
+      "after": 279833984
+    }
   },
   "summary": {
     "changes": 166,
@@ -340,14 +347,14 @@
         "--approve-for-me",
         "description"
       ],
-      "title": "`codex --approve-for-me`: description changed (+178 −82 chars)",
+      "title": "`codex --approve-for-me`: description changed (+83 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Route approval requests through automatic review using the workspace-write sandbox\n+Route approval requests through automatic review using the workspace-write sandbox. Applies to the initial conversation only. With `codex agents`, applies throughout the session.\n",
       "stats": {
-        "added_chars": 178,
-        "removed_chars": 82
+        "added_chars": 83,
+        "removed_chars": 0
       },
       "terma": null,
       "source": {
@@ -374,14 +381,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex --config`: description changed (+206 −383 chars)",
+      "title": "`codex --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -469,14 +476,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex agents --config`: description changed (+206 −383 chars)",
+      "title": "`codex agents --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -564,14 +571,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex app --config`: description changed (+206 −383 chars)",
+      "title": "`codex app --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -659,14 +666,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex app-server --config`: description changed (+206 −383 chars)",
+      "title": "`codex app-server --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -828,14 +835,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex archive --config`: description changed (+206 −383 chars)",
+      "title": "`codex archive --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -1174,14 +1181,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex completion --config`: description changed (+206 −383 chars)",
+      "title": "`codex completion --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -1269,14 +1276,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex debug --config`: description changed (+206 −383 chars)",
+      "title": "`codex debug --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -1364,14 +1371,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex delete --config`: description changed (+206 −383 chars)",
+      "title": "`codex delete --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -1459,14 +1466,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex doctor --config`: description changed (+206 −383 chars)",
+      "title": "`codex doctor --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -1593,14 +1600,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex exec --config`: description changed (+206 −383 chars)",
+      "title": "`codex exec --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -1728,14 +1735,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex exec-server --config`: description changed (+206 −383 chars)",
+      "title": "`codex exec-server --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -1858,14 +1865,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex features --config`: description changed (+206 −383 chars)",
+      "title": "`codex features --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -1953,14 +1960,14 @@
         "--approve-for-me",
         "description"
       ],
-      "title": "`codex fork --approve-for-me`: description changed (+178 −82 chars)",
+      "title": "`codex fork --approve-for-me`: description changed (+83 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Route approval requests through automatic review using the workspace-write sandbox\n+Route approval requests through automatic review using the workspace-write sandbox. Applies to the initial conversation only. With `codex agents`, applies throughout the session.\n",
       "stats": {
-        "added_chars": 178,
-        "removed_chars": 82
+        "added_chars": 83,
+        "removed_chars": 0
       },
       "terma": null,
       "source": {
@@ -1987,14 +1994,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex fork --config`: description changed (+206 −383 chars)",
+      "title": "`codex fork --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2082,14 +2089,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex login --config`: description changed (+206 −383 chars)",
+      "title": "`codex login --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2177,14 +2184,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex logout --config`: description changed (+206 −383 chars)",
+      "title": "`codex logout --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2272,14 +2279,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex mcp --config`: description changed (+206 −383 chars)",
+      "title": "`codex mcp --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2367,14 +2374,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex migrate-nfs-db --config`: description changed (+206 −383 chars)",
+      "title": "`codex migrate-nfs-db --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2462,14 +2469,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex migrate-rollouts --config`: description changed (+206 −383 chars)",
+      "title": "`codex migrate-rollouts --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2557,14 +2564,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex plugin --config`: description changed (+206 −383 chars)",
+      "title": "`codex plugin --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2757,14 +2764,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex remote-control --config`: description changed (+206 −383 chars)",
+      "title": "`codex remote-control --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2852,14 +2859,14 @@
         "--approve-for-me",
         "description"
       ],
-      "title": "`codex resume --approve-for-me`: description changed (+178 −82 chars)",
+      "title": "`codex resume --approve-for-me`: description changed (+83 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Route approval requests through automatic review using the workspace-write sandbox\n+Route approval requests through automatic review using the workspace-write sandbox. Applies to the initial conversation only. With `codex agents`, applies throughout the session.\n",
       "stats": {
-        "added_chars": 178,
-        "removed_chars": 82
+        "added_chars": 83,
+        "removed_chars": 0
       },
       "terma": null,
       "source": {
@@ -2886,14 +2893,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex resume --config`: description changed (+206 −383 chars)",
+      "title": "`codex resume --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -2981,14 +2988,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex review --config`: description changed (+206 −383 chars)",
+      "title": "`codex review --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -3076,14 +3083,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex sandbox --config`: description changed (+206 −383 chars)",
+      "title": "`codex sandbox --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -3171,14 +3178,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex unarchive --config`: description changed (+206 −383 chars)",
+      "title": "`codex unarchive --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -3266,14 +3273,14 @@
         "--config",
         "description"
       ],
-      "title": "`codex update --config`: description changed (+206 −383 chars)",
+      "title": "`codex update --config`: description changed (+94 −253 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,2 +1,2 @@\n-Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n-Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c shell_environment_policy.inherit=all`\n+Deprecated. Override a legacy configuration key.\n+Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys. Values are parsed as TOML or, if parsing fails, as literal strings.\n",
       "stats": {
-        "added_chars": 206,
-        "removed_chars": 383
+        "added_chars": 94,
+        "removed_chars": 253
       },
       "terma": null,
       "source": null,
@@ -3358,14 +3365,14 @@
         "help",
         "--help"
       ],
-      "title": "Full help text of `--help` changed (+520 −915 chars)",
+      "title": "Full help text of `--help` changed (+231 −537 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -21,8 +21,6 @@\n   doctor            Diagnose local Codex installation, config, auth, and runtime health\n   sandbox           Run commands within a Codex-provided sandbox\n   debug             Debugging tools\n-  apply             Apply the latest diff produced by Codex agent as a `git apply` to your local\n-                    working tree [aliases: a]\n   resume            Resume a previous interactive session (picker by default; use --last to continue\n                     the most recent)\n   queue             Queue a message for an existing session\n@@ -33,7 +31,6 @@\n   unarchive         Unarchive a saved session by id or session name\n   fork              Fork a previous interactive session (picker by default; use --last to fork the\n                     most recent)\n-  cloud             [EXPERIMENTAL] Browse tasks from Codex Cloud and apply changes locally\n   exec-server       [EXPERIMENTAL] Run the standalone exec-server service\n   features          Inspect feature flags\n   help              Print this message or the help of the given subcommand(s)\n@@ -44,18 +41,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --remote <ADDR>\n           Connect the TUI to a remote app server endpoint.\n@@ -98,7 +93,9 @@\n           [possible values: read-only, workspace-write, danger-full-access]\n \n       --approve-for-me\n-          Route approval requests through automatic review using the workspace-write sandbox\n+          Route approval requests through automatic review using the workspace-write sandbox.\n+          Applies to the initial conversation only. With `codex agents`, applies throughout the\n+          session.\n \n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n",
       "stats": {
-        "added_chars": 520,
-        "removed_chars": 915
+        "added_chars": 231,
+        "removed_chars": 537
       },
       "terma": null,
       "source": {
@@ -3389,14 +3396,14 @@
         "help",
         "-h"
       ],
-      "title": "Full help text of `-h` changed (+342 −769 chars)",
+      "title": "Full help text of `-h` changed (+103 −423 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -19,8 +19,6 @@\n   doctor            Diagnose local Codex installation, config, auth, and runtime health\n   sandbox           Run commands within a Codex-provided sandbox\n   debug             Debugging tools\n-  apply             Apply the latest diff produced by Codex agent as a `git apply` to your local\n-                    working tree [aliases: a]\n   resume            Resume a previous interactive session (picker by default; use --last to continue\n                     the most recent)\n   queue             Queue a message for an existing session\n@@ -31,7 +29,6 @@\n   unarchive         Unarchive a saved session by id or session name\n   fork              Fork a previous interactive session (picker by default; use --last to fork the\n                     most recent)\n-  cloud             [EXPERIMENTAL] Browse tasks from Codex Cloud and apply changes locally\n   exec-server       [EXPERIMENTAL] Run the standalone exec-server service\n   features          Inspect feature flags\n   help              Print this message or the help of the given subcommand(s)\n@@ -41,13 +38,11 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n       --remote <ADDR>\n           Connect the TUI to a remote app server endpoint\n       --remote-auth-token-env <ENV_VAR>\n@@ -75,7 +70,9 @@\n           Select the sandbox policy to use when executing model-generated shell commands [possible\n           values: read-only, workspace-write, danger-full-access]\n       --approve-for-me\n-          Route approval requests through automatic review using the workspace-write sandbox\n+          Route approval requests through automatic review using the workspace-write sandbox.\n+          Applies to the initial conversation only. With `codex agents`, applies throughout the\n+          session.\n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n",
       "stats": {
-        "added_chars": 342,
-        "removed_chars": 769
+        "added_chars": 103,
+        "removed_chars": 423
       },
       "terma": null,
       "source": {
@@ -3420,14 +3427,14 @@
         "help",
         "agents --help"
       ],
-      "title": "Full help text of `agents --help` changed (+314 −592 chars)",
+      "title": "Full help text of `agents --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,24 +4,22 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --cloud\n           Open the session on Codex Cloud\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --env <ENV_ID>\n           Use this saved Cloud environment when starting a thread with --cloud\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --no-daemon\n           Run the agents overview with an embedded app server\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3442,14 +3449,14 @@
         "help",
         "agents -h"
       ],
-      "title": "Full help text of `agents -h` changed (+136 −446 chars)",
+      "title": "Full help text of `agents -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,17 +4,15 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --cloud\n           Open the session on Codex Cloud\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --env <ENV_ID>\n           Use this saved Cloud environment when starting a thread with --cloud\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n       --no-daemon\n           Run the agents overview with an embedded app server\n       --remote <ADDR>\n",
       "stats": {
-        "added_chars": 136,
-        "removed_chars": 446
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3464,14 +3471,14 @@
         "help",
         "app --help"
       ],
-      "title": "Full help text of `app --help` changed (+314 −592 chars)",
+      "title": "Full help text of `app --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -10,21 +10,19 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --download-url <DOWNLOAD_URL_OVERRIDE>\n           Override the app installer download URL (advanced)\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3486,14 +3493,14 @@
         "help",
         "app -h"
       ],
-      "title": "Full help text of `app -h` changed (+421 −682 chars)",
+      "title": "Full help text of `app -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -6,16 +6,9 @@\n   [PATH]  Workspace path to open in the Desktop app [default: .]\n \n Options:\n-  -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n-      --download-url <DOWNLOAD_URL_OVERRIDE>\n-          Override the app installer download URL (advanced)\n-      --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n-  -h, --help\n-          Print help (see more with '--help')\n+  -c, --config <key=value>                    Deprecated. Override a legacy configuration key\n+      --download-url <DOWNLOAD_URL_OVERRIDE>  Override the app installer download URL (advanced)\n+      --enable <FEATURE>                      Enable a feature (repeatable)\n+      --disable <FEATURE>                     Disable a feature (repeatable)\n+  -h, --help                                  Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 421,
-        "removed_chars": 682
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3508,14 +3515,14 @@
         "help",
         "app-server --help"
       ],
-      "title": "Full help text of `app-server --help` changed (+314 −592 chars)",
+      "title": "Full help text of `app-server --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -11,25 +11,23 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --startup-sign-out\n           Sign out using the managed auth path before loading fresh startup requirements\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --startup-oauth\n           Serve startup requirements and configuration-server OAuth requests over standard input and\n           output\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --print-startup-config\n           Validate configuration and print requirements as JSON without starting the app server\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3530,14 +3537,14 @@
         "help",
         "app-server -h"
       ],
-      "title": "Full help text of `app-server -h` changed (+136 −446 chars)",
+      "title": "Full help text of `app-server -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -11,18 +11,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --startup-sign-out\n           Sign out using the managed auth path before loading fresh startup requirements\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --startup-oauth\n           Serve startup requirements and configuration-server OAuth requests over standard input and\n           output\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n       --print-startup-config\n           Validate configuration and print requirements as JSON without starting the app server\n       --startup-client-info <STARTUP_CLIENT_INFO>\n",
       "stats": {
-        "added_chars": 136,
-        "removed_chars": 446
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3588,14 +3595,14 @@
         "help",
         "archive --help"
       ],
-      "title": "Full help text of `archive --help` changed (+314 −592 chars)",
+      "title": "Full help text of `archive --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -13,14 +13,14 @@\n           Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n@@ -68,12 +68,10 @@\n           Codex\n \n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3610,14 +3617,14 @@
         "help",
         "archive -h"
       ],
-      "title": "Full help text of `archive -h` changed (+136 −446 chars)",
+      "title": "Full help text of `archive -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,12 +9,12 @@\n       --remote <ADDR>\n           Connect the TUI to a remote app server endpoint\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n   -m, --model <MODEL>\n@@ -47,9 +47,7 @@\n           Error out when config.toml contains fields that are not recognized by this version of\n           Codex\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n   -h, --help\n           Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 136,
-        "removed_chars": 446
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3668,14 +3675,14 @@
         "help",
         "completion --help"
       ],
-      "title": "Full help text of `completion --help` changed (+314 −592 chars)",
+      "title": "Full help text of `completion --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -11,18 +11,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3690,14 +3697,14 @@
         "help",
         "completion -h"
       ],
-      "title": "Full help text of `completion -h` changed (+190 −563 chars)",
+      "title": "Full help text of `completion -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -7,11 +7,8 @@\n            powershell, zsh]\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>    Enable a feature (repeatable)\n+      --disable <FEATURE>   Disable a feature (repeatable)\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3712,14 +3719,14 @@
         "help",
         "debug --help"
       ],
-      "title": "Full help text of `debug --help` changed (+314 −592 chars)",
+      "title": "Full help text of `debug --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -10,18 +10,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3734,14 +3741,14 @@
         "help",
         "debug -h"
       ],
-      "title": "Full help text of `debug -h` changed (+190 −563 chars)",
+      "title": "Full help text of `debug -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,11 +9,8 @@\n   help          Print this message or the help of the given subcommand(s)\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>    Enable a feature (repeatable)\n+      --disable <FEATURE>   Disable a feature (repeatable)\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3756,14 +3763,14 @@
         "help",
         "delete --help"
       ],
-      "title": "Full help text of `delete --help` changed (+314 −592 chars)",
+      "title": "Full help text of `delete --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -13,14 +13,14 @@\n           Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n@@ -68,12 +68,10 @@\n           Codex\n \n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --force\n           Delete without prompting. SESSION must be a UUID\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3778,14 +3785,14 @@
         "help",
         "delete -h"
       ],
-      "title": "Full help text of `delete -h` changed (+136 −446 chars)",
+      "title": "Full help text of `delete -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,12 +9,12 @@\n       --remote <ADDR>\n           Connect the TUI to a remote app server endpoint\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n   -m, --model <MODEL>\n@@ -47,9 +47,7 @@\n           Error out when config.toml contains fields that are not recognized by this version of\n           Codex\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --force\n           Delete without prompting. SESSION must be a UUID\n   -h, --help\n",
       "stats": {
-        "added_chars": 136,
-        "removed_chars": 446
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3800,14 +3807,14 @@
         "help",
         "doctor --help"
       ],
-      "title": "Full help text of `doctor --help` changed (+314 −592 chars)",
+      "title": "Full help text of `doctor --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,21 +4,19 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --json\n           Emit a redacted machine-readable report\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --network-only\n           Run config, network environment, provider HTTP, and Responses WebSocket checks\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3822,14 +3829,14 @@
         "help",
         "doctor -h"
       ],
-      "title": "Full help text of `doctor -h` changed (+190 −563 chars)",
+      "title": "Full help text of `doctor -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,13 +3,10 @@\n Usage: codex doctor [OPTIONS]\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>    Enable a feature (repeatable)\n       --json                Emit a redacted machine-readable report\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+      --disable <FEATURE>   Disable a feature (repeatable)\n       --network-only        Run config, network environment, provider HTTP, and Responses WebSocket\n                             checks\n       --summary             Only show grouped check rows and the final count summary\n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3844,14 +3851,14 @@
         "help",
         "exec --help"
       ],
-      "title": "Full help text of `exec --help` changed (+466 −592 chars)",
+      "title": "Full help text of `exec --help` changed (+249 −379 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -17,18 +17,22 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n+\n+      --cloud\n+          Open the session on Codex Cloud\n+\n+      --env <ENV_ID>\n+          Use this saved Cloud environment when starting a thread with --cloud\n \n       --remote <ADDR>\n           Connect to an existing app server. Explicit --model and -c model_reasoning_effort\n",
       "stats": {
-        "added_chars": 466,
-        "removed_chars": 592
+        "added_chars": 249,
+        "removed_chars": 379
       },
       "terma": null,
       "source": null,
@@ -3866,14 +3873,14 @@
         "help",
         "exec -h"
       ],
-      "title": "Full help text of `exec -h` changed (+288 −446 chars)",
+      "title": "Full help text of `exec -h` changed (+121 −265 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -16,13 +16,15 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n+      --cloud\n+          Open the session on Codex Cloud\n+      --env <ENV_ID>\n+          Use this saved Cloud environment when starting a thread with --cloud\n       --remote <ADDR>\n           Connect to an existing app server. Explicit --model and -c model_reasoning_effort\n           overrides update the remote thread for this turn and subsequent turns; omitted settings\n",
       "stats": {
-        "added_chars": 288,
-        "removed_chars": 446
+        "added_chars": 121,
+        "removed_chars": 265
       },
       "terma": null,
       "source": null,
@@ -3888,14 +3895,14 @@
         "help",
         "exec-server --help"
       ],
-      "title": "Full help text of `exec-server --help` changed (+433 −689 chars)",
+      "title": "Full help text of `exec-server --help` changed (+160 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -8,22 +8,20 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --strict-config\n           Error out when config.toml contains fields that are not recognized by this version of\n           Codex\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --linux-sandbox-pid-namespace <MODE>\n           Linux PID namespace: isolate (default) or inherit. Inherit allows signals to other\n@@ -50,7 +48,8 @@\n           [default: 1]\n \n       --listen <URL>\n-          Transport endpoint URL. Supported values: `ws://IP:PORT` (default), `stdio`, `stdio://`\n+          Transport endpoint URL. Supported values: `ws://IP:PORT` (default), `stdio`, `stdio://`,\n+          `stdio-mux`\n \n       --ws-auth <MODE>\n           Authentication mode for incoming WebSocket connections\n",
       "stats": {
-        "added_chars": 433,
-        "removed_chars": 689
+        "added_chars": 160,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3910,14 +3917,14 @@
         "help",
         "exec-server -h"
       ],
-      "title": "Full help text of `exec-server -h` changed (+255 −543 chars)",
+      "title": "Full help text of `exec-server -h` changed (+32 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -8,16 +8,14 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --strict-config\n           Error out when config.toml contains fields that are not recognized by this version of\n           Codex\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n       --linux-sandbox-pid-namespace <MODE>\n           Linux PID namespace: isolate (default) or inherit. Inherit allows signals to other\n           same-UID processes; enable only when provisioning a dedicated environment [default:\n@@ -34,7 +32,8 @@\n       --concurrent-requests <COUNT>\n           Maximum number of requests to process concurrently on each connection [default: 1]\n       --listen <URL>\n-          Transport endpoint URL. Supported values: `ws://IP:PORT` (default), `stdio`, `stdio://`\n+          Transport endpoint URL. Supported values: `ws://IP:PORT` (default), `stdio`, `stdio://`,\n+          `stdio-mux`\n       --ws-auth <MODE>\n           Authentication mode for incoming WebSocket connections [possible values: capability-token,\n           signed-bearer-token]\n",
       "stats": {
-        "added_chars": 255,
-        "removed_chars": 543
+        "added_chars": 32,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3932,14 +3939,14 @@
         "help",
         "features --help"
       ],
-      "title": "Full help text of `features --help` changed (+314 −592 chars)",
+      "title": "Full help text of `features --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -10,18 +10,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -3954,14 +3961,14 @@
         "help",
         "features -h"
       ],
-      "title": "Full help text of `features -h` changed (+190 −563 chars)",
+      "title": "Full help text of `features -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,11 +9,8 @@\n   help     Print this message or the help of the given subcommand(s)\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>    Enable a feature (repeatable)\n+      --disable <FEATURE>   Disable a feature (repeatable)\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -3976,14 +3983,14 @@
         "help",
         "fork --help"
       ],
-      "title": "Full help text of `fork --help` changed (+520 −684 chars)",
+      "title": "Full help text of `fork --help` changed (+231 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,12 +12,10 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --last\n           Fork the most recent session without showing the picker\n@@ -26,10 +24,10 @@\n           Show all sessions (disables cwd filtering and shows CWD column)\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --remote <ADDR>\n           Connect the TUI to a remote app server endpoint.\n@@ -72,7 +70,9 @@\n           [possible values: read-only, workspace-write, danger-full-access]\n \n       --approve-for-me\n-          Route approval requests through automatic review using the workspace-write sandbox\n+          Route approval requests through automatic review using the workspace-write sandbox.\n+          Applies to the initial conversation only. With `codex agents`, applies throughout the\n+          session.\n \n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n",
       "stats": {
-        "added_chars": 520,
-        "removed_chars": 684
+        "added_chars": 231,
+        "removed_chars": 382
       },
       "terma": null,
       "source": {
@@ -4007,14 +4014,14 @@
         "help",
         "fork -h"
       ],
-      "title": "Full help text of `fork -h` changed (+342 −538 chars)",
+      "title": "Full help text of `fork -h` changed (+103 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,17 +9,15 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --last\n           Fork the most recent session without showing the picker\n       --all\n           Show all sessions (disables cwd filtering and shows CWD column)\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n       --remote <ADDR>\n           Connect the TUI to a remote app server endpoint\n       --remote-auth-token-env <ENV_VAR>\n@@ -47,7 +45,9 @@\n           Select the sandbox policy to use when executing model-generated shell commands [possible\n           values: read-only, workspace-write, danger-full-access]\n       --approve-for-me\n-          Route approval requests through automatic review using the workspace-write sandbox\n+          Route approval requests through automatic review using the workspace-write sandbox.\n+          Applies to the initial conversation only. With `codex agents`, applies throughout the\n+          session.\n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n",
       "stats": {
-        "added_chars": 342,
-        "removed_chars": 538
+        "added_chars": 103,
+        "removed_chars": 268
       },
       "terma": null,
       "source": {
@@ -4038,14 +4045,14 @@
         "help",
         "login --help"
       ],
-      "title": "Full help text of `login --help` changed (+314 −592 chars)",
+      "title": "Full help text of `login --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -8,25 +8,23 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --with-api-key\n           Read the API key from stdin (e.g. `printenv OPENAI_API_KEY | codex login --with-api-key`)\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --with-access-token\n           Read the access token from stdin (e.g. `printenv CODEX_ACCESS_TOKEN | codex login\n           --with-access-token`)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --device-auth\n           \n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4060,14 +4067,14 @@
         "help",
         "login -h"
       ],
-      "title": "Full help text of `login -h` changed (+190 −563 chars)",
+      "title": "Full help text of `login -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -7,16 +7,13 @@\n   help    Print this message or the help of the given subcommand(s)\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n       --with-api-key        Read the API key from stdin (e.g. `printenv OPENAI_API_KEY | codex login\n                             --with-api-key`)\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+      --enable <FEATURE>    Enable a feature (repeatable)\n       --with-access-token   Read the access token from stdin (e.g. `printenv CODEX_ACCESS_TOKEN |\n                             codex login --with-access-token`)\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+      --disable <FEATURE>   Disable a feature (repeatable)\n       --device-auth         \n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4082,14 +4089,14 @@
         "help",
         "logout --help"
       ],
-      "title": "Full help text of `logout --help` changed (+314 −592 chars)",
+      "title": "Full help text of `logout --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,18 +4,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4104,14 +4111,14 @@
         "help",
         "logout -h"
       ],
-      "title": "Full help text of `logout -h` changed (+190 −563 chars)",
+      "title": "Full help text of `logout -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,11 +3,8 @@\n Usage: codex logout [OPTIONS]\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>    Enable a feature (repeatable)\n+      --disable <FEATURE>   Disable a feature (repeatable)\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4126,14 +4133,14 @@
         "help",
         "mcp --help"
       ],
-      "title": "Full help text of `mcp --help` changed (+314 −592 chars)",
+      "title": "Full help text of `mcp --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -13,18 +13,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4148,14 +4155,14 @@
         "help",
         "mcp -h"
       ],
-      "title": "Full help text of `mcp -h` changed (+190 −563 chars)",
+      "title": "Full help text of `mcp -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,11 +12,8 @@\n   help    Print this message or the help of the given subcommand(s)\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>    Enable a feature (repeatable)\n+      --disable <FEATURE>   Disable a feature (repeatable)\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4170,14 +4177,14 @@
         "help",
         "migrate-nfs-db --help"
       ],
-      "title": "Full help text of `migrate-nfs-db --help` changed (+314 −592 chars)",
+      "title": "Full help text of `migrate-nfs-db --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,12 +4,10 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --staging-dir <STAGING_DIR>\n           Use a local directory with space for the database and WAL files. The default is the system\n@@ -18,10 +16,10 @@\n           [default: <tmp>]\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4192,14 +4199,14 @@
         "help",
         "migrate-nfs-db -h"
       ],
-      "title": "Full help text of `migrate-nfs-db -h` changed (+211 −673 chars)",
+      "title": "Full help text of `migrate-nfs-db -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,17 +3,12 @@\n Usage: codex migrate-nfs-db [OPTIONS]\n \n Options:\n-  -c, --config <key=value>         Override a configuration value that would otherwise be loaded\n-                                   from `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to\n-                                   override nested values. The `value` portion is parsed as TOML. If\n-                                   it fails to parse as TOML, the raw string is used as a literal\n+  -c, --config <key=value>         Deprecated. Override a legacy configuration key\n       --staging-dir <STAGING_DIR>  Use a local directory with space for the database and WAL files.\n                                    The default is the system temporary directory [default:\n                                    <tmp>]\n-      --enable <FEATURE>           Enable a feature (repeatable). Equivalent to `-c\n-                                   features.<name>=true`\n-      --disable <FEATURE>          Disable a feature (repeatable). Equivalent to `-c\n-                                   features.<name>=false`\n+      --enable <FEATURE>           Enable a feature (repeatable)\n+      --disable <FEATURE>          Disable a feature (repeatable)\n   -h, --help                       Print help (see more with '--help')\n \n Stop SQLite clients on every host and keep them stopped through cutover.\n",
       "stats": {
-        "added_chars": 211,
-        "removed_chars": 673
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4214,14 +4221,14 @@
         "help",
         "migrate-rollouts --help"
       ],
-      "title": "Full help text of `migrate-rollouts --help` changed (+314 −592 chars)",
+      "title": "Full help text of `migrate-rollouts --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -7,21 +7,19 @@\n           Publish the migration. Without this flag the command only reports eligible sessions\n \n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --thread <THREAD_ID>\n           Restrict inspection or migration to one or more thread IDs\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --max-mib-per-second <MIB>\n           Limit aggregate rollout read and write throughput, in MiB per second\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4236,14 +4243,14 @@
         "help",
         "migrate-rollouts -h"
       ],
-      "title": "Full help text of `migrate-rollouts -h` changed (+208 −665 chars)",
+      "title": "Full help text of `migrate-rollouts -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -5,15 +5,10 @@\n Options:\n       --apply                     Publish the migration. Without this flag the command only reports\n                                   eligible sessions\n-  -c, --config <key=value>        Override a configuration value that would otherwise be loaded from\n-                                  `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to\n-                                  override nested values. The `value` portion is parsed as TOML. If\n-                                  it fails to parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>          Enable a feature (repeatable). Equivalent to `-c\n-                                  features.<name>=true`\n+  -c, --config <key=value>        Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>          Enable a feature (repeatable)\n       --thread <THREAD_ID>        Restrict inspection or migration to one or more thread IDs\n-      --disable <FEATURE>         Disable a feature (repeatable). Equivalent to `-c\n-                                  features.<name>=false`\n+      --disable <FEATURE>         Disable a feature (repeatable)\n       --max-mib-per-second <MIB>  Limit aggregate rollout read and write throughput, in MiB per\n                                   second\n       --json                      Emit the complete per-thread report as JSON\n",
       "stats": {
-        "added_chars": 208,
-        "removed_chars": 665
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4258,14 +4265,14 @@
         "help",
         "plugin --help"
       ],
-      "title": "Full help text of `plugin --help` changed (+314 −592 chars)",
+      "title": "Full help text of `plugin --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -11,18 +11,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4280,14 +4287,14 @@
         "help",
         "plugin -h"
       ],
-      "title": "Full help text of `plugin -h` changed (+190 −563 chars)",
+      "title": "Full help text of `plugin -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -10,11 +10,8 @@\n   help         Print this message or the help of the given subcommand(s)\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>    Enable a feature (repeatable)\n+      --disable <FEATURE>   Disable a feature (repeatable)\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4302,14 +4309,14 @@
         "help",
         "queue --help"
       ],
-      "title": "Full help text of `queue --help` changed (+178 −256 chars)",
+      "title": "Full help text of `queue --help` changed (+17 −88 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -7,13 +7,13 @@\n           Session UUID or exact session name\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --message <TEXT>\n           Message text to queue\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --resume\n           After queueing, try to resume the thread on the local daemon or selected --remote server.\n@@ -36,7 +36,7 @@\n           Codex\n \n   -c, --config <key=value>\n-          Override a startup configuration value (key=value). Queued messages use the thread's\n+          Deprecated. Override a legacy startup configuration key. Queued messages use the thread's\n           model.\n \n   -h, --help\n",
       "stats": {
-        "added_chars": 178,
-        "removed_chars": 256
+        "added_chars": 17,
+        "removed_chars": 88
       },
       "terma": null,
       "source": null,
@@ -4324,14 +4331,14 @@
         "help",
         "queue -h"
       ],
-      "title": "Full help text of `queue -h` changed (+178 −256 chars)",
+      "title": "Full help text of `queue -h` changed (+17 −88 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -6,11 +6,11 @@\n       --thread <THREAD>\n           Session UUID or exact session name\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --message <TEXT>\n           Message text to queue\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n       --resume\n           After queueing, try to resume the thread on the local daemon or selected --remote server.\n           A failed resume produces a warning and the command still succeeds\n@@ -25,7 +25,7 @@\n           Error out when config.toml contains fields that are not recognized by this version of\n           Codex\n   -c, --config <key=value>\n-          Override a startup configuration value (key=value). Queued messages use the thread's\n+          Deprecated. Override a legacy startup configuration key. Queued messages use the thread's\n           model.\n   -h, --help\n           Print help (see more with '--help')\n",
       "stats": {
-        "added_chars": 178,
-        "removed_chars": 256
+        "added_chars": 17,
+        "removed_chars": 88
       },
       "terma": null,
       "source": null,
@@ -4346,14 +4353,14 @@
         "help",
         "remote-control --help"
       ],
-      "title": "Full help text of `remote-control --help` changed (+314 −592 chars)",
+      "title": "Full help text of `remote-control --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -10,24 +10,22 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --json\n           Emit machine-readable JSON\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --no-daemon\n           Run an embedded app-server in the foreground until Ctrl-C\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4368,14 +4375,14 @@
         "help",
         "remote-control -h"
       ],
-      "title": "Full help text of `remote-control -h` changed (+190 −563 chars)",
+      "title": "Full help text of `remote-control -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,13 +9,10 @@\n   help   Print this message or the help of the given subcommand(s)\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n       --json                Emit machine-readable JSON\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+      --enable <FEATURE>    Enable a feature (repeatable)\n       --no-daemon           Run an embedded app-server in the foreground until Ctrl-C\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+      --disable <FEATURE>   Disable a feature (repeatable)\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4390,14 +4397,14 @@
         "help",
         "resume --help"
       ],
-      "title": "Full help text of `resume --help` changed (+520 −684 chars)",
+      "title": "Full help text of `resume --help` changed (+231 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,12 +12,10 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --last\n           Continue the most recent session without showing the picker\n@@ -26,10 +24,10 @@\n           Show all sessions (disables cwd filtering and shows CWD column)\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --include-non-interactive\n           Include non-interactive sessions in the resume picker and --last selection\n@@ -75,7 +73,9 @@\n           [possible values: read-only, workspace-write, danger-full-access]\n \n       --approve-for-me\n-          Route approval requests through automatic review using the workspace-write sandbox\n+          Route approval requests through automatic review using the workspace-write sandbox.\n+          Applies to the initial conversation only. With `codex agents`, applies throughout the\n+          session.\n \n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n",
       "stats": {
-        "added_chars": 520,
-        "removed_chars": 684
+        "added_chars": 231,
+        "removed_chars": 382
       },
       "terma": null,
       "source": {
@@ -4421,14 +4428,14 @@
         "help",
         "resume -h"
       ],
-      "title": "Full help text of `resume -h` changed (+342 −538 chars)",
+      "title": "Full help text of `resume -h` changed (+103 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,17 +9,15 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --last\n           Continue the most recent session without showing the picker\n       --all\n           Show all sessions (disables cwd filtering and shows CWD column)\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n       --include-non-interactive\n           Include non-interactive sessions in the resume picker and --last selection\n       --remote <ADDR>\n@@ -49,7 +47,9 @@\n           Select the sandbox policy to use when executing model-generated shell commands [possible\n           values: read-only, workspace-write, danger-full-access]\n       --approve-for-me\n-          Route approval requests through automatic review using the workspace-write sandbox\n+          Route approval requests through automatic review using the workspace-write sandbox.\n+          Applies to the initial conversation only. With `codex agents`, applies throughout the\n+          session.\n       --dangerously-bypass-approvals-and-sandbox\n           Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY\n           DANGEROUS. Intended solely for running in environments that are externally sandboxed\n",
       "stats": {
-        "added_chars": 342,
-        "removed_chars": 538
+        "added_chars": 103,
+        "removed_chars": 268
       },
       "terma": null,
       "source": {
@@ -4452,14 +4459,14 @@
         "help",
         "review --help"
       ],
-      "title": "Full help text of `review --help` changed (+314 −592 chars)",
+      "title": "Full help text of `review --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -8,26 +8,24 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --strict-config\n           Error out when config.toml contains fields that are not recognized by this version of\n           Codex\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --trust\n           Save trust for this project and future chats, including MCP commands outside the sandbox.\n           Persists even with --ephemeral. Does not override an explicitly untrusted project\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --uncommitted\n           Review staged, unstaged, and untracked changes\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4474,14 +4481,14 @@
         "help",
         "review -h"
       ],
-      "title": "Full help text of `review -h` changed (+190 −563 chars)",
+      "title": "Full help text of `review -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -6,17 +6,14 @@\n   [PROMPT]  Custom review instructions. If `-` is used, read from stdin\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n       --strict-config       Error out when config.toml contains fields that are not recognized by\n                             this version of Codex\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+      --enable <FEATURE>    Enable a feature (repeatable)\n       --trust               Save trust for this project and future chats, including MCP commands\n                             outside the sandbox. Persists even with --ephemeral. Does not override\n                             an explicitly untrusted project\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+      --disable <FEATURE>   Disable a feature (repeatable)\n       --uncommitted         Review staged, unstaged, and untracked changes\n       --base <BRANCH>       Review changes against the given base branch\n       --commit <SHA>        Review the changes introduced by a commit\n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4496,14 +4503,14 @@
         "help",
         "sandbox --help"
       ],
-      "title": "Full help text of `sandbox --help` changed (+314 −592 chars)",
+      "title": "Full help text of `sandbox --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -12,24 +12,22 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --sandbox-state-json <JSON>\n           Opaque JSON value from `codex/sandbox-state` to apply directly\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --sandbox-state-readable-root <SANDBOX_STATE_READABLE_ROOT>\n           Add a readable root to the supplied sandbox state. Repeat for multiple roots\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n       --sandbox-state-disable-network\n           Disable direct network access in the supplied sandbox state\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4518,14 +4525,14 @@
         "help",
         "sandbox -h"
       ],
-      "title": "Full help text of `sandbox -h` changed (+136 −446 chars)",
+      "title": "Full help text of `sandbox -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -11,17 +11,15 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n       --sandbox-state-json <JSON>\n           Opaque JSON value from `codex/sandbox-state` to apply directly\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --sandbox-state-readable-root <SANDBOX_STATE_READABLE_ROOT>\n           Add a readable root to the supplied sandbox state. Repeat for multiple roots\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n       --sandbox-state-disable-network\n           Disable direct network access in the supplied sandbox state\n   -P, --permission-profile <NAME>\n",
       "stats": {
-        "added_chars": 136,
-        "removed_chars": 446
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4540,14 +4547,14 @@
         "help",
         "unarchive --help"
       ],
-      "title": "Full help text of `unarchive --help` changed (+314 −592 chars)",
+      "title": "Full help text of `unarchive --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -13,14 +13,14 @@\n           Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n@@ -68,12 +68,10 @@\n           Codex\n \n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4562,14 +4569,14 @@
         "help",
         "unarchive -h"
       ],
-      "title": "Full help text of `unarchive -h` changed (+136 −446 chars)",
+      "title": "Full help text of `unarchive -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,12 +9,12 @@\n       --remote <ADDR>\n           Connect the TUI to a remote app server endpoint\n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n       --remote-auth-token-env <ENV_VAR>\n           Name of the environment variable containing the bearer token to send to a remote app\n           server websocket\n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n   -i, --image <FILE>...\n           Optional image(s) to attach to the initial prompt\n   -m, --model <MODEL>\n@@ -47,9 +47,7 @@\n           Error out when config.toml contains fields that are not recognized by this version of\n           Codex\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal\n+          Deprecated. Override a legacy configuration key\n   -h, --help\n           Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 136,
-        "removed_chars": 446
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4584,14 +4591,14 @@
         "help",
         "update --help"
       ],
-      "title": "Full help text of `update --help` changed (+314 −592 chars)",
+      "title": "Full help text of `update --help` changed (+148 −382 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -4,18 +4,16 @@\n \n Options:\n   -c, --config <key=value>\n-          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n-          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n-          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n+          Deprecated. Override a legacy configuration key.\n           \n-          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n-          shell_environment_policy.inherit=all`\n+          Prefer a dedicated flag or set the key in `config.toml`. Use dotted paths for nested keys.\n+          Values are parsed as TOML or, if parsing fails, as literal strings.\n \n       --enable <FEATURE>\n-          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+          Enable a feature (repeatable)\n \n       --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+          Disable a feature (repeatable)\n \n   -h, --help\n           Print help (see a summary with '-h')\n",
       "stats": {
-        "added_chars": 314,
-        "removed_chars": 592
+        "added_chars": 148,
+        "removed_chars": 382
       },
       "terma": null,
       "source": null,
@@ -4606,14 +4613,14 @@
         "help",
         "update -h"
       ],
-      "title": "Full help text of `update -h` changed (+190 −563 chars)",
+      "title": "Full help text of `update -h` changed (+20 −268 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,11 +3,8 @@\n Usage: codex update [OPTIONS]\n \n Options:\n-  -c, --config <key=value>  Override a configuration value that would otherwise be loaded from\n-                            `~/.codex/config.toml`. Use a dotted path (`foo.bar.baz`) to override\n-                            nested values. The `value` portion is parsed as TOML. If it fails to\n-                            parse as TOML, the raw string is used as a literal\n-      --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+  -c, --config <key=value>  Deprecated. Override a legacy configuration key\n+      --enable <FEATURE>    Enable a feature (repeatable)\n+      --disable <FEATURE>   Disable a feature (repeatable)\n   -h, --help                Print help (see more with '--help')\n \n",
       "stats": {
-        "added_chars": 190,
-        "removed_chars": 563
+        "added_chars": 20,
+        "removed_chars": 268
       },
       "terma": null,
       "source": null,
@@ -4629,14 +4636,14 @@
         "features.guardianv2.async_classifier_conversation_token_limit",
         "description"
       ],
-      "title": "features.guardianv2.async_classifier_conversation_token_limit description changed (+266 −158 chars)",
+      "title": "features.guardianv2.async_classifier_conversation_token_limit description changed (+163 −76 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Reset retained async history when the next request exceeds this token estimate. Defaults to 100,000. Fresh requests remain subject to the model's input limit.\n+Soft reset limit for retained async history. Defaults to 100,000 tokens. If a fresh review reaches this limit, projected input may grow up to 20,000 tokens beyond that review's reported usage. Even a limit of 1 can allow reuse. The model's input limit still applies.\n",
       "stats": {
-        "added_chars": 266,
-        "removed_chars": 158
+        "added_chars": 163,
+        "removed_chars": 76
       },
       "terma": null,
       "source": null,
@@ -4681,14 +4688,14 @@
         "features.multi_agent_v2.disable_direct_message",
         "description"
       ],
-      "title": "features.multi_agent_v2.disable_direct_message description changed (+170 −96 chars)",
+      "title": "features.multi_agent_v2.disable_direct_message description changed (+97 −37 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Disable the model's direct-message tools; spawning and automatic child results remain available.\n+Disable V2 direct-message tools while retaining automatic child results. V3 workers use `send_message` to report results, so V3 always includes it in the native tool set.\n",
       "stats": {
-        "added_chars": 170,
-        "removed_chars": 96
+        "added_chars": 97,
+        "removed_chars": 37
       },
       "terma": null,
       "source": null,
@@ -4802,14 +4809,14 @@
         "profiles.<name>.approvals_reviewer",
         "description"
       ],
-      "title": "profiles.<name>.approvals_reviewer description changed (+80 −19 chars)",
+      "title": "profiles.<name>.approvals_reviewer description changed (+63 −8 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,5 +1,6 @@\n Configures who approval requests are routed to for review.\n Examples include sandbox escapes, blocked network access, MCP approval prompts, and ARC escalations.\n-Defaults to `user`.\n+Eligible OpenAI sessions default to `auto_review`.\n+`user` requests manual review.\n `auto_review` uses a carefully prompted subagent to gather relevant context and apply a risk-based decision framework before approving or denying the request.\n The legacy value `guardian_subagent` is accepted for compatibility.\n",
       "stats": {
-        "added_chars": 80,
-        "removed_chars": 19
+        "added_chars": 63,
+        "removed_chars": 8
       },
       "terma": null,
       "source": null,

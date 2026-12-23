@@ -52,11 +52,18 @@
       },
       "undocumented": 8,
       "highlights": [
-        "create tool description changed (+50 −56 chars)",
+        "create tool description changed (+33 −36 chars)",
         "Now sends identifier header:x-client-session-id",
         "New setting: sandbox.computerUseBypass"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 227594368,
+          "after": 235556128
+        }
+      },
       "attempted_at": "2026-12-18T16:33:27.303426054Z",
       "attempts": 1
     },
@@ -84,11 +91,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "`copilot --attachment`: description changed (+105 −127 chars)",
-        "Full help text of `--help` changed (+124 −155 chars)",
-        "Full help text of `help environment` changed (+201 −201 chars)"
+        "`copilot --attachment`: description changed (+22 −39 chars)",
+        "Full help text of `--help` changed (+22 −39 chars)",
+        "Full help text of `help environment` changed (+66 −65 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 226821760,
+          "after": 227594368
+        }
+      },
       "attempted_at": "2026-12-16T13:21:49.660268583Z",
       "attempts": 1
     },
@@ -117,6 +131,13 @@
         "On-disk logs path changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 228414112,
+          "after": 226821760
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-16T08:02:49.323349728Z",
       "attempts": 4
@@ -146,9 +167,16 @@
       "highlights": [
         "Telemetry surface no longer sent: metrics/gen_ai.client.operation.duration",
         "New setting: reasoningSummary",
-        "sandbox.userPolicy.filesystem.deniedPaths description changed (+326 −259 chars)"
+        "sandbox.userPolicy.filesystem.deniedPaths description changed (+57 −4 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 227872384,
+          "after": 228414112
+        }
+      },
       "attempted_at": "2026-12-14T17:28:38.794190911Z",
       "attempts": 1
     },
@@ -175,11 +203,18 @@
       },
       "undocumented": 6,
       "highlights": [
-        "`copilot --assisted-approval`: description changed (+128 −50 chars)",
+        "`copilot --assisted-approval`: description changed (+96 −29 chars)",
         "`copilot --bash-env`: description changed",
-        "`copilot --continue`: description changed (+126 −30 chars)"
+        "`copilot --continue`: description changed (+81 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 226641184,
+          "after": 227872384
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-12T13:22:39.7148777Z",
       "attempts": 4
@@ -207,11 +242,18 @@
       },
       "undocumented": 23,
       "highlights": [
-        "System prompt changed (+524 −0 chars)",
+        "System prompt changed (+450 −0 chars)",
         "New setting: sandbox.userPolicy.filesystem.platforms.linux.deniedPaths",
         "New setting: sandbox.userPolicy.filesystem.platforms.macos.deniedPaths"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 225212992,
+          "after": 226641184
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-10T10:24:57.203959231Z",
       "attempts": 4
@@ -241,11 +283,18 @@
       },
       "undocumented": 14,
       "highlights": [
-        "Injected context changed (+24 −0 chars)",
+        "Injected context changed (+23 −0 chars)",
         "Header user-agent: Anthropic/JS 0.94.0 → copilot-agent-runtime/<version>",
         "Header x-stainless-helper-method removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 223850464,
+          "after": 225212992
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-09T13:25:23.596005391Z",
       "attempts": 4
@@ -275,9 +324,16 @@
       "highlights": [
         "Type of permissions.disableBypassPermissionsMode: string → boolean",
         "New setting: sandbox.permissions.disableBypassPermissionsMode",
-        "Full help text of `help environment` changed (+183 −0 chars)"
+        "Full help text of `help environment` changed (+161 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 223702720,
+          "after": 223850464
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-08T10:03:00.868653331Z",
       "attempts": 4
@@ -310,9 +366,16 @@
       "highlights": [
         "Injected context removed",
         "Injected context block added",
-        "System prompt changed (+777 −1235 chars)"
+        "System prompt changed (+599 −1025 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 221765632,
+          "after": 223702720
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-05T12:24:33.504483913Z",
       "attempts": 4
@@ -341,11 +404,18 @@
       },
       "undocumented": 6,
       "highlights": [
-        "task tool description changed (+0 −166 chars)",
+        "task tool description changed (+0 −142 chars)",
         "task tool parameter agent_type: enum.task removed",
         "New flag `copilot --blind`"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220977664,
+          "after": 221765632
+        }
+      },
       "attempted_at": "2026-12-03T18:35:28.925556211Z",
       "attempts": 1
     },
@@ -372,11 +442,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "Full help text of `help environment` changed (+735 −0 chars)",
+        "Full help text of `help environment` changed (+631 −0 chars)",
         "New setting: sessionDirectoryTool",
         "New environment variable: COPILOT_TEST_SUBMISSION_PREPARATION_GATE_FILE"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 219910624,
+          "after": 220977664
+        }
+      },
       "attempted_at": "2026-12-03T01:21:02.901080457Z",
       "attempts": 3
     },
@@ -404,10 +481,17 @@
       "undocumented": 7,
       "highlights": [
         "New setting: allowedExtensionSources",
-        "Full help text of `help environment` changed (+373 −0 chars)",
-        "timelineExpansion description changed (+200 −208 chars)"
+        "Full help text of `help environment` changed (+320 −0 chars)",
+        "timelineExpansion description changed (+0 −7 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 215396224,
+          "after": 219910624
+        }
+      },
       "attempted_at": "2026-12-01T19:11:46.62214894Z",
       "attempts": 2
     },
@@ -436,9 +520,16 @@
       "highlights": [
         "New setting: assistedApprovalShareFeedback",
         "`copilot --disable-mcp-server`: description changed",
-        "Full help text of `--help` changed (+101 −68 chars)"
+        "Full help text of `--help` changed (+62 −31 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 214444096,
+          "after": 215396224
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-28T08:00:27.089424446Z",
       "attempts": 4
@@ -469,9 +560,16 @@
       "highlights": [
         "New flag `copilot --choice`",
         "New flag `copilot --decision`",
-        "Full help text of `--help` changed (+826 −0 chars)"
+        "Full help text of `--help` changed (+669 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 239265088,
+          "after": 214444096
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-26T12:01:18.28433114Z",
       "attempts": 4
@@ -501,11 +599,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "System prompt changed (+172 −265 chars)",
+        "System prompt changed (+0 −81 chars)",
         "Default of `copilot login --host`: https://github.com → none",
-        "`copilot --assisted-approval`: description changed (+55 −95 chars)"
+        "`copilot --assisted-approval`: description changed (+0 −35 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 202294880,
+          "after": 239265088
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-25T08:02:07.263349308Z",
       "attempts": 4
@@ -534,6 +639,14 @@
         "On-disk logs path changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 202229216,
+          "after": 202294880
+        }
+      },
+      "note": "Fixes and changes",
       "partial": true,
       "attempted_at": "2026-11-19T00:59:04.402925628Z",
       "attempts": 4
@@ -561,11 +674,19 @@
       },
       "undocumented": 4,
       "highlights": [
-        "`copilot --extension-sdk-path`: description changed (+160 −157 chars)",
-        "Full help text of `--help` changed (+67 −64 chars)",
+        "`copilot --extension-sdk-path`: description changed (+9 −6 chars)",
+        "Full help text of `--help` changed (+9 −6 chars)",
         "New environment variable: COPILOT_SDK_DEFAULT_CONNECTION"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 202081472,
+          "after": 202229216
+        }
+      },
+      "note": "Administrators can disable built-in Browser Use with the managed setting features.browserUse, including in running sessions.",
       "partial": true,
       "attempted_at": "2026-11-18T11:32:24.109988376Z",
       "attempts": 4
@@ -592,10 +713,17 @@
       },
       "undocumented": 0,
       "highlights": [
-        "Full help text of `help environment` changed (+260 −0 chars)",
+        "Full help text of `help environment` changed (+223 −0 chars)",
         "On-disk logs path changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 201014432,
+          "after": 202081472
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-14T19:18:11.642126269Z",
       "attempts": 4
@@ -623,11 +751,18 @@
       },
       "undocumented": 14,
       "highlights": [
-        "`copilot --allow-tool`: description changed (+229 −67 chars)",
-        "`copilot --deny-tool`: description changed (+244 −77 chars)",
+        "`copilot --allow-tool`: description changed (+135 −0 chars)",
+        "`copilot --deny-tool`: description changed (+142 −0 chars)",
         "`copilot --disallow-temp-dir`: description changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 200308544,
+          "after": 201014432
+        }
+      },
       "attempted_at": "2026-11-13T14:02:26.572801989Z",
       "attempts": 1
     },
@@ -655,10 +790,17 @@
       "undocumented": 3,
       "highlights": [
         "run_dynamic_workflow tool parameters changed",
-        "run_dynamic_workflow tool parameter limits: description changed (+154 −64 chars)",
+        "run_dynamic_workflow tool parameter limits: description changed (+81 −5 chars)",
         "Flag removed: `copilot --plain-diff`"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 198749024,
+          "after": 200308544
+        }
+      }
     },
     {
       "version": "1.0.109",
@@ -683,10 +825,17 @@
       "undocumented": 6,
       "highlights": [
         "`copilot --allow-all`: description changed",
-        "`copilot --usage-output-file`: description changed (+237 −58 chars)",
+        "`copilot --usage-output-file`: description changed (+149 −0 chars)",
         "Description of `copilot update` changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 196220960,
+          "after": 198749024
+        }
+      }
     },
     {
       "version": "1.0.108",
@@ -713,11 +862,18 @@
       },
       "undocumented": 9,
       "highlights": [
-        "System prompt changed (+289 −271 chars)",
-        "System prompt changed (+652 −464 chars)",
-        "fetch_copilot_cli_documentation tool description changed (+217 −116 chars)"
+        "System prompt changed (+79 −67 chars)",
+        "System prompt changed (+227 −71 chars)",
+        "fetch_copilot_cli_documentation tool description changed (+169 −86 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 191788640,
+          "after": 196220960
+        }
+      }
     },
     {
       "version": "1.0.107",
@@ -742,7 +898,14 @@
       "highlights": [
         "On-disk logs path changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 191788640,
+          "after": 191788640
+        }
+      }
     },
     {
       "version": "1.0.106",
@@ -777,7 +940,14 @@
         "Telemetry surface no longer sent: metrics/gen_ai.client.inference.usage.cache_write.input_tokens",
         "Telemetry surface no longer sent: metrics/gen_ai.client.inference.usage.reasoning.output_tokens"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 181873376,
+          "after": 191788640
+        }
+      }
     },
     {
       "version": "1.0.105",

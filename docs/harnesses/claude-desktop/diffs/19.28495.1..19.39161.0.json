@@ -3,18 +3,25 @@
   "harness": "claude-desktop",
   "from": "19.28495.1",
   "to": "19.39161.0",
-  "generated_at": "2026-12-22T16:22:06.316076652Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1150325769,
+      "after": 1167153521
+    }
+  },
   "summary": {
-    "changes": 32,
+    "changes": 31,
     "categories": {
       "binary": 3,
       "cli": 8,
       "config": 1,
       "model": 4,
       "network": 8,
-      "prompt": 3,
+      "prompt": 2,
       "request": 1,
       "side_requests": 1,
       "storage": 1,
@@ -24,7 +31,7 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 8,
-      "notable": 24
+      "notable": 23
     },
     "undocumented": null
   },
@@ -121,29 +128,6 @@
       "documented": null
     },
     {
-      "id": "prompt.context.2.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "2",
-        "text"
-      ],
-      "title": "Injected context changed (+53 −53 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"37a8\">\n+<pasted_content id=\"5e5f\">\n <prompt>\n-</pasted_content id=\"37a8\">\n+</pasted_content id=\"5e5f\">\n \n",
-      "stats": {
-        "added_chars": 53,
-        "removed_chars": 53
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
       "id": "prompt.context.3.text",
       "category": "prompt",
       "op": "changed",
@@ -153,13 +137,13 @@
         "3",
         "text"
       ],
-      "title": "Injected context changed (+167 −0 chars)",
+      "title": "Injected context changed (+139 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -203,6 +203,7 @@\n Pass --comment to post findings as inline PR comments, or --fix to apply them to the working tree after the review.\n Pass --max-findings <n> to report up to n findings, or --max-findings all for every finding.\n The choice stays until you pass --max-findings default.\n+On Fable and on Opus 5.5 or later, at every level but max, nits and bugs that predate the change are left out unless you pass --include-nits or --include-pre-existing.\n - Use the max level only when the user, or instructions such as CLAUDE.md or a skill, explicitly ask for it, never on your own judgment: it is the costliest level and starts many reviewer subagents.\n - simplify: Review the changed code for reuse, simplification, efficiency, and altitude cleanups, then apply the fixes. Quality only — it does not hunt for bugs; use /code-review for that.\n - fewer-permission-prompts: Scan your transcripts for common read-only Bash and MCP tool calls, then add a prioritized allowlist to project .claude/settings.json to reduce permission prompts.\n",
       "stats": {
-        "added_chars": 167,
+        "added_chars": 139,
         "removed_chars": 0
       },
       "terma": null,
@@ -194,14 +178,14 @@
         "Bash",
         "description"
       ],
-      "title": "Bash tool description changed (+296 −295 chars)",
+      "title": "Bash tool description changed (44 chars replaced)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -8,7 +8,7 @@\n This is no safeguard: `find -exec`, `-delete`, `-print0`, `grep -Z`, `--null` and others still go in.\n - Command output is displayed to you, not reliably to the user.\n - `timeout` is in milliseconds: default 120000, max 600000 for a foreground command.\n-- `run_in_background` runs the command detached: it keeps running across turns and re-invokes you when it exits. No `&` needed. You will be notified when it exits — do not poll its output file while waiting. Foreground `sleep` is blocked; use Monitor with an until-loop to wait on a condition.\n+- `run_in_background` runs the command detached: it keeps running across turns and re-invokes you when it exits. No `&` needed. You will be notified when it exits — do not poll its output file while waiting. To wait on a condition, use Monitor with an until-loop, not a long foreground `sleep`.\n \n # Git\n - Interactive flags (`-i`, e.g. `git rebase -i`, `git add -i`) are not supported in this environment.\n",
       "stats": {
-        "added_chars": 296,
-        "removed_chars": 295
+        "added_chars": 44,
+        "removed_chars": 44
       },
       "terma": null,
       "source": null,
@@ -216,13 +200,13 @@
         "Workflow",
         "description"
       ],
-      "title": "Workflow tool description changed (+95 −0 chars)",
+      "title": "Workflow tool description changed (+82 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -30,6 +30,7 @@\n         .then(v => ({verdicts: v, findings}), e => ({error: e.message, findings}))\n   )\n   return results.filter(Boolean)\n+  // parallel() takes functions, not promises: await parallel(items.map(x => () => agent(...)))\n \n Before writing a script, load the `workflow-authoring` skill — the workflow authoring reference: script API and gotchas, resume, the **Ultracode** section, quality patterns, worked examples.\n \n",
       "stats": {
-        "added_chars": 95,
+        "added_chars": 82,
         "removed_chars": 0
       },
       "terma": null,
@@ -279,14 +263,14 @@
         "--allow-account-switch",
         "description"
       ],
-      "title": "`claude --allow-account-switch`: description changed (+136 −138 chars)",
+      "title": "`claude --allow-account-switch`: description changed (+14 −16 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-When resuming, let your claude.ai account continue a session that was started with another account or an API key (only works with --print)\n+When resuming, let your current sign-in continue a session that was started with another account or an API key (only works with --print)\n",
       "stats": {
-        "added_chars": 136,
-        "removed_chars": 138
+        "added_chars": 14,
+        "removed_chars": 16
       },
       "terma": null,
       "source": null,
@@ -301,14 +285,14 @@
         "help",
         "--help"
       ],
-      "title": "Full help text of `--help` changed (+293 −295 chars)",
+      "title": "Full help text of `--help` changed (+14 −16 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -15,10 +15,10 @@\n                                         holds one (e.g. '{\"reviewer\":\n                                         {\"description\": \"Reviews code\",\n                                         \"prompt\": \"You are a code reviewer\"}}')\n-  --allow-account-switch                When resuming, let your claude.ai\n-                                        account continue a session that was\n-                                        started with another account or an API\n-                                        key (only works with --print)\n+  --allow-account-switch                When resuming, let your current sign-in\n+                                        continue a session that was started with\n+                                        another account or an API key (only\n+                                        works with --print)\n   --allow-dangerously-skip-permissions  Enable bypassing all permission checks\n                                         as an option, without it being enabled\n                                         by default. Recommended only for\n",
       "stats": {
-        "added_chars": 293,
-        "removed_chars": 295
+        "added_chars": 14,
+        "removed_chars": 16
       },
       "terma": null,
       "source": null,
@@ -323,14 +307,14 @@
         "help",
         "mcp --help"
       ],
-      "title": "Full help text of `mcp --help` changed (+79 −79 chars)",
+      "title": "Full help text of `mcp --help` changed (+9 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -22,7 +22,7 @@\n                                         plugin, and managed stdio servers are\n                                         not started and show Not checked.\n   help [command]                        display help for command\n-  list                                  List configured MCP servers. Unapproved\n+  list [options]                        List configured MCP servers. Unapproved\n                                         .mcp.json servers are shown as ⏸ Pending\n                                         approval and not connected to; approved\n                                         servers are health-checked unless\n",
       "stats": {
-        "added_chars": 79,
-        "removed_chars": 79
+        "added_chars": 9,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,

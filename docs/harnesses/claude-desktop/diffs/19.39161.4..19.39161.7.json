@@ -3,17 +3,24 @@
   "harness": "claude-desktop",
   "from": "19.39161.4",
   "to": "19.39161.7",
-  "generated_at": "2026-12-22T16:22:06.316076652Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1169124698,
+      "after": 1170079039
+    }
+  },
   "summary": {
-    "changes": 17,
+    "changes": 16,
     "categories": {
       "binary": 3,
       "cli": 1,
       "config": 3,
       "network": 2,
-      "prompt": 3,
+      "prompt": 2,
       "request": 1,
       "side_requests": 1,
       "tools": 3
@@ -22,34 +29,11 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 6,
-      "notable": 11
+      "notable": 10
     },
     "undocumented": null
   },
   "changes": [
-    {
-      "id": "prompt.context.2.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "2",
-        "text"
-      ],
-      "title": "Injected context changed (+53 −53 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"423b\">\n+<pasted_content id=\"04d4\">\n <prompt>\n-</pasted_content id=\"423b\">\n+</pasted_content id=\"04d4\">\n \n",
-      "stats": {
-        "added_chars": 53,
-        "removed_chars": 53
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
     {
       "id": "prompt.system.0.text",
       "category": "prompt",
@@ -79,14 +63,14 @@
         "2",
         "text"
       ],
-      "title": "System prompt changed (+280 −280 chars)",
+      "title": "System prompt changed (4 chars replaced)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -63,7 +63,7 @@\n If one names a file, function, or flag, verify it still exists before recommending it.\n \n # Environment\n- - The most recent Claude models are the Claude 5 family. Model IDs — Fable 5.2: 'claude-fable-5-2', Opus 5.5: 'claude-opus-5-5', Sonnet 5.5: 'claude-sonnet-5-5', Haiku 5.5: 'claude-haiku-5-5'. When building AI applications, default to the latest and most capable Claude models.\n+ - The most recent Claude models are the Claude 5 family. Model IDs — Fable 5.2: 'claude-fable-5-2', Opus 5.6: 'claude-opus-5-6', Sonnet 5.6: 'claude-sonnet-5-6', Haiku 5.5: 'claude-haiku-5-5'. When building AI applications, default to the latest and most capable Claude models.\n  - Claude Code is available as a CLI in the terminal, desktop app (Mac/Windows), web app (claude.ai/code), and IDE extensions (VS Code, JetBrains).\n  - Fast mode for Claude Code gives faster output on this session's model if it supports fast mode, and otherwise switches the session to Claude Opus. It can be toggled with /fast.\n If a tool named mcp__easel__chart is available, call it when numbers over time or across categories would be clearer as a chart.\n",
       "stats": {
-        "added_chars": 280,
-        "removed_chars": 280
+        "added_chars": 4,
+        "removed_chars": 4
       },
       "terma": null,
       "source": null,
@@ -101,14 +85,14 @@
         "Monitor",
         "description"
       ],
-      "title": "Monitor tool description changed (+171 −198 chars)",
+      "title": "Monitor tool description changed (+48 −81 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -29,11 +29,11 @@\n   # Per-occurrence with a natural end: emit each CI check as it lands, exit when the run completes\n   prev=\"\"\n   while true; do\n-    s=$(gh pr checks 123 --json name,bucket)\n-    cur=$(jq -r '.[] | select(.bucket!=\"pending\") | \"\\(.name): \\(.bucket)\"' <<<\"$s\" | sort)\n+    s=$(gh pr checks 123 --json name,bucket --jq '.[] | \"\\(.name): \\(.bucket)\"' | sort)\n+    cur=$(grep -v ': pending$' <<<\"$s\")\n     comm -13 <(echo \"$prev\") <(echo \"$cur\")\n     prev=$cur\n-    jq -e 'all(.bucket!=\"pending\")' <<<\"$s\" >/dev/null && break\n+    [ -n \"$s\" ] && [ \"$s\" = \"$cur\" ] && break\n     sleep 30\n   done\n \n",
       "stats": {
-        "added_chars": 171,
-        "removed_chars": 198
+        "added_chars": 48,
+        "removed_chars": 81
       },
       "terma": null,
       "source": null,
@@ -126,14 +110,14 @@
         "display",
         "description"
       ],
-      "title": "SendUserFile tool parameter display: description changed (+242 −432 chars)",
+      "title": "SendUserFile tool parameter display: description changed (+35 −193 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,1 @@\n-How the client should present the file.\n-'render' opens it inline in the side panel (for HTML, SVG, Mermaid, images, PDFs — anything the user wants to look at now).\n-'attach' shows a download card only, no inline preview (for deliverables the user will save and open elsewhere).\n-Omit to let the client decide by file type — today that means renderable types render and everything else attaches, same as before this parameter existed.\n+How the client should present the file. 'render' is for anything the user wants to look at now (HTML, SVG, Mermaid, images, PDFs). 'attach' is for deliverables the user will save and open elsewhere. Omit to let the client decide by file type.\n",
       "stats": {
-        "added_chars": 242,
-        "removed_chars": 432
+        "added_chars": 35,
+        "removed_chars": 193
       },
       "terma": null,
       "source": null,

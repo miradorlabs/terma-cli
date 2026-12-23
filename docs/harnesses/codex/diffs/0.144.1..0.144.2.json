@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.144.1",
   "to": "0.144.2",
-  "generated_at": "2026-11-07T05:31:09Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.144.1...rust-v0.144.2"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.144.2",
     "text": "## Bug Fixes\n\n- Restored the previous Guardian auto-review policy, request format, and tool behavior after rolling back a prompting regression. (#32672)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.144.1...rust-v0.144.2\n\n- #32672 [release/0.144] Revert \"Update auto review prompting\" @dylan-hurd-oai"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 260405808,
+      "after": 260353744
+    }
   },
   "summary": {
     "changes": 10,
@@ -206,13 +213,13 @@
         "help",
         "exec-server -h"
       ],
-      "title": "Full help text of `exec-server -h` changed (+105 −0 chars)",
+      "title": "Full help text of `exec-server -h` changed (+88 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2)\n [EXPERIMENTAL] Run the standalone exec-server service\n \n Usage: codex exec-server [OPTIONS]\n",
       "stats": {
-        "added_chars": 105,
+        "added_chars": 88,
         "removed_chars": 0
       },
       "terma": null,

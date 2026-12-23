@@ -3,9 +3,16 @@
   "harness": "claude-desktop",
   "from": "18.57950.2",
   "to": "19.9903.0",
-  "generated_at": "2026-12-15T15:49:44.895150459Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1151666866,
+      "after": 1163190701
+    }
+  },
   "summary": {
     "changes": 29,
     "categories": {
@@ -31,14 +38,14 @@
         "mcp__ccd_host__clean_up_worktrees",
         "description"
       ],
-      "title": "mcp__ccd_host__clean_up_worktrees tool description changed (+366 −295 chars)",
+      "title": "mcp__ccd_host__clean_up_worktrees tool description changed (+57 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,6 +3,6 @@\n Files in a removed worktree that Git ignores, such as .env files and build output, are deleted for good too: say so when you offer this.\n The app first works out what qualifies (this can take a minute), then shows the user one approval card listing the worktrees and the space freed, and removes nothing until they approve (in auto mode the app may decide a plain cleanup itself).\n Call it only when the user asked to free space or clean up old worktrees, or said yes when you offered.\n-`include_uncommitted: true` also removes the listed worktrees that hold uncommitted changes, and `delete_sessions: true` also deletes the inactive sessions and their conversations: both are permanent, always need the user's approval on the card, and are for when the user asked for exactly that.\n+`include_uncommitted: true` also removes the listed worktrees that hold uncommitted changes, and `delete_sessions: true` also deletes the inactive sessions and their conversations, and the user loses any files stored with a session that has no folder: both are permanent, always need the user's approval on the card, and are for when the user asked for exactly that.\n Returns what was removed and freed.\n Unavailable over SSH or WSL.\n",
       "stats": {
-        "added_chars": 366,
-        "removed_chars": 295
+        "added_chars": 57,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -56,14 +63,14 @@
         "delete_sessions",
         "description"
       ],
-      "title": "mcp__ccd_host__clean_up_worktrees tool parameter delete_sessions: description changed (+182 −123 chars)",
+      "title": "mcp__ccd_host__clean_up_worktrees tool parameter delete_sessions: description changed (+48 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Also delete the inactive sessions and their conversations. Default false: only worktrees go. Shown to the user on the card.\n+Also delete the inactive sessions and their conversations, losing any files stored with a session that has no folder. Default false: only worktrees go. Shown to the user on the card.\n",
       "stats": {
-        "added_chars": 182,
-        "removed_chars": 123
+        "added_chars": 48,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -78,14 +85,14 @@
         "mcp__ccd_session_mgmt__clear_session",
         "description"
       ],
-      "title": "mcp__ccd_session_mgmt__clear_session tool description changed (+263 −276 chars)",
+      "title": "mcp__ccd_session_mgmt__clear_session tool description changed (+9 −21 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,4 +1,4 @@\n-Clear a CCD session's conversation — the /clear command. Call it only when the user asks. The transcript starts over empty while the session keeps its folder, model, permissions and settings; the user can still bring the old conversation back with \"Resume previous session\".\n+Clear a CCD session's conversation — the /clear command. Call it only when the user asks. The transcript starts over empty while the session keeps its folder, model, permissions and settings; the user can still bring the old conversation back with \"Undo clear\".\n \n Works on this session (session_id \"self\": the clear happens once this turn ends and the session is idle, so say what you need to say first — nothing from before it carries over; if a message is already waiting to run next, nothing is queued; if another message comes first, or the session is stopped or archived, the queued clear is dropped) or on an idle session this session started; any other session is refused, and so is one the user has pinned, has open on screen, or that still holds a queued message or other live work.\n The app asks the user to approve every call (in auto mode it may decide without asking; in bypass permissions mode it does not ask), and a session serving a Remote Control client cannot be cleared.\n",
       "stats": {
-        "added_chars": 263,
-        "removed_chars": 276
+        "added_chars": 9,
+        "removed_chars": 21
       },
       "terma": null,
       "source": null,
@@ -103,14 +110,14 @@
         "query",
         "description"
       ],
-      "title": "mcp__ccd_session_mgmt__search_session_transcripts tool parameter query: description changed (+160 −63 chars)",
+      "title": "mcp__ccd_session_mgmt__search_session_transcripts tool parameter query: description changed (+105 −26 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Search string (min 2 chars). Substring match, case-insensitive.\n+Words to search for (min 2 chars). Finds messages that hold every word, in any order, as case-insensitive substrings. Sessions with the exact phrase come first.\n",
       "stats": {
-        "added_chars": 160,
-        "removed_chars": 63
+        "added_chars": 105,
+        "removed_chars": 26
       },
       "terma": null,
       "source": null,
@@ -211,14 +218,14 @@
         "mcp__ccd_turn__update_plan",
         "description"
       ],
-      "title": "mcp__ccd_turn__update_plan tool description changed (+276 −260 chars)",
+      "title": "mcp__ccd_turn__update_plan tool description changed (+14 −0 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,7 +1,7 @@\n Keep the task list the app shows under your latest message while you work. Every request that edits files or runs more than one command gets one (implement-and-test, investigate-then-fix, anything the user listed); only a single-command answer or pure conversation does not.\n \n Never spend a message on this tool alone: send it IN THE SAME MESSAGE as another tool call (in parallel), so it costs no extra round trip.\n-- First call: with the VERY FIRST tool call of the turn, even one that only reads or lists files: {\"items\": [...]}, the whole plan in order, short imperative phrases (at most ~7 words, no numbering), the step you are starting \"in_progress\", the rest \"pending\".\n+- First call: with the VERY FIRST tool call of the turn, even one that only reads or lists files: {\"intro\": \"...\", \"items\": [...]}, the whole plan in order, short imperative phrases (at most ~7 words, no numbering), the step you are starting \"in_progress\", the rest \"pending\".\n If you must look around first, make \"Look at how X is set up\" step one and refine the list once you know.\n - Next step: {\"advance\": true} alongside the call that begins it (completes the in_progress step, starts the next pending one); after the last step, advance alongside wrap_up.\n - Out of order: {\"done\": [2], \"start\": 4} (1-based).\n",
       "stats": {
-        "added_chars": 276,
-        "removed_chars": 260
+        "added_chars": 14,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,

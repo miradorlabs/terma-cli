@@ -6,6 +6,13 @@
   "generated_at": "2026-12-15T15:49:44.895150459Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1150885444,
+      "after": 1151976129
+    }
+  },
   "summary": {
     "changes": 1,
     "categories": {

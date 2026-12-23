@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.150.1",
   "to": "0.151.0",
-  "generated_at": "2026-11-07T05:31:09Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.150.1...rust-v0.151.0"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.151.0",
     "text": "## New Features\n\n- Added a configurable grace period for discovering tools from optional MCP servers. (#41199)\n- Extensions can now inspect or replace MCP tool results before they reach the model. (#41202)\n- Plugin catalogs now combine per-repository configuration and report invalid project marketplaces without hiding valid plugins. (#41208)\n\n## Bug Fixes\n\n- Preserved restored permission profiles across TUI turns and prevented `/cd` from weakening sandbox restrictions. (#41192)\n- Kept tool availability and reasoning effort correct when switching models or falling back to another model. (#41195, #41206)\n- Improved remote sandbox enforcement using the executor’s actual home directory, operating system, and path conventions. (#41196, #41204, #41207, #41209)\n- Preserved structured MCP tool and resource errors in app-server responses. (#41196)\n- Counted nested subagent token usage toward root goal budgets. (#41183)\n- Prevented stale Guardian classifications from authorizing actions after permission state changes. (#41196)\n\n## Chores\n\n- Added telemetry for escalated stdin reviews and remote executor MCP discovery. (#41189, #41205)\n- Stabilized Guardian WebSocket and core fixture tests under slow or highly concurrent CI. (#41191, #41194)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.150.0...rust-v0.151.0\n\n- #41183 Account subagent token usage toward root goals @copyberry\n- #41189 Instrument stdin review size checks @copyberry\n- #41191 Stabilize Guardian WebSocket tests @copyberry\n- #41192 Preserve restored permission profiles in TUI sessions @copyberry\n- #41193 Report affected capabilities from remote plugin syncs @copyberry\n- #41194 Harden core test fixture startup assertions @copyberry\n- #41195 Finalize model-specific tool plans in `ToolRouter` @copyberry\n- #41196 Improve sandboxing, MCP errors, and cached approvals @copyberry\n- #41199 Make the optional MCP startup grace configurable @copyberry\n- #41202 Let extensions process MCP tool results @copyberry\n- #41204 Propagate executor home directories into sandbox contexts @copyberry\n- #41205 Track executor MCP discovery telemetry @copyberry\n- #41206 Make Ultra reasoning fallback model-aware @copyberry\n- #41207 Propagate executor OS into turn environments @copyberry\n- #41208 Honor per-repository plugin configuration in catalog requests @copyberry\n- #41209 Align deny-read matching with executor path semantics @copyberry"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 228986048,
+      "after": 231563824
+    }
   },
   "summary": {
     "changes": 31,
@@ -39,14 +46,14 @@
         "1",
         "text"
       ],
-      "title": "System prompt changed (+844 −1075 chars)",
+      "title": "System prompt changed (+151 −379 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,23 +1,20 @@\n <skills_instructions>\n ## Skills\n-A skill is a set of instructions provided through a `SKILL.md` source.\n-Below is the list of skills that can be used.\n-Each entry includes a name, description, and source locator.\n-`file` locators are on the host filesystem, `executor package` locators are owned by their execution environment, `orchestrator package` locators are opaque package identifiers, and `custom resource` locators use their provider's access mechanism.\n+A skill is a set of local instructions to follow that is stored in a `SKILL.md` file. Below is the list of skills that can be used. Each entry includes a name, description, and a short path that can be expanded into an absolute path using the skill roots table.\n+### Skill roots\n+- `r0` = `<codex-home>/skills/.system`\n ### Available skills\n - imagegen: Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts.\n Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector.\n Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas.\n-(file: <codex-home>/skills/.system/imagegen/SKILL.md)\n+(file: r0/imagegen/SKILL.md)\n - openai-docs: Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge—including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex—and for OpenAI APIs/products and ChatGPT Work.\n Also use for model choice/migration, prompting, SDKs, Responses, Realtime, agents, evals, and Chat/Work/Codex comparisons.\n Do not use for generic app/software tasks that merely mention Codex.\n-(file: <codex-home>/skills/.system/openai-docs/SKILL.md)\n+(file: r0/openai-docs/SKILL.md)\n - plugin-creator: Create and scaffold plugin directories for Codex with a required `.codex-plugin/plugin.json`, optional plugin folders/files, valid manifest defaults, and personal-marketplace entries by default.\n Use when Codex needs to create a new personal plugin, add optional plugin structure, generate or update marketplace entries for plugin ordering and availability metadata, or update an existing local plugin during development with the CLI-driven cachebuster and reinstall flow.\n-(file: <codex-home>/skills/.system/plugin-creator/SKILL.md)\n-- skill-creator: Create or update a Codex skill with appropriately scoped instructions and any needed supporting resources. (file: <codex-home>/skills/.system/skill-creator/SKILL.md)\n-- skill-installer: Install Codex skills into $CODEX_HOME/skills from a curated list or a GitHub repo path.\n-Use when a user asks to list installable skills, install a curated skill, or install a skill from another repo (including private repos).\n-(file: <codex-home>/skills/.system/skill-installer/SKILL.md)\n+(file: r0/plugin-creator/SKILL.md)\n+- skill-creator: Create or update a Codex skill with appropriately scoped instructions and any needed supporting resources. (file: r0/skill-creator/SKILL.md)\n+- skill-installer: Install Codex skills into $CODEX_HOME/skills from a curated list or a GitHub repo path. Use when a user asks to list installable skills, install a curated skill, or install a skill from another repo (including private repos). (file: r0/skill-installer/SKILL.md)\n </skills_instructions>\n",
       "stats": {
-        "added_chars": 844,
-        "removed_chars": 1075
+        "added_chars": 151,
+        "removed_chars": 379
       },
       "terma": null,
       "source": {
@@ -78,8 +85,8 @@
       "after": null,
       "text_diff": "@@ -1,23 +1,20 @@\n <skills_instructions>\n ## Skills\n-A skill is a set of instructions provided through a `SKILL.md` source.\n-Below is the list of skills that can be used.\n-Each entry includes a name, description, and source locator.\n-`file` locators are on the host filesystem, `executor package` locators are owned by their execution environment, `orchestrator package` locators are opaque package identifiers, and `custom resource` locators use their provider's access mechanism.\n+A skill is a set of local instructions to follow that is stored in a `SKILL.md` file. Below is the list of skills that can be used. Each entry includes a name, description, and a short path that can be expanded into an absolute path using the skill roots table.\n+### Skill roots\n+- `r0` = `<codex-home>/skills/.system`\n ### Available skills\n - imagegen: Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts.\n Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector.\n Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas.\n-(file: <codex-home>/skills/.system/imagegen/SKILL.md)\n+(file: r0/imagegen/SKILL.md)\n - openai-docs: Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge—including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex—and for OpenAI APIs/products and ChatGPT Work.\n Also use for model choice/migration, prompting, SDKs, Responses, Realtime, agents, evals, and Chat/Work/Codex comparisons.\n Do not use for generic app/software tasks that merely mention Codex.\n-(file: <codex-home>/skills/.system/openai-docs/SKILL.md)\n+(file: r0/openai-docs/SKILL.md)\n - plugin-creator: Create and scaffold plugin directories for Codex with a required `.codex-plugin/plugin.json`, optional plugin folders/files, valid manifest defaults, and personal-marketplace entries by default.\n Use when Codex needs to create a new personal plugin, add optional plugin structure, generate or update marketplace entries for plugin ordering and availability metadata, or update an existing local plugin during development with the CLI-driven cachebuster and reinstall flow.\n-(file: <codex-home>/skills/.system/plugin-creator/SKILL.md)\n-- skill-creator: Create or update a Codex skill with appropriately scoped instructions and any needed supporting resources. (file: <codex-home>/skills/.system/skill-creator/SKILL.md)\n-- skill-installer: Install Codex skills into $CODEX_HOME/skills from a curated list or a GitHub repo path.\n-Use when a user asks to list installable skills, install a curated skill, or install a skill from another repo (including private repos).\n-(file: <codex-home>/skills/.system/skill-installer/SKILL.md)\n+(file: r0/plugin-creator/SKILL.md)\n+- skill-creator: Create or update a Codex skill with appropriately scoped instructions and any needed supporting resources. (file: r0/skill-creator/SKILL.md)\n+- skill-installer: Install Codex skills into $CODEX_HOME/skills from a curated list or a GitHub repo path. Use when a user asks to list installable skills, install a curated skill, or install a skill from another repo (including private repos). (file: r0/skill-installer/SKILL.md)\n </skills_instructions>\n",
       "stats": {
-        "added_chars": 844,
-        "removed_chars": 1075
+        "added_chars": 151,
+        "removed_chars": 379
       },
       "terma": null,
       "source": null,
@@ -101,8 +108,8 @@
       "after": null,
       "text_diff": "@@ -1,1 +1,1 @@\n-Archive a saved session by id or session name\n+WARNING: proceeding, even though we could not create PATH aliases: operation would block Archive a saved session by id or session name\n",
       "stats": {
-        "added_chars": 134,
-        "removed_chars": 45
+        "added_chars": 76,
+        "removed_chars": 0
       },
       "terma": null,
       "source": {
@@ -126,13 +133,13 @@
         "help",
         "archive --help"
       ],
-      "title": "Full help text of `archive --help` changed (+88 −0 chars)",
+      "title": "Full help text of `archive --help` changed (+76 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not create PATH aliases: operation would block\n Archive a saved session by id or session name\n \n Usage: codex archive [OPTIONS] <SESSION>\n",
       "stats": {
-        "added_chars": 88,
+        "added_chars": 76,
         "removed_chars": 0
       },
       "terma": null,
@@ -157,14 +164,14 @@
         "help",
         "doctor --help"
       ],
-      "title": "Full help text of `doctor --help` changed (+107 −107 chars)",
+      "title": "Full help text of `doctor --help` changed (order or spacing only)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -17,14 +17,14 @@\n       --enable <FEATURE>\n           Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n \n+      --disable <FEATURE>\n+          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n+\n       --summary\n           Only show grouped check rows and the final count summary\n \n       --all\n           Expand long lists in detailed human output\n-\n-      --disable <FEATURE>\n-          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n \n       --no-color\n           Disable ANSI color in human output\n",
       "stats": {
-        "added_chars": 107,
-        "removed_chars": 107
+        "added_chars": 0,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,
@@ -179,14 +186,14 @@
         "help",
         "doctor -h"
       ],
-      "title": "Full help text of `doctor -h` changed (+100 −100 chars)",
+      "title": "Full help text of `doctor -h` changed (order or spacing only)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -9,9 +9,9 @@\n                             parse as TOML, the raw string is used as a literal\n       --json                Emit a redacted machine-readable report\n       --enable <FEATURE>    Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n+      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n       --summary             Only show grouped check rows and the final count summary\n       --all                 Expand long lists in detailed human output\n-      --disable <FEATURE>   Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n       --no-color            Disable ANSI color in human output\n       --ascii               Use ASCII status labels and separators in human output\n   -h, --help                Print help (see more with '--help')\n",
       "stats": {
-        "added_chars": 100,
-        "removed_chars": 100
+        "added_chars": 0,
+        "removed_chars": 0
       },
       "terma": null,
       "source": null,

@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.150.1",
     "text": "## Bug Fixes\n- Remote compaction now counts retained images toward its token budget by default, trimming older images as needed. (#41003)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.150.0...rust-v0.150.1\n\n- #41003 Backport retained-image compaction budgeting to 0.150 @rhan-oai"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 229004480,
+      "after": 228986048
+    }
+  },
   "summary": {
     "changes": 1,
     "categories": {

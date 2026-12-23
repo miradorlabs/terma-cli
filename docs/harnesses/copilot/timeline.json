@@ -10,7 +10,7 @@
           "id": "tools.create.description",
           "category": "tools",
           "op": "changed",
-          "title": "create tool description changed (+50 −56 chars)",
+          "title": "create tool description changed (+33 −36 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -26,7 +26,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+378 −383 chars)",
+          "title": "Full help text of `help environment` changed (+219 −217 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -34,7 +34,7 @@
           "id": "config.options.permissions.allow.description",
           "category": "config",
           "op": "changed",
-          "title": "permissions.allow description changed (+319 −99 chars)",
+          "title": "permissions.allow description changed (+193 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -42,7 +42,7 @@
           "id": "config.options.permissions.ask.description",
           "category": "config",
           "op": "changed",
-          "title": "permissions.ask description changed (+237 −70 chars)",
+          "title": "permissions.ask description changed (+147 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -50,7 +50,7 @@
           "id": "config.options.permissions.deny.description",
           "category": "config",
           "op": "changed",
-          "title": "permissions.deny description changed (+174 −65 chars)",
+          "title": "permissions.deny description changed (+97 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -66,7 +66,7 @@
           "id": "config.options.sandbox.sandboxMcpServers.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.sandboxMcpServers description changed (+123 −0 chars)",
+          "title": "sandbox.sandboxMcpServers description changed (+106 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -104,7 +104,7 @@
           "id": "cli.commands.copilot.options.--attachment.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --attachment`: description changed (+105 −127 chars)",
+          "title": "`copilot --attachment`: description changed (+22 −39 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -112,7 +112,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+124 −155 chars)",
+          "title": "Full help text of `--help` changed (+22 −39 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -120,7 +120,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+201 −201 chars)",
+          "title": "Full help text of `help environment` changed (+66 −65 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -204,7 +204,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.deniedPaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+326 −259 chars)",
+          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+57 −4 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -258,7 +258,7 @@
           "id": "cli.commands.copilot.options.--assisted-approval.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --assisted-approval`: description changed (+128 −50 chars)",
+          "title": "`copilot --assisted-approval`: description changed (+96 −29 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -274,7 +274,7 @@
           "id": "cli.commands.copilot.options.--continue.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --continue`: description changed (+126 −30 chars)",
+          "title": "`copilot --continue`: description changed (+81 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -282,7 +282,7 @@
           "id": "cli.commands.copilot.options.--decision.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --decision`: description changed (+142 −205 chars)",
+          "title": "`copilot --decision`: description changed (+0 −58 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -298,7 +298,7 @@
           "id": "cli.commands.copilot.options.--extension-sdk-path.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --extension-sdk-path`: description changed (+267 −160 chars)",
+          "title": "`copilot --extension-sdk-path`: description changed (+92 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -370,7 +370,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+1632 −1278 chars)",
+          "title": "Full help text of `--help` changed (+454 −241 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -378,7 +378,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+538 −807 chars)",
+          "title": "Full help text of `help environment` changed (+199 −437 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -386,7 +386,7 @@
           "id": "cli.help.login --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `login --help` changed (+364 −154 chars)",
+          "title": "Full help text of `login --help` changed (+211 −33 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -394,7 +394,7 @@
           "id": "cli.help.sessions --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `sessions --help` changed (+47 −0 chars)",
+          "title": "Full help text of `sessions --help` changed (+36 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -402,7 +402,7 @@
           "id": "cli.help.update --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `update --help` changed (+167 −24 chars)",
+          "title": "Full help text of `update --help` changed (+124 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -410,7 +410,7 @@
           "id": "cli.help.update -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `update -h` changed (+92 −65 chars)",
+          "title": "Full help text of `update -h` changed (+23 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -418,7 +418,7 @@
           "id": "config.options.ahpEnvironment.allowCreatingNewSessions.description",
           "category": "config",
           "op": "changed",
-          "title": "ahpEnvironment.allowCreatingNewSessions description changed (+203 −169 chars)",
+          "title": "ahpEnvironment.allowCreatingNewSessions description changed (+41 −13 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -426,7 +426,7 @@
           "id": "config.options.sandbox.userPolicy.seatbelt.extraMachLookups.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.seatbelt.extraMachLookups description changed (+425 −293 chars)",
+          "title": "sandbox.userPolicy.seatbelt.extraMachLookups description changed (+165 −51 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -504,7 +504,7 @@
           "id": "prompt.system.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+524 −0 chars)",
+          "title": "System prompt changed (+450 −0 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -512,7 +512,7 @@
           "id": "config.options.effortLevel.description",
           "category": "config",
           "op": "changed",
-          "title": "effortLevel description changed (+126 −0 chars)",
+          "title": "effortLevel description changed (+105 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -624,7 +624,7 @@
           "id": "config.options.workflows.defaultLimits.maxAiCredits.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxAiCredits description changed (+192 −159 chars)",
+          "title": "workflows.defaultLimits.maxAiCredits description changed (+28 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -632,7 +632,7 @@
           "id": "config.options.workflows.defaultLimits.maxConcurrentSubagents.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxConcurrentSubagents description changed (+192 −159 chars)",
+          "title": "workflows.defaultLimits.maxConcurrentSubagents description changed (+28 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -640,7 +640,7 @@
           "id": "config.options.workflows.defaultLimits.maxTotalSubagents.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxTotalSubagents description changed (+192 −159 chars)",
+          "title": "workflows.defaultLimits.maxTotalSubagents description changed (+28 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -648,7 +648,7 @@
           "id": "config.options.workflows.defaultLimits.timeoutSeconds.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.timeoutSeconds description changed (+192 −159 chars)",
+          "title": "workflows.defaultLimits.timeoutSeconds description changed (+28 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -656,7 +656,7 @@
           "id": "config.options.workflows.logPhaseNames.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.logPhaseNames description changed (+260 −227 chars)",
+          "title": "workflows.logPhaseNames description changed (+28 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -664,7 +664,7 @@
           "id": "config.options.workflows.maxConcurrentRuns.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.maxConcurrentRuns description changed (+286 −253 chars)",
+          "title": "workflows.maxConcurrentRuns description changed (+28 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -718,7 +718,7 @@
           "id": "prompt.context.2.text",
           "category": "prompt",
           "op": "changed",
-          "title": "Injected context changed (+24 −0 chars)",
+          "title": "Injected context changed (+23 −0 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -766,7 +766,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+829 −389 chars)",
+          "title": "Full help text of `help environment` changed (+424 −42 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -860,7 +860,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+183 −0 chars)",
+          "title": "Full help text of `help environment` changed (+161 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -868,7 +868,7 @@
           "id": "cli.help.help providers",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help providers` changed (+205 −157 chars)",
+          "title": "Full help text of `help providers` changed (+122 −84 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -884,7 +884,7 @@
           "id": "config.options.permissions.disableBypassPermissionsMode.description",
           "category": "config",
           "op": "changed",
-          "title": "permissions.disableBypassPermissionsMode description changed (+310 −64 chars)",
+          "title": "permissions.disableBypassPermissionsMode description changed (+234 −16 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -946,7 +946,7 @@
           "id": "prompt.system.1.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+777 −1235 chars)",
+          "title": "System prompt changed (+599 −1025 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -1048,7 +1048,7 @@
           "id": "tools.task.description",
           "category": "tools",
           "op": "changed",
-          "title": "task tool description changed (+0 −166 chars)",
+          "title": "task tool description changed (+0 −142 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -1080,7 +1080,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+432 −0 chars)",
+          "title": "Full help text of `--help` changed (+314 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1118,7 +1118,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+735 −0 chars)",
+          "title": "Full help text of `help environment` changed (+631 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1164,7 +1164,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+373 −0 chars)",
+          "title": "Full help text of `help environment` changed (+320 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1180,7 +1180,7 @@
           "id": "config.options.timelineExpansion.description",
           "category": "config",
           "op": "changed",
-          "title": "timelineExpansion description changed (+200 −208 chars)",
+          "title": "timelineExpansion description changed (+0 −7 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1242,7 +1242,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+101 −68 chars)",
+          "title": "Full help text of `--help` changed (+62 −31 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1258,7 +1258,7 @@
           "id": "config.options.env.description",
           "category": "config",
           "op": "changed",
-          "title": "env description changed (+890 −208 chars)",
+          "title": "env description changed (+582 −5 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1384,7 +1384,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+826 −0 chars)",
+          "title": "Full help text of `--help` changed (+669 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1392,7 +1392,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+791 −0 chars)",
+          "title": "Full help text of `help environment` changed (+695 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1416,7 +1416,7 @@
           "id": "config.options.extensions.mode.description",
           "category": "config",
           "op": "changed",
-          "title": "extensions.mode description changed (+58 −63 chars)",
+          "title": "extensions.mode description changed (+52 −57 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1424,7 +1424,7 @@
           "id": "config.options.showTimelineTimestamps.description",
           "category": "config",
           "op": "changed",
-          "title": "showTimelineTimestamps description changed (+331 −263 chars)",
+          "title": "showTimelineTimestamps description changed (+129 −72 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1470,7 +1470,7 @@
           "id": "prompt.system.1.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+172 −265 chars)",
+          "title": "System prompt changed (+0 −81 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -1478,7 +1478,7 @@
           "id": "cli.commands.copilot.options.--assisted-approval.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --assisted-approval`: description changed (+55 −95 chars)",
+          "title": "`copilot --assisted-approval`: description changed (+0 −35 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1518,7 +1518,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+335 −133 chars)",
+          "title": "Full help text of `--help` changed (+158 −35 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1526,7 +1526,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+705 −0 chars)",
+          "title": "Full help text of `help environment` changed (+617 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1534,7 +1534,7 @@
           "id": "cli.help.login --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `login --help` changed (+203 −101 chars)",
+          "title": "Full help text of `login --help` changed (+115 −26 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1542,7 +1542,7 @@
           "id": "cli.help.login -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `login -h` changed (+76 −66 chars)",
+          "title": "Full help text of `login -h` changed (+34 −26 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1550,7 +1550,7 @@
           "id": "config.options.defaultPermissionMode.description",
           "category": "config",
           "op": "changed",
-          "title": "defaultPermissionMode description changed (+276 −315 chars)",
+          "title": "defaultPermissionMode description changed (+0 −35 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1558,7 +1558,7 @@
           "id": "config.options.disableAllHooks.description",
           "category": "config",
           "op": "changed",
-          "title": "disableAllHooks description changed (+82 −50 chars)",
+          "title": "disableAllHooks description changed (+27 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1566,7 +1566,7 @@
           "id": "config.options.footer.showQuota.description",
           "category": "config",
           "op": "changed",
-          "title": "footer.showQuota description changed (+172 −31 chars)",
+          "title": "footer.showQuota description changed (+126 −5 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1574,7 +1574,7 @@
           "id": "config.options.imageGeneration.description",
           "category": "config",
           "op": "changed",
-          "title": "imageGeneration description changed (+168 −156 chars)",
+          "title": "imageGeneration description changed (+24 −13 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1582,7 +1582,7 @@
           "id": "config.options.sandbox.allowDevToolAccess.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.allowDevToolAccess description changed (+174 −287 chars)",
+          "title": "sandbox.allowDevToolAccess description changed (+39 −136 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1598,7 +1598,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.deniedPaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+190 −0 chars)",
+          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+159 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1614,7 +1614,7 @@
           "id": "config.options.screenReader.description",
           "category": "config",
           "op": "changed",
-          "title": "screenReader description changed (+233 −35 chars)",
+          "title": "screenReader description changed (+186 −19 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1630,7 +1630,7 @@
           "id": "config.options.showTimestamps.description",
           "category": "config",
           "op": "changed",
-          "title": "showTimestamps description changed (+180 −145 chars)",
+          "title": "showTimestamps description changed (+37 −5 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1638,7 +1638,7 @@
           "id": "config.options.workflows.defaultLimits.maxAiCredits.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxAiCredits description changed (+159 −133 chars)",
+          "title": "workflows.defaultLimits.maxAiCredits description changed (+22 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1646,7 +1646,7 @@
           "id": "config.options.workflows.defaultLimits.maxConcurrentSubagents.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxConcurrentSubagents description changed (+159 −133 chars)",
+          "title": "workflows.defaultLimits.maxConcurrentSubagents description changed (+22 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1654,7 +1654,7 @@
           "id": "config.options.workflows.defaultLimits.maxTotalSubagents.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxTotalSubagents description changed (+159 −133 chars)",
+          "title": "workflows.defaultLimits.maxTotalSubagents description changed (+22 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1662,7 +1662,7 @@
           "id": "config.options.workflows.defaultLimits.timeoutSeconds.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.timeoutSeconds description changed (+159 −133 chars)",
+          "title": "workflows.defaultLimits.timeoutSeconds description changed (+22 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1670,7 +1670,7 @@
           "id": "config.options.workflows.logPhaseNames.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.logPhaseNames description changed (+227 −201 chars)",
+          "title": "workflows.logPhaseNames description changed (+22 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1678,7 +1678,7 @@
           "id": "config.options.workflows.maxConcurrentRuns.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.maxConcurrentRuns description changed (+253 −227 chars)",
+          "title": "workflows.maxConcurrentRuns description changed (+22 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1738,7 +1738,7 @@
           "id": "cli.commands.copilot.options.--extension-sdk-path.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --extension-sdk-path`: description changed (+160 −157 chars)",
+          "title": "`copilot --extension-sdk-path`: description changed (+9 −6 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1746,7 +1746,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+67 −64 chars)",
+          "title": "Full help text of `--help` changed (+9 −6 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1776,7 +1776,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+260 −0 chars)",
+          "title": "Full help text of `help environment` changed (+223 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1798,7 +1798,7 @@
           "id": "cli.commands.copilot.options.--allow-tool.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --allow-tool`: description changed (+229 −67 chars)",
+          "title": "`copilot --allow-tool`: description changed (+135 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1806,7 +1806,7 @@
           "id": "cli.commands.copilot.options.--deny-tool.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --deny-tool`: description changed (+244 −77 chars)",
+          "title": "`copilot --deny-tool`: description changed (+142 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1822,7 +1822,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+524 −119 chars)",
+          "title": "Full help text of `--help` changed (+302 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1830,7 +1830,7 @@
           "id": "config.options.commandHistoryMaxSize.description",
           "category": "config",
           "op": "changed",
-          "title": "commandHistoryMaxSize description changed (+122 −97 chars)",
+          "title": "commandHistoryMaxSize description changed (+21 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1838,7 +1838,7 @@
           "id": "config.options.footer.showCodeChanges.description",
           "category": "config",
           "op": "changed",
-          "title": "footer.showCodeChanges description changed (+268 −40 chars)",
+          "title": "footer.showCodeChanges description changed (+205 −18 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1846,7 +1846,7 @@
           "id": "config.options.keepAlive.description",
           "category": "config",
           "op": "changed",
-          "title": "keepAlive description changed (+268 −66 chars)",
+          "title": "keepAlive description changed (+185 −19 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1870,7 +1870,7 @@
           "id": "config.options.renderHexColors.description",
           "category": "config",
           "op": "changed",
-          "title": "renderHexColors description changed (+246 −110 chars)",
+          "title": "renderHexColors description changed (+114 −0 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1878,7 +1878,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.deniedPaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+219 −108 chars)",
+          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+106 −13 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1886,7 +1886,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.enumeratePaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.enumeratePaths description changed (+478 −256 chars)",
+          "title": "sandbox.userPolicy.filesystem.enumeratePaths description changed (+198 −8 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1894,7 +1894,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.readonlyPaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.readonlyPaths description changed (+171 −60 chars)",
+          "title": "sandbox.userPolicy.filesystem.readonlyPaths description changed (+106 −13 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1902,7 +1902,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.readwritePaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.readwritePaths description changed (+172 −61 chars)",
+          "title": "sandbox.userPolicy.filesystem.readwritePaths description changed (+106 −13 chars)",
           "impact": "informational",
           "documented": false
         },
@@ -1964,7 +1964,7 @@
           "id": "tools.run_dynamic_workflow.input_schema.properties.limits.description",
           "category": "tools",
           "op": "changed",
-          "title": "run_dynamic_workflow tool parameter limits: description changed (+154 −64 chars)",
+          "title": "run_dynamic_workflow tool parameter limits: description changed (+81 −5 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -1980,7 +1980,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+0 −124 chars)",
+          "title": "Full help text of `--help` changed (+0 −87 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1988,7 +1988,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+473 −549 chars)",
+          "title": "Full help text of `help environment` changed (+87 −147 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -1996,7 +1996,7 @@
           "id": "config.options.aiSecretDetection.description",
           "category": "config",
           "op": "changed",
-          "title": "aiSecretDetection description changed (+297 −185 chars)",
+          "title": "aiSecretDetection description changed (+93 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2004,7 +2004,7 @@
           "id": "config.options.experimental.description",
           "category": "config",
           "op": "changed",
-          "title": "experimental description changed (+284 −29 chars)",
+          "title": "experimental description changed (+217 −6 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2012,7 +2012,7 @@
           "id": "config.options.sandbox.sandboxLspServers.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.sandboxLspServers description changed (+302 −50 chars)",
+          "title": "sandbox.sandboxLspServers description changed (+228 −19 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2020,7 +2020,7 @@
           "id": "config.options.sandbox.sandboxMcpServers.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.sandboxMcpServers description changed (+402 −50 chars)",
+          "title": "sandbox.sandboxMcpServers description changed (+321 −29 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2028,7 +2028,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.deniedPaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+300 −0 chars)",
+          "title": "sandbox.userPolicy.filesystem.deniedPaths description changed (+253 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2036,7 +2036,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.readonlyPaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.readonlyPaths description changed (+363 −0 chars)",
+          "title": "sandbox.userPolicy.filesystem.readonlyPaths description changed (+306 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2044,7 +2044,7 @@
           "id": "config.options.sandbox.userPolicy.filesystem.readwritePaths.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.filesystem.readwritePaths description changed (+363 −0 chars)",
+          "title": "sandbox.userPolicy.filesystem.readwritePaths description changed (+306 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2052,7 +2052,7 @@
           "id": "config.options.sandbox.userPolicy.network.allowedHosts.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.network.allowedHosts description changed (+633 −191 chars)",
+          "title": "sandbox.userPolicy.network.allowedHosts description changed (+376 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2060,7 +2060,7 @@
           "id": "config.options.sandbox.userPolicy.network.blockedHosts.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.network.blockedHosts description changed (+597 −208 chars)",
+          "title": "sandbox.userPolicy.network.blockedHosts description changed (+330 −1 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2090,7 +2090,7 @@
           "id": "cli.commands.copilot.options.--usage-output-file.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --usage-output-file`: description changed (+237 −58 chars)",
+          "title": "`copilot --usage-output-file`: description changed (+149 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2106,7 +2106,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+9364 −8788 chars)",
+          "title": "Full help text of `--help` changed (+393 −20 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2114,7 +2114,7 @@
           "id": "cli.help.config --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `config --help` changed (+319 −319 chars)",
+          "title": "Full help text of `config --help` changed (order or spacing only)",
           "impact": "informational",
           "documented": true
         },
@@ -2122,7 +2122,7 @@
           "id": "cli.help.config -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `config -h` changed (+268 −268 chars)",
+          "title": "Full help text of `config -h` changed (order or spacing only)",
           "impact": "informational",
           "documented": true
         },
@@ -2130,7 +2130,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+3026 −1257 chars)",
+          "title": "Full help text of `help environment` changed (+1785 −253 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2138,7 +2138,7 @@
           "id": "cli.help.help providers",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help providers` changed (+1596 −5902 chars)",
+          "title": "Full help text of `help providers` changed (+1258 −4789 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2146,7 +2146,7 @@
           "id": "cli.help.init --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `init --help` changed (+120 −120 chars)",
+          "title": "Full help text of `init --help` changed (order or spacing only)",
           "impact": "informational",
           "documented": true
         },
@@ -2154,7 +2154,7 @@
           "id": "cli.help.init -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `init -h` changed (+167 −167 chars)",
+          "title": "Full help text of `init -h` changed (order or spacing only)",
           "impact": "informational",
           "documented": true
         },
@@ -2162,7 +2162,7 @@
           "id": "cli.help.login --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `login --help` changed (+132 −132 chars)",
+          "title": "Full help text of `login --help` changed (order or spacing only)",
           "impact": "informational",
           "documented": true
         },
@@ -2170,7 +2170,7 @@
           "id": "cli.help.login -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `login -h` changed (+122 −122 chars)",
+          "title": "Full help text of `login -h` changed (order or spacing only)",
           "impact": "informational",
           "documented": true
         },
@@ -2178,7 +2178,7 @@
           "id": "cli.help.update --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `update --help` changed (+608 −46 chars)",
+          "title": "Full help text of `update --help` changed (+501 −9 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2186,7 +2186,7 @@
           "id": "config.options.autoUpdate.description",
           "category": "config",
           "op": "changed",
-          "title": "autoUpdate description changed (+412 −44 chars)",
+          "title": "autoUpdate description changed (+317 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2194,7 +2194,7 @@
           "id": "config.options.beep.description",
           "category": "config",
           "op": "changed",
-          "title": "beep description changed (+145 −37 chars)",
+          "title": "beep description changed (+113 −27 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2202,7 +2202,7 @@
           "id": "config.options.beepOnSchedule.description",
           "category": "config",
           "op": "changed",
-          "title": "beepOnSchedule description changed (+163 −35 chars)",
+          "title": "beepOnSchedule description changed (+109 −5 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2210,7 +2210,7 @@
           "id": "config.options.companyAnnouncements.description",
           "category": "config",
           "op": "changed",
-          "title": "companyAnnouncements description changed (+107 −50 chars)",
+          "title": "companyAnnouncements description changed (+77 −30 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2218,7 +2218,7 @@
           "id": "config.options.disabledSkills.description",
           "category": "config",
           "op": "changed",
-          "title": "disabledSkills description changed (+390 −33 chars)",
+          "title": "disabledSkills description changed (+327 −28 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2226,7 +2226,7 @@
           "id": "config.options.effortLevel.description",
           "category": "config",
           "op": "changed",
-          "title": "effortLevel description changed (+307 −44 chars)",
+          "title": "effortLevel description changed (+220 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2234,7 +2234,7 @@
           "id": "config.options.enabledPlugins.description",
           "category": "config",
           "op": "changed",
-          "title": "enabledPlugins description changed (+409 −51 chars)",
+          "title": "enabledPlugins description changed (+348 −45 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2242,7 +2242,7 @@
           "id": "config.options.extraKnownMarketplaces.description",
           "category": "config",
           "op": "changed",
-          "title": "extraKnownMarketplaces description changed (+438 −54 chars)",
+          "title": "extraKnownMarketplaces description changed (+351 −23 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2250,7 +2250,7 @@
           "id": "config.options.footer.showCustom.description",
           "category": "config",
           "op": "changed",
-          "title": "footer.showCustom description changed (+188 −28 chars)",
+          "title": "footer.showCustom description changed (+140 −7 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2258,7 +2258,7 @@
           "id": "config.options.footer.showModelEffort.description",
           "category": "config",
           "op": "changed",
-          "title": "footer.showModelEffort description changed (+163 −46 chars)",
+          "title": "footer.showModelEffort description changed (+104 −8 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2266,7 +2266,7 @@
           "id": "config.options.ide.openDiffOnEdit.description",
           "category": "config",
           "op": "changed",
-          "title": "ide.openDiffOnEdit description changed (+218 −37 chars)",
+          "title": "ide.openDiffOnEdit description changed (+159 −11 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2274,7 +2274,7 @@
           "id": "config.options.inlineImages.description",
           "category": "config",
           "op": "changed",
-          "title": "inlineImages description changed (+174 −101 chars)",
+          "title": "inlineImages description changed (+78 −16 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2282,7 +2282,7 @@
           "id": "config.options.memory.description",
           "category": "config",
           "op": "changed",
-          "title": "memory description changed (+444 −50 chars)",
+          "title": "memory description changed (+359 −25 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2290,7 +2290,7 @@
           "id": "config.options.mergeStrategy.description",
           "category": "config",
           "op": "changed",
-          "title": "mergeStrategy description changed (+421 −51 chars)",
+          "title": "mergeStrategy description changed (+338 −33 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2298,7 +2298,7 @@
           "id": "config.options.model.description",
           "category": "config",
           "op": "changed",
-          "title": "model description changed (+306 −32 chars)",
+          "title": "model description changed (+247 −15 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2306,7 +2306,7 @@
           "id": "config.options.powershellFlags.description",
           "category": "config",
           "op": "changed",
-          "title": "powershellFlags description changed (+409 −45 chars)",
+          "title": "powershellFlags description changed (+331 −20 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2314,7 +2314,7 @@
           "id": "config.options.sandbox.auth.git.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.auth.git description changed (+388 −157 chars)",
+          "title": "sandbox.auth.git description changed (+213 −20 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2322,7 +2322,7 @@
           "id": "config.options.sandbox.userPolicy.network.proxy.url.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.network.proxy.url description changed (+162 −177 chars)",
+          "title": "sandbox.userPolicy.network.proxy.url description changed (+68 −82 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2330,7 +2330,7 @@
           "id": "config.options.scrollbar.description",
           "category": "config",
           "op": "changed",
-          "title": "scrollbar description changed (+262 −39 chars)",
+          "title": "scrollbar description changed (+183 −5 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2338,7 +2338,7 @@
           "id": "config.options.showTimestamps.description",
           "category": "config",
           "op": "changed",
-          "title": "showTimestamps description changed (+145 −60 chars)",
+          "title": "showTimestamps description changed (+91 −22 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2346,7 +2346,7 @@
           "id": "config.options.statusLine.command.description",
           "category": "config",
           "op": "changed",
-          "title": "statusLine.command description changed (+436 −146 chars)",
+          "title": "statusLine.command description changed (+306 −47 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2354,7 +2354,7 @@
           "id": "config.options.stream.description",
           "category": "config",
           "op": "changed",
-          "title": "stream description changed (+192 −27 chars)",
+          "title": "stream description changed (+155 −24 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2362,7 +2362,7 @@
           "id": "config.options.subagents.agents.description",
           "category": "config",
           "op": "changed",
-          "title": "subagents.agents description changed (+257 −0 chars)",
+          "title": "subagents.agents description changed (+216 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2370,7 +2370,7 @@
           "id": "config.options.subagents.maxConcurrency.description",
           "category": "config",
           "op": "changed",
-          "title": "subagents.maxConcurrency description changed (+108 −97 chars)",
+          "title": "subagents.maxConcurrency description changed (+28 −18 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2378,7 +2378,7 @@
           "id": "config.options.subagents.maxDepth.description",
           "category": "config",
           "op": "changed",
-          "title": "subagents.maxDepth description changed (+85 −74 chars)",
+          "title": "subagents.maxDepth description changed (+28 −18 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2386,7 +2386,7 @@
           "id": "config.options.tabs.enabled.description",
           "category": "config",
           "op": "changed",
-          "title": "tabs.enabled description changed (+262 −29 chars)",
+          "title": "tabs.enabled description changed (+193 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2394,7 +2394,7 @@
           "id": "config.options.tabs.hide.description",
           "category": "config",
           "op": "changed",
-          "title": "tabs.hide description changed (+145 −43 chars)",
+          "title": "tabs.hide description changed (+102 −14 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2402,7 +2402,7 @@
           "id": "config.options.tabs.sort.description",
           "category": "config",
           "op": "changed",
-          "title": "tabs.sort description changed (+168 −33 chars)",
+          "title": "tabs.sort description changed (+117 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2410,7 +2410,7 @@
           "id": "config.options.terminalProgress.description",
           "category": "config",
           "op": "changed",
-          "title": "terminalProgress description changed (+179 −42 chars)",
+          "title": "terminalProgress description changed (+132 −22 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2418,7 +2418,7 @@
           "id": "config.options.voice.enabled.description",
           "category": "config",
           "op": "changed",
-          "title": "voice.enabled description changed (+327 −31 chars)",
+          "title": "voice.enabled description changed (+264 −20 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2426,7 +2426,7 @@
           "id": "config.options.workflows.defaultLimits.maxAiCredits.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxAiCredits description changed (+370 −240 chars)",
+          "title": "workflows.defaultLimits.maxAiCredits description changed (+114 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2434,7 +2434,7 @@
           "id": "config.options.workflows.defaultLimits.maxConcurrentSubagents.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxConcurrentSubagents description changed (+380 −250 chars)",
+          "title": "workflows.defaultLimits.maxConcurrentSubagents description changed (+114 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2442,7 +2442,7 @@
           "id": "config.options.workflows.defaultLimits.maxTotalSubagents.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.maxTotalSubagents description changed (+361 −231 chars)",
+          "title": "workflows.defaultLimits.maxTotalSubagents description changed (+114 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2450,7 +2450,7 @@
           "id": "config.options.workflows.defaultLimits.timeoutSeconds.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.defaultLimits.timeoutSeconds description changed (+343 −213 chars)",
+          "title": "workflows.defaultLimits.timeoutSeconds description changed (+114 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2458,7 +2458,7 @@
           "id": "config.options.workflows.logPhaseNames.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.logPhaseNames description changed (+201 −67 chars)",
+          "title": "workflows.logPhaseNames description changed (+114 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2466,7 +2466,7 @@
           "id": "config.options.workflows.maxConcurrentRuns.description",
           "category": "config",
           "op": "changed",
-          "title": "workflows.maxConcurrentRuns description changed (+227 −93 chars)",
+          "title": "workflows.maxConcurrentRuns description changed (+114 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2528,7 +2528,7 @@
           "id": "prompt.system.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+289 −271 chars)",
+          "title": "System prompt changed (+79 −67 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -2536,7 +2536,7 @@
           "id": "prompt.system.1.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+652 −464 chars)",
+          "title": "System prompt changed (+227 −71 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -2544,7 +2544,7 @@
           "id": "tools.fetch_copilot_cli_documentation.description",
           "category": "tools",
           "op": "changed",
-          "title": "fetch_copilot_cli_documentation tool description changed (+217 −116 chars)",
+          "title": "fetch_copilot_cli_documentation tool description changed (+169 −86 chars)",
           "impact": "notable",
           "documented": false
         },
@@ -2576,7 +2576,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+78 −0 chars)",
+          "title": "Full help text of `--help` changed (+46 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2584,7 +2584,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+8580 −648 chars)",
+          "title": "Full help text of `help environment` changed (+7254 −400 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2660,7 +2660,7 @@
           "id": "prompt.context.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "Injected context changed (+282 −56 chars)",
+          "title": "Injected context changed (+247 −47 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -2676,7 +2676,7 @@
           "id": "prompt.system.0.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+761 −391 chars)",
+          "title": "System prompt changed (+429 −114 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -2684,7 +2684,7 @@
           "id": "prompt.system.1.text",
           "category": "prompt",
           "op": "changed",
-          "title": "System prompt changed (+2318 −2630 chars)",
+          "title": "System prompt changed (+1377 −1594 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -2692,7 +2692,7 @@
           "id": "tools.bash.input_schema.properties.detach.description",
           "category": "tools",
           "op": "changed",
-          "title": "bash tool parameter detach: description changed (+873 −258 chars)",
+          "title": "bash tool parameter detach: description changed (+593 −64 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -2708,7 +2708,7 @@
           "id": "tools.session_store_sql.description",
           "category": "tools",
           "op": "changed",
-          "title": "session_store_sql tool description changed (+1499 −1165 chars)",
+          "title": "session_store_sql tool description changed (+721 −442 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -2716,7 +2716,7 @@
           "id": "tools.skill.description",
           "category": "tools",
           "op": "changed",
-          "title": "skill tool description changed (+468 −299 chars)",
+          "title": "skill tool description changed (+148 −2 chars)",
           "impact": "notable",
           "documented": true
         },
@@ -2956,7 +2956,7 @@
           "id": "cli.commands.copilot.options.--add-github-mcp-toolset.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --add-github-mcp-toolset`: description changed (+192 −141 chars)",
+          "title": "`copilot --add-github-mcp-toolset`: description changed (+52 −9 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -2964,7 +2964,7 @@
           "id": "cli.commands.copilot.options.--allow-all-tools.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --allow-all-tools`: description changed (+269 −188 chars)",
+          "title": "`copilot --allow-all-tools`: description changed (+84 −15 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3020,7 +3020,7 @@
           "id": "cli.commands.copilot.options.--secret-env-vars.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot --secret-env-vars`: description changed (+304 −159 chars)",
+          "title": "`copilot --secret-env-vars`: description changed (+155 −37 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3044,7 +3044,7 @@
           "id": "cli.commands.copilot login.options.--device-code.description",
           "category": "cli",
           "op": "changed",
-          "title": "`copilot login --device-code`: description changed (+125 −90 chars)",
+          "title": "`copilot login --device-code`: description changed (+40 −10 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3052,7 +3052,7 @@
           "id": "cli.help.--help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `--help` changed (+1471 −1219 chars)",
+          "title": "Full help text of `--help` changed (+490 −328 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3060,7 +3060,7 @@
           "id": "cli.help.help environment",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help environment` changed (+1763 −928 chars)",
+          "title": "Full help text of `help environment` changed (+923 −199 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3068,7 +3068,7 @@
           "id": "cli.help.help providers",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `help providers` changed (+379 −0 chars)",
+          "title": "Full help text of `help providers` changed (+304 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3076,7 +3076,7 @@
           "id": "cli.help.init --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `init --help` changed (+124 −92 chars)",
+          "title": "Full help text of `init --help` changed (+42 −12 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3084,7 +3084,7 @@
           "id": "cli.help.init -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `init -h` changed (+184 −152 chars)",
+          "title": "Full help text of `init -h` changed (+42 −12 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3092,7 +3092,7 @@
           "id": "cli.help.login --help",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `login --help` changed (+332 −269 chars)",
+          "title": "Full help text of `login --help` changed (+90 −36 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3100,7 +3100,7 @@
           "id": "cli.help.login -h",
           "category": "cli",
           "op": "changed",
-          "title": "Full help text of `login -h` changed (+88 −53 chars)",
+          "title": "Full help text of `login -h` changed (+40 −10 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3116,7 +3116,7 @@
           "id": "config.options.askUser.description",
           "category": "config",
           "op": "changed",
-          "title": "askUser description changed (+117 −44 chars)",
+          "title": "askUser description changed (+67 −7 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3140,7 +3140,7 @@
           "id": "config.options.inlineImages.description",
           "category": "config",
           "op": "changed",
-          "title": "inlineImages description changed (+101 −82 chars)",
+          "title": "inlineImages description changed (+16 −0 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3156,7 +3156,7 @@
           "id": "config.options.sandbox.userPolicy.network.allowLocalNetwork.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.network.allowLocalNetwork description changed (+112 −64 chars)",
+          "title": "sandbox.userPolicy.network.allowLocalNetwork description changed (+90 −46 chars)",
           "impact": "informational",
           "documented": true
         },
@@ -3164,7 +3164,7 @@
           "id": "config.options.sandbox.userPolicy.network.allowOutbound.description",
           "category": "config",
           "op": "changed",
-          "title": "sandbox.userPolicy.network.allowOutbound description changed (+77 −50 chars)",
+          "title": "sandbox.userPolicy.network.allowOutbound description changed (+35 −11 chars)",
           "impact": "informational",
           "documented": true
         },

@@ -3,13 +3,20 @@
   "harness": "codex",
   "from": "0.177.0",
   "to": "0.177.1",
-  "generated_at": "2026-12-23T02:30:23.853547325Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.177.0...rust-v0.177.1"
   },
   "changelog": {
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.177.1",
     "text": "## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.177.0...rust-v0.177.1"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 286922368,
+      "after": 286834592
+    }
   },
   "summary": {
     "changes": 6,
@@ -35,13 +42,13 @@
         "help",
         "review -h"
       ],
-      "title": "Full help text of `review -h` changed (+88 −0 chars)",
+      "title": "Full help text of `review -h` changed (+76 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not create PATH aliases: operation would block\n Run a code review non-interactively\n \n Usage: codex review [OPTIONS] [PROMPT]\n",
       "stats": {
-        "added_chars": 88,
+        "added_chars": 76,
         "removed_chars": 0
       },
       "terma": null,
@@ -66,13 +73,13 @@
         "help",
         "update -h"
       ],
-      "title": "Full help text of `update -h` changed (+88 −0 chars)",
+      "title": "Full help text of `update -h` changed (+76 −0 chars)",
       "impact": "informational",
       "before": null,
       "after": null,
       "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not create PATH aliases: operation would block\n Update Codex to the latest version\n \n Usage: codex update [OPTIONS]\n",
       "stats": {
-        "added_chars": 88,
+        "added_chars": 76,
         "removed_chars": 0
       },
       "terma": null,

@@ -11,6 +11,13 @@
     "url": "https://github.com/openai/codex/releases/tag/rust-v0.142.3",
     "text": "## Chores\n\n- Maintenance-only patch release with no user-facing changes since 0.142.2.\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.142.2...rust-v0.142.3"
   },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 249403840,
+      "after": 249420128
+    }
+  },
   "summary": {
     "changes": 11,
     "categories": {

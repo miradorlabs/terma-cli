@@ -3,24 +3,31 @@
   "harness": "claude-desktop",
   "from": "19.39161.7",
   "to": "19.56994.0",
-  "generated_at": "2026-12-22T16:22:06.316076652Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "source": null,
   "changelog": null,
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 1170079039,
+      "after": 1109396287
+    }
+  },
   "summary": {
-    "changes": 78,
+    "changes": 77,
     "categories": {
       "binary": 3,
       "cli": 30,
       "model": 38,
       "network": 2,
-      "prompt": 2,
+      "prompt": 1,
       "tools": 3
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
       "informational": 3,
-      "notable": 75
+      "notable": 74
     },
     "undocumented": null
   },
@@ -940,29 +947,6 @@
       "documented": null
     },
     {
-      "id": "prompt.context.2.text",
-      "category": "prompt",
-      "op": "changed",
-      "path": [
-        "prompt",
-        "context",
-        "2",
-        "text"
-      ],
-      "title": "Injected context changed (+53 −53 chars)",
-      "impact": "notable",
-      "before": null,
-      "after": null,
-      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"04d4\">\n+<pasted_content id=\"2514\">\n <prompt>\n-</pasted_content id=\"04d4\">\n+</pasted_content id=\"2514\">\n \n",
-      "stats": {
-        "added_chars": 53,
-        "removed_chars": 53
-      },
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
       "id": "prompt.system.2.text",
       "category": "prompt",
       "op": "changed",
@@ -972,14 +956,14 @@
         "2",
         "text"
       ],
-      "title": "System prompt changed (+801 −507 chars)",
+      "title": "System prompt changed (+271 −30 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -83,6 +83,7 @@\n When referencing files in your responses, format them as markdown links so the user can click to open them.\n Use the path relative to the working directory as the href, with an optional :line suffix.\n Examples: [foo.ts](src/utils/foo.ts), [Bar.tsx:42](app/components/Bar.tsx:42).\n+The app doesn't follow `cd`, so once your working directory has changed, use the absolute path as the href, with forward slashes, %20 for a space and a trailing slash for a folder.\n For pull requests or issues, use a markdown link with the full URL, taking owner/repo from the repository the pull request or issue belongs to — the `--repo` you passed to `gh`, or the git remote of the checkout you ran the command in — which may not be your working directory.\n Never write a bare `#123` or `PR #123`; if you must write a short reference, qualify it as `owner/repo#123`.\n \n@@ -141,7 +142,7 @@\n Never do a step here if its session is waiting for the user's answer.\n Run the checking step last, saying what it could not cover (a session in its own worktree keeps its changes on its own branch).\n - A NEW user message about something else while you are mid-task → hand the task off, then answer them (in a worktree, commit first: the new session starts from your branch tip). A small correction → just adjust. \"Keep going here\" → keep it here.\n-- Right before each session's tool call, in the same message, write a bold title line and one sentence on what it will do; it has started only once the tool result says so. Two or more at once: call `mcp__ccd_session__mark_chapter` first with a short batch title.\n+- Right before each session's tool call, in the same message, write a bold title line and one sentence on what it will do; it has started only once the tool result says so. Two or more at once: call `MarkChapter` first with a short batch title.\n - `context` is your call, never the user's: \"fork\" (gets this whole conversation) for a task that leans on this conversation while it is short; \"fresh\" for a self-contained one, or once it is long.\n Every brief names the files/area and what done looks like, in your own words — synthesize, never \"based on the findings\".\n - A session that only reads can share this checkout (`use_worktree: false`, where this session allows it), usually on a cheaper `model`; keep yours for design-heavy work.\n@@ -177,7 +178,7 @@\n To read or change the user's Code tab preferences in this app (auto-archive, branch prefix, notifications, keep-awake, the Remote Control default, output style), use the ccd_settings tools instead of sending them to Settings; change only what the user asked for, and security settings stay theirs.\n \n \n-To show sessions side by side (split view), the user can drag a session from the sidebar to where they want it in the window or right-click it and choose Open in → Split view, or you can do it for them with `mcp__ccd_window__open_session_in`.\n+To show sessions side by side (split view), the user can drag a session from the sidebar to where they want it in the window or right-click it and choose Open in → Split view, or you can do it for them with `mcp__ccd_window__open_session_in`; before you say what this app can show side by side or in another window, or how, load and call `mcp__ccd_window__get_window_layout`.\n \n \n The desktop app may send this session `<ci-monitor-event>` messages about a pull request it is watching.\n",
       "stats": {
-        "added_chars": 801,
-        "removed_chars": 507
+        "added_chars": 271,
+        "removed_chars": 30
       },
       "terma": null,
       "source": null,
@@ -1055,14 +1039,14 @@
         "mcp__ccd_turn__update_plan",
         "description"
       ],
-      "title": "mcp__ccd_turn__update_plan tool description changed (+329 −348 chars)",
+      "title": "mcp__ccd_turn__update_plan tool description changed (+33 −49 chars)",
       "impact": "notable",
       "before": null,
       "after": null,
       "text_diff": "@@ -3,9 +3,9 @@\n Never spend a message on this tool alone: send it IN THE SAME MESSAGE as another tool call (in parallel), so it costs no extra round trip.\n - First call: with the VERY FIRST tool call of the turn, even one that only reads or lists files: {\"intro\": \"...\", \"items\": [...]}, the whole plan in order, short imperative phrases (at most ~7 words, no numbering), the step you are starting \"in_progress\", the rest \"pending\".\n If you must look around first, make \"Look at how X is set up\" step one and refine the list once you know.\n-- Next step: {\"advance\": true} alongside the call that begins it (completes the in_progress step, starts the next pending one); after the last step, advance alongside wrap_up.\n+- Next step: {\"advance\": true} alongside the call that begins it (completes the in_progress step, starts the next pending one); leave the last step in_progress: wrap_up checks the list off.\n - Out of order: {\"done\": [2], \"start\": 4} (1-based).\n - Plan changed, including right after the user interrupts or sends a new instruction mid-task: {\"items\": [...]} again, the new whole list, so the pinned list never shows an abandoned plan.\n - Every {\"items\"} call says in \"scope\" what this request is to the session: \"first_task\" (nothing finished here yet); after that, \"new_task\" (unrelated work: it builds on nothing done, found or decided here) or \"continuation\" (everything else: anything a few tool calls settle, the next iteration, acting on what you just investigated or suggested, even if that work gets its own commit or PR; when unsure, this one).\n A \"new_task\" turn opens with a start_session offer and reaches this call only if the user chose Do it here.\n-Keep exactly one step in_progress while working and none when everything is done. Do not also write the plan as a numbered list in your message: the pinned list is the plan.\n+Keep exactly one step in_progress while working. Do not also write the plan as a numbered list in your message: the pinned list is the plan.\n",
       "stats": {
-        "added_chars": 329,
-        "removed_chars": 348
+        "added_chars": 33,
+        "removed_chars": 49
       },
       "terma": null,
       "source": null,

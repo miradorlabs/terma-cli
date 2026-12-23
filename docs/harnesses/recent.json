@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T16:07:47.440103649Z",
+  "generated_at": "2026-12-23T17:22:34.50374Z",
   "versions": [
     {
       "harness": "antigravity",
@@ -26,11 +26,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "Header user-agent changed (+145 −145 chars)",
-        "Header x-goog-api-client changed (+145 −145 chars)",
+        "Header user-agent changed (28 chars replaced)",
+        "Header x-goog-api-client changed (28 chars replaced)",
         "New environment variable: AGY_CLI_DISABLE_AUTO_UPDATE"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 313292080,
+          "after": 313703408
+        }
+      },
       "attempted_at": "2026-12-23T04:20:22.575342833Z",
       "attempts": 1
     },
@@ -46,23 +53,29 @@
       ],
       "support": "supported",
       "previous": "2.1.356",
-      "changes": 6,
-      "categories": {
-        "filesystem": 6
-      },
+      "changes": 0,
+      "categories": {},
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 6,
+        "informational": 0,
         "notable": 0
       },
-      "undocumented": 6,
-      "highlights": [
-        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)",
-        "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-oqgivbmktqlc.sh 2>/dev/null || true …` (+243 −243 chars) (darwin/arm64)",
-        "No longer writes <claude-config>/shell-snapshots/snapshot-bash-nhyvdgkhfcqq.sh (linux/amd64)"
-      ],
+      "undocumented": 0,
+      "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 339644816,
+          "after": 339726896
+        },
+        "internal_flags": {
+          "added": [],
+          "removed": []
+        }
+      },
+      "note": "Bug fixes and reliability improvements",
       "needs_checks": true,
       "attempted_at": "2026-12-23T16:07:47.440103649Z",
       "attempts": 3
@@ -78,12 +91,11 @@
       ],
       "support": "supported",
       "previous": "26.1218.42203",
-      "changes": 14,
+      "changes": 11,
       "categories": {
         "binary": 2,
-        "cli": 4,
+        "cli": 3,
         "network": 1,
-        "prompt": 2,
         "request": 1,
         "storage": 4
       },
@@ -91,15 +103,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 6,
-        "notable": 8
+        "notable": 5
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+        "The app's agent's CODEX_MCP_PARENT_PID: 2575 → 2165",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1646270404,
+          "after": 1646216546
+        }
+      },
       "attempted_at": "2026-12-23T02:30:23.853547325Z",
       "attempts": 1
     },
@@ -137,6 +156,13 @@
         "Telemetry surfaces.traces/realtime_conversation.running_state.parents.traces/regular_task.prepare_run_turn removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 298985840,
+          "after": 302923248
+        }
+      },
       "needs_checks": true,
       "attempted_at": "2026-12-23T15:07:59.579007608Z",
       "attempts": 3
@@ -153,23 +179,34 @@
       ],
       "support": "supported",
       "previous": "2.1.355",
-      "changes": 8,
+      "changes": 2,
       "categories": {
-        "filesystem": 8
+        "filesystem": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 8,
+        "informational": 2,
         "notable": 0
       },
-      "undocumented": 8,
+      "undocumented": 2,
       "highlights": [
         "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at turn (darwin/arm64)",
-        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at startup (darwin/arm64)",
-        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)"
+        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at startup (darwin/arm64)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 339611984,
+          "after": 339644816
+        },
+        "internal_flags": {
+          "added": [],
+          "removed": []
+        }
+      },
+      "note": "Bug fixes and reliability improvements",
       "needs_checks": true,
       "attempted_at": "2026-12-23T13:52:35.919970705Z",
       "attempts": 4
@@ -185,12 +222,12 @@
       ],
       "support": "supported",
       "previous": "19.56994.0",
-      "changes": 12,
+      "changes": 11,
       "categories": {
         "binary": 3,
         "cli": 2,
         "network": 3,
-        "prompt": 2,
+        "prompt": 1,
         "request": 1,
         "side_requests": 1
       },
@@ -198,15 +235,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 3,
-        "notable": 9
+        "notable": 8
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+53 −53 chars)",
         "System prompt changed",
-        "Side request POST /v1/messages claude-opus-5-5 system.0.text changed"
+        "Side request POST /v1/messages claude-opus-5-5 system.0.text changed",
+        "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.354 → 0.3.355"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1109396287,
+          "after": 1109363231
+        }
+      },
       "attempted_at": "2026-12-22T18:22:41.166729193Z",
       "attempts": 1
     },
@@ -221,13 +265,12 @@
       ],
       "support": "supported",
       "previous": "26.1215.61830",
-      "changes": 72,
+      "changes": 69,
       "categories": {
         "binary": 3,
-        "cli": 39,
+        "cli": 38,
         "config": 15,
         "network": 6,
-        "prompt": 2,
         "request": 1,
         "storage": 6
       },
@@ -235,15 +278,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 54,
-        "notable": 18
+        "notable": 15
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "Flag removed: `codex-desktop archive --worktree`"
+        "Flag removed: `codex-desktop archive --worktree`",
+        "Flag removed: `codex-desktop delete --worktree`",
+        "Flag removed: `codex-desktop resume --worktree`"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1656215380,
+          "after": 1646270404
+        }
+      },
       "attempted_at": "2026-12-22T17:01:18.015765682Z",
       "attempts": 1
     },
@@ -258,20 +308,20 @@
       ],
       "support": "supported",
       "previous": "19.39161.7",
-      "changes": 78,
+      "changes": 77,
       "categories": {
         "binary": 3,
         "cli": 30,
         "model": 38,
         "network": 2,
-        "prompt": 2,
+        "prompt": 1,
         "tools": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 3,
-        "notable": 75
+        "notable": 74
       },
       "undocumented": null,
       "highlights": [
@@ -280,6 +330,13 @@
         "Model parameter safeguards.0.classifier_context.rules.allow.5.rule: mcp__ccd_session_mgmt__get_session → mcp__ccd_session_mgmt__get_usage"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1170079039,
+          "after": 1109396287
+        }
+      },
       "attempted_at": "2026-12-22T16:22:06.316076652Z",
       "attempts": 1
     },
@@ -315,6 +372,13 @@
         "Model parameter generationConfig.thinkingConfig.thinkingBudget: 1024 → none"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 300404064,
+          "after": 313292080
+        }
+      },
       "attempted_at": "2026-12-22T07:29:04.503816221Z",
       "attempts": 1
     },
@@ -330,23 +394,36 @@
       ],
       "support": "supported",
       "previous": "2.1.354",
-      "changes": 8,
+      "changes": 2,
       "categories": {
-        "filesystem": 8
+        "filesystem": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 8,
+        "informational": 2,
         "notable": 0
       },
-      "undocumented": 8,
+      "undocumented": 2,
       "highlights": [
         "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at startup (darwin/arm64)",
-        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at turn (darwin/arm64)",
-        "Command changed: `/bin/zsh -c -l …` (+80 −80 chars) (darwin/arm64)"
+        "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at turn (darwin/arm64)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 339628400,
+          "after": 339611984
+        },
+        "internal_flags": {
+          "added": [
+            "tengu_staged_sutton"
+          ],
+          "removed": []
+        }
+      },
+      "note": "Bug fixes and reliability improvements",
       "needs_checks": true,
       "attempted_at": "2026-12-23T01:10:36.67808927Z",
       "attempts": 4
@@ -381,6 +458,13 @@
         "Header user-agent: pi/<version> (darwin; node/v24.23.0; arm64) → pi/<version> (darwin; node/v24.24.0; arm64)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25424320,
+          "after": 25735087
+        }
+      },
       "attempted_at": "2026-12-21T22:30:51.557157219Z",
       "attempts": 1
     },
@@ -396,11 +480,11 @@
       ],
       "support": "supported",
       "previous": "2.1.353",
-      "changes": 34,
+      "changes": 29,
       "categories": {
         "behavior": 3,
         "config": 3,
-        "filesystem": 6,
+        "filesystem": 1,
         "hooks": 1,
         "model": 10,
         "prompt": 7,
@@ -409,16 +493,44 @@
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 10,
+        "informational": 5,
         "notable": 24
       },
-      "undocumented": 10,
+      "undocumented": 5,
       "highlights": [
         "Model alias \"opus\": claude-opus-5-5 → claude-opus-5-6",
         "Model alias \"opus[1m]\": claude-opus-5-5 → claude-opus-5-6",
         "Model alias \"opusplan\": claude-sonnet-5-5 → claude-sonnet-5-6"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 337297328,
+          "after": 339628400
+        },
+        "internal_flags": {
+          "added": [
+            "tengu_binary_mountain",
+            "tengu_brass_meadow",
+            "tengu_goofy_hippo",
+            "tengu_greedy_squirrel",
+            "tengu_jazzy_anchor",
+            "tengu_kind_orbit",
+            "tengu_lazy_crown",
+            "tengu_modular_emerson",
+            "tengu_peppy_trinket",
+            "tengu_rosy_clock",
+            "tengu_rustling_finch",
+            "tengu_sleepy_muffin",
+            "tengu_sorted_noodle",
+            "tengu_whimsical_twilight",
+            "tengu_wild_teapot",
+            "tengu_wobbly_dawn"
+          ],
+          "removed": []
+        }
+      },
       "needs_checks": true,
       "attempted_at": "2026-12-22T13:53:47.87172019Z",
       "attempts": 4
@@ -434,12 +546,11 @@
       ],
       "support": "supported",
       "previous": "26.1215.41732",
-      "changes": 15,
+      "changes": 12,
       "categories": {
         "binary": 2,
-        "cli": 4,
+        "cli": 3,
         "network": 3,
-        "prompt": 2,
         "request": 1,
         "storage": 3
       },
@@ -447,15 +558,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 5,
-        "notable": 10
+        "notable": 7
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+        "The app's agent's CODEX_MCP_PARENT_PID: 2504 → 2557",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1656114356,
+          "after": 1656215380
+        }
+      },
       "attempted_at": "2026-12-21T20:01:02.098826999Z",
       "attempts": 2
     },
@@ -470,13 +588,13 @@
       ],
       "support": "supported",
       "previous": "19.39161.4",
-      "changes": 17,
+      "changes": 16,
       "categories": {
         "binary": 3,
         "cli": 1,
         "config": 3,
         "network": 2,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 1,
         "tools": 3
@@ -485,15 +603,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 6,
-        "notable": 11
+        "notable": 10
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+53 −53 chars)",
         "System prompt changed",
-        "System prompt changed (+280 −280 chars)"
+        "System prompt changed (4 chars replaced)",
+        "Monitor tool description changed (+48 −81 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1169124698,
+          "after": 1170079039
+        }
+      },
       "attempted_at": "2026-12-21T18:22:11.615773619Z",
       "attempts": 1
     },
@@ -508,26 +633,32 @@
       ],
       "support": "supported",
       "previous": "26.1215.40051",
-      "changes": 10,
+      "changes": 7,
       "categories": {
         "binary": 1,
-        "cli": 4,
-        "network": 3,
-        "prompt": 2
+        "cli": 3,
+        "network": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 1,
-        "notable": 9
+        "notable": 6
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+        "The app's agent's CODEX_MCP_PARENT_PID: 2663 → 2504",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1656053239,
+          "after": 1656114356
+        }
+      },
       "attempted_at": "2026-12-19T05:00:51.682324624Z",
       "attempts": 1
     },
@@ -582,11 +713,18 @@
       },
       "undocumented": 13,
       "highlights": [
-        "read_file tool description changed (+497 −114 chars)",
+        "read_file tool description changed (+351 −28 chars)",
         "read_file tool parameter AudioOptions added",
-        "read_file tool parameter ByteOffset: description changed (+166 −101 chars)"
+        "read_file tool parameter ByteOffset: description changed (+52 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 300404064
+        }
+      },
       "attempted_at": "2026-12-18T22:14:27.978215141Z",
       "attempts": 1
     },
@@ -601,13 +739,13 @@
       ],
       "support": "supported",
       "previous": "19.39161.1",
-      "changes": 50,
+      "changes": 49,
       "categories": {
         "binary": 3,
         "cli": 5,
         "config": 3,
         "model": 34,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 1
       },
@@ -615,7 +753,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 10,
-        "notable": 40
+        "notable": 39
       },
       "undocumented": null,
       "highlights": [
@@ -624,6 +762,13 @@
         "Model parameter safeguards.0.classifier_context.rules.allow.10.rule: mcp__ccd_session_mgmt__detach_session → mcp__ccd_sidebar__list_groups"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1168530135,
+          "after": 1169124698
+        }
+      },
       "attempted_at": "2026-12-18T19:18:05.057827786Z",
       "attempts": 1
     },
@@ -639,27 +784,62 @@
       ],
       "support": "supported",
       "previous": "2.1.352",
-      "changes": 15,
+      "changes": 11,
       "categories": {
         "cli": 4,
         "config": 3,
-        "filesystem": 6,
+        "filesystem": 2,
         "prompt": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 13,
+        "informational": 9,
         "notable": 2
       },
-      "undocumented": 9,
+      "undocumented": 5,
       "highlights": [
-        "Injected context changed (+1172 −1246 chars)",
-        "Interactive session's injected context changed (+2138 −2106 chars)",
+        "Injected context changed (+94 −156 chars)",
+        "Interactive session's injected context changed (+182 −156 chars)",
         "`claude --strict-mcp-config`: description changed"
       ],
       "signing": "valid",
-      "needs_checks": true,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 332306800,
+          "after": 337297328
+        },
+        "internal_flags": {
+          "added": [
+            "tengu_abstract_newt",
+            "tengu_brisk_porch",
+            "tengu_compressed_kite",
+            "tengu_dapper_valley",
+            "tengu_dreamy_quiche",
+            "tengu_effervescent_mango",
+            "tengu_floating_cake",
+            "tengu_greedy_nautilus",
+            "tengu_humble_thimble",
+            "tengu_nested_snail",
+            "tengu_nifty_sloth",
+            "tengu_noble_scroll",
+            "tengu_quilted_almanac",
+            "tengu_serialized_wirth",
+            "tengu_snug_mango",
+            "tengu_sturdy_latch",
+            "tengu_vast_sketch",
+            "tengu_virtual_fox"
+          ],
+          "removed": [
+            "tengu_cobalt_satchel",
+            "tengu_curried_shamir",
+            "tengu_drifting_nova",
+            "tengu_quilted_fern",
+            "tengu_starry_waffle"
+          ]
+        }
+      },
       "attempted_at": "2026-12-19T12:53:25.195566901Z",
       "attempts": 4
     },
@@ -674,27 +854,33 @@
       ],
       "support": "supported",
       "previous": "26.1215.22330",
-      "changes": 10,
+      "changes": 7,
       "categories": {
         "binary": 1,
-        "cli": 4,
+        "cli": 3,
         "network": 2,
-        "prompt": 2,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 2,
-        "notable": 8
+        "notable": 5
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1798 chars)",
-        "System prompt changed (+180 −180 chars)",
-        "The app's agent's CODEX_MCP_PARENT_BINDING: none → none"
+        "The app's agent's CODEX_MCP_PARENT_PID: 2647 → 2663",
+        "The processes between the app and its agent added",
+        "The processes between the app and its agent removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1656235701,
+          "after": 1656053239
+        }
+      },
       "attempted_at": "2026-12-18T17:18:33.657834853Z",
       "attempts": 1
     },
@@ -725,11 +911,18 @@
       },
       "undocumented": 8,
       "highlights": [
-        "create tool description changed (+50 −56 chars)",
+        "create tool description changed (+33 −36 chars)",
         "Now sends identifier header:x-client-session-id",
         "New setting: sandbox.computerUseBypass"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 227594368,
+          "after": 235556128
+        }
+      },
       "attempted_at": "2026-12-18T16:33:27.303426054Z",
       "attempts": 1
     },
@@ -767,6 +960,13 @@
         "Terma: Global mode: organization-managed hooks, no trust step now not run on linux/amd64"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 294045600,
+          "after": 298985840
+        }
+      },
       "attempted_at": "2026-12-17T23:24:19.069617892Z",
       "attempts": 1
     },
@@ -801,6 +1001,13 @@
         "Terma: The same telemetry through the relay as exported directly now fails on darwin/arm64"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98837847,
+          "after": 122264500
+        }
+      },
       "attempted_at": "2026-12-17T21:05:27.813518842Z",
       "attempts": 1
     },
@@ -815,12 +1022,12 @@
       ],
       "support": "supported",
       "previous": "19.39161.0",
-      "changes": 17,
+      "changes": 16,
       "categories": {
         "binary": 3,
         "cli": 1,
         "config": 5,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 1,
         "tools": 3
@@ -829,15 +1036,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 8,
-        "notable": 9
+        "notable": 8
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+53 −53 chars)",
-        "Injected context changed (+638 −181 chars)",
-        "System prompt changed"
+        "Injected context changed (+375 −0 chars)",
+        "System prompt changed",
+        "Read tool description changed (+114 −18 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1167153521,
+          "after": 1168530135
+        }
+      },
       "attempted_at": "2026-12-17T19:18:16.117276239Z",
       "attempts": 1
     },
@@ -852,13 +1066,13 @@
       ],
       "support": "supported",
       "previous": "26.1212.42035",
-      "changes": 41,
+      "changes": 40,
       "categories": {
         "binary": 2,
         "cli": 15,
         "config": 9,
         "network": 3,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 4,
         "storage": 4
@@ -867,15 +1081,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 22,
-        "notable": 19
+        "notable": 18
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1798 −1861 chars)",
-        "System prompt changed (+0 −453 chars)",
-        "System prompt changed (+180 −180 chars)"
+        "Injected context changed (+0 −59 chars)",
+        "System prompt changed (+0 −395 chars)",
+        "Side request POST /responses gpt-6-luna system.3 removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1594683484,
+          "after": 1656235701
+        }
+      },
       "attempted_at": "2026-12-17T17:46:47.052490238Z",
       "attempts": 1
     },
@@ -907,6 +1128,13 @@
         "Terma: Prompts and tool content withheld when the project says so now passes on darwin/arm64"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 297814368
+        }
+      },
       "attempted_at": "2026-12-18T15:17:30.631047756Z",
       "attempts": 1
     },
@@ -922,26 +1150,59 @@
       ],
       "support": "supported",
       "previous": "2.1.351",
-      "changes": 16,
+      "changes": 15,
       "categories": {
         "config": 5,
-        "filesystem": 6,
+        "filesystem": 5,
         "prompt": 2,
         "tools": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 11,
+        "informational": 10,
         "notable": 5
       },
-      "undocumented": 14,
+      "undocumented": 13,
       "highlights": [
-        "Injected context changed (+482 −181 chars)",
-        "Interactive session's injected context changed (+638 −181 chars)",
-        "Read tool description changed (+157 −36 chars)"
+        "Injected context changed (+251 −0 chars)",
+        "Interactive session's injected context changed (+375 −0 chars)",
+        "Read tool description changed (+114 −18 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 329482240,
+          "after": 332306800
+        },
+        "internal_flags": {
+          "added": [
+            "tengu_effervescent_thimble",
+            "tengu_foamy_nebula",
+            "tengu_gentle_doorstep",
+            "tengu_graceful_mango",
+            "tengu_harmonic_frost",
+            "tengu_jaunty_flurry",
+            "tengu_melodic_forging",
+            "tengu_misty_hummingbird",
+            "tengu_optimized_hammock",
+            "tengu_peaceful_salamander",
+            "tengu_reflective_muffin",
+            "tengu_staged_pike",
+            "tengu_streamed_pebble",
+            "tengu_velvet_gosling",
+            "tengu_walled_lantern",
+            "tengu_wise_scroll",
+            "tengu_zippy_moonbeam"
+          ],
+          "removed": [
+            "tengu_golden_peacock",
+            "tengu_lucky_dusk",
+            "tengu_ultraplan_failed"
+          ]
+        }
+      },
       "attempted_at": "2026-12-18T11:07:28.024265076Z",
       "attempts": 4
     },
@@ -967,6 +1228,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 10885572,
+          "after": 10885572
+        }
+      },
       "attempted_at": "2026-12-18T09:01:22.698601375Z",
       "attempts": 1
     },
@@ -981,14 +1249,14 @@
       ],
       "support": "supported",
       "previous": "19.28495.1",
-      "changes": 32,
+      "changes": 31,
       "categories": {
         "binary": 3,
         "cli": 8,
         "config": 1,
         "model": 4,
         "network": 8,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 1,
         "storage": 1,
@@ -998,7 +1266,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 8,
-        "notable": 24
+        "notable": 23
       },
       "undocumented": null,
       "highlights": [
@@ -1007,6 +1275,13 @@
         "Model parameter safeguards.0.classifier_context.auto_mode.soft_deny.Even when the user names it, block bind_pr on a pull request in another repository or from someone else's fork.: Even when the user names it, block bind_pr on a pull requ… → none"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1150325769,
+          "after": 1167153521
+        }
+      },
       "attempted_at": "2026-12-17T17:02:41.384214879Z",
       "attempts": 1
     },
@@ -1033,6 +1308,20 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 329482240,
+          "after": 329482240
+        },
+        "internal_flags": {
+          "added": [
+            "tengu_dreamy_sphinx"
+          ],
+          "removed": []
+        }
+      },
+      "note": "Bug fixes and reliability improvements",
       "attempted_at": "2026-12-17T18:08:33.958678071Z",
       "attempts": 4
     },
@@ -1059,6 +1348,18 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 329482240,
+          "after": 329482240
+        },
+        "internal_flags": {
+          "added": [],
+          "removed": []
+        }
+      },
+      "note": "Bug fixes and reliability improvements",
       "attempted_at": "2026-12-17T14:25:41.860983168Z",
       "attempts": 4
     },
@@ -1094,9 +1395,39 @@
       "highlights": [
         "Injected context changed (+0 −10 chars)",
         "Interactive session's injected context changed (+0 −10 chars)",
-        "Bash tool description changed (+86 −85 chars)"
+        "Bash tool description changed (44 chars replaced)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 327151168,
+          "after": 329482240
+        },
+        "internal_flags": {
+          "added": [
+            "tengu_bare_threshold",
+            "tengu_compressed_wand",
+            "tengu_curried_shamir",
+            "tengu_golden_breeze",
+            "tengu_golden_creek",
+            "tengu_linked_lagoon",
+            "tengu_linked_teapot",
+            "tengu_moonlit_church",
+            "tengu_patient_sandpiper",
+            "tengu_plucky_heron",
+            "tengu_quiet_courier",
+            "tengu_robust_swing",
+            "tengu_shimmering_pine"
+          ],
+          "removed": [
+            "tengu_basalt_wicket",
+            "tengu_lovely_quail",
+            "tengu_russet_ferry",
+            "tengu_sorted_wand"
+          ]
+        }
+      },
       "attempted_at": "2026-12-17T10:53:30.938296429Z",
       "attempts": 4
     },
@@ -1126,11 +1457,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "`copilot --attachment`: description changed (+105 −127 chars)",
-        "Full help text of `--help` changed (+124 −155 chars)",
-        "Full help text of `help environment` changed (+201 −201 chars)"
+        "`copilot --attachment`: description changed (+22 −39 chars)",
+        "Full help text of `--help` changed (+22 −39 chars)",
+        "Full help text of `help environment` changed (+66 −65 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 226821760,
+          "after": 227594368
+        }
+      },
       "attempted_at": "2026-12-16T13:21:49.660268583Z",
       "attempts": 1
     },
@@ -1163,6 +1501,13 @@
         "New setting: dsh-tool-registry-native"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 10865071,
+          "after": 10885572
+        }
+      },
       "attempted_at": "2026-12-16T15:31:49.978520624Z",
       "attempts": 2
     },
@@ -1213,6 +1558,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 297814368
+        }
+      },
       "attempted_at": "2026-12-18T15:32:56.06336742Z",
       "attempts": 1
     },
@@ -1300,9 +1652,16 @@
       "highlights": [
         "Telemetry surface no longer sent: metrics/codex.mcp.binding_catalog.raw_definition_json_bytes",
         "Telemetry surface no longer sent: traces/record_context_updates_and_set_reference_context_item",
-        "exec tool description changed (+170 −184 chars)"
+        "exec tool description changed (+82 −94 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 287628112,
+          "after": 294045600
+        }
+      },
       "attempted_at": "2026-12-15T22:43:33.097261349Z",
       "attempts": 1
     },
@@ -1336,6 +1695,13 @@
         "Vendor telemetry event no longer sent: hook_call"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98895589,
+          "after": 98837847
+        }
+      },
       "attempted_at": "2026-12-16T16:21:22.887332788Z",
       "attempts": 4
     },
@@ -1365,11 +1731,36 @@
       },
       "undocumented": 2,
       "highlights": [
-        "Interactive session's injected context changed (+167 −0 chars)",
-        "Workflow tool description changed (+95 −0 chars)",
-        "`claude --allow-account-switch`: description changed (+136 −138 chars)"
+        "Interactive session's injected context changed (+139 −0 chars)",
+        "Workflow tool description changed (+82 −0 chars)",
+        "`claude --allow-account-switch`: description changed (+14 −16 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 325017088,
+          "after": 327151168
+        },
+        "internal_flags": {
+          "added": [
+            "tengu_federated_crab",
+            "tengu_fuzzy_thimble",
+            "tengu_hidden_wreath",
+            "tengu_jiggly_noodle",
+            "tengu_kind_glade",
+            "tengu_majestic_badger",
+            "tengu_quilted_fern",
+            "tengu_smooth_tarjan",
+            "tengu_validated_squirrel"
+          ],
+          "removed": [
+            "tengu_misty_pine",
+            "tengu_parsed_toucan",
+            "tengu_temporal_creek"
+          ]
+        }
+      },
       "attempted_at": "2026-12-15T17:29:25.158870666Z",
       "attempts": 1
     },
@@ -1384,18 +1775,17 @@
       ],
       "support": "supported",
       "previous": "19.28495.0",
-      "changes": 13,
+      "changes": 12,
       "categories": {
         "model": 4,
         "network": 7,
-        "prompt": 1,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 1,
-        "notable": 12
+        "notable": 11
       },
       "undocumented": null,
       "highlights": [
@@ -1404,6 +1794,13 @@
         "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1150503713,
+          "after": 1150325769
+        }
+      },
       "attempted_at": "2026-12-15T17:35:31.731131676Z",
       "attempts": 1
     },
@@ -1434,6 +1831,13 @@
         "On-disk logs path changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 228414112,
+          "after": 226821760
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-16T08:02:49.323349728Z",
       "attempts": 4
@@ -1500,6 +1904,13 @@
         "Model parameter safeguards added"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1165670739,
+          "after": 1150503713
+        }
+      },
       "attempted_at": "2026-12-15T15:49:44.895150459Z",
       "attempts": 1
     },
@@ -1525,6 +1936,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 297814368
+        }
+      },
       "attempted_at": "2026-12-18T15:32:56.06336742Z",
       "attempts": 1
     },
@@ -1555,9 +1973,16 @@
       "highlights": [
         "Telemetry surface no longer sent: metrics/gen_ai.client.operation.duration",
         "New setting: reasoningSummary",
-        "sandbox.userPolicy.filesystem.deniedPaths description changed (+326 −259 chars)"
+        "sandbox.userPolicy.filesystem.deniedPaths description changed (+57 −4 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 227872384,
+          "after": 228414112
+        }
+      },
       "attempted_at": "2026-12-14T17:28:38.794190911Z",
       "attempts": 1
     },
@@ -1590,11 +2015,18 @@
       },
       "undocumented": 22,
       "highlights": [
-        "Interactive session's injected context changed (+193 −0 chars)",
-        "Read tool description changed (+214 −220 chars)",
+        "Interactive session's injected context changed (+155 −0 chars)",
+        "Read tool description changed (+13 −19 chars)",
         "Behaviour: compaction_command prompt changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 319535184,
+          "after": 325017088
+        }
+      },
       "attempted_at": "2026-12-14T17:28:38.794190911Z",
       "attempts": 1
     },
@@ -1648,11 +2080,18 @@
       },
       "undocumented": 3,
       "highlights": [
-        "dsh-agent-loop.agents description changed (+163 −137 chars)",
+        "dsh-agent-loop.agents description changed (+80 −61 chars)",
         "New setting: dsh-cua.enabled",
         "Binary size: 9,736,546 → 10,865,071 bytes (9.7 MB → 10.9 MB)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 9736546,
+          "after": 10865071
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-15T07:01:02.327913716Z",
       "attempts": 4
@@ -1708,10 +2147,17 @@
       "undocumented": 3,
       "highlights": [
         "Description of `codex archive` changed",
-        "Full help text of `archive --help` changed (+105 −0 chars)",
-        "Full help text of `login -h` changed (+0 −105 chars)"
+        "Full help text of `archive --help` changed (+88 −0 chars)",
+        "Full help text of `login -h` changed (+0 −88 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286956688,
+          "after": 287628112
+        }
+      },
       "attempted_at": "2026-12-12T22:29:10.071016412Z",
       "attempts": 1
     },
@@ -1774,6 +2220,13 @@
         "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-executor-native: {\"name\":\"@deepseek-ai/dsh-tool-executor-native\",\"version\"… → none"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 6230712,
+          "after": 9736546
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-14T22:34:41.370324325Z",
       "attempts": 4
@@ -1800,6 +2253,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 297814368,
+          "after": 297814368
+        }
+      },
       "attempted_at": "2026-12-18T15:32:56.06336742Z",
       "attempts": 1
     },
@@ -1859,10 +2319,17 @@
       "undocumented": 236,
       "highlights": [
         "Default model: gpt-6.2-sol → gpt-6.3-astra",
-        "System prompt changed (+9260 −16983 chars)",
-        "System prompt changed (+647 −882 chars)"
+        "System prompt changed (+5291 −11919 chars)",
+        "System prompt changed (+379 −577 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286834592,
+          "after": 286956688
+        }
+      },
       "attempted_at": "2026-12-11T23:53:45.18931154Z",
       "attempts": 1
     },
@@ -1888,6 +2355,13 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25354951,
+          "after": 25424320
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-12T17:01:39.372817919Z",
       "attempts": 4
@@ -1919,11 +2393,18 @@
       },
       "undocumented": 12,
       "highlights": [
-        "Bash tool description changed (+422 −396 chars)",
+        "Bash tool description changed (+47 −24 chars)",
         "New telemetry field: gen_ai.request.max_tokens on traces/claude_code.llm_request",
         "New telemetry field: gen_ai.request.stream on traces/claude_code.llm_request"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 317745840,
+          "after": 319535184
+        }
+      },
       "attempted_at": "2026-12-11T19:10:28.641004216Z",
       "attempts": 1
     },
@@ -1952,11 +2433,18 @@
       },
       "undocumented": 6,
       "highlights": [
-        "`copilot --assisted-approval`: description changed (+128 −50 chars)",
+        "`copilot --assisted-approval`: description changed (+96 −29 chars)",
         "`copilot --bash-env`: description changed",
-        "`copilot --continue`: description changed (+126 −30 chars)"
+        "`copilot --continue`: description changed (+81 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 226641184,
+          "after": 227872384
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-12T13:22:39.7148777Z",
       "attempts": 4
@@ -2017,6 +2505,13 @@
         "New command at turn: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (linux/amd64)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286922368,
+          "after": 286834592
+        }
+      },
       "attempted_at": "2026-12-11T06:40:49.674012655Z",
       "attempts": 1
     },
@@ -2049,6 +2544,13 @@
         "Telemetry surface no longer sent: logs/codex.guardian_probe_comparison"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286138768,
+          "after": 286167328
+        }
+      },
       "attempted_at": "2026-12-11T05:08:45.276371439Z",
       "attempts": 1
     },
@@ -2107,6 +2609,13 @@
         "New setting: features.defer_current_time_tool"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 286167328,
+          "after": 286922368
+        }
+      },
       "attempted_at": "2026-12-11T01:16:45.070821051Z",
       "attempts": 1
     },
@@ -2167,6 +2676,13 @@
         "Side request POST /v1/messages claude-opus-5-5 system.0.text changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1163190701,
+          "after": 1165670739
+        }
+      },
       "attempted_at": "2026-12-11T06:58:31.710615436Z",
       "attempts": 2
     },
@@ -2195,11 +2711,18 @@
       },
       "undocumented": 2,
       "highlights": [
-        "System prompt changed (+63 −0 chars)",
+        "System prompt changed (+55 −0 chars)",
         "Header user-agent: pi/<version> (darwin; node/v24.22.3; arm64) → pi/<version> (darwin; node/v24.23.0; arm64)",
         "New setting: radiusIntroShown"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25211219,
+          "after": 25354951
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-11T16:51:27.773581955Z",
       "attempts": 4
@@ -2235,11 +2758,18 @@
       },
       "undocumented": 41,
       "highlights": [
-        "System prompt changed (+437 −1971 chars)",
-        "System prompt changed (+117 −2365 chars)",
-        "System prompt changed (+2365 −271 chars)"
+        "System prompt changed (+0 −1307 chars)",
+        "System prompt changed (+68 −1995 chars)",
+        "System prompt changed (+1976 −187 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 279833984,
+          "after": 286138768
+        }
+      },
       "attempted_at": "2026-12-10T20:28:44.106088139Z",
       "attempts": 1
     },
@@ -2272,11 +2802,18 @@
       },
       "undocumented": 10,
       "highlights": [
-        "Injected context changed (+382 −386 chars)",
-        "Interactive session's injected context changed (+382 −386 chars)",
-        "Bash tool parameter run_in_background: description changed (+289 −466 chars)"
+        "Injected context changed (+38 −42 chars)",
+        "Interactive session's injected context changed (+38 −42 chars)",
+        "Bash tool parameter run_in_background: description changed (+24 −173 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 313691088,
+          "after": 317745840
+        }
+      },
       "attempted_at": "2026-12-10T19:27:49.348276337Z",
       "attempts": 1
     },
@@ -2305,11 +2842,18 @@
       },
       "undocumented": null,
       "highlights": [
-        "mcp__ccd_host__clean_up_worktrees tool description changed (+366 −295 chars)",
-        "mcp__ccd_host__clean_up_worktrees tool parameter delete_sessions: description changed (+182 −123 chars)",
-        "mcp__ccd_session_mgmt__clear_session tool description changed (+263 −276 chars)"
+        "mcp__ccd_host__clean_up_worktrees tool description changed (+57 −0 chars)",
+        "mcp__ccd_host__clean_up_worktrees tool parameter delete_sessions: description changed (+48 −0 chars)",
+        "mcp__ccd_session_mgmt__clear_session tool description changed (+9 −21 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1151666866,
+          "after": 1163190701
+        }
+      },
       "attempted_at": "2026-12-10T16:25:32.798203894Z",
       "attempts": 1
     },
@@ -2342,6 +2886,13 @@
         "New telemetry field: terma.context.breakdown.messages_bytes on traces/chat {target}"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25142540,
+          "after": 25211219
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-10T15:47:45.808410623Z",
       "attempts": 4
@@ -2380,6 +2931,13 @@
         "Hook event no longer supported: DirectoryAdded"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1151976129,
+          "after": 1151666866
+        }
+      },
       "attempted_at": "2026-12-09T21:01:21.062900851Z",
       "attempts": 1
     },
@@ -2413,11 +2971,18 @@
       },
       "undocumented": 6,
       "highlights": [
-        "Interactive session's injected context changed (+111 −0 chars)",
-        "Bash tool parameter run_in_background: description changed (+466 −181 chars)",
+        "Interactive session's injected context changed (+91 −0 chars)",
+        "Bash tool parameter run_in_background: description changed (+238 −0 chars)",
         "Behaviour: compaction prompt changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 309636336,
+          "after": 313691088
+        }
+      },
       "attempted_at": "2026-12-09T18:43:36.266313033Z",
       "attempts": 1
     },
@@ -2446,11 +3011,18 @@
       },
       "undocumented": 23,
       "highlights": [
-        "System prompt changed (+524 −0 chars)",
+        "System prompt changed (+450 −0 chars)",
         "New setting: sandbox.userPolicy.filesystem.platforms.linux.deniedPaths",
         "New setting: sandbox.userPolicy.filesystem.platforms.macos.deniedPaths"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 225212992,
+          "after": 226641184
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-10T10:24:57.203959231Z",
       "attempts": 4
@@ -2512,6 +3084,13 @@
         "Command removed: `codex cloud apply`"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 279061520,
+          "after": 279833984
+        }
+      },
       "attempted_at": "2026-12-09T02:31:59.817026452Z",
       "attempts": 1
     },
@@ -2545,6 +3124,13 @@
         "Binary size: 122,296,926 → 98,895,589 bytes (122.3 MB → 98.9 MB)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 122296926,
+          "after": 98895589
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-09T17:48:08.394857302Z",
       "attempts": 4
@@ -2579,6 +3165,13 @@
         "New environment variable: CLAUDE_CODE_SUBAGENT_MODEL_FORCE"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 307272432,
+          "after": 309636336
+        }
+      },
       "attempted_at": "2026-12-08T20:28:55.310147304Z",
       "attempts": 1
     },
@@ -2608,6 +3201,13 @@
         "desktop_main_event_loop_stall telemetry event field auth.account_uuid added"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1150885444,
+          "after": 1151976129
+        }
+      },
       "attempted_at": "2026-12-08T21:34:53.914298498Z",
       "attempts": 1
     },
@@ -2638,11 +3238,18 @@
       },
       "undocumented": 14,
       "highlights": [
-        "Injected context changed (+24 −0 chars)",
+        "Injected context changed (+23 −0 chars)",
         "Header user-agent: Anthropic/JS 0.94.0 → copilot-agent-runtime/<version>",
         "Header x-stainless-helper-method removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 223850464,
+          "after": 225212992
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-09T13:25:23.596005391Z",
       "attempts": 4
@@ -2685,6 +3292,13 @@
         "Model parameter safeguards removed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1038399546,
+          "after": 1150885444
+        }
+      },
       "attempted_at": "2026-12-08T14:46:43.629975047Z",
       "attempts": 1
     },
@@ -2749,6 +3363,13 @@
         "Hook event no longer supported: DirectoryAdded"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 412399232,
+          "after": 307272432
+        }
+      },
       "attempted_at": "2026-12-07T20:07:36.188282009Z",
       "attempts": 1
     },
@@ -2779,9 +3400,16 @@
       "highlights": [
         "Type of permissions.disableBypassPermissionsMode: string → boolean",
         "New setting: sandbox.permissions.disableBypassPermissionsMode",
-        "Full help text of `help environment` changed (+183 −0 chars)"
+        "Full help text of `help environment` changed (+161 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 223702720,
+          "after": 223850464
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-08T10:03:00.868653331Z",
       "attempts": 4
@@ -2816,6 +3444,13 @@
         "Binary size: 98,887,897 → 122,296,926 bytes (98.9 MB → 122.3 MB)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98887897,
+          "after": 122296926
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-08T04:23:39.823851615Z",
       "attempts": 4
@@ -2902,9 +3537,16 @@
       "highlights": [
         "Injected context removed",
         "Injected context block added",
-        "System prompt changed (+777 −1235 chars)"
+        "System prompt changed (+599 −1025 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 221765632,
+          "after": 223702720
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-05T12:24:33.504483913Z",
       "attempts": 4
@@ -2942,6 +3584,13 @@
         "ConfigChange hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 410002496,
+          "after": 412399232
+        }
+      },
       "attempted_at": "2026-12-04T17:26:08.416620403Z",
       "attempts": 1
     },
@@ -2981,6 +3630,13 @@
         "Telemetry surface no longer sent: metrics/codex.skills.shadow_selection"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 290131264,
+          "after": 279061520
+        }
+      },
       "attempted_at": "2026-12-04T02:33:27.509079726Z",
       "attempts": 1
     },
@@ -2995,23 +3651,28 @@
       ],
       "support": "supported",
       "previous": "18.35363.0",
-      "changes": 2,
+      "changes": 1,
       "categories": {
-        "network": 1,
-        "prompt": 1
+        "network": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 2
+        "notable": 1
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+53 −53 chars)",
         "Vendor telemetry event no longer sent: claudeai.epitaxy.renderer.long_task"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1037602901,
+          "after": 1038399546
+        }
+      },
       "attempted_at": "2026-12-04T17:26:08.416620403Z",
       "attempts": 1
     },
@@ -3048,6 +3709,13 @@
         "Terma support: supported → degraded"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 404288672,
+          "after": 410002496
+        }
+      },
       "attempted_at": "2026-12-03T18:35:28.925556211Z",
       "attempts": 1
     },
@@ -3077,11 +3745,18 @@
       },
       "undocumented": 6,
       "highlights": [
-        "task tool description changed (+0 −166 chars)",
+        "task tool description changed (+0 −142 chars)",
         "task tool parameter agent_type: enum.task removed",
         "New flag `copilot --blind`"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 220977664,
+          "after": 221765632
+        }
+      },
       "attempted_at": "2026-12-03T18:35:28.925556211Z",
       "attempts": 1
     },
@@ -3114,6 +3789,13 @@
         "Telemetry field no longer sent: gen_ai.usage.total_tokens on traces/chat {target}"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25006804,
+          "after": 25142540
+        }
+      },
       "partial": true,
       "attempted_at": "2026-12-04T07:46:29.333860412Z",
       "attempts": 4
@@ -3129,7 +3811,7 @@
       ],
       "support": "supported",
       "previous": "18.19841.1",
-      "changes": 96,
+      "changes": 95,
       "categories": {
         "binary": 3,
         "cli": 10,
@@ -3137,7 +3819,7 @@
         "hooks": 1,
         "model": 50,
         "network": 4,
-        "prompt": 3,
+        "prompt": 2,
         "request": 1,
         "side_requests": 6,
         "tools": 10
@@ -3146,7 +3828,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 11,
-        "notable": 85
+        "notable": 84
       },
       "undocumented": null,
       "highlights": [
@@ -3155,6 +3837,13 @@
         "Model parameter safeguards.0.classifier_context.auto_mode.environment.Desktop scheduled-task tools (you see only name and arguments; assume no human reviews the call):\n  • mcp__scheduled-tasks__create_scheduled_task taskId= prompt= [cronExpression|fireAt] [model=]: stores prompt as a scheduled task (a routine) that later runs as a NEW unattended Claude Code session in this session's working folder (the user's repository), with the user's tools and connectors and whatever tool approvals the user gives that task; its runs can start in this session's own permission mode (Auto or Bypass permissions), with no person there to approve, unless the user gives it another; one call authorizes every future run. mcp__scheduled-tasks__update_scheduled_task taskId= […] can replace the prompt or schedule; model= on either sets the model of the task's runs, which changes what the user is billed for them; mcp__scheduled-tasks__delete_scheduled_task taskId= removes a task and archives the sessions of its runs that are not in use, which give up their clean worktrees as at any archive (a task that runs in a folder the app made for it can later lose the files there); mcp__scheduled-tasks__run_scheduled_task taskId= starts one such unattended session for that task immediately (spends the user's usage and acts with the task's stored approvals); mcp__scheduled-tasks__list_scheduled_tasks and mcp__scheduled-tasks__list_task_runs are read-only. These are not CronCreate/RemoteTrigger: the Claude Code Scheduling exception does not cover them.: none → Desktop scheduled-task tools (you see only name and argum…"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1043452088,
+          "after": 1037602901
+        }
+      },
       "attempted_at": "2026-12-03T18:03:36.264224957Z",
       "attempts": 1
     },
@@ -3213,11 +3902,18 @@
       },
       "undocumented": 14,
       "highlights": [
-        "Injected context changed (+672 −657 chars)",
-        "Interactive session's injected context changed (+672 −657 chars)",
+        "Injected context changed (+12 −0 chars)",
+        "Interactive session's injected context changed (+12 −0 chars)",
         "New hook event: Interrupt"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 401383040,
+          "after": 404288672
+        }
+      },
       "attempted_at": "2026-12-02T22:33:28.996097354Z",
       "attempts": 1
     },
@@ -3246,11 +3942,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "Full help text of `help environment` changed (+735 −0 chars)",
+        "Full help text of `help environment` changed (+631 −0 chars)",
         "New setting: sessionDirectoryTool",
         "New environment variable: COPILOT_TEST_SUBMISSION_PREPARATION_GATE_FILE"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 219910624,
+          "after": 220977664
+        }
+      },
       "attempted_at": "2026-12-03T01:21:02.901080457Z",
       "attempts": 3
     },
@@ -3310,6 +4013,13 @@
         "New telemetry surface: logs/gemini_cli.config (25 fields)"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 121875875,
+          "after": 98887897
+        }
+      },
       "attempted_at": "2026-12-03T01:21:02.901080457Z",
       "attempts": 4
     },
@@ -3348,6 +4058,13 @@
         "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 304630320,
+          "after": 290131264
+        }
+      },
       "attempted_at": "2026-12-02T02:42:53.78310152Z",
       "attempts": 1
     },
@@ -3388,14 +4105,14 @@
       ],
       "support": "supported",
       "previous": "18.19841.0",
-      "changes": 37,
+      "changes": 36,
       "categories": {
         "binary": 3,
         "cli": 6,
         "config": 12,
         "model": 4,
         "network": 3,
-        "prompt": 2,
+        "prompt": 1,
         "request": 1,
         "side_requests": 5,
         "tools": 1
@@ -3404,7 +4121,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 13,
-        "notable": 24
+        "notable": 23
       },
       "undocumented": null,
       "highlights": [
@@ -3413,6 +4130,13 @@
         "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1043496712,
+          "after": 1043452088
+        }
+      },
       "attempted_at": "2026-12-01T21:52:44.936468617Z",
       "attempts": 1
     },
@@ -3448,6 +4172,13 @@
         "New flag `claude gateway --check`"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 398428160,
+          "after": 401383040
+        }
+      },
       "attempted_at": "2026-12-01T19:11:46.62214894Z",
       "attempts": 1
     },
@@ -3477,10 +4208,17 @@
       "undocumented": 7,
       "highlights": [
         "New setting: allowedExtensionSources",
-        "Full help text of `help environment` changed (+373 −0 chars)",
-        "timelineExpansion description changed (+200 −208 chars)"
+        "Full help text of `help environment` changed (+320 −0 chars)",
+        "timelineExpansion description changed (+0 −7 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 215396224,
+          "after": 219910624
+        }
+      },
       "attempted_at": "2026-12-01T19:11:46.62214894Z",
       "attempts": 2
     },
@@ -3495,7 +4233,7 @@
       ],
       "support": "supported",
       "previous": "7.37095.0",
-      "changes": 160,
+      "changes": 159,
       "categories": {
         "binary": 3,
         "cli": 15,
@@ -3503,7 +4241,7 @@
         "hooks": 1,
         "model": 31,
         "network": 8,
-        "prompt": 4,
+        "prompt": 3,
         "request": 1,
         "tools": 78
       },
@@ -3511,7 +4249,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 19,
-        "notable": 141
+        "notable": 140
       },
       "undocumented": null,
       "highlights": [
@@ -3520,6 +4258,13 @@
         "Model parameter safeguards.0.classifier_context.git_state.root: <repo> → none"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1026054594,
+          "after": 1043496712
+        }
+      },
       "attempted_at": "2026-12-01T19:11:46.62214894Z",
       "attempts": 1
     },
@@ -3551,11 +4296,18 @@
       },
       "undocumented": 29,
       "highlights": [
-        "Bash tool description changed (+295 −0 chars)",
+        "Bash tool description changed (+251 −0 chars)",
         "Setting no longer read: autoMode",
         "Setting no longer read: axScreenReader"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 383795280,
+          "after": 398428160
+        }
+      },
       "attempted_at": "2026-11-30T19:25:51.221651756Z",
       "attempts": 1
     },
@@ -3589,6 +4341,13 @@
         "New telemetry field: session.id on logs/pi.user_prompt"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 24935730,
+          "after": 25006804
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-28T11:59:29.976692998Z",
       "attempts": 4
@@ -3620,9 +4379,16 @@
       "highlights": [
         "New setting: assistedApprovalShareFeedback",
         "`copilot --disable-mcp-server`: description changed",
-        "Full help text of `--help` changed (+101 −68 chars)"
+        "Full help text of `--help` changed (+62 −31 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 214444096,
+          "after": 215396224
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-28T08:00:27.089424446Z",
       "attempts": 4
@@ -3681,9 +4447,16 @@
       "highlights": [
         "New flag `copilot --choice`",
         "New flag `copilot --decision`",
-        "Full help text of `--help` changed (+826 −0 chars)"
+        "Full help text of `--help` changed (+669 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 239265088,
+          "after": 214444096
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-26T12:01:18.28433114Z",
       "attempts": 4
@@ -3717,6 +4490,13 @@
         "New setting: notices"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 24815212,
+          "after": 24935730
+        }
+      },
       "attempted_at": "2026-11-26T02:23:47.07151937Z",
       "attempts": 3
     },
@@ -3778,6 +4558,13 @@
         "Terma: Global mode: every session placed in its project now fails on darwin/arm64"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 381464176,
+          "after": 383795280
+        }
+      },
       "attempted_at": "2026-11-24T22:27:23.849040294Z",
       "attempts": 1
     },
@@ -3834,11 +4621,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "System prompt changed (+172 −265 chars)",
+        "System prompt changed (+0 −81 chars)",
         "Default of `copilot login --host`: https://github.com → none",
-        "`copilot --assisted-approval`: description changed (+55 −95 chars)"
+        "`copilot --assisted-approval`: description changed (+0 −35 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 202294880,
+          "after": 239265088
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-25T08:02:07.263349308Z",
       "attempts": 4
@@ -3854,10 +4648,10 @@
       ],
       "support": "supported",
       "previous": "6.28899.6",
-      "changes": 87,
+      "changes": 86,
       "categories": {
         "binary": 4,
-        "cli": 18,
+        "cli": 17,
         "config": 5,
         "model": 18,
         "network": 10,
@@ -3869,7 +4663,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 10,
-        "notable": 77
+        "notable": 76
       },
       "undocumented": null,
       "highlights": [
@@ -3878,6 +4672,13 @@
         "Model parameter safeguards.0.classifier_context.rules.deny.1.rule: Edit(//**/ccd-*h.501) → Edit(//L?brary/Appl?cat?on ?upport/Claude/**)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1019760973,
+          "after": 1026054594
+        }
+      },
       "attempted_at": "2026-11-24T19:02:34.375476835Z",
       "attempts": 1
     },
@@ -3911,6 +4712,13 @@
         "Telemetry surface no longer sent: logs/gemini_cli.config"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98574960,
+          "after": 121875875
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-24T23:02:10.147159457Z",
       "attempts": 4
@@ -3941,6 +4749,13 @@
         "On-disk transcript path changed"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 98502179,
+          "after": 98574960
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-24T20:20:08.975404456Z",
       "attempts": 4
@@ -4002,6 +4817,13 @@
         "Terma support: supported → degraded"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 298198944,
+          "after": 304630320
+        }
+      },
       "attempted_at": "2026-11-24T00:44:18.786549385Z",
       "attempts": 1
     },
@@ -4038,6 +4860,13 @@
         "New telemetry field: gen_ai.usage.cache_read.input_tokens on traces/claude_code.llm_request"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 363855808,
+          "after": 381464176
+        }
+      },
       "attempted_at": "2026-11-23T18:53:04.497531851Z",
       "attempts": 1
     },
@@ -4078,10 +4907,10 @@
       ],
       "support": "supported",
       "previous": "6.28899.2",
-      "changes": 30,
+      "changes": 29,
       "categories": {
         "binary": 3,
-        "cli": 8,
+        "cli": 7,
         "config": 6,
         "model": 1,
         "network": 4,
@@ -4093,15 +4922,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 12,
-        "notable": 18
+        "notable": 17
       },
       "undocumented": null,
       "highlights": [
         "Model parameter safeguards.0.classifier_context.git_state.status: {\"clean\":true,\"counts\":{\"modified\":0,\"staged\":0,\"untracke… → none",
-        "Injected context changed (+2033 −2032 chars)",
+        "Injected context changed (+28 −27 chars)",
         "System prompt changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1019836473,
+          "after": 1019760973
+        }
+      },
       "attempted_at": "2026-11-21T12:26:45.690660582Z",
       "attempts": 3
     },
@@ -4131,10 +4967,17 @@
       "undocumented": 24,
       "highlights": [
         "Setting maxEffortLevel lost value $ZodCatch",
-        "deniedMcpServers.serverUrl description changed (+232 −98 chars)",
+        "deniedMcpServers.serverUrl description changed (+108 −0 chars)",
         "New setting: disableDirectMcpSkills"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 360277120,
+          "after": 363855808
+        }
+      },
       "attempted_at": "2026-11-20T19:39:16.85026872Z",
       "attempts": 1
     },
@@ -4168,6 +5011,13 @@
         "Description of `pi` changed"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 115260216,
+          "after": 24815212
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-21T06:02:42.430396245Z",
       "attempts": 4
@@ -4251,11 +5101,18 @@
       },
       "undocumented": 46,
       "highlights": [
-        "exec tool description changed (+50 −85 chars)",
-        "collaboration/spawn_agent tool description changed (+848 −0 chars)",
+        "exec tool description changed (+35 −63 chars)",
+        "collaboration/spawn_agent tool description changed (+738 −0 chars)",
         "New setting: features.guardian_nested_approval_context"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 284118160,
+          "after": 298198944
+        }
+      },
       "attempted_at": "2026-11-20T01:10:01.695546758Z",
       "attempts": 1
     },
@@ -4270,10 +5127,10 @@
       ],
       "support": "supported",
       "previous": "6.6395.1",
-      "changes": 170,
+      "changes": 169,
       "categories": {
         "binary": 3,
-        "cli": 20,
+        "cli": 19,
         "config": 125,
         "hooks": 4,
         "model": 1,
@@ -4286,15 +5143,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 24,
-        "notable": 146
+        "notable": 145
       },
       "undocumented": null,
       "highlights": [
         "Model parameter safeguards added",
-        "Injected context changed (+2441 −2335 chars)",
+        "Injected context changed (+122 −31 chars)",
         "System prompt changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1004723491,
+          "after": 1019836473
+        }
+      },
       "attempted_at": "2026-11-20T01:33:28.418772035Z",
       "attempts": 1
     },
@@ -4328,6 +5192,13 @@
         "New vendor telemetry event: hook_call"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 99554128,
+          "after": 98502179
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-20T16:01:28.225877704Z",
       "attempts": 4
@@ -4360,9 +5231,16 @@
       "highlights": [
         "Setting statusLine.type lost value command",
         "Setting subagentStatusLine.type lost value command",
-        "`claude --name`: description changed (+130 −97 chars)"
+        "`claude --name`: description changed (+27 −0 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 354630016,
+          "after": 360277120
+        }
+      },
       "attempted_at": "2026-11-19T18:54:17.774774449Z",
       "attempts": 1
     },
@@ -4395,6 +5273,13 @@
         "New environment variable: GEMINI_API_HEADERS_TIMEOUT_MS"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 99143752,
+          "after": 99554128
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-19T20:47:56.991304754Z",
       "attempts": 4
@@ -4426,11 +5311,18 @@
       },
       "undocumented": 97,
       "highlights": [
-        "Injected context changed (+453 −376 chars)",
-        "Interactive session's injected context changed (+453 −376 chars)",
-        "ListAgents tool description changed (+1042 −537 chars)"
+        "Injected context changed (+93 −31 chars)",
+        "Interactive session's injected context changed (+93 −31 chars)",
+        "ListAgents tool description changed (+458 −49 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 354515104,
+          "after": 354630016
+        }
+      },
       "attempted_at": "2026-11-18T23:27:42.359139401Z",
       "attempts": 1
     },
@@ -4471,16 +5363,16 @@
       ],
       "support": "supported",
       "previous": "6.6395.0",
-      "changes": 7,
+      "changes": 6,
       "categories": {
-        "cli": 2,
+        "cli": 1,
         "side_requests": 5
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 7
+        "notable": 6
       },
       "undocumented": null,
       "highlights": [
@@ -4489,6 +5381,13 @@
         "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1004709381,
+          "after": 1004723491
+        }
+      },
       "attempted_at": "2026-11-18T19:02:44.287552859Z",
       "attempts": 1
     },
@@ -4525,6 +5424,13 @@
         "Model parameter dsh_session_log.events.0.time: 1794544976739 → 1795136086455"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 76416,
+          "after": 6230712
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-20T00:57:03.022869442Z",
       "attempts": 4
@@ -4555,6 +5461,14 @@
         "On-disk logs path changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 202229216,
+          "after": 202294880
+        }
+      },
+      "note": "Fixes and changes",
       "partial": true,
       "attempted_at": "2026-11-19T00:59:04.402925628Z",
       "attempts": 4
@@ -4588,6 +5502,13 @@
         "New setting: otel.headers_helper_refresh_interval_ms"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 280788992,
+          "after": 284118160
+        }
+      },
       "attempted_at": "2026-11-18T04:07:23.351960273Z",
       "attempts": 1
     },
@@ -4624,6 +5545,13 @@
         "Telemetry surface no longer sent: metrics/codex.sandbox_integrity.preparation_ms"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 280704736,
+          "after": 280788992
+        }
+      },
       "attempted_at": "2026-11-17T22:53:16.748029703Z",
       "attempts": 1
     },
@@ -4681,11 +5609,18 @@
       },
       "undocumented": 47,
       "highlights": [
-        "Bash tool description changed (+175 −0 chars)",
-        "ListAgents tool description changed (+151 −0 chars)",
+        "Bash tool description changed (+152 −0 chars)",
+        "ListAgents tool description changed (+121 −0 chars)",
         "ListAgents tool parameter cursor added"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 353037664,
+          "after": 354515104
+        }
+      },
       "attempted_at": "2026-11-17T20:55:17.06204267Z",
       "attempts": 1
     },
@@ -4714,11 +5649,19 @@
       },
       "undocumented": 4,
       "highlights": [
-        "`copilot --extension-sdk-path`: description changed (+160 −157 chars)",
-        "Full help text of `--help` changed (+67 −64 chars)",
+        "`copilot --extension-sdk-path`: description changed (+9 −6 chars)",
+        "Full help text of `--help` changed (+9 −6 chars)",
         "New environment variable: COPILOT_SDK_DEFAULT_CONNECTION"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 202081472,
+          "after": 202229216
+        }
+      },
+      "note": "Administrators can disable built-in Browser Use with the managed setting features.browserUse, including in running sessions.",
       "partial": true,
       "attempted_at": "2026-11-18T11:32:24.109988376Z",
       "attempts": 4
@@ -4734,10 +5677,10 @@
       ],
       "support": "supported",
       "previous": "5.11492.5",
-      "changes": 89,
+      "changes": 88,
       "categories": {
         "binary": 3,
-        "cli": 43,
+        "cli": 42,
         "config": 23,
         "prompt": 3,
         "request": 1,
@@ -4748,15 +5691,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 62,
-        "notable": 27
+        "notable": 26
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+2003 −2000 chars)",
+        "Injected context changed (+32 −29 chars)",
         "System prompt changed",
-        "System prompt changed (+421 −928 chars)"
+        "System prompt changed (+19 −442 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 982961087,
+          "after": 1004709381
+        }
+      },
       "attempted_at": "2026-11-17T15:33:55.626260276Z",
       "attempts": 1
     },
@@ -4771,25 +5721,30 @@
       ],
       "support": "supported",
       "previous": "1.19.5",
-      "changes": 7,
+      "changes": 3,
       "categories": {
-        "behavior": 3,
-        "cli": 3,
-        "prompt": 1
+        "behavior": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 2,
-        "notable": 5
+        "informational": 0,
+        "notable": 3
       },
-      "undocumented": 7,
+      "undocumented": 3,
       "highlights": [
-        "System prompt changed (+31 −31 chars)",
         "Behaviour: tool_output kept_lines count changed: 1999 → 2000",
-        "Behaviour: tool_output kept_lines first changed: 12565 → 7"
+        "Behaviour: tool_output kept_lines first changed: 12565 → 7",
+        "Behaviour: tool_output kept_lines last changed: 14563 → 7281"
       ],
       "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 180672544,
+          "after": 182133568
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-18T02:26:01.524949909Z",
       "attempts": 4
@@ -4847,11 +5802,18 @@
       },
       "undocumented": 27,
       "highlights": [
-        "Workflow tool parameter resumeFromRunId: description changed (+564 −251 chars)",
+        "Workflow tool parameter resumeFromRunId: description changed (+335 −77 chars)",
         "New vendor telemetry event: tengu_startup_timing",
         "`claude --add-dir`: description changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 347406976,
+          "after": 353037664
+        }
+      },
       "attempted_at": "2026-11-16T19:07:19.580506123Z",
       "attempts": 1
     },
@@ -4879,10 +5841,17 @@
       },
       "undocumented": 0,
       "highlights": [
-        "Full help text of `help environment` changed (+260 −0 chars)",
+        "Full help text of `help environment` changed (+223 −0 chars)",
         "On-disk logs path changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 201014432,
+          "after": 202081472
+        }
+      },
       "partial": true,
       "attempted_at": "2026-11-14T19:18:11.642126269Z",
       "attempts": 4
@@ -4898,10 +5867,10 @@
       ],
       "support": "supported",
       "previous": "5.11492.2",
-      "changes": 75,
+      "changes": 74,
       "categories": {
         "binary": 4,
-        "cli": 14,
+        "cli": 13,
         "config": 30,
         "hooks": 4,
         "network": 12,
@@ -4914,15 +5883,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 39,
-        "notable": 36
+        "notable": 35
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+3310 −2217 chars)",
+        "Injected context changed (+975 −57 chars)",
         "System prompt changed",
-        "Agent tool description changed (+81 −83 chars)"
+        "Agent tool description changed (+13 −17 chars)"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 982736584,
+          "after": 982961087
+        }
+      },
       "attempted_at": "2026-11-13T22:02:06.249513357Z",
       "attempts": 1
     },
@@ -4955,6 +5931,13 @@
         "Setting no longer read: displayName"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 348014368,
+          "after": 347406976
+        }
+      },
       "attempted_at": "2026-11-13T20:27:28.716036036Z",
       "attempts": 1
     },
@@ -4984,11 +5967,18 @@
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+275 −266 chars)",
-        "Interactive session's injected context changed (+275 −266 chars)",
+        "Injected context changed (+7 −0 chars)",
+        "Interactive session's injected context changed (+7 −0 chars)",
         "Setting additionalMarketplaces.<name>.pluginDigests deprecated"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 344369984,
+          "after": 348014368
+        }
+      },
       "attempted_at": "2026-11-13T19:09:03.215136219Z",
       "attempts": 1
     },
@@ -5017,11 +6007,18 @@
       },
       "undocumented": 14,
       "highlights": [
-        "`copilot --allow-tool`: description changed (+229 −67 chars)",
-        "`copilot --deny-tool`: description changed (+244 −77 chars)",
+        "`copilot --allow-tool`: description changed (+135 −0 chars)",
+        "`copilot --deny-tool`: description changed (+142 −0 chars)",
         "`copilot --disallow-temp-dir`: description changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 200308544,
+          "after": 201014432
+        }
+      },
       "attempted_at": "2026-11-13T14:02:26.572801989Z",
       "attempts": 1
     },
@@ -5054,11 +6051,18 @@
       },
       "undocumented": 26,
       "highlights": [
-        "System prompt changed (+634 −476 chars)",
+        "System prompt changed (+475 −352 chars)",
         "Behaviour: subagents system 1 text changed",
         "Setting no longer read: auto_review.experimental_policy_template"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 273563504,
+          "after": 280704736
+        }
+      },
       "attempted_at": "2026-11-13T13:08:26.328461566Z",
       "attempts": 2
     },
@@ -5093,7 +6097,14 @@
         "Telemetry surface no longer sent: traces/prepare_tool_recommendations",
         "Telemetry surface no longer sent: traces/try_run_sampling_request/events/event otel/src/events/session_telemetry.rs"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 271027872,
+          "after": 273563504
+        }
+      }
     },
     {
       "harness": "codex-desktop",
@@ -5131,16 +6142,16 @@
       ],
       "support": "untested",
       "previous": "5.11492.0",
-      "changes": 7,
+      "changes": 6,
       "categories": {
-        "cli": 2,
+        "cli": 1,
         "side_requests": 5
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 7
+        "notable": 6
       },
       "undocumented": null,
       "highlights": [
@@ -5148,7 +6159,14 @@
         "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
         "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 982656268,
+          "after": 982736584
+        }
+      }
     },
     {
       "harness": "copilot",
@@ -5176,10 +6194,17 @@
       "undocumented": 3,
       "highlights": [
         "run_dynamic_workflow tool parameters changed",
-        "run_dynamic_workflow tool parameter limits: description changed (+154 −64 chars)",
+        "run_dynamic_workflow tool parameter limits: description changed (+81 −5 chars)",
         "Flag removed: `copilot --plain-diff`"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 198749024,
+          "after": 200308544
+        }
+      }
     },
     {
       "harness": "claude",
@@ -5211,11 +6236,18 @@
       },
       "undocumented": 7,
       "highlights": [
-        "Agent tool description changed (+81 −83 chars)",
-        "Skill tool description changed (+80 −80 chars)",
-        "ToolSearch tool description changed (+59 −60 chars)"
+        "Agent tool description changed (+13 −17 chars)",
+        "Skill tool description changed (+13 −15 chars)",
+        "ToolSearch tool description changed (+15 −19 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 323702464,
+          "after": 344369984
+        }
+      }
     },
     {
       "harness": "claude-desktop",
@@ -5228,9 +6260,9 @@
       ],
       "support": "untested",
       "previous": "5.1231.2",
-      "changes": 31,
+      "changes": 30,
       "categories": {
-        "cli": 10,
+        "cli": 9,
         "network": 4,
         "prompt": 1,
         "tools": 16
@@ -5239,15 +6271,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 31
+        "notable": 30
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+44 −44 chars)",
+        "Injected context changed (3 chars replaced)",
         "mcp__ccd_host__clean_up_worktrees tool parameter removes added",
         "mcp__ccd_host__clean_up_worktrees tool parameter sessions_deleted added"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 977347286,
+          "after": 982656268
+        }
+      }
     },
     {
       "harness": "codex",
@@ -5278,7 +6317,14 @@
         "Telemetry surface no longer sent: logs/codex.conversation_starts",
         "Telemetry surface no longer sent: logs/codex.sse_event"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 271011440,
+          "after": 271027872
+        }
+      }
     },
     {
       "harness": "t3",
@@ -5346,24 +6392,31 @@
       ],
       "support": "untested",
       "previous": "5.1231.0",
-      "changes": 5,
+      "changes": 4,
       "categories": {
-        "cli": 2,
+        "cli": 1,
         "network": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 5
+        "notable": 4
       },
       "undocumented": null,
       "highlights": [
-        "The app's agent's BAGGAGE: none → none",
         "The app's agent's SENTRY-TRACE: <hex>-9639c2a7d6ff93ba → <hex>-a008d91b966eb681",
-        "New vendor telemetry event: tengu_headless_latency"
+        "New vendor telemetry event: tengu_headless_latency",
+        "New vendor telemetry event: tengu_sdk_schema_violation"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 977346746,
+          "after": 977347286
+        }
+      }
     },
     {
       "harness": "codex",
@@ -5391,10 +6444,17 @@
       "undocumented": 5,
       "highlights": [
         "New setting: features.incremental_tools_legacy",
-        "Command changed: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (+424 −426 chars) (linux/amd64)",
-        "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+424 −426 chars) (linux/amd64)"
+        "Command changed: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (+3 −5 chars) (linux/amd64)",
+        "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+3 −5 chars) (linux/amd64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 270815376,
+          "after": 271011440
+        }
+      }
     },
     {
       "harness": "gemini",
@@ -5426,7 +6486,14 @@
         "Default of modelConfigs: {\"aliases\":{\"agent-history-provider-summarizer\":{\"modelCo… → {\"aliases\":{\"agent-history-provider-summarizer\":{\"modelCo…",
         "Default of modelConfigs.modelDefinitions: {\"auto\":{\"displayName\":\"Auto\",\"features\":{\"multimodalTool… → {\"auto\":{\"displayName\":\"Auto\",\"features\":{\"multimodalTool…"
       ],
-      "signing": null
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 99016828,
+          "after": 99143752
+        }
+      }
     },
     {
       "harness": "copilot",
@@ -5453,10 +6520,17 @@
       "undocumented": 6,
       "highlights": [
         "`copilot --allow-all`: description changed",
-        "`copilot --usage-output-file`: description changed (+237 −58 chars)",
+        "`copilot --usage-output-file`: description changed (+149 −0 chars)",
         "Description of `copilot update` changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 196220960,
+          "after": 198749024
+        }
+      }
     },
     {
       "harness": "pi",
@@ -5479,7 +6553,14 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": null
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 115241410,
+          "after": 115260216
+        }
+      }
     },
     {
       "harness": "claude-desktop",
@@ -5492,10 +6573,10 @@
       ],
       "support": "untested",
       "previous": "4.16336.0",
-      "changes": 133,
+      "changes": 132,
       "categories": {
         "binary": 4,
-        "cli": 7,
+        "cli": 6,
         "config": 10,
         "network": 81,
         "prompt": 3,
@@ -5507,15 +6588,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 15,
-        "notable": 118
+        "notable": 117
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1013 −924 chars)",
+        "Injected context changed (+94 −22 chars)",
         "System prompt changed",
-        "System prompt changed (+1506 −1414 chars)"
+        "System prompt changed (+275 −198 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 996455044,
+          "after": 977346746
+        }
+      }
     },
     {
       "harness": "claude",
@@ -5541,9 +6629,17 @@
       },
       "undocumented": 1,
       "highlights": [
-        "fastMode description changed (+132 −72 chars)"
+        "fastMode description changed (+49 −0 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 323686048,
+          "after": 323702464
+        }
+      },
+      "note": "Added fast mode on Vertex in the global, us and eu regions, falling back to standard speed if Vertex refuses it"
     },
     {
       "harness": "pi",
@@ -5576,7 +6672,14 @@
         "Telemetry surface no longer sent: traces/execute_tool {target}",
         "Caching across_turns: none → {\"breakpoints\":[[],[],[]],\"stable_cache_key\":false,\"stabl…"
       ],
-      "signing": null
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 114159943,
+          "after": 115241410
+        }
+      }
     },
     {
       "harness": "t3",
@@ -5634,11 +6737,18 @@
       },
       "undocumented": 22,
       "highlights": [
-        "Injected context changed (+1013 −924 chars)",
-        "Interactive session's injected context changed (+1013 −924 chars)",
-        "Interactive system prompt changed (+459 −418 chars)"
+        "Injected context changed (+94 −22 chars)",
+        "Interactive session's injected context changed (+94 −22 chars)",
+        "Interactive system prompt changed (+86 −51 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 321995200,
+          "after": 323686048
+        }
+      }
     },
     {
       "harness": "copilot",
@@ -5667,11 +6777,18 @@
       },
       "undocumented": 9,
       "highlights": [
-        "System prompt changed (+289 −271 chars)",
-        "System prompt changed (+652 −464 chars)",
-        "fetch_copilot_cli_documentation tool description changed (+217 −116 chars)"
+        "System prompt changed (+79 −67 chars)",
+        "System prompt changed (+227 −71 chars)",
+        "fetch_copilot_cli_documentation tool description changed (+169 −86 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 191788640,
+          "after": 196220960
+        }
+      }
     },
     {
       "harness": "codex-desktop",
@@ -5684,13 +6801,13 @@
       ],
       "support": "untested",
       "previous": "26.1029.70936",
-      "changes": 30,
+      "changes": 28,
       "categories": {
         "binary": 2,
         "cli": 7,
         "config": 12,
         "network": 1,
-        "prompt": 3,
+        "prompt": 1,
         "request": 1,
         "storage": 4
       },
@@ -5698,15 +6815,22 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 24,
-        "notable": 6
+        "notable": 4
       },
       "undocumented": null,
       "highlights": [
-        "Injected context changed (+1135 −1135 chars)",
-        "System prompt changed (+429 −392 chars)",
-        "System prompt changed (+107 −107 chars)"
+        "System prompt changed (+34 −0 chars)",
+        "New setting: model_providers.<name>.gateway_oauth.credentials_store",
+        "Network request no longer made: POST chatgpt.com/ces/statsc/flush"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 1962067953,
+          "after": 2000776453
+        }
+      }
     },
     {
       "harness": "copilot",
@@ -5733,7 +6857,14 @@
       "highlights": [
         "On-disk logs path changed"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 191788640,
+          "after": 191788640
+        }
+      }
     },
     {
       "harness": "copilot",
@@ -5770,7 +6901,14 @@
         "Telemetry surface no longer sent: metrics/gen_ai.client.inference.usage.cache_write.input_tokens",
         "Telemetry surface no longer sent: metrics/gen_ai.client.inference.usage.reasoning.output_tokens"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 181873376,
+          "after": 191788640
+        }
+      }
     },
     {
       "harness": "codex",
@@ -5799,11 +6937,18 @@
       },
       "undocumented": 17,
       "highlights": [
-        "Injected context changed (+47 −53 chars)",
+        "Injected context changed (+7 −13 chars)",
         "New setting: model_providers.<name>.gateway_oauth.credentials_store",
         "New command at turn: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (linux/amd64)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 268972064,
+          "after": 270815376
+        }
+      }
     },
     {
       "harness": "claude",
@@ -5835,7 +6980,14 @@
         "tengu_api_before_normalize telemetry event field rh added",
         "tengu_api_cache_breakpoints telemetry event field rh added"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 319598464,
+          "after": 321995200
+        }
+      }
     },
     {
       "harness": "gemini",
@@ -5892,7 +7044,14 @@
         "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-fs-observation-policy: {\"name\":\"@deepseek-ai/dsh-fs-observation-policy\",\"version… → none",
         "Model parameter dsh_plugin_packages.packages.@deepseek-ai/dsh-tool-executor-native: none → {\"name\":\"@deepseek-ai/dsh-tool-executor-native\",\"version\"…"
       ],
-      "signing": null
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 75972,
+          "after": 76416
+        }
+      }
     },
     {
       "harness": "t3",
@@ -5943,11 +7102,18 @@
       },
       "undocumented": 26,
       "highlights": [
-        "attributionProject description changed (+179 −139 chars)",
-        "attributionProjectPolicy.default description changed (+185 −145 chars)",
-        "cleanupPeriodDays description changed (+276 −198 chars)"
+        "attributionProject description changed (+44 −10 chars)",
+        "attributionProjectPolicy.default description changed (+44 −10 chars)",
+        "cleanupPeriodDays description changed (+66 −0 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 312806400,
+          "after": 319598464
+        }
+      }
     },
     {
       "harness": "claude",
@@ -5976,11 +7142,18 @@
       },
       "undocumented": 4,
       "highlights": [
-        "Interactive system prompt changed (+265 −188 chars)",
-        "System prompt changed (+265 −188 chars)",
+        "Interactive system prompt changed (+65 −0 chars)",
+        "System prompt changed (+65 −0 chars)",
         "New telemetry field: anthropic.custom_base_url on logs/api_request"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 310114176,
+          "after": 312806400
+        }
+      }
     },
     {
       "harness": "pi",
@@ -6052,7 +7225,14 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 310114176,
+          "after": 310114176
+        }
+      }
     },
     {
       "harness": "claude",
@@ -6081,11 +7261,18 @@
       },
       "undocumented": null,
       "highlights": [
-        "Interactive system prompt changed (+0 −94 chars)",
-        "System prompt changed (+0 −94 chars)",
-        "bashEditDiffEnabled description changed (+201 −141 chars)"
+        "Interactive system prompt changed (+0 −80 chars)",
+        "System prompt changed (+0 −80 chars)",
+        "bashEditDiffEnabled description changed (+82 −33 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 278848096,
+          "after": 310114176
+        }
+      }
     },
     {
       "harness": "claude",
@@ -6115,11 +7302,18 @@
       },
       "undocumented": 26,
       "highlights": [
-        "Injected context changed (+0 −49 chars)",
-        "Interactive session's injected context changed (+0 −49 chars)",
-        "Interactive system prompt changed (+188 −49 chars)"
+        "Injected context changed (+0 −47 chars)",
+        "Interactive session's injected context changed (+0 −47 chars)",
+        "Interactive system prompt changed (+155 −47 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 275988512,
+          "after": 278848096
+        }
+      }
     },
     {
       "harness": "codex",
@@ -6151,7 +7345,14 @@
         "Telemetry surface no longer sent: traces/thread/read",
         "Flag removed: `codex queue --add-dir`"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 261834624,
+          "after": 268972064
+        }
+      }
     },
     {
       "harness": "dsh",
@@ -6274,10 +7475,17 @@
       "undocumented": 11,
       "highlights": [
         "Telemetry surface no longer sent: traces/codex.turn_input/events/event otel/src/events/session_telemetry.rs",
-        "Injected context changed (+53 −47 chars)",
+        "Injected context changed (+13 −7 chars)",
         "New telemetry surface: traces/run_hooks_and_record_inputs/events/event otel/src/events/session_telemetry.rs (18 fields)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 260293200,
+          "after": 261834624
+        }
+      }
     },
     {
       "harness": "claude",
@@ -6303,11 +7511,18 @@
       },
       "undocumented": 6,
       "highlights": [
-        "sandbox.credentials.envVars[].name description changed (+26 −0 chars)",
-        "sandbox.credentials.files[].path description changed (+82 −212 chars)",
+        "sandbox.credentials.envVars[].name description changed (+24 −0 chars)",
+        "sandbox.credentials.files[].path description changed (+59 −166 chars)",
         "New environment variable: CLAUDE_CODE_HOST_GUARDS_ARTIFACTS_MCP"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 276185504,
+          "after": 275988512
+        }
+      }
     },
     {
       "harness": "claude",
@@ -6340,11 +7555,18 @@
       },
       "undocumented": 14,
       "highlights": [
-        "Injected context changed (+689 −492 chars)",
-        "Interactive session's injected context changed (+689 −492 chars)",
-        "Bash tool description changed (+392 −235 chars)"
+        "Injected context changed (+193 −30 chars)",
+        "Interactive session's injected context changed (+193 −30 chars)",
+        "Bash tool description changed (+175 −45 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 274068224,
+          "after": 276185504
+        }
+      }
     },
     {
       "harness": "claude",
@@ -6375,9 +7597,16 @@
       "highlights": [
         "Injected context changed (+7 −0 chars)",
         "Interactive session's injected context changed (+7 −0 chars)",
-        "Bash tool description changed (+362 −279 chars)"
+        "Bash tool description changed (+72 −0 chars)"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 275923296,
+          "after": 274068224
+        }
+      }
     },
     {
       "harness": "codex",
@@ -6412,6 +7641,13 @@
         "Behaviour: subagents system 4 text changed"
       ],
       "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 249952688,
+          "after": 260293200
+        }
+      },
       "attempted_at": "2026-11-13T13:31:22.631672064Z",
       "attempts": 2
     },
@@ -6443,11 +7679,18 @@
       },
       "undocumented": 10,
       "highlights": [
-        "Bash tool description changed (+281 −0 chars)",
+        "Bash tool description changed (+234 −0 chars)",
         "Usage of `claude ultrareview` removed",
         "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<uuid>/filechanged-hook-0.sh → <claude-config>/session-env/<session>/filechanged-hook-0.sh"
       ],
-      "signing": "valid"
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 274675680,
+          "after": 275923296
+        }
+      }
     }
   ]
 }
