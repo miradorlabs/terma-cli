@@ -300,7 +300,7 @@ func TestRelayIdleExitWaitsForABusyBackfill(t *testing.T) {
 	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("tok\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	why, _, _ := watch(ctx, r, stateDir, time.Nanosecond, busy.Load, served, nil)
+	why, _, _ := watch(ctx, r, stateDir, nil, time.Nanosecond, busy.Load, served, nil)
 	if why != stopAsked {
 		t.Fatalf("watch stopped for %v while the backfill was busy, want only when asked", why)
 	}

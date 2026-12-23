@@ -20,6 +20,8 @@ const (
 	followPoll = 25 * time.Millisecond
 )
 
+const routingLockWait = time.Second
+
 func lock(ctx context.Context, dir string, poll time.Duration, marker string) (unlock func(), busy bool, err error) {
 	path := filepath.Join(dir, LockFile)
 	unlock, err = flock.TryLock(path)

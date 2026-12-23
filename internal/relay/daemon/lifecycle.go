@@ -151,7 +151,7 @@ func EnsureRoutingRelay(stateDir, version string) error {
 		return nil
 	}
 	dir := claim.Dir(stateDir)
-	if preRoutingGone(dir) {
+	if PreRoutingGone(dir) {
 		return nil
 	}
 	Supersede(stateDir, version)
@@ -169,7 +169,7 @@ func EnsureRoutingRelay(stateDir, version string) error {
 			}
 		}
 	}
-	if preRoutingGone(dir) {
+	if PreRoutingGone(dir) {
 		return nil
 	}
 	return errors.New("a pre-routing relay is still running and must stop before activating project routing")
@@ -200,7 +200,7 @@ func WithRoutingRelayGate(stateDir, version string, fn func() error) error {
 			return runUnderRelayGate(stateDir, version, dir, unlock, stoppedRelay, fn)
 		}
 	}
-	if !preRoutingGone(dir) {
+	if !PreRoutingGone(dir) {
 		return errors.New("a pre-routing relay is still running and must stop before activating project routing")
 	}
 	return errors.New("the running relay did not release its lock in time; retry once it stops")
@@ -238,17 +238,19 @@ func stopAndLock(dir string, wait time.Duration) (func(), bool) {
 	}
 }
 
-func preRoutingGone(dir string) bool {
+func PreRoutingGone(dir string) bool {
 	if !Running(dir) {
 		return true
 	}
-	info, ok := RunningRelay(dir)
-	return ok && info.Routing
+	if info, ok := RunningRelay(dir); ok {
+		return info.Routing
+	}
+	return flock.Held(filepath.Join(dir, RoutingLockFile))
 }
 
 func awaitPreRoutingGone(dir string, wait time.Duration) bool {
 	for deadline := time.Now().Add(wait); ; time.Sleep(25 * time.Millisecond) {
-		if preRoutingGone(dir) {
+		if PreRoutingGone(dir) {
 			return true
 		}
 		if time.Now().After(deadline) {

@@ -7,3 +7,5 @@ handoff-finding-ensure-wrong-pid	pass
 handoff-finding-stale-follow-orphan	pass	NoOrphanedHandoff
 handoff-finding-update-gate-orphan	pass	NoOrphanedHandoff
 handoff-finding-gate-stale-pid	pass
+handoff-record-lost-claims	pass
+handoff-record-lost-gate	pass

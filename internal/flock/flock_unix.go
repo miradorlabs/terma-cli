@@ -84,6 +84,15 @@ func tryLock(path string) (func(), error) {
 	return l.release, nil
 }
 
+func heldElsewhere(path string) bool {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	return isBusy(syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB))
+}
+
 func isBusy(err error) bool {
 	return errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN)
 }

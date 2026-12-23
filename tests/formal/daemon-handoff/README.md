@@ -4,7 +4,7 @@ One TLA+ model (`DaemonHandoff.tla`) covering the relay daemon's singleton locki
 
 Why TLA+ / TLC: daemon handoff and shutdown coordinate independent OS processes, file locks (`daemon.lock`, `follower.lock`, `service-wait.lock`, `update/run.lock`), signal/file messages (`SIGTERM`, `daemon.json`, `replace`, `stop`), and concurrent goroutines (HTTP connections, held parts, outbox senders, self-updater). Failures occur only on narrow cross-process and goroutine interleavings that unit tests rarely schedule.
 
-Sync commit: `82ba0182` (`main`, which includes the Finding F1, F2 and F4 fixes) plus the Finding F3 fix (a relay that updated itself hands over to a `--follow` relay, which waits out a concurrent `WithRoutingRelayGate`).
+Sync commit: `82ba0182` (`main`, which includes the Finding F1, F2 and F4 fixes) plus the Finding F3 fix (a relay that updated itself hands over to a `--follow` relay, which waits out a concurrent `WithRoutingRelayGate`) and the lost-record fix (`routing.lock`, and a relay that writes a lost `daemon.json` back).
 
 ## Properties checked
 
@@ -14,6 +14,7 @@ Sync commit: `82ba0182` (`main`, which includes the Finding F1, F2 and F4 fixes)
 | `RoutingGateExclusive` | While `WithRoutingRelayGate` runs `PurgeOldOutbox` and `fn()`, no pre-routing or routing relay is active or can start, and the gate holds `daemon.lock`. | A live relay writes or drains outbox files concurrently with routing-state migration or `PurgeOldOutbox`. |
 | `NoOrphanedHandoff` (liveness) | Whenever a live relay stops due to `stopReplaced` or `stopUpdated`/`stopUpdatedByAnother` while setup is still present, either the service supervisor or a `--follow` / `afterRelay` replacement starts cleanly — telemetry is never left permanently dead. | Silent loss of all local OTLP telemetry after an upgrade or hook supersede until another command happens to respawn the relay. |
 | `NoWrongPIDSignaled` | `Stop`, `stopAndLock`, `EnsureRoutingRelay`, `StopFile`, and `ReplaceFile` PID matching never signal a stale crashed PID or a freshly restarted newer/routing relay. | Killing an unrelated process (if a crashed PID was recycled) or killing the brand-new routing-capable relay that just replaced an older one. |
+| `ClaimsMatchRelay` | Hooks write claims for a routing-capable relay and withhold them from a pre-routing one, whether or not `daemon.json` is readable. | A routing relay holds every record because no claim names its project, or a pre-routing relay sends claimed records to the wrong project. |
 | `NoNonPolicyHoldDroppedByUpdate` | Self-update `Quiesce` / `QuiesceDroppingPolicyWaits` never exits while non-policy held parts remain (`heldRegular > 0`) or HTTP exports are in flight. | Self-update drops unclaimed trace/session spans that still had time to be claimed. |
 | `NoPostEngineExport` | `open.Wait()` finishes closing every accepted HTTP connection before `cancel()` stops `r.Run(engineCtx)`. | In-flight HTTP export calls `r.hold()` or `r.sender()` (`r.wg.Add(1)`) concurrently with `dropHeldAtExit()` / `r.wg.Wait()`. |
 | `SelfUpdateNoClobber` | `selfupdate.auto` / `Apply` never overwrites a binary already replaced on disk by another install (`c.Replaced(exe)`). | Relay self-update downgrades or clobbers a concurrent `terma update` or package-manager upgrade. |
@@ -31,6 +32,8 @@ Sync commit: `82ba0182` (`main`, which includes the Finding F1, F2 and F4 fixes)
 | `RelayFollowTimeout` / `RelayWaitSigterm` | `internal/relay/daemon/follow.go:38,51-66`, `internal/relay/daemon/lock.go:12-14` (`replacedMaxWait + followSlack` wait; at the deadline the follower releases `FollowLockFile`, rereads `FollowAskedFile` and takes the lock back on a change; `ctx.Done()`) |
 | `RelayClearStaleRunFile` | `internal/relay/daemon/run.go:91-115` (`os.Remove(RunFile)`, `Token`, `listen`, `relay.New`) |
 | `RelayWriteRunFile` | `internal/relay/daemon/run.go:121-125` (`WriteFileAtomicNoSync(RunFile, RunInfo{..., Routing: true})`) |
+| `RunFileLost` / `RelayRestoreRunFile` | `daemon.json` emptied, removed or never written; `internal/relay/daemon/run.go:338` (`watch` writes the record back each tick) |
+| `RoutingLockHeld` / `PreRoutingGone` | `internal/relay/daemon/run.go:95-100` (`RoutingLockFile`), `internal/relay/daemon/lifecycle.go:241-249`, `internal/cli/hook.go:170-173` |
 | `RelayWatchSetupGone` / `Sigterm` / `StopFile` / `ReplaceFile` | `internal/relay/daemon/run.go:289-320,345-354` (`watch`, `requested`) |
 | `RelayWatchReceiveUpdate` / `UpdateQuiesce` / `ReplaceExit` / `ServeFailed` | `internal/relay/daemon/run.go:301-334`, `internal/relay/run.go:135-170` (`Quiesce`, `QuiesceDroppingPolicyWaits`, `Holding`) |
 | `RelayFastUnlinkRunFile` / `RelayUnlockAndExit` | `internal/relay/daemon/run.go:60-62,90,125` (`Result.Restart()`, LIFO defers `os.Remove(RunFile)` then `unlock()`) |
@@ -39,7 +42,7 @@ Sync commit: `82ba0182` (`main`, which includes the Finding F1, F2 and F4 fixes)
 | `HookStart` / `HookTryLock` / `HookSupersedeRead` / `HookSupersedeAct` | `internal/relay/daemon/lifecycle.go:95-143, 260-275` (`SpawnFrom`, `supersede`, `askToFollow` in `follow.go:17-19`, `serviceWaiting`, `follow`) |
 | `SupervisorStartChild` / `SupervisorObserveExit` | `internal/relay/daemon/supervise.go:19-71`, `internal/cli/relay_supervise.go:53-70`, `internal/relay/service/launchd.go:36`, `internal/relay/service/systemd.go:18` |
 | `StopStart` / `StopPidRead` / `StopPidSettle` / `StopSendSignal` / `StopWaitFinish` | `internal/relay/daemon/lifecycle.go:25-91` (`Stop`, `relayPID`, `settle`, `recordedPID`) |
-| `GateStart` / `GateEnsure*` | `internal/relay/daemon/lifecycle.go:149-176, 241-258` (`EnsureRoutingRelay`, `preRoutingGone`, `awaitPreRoutingGone`) |
+| `GateStart` / `GateEnsure*` | `internal/relay/daemon/lifecycle.go:149-176, 241-260` (`EnsureRoutingRelay`, `PreRoutingGone`, `awaitPreRoutingGone`) |
 | `GateTryLock` / `GateStopAndLock*` / `GateFinishAndUnlock` / `GateRestartRelay` | `internal/relay/daemon/lifecycle.go:178-239` (`WithRoutingRelayGate`, `runUnderRelayGate` with `os.Remove(RunFile)` at line 216, `stopAndLock`) |
 | `ShutCloseListener` / `ShutAwaitFresh` | `internal/relay/daemon/run.go:166-170`, `internal/relay/daemon/accept.go:18-71` (`ln.Close`, `<-served`, `accepted.await`) |
 | `ShutHttpTimeout` / `ShutOpenDone` / `Http*` | `internal/relay/daemon/run.go:129-143,171-177`, `internal/relay/relay.go:202-229` (`srv.Shutdown`, `srv.Close`, `open.Wait`, `r.refusing`, `cancel()`) |
@@ -116,23 +119,27 @@ During modeling of `handoff-twin-follow-handoff`, TLC also showed that because `
 
 ## Expected verdicts
 
-`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 18 per-rule vacuity checks.
+`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 21 per-rule vacuity checks.
 
 | Config | Expect | Purpose |
 |---|---|---|
 | `handoff-safety-core` | `pass` | Multi-process safety (`NoSplitBrain`, `RoutingGateExclusive`, `NoWrongPIDSignaled`, deadlock-freedom) across pre-routing relay, `WithRoutingRelayGate`, `Stop(dir)`, supersede/`--follow`, SIGKILL crash + `settle()`, and setup removal. |
-| `handoff-chart-small` | `pass` | Chart-sized (`<= 500` states, 262 distinct states) pre-routing supersede + `WithRoutingRelayGate` config for clean `statechart` visualization. |
+| `handoff-chart-small` | `pass` | Chart-sized (`<= 500` states, 263 distinct states) pre-routing supersede + `WithRoutingRelayGate` config for clean `statechart` visualization. |
 | `handoff-liveness-service` | `pass` (`NoOrphanedHandoff`) | `LiveSpec` service-supervised lifecycle: hook-to-waiting-service handoff (`ServiceWaitFile` suppresses `--follow`), `stopReplaced` supervisor restart, and `stopUpdated` supervisor restart. |
 | `handoff-shutdown-update` | `pass` (`GracefulShutdownTerminates`) | `LiveSpec` full graceful shutdown + self-update: `fresh`/`inflight`/`idle_keepalive` HTTP conns, regular + policy-wait holds, `Quiesce`/`QuiesceDroppingPolicyWaits`, sleeping/keyless/backoff/posting outbox senders, `Updater.Run`, external binary replacement, `Stop`, `stopServeFailed`, and `stopSetupGone`. |
 | `handoff-finding-ensure-wrong-pid` | `pass` | Regression for fixed Finding F1: `awaitPreRoutingGone` times out as a routing relay takes over, and `EnsureRoutingRelay` never signals the routing relay. |
 | `handoff-finding-stale-follow-orphan` | `pass` (`NoOrphanedHandoff`) | Regression for fixed Finding F2: a `--follow` process still holds `follower.lock` after another relay took `daemon.lock`, a newer hook supersedes that relay while it holds parts, and the follower extends its wait at its deadline so it takes over. |
 | `handoff-finding-update-gate-orphan` | `pass` (`NoOrphanedHandoff`) | Regression for fixed Finding F3: a `stopUpdated` hook relay exits while `WithRoutingRelayGate` (with `stoppedRelay == false`) takes `daemon.lock` before or after `afterRelay` starts its replacement, and the `--follow` replacement takes over once the gate lets go. |
 | `handoff-finding-gate-stale-pid` | `pass` | Regression for fixed Finding F4: a crashed relay leaves `daemon.json`, `WithRoutingRelayGate` takes `daemon.lock` and clears it, and a concurrent `Stop`/`relayPID` never signals the crashed PID. |
+| `handoff-record-lost-claims` | `pass` | `daemon.json` is lost under a pre-routing relay and under the routing relay that replaces it: hooks withhold claims from the first and write them for the second. |
+| `handoff-record-lost-gate` | `pass` | `daemon.json` is lost under a routing relay while `WithRoutingRelayGate` stops it: the relay writes the record back, so `stopAndLock` finds its PID. |
 
 Vacuity breaks in `breaks.tsv` prove each guarded invariant/property fails on its own mirrored break:
 - `noRelayLock` -> `fail:NoSplitBrain`
 - `gateSkipsLock` -> `fail:RoutingGateExclusive`
 - `noSettleCheck`, `noRequestedPidCheck`, `gateKeepsStaleRunFile`, `ensureSignalsAnyRelay` -> `fail:NoWrongPIDSignaled`
+- `noRoutingLock`, `lostRecordReadsAsRouting` -> `fail:ClaimsMatchRelay`
+- `noRecordRestore` -> `fail:Deadlock`
 - `noFollowOnSupersede`, `staleFollowerBlocks`, `noServiceRestartOnReplaced`, `noAfterRelaySpawn`, `afterRelaySpawnFrom` -> `fail:NoOrphanedHandoff`
 - `noSrvCloseOnTimeout`, `noGraceCancel`, `updaterBlockingSend` -> `fail:Deadlock`
 - `noStopChanWake` -> `fail:SleepingSenderExitsBeforeGrace`
@@ -151,7 +158,7 @@ tests/formal/run.sh daemon-handoff breaks       # breaks.tsv only
 tests/formal/run.sh daemon-handoff one handoff-finding-ensure-wrong-pid
 ```
 
-Total runtime across all 8 configs and 18 vacuity breaks is ~1.8 minutes on a `large` Boat sandbox (8 vCPU, 16 GB RAM).
+Total runtime across all 10 configs and 21 vacuity breaks is ~1.8 minutes on a `large` Boat sandbox (8 vCPU, 16 GB RAM).
 
 ## Bounds and assumptions
 

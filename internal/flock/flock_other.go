@@ -13,4 +13,6 @@ func lock(ctx context.Context, _ string) (func(), error) {
 
 func tryLock(string) (func(), error) { return func() {}, nil }
 
+func heldElsewhere(string) bool { return false }
+
 func isBusy(error) bool { return false }

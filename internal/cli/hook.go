@@ -167,13 +167,9 @@ func (app *App) hookProfile() dispatch.Profile {
 	if p.ServerKey = lane == sendas.NoPersonLane; !p.ServerKey {
 		p.Account = lane
 	}
-	if p.Routing.Usable() && daemon.Running(claim.Dir(app.stateDir)) {
-		if info, ok := daemon.RunningRelay(claim.Dir(app.stateDir)); !ok || !info.Routing {
-			if ok {
-				daemon.Supersede(app.stateDir, app.version)
-			}
-			p.Routing.WithholdPlacements = true
-		}
+	if p.Routing.Usable() && !daemon.PreRoutingGone(claim.Dir(app.stateDir)) {
+		daemon.Supersede(app.stateDir, app.version)
+		p.Routing.WithholdPlacements = true
 	}
 	return p
 }

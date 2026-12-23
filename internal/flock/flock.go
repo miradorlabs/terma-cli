@@ -24,6 +24,10 @@ func TryLock(path string) (unlock func(), err error) {
 	return tryLock(path)
 }
 
+func Held(path string) bool {
+	return heldElsewhere(path)
+}
+
 func IsBusy(err error) bool {
 	return isBusy(err)
 }

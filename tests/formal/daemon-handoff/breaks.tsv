@@ -17,3 +17,6 @@ handoff-shutdown-update	noStopChanWake	SleepingSenderExitsBeforeGrace	fail:Sleep
 handoff-shutdown-update	cancelBeforeOpenWait	NoPostEngineExport	fail:NoPostEngineExport	invariant
 handoff-shutdown-update	quiesceDropsRegularHold	NoNonPolicyHoldDroppedByUpdate	fail:NoNonPolicyHoldDroppedByUpdate	invariant
 handoff-shutdown-update	noReplacedCheck	SelfUpdateNoClobber	fail:SelfUpdateNoClobber	invariant
+handoff-record-lost-claims	noRoutingLock	ClaimsMatchRelay	fail:ClaimsMatchRelay	invariant
+handoff-record-lost-claims	lostRecordReadsAsRouting	ClaimsMatchRelay	fail:ClaimsMatchRelay	invariant
+handoff-record-lost-gate	noRecordRestore	NoDeadlock	fail:Deadlock	deadlock
