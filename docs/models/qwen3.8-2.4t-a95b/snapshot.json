@@ -23,6 +23,7 @@
       "medium",
       "low"
     ],
+    "retires_at": "2027-01-19",
     "tool_calling": true
   },
   "provenance": {
@@ -57,6 +58,9 @@
         "medium",
         "low"
       ]
+    },
+    "retires_at": {
+      "openrouter": "2027-01-19"
     },
     "tool_calling": {
       "openrouter": true
