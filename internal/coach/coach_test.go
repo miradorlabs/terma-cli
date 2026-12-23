@@ -360,6 +360,66 @@ func TestAnUndeliveredWriteIsNotRecorded(t *testing.T) {
 	}
 }
 
+func TestAFailedStartIsRetriedByTheNextTake(t *testing.T) {
+	s := open(t, t.TempDir())
+	start(s)
+	closed := errors.New("broken pipe")
+	if err := s.Start(prof, func(string) error { return closed }); !errors.Is(err, closed) {
+		t.Fatalf("start = %v", err)
+	}
+	if out := take(s); !strings.HasPrefix(out, coreOpening) {
+		t.Fatalf("take after a failed start = %q", out)
+	}
+	if out := take(s); out != "" {
+		t.Fatalf("second take = %q", out)
+	}
+}
+
+func TestAStartKilledDuringItsWriteIsRetriedByTheNextTake(t *testing.T) {
+	s := open(t, t.TempDir())
+	start(s)
+	var during []byte
+	if err := s.Start(prof, func(string) error {
+		var err error
+		during, err = os.ReadFile(s.path())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.path(), during, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := take(s); !strings.HasPrefix(out, coreOpening) {
+		t.Fatalf("take after a killed start = %q", out)
+	}
+	if out := take(s); out != "" {
+		t.Fatalf("second take = %q", out)
+	}
+}
+
+func TestAVersionOnlyChangeReplacesTheGuideOnce(t *testing.T) {
+	s := open(t, t.TempDir())
+	start(s)
+	path := t.TempDir() + "/coach.md"
+	next := strings.Replace(string(guideData(t)), "version: 10", "version: 11", 1)
+	if err := os.WriteFile(path, []byte(next), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UseGuide(s.StateDir, path); err != nil {
+		t.Fatal(err)
+	}
+	s.Now = s.Now.Add(time.Minute)
+	if out := take(s); !strings.HasPrefix(out, replacesLine+"\n\nTerma coach v11 is observing this session") {
+		t.Fatalf("take after a version-only change = %q", out)
+	}
+	if out := take(s); out != "" {
+		t.Fatalf("second take = %q", out)
+	}
+	if g, ok := SessionGuide(s.StateDir, s.Lane, s.ID, s.Now); !ok || g.Version != 11 {
+		t.Fatalf("guide in force = %+v, %v; want v11", g, ok)
+	}
+}
+
 func TestTheWriterRunsOnceEvenWithNothingToDeliver(t *testing.T) {
 	delivered := open(t, t.TempDir())
 	start(delivered)

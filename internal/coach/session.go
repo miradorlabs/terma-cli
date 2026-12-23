@@ -203,6 +203,7 @@ func (s Session) deliver(p Profile, always bool, write func(string) error) error
 	var written bool
 	var failed error
 	_ = s.update(func(st *state, save func() error) error {
+		st.Resend = st.Resend || always
 		if err := save(); err != nil {
 			return err
 		}
@@ -210,11 +211,11 @@ func (s Session) deliver(p Profile, always bool, write func(string) error) error
 		if !d.Loaded() {
 			return nil
 		}
-		text := sumOf(d.text())
-		if !always && !st.Resend && st.Text == text && st.OptedIn.Equal(s.OptedIn) {
+		guide := d.render(p)
+		text := sumOf(guide)
+		if !st.Resend && st.Text == text && st.OptedIn.Equal(s.OptedIn) {
 			return nil
 		}
-		guide := d.render(p)
 		if st.Text != "" && st.Text != text {
 			guide = Join(replacesLine, guide)
 		}
