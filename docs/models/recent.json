@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T22:52:31.760518475Z",
+  "generated_at": "2026-12-23T23:51:59.881575676Z",
   "events": [
+    {
+      "at": "2026-12-23T23:51:59.881575676Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 943,718 → 4,096"
+      ]
+    },
     {
       "at": "2026-12-23T22:52:31.760518475Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1916,19 +1927,6 @@
         "Replacement: now gemini-3.8-flash (gemini-2.5-pro is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.8-flash.)",
         "Retires: now 2026-12-01",
         "Status: now retired"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-2.5-flash-lite",
-      "vendor": "google",
-      "name": "Gemini 2.5 Flash-Lite",
-      "event": "listed",
-      "changes": 8,
-      "highlights": [
-        "Listed by its vendor again",
-        "Description: now Our most cost-efficient multimodal model, offering the fastest performance for high-frequency, lightweight tasks. Gemini 2.5 Flash-Lite is best for high-volume classification, simple data extraction, and extremely low-latency applications where budget and speed are the primary constraints.",
-        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
       ]
     }
   ]
