@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	fakeWindow      = 10 * 24 * time.Hour
+	fakeSessionLife = 10 * 24 * time.Hour
 	fakeOlderWindow = RefreshBudget + time.Second
 	fakeURL         = "http://auth.test"
 )
@@ -42,7 +42,9 @@ type rotationServer struct {
 	current    string
 	previous   string
 	previousAt time.Time
+	expiresAt  time.Time
 	issued     map[string]bool
+	answers    int
 	expiresIn  int
 	reuses     int
 	requests   []presented
@@ -63,6 +65,12 @@ func (s *rotationServer) refuse(w http.ResponseWriter, path string) {
 	_, _ = io.WriteString(w, `{"error":{"code":"UNAUTHENTICATED","message":"invalid refresh token"}}`)
 }
 
+func (s *rotationServer) rotate(now time.Time) {
+	s.current = fmt.Sprintf("refresh-%d", len(s.issued))
+	s.issued[s.current] = true
+	s.expiresAt = now.Add(fakeSessionLife)
+}
+
 func (s *rotationServer) serve(w http.ResponseWriter, path string, body tokenRequest, bearer string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -73,9 +81,7 @@ func (s *rotationServer) serve(w http.ResponseWriter, path string, body tokenReq
 	} else if path == tokenPath && now.Sub(first) > RefreshBudget {
 		s.lateToOld++
 	}
-	window := fakeWindow
 	if s.older {
-		window = fakeOlderWindow
 		if path == recoverPath {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = io.WriteString(w, missingCredential)
@@ -86,23 +92,24 @@ func (s *rotationServer) serve(w http.ResponseWriter, path string, body tokenReq
 	case !s.issued[token]:
 		s.refuse(w, path)
 		return
-	case s.revoked:
+	case s.revoked, !s.expiresAt.IsZero() && !now.Before(s.expiresAt):
 		s.refuse(w, path)
 		return
 	case token == s.current:
 		s.previous, s.previousAt = token, now
-	case token == s.previous && now.Sub(s.previousAt) <= window:
+		s.rotate(now)
+	case token == s.previous && s.older && now.Sub(s.previousAt) <= fakeOlderWindow:
+		s.rotate(now)
+	case token == s.previous && !s.older:
 	default:
 		s.reuses++
 		s.revoked = true
 		s.refuse(w, path)
 		return
 	}
-	n := len(s.issued)
-	s.current = fmt.Sprintf("refresh-%d", n)
-	s.issued[s.current] = true
+	s.answers++
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"access_token": fmt.Sprintf("access-%d", n), "refresh_token": s.current, "token_type": "Bearer",
+		"access_token": fmt.Sprintf("access-%d", s.answers), "refresh_token": s.current, "token_type": "Bearer",
 		"expires_in": s.expiresIn, "session_id": "session-test", "family_id": "session-test", "user": map[string]string{"id": "user-1"},
 	})
 }

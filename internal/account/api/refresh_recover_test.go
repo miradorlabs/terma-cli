@@ -63,6 +63,30 @@ func TestASleepInTheMiddleOfARefreshIsRecovered(t *testing.T) {
 	}
 }
 
+func TestALateDuplicateLeavesTheStoredPairUsable(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := newRotationServer()
+		srv.expiresIn = 30
+		c := startProcess(t, signedInDir(t, expiredPair()), &faultyTransport{srv: srv, faults: []fault{{kind: "answer lost"}}})
+		if err := c.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := storedPair(t, c); got.RefreshToken != "refresh-1" {
+			t.Fatalf("stored %s after a lost answer, want the refresh-1 it carried", got.RefreshToken)
+		}
+		srv.serve(httptest.NewRecorder(), tokenPath, tokenRequest{RefreshToken: "refresh-0"}, "")
+		time.Sleep(time.Minute)
+
+		if err := c.Refresh(t.Context()); err != nil {
+			t.Fatalf("the refresh after a late duplicate: %v", err)
+		}
+		if got := storedPair(t, c); got.RefreshToken != "refresh-2" {
+			t.Fatalf("stored %s, want refresh-2", got.RefreshToken)
+		}
+		requireRecovered(t, srv, c)
+	})
+}
+
 func TestAKilledRefreshIsRecoveredByTheNextProcess(t *testing.T) {
 	for _, kind := range []string{"killed before the answer", "killed after the answer"} {
 		for _, later := range []time.Duration{20 * time.Second, 47 * time.Second, 10 * time.Minute, 5 * 24 * time.Hour} {

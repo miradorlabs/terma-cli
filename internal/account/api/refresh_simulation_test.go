@@ -36,7 +36,7 @@ type step struct {
 
 func randomSteps(rng *rand.Rand) []step {
 	pick := func(d ...time.Duration) time.Duration { return d[rng.IntN(len(d))] }
-	left := fakeWindow - 2*24*time.Hour
+	left := fakeSessionLife - 2*24*time.Hour
 	spend := func(d time.Duration) time.Duration {
 		d = min(d, left)
 		left -= d
