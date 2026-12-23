@@ -694,3 +694,63 @@ func enroll(s *State, org, id string) error {
 	_, err := s.Select(project(org, id))
 	return err
 }
+
+func TestAnAccountKeepsItsEnrollmentAcrossAnotherAccountsState(t *testing.T) {
+	t.Parallel()
+	const carolAccount = "00112233445566ff"
+	dir := t.TempDir()
+	switchTo := func(account string, p Project) Project {
+		t.Helper()
+		s, err := Replace(dir, "default", nil, account, func(s *State) error {
+			_, err := s.Select(p)
+			return err
+		})
+		must(t, err)
+		return s.Projects[0]
+	}
+	acme, other := project("acme", "acme-platform"), project("acme", "acme-other")
+	acme.Policy.Revision = 2
+
+	alice := switchTo(testAccount, acme)
+	refreshed, err := Update(dir, "default", Expect{Account: testAccount}, func(s *State) error {
+		_, err := s.ApplyRefresh(Refresh{EnrollmentID: alice.EnrollmentID, Epoch: alice.Epoch, Failure: SignIn, At: now})
+		return err
+	})
+	must(t, err)
+
+	bob := switchTo(bobAccount, acme)
+	if bob.EnrollmentID == alice.EnrollmentID {
+		t.Fatal("bob took over alice's enrollment in the project they share")
+	}
+	if carol := switchTo(carolAccount, acme); carol.EnrollmentID == alice.EnrollmentID || carol.EnrollmentID == bob.EnrollmentID {
+		t.Fatal("carol took over an earlier account's enrollment")
+	}
+	older := acme
+	older.Policy.Revision = 1
+	if _, err := Replace(dir, "default", nil, testAccount, func(s *State) error {
+		_, err := s.Select(older)
+		return err
+	}); err == nil {
+		t.Fatal("alice's enrollment came back under an older policy than the one it was queued under")
+	}
+	back := switchTo(testAccount, acme)
+	if back.EnrollmentID != alice.EnrollmentID {
+		t.Fatal("alice came back to her project under another enrollment, so what she queued has no destination")
+	}
+	if back.Epoch <= refreshed.Projects[0].Epoch || back.SignInNeeded {
+		t.Fatalf("alice's project came back at epoch %d after %d (sign-in needed %v); a refresh from before the switch would apply",
+			back.Epoch, refreshed.Projects[0].Epoch, back.SignInNeeded)
+	}
+	if again := switchTo(bobAccount, acme); again.EnrollmentID != bob.EnrollmentID {
+		t.Fatal("bob came back to his project under another enrollment")
+	}
+
+	if moved := switchTo(testAccount, other); moved.EnrollmentID == alice.EnrollmentID {
+		t.Fatal("alice's other project took over the enrollment of the one she left")
+	}
+	switchTo(bobAccount, acme)
+	switchTo(testAccount, other)
+	if reselected := switchTo(testAccount, acme); reselected.EnrollmentID == alice.EnrollmentID {
+		t.Fatal("alice deselected the project, yet selecting it again revived the enrollment")
+	}
+}

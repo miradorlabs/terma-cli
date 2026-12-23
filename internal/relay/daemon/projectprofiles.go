@@ -18,6 +18,7 @@ type profileRoute struct {
 	ok         bool
 	unreadable bool
 	onDisk     string
+	departed   []routing.Departure
 	loadedAt   time.Time
 }
 
@@ -26,6 +27,12 @@ func (pr profileRoute) mayHold(account string) bool {
 		return pr.st.Account == account
 	}
 	return pr.cfg == nil || pr.unreadable || expectedAccount(pr.cfg) == account || pr.onDisk == account
+}
+
+func (pr profileRoute) mayReturn(account, enrollment string) bool {
+	return slices.ContainsFunc(pr.departed, func(d routing.Departure) bool {
+		return d.Account == account && d.EnrollmentID == enrollment
+	})
 }
 
 func expectedAccount(cfg *config.Config) string {
@@ -86,11 +93,11 @@ func (t *Projects) route(profile string, fresh bool) profileRoute {
 	}
 	pr.loadedAt = now
 	if t.cfg.StateDir == "" || profile == "" {
-		pr.st, pr.cfg, pr.router, pr.ok, pr.unreadable, pr.onDisk = routing.State{}, nil, nil, false, false, ""
+		pr.st, pr.cfg, pr.router, pr.ok, pr.unreadable, pr.onDisk, pr.departed = routing.State{}, nil, nil, false, false, "", nil
 		return *pr
 	}
 	st, found, err := routing.Load(t.cfg.StateDir, profile)
-	pr.unreadable, pr.onDisk = err != nil, st.Account
+	pr.unreadable, pr.onDisk, pr.departed = err != nil, st.Account, st.Departed
 	cfg := t.profileConfig(profile)
 	want := expectedAccount(cfg)
 	switch {
@@ -133,6 +140,7 @@ func (t *Projects) owner(enrollment, account string, fresh bool) (pr profileRout
 			tried[name] = true
 			pr = t.route(name, fresh)
 			if account != "" && !pr.mayHold(account) {
+				waits = waits || pr.mayReturn(account, enrollment)
 				continue
 			}
 			if !pr.ok {

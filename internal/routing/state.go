@@ -23,12 +23,52 @@ func ValidAccount(a string) bool {
 }
 
 type State struct {
-	StateID           string    `json:"state_id,omitempty"`
-	Generation        int64     `json:"generation"`
-	ConsentGeneration int64     `json:"consent_generation,omitempty"`
-	Profile           string    `json:"profile"`
-	Account           string    `json:"account"`
-	Projects          []Project `json:"projects"`
+	StateID           string      `json:"state_id,omitempty"`
+	Generation        int64       `json:"generation"`
+	ConsentGeneration int64       `json:"consent_generation,omitempty"`
+	Profile           string      `json:"profile"`
+	Account           string      `json:"account"`
+	Projects          []Project   `json:"projects"`
+	Departed          []Departure `json:"departed,omitempty"`
+}
+
+type Departure struct {
+	Account        string `json:"account"`
+	EnrollmentID   string `json:"enrollment_id"`
+	OrganizationID string `json:"organization_id"`
+	AuthURL        string `json:"auth_url"`
+	ProjectID      string `json:"project_id"`
+	Personal       bool   `json:"personal,omitempty"`
+	Epoch          int64  `json:"epoch"`
+	Revision       int64  `json:"revision"`
+}
+
+func (s State) departuresTo(account string) []Departure {
+	departed := slices.Clone(s.Departed)
+	if account == s.Account {
+		return departed
+	}
+	for _, t := range s.Projects {
+		departed = append(departed, Departure{
+			Account: s.Account, EnrollmentID: t.EnrollmentID, OrganizationID: t.OrganizationID,
+			AuthURL: t.AuthURL, ProjectID: t.ProjectID, Personal: t.Personal, Epoch: t.Epoch, Revision: t.Policy.Revision,
+		})
+	}
+	return departed
+}
+
+func (s State) enrollmentFor(t Project) (id string, epoch int64, err error) {
+	for _, d := range s.Departed {
+		if d.Account == s.Account && d.OrganizationID == t.OrganizationID && d.AuthURL == t.AuthURL &&
+			d.ProjectID == t.ProjectID && d.Personal == t.Personal {
+			if t.Policy.Revision < d.Revision {
+				return "", 0, errors.New("the project's policy is an older revision than the one this account last had")
+			}
+			return d.EnrollmentID, d.Epoch + 1, nil
+		}
+	}
+	id, err = NewEnrollmentID()
+	return id, 0, err
 }
 
 func (s State) Expect() Expect {
@@ -227,11 +267,11 @@ func (s *State) Select(t Project) (string, error) {
 			return "", errors.New("only one personal project can be selected")
 		}
 	}
-	id, err := NewEnrollmentID()
+	id, epoch, err := s.enrollmentFor(t)
 	if err != nil {
 		return "", err
 	}
-	t.EnrollmentID, t.Epoch, t.Refusals, t.RefusedAt, t.SignInNeeded, t.LastError = id, 0, 0, time.Time{}, false, ""
+	t.EnrollmentID, t.Epoch, t.Refusals, t.RefusedAt, t.SignInNeeded, t.LastError = id, epoch, 0, time.Time{}, false, ""
 	if t.Personal || len(s.Projects) == 0 || !s.Projects[len(s.Projects)-1].Personal {
 		s.Projects = append(s.Projects, t)
 	} else {

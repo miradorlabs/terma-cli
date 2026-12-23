@@ -224,6 +224,36 @@ func TestProjectsKeepQueueWhenNoProfileIsVerifiedForTheAccount(t *testing.T) {
 	}
 }
 
+func TestProjectsKeepADepartedAccountsQueueBesideItsOtherProfile(t *testing.T) {
+	t.Parallel()
+	alice, bob := testAccount("alice"), testAccount("bob")
+	now := time.Now().UTC().Truncate(time.Second)
+	projects, stateDir, _ := multiProfileProjects(t, &sibling{configAccount: alice, stateAccount: alice, state: siblingValid}, testOTLPURL, now)
+	switchWork := func(from, to string, p routing.Project) {
+		t.Helper()
+		writeProfileConfig(t, projects.cfg.Dir, "work", to, testOTLPURL)
+		if _, err := routing.Replace(stateDir, "work", &routing.Expect{Account: from}, to, func(s *routing.State) error {
+			_, err := s.Select(p)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		projects.Invalidate()
+	}
+
+	switchWork(alice, bob, activeProject("", "project-bob", testOrgB, false, now, "github.com/b/r1"))
+	if _, waits := projects.Recheck("e-work", alice).ProjectWaits(); !waits || !projects.Selected("e-work", alice) {
+		t.Fatal("alice's queue was let go while bob uses the profile she may return to")
+	}
+	if projects.Selected("e-never", alice) {
+		t.Fatal("a project alice never left on that profile is held")
+	}
+	switchWork(bob, alice, activeProject("", "project-other", testOrgA, false, now, "github.com/a/r2"))
+	if projects.Selected("e-work", alice) {
+		t.Fatal("alice came back to another project, yet the queue of the one she dropped is held")
+	}
+}
+
 func TestRelayDiscardsDeselectedQueueBesideAnotherAccountsProfile(t *testing.T) {
 	t.Parallel()
 	bob := testAccount("bob")

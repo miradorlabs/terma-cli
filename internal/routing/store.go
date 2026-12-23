@@ -166,7 +166,7 @@ func Create(stateDir, profile, account string, change func(*State) error) (State
 		if ok {
 			return fmt.Errorf("%w: %s", ErrStateExists, profile)
 		}
-		return writeFresh(path, profile, account, 1, 1, change, &out)
+		return writeFresh(path, profile, account, nil, 1, 1, change, &out)
 	})
 	return out, err
 }
@@ -202,7 +202,7 @@ func Replace(stateDir, profile string, expectPrev *Expect, newAccount string, ch
 		} else if err == nil && ok {
 			nextGen, nextConsent = prev.Generation+1, prev.ConsentGeneration+1
 		}
-		return writeFresh(path, profile, newAccount, nextGen, nextConsent, change, &out)
+		return writeFresh(path, profile, newAccount, prev.departuresTo(newAccount), nextGen, nextConsent, change, &out)
 	})
 	return out, err
 }
@@ -224,17 +224,17 @@ func ReplaceCorrupt(stateDir, profile, newAccount string, change func(*State) er
 			}
 			return ErrNoState
 		}
-		return writeFresh(path, profile, newAccount, 1, 1, change, &out)
+		return writeFresh(path, profile, newAccount, nil, 1, 1, change, &out)
 	})
 	return out, err
 }
 
-func writeFresh(path, profile, account string, nextGen, nextConsent int64, change func(*State) error, out *State) error {
+func writeFresh(path, profile, account string, departed []Departure, nextGen, nextConsent int64, change func(*State) error, out *State) error {
 	stateID, err := NewEnrollmentID()
 	if err != nil {
 		return err
 	}
-	s := State{StateID: stateID, Profile: profile, Account: account}
+	s := State{StateID: stateID, Profile: profile, Account: account, Departed: departed}
 	if err := change(&s); err != nil {
 		return err
 	}
@@ -244,6 +244,7 @@ func writeFresh(path, profile, account string, nextGen, nextConsent int64, chang
 	if err := s.check(); err != nil {
 		return err
 	}
+	s.Departed = slices.DeleteFunc(s.Departed, func(d Departure) bool { return d.Account == account })
 	s.Generation = nextGen
 	s.ConsentGeneration = nextConsent
 	return writeAtomic(path, s, out)
