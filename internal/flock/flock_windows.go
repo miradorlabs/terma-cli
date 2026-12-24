@@ -91,6 +91,16 @@ func tryLock(path string) (func(), error) {
 	return func() { unlockFile(f) }, nil
 }
 
+func heldElsewhere(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	var ol windows.Overlapped
+	return isBusy(windows.LockFileEx(windows.Handle(f.Fd()), windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &ol))
+}
+
 func isBusy(err error) bool {
 	return errors.Is(err, windows.ERROR_LOCK_VIOLATION) || errors.Is(err, windows.ERROR_IO_PENDING)
 }

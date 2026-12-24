@@ -221,4 +221,19 @@ func TestHookProfileRelayVersionSkewSupersedesAndWithholdsPlacements(t *testing.
 	if p2.Routing == nil || p2.Routing.WithholdPlacements {
 		t.Fatalf("WithholdPlacements = true for live RunInfo.Routing relay; want false")
 	}
+
+	if err := os.WriteFile(filepath.Join(relayDir, daemon.RunFile), nil, 0o600); err != nil {
+		t.Fatalf("empty RunFile: %v", err)
+	}
+	if p := app.hookProfile(); !p.Routing.WithholdPlacements {
+		t.Fatal("WithholdPlacements = false for a live relay with an empty record that does not hold the routing lock; want true")
+	}
+	unlockRouting, err := flock.TryLock(filepath.Join(relayDir, daemon.RoutingLockFile))
+	if err != nil {
+		t.Fatalf("lock routing: %v", err)
+	}
+	defer unlockRouting()
+	if p := app.hookProfile(); p.Routing.WithholdPlacements {
+		t.Fatal("WithholdPlacements = true for a live relay with an empty record that holds the routing lock; want false")
+	}
 }

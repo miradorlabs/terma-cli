@@ -80,6 +80,8 @@ const labels = {
   RelayWaitSigterm: "waiting relay stops on SIGTERM",
   RelayClearStaleRunFile: "relay clears stale daemon.json and listens",
   RelayWriteRunFile: "relay writes daemon.json and serves",
+  RunFileLost: "daemon.json is emptied or removed under a running relay",
+  RelayRestoreRunFile: "relay writes its daemon.json back",
   RelayCrash: "relay crashes leaving stale daemon.json",
   RelayWatchSetupGone: "relay stops (setup removed)",
   RelayWatchSigterm: "relay receives SIGTERM",

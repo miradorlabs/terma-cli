@@ -6,7 +6,7 @@
 (* graceful shutdown (listener -> fresh conns -> HTTP -> open.Wait ->      *)
 (* engine / outbox senders -> workers.Wait) in terma-cli.                  *)
 (*                                                                         *)
-(* Sync commit: b0533ad9 (F1, F2, F4 fixed) + F3 fix                      *)
+(* Sync commit: b0533ad9 (F1, F2, F4 fixed) + F3 fix + lost-record fix    *)
 (*                                                                         *)
 (* Code map:                                                               *)
 (*   RelayInitCheck             internal/relay/daemon/run.go:63-86         *)
@@ -20,6 +20,10 @@
 (*                              internal/relay/daemon/follow.go:41-44,52-54*)
 (*   RelayClearStaleRunFile     internal/relay/daemon/run.go:91-115        *)
 (*   RelayWriteRunFile          internal/relay/daemon/run.go:121-125       *)
+(*   RelayRestoreRunFile        internal/relay/daemon/run.go:338           *)
+(*   RoutingLockHeld            internal/relay/daemon/run.go:95-100        *)
+(*   PreRoutingGone             internal/relay/daemon/lifecycle.go:241-249 *)
+(*                              internal/cli/hook.go:170-173               *)
 (*   RelayWatch*                internal/relay/daemon/run.go:289-354       *)
 (*                              internal/relay/run.go:135-170              *)
 (*   RelayUnlinkRunFile         internal/relay/daemon/run.go:125           *)
@@ -36,7 +40,7 @@
 (*   StopStart / PidRead /      internal/relay/daemon/lifecycle.go:25-91   *)
 (*     PidSettle / Signal / Wait                                           *)
 (*   GateStart / Ensure*        internal/relay/daemon/lifecycle.go:149-176 *)
-(*                              internal/relay/daemon/lifecycle.go:241-258 *)
+(*                              internal/relay/daemon/lifecycle.go:241-260 *)
 (*   GateTryLock / StopAndLock* internal/relay/daemon/lifecycle.go:178-239 *)
 (*   GateExit / UnlockRestart   internal/relay/daemon/lifecycle.go:209-219 *)
 (*   ShutCloseListener / Fresh  internal/relay/daemon/run.go:166-170       *)
@@ -71,6 +75,7 @@ CONSTANTS
     EnableShutdownDetail,     \* TRUE to expand full graceful shutdown + senders + HTTP
     AllowCrash,               \* TRUE to allow SIGKILL crash leaving stale RunFile
     AllowSetupGone,           \* TRUE to allow setup removal (stopSetupGone)
+    AllowRecordLoss,          \* TRUE to let daemon.json be emptied or removed under a running relay
     Break                     \* "none" or vacuity break name (see ASSUME)
 
 ASSUME MaxProcs \in Nat \ {0}
@@ -89,6 +94,7 @@ ASSUME EnableExtUpdate \in BOOLEAN
 ASSUME EnableShutdownDetail \in BOOLEAN
 ASSUME AllowCrash \in BOOLEAN
 ASSUME AllowSetupGone \in BOOLEAN
+ASSUME AllowRecordLoss \in BOOLEAN
 ASSUME Break \in {
     "none",
     "noRelayLock",
@@ -97,6 +103,9 @@ ASSUME Break \in {
     "noRequestedPidCheck",
     "gateKeepsStaleRunFile",
     "ensureSignalsAnyRelay",
+    "noRecordRestore",
+    "noRoutingLock",
+    "lostRecordReadsAsRouting",
     "noFollowOnSupersede",
     "staleFollowerBlocks",
     "noServiceRestartOnReplaced",
@@ -257,7 +266,17 @@ NextFreeProc == CHOOSE p \in Procs :
 
 Running == lockHolder # NoLock
 RunningRelayOK == Running /\ runFile.present /\ runFile.pid > 0
-PreRoutingGone == ~Running \/ (RunningRelayOK /\ runFile.routing)
+\* routing.lock: a routing-capable relay takes it right after it takes daemon.lock and clears a
+\* stale daemon.json (run.go:95-100), and releases it just before daemon.lock.
+RoutingLockHeld == lockHolder \in Procs /\ procVer[lockHolder] >= 2 /\ procPc[lockHolder] # "locked_dirty"
+\* internal/relay/daemon/lifecycle.go:241-249. Hooks withhold claims exactly when this is FALSE
+\* (internal/cli/hook.go:170-173).
+PreRoutingGone ==
+    \/ ~Running
+    \/ IF RunningRelayOK THEN runFile.routing
+       ELSE IF Break = "noRoutingLock" THEN FALSE
+       ELSE IF Break = "lostRecordReadsAsRouting" THEN TRUE
+       ELSE RoutingLockHeld
 ServiceWaiting == serviceWaitHolder # NoLock
 
 OpenConnsExist == \E c \in Conns : connState[c] # "closed"
@@ -656,6 +675,57 @@ RelayWriteRunFileP(p) ==
        >>
 
 RelayWriteRunFile == \E p \in Procs : RelayWriteRunFileP(p)
+
+\* daemon.json is emptied, removed, or was never written (full disk) under a running relay.
+RunFileLost ==
+    /\ AllowRecordLoss
+    /\ runFile.present
+    /\ lockHolder \in Procs
+    /\ procPc[lockHolder] = "running"
+    /\ runFile' = NoRunFile
+    /\ UNCHANGED <<
+        setupPresent, lockHolder, followLockHolder, serviceWaitHolder, replaceFile, stopFile,
+        diskBinaryVer, updateLockHolder, updateCache,
+        procKind, procVer, procPc, procSigterm, procReplacing, procUpgraded, procUpdatedByOther,
+        procHolding, procStopWhy, procExitRestart, procFollowTarget,
+        svcState, svcChild,
+        gatePc, gateRound, gateStoppedRelay, gateTargetPid, gateSignaled,
+        stopPc, stopTargetPid, hookPc, hookObsPid, hookObsSvc,
+        lnOpen, servedDone, connState, remExports, srvShuttingDown, srvClosed,
+        heldRegular, heldPolicyWait, quietReached, updatePaused, refusing,
+        engineCtxCanceled, stoppingClosed, graceExpired, sendCtxCanceled, engineDone,
+        senderPc, updaterPc, updaterPass, updaterLastVer, updatedChan, relayBinaryVer, extUpdatePc, crashUsed,
+        handoffPending, wrongPidSignaled, postEngineExport,
+        droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
+       >>
+
+\* internal/relay/daemon/run.go:338: watch() writes the relay's own record back on its next tick.
+\* Pre-routing relays never do. Break = "noRecordRestore" removes the step.
+RelayRestoreRunFileP(p) ==
+    /\ Break # "noRecordRestore"
+    /\ procPc[p] = "running"
+    /\ procVer[p] >= 2
+    /\ setupPresent
+    /\ ~runFile.present
+    /\ runFile' = [present |-> TRUE, pid |-> p, ver |-> procVer[p], routing |-> TRUE,
+                   isService |-> (procKind[p] = "service")]
+    /\ UNCHANGED <<
+        setupPresent, lockHolder, followLockHolder, serviceWaitHolder, replaceFile, stopFile,
+        diskBinaryVer, updateLockHolder, updateCache,
+        procKind, procVer, procPc, procSigterm, procReplacing, procUpgraded, procUpdatedByOther,
+        procHolding, procStopWhy, procExitRestart, procFollowTarget,
+        svcState, svcChild,
+        gatePc, gateRound, gateStoppedRelay, gateTargetPid, gateSignaled,
+        stopPc, stopTargetPid, hookPc, hookObsPid, hookObsSvc,
+        lnOpen, servedDone, connState, remExports, srvShuttingDown, srvClosed,
+        heldRegular, heldPolicyWait, quietReached, updatePaused, refusing,
+        engineCtxCanceled, stoppingClosed, graceExpired, sendCtxCanceled, engineDone,
+        senderPc, updaterPc, updaterPass, updaterLastVer, updatedChan, relayBinaryVer, extUpdatePc, crashUsed,
+        handoffPending, wrongPidSignaled, postEngineExport,
+        droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
+       >>
+
+RelayRestoreRunFile == \E p \in Procs : RelayRestoreRunFileP(p)
 
 \* SIGKILL crash leaving stale RunFile on disk while kernel releases LockFile.
 RelayCrashP(p) ==
@@ -2631,6 +2701,8 @@ Next ==
     \/ RelayWaitSigterm
     \/ RelayClearStaleRunFile
     \/ RelayWriteRunFile
+    \/ RunFileLost
+    \/ RelayRestoreRunFile
     \/ RelayCrash
     \/ RelayWatchSetupGone
     \/ RelayWatchSigterm
@@ -2712,6 +2784,7 @@ Fairness ==
         /\ WF_vars(RelayWaitSigtermP(p))
         /\ WF_vars(RelayClearStaleRunFileP(p))
         /\ WF_vars(RelayWriteRunFileP(p))
+        /\ WF_vars(RelayRestoreRunFileP(p))
         /\ WF_vars(RelayWatchSetupGoneP(p))
         /\ WF_vars(RelayWatchSigtermP(p))
         /\ WF_vars(RelayWatchStopFileP(p))
@@ -2790,6 +2863,11 @@ RoutingGateExclusive ==
 \*    a stale crashed PID or a freshly restarted newer/routing relay.
 NoWrongPIDSignaled ==
     ~wrongPidSignaled
+
+\* 3a. Hooks write claims for a routing-capable relay and withhold them from a pre-routing one,
+\*     whether or not daemon.json is readable.
+ClaimsMatchRelay ==
+    \A p \in Procs : (IsActiveRelay(p) /\ lockHolder = p) => (PreRoutingGone <=> procVer[p] >= 2)
 
 \* 4. Self-update Quiesce / QuiesceDroppingPolicyWaits never drops regular (non-policy) held parts.
 NoNonPolicyHoldDroppedByUpdate ==

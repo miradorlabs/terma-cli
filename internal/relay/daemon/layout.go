@@ -15,6 +15,7 @@ import (
 const (
 	AddrFile        = "addr"
 	LockFile        = "daemon.lock"
+	RoutingLockFile = "routing.lock"
 	StatsFile       = "stats.json"
 	PrevStatsFile   = "stats-prev.json"
 	ErrorFile       = "last-error"

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -91,6 +92,12 @@ func Run(ctx context.Context, c Config) (Result, error) {
 	}
 	defer unlock()
 	_ = os.Remove(filepath.Join(dir, RunFile))
+	lockCtx, lockCancel := context.WithTimeout(ctx, routingLockWait)
+	unlockRouting, err := flock.Lock(lockCtx, filepath.Join(dir, RoutingLockFile))
+	lockCancel()
+	if err == nil {
+		defer unlockRouting()
+	}
 	token, err := Token(c.StateDir)
 	if err != nil {
 		return res, err
@@ -121,9 +128,9 @@ func Run(ctx context.Context, c Config) (Result, error) {
 	}
 	claim.Prune(c.StateDir, time.Now())
 	runPath := filepath.Join(dir, RunFile)
-	if data, err := json.Marshal(RunInfo{PID: os.Getpid(), Environment: c.Environment, Launch: launch, Service: res.Service, Version: c.Version, Routing: true}); err == nil {
-		_ = config.WriteFileAtomicNoSync(runPath, append(data, '\n'), 0o600)
-	}
+	record, _ := json.Marshal(RunInfo{PID: os.Getpid(), Environment: c.Environment, Launch: launch, Service: res.Service, Version: c.Version, Routing: true})
+	record = append(record, '\n')
+	_ = config.WriteFileAtomicNoSync(runPath, record, 0o600)
 	defer func() { _ = os.Remove(runPath) }()
 
 	engineCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -170,7 +177,7 @@ func Run(ctx context.Context, c Config) (Result, error) {
 		workers.Go(func() { u.Run(engineCtx, updated) })
 	}
 
-	why, installed, serveErr := watch(ctx, r, c.StateDir, c.Idle, idleBusy, served, updated)
+	why, installed, serveErr := watch(ctx, r, c.StateDir, record, c.Idle, idleBusy, served, updated)
 	stopCancel()
 	res.Replaced = why == stopReplaced
 	res.Updated = why == stopUpdated || why == stopUpdatedByAnother
@@ -302,7 +309,7 @@ func listen(dir, addr string) (net.Listener, error) {
 	return ln, nil
 }
 
-func watch(ctx context.Context, r *relay.Relay, stateDir string, idle time.Duration, busy func() bool, served <-chan error, updated <-chan Pass) (stopReason, string, error) {
+func watch(ctx context.Context, r *relay.Relay, stateDir string, record []byte, idle time.Duration, busy func() bool, served <-chan error, updated <-chan Pass) (stopReason, string, error) {
 	dir := claim.Dir(stateDir)
 	var replacing time.Time
 	var upgraded time.Time
@@ -328,6 +335,7 @@ func watch(ctx context.Context, r *relay.Relay, stateDir string, idle time.Durat
 		if !setUp(stateDir) {
 			return stopSetupGone, installed.Installed, nil
 		}
+		_ = config.WriteFileAtomic(filepath.Join(dir, RunFile), record, 0o600)
 		if requested(dir, StopFile) {
 			return stopAsked, installed.Installed, nil
 		}

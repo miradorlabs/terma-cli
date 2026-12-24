@@ -248,6 +248,43 @@ func TestARunningRelayRecordsItsEnvironment(t *testing.T) {
 	}
 }
 
+func TestARunningRelayOutlivesItsLostRecord(t *testing.T) {
+	t.Parallel()
+	for name, lose := range map[string]func(path string) error{
+		"emptied": func(path string) error { return os.WriteFile(path, nil, 0o600) },
+		"removed": os.Remove,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			stateDir, dir, _ := setUpRelay(t)
+			c := runConfig(stateDir, time.Hour, nil)
+			c.Version = "1.2.0"
+			relay := startRun(t, c)
+			relay.await(t, "the relay")
+			recorded := func() bool {
+				for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+					if info, ok := RunningRelay(dir); ok && info.PID == os.Getpid() && info.Version == "1.2.0" && info.Routing {
+						return true
+					}
+				}
+				return false
+			}
+			if !recorded() {
+				t.Fatal("the relay never recorded itself")
+			}
+			if err := lose(filepath.Join(dir, RunFile)); err != nil {
+				t.Fatal(err)
+			}
+			if !PreRoutingGone(dir) {
+				t.Fatal("a routing relay without its record reads as one that predates routing")
+			}
+			if !recorded() {
+				t.Fatal("the relay did not restore its record")
+			}
+		})
+	}
+}
+
 func TestAStaleRunRecordIsNotARunningRelay(t *testing.T) {
 	t.Parallel()
 	_, dir, _ := setUpRelay(t)
