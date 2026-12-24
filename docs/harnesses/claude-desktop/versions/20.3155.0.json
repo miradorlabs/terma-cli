@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "harness": "claude-desktop",
+  "version": "20.3155.0",
+  "platform": "darwin/arm64",
+  "captured_at": "2026-12-24T17:39:03.135078337Z",
+  "capture": {
+    "partial": true,
+    "truncated": true,
+    "notes": [
+      "Model requests were answered by a local fixture provider, not the vendor's API; nothing was sent to a model.",
+      "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
+    ],
+    "sections": {
+      "caching": "2026-12-24T17:39:03.135078337Z",
+      "model": "2026-12-24T17:39:03.135078337Z",
+      "prompt": "2026-12-24T17:39:03.135078337Z",
+      "request": "2026-12-24T17:39:03.135078337Z",
+      "side_requests": "2026-12-24T17:39:03.135078337Z"
+    },
+    "attempted_at": "2026-12-24T17:39:03.135078337Z",
+    "attempts": 1,
+    "announcement_pending": true
+  },
+  "model": {
+    "default": "claude-haiku-5-5",
+    "max_tokens": 1,
+    "params": {}
+  },
+  "prompt": {
+    "chars": 1,
+    "context": [
+      {
+        "chars": 1,
+        "role": "user",
+        "sha256": "cdb4ee2aea69cc6a83331bbe96dc2caa9a299d21329efb0336fc02a82e1839a8",
+        "text": "."
+      }
+    ],
+    "sha256": "cdb4ee2aea69cc6a83331bbe96dc2caa9a299d21329efb0336fc02a82e1839a8",
+    "system": []
+  },
+  "caching": {
+    "breakpoints": [],
+    "prompt_cache_key": false
+  },
+  "request": {
+    "betas": [],
+    "body_keys": [
+      "max_tokens",
+      "messages",
+      "model"
+    ],
+    "endpoint": "POST /v1/messages",
+    "headers": {
+      "accept-language": "en-US",
+      "anthropic-version": "<date>",
+      "authorization": "[redacted]",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "no-cors",
+      "sec-fetch-site": "none",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/<version> Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36"
+    },
+    "identifiers": [
+      "header:authorization"
+    ],
+    "wire": "chat"
+  },
+  "side_requests": [
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "when": "before the first model request"
+    }
+  ]
+}

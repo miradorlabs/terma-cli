@@ -3,6 +3,372 @@
   "harness": "claude-desktop",
   "steps": [
     {
+      "version": "20.3155.0",
+      "previous": "19.56994.1",
+      "changes": [
+        {
+          "id": "model.default",
+          "category": "model",
+          "op": "changed",
+          "title": "Default model: claude-opus-5-5 → claude-haiku-5-5",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.max_tokens",
+          "category": "model",
+          "op": "changed",
+          "title": "Max output tokens: 128000 → 1",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.output_config",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter output_config removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter safeguards removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.thinking",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter thinking removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+0 −488 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.1",
+          "category": "prompt",
+          "op": "removed",
+          "title": "Injected context block removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.2",
+          "category": "prompt",
+          "op": "removed",
+          "title": "Injected context block removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.3",
+          "category": "prompt",
+          "op": "removed",
+          "title": "Injected context block removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.0",
+          "category": "prompt",
+          "op": "removed",
+          "title": "System prompt block removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.1",
+          "category": "prompt",
+          "op": "removed",
+          "title": "System prompt block removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.2",
+          "category": "prompt",
+          "op": "removed",
+          "title": "System prompt block removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "caching.breakpoints.messages[0].content[2]",
+          "category": "caching",
+          "op": "removed",
+          "title": "Cache breakpoint messages[0].content[2] removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "caching.breakpoints.system[1]",
+          "category": "caching",
+          "op": "removed",
+          "title": "Cache breakpoint system[1] removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "caching.breakpoints.system[2]",
+          "category": "caching",
+          "op": "removed",
+          "title": "Cache breakpoint system[2] removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.betas.claude-code-20250219",
+          "category": "request",
+          "op": "removed",
+          "title": "Beta dropped: claude-code-20250219",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.betas.dangerous-tool-use-2026-09-03",
+          "category": "request",
+          "op": "removed",
+          "title": "Beta dropped: dangerous-tool-use-2026-09-03",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.betas.effort-2025-11-24",
+          "category": "request",
+          "op": "removed",
+          "title": "Beta dropped: effort-2025-11-24",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.betas.interleaved-thinking-2025-05-14",
+          "category": "request",
+          "op": "removed",
+          "title": "Beta dropped: interleaved-thinking-2025-05-14",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.betas.per-turn-control-2026-07-01",
+          "category": "request",
+          "op": "removed",
+          "title": "Beta dropped: per-turn-control-2026-07-01",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.betas.tool-search-tool-2025-10-19",
+          "category": "request",
+          "op": "removed",
+          "title": "Beta dropped: tool-search-tool-2025-10-19",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.body_keys.metadata",
+          "category": "request",
+          "op": "removed",
+          "title": "Request field metadata removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.body_keys.output_config",
+          "category": "request",
+          "op": "removed",
+          "title": "Request field output_config removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.body_keys.safeguards",
+          "category": "request",
+          "op": "removed",
+          "title": "Request field safeguards removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.body_keys.stream",
+          "category": "request",
+          "op": "removed",
+          "title": "Request field stream removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.body_keys.system",
+          "category": "request",
+          "op": "removed",
+          "title": "Request field system removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.body_keys.thinking",
+          "category": "request",
+          "op": "removed",
+          "title": "Request field thinking removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.body_keys.tools",
+          "category": "request",
+          "op": "removed",
+          "title": "Request field tools removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.accept-language",
+          "category": "request",
+          "op": "added",
+          "title": "Header accept-language added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.anthropic-dangerous-direct-browser-access",
+          "category": "request",
+          "op": "removed",
+          "title": "Header anthropic-dangerous-direct-browser-access removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.sec-fetch-dest",
+          "category": "request",
+          "op": "added",
+          "title": "Header sec-fetch-dest added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.sec-fetch-mode",
+          "category": "request",
+          "op": "added",
+          "title": "Header sec-fetch-mode added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.sec-fetch-site",
+          "category": "request",
+          "op": "added",
+          "title": "Header sec-fetch-site added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent changed (+132 −55 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.x-app",
+          "category": "request",
+          "op": "removed",
+          "title": "Header x-app removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.x-stainless-lang",
+          "category": "request",
+          "op": "removed",
+          "title": "Header x-stainless-lang removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.x-stainless-package-version",
+          "category": "request",
+          "op": "removed",
+          "title": "Header x-stainless-package-version removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.headers.x-stainless-runtime",
+          "category": "request",
+          "op": "removed",
+          "title": "Header x-stainless-runtime removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.identifiers.header:x-claude-code-session-id",
+          "category": "request",
+          "op": "removed",
+          "title": "No longer sends identifier header:x-claude-code-session-id",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.identifiers.metadata.user_id",
+          "category": "request",
+          "op": "removed",
+          "title": "No longer sends identifier metadata.user_id",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.query",
+          "category": "request",
+          "op": "removed",
+          "title": "Request query removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.stream",
+          "category": "request",
+          "op": "removed",
+          "title": "Request stream removed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "request.wire",
+          "category": "request",
+          "op": "changed",
+          "title": "Request wire changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-haiku-5-5",
+          "category": "side_requests",
+          "op": "removed",
+          "title": "Side request POST /v1/messages claude-haiku-5-5 removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages claude-opus-5-5",
+          "category": "side_requests",
+          "op": "removed",
+          "title": "Side request POST /v1/messages claude-opus-5-5 removed",
+          "impact": "notable",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "19.56994.1",
       "previous": "19.56994.0",
       "changes": [
