@@ -215,6 +215,22 @@ func TestARefusedTokenIsRotatedAndThePartKept(t *testing.T) {
 	}
 }
 
+func TestAWebPageNeverSpendsTheSignIn(t *testing.T) {
+	t.Parallel()
+	u := newSignInUpstream(t, http.StatusUnauthorized)
+	u.body = []byte("<!DOCTYPE html><html><body>Sign in to use this network</body></html>")
+	signIn := &testSignIn{account: accountA}
+	dir := t.TempDir()
+	queue(t, dir, accountA)
+	signedInRelay(t, u, signIn, dir)
+	waitFor(t, func() bool { return len(u.requests()) == 2 })
+	signIn.mu.Lock()
+	defer signIn.mu.Unlock()
+	if len(signIn.refused) != 0 {
+		t.Fatalf("a proxy's page had the sign-in's token rotated: %v", signIn.refused)
+	}
+}
+
 func TestOutboxLossesAreRecorded(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
