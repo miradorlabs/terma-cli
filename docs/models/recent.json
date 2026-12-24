@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T17:52:04.900871036Z",
+  "generated_at": "2026-12-24T18:25:31.115676425Z",
   "events": [
+    {
+      "at": "2026-12-24T18:25:31.115676425Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 943,718 → 262,144"
+      ]
+    },
     {
       "at": "2026-12-24T17:52:04.900871036Z",
       "model": "claude-opus-5-5",
@@ -1904,19 +1915,6 @@
         "Listed by its vendor again",
         "Description: now Gemini 3.6 Flash provides sustained frontier-level intelligence optimized for real-world tasks at a higher speed and lower cost. Designed for the agentic era, it excels at code generation, agentic execution, and spatial reasoning. This model is particularly effective for rapid agentic loops involving complex coding cycles and iterations.",
         "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-3.5-flash-lite",
-      "vendor": "google",
-      "name": "Gemini 3.5 Flash-Lite",
-      "event": "listed",
-      "changes": 10,
-      "highlights": [
-        "Listed by its vendor again",
-        "Description: now Gemini 3.5 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-throughput, low-cost execution for subagent tasks and document parsing. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints.",
-        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
       ]
     }
   ]
