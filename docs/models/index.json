@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T18:25:31.115676425Z",
+  "generated_at": "2026-12-24T19:10:29.003126751Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -3507,12 +3507,12 @@
       "predecessor": null,
       "successor": null,
       "context_window": 1048576,
-      "max_output": 262144,
+      "max_output": 943718,
       "knowledge_cutoff": null,
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-24T18:25:31.115676425Z",
+        "at": "2026-12-24T19:10:29.003126751Z",
         "changes": 1
       },
       "probed": false

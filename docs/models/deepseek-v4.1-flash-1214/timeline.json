@@ -3,6 +3,29 @@
   "id": "deepseek-v4.1-flash-1214",
   "steps": [
     {
+      "at": "2026-12-24T19:10:29.003126751Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: 262,144 → 943,718",
+          "impact": "notable",
+          "before": 262144,
+          "after": 943718,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-24T18:25:31.115676425Z",
       "event": "changed",
       "changes": [
