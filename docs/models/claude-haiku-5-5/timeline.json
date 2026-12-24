@@ -3,6 +3,49 @@
   "id": "claude-haiku-5-5",
   "steps": [
     {
+      "at": "2026-12-24T17:52:04.900871036Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "harnesses/claude-desktop/default",
+          "category": "harnesses",
+          "op": "added",
+          "path": [
+            "harnesses",
+            "claude-desktop/default"
+          ],
+          "title": "Claude Desktop (Code) uses it as its default model",
+          "impact": "notable",
+          "before": null,
+          "after": {
+            "current": true
+          },
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "harnesses/claude-desktop/side_request/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude-desktop/side_request",
+            "current"
+          ],
+          "title": "Claude Desktop (Code) stopped using it as a side request's model",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-21T19:37:31.746835842Z",
       "event": "changed",
       "changes": [

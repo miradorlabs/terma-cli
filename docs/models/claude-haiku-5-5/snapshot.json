@@ -468,11 +468,20 @@
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
+      "role": "default",
+      "first": "20.3155.0",
+      "last": "20.3155.0",
+      "builds": 1,
+      "current": true
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
       "role": "side_request",
       "first": "4.16336.0",
       "last": "19.56994.1",
       "builds": 28,
-      "current": true
+      "current": false
     }
   ]
 }

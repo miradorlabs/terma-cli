@@ -1,7 +1,31 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T08:16:28.736522793Z",
+  "generated_at": "2026-12-24T17:52:04.900871036Z",
   "events": [
+    {
+      "at": "2026-12-24T17:52:04.900871036Z",
+      "model": "claude-opus-5-5",
+      "vendor": "anthropic",
+      "name": "Claude Opus 5.5",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Claude Desktop (Code) stopped using it as its default model",
+        "Claude Desktop (Code) stopped using it as a side request's model"
+      ]
+    },
+    {
+      "at": "2026-12-24T17:52:04.900871036Z",
+      "model": "claude-haiku-5-5",
+      "vendor": "anthropic",
+      "name": "Claude Haiku 5.5",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Claude Desktop (Code) uses it as its default model",
+        "Claude Desktop (Code) stopped using it as a side request's model"
+      ]
+    },
     {
       "at": "2026-12-24T08:16:28.736522793Z",
       "model": "llama-3.1-8b-instruct",
@@ -1893,32 +1917,6 @@
         "Listed by its vendor again",
         "Description: now Gemini 3.5 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-throughput, low-cost execution for subagent tasks and document parsing. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints.",
         "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-3.1-pro-preview",
-      "vendor": "google",
-      "name": "Gemini 3.1 Pro preview",
-      "event": "listed",
-      "changes": 9,
-      "highlights": [
-        "Listed by its vendor again",
-        "Description: now Built to refine the performance and reliability of the Gemini 3 Pro series, Gemini 3.1 Pro Preview provides better thinking, improved token efficiency, and a more grounded, factually consistent experience. It's optimized for software engineering behavior and usability, as well as agentic workflows requiring precise tool usage and reliable multi-step execution across real-world domains.",
-        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-3.1-flash-lite-preview",
-      "vendor": "google",
-      "name": "Gemini 3.1 Flash-Lite preview",
-      "event": "listed",
-      "changes": 14,
-      "highlights": [
-        "Listed by its vendor again",
-        "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context",
-        "Input added: pdf"
       ]
     }
   ]

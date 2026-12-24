@@ -3,6 +3,48 @@
   "id": "claude-opus-5-5",
   "steps": [
     {
+      "at": "2026-12-24T17:52:04.900871036Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "harnesses/claude-desktop/default/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude-desktop/default",
+            "current"
+          ],
+          "title": "Claude Desktop (Code) stopped using it as its default model",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "harnesses/claude-desktop/side_request/current",
+          "category": "harnesses",
+          "op": "changed",
+          "path": [
+            "harnesses",
+            "claude-desktop/side_request",
+            "current"
+          ],
+          "title": "Claude Desktop (Code) stopped using it as a side request's model",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T17:10:49.826994687Z",
       "event": "changed",
       "changes": [
