@@ -7,7 +7,7 @@ Two TLA+ models covering hook event spool delivery (`internal/spool/`, `internal
 
 Why TLA+ / TLC: both areas coordinate multiple processes and goroutines across file locks, CAS generations, HTTP delivery windows, and partial failures whose failure modes depend on exact interleavings that unit tests only sample on chosen schedules.
 
-Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`, plus the Finding 1 fix (the parcel worker re-reads `SignIn.Account()` before each POST, `internal/delivery/routed.go:212-215`) and the Finding 2 fix (`setup` pins the baseline `ConsentGeneration`, `internal/cli/setup_commit.go:88, 98`).
+Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`, plus the Finding 1 fix (the parcel worker re-reads `SignIn.Account()` before each POST, `internal/delivery/routed.go:212-215`) and the Finding 2 fix (`setup` pins the baseline `ConsentGeneration`, `internal/cli/setup_commit.go:88, 98`), plus enrollments kept across account switches (`State.departuresTo` and `State.enrollmentFor`, `internal/routing/state.go`).
 
 ## Properties checked
 
@@ -64,6 +64,7 @@ Safety invariants are checked at every step and at **POST admission** (`internal
 | `DaemonCommitOrgAccessLost` | `internal/relay/daemon/projectrefresh.go:213-226`, `internal/routing/state.go:156-187` (`ApplyOrgAccessLost` matching `(orgID, authURL)` and snapshotted `epochs[enrID]`) |
 | `PeerConsentDeselect` / `PeerConsentSelectP2` | `internal/routing/store.go:100-150, 262-276`, `internal/routing/state.go:215-251` (`Update(ExpectConsent)` calling `Deselect` / `Select`, keeping `StateID` and bumping `ConsentGeneration`) |
 | `PeerSwitchSignIn` / `PeerSwitchBackToA` / `PeerAccountBReplace` | `internal/cli/signin.go:168-175`, `internal/cli/setup_commit.go:86`, `internal/routing/store.go:174-208` (concurrent sign-in switch and Account B `Replace`) |
+| `DeparturesTo` / `Returned` | `internal/routing/state.go` (`State.departuresTo`, `State.enrollmentFor`), `internal/routing/store.go` (`writeFresh`): `Replace` for another account records the enrollments it ends, and `Select` gives a returning account its own enrollment back one epoch on, so a refresh from before the switch stays stale, and refuses a policy older than the one it left with |
 | `PeerTeardown` | `internal/cli/teardown.go:225-244`, `internal/routing/store.go:278-316` (`Delete` / `DeleteCorrupt`) |
 
 ## Confirmed findings on `main` (`c4832d89`)
@@ -101,7 +102,7 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
 
 ## Expected verdicts
 
-`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 23 per-rule vacuity checks (every guarded invariant and temporal property fails on its own mirrored break).
+`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 25 per-rule vacuity checks (every guarded invariant and temporal property fails on its own mirrored break).
 
 | Config | Expect | Purpose |
 |---|---|---|
@@ -116,9 +117,9 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
 | `cas-peer-consent` | `pass` | All writers, including concurrent `Select`/`Deselect`, daemon refreshes, account switches and teardown. |
 | `cas-chart` | `pass` | Chart-sized config (`439` states <= 500) for `statechart` with `cas-view.mjs`. |
 
-Vacuity breaks in `breaks.tsv` (23 checks, all verified failing on their targeted rule):
+Vacuity breaks in `breaks.tsv` (25 checks, all verified failing on their targeted rule):
 - `SpoolRoutedFlush`: `noFlushLockOnAck`, `noPrefixCheck`, `noLaneCheck`, `noTokenAccountCheck` (also drops the sign-in recheck), `noRevalidate`, `noSignInRecheck` (on `flush-safety` and `flush-finding-stale-signin`), `dropUndeliveredOnPartial`, `dropReheldOnRevalidate`, `dropDeferredOnHeadroom`, `noBudgetCap`, `reverseLockOrder`.
-- `RoutingStateCAS`: `noPersonalLast`, `noGlobalSanitize`, `noPolicyOwnershipCheck`, `noVerifyActiveLane`, `noAccountExpectOnSetup`, `noExpectConsent`, `noBaselineConsentPin` (on `cas-peer-consent` and `cas-finding-consent-clobber`), `noEpochCheckOnRefresh`, `noEpochCheckOnOrgLost`, `noRevCheckOnRefresh`.
+- `RoutingStateCAS`: `noPersonalLast`, `noGlobalSanitize`, `noPolicyOwnershipCheck`, `noVerifyActiveLane`, `noAccountExpectOnSetup`, `noExpectConsent`, `noBaselineConsentPin` (on `cas-peer-consent` and `cas-finding-consent-clobber`), `noEpochCheckOnRefresh`, `noEpochCheckOnOrgLost`, `noRevCheckOnRefresh`, `sameEpochOnReturn`, `noRevCheckOnReturn` (both on `cas-safety`).
 
 ## Run it
 

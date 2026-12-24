@@ -60,8 +60,35 @@ MkProj(enr, proj, personal, epoch, rev, global, policyOwner, refusals, signInNee
     signInNeeded |-> signInNeeded
 ]
 
-\* Routing State record (routing/state.go:25-32):
-MkState(sid, gen, cgen, acct, projs) == [
+\* Enrollments of accounts whose state was replaced (routing/state.go, State.Departed),
+\* reduced to what identifies a project here.
+NoDepartures == [a \in Accounts |-> {}]
+
+DeparturesTo(st, acct) ==
+    [a \in Accounts |->
+        IF a = acct THEN {}
+        ELSE IF a = st.account THEN
+            {[enr |-> st.projects[i].enr, proj |-> st.projects[i].proj, personal |-> st.projects[i].personal,
+              epoch |-> st.projects[i].epoch, rev |-> st.projects[i].rev] : i \in 1..Len(st.projects)}
+        ELSE st.departed[a]]
+
+\* Select in a replacing state (routing/state.go, State.enrollmentFor): the returning account's
+\* own enrollment one epoch on, or the fresh one t carries. Select refuses an older policy.
+NextEpoch(e) == IF e < MaxEpoch THEN e + 1 ELSE e
+
+Mine(st, acct, t) == {d \in st.departed[acct] : d.proj = t.proj /\ d.personal = t.personal}
+
+MayReturn(st, acct, t) ==
+    Break = "noRevCheckOnReturn" \/ \A d \in Mine(st, acct, t) : t.rev >= d.rev
+
+Returned(st, acct, t) ==
+    IF Mine(st, acct, t) = {} THEN t
+    ELSE LET d == CHOOSE d \in Mine(st, acct, t) : TRUE
+         IN [t EXCEPT !.enr = d.enr, !.epoch = IF Break = "sameEpochOnReturn" THEN d.epoch ELSE NextEpoch(d.epoch)]
+
+\* Routing State record (routing/state.go:25-34):
+MkState(departed, sid, gen, cgen, acct, projs) == [
+    departed   |-> departed,
     stateID    |-> sid,
     gen        |-> gen,
     consentGen |-> cgen,
@@ -69,7 +96,7 @@ MkState(sid, gen, cgen, acct, projs) == [
     projects   |-> projs
 ]
 
-EmptyState == MkState(0, 0, 0, "none", <<>>)
+EmptyState == MkState(NoDepartures, 0, 0, 0, "none", <<>>)
 
 \* consentFingerprint (routing/store.go:262-274):
 ConsentFP(projs) ==
@@ -210,13 +237,13 @@ InitDiskStatus ==
 
 InitDisk ==
     CASE InitMode = "alice_p1" ->
-            MkState(1, 1, 1, "A", <<MkProj(1, "p1", TRUE, 0, 1, TRUE, "p1", 0, FALSE)>>)
+            MkState(NoDepartures, 1, 1, 1, "A", <<MkProj(1, "p1", TRUE, 0, 1, TRUE, "p1", 0, FALSE)>>)
       [] InitMode = "alice_p2" ->
-            MkState(1, 1, 1, "A", <<MkProj(1, "p2", FALSE, 0, 1, FALSE, "p2", 0, FALSE)>>)
+            MkState(NoDepartures, 1, 1, 1, "A", <<MkProj(1, "p2", FALSE, 0, 1, FALSE, "p2", 0, FALSE)>>)
       [] InitMode = "bob_p2" ->
-            MkState(1, 1, 1, "B", <<MkProj(1, "p2", TRUE, 0, 1, TRUE, "p2", 0, FALSE)>>)
+            MkState(NoDepartures, 1, 1, 1, "B", <<MkProj(1, "p2", TRUE, 0, 1, TRUE, "p2", 0, FALSE)>>)
       [] InitMode = "chart" ->
-            MkState(1, 1, 1, "A", <<MkProj(1, "p1", TRUE, 0, 1, TRUE, "p1", 0, FALSE)>>)
+            MkState(NoDepartures, 1, 1, 1, "A", <<MkProj(1, "p1", TRUE, 0, 1, TRUE, "p1", 0, FALSE)>>)
       [] OTHER ->
             EmptyState
 
@@ -241,6 +268,18 @@ RecordHW(projs) ==
     /\ hwRev' = [e \in 1..MaxEnrID |->
            LET idx == IndexOfEnr(projs, e)
            IN IF idx > 0 /\ projs[idx].rev > hwRev[e] THEN projs[idx].rev ELSE hwRev[e]]
+
+\* A replaced account's enrollments may only return past the epoch they left at.
+RecordReplace(projs, departed) ==
+    LET left == UNION {departed[a] : a \in Accounts}
+    IN /\ hwEpoch' = [e \in 1..MaxEnrID |->
+              LET idx == IndexOfEnr(projs, e)
+                  gone == {NextEpoch(d.epoch) : d \in {x \in left : x.enr = e}}
+                  seen == {hwEpoch[e]} \cup gone \cup (IF idx > 0 THEN {projs[idx].epoch} ELSE {})
+              IN CHOOSE m \in seen : \A x \in seen : x <= m]
+       /\ hwRev' = [e \in 1..MaxEnrID |->
+              LET idx == IndexOfEnr(projs, e)
+              IN IF idx > 0 /\ projs[idx].rev > hwRev[e] THEN projs[idx].rev ELSE hwRev[e]]
 
 TypeOK ==
     /\ diskStatus \in {"ok", "absent", "corrupt"}
@@ -395,7 +434,7 @@ SetupTryCommit ==
                /\ UNCHANGED <<diskStatus, disk, nextStateID, nextEnrID, hwEpoch, hwRev, badAccountClobber, badLostConsent>>
            ELSE
                LET newProjs == <<SetupTargetProject(nextEnrID)>>
-                   newSt == MkState(nextStateID, 1, 1, SetupAccount, newProjs)
+                   newSt == MkState(NoDepartures, nextStateID, 1, 1, SetupAccount, newProjs)
                IN /\ diskStatus' = "ok"
                   /\ disk' = newSt
                   /\ nextStateID' = nextStateID + 1
@@ -419,7 +458,7 @@ SetupTryCommit ==
                /\ UNCHANGED <<diskStatus, disk, nextStateID, nextEnrID, hwEpoch, hwRev, badAccountClobber, badLostConsent>>
            ELSE
                LET newProjs == <<SetupTargetProject(nextEnrID)>>
-                   newSt == MkState(nextStateID, 1, 1, SetupAccount, newProjs)
+                   newSt == MkState(NoDepartures, nextStateID, 1, 1, SetupAccount, newProjs)
                IN /\ diskStatus' = "ok"
                   /\ disk' = newSt
                   /\ nextStateID' = nextStateID + 1
@@ -437,17 +476,18 @@ SetupTryCommit ==
                /\ UNCHANGED <<diskStatus, disk, nextStateID, nextEnrID, hwEpoch, hwRev, badAccountClobber, badLostConsent>>
            ELSE IF diskStatus # "ok"
                    \/ (Break # "noAccountExpectOnSetup" /\ (disk.account # bState.account \/ disk.stateID # bState.stateID))
-                   \/ ~SetupLaneOK THEN
+                   \/ ~SetupLaneOK
+                   \/ ~MayReturn(disk, SetupAccount, SetupTargetProject(nextEnrID)) THEN
                /\ setupPC' = "done" /\ setupResult' = "err"
                /\ UNCHANGED <<diskStatus, disk, nextStateID, nextEnrID, hwEpoch, hwRev, badAccountClobber, badLostConsent>>
            ELSE
-               LET newProjs == <<SetupTargetProject(nextEnrID)>>
-                   newSt == MkState(nextStateID, disk.gen + 1, disk.consentGen + 1, SetupAccount, newProjs)
+               LET newProjs == <<Returned(disk, SetupAccount, SetupTargetProject(nextEnrID))>>
+                   newSt == MkState(DeparturesTo(disk, SetupAccount), nextStateID, disk.gen + 1, disk.consentGen + 1, SetupAccount, newProjs)
                IN /\ diskStatus' = "ok"
                   /\ disk' = newSt
                   /\ nextStateID' = nextStateID + 1
                   /\ nextEnrID' = nextEnrID + 1
-                  /\ RecordHW(newProjs)
+                  /\ RecordReplace(newProjs, disk'.departed)
                   /\ badAccountClobber' = (badAccountClobber \/ IsAccountClobberBySetup)
                   /\ badLostConsent' = (badLostConsent \/ IsConsentClobberBySetup)
                   /\ setupPC' = "done" /\ setupResult' = "ok"
@@ -471,8 +511,8 @@ SetupTryCommit ==
                /\ setupPC' = "done" /\ setupResult' = "err"
                /\ UNCHANGED <<diskStatus, disk, nextStateID, nextEnrID, hwEpoch, hwRev, badAccountClobber, badLostConsent>>
            ELSE
-               LET newProjs == <<SetupTargetProject(nextEnrID)>>
-                   newSt == MkState(nextStateID, disk.gen + 1, disk.consentGen + 1, SetupAccount, newProjs)
+               LET newProjs == <<Returned(disk, SetupAccount, SetupTargetProject(nextEnrID))>>
+                   newSt == MkState(DeparturesTo(disk, SetupAccount), nextStateID, disk.gen + 1, disk.consentGen + 1, SetupAccount, newProjs)
                IN /\ diskStatus' = "ok"
                   /\ disk' = newSt
                   /\ nextStateID' = nextStateID + 1
@@ -524,7 +564,7 @@ SetupTryCommit ==
                                         !.signInNeeded = FALSE,
                                         !.epoch = cur.epoch + 1]
                                     newProjs == [disk.projects EXCEPT ![idx] = upd]
-                                    newSt == MkState(disk.stateID, disk.gen + 1, disk.consentGen, disk.account, newProjs)
+                                    newSt == MkState(disk.departed, disk.stateID, disk.gen + 1, disk.consentGen, disk.account, newProjs)
                                 IN /\ disk' = newSt
                                    /\ RecordHW(newProjs)
                                    /\ badAccountClobber' = (badAccountClobber \/ IsAccountClobberBySetup)
@@ -539,7 +579,7 @@ SetupTryCommit ==
                              newProjs == InsertSelected(afterPers, newT)
                              consentChanged == ConsentFP(newProjs) # ConsentFP(disk.projects)
                              newCGen == IF consentChanged THEN disk.consentGen + 1 ELSE disk.consentGen
-                             newSt == MkState(disk.stateID, disk.gen + 1, newCGen, disk.account, newProjs)
+                             newSt == MkState(disk.departed, disk.stateID, disk.gen + 1, newCGen, disk.account, newProjs)
                          IN IF CanSelect(afterPers, newT) /\ StateCheckValid(newSt) THEN
                                 /\ disk' = newSt
                                 /\ nextEnrID' = nextEnrID + 1
@@ -625,7 +665,7 @@ DaemonCommitPolicy(rev, globalFlag, ownerProj) ==
                                     !.signInNeeded = FALSE,
                                     !.epoch = newEp]
                                 newProjs == [disk.projects EXCEPT ![idx] = upd]
-                                newSt == MkState(disk.stateID, disk.gen + 1, disk.consentGen, disk.account, newProjs)
+                                newSt == MkState(disk.departed, disk.stateID, disk.gen + 1, disk.consentGen, disk.account, newProjs)
                             IN IF StateCheckValid(newSt) THEN
                                    /\ disk' = newSt
                                    /\ RecordHW(newProjs)
@@ -673,7 +713,7 @@ DaemonCommitFailure(kind) ==
                             /\ UNCHANGED <<disk, hwEpoch, hwRev, badAccountClobber, badStaleEpochWrite>>
                         ELSE IF kind = "transient" THEN
                             \* Transient sets LastError only, bumps Generation (not Epoch, not ConsentGen)
-                            /\ disk' = MkState(disk.stateID, disk.gen + 1, disk.consentGen, disk.account, disk.projects)
+                            /\ disk' = MkState(disk.departed, disk.stateID, disk.gen + 1, disk.consentGen, disk.account, disk.projects)
                             /\ badAccountClobber' = (badAccountClobber \/ (disk.account # dAccount))
                             /\ daemonPC' = "done"
                             /\ UNCHANGED <<hwEpoch, hwRev, badStaleEpochWrite>>
@@ -683,7 +723,7 @@ DaemonCommitFailure(kind) ==
                                        THEN [cur EXCEPT !.refusals = IF cur.refusals < 2 THEN cur.refusals + 1 ELSE 2, !.epoch = newEp]
                                        ELSE [cur EXCEPT !.signInNeeded = TRUE, !.epoch = newEp]
                                 newProjs == [disk.projects EXCEPT ![idx] = upd]
-                            IN /\ disk' = MkState(disk.stateID, disk.gen + 1, disk.consentGen, disk.account, newProjs)
+                            IN /\ disk' = MkState(disk.departed, disk.stateID, disk.gen + 1, disk.consentGen, disk.account, newProjs)
                                /\ RecordHW(newProjs)
                                /\ badAccountClobber' = (badAccountClobber \/ (disk.account # dAccount))
                                /\ badStaleEpochWrite' = (badStaleEpochWrite \/ epochMismatch)
@@ -724,7 +764,7 @@ DaemonCommitOrgAccessLost ==
                      /\ daemonPC' = "done"
                      /\ UNCHANGED <<disk, hwEpoch, hwRev, badAccountClobber, badStaleEpochWrite>>
                  ELSE
-                     /\ disk' = MkState(disk.stateID, disk.gen + 1, disk.consentGen, disk.account, newProjs)
+                     /\ disk' = MkState(disk.departed, disk.stateID, disk.gen + 1, disk.consentGen, disk.account, newProjs)
                      /\ RecordHW(newProjs)
                      /\ badAccountClobber' = (badAccountClobber \/ (disk.account # dAccount))
                      /\ badStaleEpochWrite' = (badStaleEpochWrite \/ staleHit)
@@ -747,7 +787,7 @@ PeerConsentDeselect(idx) ==
     /\ diskStatus = "ok"
     /\ idx \in 1..Len(disk.projects)
     /\ LET newProjs == RemoveEnr(disk.projects, disk.projects[idx].enr)
-       IN /\ disk' = MkState(disk.stateID, disk.gen + 1, disk.consentGen + 1, disk.account, newProjs)
+       IN /\ disk' = MkState(disk.departed, disk.stateID, disk.gen + 1, disk.consentGen + 1, disk.account, newProjs)
           /\ peerOps' = peerOps + 1
           /\ peerConsentDone' = (peerConsentDone \/ (setupPC \in {"baseline_ready", "loaded_existing"}))
     /\ UNCHANGED <<diskStatus, liveLane, nextStateID, nextEnrID,
@@ -768,7 +808,7 @@ PeerConsentSelectP2 ==
     /\ nextEnrID <= MaxEnrID
     /\ LET t == MkProj(nextEnrID, "p2", FALSE, 0, 1, FALSE, "p2", 0, FALSE)
            newProjs == InsertSelected(disk.projects, t)
-           newSt == MkState(disk.stateID, disk.gen + 1, disk.consentGen + 1, disk.account, newProjs)
+           newSt == MkState(disk.departed, disk.stateID, disk.gen + 1, disk.consentGen + 1, disk.account, newProjs)
        IN /\ CanSelect(disk.projects, t)
           /\ StateCheckValid(newSt)
           /\ disk' = newSt
@@ -819,14 +859,16 @@ PeerAccountBReplace ==
     /\ liveLane = "B"
     /\ nextStateID <= MaxStateID
     /\ nextEnrID <= MaxEnrID
-    /\ LET newProjs == <<MkProj(nextEnrID, "p2", TRUE, 0, 1, TRUE, "p2", 0, FALSE)>>
+    /\ LET target == MkProj(nextEnrID, "p2", TRUE, 0, 1, TRUE, "p2", 0, FALSE)
+           newProjs == <<Returned(disk, "B", target)>>
            nextG == IF diskStatus = "ok" THEN disk.gen + 1 ELSE 1
            nextCG == IF diskStatus = "ok" THEN disk.consentGen + 1 ELSE 1
-       IN /\ diskStatus' = "ok"
-          /\ disk' = MkState(nextStateID, nextG, nextCG, "B", newProjs)
+       IN /\ MayReturn(disk, "B", target)
+          /\ diskStatus' = "ok"
+          /\ disk' = MkState(DeparturesTo(disk, "B"), nextStateID, nextG, nextCG, "B", newProjs)
           /\ nextStateID' = nextStateID + 1
           /\ nextEnrID' = nextEnrID + 1
-          /\ RecordHW(newProjs)
+          /\ RecordReplace(newProjs, disk'.departed)
           /\ peerOps' = peerOps + 1
     /\ UNCHANGED <<liveLane, setupPC, setupTry, bFound, bCorrupt, bSameAccount,
                    bState, bHasExpectPrev, preEnrID, preEpoch, hadPre,

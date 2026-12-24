@@ -313,6 +313,54 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 	}
 }
 
+func TestSetupAsAnotherAccountAndBackDeliversWhatWasQueued(t *testing.T) {
+	gateway := grantSandbox(t)
+	ingest := newRecordingIngest(t)
+	t.Setenv("TERMA_OTLP_URL", ingest.URL)
+	projectA, projectB := projectsIn(orgA().ID)[0].ID, projectsIn(orgB().ID)[0].ID
+	const (
+		alice = "11111111-1111-4111-8111-aaaaaaaaaaaa"
+		bob   = "22222222-2222-4222-8222-bbbbbbbbbbbb"
+	)
+	gateway.userOrgs = map[string][]organization{bob: {asPersonal(orgB())}}
+	setupAs := func(user, code, org, project string) routing.State {
+		t.Helper()
+		gateway.grant(code, user)
+		if out, stderr, err := desktopSetup(t, identityLine(user, org)+`{"code":"`+code+`"}`+"\n", org, project); err != nil {
+			t.Fatalf("setup as %s: %v\n%s%s", user, err, out, stderr)
+		}
+		st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
+		if err != nil || !found {
+			t.Fatalf("routing.Load: found=%v err=%v", found, err)
+		}
+		return st
+	}
+
+	st := setupAs(alice, "alice-first", orgA().ID, projectA)
+	if err := spoolForTest(t).Append(spool.Event{
+		Name: "terma.commit", Time: time.Now(), Repository: appRepo, Account: st.Account,
+		Profile: config.DefaultProfile, Enrollment: st.Projects[0].EnrollmentID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	setupAs(bob, "bob", orgB().ID, projectB)
+	if res, err := testApp.flushSpool(t.Context(), true, 0); err != nil || res.Sent != 0 || res.Discarded != 0 {
+		t.Fatalf("flush as bob = %+v, %v; want alice's event held", res, err)
+	}
+	if sent := ingest.take(); len(sent) != 0 {
+		t.Fatalf("alice's event left while bob was signed in: %d requests", len(sent))
+	}
+
+	setupAs(alice, "alice-back", orgA().ID, projectA)
+	if res, err := testApp.flushSpool(t.Context(), true, 0); err != nil || res.Sent != 1 || res.Discarded != 0 {
+		t.Fatalf("flush once alice is back = %+v, %v; want her event sent", res, err)
+	}
+	if sent := ingest.take(); len(sent) != 1 || sent[0].auth != "Bearer "+fakeUserToken(alice) {
+		t.Fatalf("alice's event went out as %+v, want one request with her token", sent)
+	}
+}
+
 func TestPreActivationDestinationlessSpoolAndOldOutboxDroppedAndCounted(t *testing.T) {
 	f, ingest := pairingSandbox(t)
 	acct := auth.AccountKey(f.srv.URL, "u-1")
