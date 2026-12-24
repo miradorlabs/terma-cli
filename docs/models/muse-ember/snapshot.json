@@ -16,7 +16,7 @@
       "file",
       "audio"
     ],
-    "max_output": 943718,
+    "max_output": 524288,
     "name": "Muse Ember",
     "output_modalities": [
       "text"
@@ -49,7 +49,7 @@
       ]
     },
     "max_output": {
-      "openrouter": 943718
+      "openrouter": 524288
     },
     "name": {
       "openrouter": "Muse Ember"

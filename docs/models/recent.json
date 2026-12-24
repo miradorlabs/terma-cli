@@ -1,7 +1,29 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T23:51:59.881575676Z",
+  "generated_at": "2026-12-24T00:29:59.234443104Z",
   "events": [
+    {
+      "at": "2026-12-24T00:29:59.234443104Z",
+      "model": "muse-ember",
+      "vendor": "meta",
+      "name": "Muse Ember",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 943,718 → 524,288"
+      ]
+    },
+    {
+      "at": "2026-12-24T00:29:59.234443104Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 4,096 → 262,144"
+      ]
+    },
     {
       "at": "2026-12-23T23:51:59.881575676Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1901,32 +1923,6 @@
         "Listed by its vendor again",
         "Feature: now code execution, context caching, file search, function calling, grounding with google search, structured outputs, thinking, url context",
         "Input: now text, image, video, audio, pdf"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-3-flash-preview",
-      "vendor": "google",
-      "name": "Gemini 3 Flash preview",
-      "event": "listed",
-      "changes": 10,
-      "highlights": [
-        "Listed by its vendor again",
-        "Description: now The best model in the world for multimodal understanding, and our most powerful agentic and vibe-coding model yet, delivering richer visuals and deeper interactivity, all built on a foundation of state-of-the-art reasoning.",
-        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-2.5-pro",
-      "vendor": "google",
-      "name": "Gemini 2.5 Pro",
-      "event": "changed",
-      "changes": 3,
-      "highlights": [
-        "Replacement: now gemini-3.8-flash (gemini-2.5-pro is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.8-flash.)",
-        "Retires: now 2026-12-01",
-        "Status: now retired"
       ]
     }
   ]

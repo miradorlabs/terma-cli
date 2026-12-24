@@ -48,7 +48,7 @@
     },
     "max_output": {
       "models.dev": 65536,
-      "openrouter": 235929
+      "openrouter": 81920
     },
     "name": {
       "models.dev": "Qwen3.5 35B-A3B",

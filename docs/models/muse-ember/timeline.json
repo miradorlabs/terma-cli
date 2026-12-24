@@ -3,6 +3,29 @@
   "id": "muse-ember",
   "steps": [
     {
+      "at": "2026-12-24T00:29:59.234443104Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: 943,718 → 524,288",
+          "impact": "breaking",
+          "before": 943718,
+          "after": 524288,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-23T00:29:28.419930561Z",
       "event": "changed",
       "changes": [
