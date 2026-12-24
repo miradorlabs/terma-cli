@@ -67,6 +67,12 @@ Safety invariants are checked at every step and at **POST admission** (`internal
 | `DeparturesTo` / `Returned` | `internal/routing/state.go` (`State.departuresTo`, `State.enrollmentFor`), `internal/routing/store.go` (`writeFresh`): `Replace` for another account records the enrollments it ends, and `Select` gives a returning account its own enrollment back one epoch on, so a refresh from before the switch stays stale, and refuses a policy older than the one it left with |
 | `PeerTeardown` | `internal/cli/teardown.go:225-244`, `internal/routing/store.go:278-316` (`Delete` / `DeleteCorrupt`) |
 
+### Lifetime of a departed account's enrollments
+
+`State.Departed` keeps an enrollment until its account signs in to the profile again, or until teardown deletes the state. No timer prunes it. The hook spool (`spool.MaxAge`) and the relay outbox (`maxOutboxAge`) let go of queued records after 14 days, but history progress is stored per enrollment (`sessions` in `internal/history/store.go`) and never expires, so pruning an enrollment would make a returning account forget which sessions it uploaded. The list holds one entry of about 300 bytes per account and project.
+
+A `terma` from before `departed` existed drops the field whenever it writes the state, for example on a policy refresh. If one runs between an account's departure and its return, through a rollback or two installed versions, the account gets a new enrollment and what it queued under the old one is discarded, as it was before enrollments were kept. `TestAnOlderTermaWritingBetweenSwitchesCostsTheReturningEnrollment` in `internal/routing/state_test.go` pins this limit. The model has no older writers.
+
 ## Confirmed findings on `main` (`c4832d89`)
 
 Both findings below were found by TLC, verified step-by-step against the Go source, and replayed against the real Go code with focused `go test` tests (`TERMA_ENV=dev`). Both are fixed: each finding's config now passes as a regression check, and a break puts the old code back (`noSignInRecheck` for Finding 1, `noBaselineConsentPin` for Finding 2).
