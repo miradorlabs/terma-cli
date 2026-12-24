@@ -23,6 +23,8 @@ type chaosReport struct {
 	HooksKilled    int64            `json:"hooks_killed"`
 	HookP99        int64            `json:"hook_p99_ms"`
 	HookSlowest    int64            `json:"hook_slowest_ms"`
+	FlushesPeak    int64            `json:"flushes_at_once"`
+	LingerPeak     int64            `json:"lingering_flushes_at_once"`
 	Commits        int              `json:"commits"`
 	StampsDue      int              `json:"commit_stamps_due"`
 	Stamped        int              `json:"commit_stamps"`
@@ -53,7 +55,7 @@ func (c *chaosRun) judge(pool []chaosFault, required bool) {
 			what += fmt.Sprintf(" (the hook said %q)", tail(accepted.said, 200))
 		}
 		kinds[r.kind] = append(kinds[r.kind], what)
-		if r.kind != chaosRelayRecord {
+		if r.kind != chaosRelayRecord && r.kind != chaosRelaySpan {
 			hooks++
 		}
 	}
@@ -62,7 +64,7 @@ func (c *chaosRun) judge(pool []chaosFault, required bool) {
 		declared += n
 	}
 	for _, kind := range slices.Sorted(maps.Keys(kinds)) {
-		if kind != chaosRelayRecord && hooks <= declared {
+		if kind != chaosRelayRecord && kind != chaosRelaySpan && hooks <= declared {
 			continue
 		}
 		c.violate("no_silent_loss", "%d %s never arrived, %d losses declared: %s", len(kinds[kind]), kind, declared, strings.Join(kinds[kind][:min(8, len(kinds[kind]))], ", "))
@@ -83,6 +85,9 @@ func (c *chaosRun) judge(pool []chaosFault, required bool) {
 	if !quiet {
 		c.violate("no_leftover_processes", "%d flushes and %d relays still run", len(c.processes("spool")), len(c.processes("relay run")))
 	}
+	if n := c.lingerPeak.Load(); n > chaosFlushLimit {
+		c.violate("flushes_stay_few", "%d flushes over a second old ran at once, more than %d", n, chaosFlushLimit)
+	}
 	for i := range chaosWorkers {
 		if out := strings.TrimSpace(c.sb.gitIn(filepath.Join(c.sb.Dir, fmt.Sprintf("worker-%d", i)), "status", "--porcelain", "--untracked-files=all", "--", ".", ":!src")); out != "" {
 			c.violate("repositories_untouched", "worker %d: %s", i, out)
@@ -100,7 +105,7 @@ func (c *chaosRun) report(length, recovered time.Duration) {
 	hooks, p99, slowest := c.ledger.hookTimes()
 	relay, _ := c.sb.relayStatsLive()
 	r := chaosReport{Seed: c.seed, For: length.String(), Pool: os.Getenv("TERMA_E2E_CHAOS_FAULTS"), Terma: Version(c.sb.Terma), Passed: len(c.violations) == 0,
-		Hooks: hooks, HooksKilled: c.hooksKilled.Load(), HookP99: p99.Milliseconds(), HookSlowest: slowest.Milliseconds(),
+		Hooks: hooks, HooksKilled: c.hooksKilled.Load(), HookP99: p99.Milliseconds(), HookSlowest: slowest.Milliseconds(), FlushesPeak: c.flushesPeak.Load(), LingerPeak: c.lingerPeak.Load(),
 		Commits: c.ledger.commits, StampsDue: c.ledger.stampDue, Stamped: c.ledger.stampDue - len(c.ledger.unstamped), Expected: d.expected, Missing: len(d.missing), SignedOut: d.signedOut, Duplicated: d.duplicated,
 		Declared: c.declaredLosses(), Relay: relay, ExportsGivenUp: c.ledger.gaveUp, RecoveredIn: recovered.Seconds(), Violations: c.violations, Faults: c.faults}
 	dir := os.Getenv("TERMA_E2E_REPORT")
@@ -145,7 +150,7 @@ func (r chaosReport) markdown() string {
 		b.WriteString("\n")
 	}
 	fmt.Fprintf(&b, "\n| measure | value |\n|---|---|\n")
-	fmt.Fprintf(&b, "| hooks run | %d, and %d killed |\n| hook time, p99 / slowest | %d ms / %d ms |\n", r.Hooks, r.HooksKilled, r.HookP99, r.HookSlowest)
+	fmt.Fprintf(&b, "| hooks run | %d, and %d killed |\n| hook time, p99 / slowest | %d ms / %d ms |\n| most flushes at once / over a second old | %d / %d |\n", r.Hooks, r.HooksKilled, r.HookP99, r.HookSlowest, r.FlushesPeak, r.LingerPeak)
 	fmt.Fprintf(&b, "| commits | %d; %d of %d due a trailer have one |\n", r.Commits, r.Stamped, r.StampsDue)
 	fmt.Fprintf(&b, "| records accepted / missing / repeated | %d / %d / %d |\n", r.Expected, r.Missing, r.Duplicated)
 	fmt.Fprintf(&b, "| records lost while signed out | %d |\n", r.SignedOut)

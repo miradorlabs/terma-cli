@@ -30,6 +30,7 @@ const (
 	partSpool  = "spool"
 	partHooks  = "hooks"
 	partBinary = "binary"
+	partAPI    = "api"
 )
 
 var chaosFaults = []chaosFault{
@@ -38,15 +39,30 @@ var chaosFaults = []chaosFault{
 	{"ingest_reset", []string{partIngest}, breakIngest("reset")},
 	{"ingest_ack_lost", []string{partIngest}, breakIngest("ack_lost")},
 	{"ingest_slow", []string{partIngest}, breakIngest("slow")},
+	{"ingest_unavailable", []string{partIngest}, breakIngest("unavailable")},
+	{"ingest_stored_unavailable", []string{partIngest}, breakIngest("stored_unavailable")},
+	{"ingest_stall", []string{partIngest}, breakIngest("stall")},
+	{"ingest_bad_gateway", []string{partIngest}, breakIngest("bad_gateway")},
+	{"ingest_block_page", []string{partIngest}, breakIngest("block_page")},
+	{"ingest_login_redirect", []string{partIngest}, breakIngest("login_redirect")},
+	{"ingest_refusal_page", []string{partIngest}, refuseWithPage},
 	{"auth_down", []string{partSignIn}, breakAuth("down")},
 	{"auth_throttled", []string{partSignIn}, breakAuth("throttled")},
 	{"auth_reset", []string{partSignIn}, breakAuth("reset")},
 	{"auth_ack_lost", []string{partSignIn}, breakAuth("ack_lost")},
 	{"auth_slow", []string{partSignIn}, breakAuth("slow")},
 	{"auth_truncated", []string{partSignIn}, breakAuth("truncated")},
+	{"auth_superseded", []string{partSignIn}, breakAuth("superseded")},
+	{"auth_bad_gateway", []string{partSignIn}, breakAuth("bad_gateway")},
+	{"auth_block_page", []string{partSignIn}, breakAuth("block_page")},
+	{"auth_empty_ok", []string{partSignIn}, breakAuth("empty_ok")},
+	{"auth_rotation_down", []string{partSignIn}, failRefreshAfterRevoke},
+	{"platform_cache_flush", []string{partSignIn, partIngest}, flushPlatformCache},
+	{"policy_degraded", []string{partAPI, partSignIn, partRelay}, degradePolicy},
+	{"setup_during_outage", []string{partAPI, partSignIn, partRelay, partSpool, partHooks, partBinary}, setUpDuringOutage},
 	{"access_token_revoked", []string{partSignIn}, revokeAccessToken},
 	{"sleep_mid_refresh", []string{partSignIn, partRelay, partSpool}, sleepMidRefresh},
-	{"account_switch", []string{partSignIn, partRelay, partSpool, partIngest, partHooks, partBinary}, switchAccounts},
+	{"account_switch", []string{partSignIn, partRelay, partSpool, partIngest, partHooks, partBinary, partAPI}, switchAccounts},
 	{"relay_sigkill", []string{partRelay}, signalRelay(syscall.SIGKILL)},
 	{"relay_sigterm", []string{partRelay}, signalRelay(syscall.SIGTERM)},
 	{"relay_freeze", []string{partRelay}, freezeRelay},
@@ -55,6 +71,7 @@ var chaosFaults = []chaosFault{
 	{"relay_record_truncated", []string{partRelay}, truncateRelayRecord},
 	{"binary_replaced", []string{partBinary}, replaceBinary},
 	{"hook_sigkill", []string{partHooks}, killHooks},
+	{"hook_burst", []string{partHooks}, burstHooks},
 	{"flush_sigkill", []string{partSpool}, interruptFlush(syscall.SIGKILL)},
 	{"flush_freeze", []string{partSpool}, interruptFlush(syscall.SIGSTOP)},
 	{"spool_locked", []string{partSpool}, lockSpool},
@@ -73,6 +90,11 @@ func breakIngest(mode string) func(*chaosRun, *rand.Rand) bool {
 		defer c.cloud.ingest.set("")
 		return c.holdUntilHit(&c.cloud.ingest, between(rng, time.Second, 3*time.Second))
 	}
+}
+
+func refuseWithPage(c *chaosRun, rng *rand.Rand) bool {
+	codes := []string{"400", "403", "405", "451"}
+	return breakIngest("refusal_page_"+codes[rng.Intn(len(codes))])(c, rng)
 }
 
 func breakAuth(mode string) func(*chaosRun, *rand.Rand) bool {

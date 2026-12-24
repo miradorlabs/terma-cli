@@ -533,14 +533,25 @@ make chaos SEED=4711 FOR=5m                   # deal the faults of an earlier ru
 make chaos FOR=20s FAULTS=relay_sigkill       # one fault, or several separated by commas
 ```
 
-Three workers run agent sessions: hooks as an agent calls them, exports through the relay and
-real git commits. Meanwhile two lanes deal faults from a shuffled deck, holding back a fault
-that needs a part another one is using. A seed fixes the order and length of the faults, not how
-processes interleave, so a rare failure can need several replays. The faults are listed in
-`chaos_faults_test.go`: add one there with the parts it occupies, and have it return whether it
-took effect.
+Three workers run agent sessions: hooks as an agent calls them, log and trace exports through
+the relay (about one log export in eight is 600 KB) and real git commits. Meanwhile two lanes
+deal faults from a shuffled deck, holding back a fault that needs a part another one is using. A
+seed fixes the order and length of the faults, not how processes interleave, so a rare failure
+can need several replays. The faults are listed in `chaos_faults_test.go`: add one there with
+the parts it occupies, and have it return whether it took effect.
 
-When the faults stop, the run waits up to 90 seconds for terma to catch up, then checks:
+The fake cloud fails the way mirador-platform's gateways do, as read from their source: a
+refresh kills the old access token before the new one is stored, so a refresh that then fails
+leaves neither working; after the token cache is lost, ingest and account calls answer 503 and
+then 401 until the next refresh, while coach guides and notifications answer 401 at once; ingest
+refuses a body over 4 MiB with a 400; errors to a protobuf client are protobuf.
+`chaos_platform_test.go` holds these answers and those of what stands between terma and the
+platform: a proxy's HTML 502, a block page sent with a 400, 403, 405 or 451, and a network's
+sign-in page sent with a 200 or a redirect. When a gateway changes how it fails, change it there.
+
+When the faults stop, the run waits up to 90 seconds for terma to catch up. A hook that cannot
+write to the queue leaves its event in the repository's `.git`, and the next hook there sends it,
+so while records are missing the run starts a session in every worker's repository. Then it checks:
 
 | check | what must hold |
 |---|---|
@@ -551,11 +562,13 @@ When the faults stop, the run waits up to 90 seconds for terma to catch up, then
 | `hooks_never_fail`, `hooks_never_block` | every hook exits 0 within 10 seconds |
 | `commits_never_fail`, `commits_stamped` | every commit succeeds, and one of an agent's edit carries its session's trailer |
 | `setup_recovers` | `terma setup` works during and after faults |
+| `flushes_stay_few` | at most 10 flushes over a second old run at once |
 | `relay_comes_back`, `no_leftover_processes` | one relay answers at the end, and no flush is left running |
 | `repositories_untouched` | nothing but the workers' own files appears in their repositories |
 | `faults_land` | with `FAULTS` set, each named fault took effect at least once |
 
-Repeated records, and records accepted while signed out, are reported without failing the run.
+Repeated records, records accepted while signed out, and hook times under the limit are reported
+without failing the run.
 The report goes to `report/chaos.md` and `report/chaos.json`. The nightly run is
 `.github/workflows/chaos.yml`; start it by hand to replay a seed.
 
