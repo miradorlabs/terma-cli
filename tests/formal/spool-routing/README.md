@@ -1,9 +1,10 @@
-# Verify hook spool routed flush and multi-writer routing state CAS (TLA+)
+# Verify hook spool routed flush, background flush turns, and multi-writer routing state CAS (TLA+)
 
-Two TLA+ models covering hook event spool delivery (`internal/spool/`, `internal/delivery/`) and multi-writer routing state CAS (`internal/routing/`, `internal/cli/setup_commit.go`, `internal/relay/daemon/projectrefresh.go`):
+Three TLA+ models covering hook event spool delivery (`internal/spool/`, `internal/delivery/`), which background flushes run, wait or leave (`internal/spool/turn.go`, `internal/cli/spool.go`), and multi-writer routing state CAS (`internal/routing/`, `internal/cli/setup_commit.go`, `internal/relay/daemon/projectrefresh.go`):
 
 1. `SpoolRoutedFlush.tla` — hook `Append` under `flush.lock` racing with `Router.Flush` / `Spool.Flush` under `delivery.lock`, byte-budgeted multi-batch reads, `prune()` above `MaxBytes`, one-shot `userKey` fetch before `sendParcels`, bounded concurrent parcel senders with `revalidate` and `headroom` deadline deferral, `PartialDelivery` requeueing, and `ackBatch`'s `sha256` prefix check.
 2. `RoutingStateCAS.tla` — `routing.State.check()` invariants (`Select`, `Deselect`, `ApplyRefresh`, `ApplyOrgAccessLost`, `Project.Epoch`, `Refusals`, `StateAt`), `routing` store CAS primitives (`Update`, `Create`, `Replace`, `ReplaceCorrupt`, `Delete`, `Expect`, `ExpectConsent`, `consentFingerprint`, `Generation`, `ConsentGeneration`, `StateID`), `setup`'s `commitRoutingStateLocked` 3-try retry loop and `verifyActiveLane` / `upsertProject`, and daemon `refreshProject` org-sibling `epochs` snapshots racing with concurrent consent updates, account switches, and teardown.
+3. `FlushTurns.tla` — hooks that queue events faster than a flush delivers them, each starting one background flush: `Spool.TakeTurn` (`delivery.lock`, then one of `turnPlaces` waiting places per profile, sign-in and endpoints, else leave), `flushInBackground` leaving when the sign-in changed during its wait, a flush killed at any step, a person's `terma spool flush` competing for `delivery.lock`, and a sign-in switch at any step.
 
 Why TLA+ / TLC: both areas coordinate multiple processes and goroutines across file locks, CAS generations, HTTP delivery windows, and partial failures whose failure modes depend on exact interleavings that unit tests only sample on chosen schedules.
 
@@ -22,6 +23,18 @@ Safety invariants are checked at every step and at **POST admission** (`internal
 | `NoLostUnsentOnPartialDelivery` | Under `PartialDelivery` across concurrent parcels (HTTP failure, `revalidate` rehold, `rem <= headroom` deferral, `skipSend`, and `prune`), unsent and held events are requeued cleanly without silent loss. | Transient failures or deadline headroom drops silently lose events. |
 | `FlushTerminates` (liveness) + deadlock check | Under `LiveSpec`, `Flush` always terminates under `budget` with no infinite requeue loop and no deadlock between `flush.lock` and `delivery.lock`. | Hung or infinite-looping background `terma spool flush`. |
 | `NoPostWithStaleSignIn` (Finding 1, **fixed**) | No parcel POST is admitted at `routed.go:188-216` once disk sign-in has already switched away from `p.account` (even before `routing.State` is replaced). | After a user switches sign-in (Step 1 `storeLogin`) before Step 4 replaces `routing.State`, remaining parcels still POST with the cached old token and stripped `terma.user.id`. |
+
+### `FlushTurns.tla`
+
+| Property | Plain meaning | Harm if broken |
+|---|---|---|
+| `NoneStranded` | Once no flush is running or waiting, a flush signed in as its owner has tried every event queued for the account signed in now, even when one flush was killed. The only exception is the event whose own flush was killed. | A flush leaves because another is waiting, and its event sits in the queue until some later hook. |
+| `FewStay` | At most `turnPlaces` flushes wait for each profile, sign-in and set of endpoints, however many hooks fire. With `OneRuns`, no others stay. | Background flushes pile up during an outage and take the machine's CPU. |
+| `SendsAsItStarted` | A background flush sends only as the sign-in it started under. | A flush started with an endpoint override sends the next person's token there. |
+| `OneRuns` | Only the holder of `delivery.lock` reads and sends. | Two flushes send the same batch. |
+| `EveryFlushEnds` (liveness) | Every flush ends once whoever holds `delivery.lock` resumes or dies. | Flush processes that never exit. |
+
+This model has seven breaks in `breaks.tsv`, besides the ones counted under "Expected verdicts": `leaveWhenBusy` (leave without a waiter), `onePlace` (one waiting place, so one kill strands events), `waitTimesOut` (stop waiting while a frozen flush holds the lock), `placeAcrossSignIns` (one person's flushes hold the places of the next), `noSignInCheck` (send after the sign-in changed), `onePlaceForAll` (one place shared by every profile) and `placeNotHeld`. It describes `turn.go` as committed with it, not the sync commit above.
 
 ### `RoutingStateCAS.tla`
 
@@ -51,6 +64,17 @@ Safety invariants are checked at every step and at **POST admission** (`internal
 | `EnvSwitchSignIn` / `EnvSwitchRoutingState` | `internal/cli/signin.go:168-175` (Step 1 credential write) vs `internal/cli/setup_commit.go:86` (Step 4 `routing.Replace`) |
 | `EnvDeselectEA2` / `EnvBlockEA2` | `internal/routing/state.go:122-187, 243-251` (mid-flush project deselect, refusal, or policy expiry/block) |
 | `EnvExternalResetSpool` | External truncation/reset of `events.jsonl` while `flush.lock` is released during HTTP I/O |
+
+### `FlushTurns.tla`
+
+| Model action / state | Go code |
+|---|---|
+| `Append` | `internal/spool/spool.go` (`appendEvents`), then `internal/cli/hook.go` (`spawnFlush`) |
+| `Try` / `Place` / `GetTurn` / `LeavePlace` | `internal/spool/turn.go` (`TakeTurn`, `waitingPlace`: `TryLock` on `delivery.lock`, `TryLock` on each `next-<sender>-<i>.lock`, the poll, and the deferred release of the place once `delivery.lock` is held) |
+| `Start` / `ReadSignIn` | `internal/cli/spool.go` (`flushInBackground` comparing `storedSignIn` before and after `TakeTurn`), `internal/delivery/delivery.go` (`Router.Flush` reading `SignIn.Account()`) |
+| `Read` / `Send` | `internal/spool/flush.go` (`Flush` with the turn held); one pass over the queue, detailed in `SpoolRoutedFlush.tla` |
+| `PersonLoad` / `PersonLock` | `internal/cli/spool.go` (`flushSpool`), `internal/spool/flush.go` (`Flush` waiting for `delivery.lock` until its timeout) |
+| `Kill` | A killed flush: the kernel drops its locks |
 
 ### `RoutingStateCAS.tla`
 
@@ -109,6 +133,9 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
 | `flush-liveness` | `pass` (`FlushTerminates`) | `LiveSpec` on current code: proves `Flush` terminates under `budget` with requeued held/failed events and concurrent `Append`, with no lock deadlock. |
 | `flush-finding-stale-signin` | `pass` | Regression check for Finding 1 (fixed): sign-in switches `A -> B` after the one-shot `userKey` fetch and before `routing.State` updates; the parcel worker reholds the parcel. Fails `NoPostWithStaleSignIn` under the `noSignInRecheck` break. |
 | `flush-chart` | `pass` | Chart-sized config (`282` states <= 500) for `statechart` with `flush-view.mjs`. |
+| `turns-safety` | `pass` | Four hooks under one sign-in, one flush killed at any step, a person's flush, and a sign-in switch. |
+| `turns-profiles` | `pass` | Four hooks under two profiles sharing one spool, with a sign-in switch: neither profile leaves its events to the other's flush. |
+| `turns-liveness` | `pass` (`EveryFlushEnds`) | Three hooks, one kill and a person's flush: every flush ends. |
 | `cas-safety` | `pass` | Current code with production writers (`setup` + daemon `refreshProject` + `OrgAccessLost` + backwards rev + bad policy payloads + account switch + teardown). Proves all 3 CAS invariants and deadlock-freedom. |
 | `cas-account-switch` | `pass` | Current code replacing Bob's baseline state (`bob_p2`) with Alice's state while Bob may re-sign in or replace concurrently. |
 | `cas-corrupt` | `pass` | Current code recovering corrupt state via `ReplaceCorrupt` / `DeleteCorrupt` / `Create` with concurrent teardown and account switches. |
@@ -136,6 +163,7 @@ tests/formal/run.sh spool-routing one flush-finding-stale-signin
 
 - **`SpoolRoutedFlush`:** Scales `DefaultBatch = 200` to `BatchSize = 2`, `MaxBytes = 16 MiB` to `MaxBytes = 3..4` (1 byte unit per event line), `maxParcelConcurrency = 4` to `MaxConcurrency = 2`, 2 accounts (`A`, `B`), 2 active enrollments (`eA1`, `eA2`) plus `eB1`, up to 4 events (`a1`, `a2`, `a3`, `b1`), and `MaxEnvChanges = 1`. `sha256` prefix comparison is modeled as exact prefix equality (collision-free). Safety is checked at POST admission (`routed.go:188-216`); a disk change landing after `mu.Unlock()` while HTTP I/O is already on the wire is outside admission control.
 - **`SpoolRoutedFlush` left out:** `serverKey` mode (`NoPersonLane`, `keystore.Get`, `wrongServerKeyProject`), multi-profile `profileConfig` loading, `noDest` loss recording (`recordNoDestination` / `ImportLosses`), `MaxAge` expiration, `MinInterval` / spool-wide backoff files, `Writable()` probe, HTTP 401/403 `SignIn.Refused` / `SignIn.Retired` callbacks, and `waveTimeout` per-wave cancellation.
+- **`FlushTurns`:** 4 hooks with one event each, 2 places, at most one killed flush and one sign-in switch. A frozen flush is one that takes no step for a while. A pass tries every queued event of its sign-in once; whether the server accepts it, and the retry windows after a failure, are left out. With as many kills as places, events can still wait for the next hook. The sign-in check after the wait and the account read that follows it are one step here; in the code a sign-in can land between them. Every flush already had that gap before background flushes took turns. A hook and the flush it starts are assumed to see the same active profile, and flushes that share a place to be equally able to read the sign-in and reach the network; reporting abandoned pushes, which happens before the turn, is left out.
 - **`RoutingStateCAS`:** Models one profile, 2 accounts (`A`, `B`), 2 projects (`p1`, `p2`) sharing `org1` (to exercise `ApplyOrgAccessLost` across org siblings), policy revisions `1..3`, bounded `MaxPeerOps = 1..3`, single `setup` actor + single daemon `refreshProject` actor + bounded peer consent/switch/teardown steps. `flock.Locked` is modeled by atomic store transitions, while the unlocked `routing.Load` at `setup_commit.go:62` and daemon snapshot at `projectrefresh.go:200-208` are separate pre-lock steps so all real TOCTOU races are explored.
 - **`RoutingStateCAS` left out:** `setup_serverkey.go`'s `checkSetupBaseline` + `keepServerKey` sequence, `history.go:275`'s `OnOrgAccessLost` caller (identical CAS call to `projectrefresh.go:211`), `serverkey_migrate.go`, multi-profile routing files, `WithRoutingRelayGate` outer process serialization, and `persistCommittedPolicies` secondary policy cache writes.
 

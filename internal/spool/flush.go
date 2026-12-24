@@ -61,11 +61,13 @@ func (s *Spool) Flush(ctx context.Context, sender Sender, opts FlushOptions) Res
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	unlock, err := flock.Lock(ctx, filepath.Join(s.dir, deliveryLockFile))
-	if err != nil {
-		return Result{Err: err}
+	if !s.turn {
+		unlock, err := flock.Lock(ctx, filepath.Join(s.dir, deliveryLockFile))
+		if err != nil {
+			return Result{Err: err}
+		}
+		defer unlock()
 	}
-	defer unlock()
 
 	now := opts.Now
 	if now.IsZero() {

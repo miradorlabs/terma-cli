@@ -11,6 +11,13 @@ flush-safety	dropReheldOnRevalidate	NoLostUnsentOnPartialDelivery	fail:NoLostUns
 flush-safety	dropDeferredOnHeadroom	NoLostUnsentOnPartialDelivery	fail:NoLostUnsentOnPartialDelivery	invariant
 flush-liveness	noBudgetCap	FlushTerminates	fail:FlushTerminates	property
 flush-liveness	reverseLockOrder	NoDeadlock	fail:Deadlock	deadlock
+turns-safety	leaveWhenBusy	NoneStranded	fail:NoneStranded	invariant
+turns-safety	onePlace	NoneStranded	fail:NoneStranded	invariant
+turns-safety	waitTimesOut	NoneStranded	fail:NoneStranded	invariant
+turns-safety	placeAcrossSignIns	NoneStranded	fail:NoneStranded	invariant
+turns-safety	noSignInCheck	SendsAsItStarted	fail:SendsAsItStarted	invariant
+turns-profiles	onePlaceForAll	NoneStranded	fail:NoneStranded	invariant
+turns-safety	placeNotHeld	FewStay	fail:FewStay	invariant
 cas-peer-consent	noPersonalLast	StateCheckAlwaysHolds	fail:StateCheckAlwaysHolds	invariant
 cas-peer-consent	noGlobalSanitize	StateCheckAlwaysHolds	fail:StateCheckAlwaysHolds	invariant
 cas-peer-consent	noPolicyOwnershipCheck	StateCheckAlwaysHolds	fail:StateCheckAlwaysHolds	invariant

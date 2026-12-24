@@ -209,7 +209,7 @@ func (app *App) openSpool() *spool.Spool {
 	return s
 }
 
-func spawnFlush() { spawnDetached("spool", "flush", "--quiet") }
+func spawnFlush() { spawnDetached("spool", "flush", "--background") }
 
 func spawnDetached(args ...string) { spawnDetachedIn("", args...) }
 

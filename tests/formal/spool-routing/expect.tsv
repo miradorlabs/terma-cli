@@ -3,6 +3,9 @@ flush-safety	pass
 flush-liveness	pass	FlushTerminates
 flush-finding-stale-signin	pass
 flush-chart	pass
+turns-safety	pass
+turns-profiles	pass
+turns-liveness	pass	EveryFlushEnds
 cas-safety	pass
 cas-account-switch	pass
 cas-corrupt	pass
