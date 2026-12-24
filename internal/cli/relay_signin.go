@@ -83,6 +83,9 @@ func readLaneAsOne(dir string, read func() (lane string, settled bool)) (lane st
 		if settled && sameFiles(files, now) {
 			return lane, files
 		}
+		if !unchanged(files[0], now[0]) {
+			return sendas.AccountUnreadable, now
+		}
 		files = now
 		if reads == maxLaneReads {
 			return sendas.AccountUnreadable, files

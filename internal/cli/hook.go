@@ -135,11 +135,7 @@ func (app *App) routedSnapshot(loadCfg func() (*config.Config, error)) (*config.
 			cfg, rt = nil, hookrun.NewRouting("", nil)
 			return sendas.AccountUnreadable, true
 		}
-		was := cfg
 		cfg, rt = c, hookrun.NewRouting(c.ProfileName, nil)
-		if was != nil && c.ServerKeySignIn && (was.Project != c.Project || was.OrganizationID != c.OrganizationID || was.ServerKeyAuthURL != c.ServerKeyAuthURL) {
-			return sendas.AccountUnreadable, true
-		}
 		rpath, rperr := routing.StatePath(app.stateDir, c.ProfileName)
 		before := statOrNil(rpath)
 		st, found, rerr := routing.Load(app.stateDir, c.ProfileName)
