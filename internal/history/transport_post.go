@@ -1,12 +1,10 @@
 package history
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -190,13 +188,7 @@ func (r postResult) captivePortal() bool {
 	if r.status == http.StatusNetworkAuthenticationRequired {
 		return true
 	}
-	if r.status/100 != 2 {
-		return false
-	}
-	if mt, _, err := mime.ParseMediaType(r.contentType); err == nil && (mt == "text/html" || mt == "application/xhtml+xml") {
-		return true
-	}
-	return bytes.HasPrefix(r.body, []byte("<"))
+	return r.status/100 == 2 && sendas.IsWebPage(r.contentType, r.body)
 }
 
 func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendRequest, body []byte, gzipped bool, path, bearer string, nameProject bool) (postResult, error) {

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -184,6 +185,37 @@ func TestOTLPSenderEncodesTheRecord(t *testing.T) {
 	args := attrs["args"].KVList.Values
 	if len(args) != 2 || args[0].Key != "cmd" || *args[0].Value.String != "ls" || !reflect.DeepEqual(strs(args[1].Value), []string{"-l"}) {
 		t.Errorf("args = %+v", args)
+	}
+}
+
+func TestFlushKeepsEventsASignInPageAnsweredFor(t *testing.T) {
+	t.Parallel()
+	s, err := hookruntest.OpenSpool(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(spool.Event{Name: "terma.commit"}); err != nil {
+		t.Fatal(err)
+	}
+	var portal atomic.Bool
+	portal.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if portal.Load() {
+			w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+			_, _ = io.WriteString(w, "<!DOCTYPE html><html><body>Sign in to use this network</body></html>")
+		}
+	}))
+	defer srv.Close()
+	sender := &otlpSender{Endpoint: srv.URL, APIKey: "test-key"}
+	if res := s.Flush(context.Background(), sender, spool.FlushOptions{Force: true}); res.Err == nil || res.Sent != 0 {
+		t.Fatalf("a sign-in page counted as delivery: %+v", res)
+	}
+	if n, _, err := s.Pending(); err != nil || n != 1 {
+		t.Fatalf("queue after a sign-in page: n=%d err=%v, want the event kept", n, err)
+	}
+	portal.Store(false)
+	if res := s.Flush(context.Background(), sender, spool.FlushOptions{Force: true}); res.Err != nil || res.Sent != 1 {
+		t.Fatalf("flush once the network answers: %+v", res)
 	}
 }
 
