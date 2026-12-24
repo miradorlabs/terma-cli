@@ -3,8 +3,8 @@
   "harness": "antigravity",
   "window": {
     "oldest": "1.5.29",
-    "newest": "1.6.3",
-    "builds": 8
+    "newest": "1.6.4",
+    "builds": 9
   },
   "items": {
     "cli.commands.agy acp": {
@@ -2229,6 +2229,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.ANTIGRAVITY_PLUGIN_CLI_CONFIG_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.6.4",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.ANTIGRAVITY_PLUGIN_SHIM_DIR": {
       "kind": "env_var",
       "ranges": [
@@ -2404,6 +2415,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.GEMINI_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.6.4",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.GEMINI_HUMAN_DATA": {
       "kind": "env_var",

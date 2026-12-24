@@ -440,6 +440,61 @@
     "test": "TestRelayAntigravity/v1.6.3"
   },
   {
+    "harness": "antigravity",
+    "version": "1.6.4",
+    "platform": "darwin/arm64",
+    "capability": "global.commits",
+    "result": "pass",
+    "last_run": "2026-12-24T04:31:24.416866Z",
+    "first_passed": "2026-12-24T04:31:24.416866Z",
+    "terma": "terma version dev",
+    "test": "TestRelayAntigravity/v1.6.4/everything"
+  },
+  {
+    "harness": "antigravity",
+    "version": "1.6.4",
+    "platform": "darwin/arm64",
+    "capability": "relay.content_allowed",
+    "result": "pass",
+    "last_run": "2026-12-24T04:31:24.416869Z",
+    "first_passed": "2026-12-24T04:31:24.416869Z",
+    "terma": "terma version dev",
+    "test": "TestRelayAntigravity/v1.6.4/everything"
+  },
+  {
+    "harness": "antigravity",
+    "version": "1.6.4",
+    "platform": "darwin/arm64",
+    "capability": "relay.content_withheld",
+    "result": "pass",
+    "last_run": "2026-12-24T04:31:27.389015Z",
+    "first_passed": "2026-12-24T04:31:27.389015Z",
+    "terma": "terma version dev",
+    "test": "TestRelayAntigravity/v1.6.4/prompts_withheld"
+  },
+  {
+    "harness": "antigravity",
+    "version": "1.6.4",
+    "platform": "darwin/arm64",
+    "capability": "relay.only_opted_in",
+    "result": "pass",
+    "last_run": "2026-12-24T04:31:36.899023Z",
+    "first_passed": "2026-12-24T04:31:36.899023Z",
+    "terma": "terma version dev",
+    "test": "TestRelayAntigravityOnlyOptedIn/v1.6.4"
+  },
+  {
+    "harness": "antigravity",
+    "version": "1.6.4",
+    "platform": "darwin/arm64",
+    "capability": "relay.telemetry",
+    "result": "pass",
+    "last_run": "2026-12-24T04:31:32.805618Z",
+    "first_passed": "2026-12-24T04:31:32.805618Z",
+    "terma": "terma version dev",
+    "test": "TestRelayAntigravity/v1.6.4"
+  },
+  {
     "harness": "claude-desktop",
     "version": "2.1.202",
     "platform": "darwin/arm64",

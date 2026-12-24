@@ -7,23 +7,62 @@
     "homepage": "https://antigravity.google/product/antigravity-cli",
     "source": null,
     "changelog": "https://github.com/google-antigravity/antigravity-cli/blob/main/CHANGELOG.md",
-    "latest": "1.6.3",
+    "latest": "1.6.4",
     "support": "supported",
-    "versions_tracked": 8,
+    "versions_tracked": 9,
     "first_tracked": "2026-12-11",
     "last_change": {
-      "from": "1.6.2",
-      "to": "1.6.3",
-      "at": "2026-12-23T04:20:22.575342833Z",
-      "released_at": "2026-12-23T04:03:42Z",
-      "changes": 4,
+      "from": "1.6.3",
+      "to": "1.6.4",
+      "at": "2026-12-24T04:32:36.083698878Z",
+      "released_at": "2026-12-24T04:25:48Z",
+      "changes": 6,
       "categories": {
-        "config": 2,
+        "config": 3,
+        "prompt": 1,
         "request": 2
       }
     }
   },
   "versions": [
+    {
+      "version": "1.6.4",
+      "released_at": "2026-12-24T04:25:48Z",
+      "captured_at": "2026-12-24T04:32:36.083698878Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.3",
+      "changes": 6,
+      "categories": {
+        "config": 3,
+        "prompt": 1,
+        "request": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 5,
+        "notable": 1
+      },
+      "undocumented": 4,
+      "highlights": [
+        "System prompt changed (+17 −0 chars)",
+        "Header user-agent changed (28 chars replaced)",
+        "Header x-goog-api-client changed (28 chars replaced)"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 313703408,
+          "after": 315470000
+        }
+      },
+      "attempted_at": "2026-12-24T04:32:36.083698878Z",
+      "attempts": 1
+    },
     {
       "version": "1.6.3",
       "released_at": "2026-12-23T04:03:42Z",

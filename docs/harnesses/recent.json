@@ -1,7 +1,47 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T04:07:45.258856463Z",
+  "generated_at": "2026-12-24T04:32:36.083698878Z",
   "versions": [
+    {
+      "harness": "antigravity",
+      "name": "Antigravity CLI",
+      "version": "1.6.4",
+      "released_at": "2026-12-24T04:25:48Z",
+      "captured_at": "2026-12-24T04:32:36.083698878Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.6.3",
+      "changes": 6,
+      "categories": {
+        "config": 3,
+        "prompt": 1,
+        "request": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 5,
+        "notable": 1
+      },
+      "undocumented": 4,
+      "highlights": [
+        "System prompt changed (+17 −0 chars)",
+        "Header user-agent changed (28 chars replaced)",
+        "Header x-goog-api-client changed (28 chars replaced)"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 313703408,
+          "after": 315470000
+        }
+      },
+      "attempted_at": "2026-12-24T04:32:36.083698878Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -7637,49 +7677,6 @@
           "after": 274068224
         }
       }
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.164.0",
-      "released_at": "2026-10-23T04:52:29.24Z",
-      "captured_at": "2026-11-13T13:31:22.631672064Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "0.163.0",
-      "changes": 94,
-      "categories": {
-        "behavior": 7,
-        "binary": 1,
-        "cli": 14,
-        "config": 59,
-        "telemetry": 13
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 1,
-        "informational": 80,
-        "notable": 13
-      },
-      "undocumented": 59,
-      "highlights": [
-        "Telemetry surface no longer sent: traces/list_skills",
-        "Behaviour: compaction tools changed: 0 → 11",
-        "Behaviour: subagents system 4 text changed"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 249952688,
-          "after": 260293200
-        }
-      },
-      "attempted_at": "2026-11-13T13:31:22.631672064Z",
-      "attempts": 2
     }
   ]
 }
