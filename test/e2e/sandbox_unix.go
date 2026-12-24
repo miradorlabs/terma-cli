@@ -5,6 +5,7 @@ package e2e
 import (
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 var systemPath = []string{"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"}
@@ -26,6 +27,8 @@ func linkBinary(target, dir, name string) error {
 func runAsTermaShim() {}
 
 func replaceExecutable(path string, data []byte) error {
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
 	if err := os.WriteFile(path+".tmp", data, 0o755); err != nil {
 		return err
 	}
