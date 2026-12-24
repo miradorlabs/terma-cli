@@ -222,6 +222,59 @@ func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing
 	}
 }
 
+func TestAProfileSwitchMidReadIsNotTakenForTheProfileTheHookBeganUnder(t *testing.T) {
+	const authURL = "https://api.example.com"
+	for _, tc := range []struct {
+		name, user, account string
+		serverKey           bool
+	}{
+		{"two profiles of one user", "user-a", auth.AccountKey(authURL, "user-a"), false},
+		{"two server keys", "", sendas.NoPersonLane, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := &App{dir: t.TempDir(), stateDir: t.TempDir(), version: "0.5.0"}
+			seedProfileWithProject(t, app.dir, app.stateDir, tc.user, tc.serverKey)
+			seedRoutingState(t, app.stateDir, tc.account)
+			if !tc.serverKey {
+				if err := auth.UpdateCredential(app.dir, "other", &auth.Credential{AuthURL: authURL, UserID: tc.user, SessionID: "sess-other"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := routing.Create(app.stateDir, "other", tc.account, func(s *routing.State) error {
+				_, err := s.Select(routing.Project{OrganizationID: "orgB", AuthURL: authURL, ProjectID: "project_b", Policy: config.Policy{
+					Mode: config.ModeRepo, Repositories: []string{"github.com/acme/repo"},
+					ProjectID: "project_b", OrganizationID: "orgB", AuthURL: authURL, Revision: 1, FetchedAt: time.Now().UTC(),
+				}})
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			switched := false
+			load := func() (*config.Config, error) {
+				cfg, err := config.Load(app.dir, app.stateDir, config.Overrides{})
+				if switched {
+					return cfg, err
+				}
+				switched = true
+				if err := config.UpdateFile(app.dir, func(f *config.File) {
+					other := *f.Profiles["default"]
+					other.Project, other.OrganizationID = "project_b", "orgB"
+					f.Profiles["other"], f.ActiveProfile = &other, "other"
+				}); err != nil {
+					t.Fatal(err)
+				}
+				return cfg, err
+			}
+			if _, lane, rt := app.routedSnapshot(load); lane != sendas.AccountUnreadable || rt.Usable() {
+				t.Fatalf("the hook reads account %q, routing usable = %v, profile %q; want an unreadable account", lane, rt.Usable(), rt.Profile)
+			}
+			if _, lane, rt := app.routedSnapshot(load); lane != tc.account || !rt.Usable() || rt.Profile != "other" {
+				t.Fatalf("the next hook reads account %q, routing usable = %v, profile %q; want %q under the new profile", lane, rt.Usable(), rt.Profile, tc.account)
+			}
+		})
+	}
+}
+
 func TestHookProfileRelayVersionSkewSupersedesAndWithholdsPlacements(t *testing.T) {
 	dir, stateDir := t.TempDir(), t.TempDir()
 	seedProfileWithProject(t, dir, stateDir, "", true)
