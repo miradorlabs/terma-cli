@@ -119,7 +119,7 @@
     },
     "max_output": {
       "google-docs": 65536,
-      "models.dev": 32768,
+      "models.dev": 65536,
       "openrouter": 943718
     },
     "name": {
