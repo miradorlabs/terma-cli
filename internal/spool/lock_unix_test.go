@@ -3,9 +3,14 @@
 package spool
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -83,5 +88,58 @@ func TestConcurrentFlushWaitsWithoutResending(t *testing.T) {
 	left, err := s.Peek(10)
 	if err != nil || len(left) != 1 || left[0].Name != "late" {
 		t.Fatalf("late append lost: %+v err=%v", left, err)
+	}
+}
+
+func TestAShortWriteLeavesTheQueueAsItWas(t *testing.T) {
+	s, _ := openBound(t.TempDir())
+	if err := s.Append(Event{Name: "first"}); err != nil {
+		t.Fatal(err)
+	}
+	read := func() []byte {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(s.dir, EventsFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	before := read()
+	padding := map[string]any{"padding": strings.Repeat("x", 400)}
+	batch := []Event{{Name: "second", Attrs: padding}, {Name: "third", Attrs: padding}}
+
+	var limit syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
+		t.Fatal(err)
+	}
+	short := limit
+	short.Cur = uint64(len(before) + 600)
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &short); err != nil {
+		t.Fatal(err)
+	}
+	err := s.Append(batch...)
+	if restoreErr := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limit); restoreErr != nil {
+		t.Fatal(restoreErr)
+	}
+	if err == nil {
+		t.Fatal("the batch was written past the file size limit")
+	}
+	if after := read(); !bytes.Equal(after, before) {
+		t.Fatalf("a batch cut short changed the queue from %d to %d bytes", len(before), len(after))
+	}
+
+	if err := s.Append(batch...); err != nil {
+		t.Fatal(err)
+	}
+	queued, err := s.Peek(10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range queued {
+		names = append(names, e.Name)
+	}
+	if !slices.Equal(names, []string{"first", "second", "third"}) {
+		t.Fatalf("after the retry the queue holds %v", names)
 	}
 }
