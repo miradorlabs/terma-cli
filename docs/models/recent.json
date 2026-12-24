@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T19:10:29.003126751Z",
+  "generated_at": "2026-12-24T20:52:17.490527296Z",
   "events": [
+    {
+      "at": "2026-12-24T20:52:17.490527296Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 943,718 → 262,144"
+      ]
+    },
     {
       "at": "2026-12-24T19:10:29.003126751Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1900,19 +1911,6 @@
         "Replacement: now gemini-4-carbon (gemini-4-argon is deprecated and is no longer available in Google AI Studio. Effective December 15, 2026, API requests to gemini-4-argon from existing projects automatically route to gemini-4-carbon. New projects cannot call gemini-4-argon. Use gemini-4-neon for faster responses.)",
         "Retires: now 2026-12-15",
         "Status: now retired"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-3.8-flash",
-      "vendor": "google",
-      "name": "Gemini 3.8 Flash",
-      "event": "listed",
-      "changes": 9,
-      "highlights": [
-        "Listed by its vendor again",
-        "Description: now Gemini 3.8 Flash is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows—all with the speed and cost efficiency of Flash.",
-        "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
       ]
     }
   ]
