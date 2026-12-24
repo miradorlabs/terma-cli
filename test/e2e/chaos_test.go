@@ -26,6 +26,7 @@ const (
 	chaosSettleLimit = 90 * time.Second
 	chaosQuietLimit  = 45 * time.Second
 	chaosRelayLimit  = 75 * time.Second
+	chaosFlushLimit  = 10
 )
 
 type chaosFaultRun struct {
@@ -55,6 +56,7 @@ type chaosRun struct {
 	killHooks   atomic.Bool
 	hooksKilled atomic.Int64
 	flushesPeak atomic.Int64
+	lingerPeak  atomic.Int64
 	visitors    int
 	crowd       []*chaosWorker
 	workers     []*chaosWorker
@@ -273,13 +275,26 @@ func (c *chaosRun) hurryRetries(stop <-chan struct{}) {
 }
 
 func (c *chaosRun) countFlushes(stop <-chan struct{}) {
+	first := map[int]time.Time{}
 	for {
 		select {
 		case <-stop:
 			return
 		case <-time.After(500 * time.Millisecond):
 		}
-		c.flushesPeak.Store(max(c.flushesPeak.Load(), int64(len(c.processes("spool flush")))))
+		now, seen, lingering := time.Now(), map[int]time.Time{}, 0
+		for _, pid := range c.processes("spool flush") {
+			seen[pid] = now
+			if at, ok := first[pid]; ok {
+				seen[pid] = at
+			}
+			if now.Sub(seen[pid]) > time.Second {
+				lingering++
+			}
+		}
+		first = seen
+		c.flushesPeak.Store(max(c.flushesPeak.Load(), int64(len(seen))))
+		c.lingerPeak.Store(max(c.lingerPeak.Load(), int64(lingering)))
 	}
 }
 

@@ -562,12 +562,13 @@ so while records are missing the run starts a session in every worker's reposito
 | `hooks_never_fail`, `hooks_never_block` | every hook exits 0 within 10 seconds |
 | `commits_never_fail`, `commits_stamped` | every commit succeeds, and one of an agent's edit carries its session's trailer |
 | `setup_recovers` | `terma setup` works during and after faults |
+| `flushes_stay_few` | at most 10 flushes over a second old run at once |
 | `relay_comes_back`, `no_leftover_processes` | one relay answers at the end, and no flush is left running |
 | `repositories_untouched` | nothing but the workers' own files appears in their repositories |
 | `faults_land` | with `FAULTS` set, each named fault took effect at least once |
 
-Repeated records, records accepted while signed out, hook times under the limit, and the most
-background flushes running at once are reported without failing the run.
+Repeated records, records accepted while signed out, and hook times under the limit are reported
+without failing the run.
 The report goes to `report/chaos.md` and `report/chaos.json`. The nightly run is
 `.github/workflows/chaos.yml`; start it by hand to replay a seed.
 
