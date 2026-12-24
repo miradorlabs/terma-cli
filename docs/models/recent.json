@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T20:52:17.490527296Z",
+  "generated_at": "2026-12-24T21:10:53.009019556Z",
   "events": [
+    {
+      "at": "2026-12-24T21:10:53.009019556Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 262,144 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-24T20:52:17.490527296Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1898,19 +1909,6 @@
         "Listed by its vendor again",
         "Description: now Gemini Carbon (gemini-4-carbon) is our most capable reasoning model, built for complex software engineering, mathematical and scientific problem solving, high factual accuracy, autonomous multi-step agents, and long decode up to 1M tokens.",
         "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-4-argon",
-      "vendor": "google",
-      "name": "Gemini 4 Argon",
-      "event": "changed",
-      "changes": 3,
-      "highlights": [
-        "Replacement: now gemini-4-carbon (gemini-4-argon is deprecated and is no longer available in Google AI Studio. Effective December 15, 2026, API requests to gemini-4-argon from existing projects automatically route to gemini-4-carbon. New projects cannot call gemini-4-argon. Use gemini-4-neon for faster responses.)",
-        "Retires: now 2026-12-15",
-        "Status: now retired"
       ]
     }
   ]
