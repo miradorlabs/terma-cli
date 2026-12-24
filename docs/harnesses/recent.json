@@ -1,7 +1,49 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T22:26:07.000950308Z",
+  "generated_at": "2026-12-24T04:07:45.258856463Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.358",
+      "released_at": "2026-12-24T03:45:46.127Z",
+      "captured_at": "2026-12-24T04:07:45.258856463Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.357",
+      "changes": 2,
+      "categories": {
+        "config": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 0
+      },
+      "undocumented": 2,
+      "highlights": [
+        "New environment variable: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3",
+        "Environment variable no longer read: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 339726896,
+          "after": 339743312
+        },
+        "internal_flags": {
+          "added": [],
+          "removed": []
+        }
+      },
+      "attempted_at": "2026-12-24T04:07:45.258856463Z",
+      "attempts": 1
+    },
     {
       "harness": "antigravity",
       "name": "Antigravity CLI",
@@ -7638,47 +7680,6 @@
       },
       "attempted_at": "2026-11-13T13:31:22.631672064Z",
       "attempts": 2
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.309",
-      "released_at": "2026-10-22T20:34:13.713Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.308",
-      "changes": 17,
-      "categories": {
-        "cli": 4,
-        "config": 10,
-        "hooks": 1,
-        "storage": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 15,
-        "notable": 2
-      },
-      "undocumented": 10,
-      "highlights": [
-        "Bash tool description changed (+234 −0 chars)",
-        "Usage of `claude ultrareview` removed",
-        "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<uuid>/filechanged-hook-0.sh → <claude-config>/session-env/<session>/filechanged-hook-0.sh"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 274675680,
-          "after": 275923296
-        }
-      }
     }
   ]
 }

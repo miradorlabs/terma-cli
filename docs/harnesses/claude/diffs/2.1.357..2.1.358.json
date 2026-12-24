@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "harness": "claude",
+  "from": "2.1.357",
+  "to": "2.1.358",
+  "generated_at": "2026-12-24T04:07:45.258856463Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+    "text": "- Windows: Improved auto mode to check an `rm` in Git Bash whose target isn't written out, such as `cd out && rm -rf *`, instead of asking or refusing"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 339726896,
+      "after": 339743312
+    },
+    "internal_flags": {
+      "added": [],
+      "removed": []
+    }
+  },
+  "summary": {
+    "changes": 2,
+    "categories": {
+      "config": 2
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 2,
+      "notable": 0
+    },
+    "undocumented": 2
+  },
+  "changes": [
+    {
+      "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3"
+      ],
+      "title": "New environment variable: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3",
+      "impact": "informational",
+      "before": null,
+      "after": "NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "env_vars",
+        "NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE"
+      ],
+      "title": "Environment variable no longer read: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE",
+      "impact": "informational",
+      "before": "NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

@@ -7,22 +7,62 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.357",
+    "latest": "2.1.358",
     "support": "supported",
-    "versions_tracked": 134,
+    "versions_tracked": 135,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.356",
-      "to": "2.1.357",
-      "at": "2026-12-23T22:26:07.000950308Z",
-      "released_at": "2026-12-23T02:55:03.622Z",
+      "from": "2.1.357",
+      "to": "2.1.358",
+      "at": "2026-12-24T04:07:45.258856463Z",
+      "released_at": "2026-12-24T03:45:46.127Z",
       "changes": 2,
       "categories": {
-        "network": 2
+        "config": 2
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.358",
+      "released_at": "2026-12-24T03:45:46.127Z",
+      "captured_at": "2026-12-24T04:07:45.258856463Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.357",
+      "changes": 2,
+      "categories": {
+        "config": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 0
+      },
+      "undocumented": 2,
+      "highlights": [
+        "New environment variable: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3",
+        "Environment variable no longer read: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE"
+      ],
+      "signing": "valid",
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 339726896,
+          "after": 339743312
+        },
+        "internal_flags": {
+          "added": [],
+          "removed": []
+        }
+      },
+      "attempted_at": "2026-12-24T04:07:45.258856463Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.357",
       "released_at": "2026-12-23T02:55:03.622Z",

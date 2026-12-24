@@ -3,6 +3,28 @@
   "harness": "claude",
   "steps": [
     {
+      "version": "2.1.358",
+      "previous": "2.1.357",
+      "changes": [
+        {
+          "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: NODE_ENVdevDependenciesoutputStylesPathsoptionalDependenciesLeftOutcallerLeavesUnreadRemovalToRunBuild_one_or_more_projects_and_their_dependencies_if_out_of_daterenrdregpip3versuspendOnActiveViewTransitionvectorgradientbackdroporiginalFileLeftOutReasonreadUInt16BE",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "2.1.357",
       "previous": "2.1.356",
       "changes": [
