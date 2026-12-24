@@ -37,7 +37,7 @@
   "provenance": {
     "context_window": {
       "models.dev": 1000000,
-      "openrouter": 1048576
+      "openrouter": 1000000
     },
     "default_effort": {
       "openrouter": "max"
@@ -59,7 +59,7 @@
     },
     "max_output": {
       "models.dev": 262144,
-      "openrouter": 943718
+      "openrouter": 524288
     },
     "name": {
       "models.dev": "MiniMax-M4",
