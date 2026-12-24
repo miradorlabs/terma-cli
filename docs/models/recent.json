@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T00:29:59.234443104Z",
+  "generated_at": "2026-12-24T03:37:47.750861107Z",
   "events": [
+    {
+      "at": "2026-12-24T03:37:47.750861107Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 262,144 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-24T00:29:59.234443104Z",
       "model": "muse-ember",
@@ -1910,19 +1921,6 @@
         "Listed by its vendor again",
         "Description: now Gemini 3.1 Flash-Lite is a low-latency, cost-effective multimodal model optimized for high-frequency, lightweight tasks. The model supports text, image, video, audio, and PDF inputs, and is designed for high-volume agentic workflows, simple data extraction, and applications where latency and API cost are the primary constraints.",
         "Feature: now code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-3-pro-preview",
-      "vendor": "google",
-      "name": "Gemini 3 Pro preview",
-      "event": "listed",
-      "changes": 17,
-      "highlights": [
-        "Listed by its vendor again",
-        "Feature: now code execution, context caching, file search, function calling, grounding with google search, structured outputs, thinking, url context",
-        "Input: now text, image, video, audio, pdf"
       ]
     }
   ]
