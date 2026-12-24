@@ -71,7 +71,7 @@ func (app *App) pushEnv() hookrun.Env {
 }
 
 func (app *App) newSpoolFlushCommand() *cobra.Command {
-	var force, quiet bool
+	var force, quiet, background bool
 	var minInterval time.Duration
 	cmd := &cobra.Command{
 		Use:   "flush",
@@ -91,6 +91,10 @@ The exit status distinguishes the outcomes a script needs apart:
 Events dropped by policy are reported but are not a failure: those a project's
 policy withholds or no longer collects.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if background {
+				app.flushInBackground(cmd.Context())
+				return nil
+			}
 			res, err := app.flushSpool(cmd.Context(), force, minInterval)
 			if quiet {
 				return nil
@@ -123,7 +127,9 @@ policy withholds or no longer collects.`,
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "ignore the failure backoff")
-	cmd.Flags().BoolVar(&quiet, "quiet", false, "never print or fail (used by background flushes)")
+	cmd.Flags().BoolVar(&quiet, "quiet", false, "never print or fail")
+	cmd.Flags().BoolVar(&background, "background", false, "internal: a hook's flush, which leaves when another is already waiting to run")
+	_ = cmd.Flags().MarkHidden("background")
 	cmd.Flags().DurationVar(&minInterval, "min-interval", 0, "skip when a flush completed more recently than this (optional throttle for repeated invocations)")
 	return cmd
 }
@@ -194,23 +200,69 @@ func (app *App) delivery() delivery.Router {
 }
 
 func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Duration) (delivery.Result, error) {
-	if !claim.Enabled(app.stateDir) || !app.stateReady() {
-		return delivery.Result{}, errTornDown
+	s, err := app.sweptSpool(ctx)
+	if err != nil {
+		return delivery.Result{}, err
 	}
-	s := app.openSpool()
-	if s == nil {
-		return delivery.Result{}, errors.New("cannot open the spool directory")
-	}
-	env := app.pushEnv()
-	env.Flush = nil
-	hookrun.SweepPushes(ctx, env)
 	cfg, err := app.loadConfig()
 	if err != nil {
 		return delivery.Result{}, err
 	}
+	return app.deliverSpool(ctx, s, cfg, force, minInterval), nil
+}
+
+func (app *App) flushInBackground(ctx context.Context) {
+	s, err := app.sweptSpool(ctx)
+	if err != nil {
+		return
+	}
+	cfg, err := app.loadConfig()
+	if err != nil {
+		return
+	}
+	signIn := storedSignIn(cfg)
+	done, err := s.TakeTurn(ctx, strings.Join([]string{cfg.Dir, cfg.ProfileName, signIn, cfg.APIURL, cfg.AuthURL, cfg.OTLPURL}, "\n"))
+	if err != nil || done == nil {
+		return
+	}
+	defer done()
+	if app.tornDown() {
+		return
+	}
+	o := app.configOverrides()
+	o.Profile = cfg.ProfileName
+	if cfg, err = config.Load(app.dir, app.stateDir, o); err == nil && storedSignIn(cfg) == signIn {
+		app.deliverSpool(ctx, s, cfg, false, 0)
+	}
+}
+
+func storedSignIn(cfg *config.Config) string {
+	if cfg.ServerKeySignIn {
+		return cfg.ServerKeyAuthURL + " server key of " + cfg.Project
+	}
+	return cfg.Account
+}
+
+func (app *App) tornDown() bool { return !claim.Enabled(app.stateDir) || !app.stateReady() }
+
+func (app *App) sweptSpool(ctx context.Context) (*spool.Spool, error) {
+	if app.tornDown() {
+		return nil, errTornDown
+	}
+	s := app.openSpool()
+	if s == nil {
+		return nil, errors.New("cannot open the spool directory")
+	}
+	env := app.pushEnv()
+	env.Flush = nil
+	hookrun.SweepPushes(ctx, env)
+	return s, nil
+}
+
+func (app *App) deliverSpool(ctx context.Context, s *spool.Spool, cfg *config.Config, force bool, minInterval time.Duration) delivery.Result {
 	r := app.delivery()
 	r.SignIn = app.signInSource(cfg)
-	return r.Flush(ctx, s, cfg, force, minInterval), nil
+	return r.Flush(ctx, s, cfg, force, minInterval)
 }
 
 func (app *App) enrolledUser(profile string, project routing.Project, endpoint, account string) string {

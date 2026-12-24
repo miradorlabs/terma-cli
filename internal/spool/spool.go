@@ -88,6 +88,7 @@ const (
 type Spool struct {
 	dir  string
 	lane Lane
+	turn bool
 }
 
 func (s *Spool) Bind(account string) { s.lane = LaneOf(account, false) }
