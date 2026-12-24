@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -75,6 +76,11 @@ func answerBadly(mode string, w http.ResponseWriter, r *http.Request, release <-
 		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, "<!DOCTYPE html><html><body>"+body+"</body></html>")
+	}
+	if code, ok := strings.CutPrefix(mode, "refusal_page_"); ok {
+		status, _ := strconv.Atoi(code)
+		page(status, "Blocked by network policy")
+		return
 	}
 	switch mode {
 	case "bad_gateway":

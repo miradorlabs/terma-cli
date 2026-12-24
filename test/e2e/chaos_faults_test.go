@@ -45,6 +45,7 @@ var chaosFaults = []chaosFault{
 	{"ingest_bad_gateway", []string{partIngest}, breakIngest("bad_gateway")},
 	{"ingest_block_page", []string{partIngest}, breakIngest("block_page")},
 	{"ingest_login_redirect", []string{partIngest}, breakIngest("login_redirect")},
+	{"ingest_refusal_page", []string{partIngest}, refuseWithPage},
 	{"auth_down", []string{partSignIn}, breakAuth("down")},
 	{"auth_throttled", []string{partSignIn}, breakAuth("throttled")},
 	{"auth_reset", []string{partSignIn}, breakAuth("reset")},
@@ -89,6 +90,11 @@ func breakIngest(mode string) func(*chaosRun, *rand.Rand) bool {
 		defer c.cloud.ingest.set("")
 		return c.holdUntilHit(&c.cloud.ingest, between(rng, time.Second, 3*time.Second))
 	}
+}
+
+func refuseWithPage(c *chaosRun, rng *rand.Rand) bool {
+	codes := []string{"400", "403", "405", "451"}
+	return breakIngest("refusal_page_"+codes[rng.Intn(len(codes))])(c, rng)
 }
 
 func breakAuth(mode string) func(*chaosRun, *rand.Rand) bool {

@@ -544,9 +544,10 @@ The fake cloud fails the way mirador-platform's gateways do, as read from their 
 refresh kills the old access token before the new one is stored, so a refresh that then fails
 leaves neither working; after the token cache is lost, ingest and account calls answer 503 and
 then 401 until the next refresh, while coach guides and notifications answer 401 at once; ingest
-refuses a body over 4 MiB with a 400; errors to a protobuf client are protobuf. `chaos_platform_test.go` holds these answers and
-those of what stands between terma and the platform: a proxy's HTML 502, a network's sign-in
-page sent with a 200 or a redirect. When a gateway changes how it fails, change it there.
+refuses a body over 4 MiB with a 400; errors to a protobuf client are protobuf.
+`chaos_platform_test.go` holds these answers and those of what stands between terma and the
+platform: a proxy's HTML 502, a block page sent with a 400, 403, 405 or 451, and a network's
+sign-in page sent with a 200 or a redirect. When a gateway changes how it fails, change it there.
 
 When the faults stop, the run waits up to 90 seconds for terma to catch up. A hook that cannot
 write to the queue leaves its event in the repository's `.git`, and the next hook there sends it,
