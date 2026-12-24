@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T17:39:03.135078337Z",
+  "generated_at": "2026-12-24T18:29:32.922230158Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "20.3155.1",
+      "released_at": "2026-12-24T17:49:49.774Z",
+      "captured_at": "2026-12-24T18:29:32.922230158Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "20.3155.0",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-24T18:29:32.922230158Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -7627,50 +7653,6 @@
         "size_bytes": {
           "before": 276185504,
           "after": 275988512
-        }
-      }
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.311",
-      "released_at": "2026-10-26T19:47:57.395Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.310",
-      "changes": 20,
-      "categories": {
-        "binary": 1,
-        "cli": 3,
-        "config": 1,
-        "filesystem": 10,
-        "hooks": 1,
-        "prompt": 2,
-        "storage": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 17,
-        "notable": 3
-      },
-      "undocumented": 14,
-      "highlights": [
-        "Injected context changed (+193 −30 chars)",
-        "Interactive session's injected context changed (+193 −30 chars)",
-        "Bash tool description changed (+175 −45 chars)"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 274068224,
-          "after": 276185504
         }
       }
     }
