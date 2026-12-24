@@ -470,8 +470,8 @@
       "name": "Claude Desktop (Code)",
       "role": "default",
       "first": "20.3155.0",
-      "last": "20.3155.0",
-      "builds": 1,
+      "last": "20.3155.1",
+      "builds": 2,
       "current": true
     },
     {
