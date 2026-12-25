@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T17:10:45.344110825Z",
+  "generated_at": "2026-12-25T17:23:30.627930035Z",
   "events": [
+    {
+      "at": "2026-12-25T17:23:30.627930035Z",
+      "model": "deepseek-v4.1-flash-1017",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1017",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 393,216 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-25T17:10:45.344110825Z",
       "model": "muse-spark-open",
@@ -1891,17 +1902,6 @@
       "changes": 1,
       "highlights": [
         "Description: now Claude model for demanding reasoning and long-horizon agentic work"
-      ]
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-fable-5",
-      "vendor": "anthropic",
-      "name": "Claude Fable 5",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Claude model for creative writing, analysis, and controlled agent workflows"
       ]
     }
   ]
