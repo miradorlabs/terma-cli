@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T09:13:34.709559353Z",
+  "generated_at": "2026-12-25T14:52:13.067334294Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -42,7 +42,7 @@
       "name": "Moonshot AI",
       "docs": "https://platform.moonshot.ai/docs/overview",
       "changelog": "",
-      "models": 7
+      "models": 8
     },
     {
       "id": "deepseek",
@@ -3670,6 +3670,24 @@
       "successor": null,
       "context_window": 262144,
       "max_output": 235929,
+      "knowledge_cutoff": null,
+      "reasoning": true,
+      "harnesses": [],
+      "last_change": null,
+      "probed": false
+    },
+    {
+      "id": "kimi-k3.2-flash",
+      "vendor": "moonshot",
+      "name": "Kimi K3.2 Flash",
+      "family": "kimi-k3.2-flash",
+      "status": null,
+      "released_at": null,
+      "first_seen": "2026-12-25T14:52:13.067334294Z",
+      "predecessor": null,
+      "successor": null,
+      "context_window": 1048576,
+      "max_output": 943718,
       "knowledge_cutoff": null,
       "reasoning": true,
       "harnesses": [],

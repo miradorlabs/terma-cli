@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "kimi-k3.2-flash",
+  "vendor": "moonshot",
+  "name": "Kimi K3.2 Flash",
+  "family": "kimi-k3.2-flash",
+  "first_seen": "2026-12-25T14:52:13.067334294Z",
+  "listed": true,
+  "facts": {
+    "context_window": 1048576,
+    "default_effort": "max",
+    "input_modalities": [
+      "text",
+      "image",
+      "video"
+    ],
+    "max_output": 943718,
+    "name": "Kimi K3.2 Flash",
+    "output_modalities": [
+      "text"
+    ],
+    "reasoning": true,
+    "reasoning_efforts": [
+      "max",
+      "xhigh",
+      "high",
+      "medium",
+      "low"
+    ],
+    "tool_calling": true
+  },
+  "provenance": {
+    "context_window": {
+      "openrouter": 1048576
+    },
+    "default_effort": {
+      "openrouter": "max"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image",
+        "video"
+      ]
+    },
+    "max_output": {
+      "openrouter": 943718
+    },
+    "name": {
+      "openrouter": "Kimi K3.2 Flash"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
+    },
+    "reasoning": {
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "max",
+        "xhigh",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "tool_calling": {
+      "openrouter": true
+    }
+  },
+  "disagreements": [],
+  "sources": {
+    "openrouter": "https://openrouter.ai/moonshotai/kimi-k3.2-flash"
+  },
+  "docs": {},
+  "api": null,
+  "harnesses": []
+}

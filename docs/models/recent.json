@@ -1,7 +1,16 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T09:13:34.709559353Z",
+  "generated_at": "2026-12-25T14:52:13.067334294Z",
   "events": [
+    {
+      "at": "2026-12-25T14:52:13.067334294Z",
+      "model": "kimi-k3.2-flash",
+      "vendor": "moonshot",
+      "name": "Kimi K3.2 Flash",
+      "event": "listed",
+      "changes": 0,
+      "highlights": []
+    },
     {
       "at": "2026-12-25T09:13:34.709559353Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1895,15 +1904,6 @@
         "Description: now Gemini Robotics ER 1.6 is a vision-language model (VLM) that brings Gemini's agentic capabilities to robotics. It's designed for advanced reasoning in the physical world, allowing robots to interpret complex visual data, perform spatial reasoning, and plan actions from natural language commands.",
         "Feature: now code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context"
       ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-helium",
-      "vendor": "google",
-      "name": "Gemini Helium",
-      "event": "listed",
-      "changes": 0,
-      "highlights": []
     }
   ]
 }
