@@ -26468,6 +26468,16 @@
             }
           ]
         },
+        "1.12.0": {
+          "captured_at": "2026-12-25T19:01:18.050162828Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "m",
+              "role": "default"
+            }
+          ]
+        },
         "1.2.0": {
           "captured_at": "2026-11-05T02:11:01.502194Z",
           "captured": false
