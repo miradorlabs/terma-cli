@@ -18,7 +18,7 @@
       "pdf"
     ],
     "knowledge_cutoff": "2026-03",
-    "max_output": 32768,
+    "max_output": 65536,
     "name": "Gemini 4 Argon",
     "open_weights": false,
     "output_modalities": [
@@ -69,7 +69,7 @@
       "models.dev": "2026-03"
     },
     "max_output": {
-      "models.dev": 32768,
+      "models.dev": 65536,
       "openrouter": 943718
     },
     "name": {

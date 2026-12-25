@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T17:23:30.627930035Z",
+  "generated_at": "2026-12-25T17:37:16.909118797Z",
   "events": [
+    {
+      "at": "2026-12-25T17:37:16.909118797Z",
+      "model": "gemini-4-argon",
+      "vendor": "google",
+      "name": "Gemini 4 Argon",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 32,768 → 65,536"
+      ]
+    },
     {
       "at": "2026-12-25T17:23:30.627930035Z",
       "model": "deepseek-v4.1-flash-1017",
@@ -1891,17 +1902,6 @@
       "changes": 1,
       "highlights": [
         "Description: now Fast Claude model for responsive assistance, classification, and lightweight agents"
-      ]
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-fable-5-1",
-      "vendor": "anthropic",
-      "name": "Claude Fable 5.1",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Claude model for demanding reasoning and long-horizon agentic work"
       ]
     }
   ]
