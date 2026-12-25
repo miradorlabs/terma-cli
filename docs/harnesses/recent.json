@@ -1,7 +1,39 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T13:26:52.985419754Z",
+  "generated_at": "2026-12-25T19:01:18.050162828Z",
   "versions": [
+    {
+      "harness": "pi",
+      "name": "Pi",
+      "version": "1.12.0",
+      "released_at": "2026-12-25T18:49:48.034Z",
+      "captured_at": "2026-12-25T19:01:18.050162828Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.11.0",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 25735087,
+          "after": 25752361
+        }
+      },
+      "attempted_at": "2026-12-25T19:01:18.050162828Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -7616,43 +7648,6 @@
         "size_bytes": {
           "before": 260293200,
           "after": 261834624
-        }
-      }
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.312",
-      "released_at": "2026-10-27T18:36:10.16Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "2.1.311",
-      "changes": 6,
-      "categories": {
-        "config": 6
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 6,
-        "notable": 0
-      },
-      "undocumented": 6,
-      "highlights": [
-        "sandbox.credentials.envVars[].name description changed (+24 −0 chars)",
-        "sandbox.credentials.files[].path description changed (+59 −166 chars)",
-        "New environment variable: CLAUDE_CODE_HOST_GUARDS_ARTIFACTS_MCP"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 276185504,
-          "after": 275988512
         }
       }
     }

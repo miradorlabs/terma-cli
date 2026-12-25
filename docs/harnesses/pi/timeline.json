@@ -3,6 +3,11 @@
   "harness": "pi",
   "steps": [
     {
+      "version": "1.12.0",
+      "previous": "1.11.0",
+      "changes": []
+    },
+    {
       "version": "1.11.0",
       "previous": "1.10.0",
       "changes": [

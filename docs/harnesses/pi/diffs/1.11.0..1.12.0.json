@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "harness": "pi",
+  "from": "1.11.0",
+  "to": "1.12.0",
+  "generated_at": "2026-12-25T19:01:18.050162828Z",
+  "source": {
+    "compare": "https://github.com/earendil-works/pi/compare/v1.11.0...v1.12.0"
+  },
+  "changelog": {
+    "url": "https://github.com/earendil-works/pi/releases/tag/v1.12.0",
+    "text": "### Changed\n\n- Changed the Radius MCP install description\n- Changed the Google AI Ultra plan's expired sign-in and sign-in errors to say \"Please sign in again\" instead of \"Run /login to sign in again\"\n\n### Fixed\n\n- Fixed a moderate ReDoS in version range parsing by updating `semver` to 7.8.6 ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6))\n- Fixed the `bash` tool's timeout message for a shell that had already exited counting the shell's run time from after the setup that follows `spawn()` instead of from when `spawn()` returned, so slow setup made a shell that ran `sleep 0.2` report \"exited with code 3 after 0 seconds\" ([#11613](https://github.com/earendil-works/pi/issues/11613))"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 25735087,
+      "after": 25752361
+    }
+  },
+  "summary": {
+    "changes": 0,
+    "categories": {},
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 0
+    },
+    "undocumented": 0
+  },
+  "changes": []
+}
