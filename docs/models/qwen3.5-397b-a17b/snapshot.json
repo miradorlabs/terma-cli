@@ -48,7 +48,7 @@
     },
     "max_output": {
       "models.dev": 65536,
-      "openrouter": 81920
+      "openrouter": 235929
     },
     "name": {
       "models.dev": "Qwen3.5 397B-A17B",
