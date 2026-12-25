@@ -7,7 +7,7 @@
   "first_seen": "2026-12-22T17:10:49.826994687Z",
   "listed": true,
   "facts": {
-    "context_window": 1048576,
+    "context_window": 1000000,
     "default_effort": "medium",
     "input_modalities": [
       "text",
@@ -16,7 +16,7 @@
       "file",
       "audio"
     ],
-    "max_output": 943718,
+    "max_output": 262144,
     "name": "Muse Spark Open",
     "output_modalities": [
       "text"
@@ -32,7 +32,7 @@
   },
   "provenance": {
     "context_window": {
-      "openrouter": 1048576
+      "openrouter": 1000000
     },
     "default_effort": {
       "openrouter": "medium"
@@ -47,7 +47,7 @@
       ]
     },
     "max_output": {
-      "openrouter": 943718
+      "openrouter": 262144
     },
     "name": {
       "openrouter": "Muse Spark Open"

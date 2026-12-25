@@ -3,6 +3,46 @@
   "id": "muse-spark-open",
   "steps": [
     {
+      "at": "2026-12-25T17:10:45.344110825Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/context_window",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "context_window"
+          ],
+          "title": "Context window: 1,048,576 → 1M",
+          "impact": "breaking",
+          "before": 1048576,
+          "after": 1000000,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: 943,718 → 262,144",
+          "impact": "breaking",
+          "before": 943718,
+          "after": 262144,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-22T17:10:49.826994687Z",
       "event": "listed",
       "changes": []
