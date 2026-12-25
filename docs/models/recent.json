@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T17:37:16.909118797Z",
+  "generated_at": "2026-12-25T18:14:24.409214794Z",
   "events": [
+    {
+      "at": "2026-12-25T18:14:24.409214794Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 262,144 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-25T17:37:16.909118797Z",
       "model": "gemini-4-argon",
@@ -1891,17 +1902,6 @@
       "changes": 1,
       "highlights": [
         "Description: now Flagship Claude model for deep reasoning, coding, and long-horizon agents"
-      ]
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-haiku-4-5-20251001",
-      "vendor": "anthropic",
-      "name": "Claude Haiku 4.5",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Fast Claude model for responsive assistance, classification, and lightweight agents"
       ]
     }
   ]
