@@ -52,7 +52,7 @@
     },
     "max_output": {
       "models.dev": 131072,
-      "openrouter": 65536
+      "openrouter": 131072
     },
     "name": {
       "models.dev": "Qwen3.7 Flash",
@@ -87,9 +87,7 @@
       "openrouter": true
     }
   },
-  "disagreements": [
-    "max_output"
-  ],
+  "disagreements": [],
   "sources": {
     "models.dev": "https://models.dev",
     "openrouter": "https://openrouter.ai/qwen/qwen3.7-flash"
