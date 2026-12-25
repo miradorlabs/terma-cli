@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T00:29:50.545994235Z",
+  "generated_at": "2026-12-25T07:14:04.99035635Z",
   "events": [
+    {
+      "at": "2026-12-25T07:14:04.99035635Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 262,144 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-25T00:29:50.545994235Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1893,19 +1904,6 @@
       "highlights": [
         "Listed by its vendor again",
         "Description: now Gemini Neon (gemini-4-neon) brings frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows, featuring a unified 1M-token context window and long decode up to 1M tokens.",
-        "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
-      ]
-    },
-    {
-      "at": "2026-12-22T16:25:07.575405386Z",
-      "model": "gemini-4-hydrogen",
-      "vendor": "google",
-      "name": "Gemini Hydrogen",
-      "event": "listed",
-      "changes": 13,
-      "highlights": [
-        "Listed by its vendor again",
-        "Description: now Gemini Hydrogen (gemini-4-hydrogen) brings cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows, featuring a unified 1M-token context window and long decode up to 1M tokens.",
         "Feature: now agentic video understanding, code execution, computer use, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, tool retrieval, url context"
       ]
     }
