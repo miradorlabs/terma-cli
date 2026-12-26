@@ -175,6 +175,7 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 }
 
 func TestHookProfileSurvivesARefreshMidReadButNotAnAccountSwitch(t *testing.T) {
+	t.Setenv("TERMA_PROFILE", "")
 	const authURL = "https://api.example.com"
 	acctA, acctB := auth.AccountKey(authURL, "user-a"), auth.AccountKey(authURL, "user-b")
 	for _, tc := range []struct {
@@ -211,6 +212,17 @@ func TestHookProfileSurvivesARefreshMidReadButNotAnAccountSwitch(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, sendas.AccountUnreadable, acctB},
+		{"signed out and back", func(t *testing.T, app *App) {
+			if err := auth.DeleteCredential(app.dir, "default"); err != nil {
+				t.Fatal(err)
+			}
+			app.betweenProfileReads = func() {
+				app.betweenProfileReads = nil
+				if err := auth.UpdateCredential(app.dir, "default", &auth.Credential{AuthURL: authURL, UserID: "user-a", SessionID: "sess-back"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}, sendas.AccountUnreadable, acctA},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := &App{dir: t.TempDir(), stateDir: t.TempDir(), version: "0.5.0"}
@@ -253,6 +265,7 @@ func TestRoutedSnapshotIsUnreadableWhenTheServerKeySwitchesProjectMidRead(t *tes
 }
 
 func TestAProfileSwitchMidReadIsNotTakenForTheProfileTheHookBeganUnder(t *testing.T) {
+	t.Setenv("TERMA_PROFILE", "")
 	const authURL = "https://api.example.com"
 	for _, tc := range []struct {
 		name, user, account string

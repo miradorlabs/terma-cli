@@ -175,6 +175,35 @@ func TestAccountReadsTheProfileAndTheSignInAsOne(t *testing.T) {
 	}
 }
 
+func TestTheRelayIsToldWhenTheSignInMovesMidRead(t *testing.T) {
+	const authURL = "https://api.example.com"
+	dir := t.TempDir()
+	seedProfileWithProject(t, dir, t.TempDir(), "user-a", false)
+	src := &signInSource{cfg: &config.Config{Dir: dir, ProfileName: config.DefaultProfile}}
+	account, before := src.Lane()
+	signIn := func(user, session string) {
+		t.Helper()
+		if err := auth.UpdateCredential(dir, config.DefaultProfile, &auth.Credential{AuthURL: authURL, UserID: user, SessionID: session}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	signIn("user-a", "refreshed")
+	moved := false
+	src.betweenReads = func() {
+		if !moved {
+			moved = true
+			signIn("user-b", "b")
+			signIn("user-a", "back")
+		}
+	}
+	if got, gen := src.Lane(); got != sendas.AccountUnreadable {
+		t.Fatalf("Lane = %q at %d after %d, though the sign-in left and came back mid-read; the relay cannot fence what it is not told", got, gen, before)
+	}
+	if got, gen := src.Lane(); got != account || gen == before {
+		t.Fatalf("read again, Lane = %q at %d; want %q at a later generation than %d", got, gen, account, before)
+	}
+}
+
 func TestAHookReadsTheProfileAndTheSignInAsOne(t *testing.T) {
 	for _, path := range []struct {
 		name string

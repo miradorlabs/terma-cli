@@ -129,7 +129,7 @@ func (app *App) routedSnapshot(loadCfg func() (*config.Config, error)) (*config.
 	var cfg *config.Config
 	var stateID string
 	rt := hookrun.NewRouting("", nil)
-	lane, _ := readLaneAsOne(app.dir, func() (lane string, settled bool) {
+	lane, _ := readLaneAsOne(app.dir, maxLaneReads, func() (lane string, settled bool) {
 		c, err := loadCfg()
 		if err != nil {
 			cfg, rt = nil, hookrun.NewRouting("", nil)
