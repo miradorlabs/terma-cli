@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -31,6 +32,24 @@ func TestLockExcludesAndReleases(t *testing.T) {
 		t.Fatalf("a released lock could not be taken: %v", err)
 	}
 	again()
+}
+
+func TestLongWaitCatchesReleaseJustBeforeDeadline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.lock")
+	synctest.Test(t, func(t *testing.T) {
+		unlock, err := TryLock(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+		defer cancel()
+		time.AfterFunc(497*time.Millisecond, unlock)
+		again, err := Lock(ctx, path)
+		if err != nil {
+			t.Fatalf("missed release before deadline: %v", err)
+		}
+		again()
+	})
 }
 
 func TestAFreeLockIsTakenHoweverLongItsFileTookToOpen(t *testing.T) {
