@@ -96,8 +96,8 @@
       "name": "DeepSeek Harness",
       "role": "default",
       "first": "0.2.1-rc.5",
-      "last": "0.3.0-rc.4",
-      "builds": 7,
+      "last": "0.3.0-rc.5",
+      "builds": 8,
       "current": true,
       "params": {
         "dsh_plugin_packages": {
@@ -498,8 +498,8 @@
       "name": "DeepSeek Harness",
       "role": "side_request",
       "first": "0.2.1-rc.5",
-      "last": "0.3.0-rc.4",
-      "builds": 7,
+      "last": "0.3.0-rc.5",
+      "builds": 8,
       "current": true
     }
   ]
