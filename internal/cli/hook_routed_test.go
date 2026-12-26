@@ -175,12 +175,14 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 }
 
 func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing.T) {
+	t.Setenv("TERMA_PROFILE", "")
 	const authURL = "https://api.example.com"
 	acctA, acctB := auth.AccountKey(authURL, "user-a"), auth.AccountKey(authURL, "user-b")
 	for _, tc := range []struct {
 		name    string
 		midRead func(t *testing.T, app *App)
 		want    string
+		next    string
 	}{
 		{"token refresh", func(t *testing.T, app *App) {
 			if err := auth.UpdateCredential(app.dir, "default", &auth.Credential{
@@ -188,7 +190,7 @@ func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing
 			}); err != nil {
 				t.Fatal(err)
 			}
-		}, acctA},
+		}, acctA, acctA},
 		{"account switch", func(t *testing.T, app *App) {
 			if err := saveSignIn(app.dir, &auth.Credential{AuthURL: authURL, UserID: "user-b", SessionID: "sess-user-b"}); err != nil {
 				t.Fatal(err)
@@ -196,7 +198,18 @@ func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing
 			if _, err := routing.Replace(app.stateDir, "default", nil, acctB, func(*routing.State) error { return nil }); err != nil {
 				t.Fatal(err)
 			}
-		}, sendas.AccountUnreadable},
+		}, sendas.AccountUnreadable, acctB},
+		{"signed out and back", func(t *testing.T, app *App) {
+			if err := auth.DeleteCredential(app.dir, "default"); err != nil {
+				t.Fatal(err)
+			}
+			app.betweenProfileReads = func() {
+				app.betweenProfileReads = nil
+				if err := auth.UpdateCredential(app.dir, "default", &auth.Credential{AuthURL: authURL, UserID: "user-a", SessionID: "sess-back"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}, sendas.AccountUnreadable, acctA},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := &App{dir: t.TempDir(), stateDir: t.TempDir(), version: "0.5.0"}
@@ -212,17 +225,15 @@ func TestHookProfileSurvivesATokenRefreshMidReadButNotAnAccountSwitch(t *testing
 			if p.Account != tc.want || p.Routing.Usable() != (tc.want == acctA) {
 				t.Fatalf("account = %q, routing usable = %v; want %q", p.Account, p.Routing.Usable(), tc.want)
 			}
-			if tc.want == acctA {
-				return
-			}
-			if p := app.hookProfile(); p.Account != acctB {
-				t.Fatalf("the hook after the switch reads %q, want %q", p.Account, acctB)
+			if p := app.hookProfile(); p.Account != tc.next {
+				t.Fatalf("the next hook reads %q, want %q", p.Account, tc.next)
 			}
 		})
 	}
 }
 
 func TestAProfileSwitchMidReadIsNotTakenForTheProfileTheHookBeganUnder(t *testing.T) {
+	t.Setenv("TERMA_PROFILE", "")
 	const authURL = "https://api.example.com"
 	for _, tc := range []struct {
 		name, user, account string
