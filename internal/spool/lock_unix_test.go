@@ -113,7 +113,7 @@ func TestAShortWriteLeavesTheQueueAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	short := limit
-	short.Cur = uint64(len(before) + 600)
+	short.Cur = 700
 	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &short); err != nil {
 		t.Fatal(err)
 	}
