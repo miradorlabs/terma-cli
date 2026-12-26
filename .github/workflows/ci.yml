@@ -75,6 +75,8 @@ jobs:
           tar -xJf "$RUNNER_TEMP/$asset.tar.xz" -C "$RUNNER_TEMP"
           WEAVER="$RUNNER_TEMP/$asset/weaver" make semconv-check
 
+  # Blacksmith already caches Go builds through GOCACHEPROG. Skip setup-go's
+  # second cache archive on those runners only.
   race:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
@@ -82,6 +84,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
       # OMP's and Pi's extension tests run them under a Node that strips TypeScript types (22.18+).
       - uses: actions/setup-node@v7
         with:
@@ -188,7 +191,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -q gnome-keyring dbus-x11 >/dev/null
       - name: Credentials in the Secret Service
         env:
@@ -211,7 +214,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: test/e2e/go.mod
-          cache-dependency-path: test/e2e/go.sum
+          cache: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -409,7 +412,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
       - name: Git hook scripts run under dash and busybox sh
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -q dash busybox >/dev/null
@@ -429,7 +432,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
       - run: git tag v0.0.0-ci
       - uses: goreleaser/goreleaser-action@v7
         with:
