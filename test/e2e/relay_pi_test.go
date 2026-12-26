@@ -88,6 +88,7 @@ func TestRelayWorkloadsPi(t *testing.T) {
 			{"write", "write", map[string]any{"path": "hello.txt", "content": "hello\n"}},
 		} {
 			t.Run(w.name, func(t *testing.T) {
+				t.Parallel()
 				runBoth(t, b, func(t *testing.T) *Sandbox {
 					sb := piToolSandbox(w.tool, w.args)(t)
 					sb.UsePi(b)
@@ -117,6 +118,7 @@ func TestRelayPi(t *testing.T) {
 			{"both withheld", RelayOptions{}, false, false},
 		} {
 			t.Run(pol.name, func(t *testing.T) {
+				t.Parallel()
 				Proves(t, b.Harness, b.Version, map[bool]string{true: "relay.content_allowed", false: "relay.content_withheld"}[pol.prompts && pol.tools])
 				track(t)
 				sb := New(t, Isolated)
@@ -492,6 +494,7 @@ func TestRelayPiOutsideARepository(t *testing.T) {
 		ProvesAll(t, b, "relay.only_opted_in")
 		for _, place := range []string{"no repository", "uncollected repository"} {
 			t.Run(place, func(t *testing.T) {
+				t.Parallel()
 				track(t)
 				sb := piToolSandbox("", nil)(t)
 				sb.UsePi(b)
