@@ -107,6 +107,15 @@ jobs:
       - run: go vet ./...
       - name: Relay, locking, session stores, process lookups, tool discovery and updater on Windows
         run: go test ./internal/relay/... ./internal/flock/... ./internal/session/... ./internal/procinfo/... ./internal/agents/internal/tooldiscovery/... ./internal/selfupdate/... -count=1 -timeout=5m
+
+  windows-hooks:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       # Setup's machine-wide hooks, the commit hooks a session installs in a repository,
       # and what they run: git's layout and config read from disk, the repository list, the
       # hook runtime, doctor's checks and setup's order.
@@ -132,6 +141,15 @@ jobs:
       # Pi and OMP on Windows: Pi's session roots and history, with tool paths resolved by Windows rules.
       - name: Pi history on Windows
         run: go test ./internal/agents/pi/ ./internal/agents/internal/pisession/ ./internal/agents/omp/ -run "Resolve|WindowsEdits|DiscoverHistory|ForkParent|Roots|History" -count=1 -timeout=5m -v
+
+  windows-opencode-and-credentials:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       # OpenCode on Windows: the plugin running terma with its windows hidden, and its history read from opencode.db.
       - name: OpenCode plugin and history on Windows
         run: go test ./internal/agents/opencode/... -count=1 -timeout=5m
@@ -302,15 +320,21 @@ jobs:
           - shard: grok
             run: '^TestRelayGrok$'
           - shard: opencode
-            run: '^(TestRelayOpenCode|TestRelayOpenCodeNegative|TestOpenCodeToolsAndEdit|TestOpenCodeResume|TestOpenCodeSubagent)$'
+            run: '^(TestRelayOpenCode|TestRelayOpenCodeNegative)$'
+          - shard: opencode-tools
+            harness: opencode
+            run: '^(TestOpenCodeToolsAndEdit|TestOpenCodeResume|TestOpenCodeSubagent)$'
           - shard: pi
-            run: '^(TestRelayPi|TestRelayWorkloadsPi|TestRelayPiResumeAndFork|TestPiExtensionRefreshedInPlace)$'
+            run: '^(TestRelayPi|TestRelayPiResumeAndFork|TestPiExtensionRefreshedInPlace)$'
+          - shard: pi-workloads
+            harness: pi
+            run: '^TestRelayWorkloadsPi$'
           - shard: antigravity
             run: '^(TestRelayAntigravity|TestRelayAntigravityOnlyOptedIn)$'
     env:
       TERMA_ENV: dev
       TERMA_E2E: "1"
-      TERMA_E2E_ONLY: ${{ matrix.shard }}
+      TERMA_E2E_ONLY: ${{ matrix.harness || matrix.shard }}
       TERMA_E2E_OPENCODE_VERSIONS: "1.16.0"
       TERMA_E2E_ANTIGRAVITY_VERSIONS: "1.6.1"
       TERMA_E2E_GROK_VERSIONS: "1.0.92"
