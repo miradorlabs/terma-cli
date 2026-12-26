@@ -3,8 +3,8 @@
   "harness": "t3",
   "window": {
     "oldest": "0.0.45",
-    "newest": "0.1.17",
-    "builds": 14
+    "newest": "0.1.18",
+    "builds": 15
   },
   "items": {
     "cli.commands.t3 serve": {
@@ -17,6 +17,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.ANDROID_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.18",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.APPIMAGE": {
       "kind": "env_var",
@@ -51,6 +62,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.18",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.NO_COLOR": {
       "kind": "env_var",
       "ranges": [
@@ -72,6 +94,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.SystemRoot": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.18",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID": {
       "kind": "env_var",
@@ -216,6 +249,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.TRANSCRIBE_LIBRARY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.18",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.USERDOMAIN": {
       "kind": "env_var",
       "ranges": [
@@ -248,6 +292,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.windir": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "0.1.18",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     }
   }
 }

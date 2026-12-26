@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T19:01:18.050162828Z",
+  "generated_at": "2026-12-26T00:52:13.813937366Z",
   "harnesses": [
     {
       "id": "antigravity",
@@ -297,17 +297,25 @@
         "language": "typescript"
       },
       "changelog": "https://github.com/pingdotgg/t3code/releases",
-      "latest": "0.1.17",
+      "latest": "0.1.18",
       "support": "supported",
-      "versions_tracked": 14,
+      "versions_tracked": 15,
       "first_tracked": "2026-10-02",
       "last_change": {
-        "from": "0.1.16",
-        "to": "0.1.17",
-        "at": "2026-12-19T03:18:21.121919729Z",
-        "released_at": "2026-12-19T03:08:31.548Z",
-        "changes": 0,
-        "categories": {}
+        "from": "0.1.17",
+        "to": "0.1.18",
+        "at": "2026-12-26T00:52:13.813937366Z",
+        "released_at": "2026-12-26T00:42:58.624Z",
+        "changes": 49,
+        "categories": {
+          "behavior": 8,
+          "cli": 2,
+          "config": 5,
+          "prompt": 3,
+          "request": 1,
+          "side_requests": 4,
+          "tools": 26
+        }
       }
     }
   ]

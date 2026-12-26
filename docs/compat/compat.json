@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-25T19:01:16Z",
+  "generated_at": "2026-12-26T00:52:12Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -23488,6 +23488,17 @@
       "first_passed": "2026-12-19T03:17:36.58406Z",
       "terma": "terma version dev",
       "test": "TestRelayT3/v0.1.17"
+    },
+    {
+      "harness": "t3",
+      "version": "0.1.18",
+      "platform": "darwin/arm64",
+      "capability": "relay.telemetry",
+      "result": "pass",
+      "last_run": "2026-12-26T00:51:16.173011Z",
+      "first_passed": "2026-12-26T00:51:16.173011Z",
+      "terma": "terma version dev",
+      "test": "TestRelayT3/v0.1.18"
     },
     {
       "harness": "t3",

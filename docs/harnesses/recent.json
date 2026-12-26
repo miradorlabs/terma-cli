@@ -1,7 +1,51 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T19:01:18.050162828Z",
+  "generated_at": "2026-12-26T00:52:13.813937366Z",
   "versions": [
+    {
+      "harness": "t3",
+      "name": "T3 Code",
+      "version": "0.1.18",
+      "released_at": "2026-12-26T00:42:58.624Z",
+      "captured_at": "2026-12-26T00:52:13.813937366Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.1.17",
+      "changes": 49,
+      "categories": {
+        "behavior": 8,
+        "cli": 2,
+        "config": 5,
+        "prompt": 3,
+        "request": 1,
+        "side_requests": 4,
+        "tools": 26
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 8,
+        "notable": 41
+      },
+      "undocumented": 28,
+      "highlights": [
+        "System prompt changed (+235 −348 chars)",
+        "System prompt changed (+190 −68 chars)",
+        "System prompt changed (+55 −0 chars)"
+      ],
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 9497,
+          "after": 9638
+        }
+      },
+      "attempted_at": "2026-12-26T00:52:13.813937366Z",
+      "attempts": 1
+    },
     {
       "harness": "pi",
       "name": "Pi",
@@ -7611,45 +7655,6 @@
       "undocumented": 0,
       "highlights": [],
       "signing": null
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.165.0",
-      "released_at": "2026-10-27T20:14:25.378Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "supported",
-      "previous": "0.164.0",
-      "changes": 12,
-      "categories": {
-        "config": 9,
-        "prompt": 1,
-        "telemetry": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 1,
-        "informational": 10,
-        "notable": 1
-      },
-      "undocumented": 11,
-      "highlights": [
-        "Telemetry surface no longer sent: traces/codex.turn_input/events/event otel/src/events/session_telemetry.rs",
-        "Injected context changed (+13 −7 chars)",
-        "New telemetry surface: traces/run_hooks_and_record_inputs/events/event otel/src/events/session_telemetry.rs (18 fields)"
-      ],
-      "signing": "valid",
-      "build": {
-        "platform": "darwin/arm64",
-        "size_bytes": {
-          "before": 260293200,
-          "after": 261834624
-        }
-      }
     }
   ]
 }
