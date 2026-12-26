@@ -233,7 +233,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [claude-workloads, claude, codex-workloads, codex-ui, codex, copilot, dsh-grok, omp, pi-workloads, pi, others]
+        shard: [claude-workloads, claude, codex-workloads, codex-ui, codex, copilot, dsh-grok, omp-workloads, omp, pi-workloads, pi-relay, pi, others]
         # The oldest supported and latest build of each OpenCode major, one job per build.
         include:
           - {shard: opencode, opencode: "1.16.0"}
