@@ -14,8 +14,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Linux jobs run on Blacksmith (Ubuntu 24.04), as mirador-platform's do: their apt mirrors
-# and network are not GitHub-hosted runners'. macOS and Windows stay on GitHub's.
+# Keep jobs that use apt on Blacksmith (Ubuntu 24.04) for its mirrors. The static
+# checks and the test result need no apt packages and use GitHub's free runners.
 jobs:
   npm-installer:
     # The check keeps its name (`npm-installer (ubuntu-latest)` is required): a matrix job's
@@ -36,8 +36,8 @@ jobs:
           node-version: 18
       - run: npm test --prefix npm
 
-  test:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+  static-checks:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -55,22 +55,11 @@ jobs:
 
       - run: go vet ./...
 
-      # OMP's and Pi's extension tests run them under a Node that strips TypeScript types (22.18+).
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      # The shell launcher tests parse their fish block with a real fish where one is installed.
-      - name: Install fish
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fish
-
       # The version lives in .golangci-lint-version, which `make lint` reads too.
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
           version-file: .golangci-lint-version
-
-      - run: go test -race ./...
 
       # The attribute registry is a contract with the platform: Weaver's rules and terma's
       # policies hold, and internal/semconv is what the registry renders. A development
@@ -86,10 +75,37 @@ jobs:
           tar -xJf "$RUNNER_TEMP/$asset.tar.xz" -C "$RUNNER_TEMP"
           WEAVER="$RUNNER_TEMP/$asset/weaver" make semconv-check
 
+  race:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # OMP's and Pi's extension tests run them under a Node that strips TypeScript types (22.18+).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # The shell launcher tests parse their fish block with a real fish where one is installed.
+      - name: Install fish
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fish
+
+      # Start the longest packages first. Go runs each package only once even if ./... matches it too.
+      - run: go test -race ./internal/history ./internal/cli ./internal/relay/daemon ./...
+
       # The hook budget is a product guarantee, not a nice-to-have: a
       # prepare-commit-msg that gets slow gets uninstalled.
       - name: Hook latency budget
         run: make bench-hook
+
+  # Branch protection requires `test`. Don't let a failed dependency skip this check.
+  test:
+    needs: [static-checks, race]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.static-checks.result }}" = success && test "${{ needs.race.result }}" = success
 
   # What has a Windows implementation of its own — LockFileEx, the relay's sender from the
   # TCP table and parents from a process snapshot, the Run-key service and its
