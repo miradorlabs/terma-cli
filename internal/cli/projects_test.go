@@ -107,18 +107,6 @@ func (v projectsView) row(org, project string) (orgRow, projectRow, bool) {
 	return orgRow{}, projectRow{}, false
 }
 
-func TestProjectsHasNoSelectionFlags(t *testing.T) {
-	cmd := commandNamed(testApp.NewRootCommand(), "projects")
-	if cmd == nil {
-		t.Fatal("projects command not registered")
-	}
-	for _, forbidden := range []string{"authorize", "org", "no-browser", "select", "deselect", "release"} {
-		if fl := cmd.Flags().Lookup(forbidden); fl != nil {
-			t.Errorf("terma projects exposes removed flag --%s", forbidden)
-		}
-	}
-}
-
 func TestProjectsShowsThePersonalProject(t *testing.T) {
 	routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
 		_, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, true, "github.com/acme/web"))

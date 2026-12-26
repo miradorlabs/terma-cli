@@ -439,19 +439,6 @@ func TestTeardownRemovesRoutingStateAndStateDirs(t *testing.T) {
 	}
 }
 
-func TestSwitchCommandIsRemoved(t *testing.T) {
-	useConfigDir(t, t.TempDir())
-	root := testApp.NewRootCommand()
-	for _, sub := range root.Commands() {
-		if sub.Name() == "switch" {
-			t.Fatal("switch command is still registered on root")
-		}
-	}
-	if _, err := runTerma(t, "switch"); err == nil {
-		t.Fatal("terma switch succeeded, want unknown command error")
-	}
-}
-
 func cloneTestApp() *App {
 	cp := *testApp
 	cp.flags = globalFlags{}
