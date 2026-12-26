@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
@@ -615,37 +616,29 @@ func TestClient_RefreshOfAHungEndpointLetsTheLockGo(t *testing.T) {
 
 func TestClient_RefreshWaitsOutAHolderPastTheRequestTimeout(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"access_token": "mir_cli_rotated", "refresh_token": "mir_clr_rotated",
-			"token_type": "Bearer", "expires_in": 3600, "session_id": "session-1",
+	synctest.Test(t, func(t *testing.T) {
+		client, _ := ruleClient(t)
+		client.http.Timeout = 200 * time.Millisecond
+		done := make(chan error, 1)
+		err := auth.Locked(t.Context(), client.dir, func(*auth.Tx) error {
+			go func() { done <- client.Refresh(t.Context()) }()
+			select {
+			case <-done:
+				return errors.New("Refresh returned while the lock was held")
+			case <-time.After(4 * client.http.Timeout):
+				return nil
+			}
 		})
-	}))
-	defer srv.Close()
-	expired := &auth.Credential{AccessToken: "mir_cli_stale", RefreshToken: "mir_clr_stale", SessionID: "session-1",
-		ExpiresAt: time.Now().Add(-time.Hour)}
-	client := newTestClient(t, srv.URL, expired, "project-123")
-	const timeout = 200 * time.Millisecond
-	client.http.Timeout = timeout
-
-	held, done := make(chan struct{}), make(chan error)
-	go func() {
-		done <- auth.Locked(t.Context(), client.dir, func(*auth.Tx) error {
-			close(held)
-			time.Sleep(4 * timeout)
-			return nil
-		})
-	}()
-	<-held
-	if err := client.Refresh(context.Background()); err != nil {
-		t.Fatalf("Refresh behind a holder that keeps the lock past the request timeout: %v", err)
-	}
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-	if got := client.Credential().RefreshToken; got != "mir_clr_rotated" {
-		t.Errorf("refresh token = %q, want the rotated one", got)
-	}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if got := client.Credential().RefreshToken; got != "refresh-1" {
+			t.Errorf("refresh token = %q, want the rotated one", got)
+		}
+	})
 }
 
 func TestClient_RefreshWaitFollowsTheCallersContext(t *testing.T) {
