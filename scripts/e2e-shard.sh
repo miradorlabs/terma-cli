@@ -9,8 +9,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 [ $# -eq 2 ] || { echo "usage: $0 <shard|list> '<go test -run pattern>'" >&2; exit 2; }
 
-# -list compiles the package without running it; TERMA_E2E=0 keeps TestMain from writing a report.
-tests=$(cd "$ROOT/test/e2e" && TERMA_E2E=0 go test -list "$2" .)
+# CI supplies the compiled suite. TERMA_E2E=0 keeps TestMain from writing a report.
+if [ -n "${TERMA_E2E_TEST_BINARY:-}" ]; then
+	tests=$(cd "$ROOT/test/e2e" && TERMA_E2E=0 "$TERMA_E2E_TEST_BINARY" -test.list "$2")
+else
+	tests=$(cd "$ROOT/test/e2e" && TERMA_E2E=0 go test -list "$2" .)
+fi
 tests=$(printf '%s\n' "$tests" | grep '^Test')
 
 picked=""
