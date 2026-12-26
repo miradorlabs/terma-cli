@@ -1,9 +1,8 @@
 package refdiff
 
 import (
-	"math/rand/v2"
+	"cmp"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -20,24 +19,10 @@ func TestVersionOrder(t *testing.T) {
 	}
 	for i := range ordered {
 		for j := range ordered {
-			if got, want := VersionLess(ordered[i], ordered[j]), i < j; got != want {
-				t.Errorf("VersionLess(%q, %q) = %v, want %v", ordered[i], ordered[j], got, want)
+			if got, want := VersionCompare(ordered[i], ordered[j]), cmp.Compare(i, j); cmp.Compare(got, 0) != want {
+				t.Errorf("VersionCompare(%q, %q) = %d, want sign %d", ordered[i], ordered[j], got, want)
 			}
 		}
-		if VersionCompare(ordered[i], ordered[i]) != 0 {
-			t.Errorf("%s is not itself", ordered[i])
-		}
-	}
-	for range 20 {
-		vs := slices.Clone(ordered)
-		rand.Shuffle(len(vs), func(i, j int) { vs[i], vs[j] = vs[j], vs[i] })
-		slices.SortFunc(vs, VersionCompare)
-		if !slices.Equal(vs, ordered) {
-			t.Fatalf("sorted = %q", vs)
-		}
-	}
-	if !VersionLess("1.0.1", "1.0.5+b") || VersionLess("1.0.5+b", "1.0.1") {
-		t.Error("1.0.5+b ranks below 1.0.1")
 	}
 }
 

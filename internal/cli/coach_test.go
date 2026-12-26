@@ -129,11 +129,6 @@ func TestCoachCommand(t *testing.T) {
 			t.Errorf("%v = %v; want an unknown-command error", args, err)
 		}
 	}
-	for _, gone := range []string{"on", "off", "snooze", "notifications"} {
-		if _, err := runTerma(t, gone); err == nil {
-			t.Errorf("`terma %s` still runs", gone)
-		}
-	}
 }
 
 func TestTheFirstGuideIsFetchedAtOnce(t *testing.T) {

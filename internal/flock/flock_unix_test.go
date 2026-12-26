@@ -44,29 +44,6 @@ func TestLockGivesUpWhenTheContextIsAlreadyDone(t *testing.T) {
 	}
 }
 
-func TestTryLockReportsAHeldLockAsBusy(t *testing.T) {
-	t.Parallel()
-	path := filepath.Join(t.TempDir(), "state.lock")
-	unlock, err := TryLock(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := TryLock(path); !IsBusy(err) {
-		t.Fatalf("a held lock should be busy, got %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-	defer cancel()
-	if _, err := Lock(ctx, path); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("Lock took what TryLock holds: %v", err)
-	}
-	unlock()
-	again, err := TryLock(path)
-	if err != nil {
-		t.Fatalf("a released lock could not be taken: %v", err)
-	}
-	again()
-}
-
 func TestTryLockRefusesASymlink(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

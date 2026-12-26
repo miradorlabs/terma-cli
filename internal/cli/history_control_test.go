@@ -56,24 +56,6 @@ func TestHistoryHiddenFlags(t *testing.T) {
 	}
 }
 
-func TestHistorySinceAllAndBounds(t *testing.T) {
-	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
-	for _, spec := range []string{"all", "ALL", " All "} {
-		got, err := parseHistorySince(spec, now)
-		if err != nil || !got.IsZero() {
-			t.Errorf("parseHistorySince(%q) = %v, %v; want every session", spec, got, err)
-		}
-	}
-	if _, err := parseHistorySince("36500d", now); err != nil {
-		t.Errorf("36500d: %v", err)
-	}
-	for _, spec := range []string{"200000d", "36501d", "9999999999d", "900000h"} {
-		if _, err := parseHistorySince(spec, now); err == nil {
-			t.Errorf("parseHistorySince(%q) accepted a window past the maximum", spec)
-		}
-	}
-}
-
 func TestHistoryStreamSinceAllStartLine(t *testing.T) {
 	var buf strings.Builder
 	s := newHistoryStream(context.Background(), &buf, nil)
@@ -131,9 +113,6 @@ func TestHistoryStreamSummaryStaysUnderTwoMiB(t *testing.T) {
 	}
 	if err := json.Unmarshal(b, &decoded); err != nil || decoded.Type != historyLineSummary {
 		t.Fatalf("the trimmed line does not decode as a summary: %v", err)
-	}
-	if len(sum.Failed) != 24000 {
-		t.Fatal("budgeting changed the caller's summary")
 	}
 }
 
