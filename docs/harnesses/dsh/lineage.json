@@ -3,8 +3,8 @@
   "harness": "dsh",
   "window": {
     "oldest": "0.2.0-rc.2",
-    "newest": "0.3.0-rc.4",
-    "builds": 9
+    "newest": "0.3.0-rc.5",
+    "builds": 10
   },
   "items": {
     "cli.commands.dsh headless": {

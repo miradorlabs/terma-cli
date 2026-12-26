@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T00:52:13.813937366Z",
+  "generated_at": "2026-12-26T09:18:40.298040378Z",
   "versions": [
     {
       "harness": "t3",
@@ -220,6 +220,38 @@
         }
       },
       "attempted_at": "2026-12-24T04:07:45.258856463Z",
+      "attempts": 1
+    },
+    {
+      "harness": "dsh",
+      "name": "DeepSeek Harness",
+      "version": "0.3.0-rc.5",
+      "released_at": "2026-12-23T08:53:49.713Z",
+      "captured_at": "2026-12-26T09:18:40.298040378Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.3.0-rc.4",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "build": {
+        "platform": "darwin/arm64",
+        "size_bytes": {
+          "before": 10885572,
+          "after": 10885572
+        }
+      },
+      "attempted_at": "2026-12-26T09:18:40.298040378Z",
       "attempts": 1
     },
     {
@@ -7621,29 +7653,6 @@
       ],
       "support": "supported",
       "previous": "1.19.4",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
-      "signing": null
-    },
-    {
-      "harness": "gemini",
-      "name": "Gemini CLI",
-      "version": "0.66.0",
-      "released_at": "2026-10-27T20:30:04.263Z",
-      "captured_at": "2026-11-05T02:11:01.502194Z",
-      "platforms": [
-        "darwin/arm64"
-      ],
-      "support": "supported",
-      "previous": "0.65.0",
       "changes": 0,
       "categories": {},
       "impact": {

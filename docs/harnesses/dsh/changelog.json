@@ -33,6 +33,10 @@
     "0.3.0-rc.4": {
       "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4",
       "text": "[中文](#cn-v0.3.0-rc.4) | [English](#en-v0.3.0-rc.4)\n\n<h3 id=\"cn-v0.3.0-rc.4\">体验优化</h3>\n\n- 优化 Bash 工具的参数兼容性，执行时支持省略 `description` 参数直接运行命令。 @koalazf99\n\n<h3 id=\"en-v0.3.0-rc.4\">Improvements</h3>\n\n- Improve Bash tool parameter compatibility so commands run directly when `description` is omitted at execution time. by @koalazf99\n\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.3...dsh-v0.3.0-rc.4"
+    },
+    "0.3.0-rc.5": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.5",
+      "text": "[中文](#cn-v0.3.0-rc.5) | [English](#en-v0.3.0-rc.5)\n\n<h3 id=\"cn-v0.3.0-rc.5\">体验优化</h3>\n\n- 优化 pwsh 工具的参数兼容性，执行时支持省略 `description` 参数直接运行命令；同时优化前台命令超时转入后台时的状态显示 @mektpoy\n\n<h3 id=\"en-v0.3.0-rc.5\">Improvements</h3>\n\n- Improve pwsh tool parameter compatibility so commands run directly when `description` is omitted, and improve status display for foreground commands that time out and move to the background by @mektpoy\n\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.4...dsh-v0.3.0-rc.5"
     }
   }
 }

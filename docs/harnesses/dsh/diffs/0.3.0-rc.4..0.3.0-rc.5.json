@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "harness": "dsh",
+  "from": "0.3.0-rc.4",
+  "to": "0.3.0-rc.5",
+  "generated_at": "2026-12-26T09:18:40.298040378Z",
+  "source": {
+    "compare": "https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.4...dsh-v0.3.0-rc.5"
+  },
+  "changelog": {
+    "url": "https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.5",
+    "text": "[中文](#cn-v0.3.0-rc.5) | [English](#en-v0.3.0-rc.5)\n\n<h3 id=\"cn-v0.3.0-rc.5\">体验优化</h3>\n\n- 优化 pwsh 工具的参数兼容性，执行时支持省略 `description` 参数直接运行命令；同时优化前台命令超时转入后台时的状态显示 @mektpoy\n\n<h3 id=\"en-v0.3.0-rc.5\">Improvements</h3>\n\n- Improve pwsh tool parameter compatibility so commands run directly when `description` is omitted, and improve status display for foreground commands that time out and move to the background by @mektpoy\n\nFull Changelog: https://github.com/deepseek-ai/deepseek-harness/compare/dsh-v0.3.0-rc.4...dsh-v0.3.0-rc.5"
+  },
+  "build": {
+    "platform": "darwin/arm64",
+    "size_bytes": {
+      "before": 10885572,
+      "after": 10885572
+    }
+  },
+  "summary": {
+    "changes": 0,
+    "categories": {},
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 0,
+      "notable": 0
+    },
+    "undocumented": 0
+  },
+  "changes": []
+}
