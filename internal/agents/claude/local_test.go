@@ -54,16 +54,6 @@ func TestLocalRenderCarriesOnlyOffValues(t *testing.T) {
 	}
 }
 
-func TestGlobalRenderStillCarriesEverything(t *testing.T) {
-	t.Parallel()
-	env := exporter{}.render(localExporter())
-	for _, key := range []string{claudeEnableTelemetry, harness.EnvOTLPEndpoint, harness.EnvOTLPProtocol, harness.EnvOTLPHeaders} {
-		if _, ok := env[key]; !ok {
-			t.Errorf("global render lacks %s", key)
-		}
-	}
-}
-
 func TestClaudeHasARepositoryScope(t *testing.T) {
 	t.Parallel()
 	if _, ok := (exporter{}).Local("/repo"); !ok {

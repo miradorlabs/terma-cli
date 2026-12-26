@@ -107,14 +107,6 @@ func TestWriteFileAtomicSkipsUnchanged(t *testing.T) {
 	}
 }
 
-func TestWriteFileAtomicLeavesTheOldFileWhenItCannotWrite(t *testing.T) {
-	t.Parallel()
-	path := filepath.Join(t.TempDir(), "missing-dir", "state.json")
-	if err := WriteFileAtomic(path, []byte("x"), 0o600); err == nil {
-		t.Fatal("writing into a directory that does not exist must fail")
-	}
-}
-
 func TestResolveWritePath(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

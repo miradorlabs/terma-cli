@@ -177,26 +177,16 @@ func TestExtractRejectsOversizedDecompressionBomb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload := buildRawTarGz(t, func(tw *tar.Writer) {
-		_ = tw.WriteHeader(&tar.Header{
-			Name:     "repo-main/huge.bin",
-			Mode:     0o644,
-			Size:     maxUncompressedScanBytes + 1024,
-			Typeflag: tar.TypeReg,
-		})
-		zero := make([]byte, 64*1024)
-		remaining := int64(maxUncompressedScanBytes + 1024)
-		for remaining > 0 {
-			chunk := int64(len(zero))
-			if remaining < chunk {
-				chunk = remaining
-			}
-			_, _ = tw.Write(zero[:chunk])
-			remaining -= chunk
-		}
-	})
-	if _, err := extractSkillBundle(payload, src); err == nil {
-		t.Fatal("expected decompression scan limit error")
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	if err := tar.NewWriter(gz).WriteHeader(&tar.Header{Name: "repo-main/huge.bin", Size: maxUncompressedScanBytes + 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := extractSkillBundle(buf.Bytes(), src); err == nil || !strings.Contains(err.Error(), "entry size exceeds") {
+		t.Fatalf("want the oversized header rejected before reading the body, got %v", err)
 	}
 }
 

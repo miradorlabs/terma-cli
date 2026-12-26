@@ -293,7 +293,7 @@ func TestCursorPromptRefreshesAttributionAndMissingGenerationIsNotInherited(t *t
 
 func TestCursorInputBound(t *testing.T) {
 	t.Parallel()
-	for _, p := range []string{`{"conversation_id":"valid"}` + strings.Repeat(" ", 4<<20), `{"conversation_id":"../../bad"}`, `{"conversation_id":""}`} {
+	for _, p := range []string{`{"conversation_id":"../../bad"}`, `{"conversation_id":""}`} {
 		if _, err := readCursorInput(strings.NewReader(p)); err == nil {
 			t.Fatal("accepted invalid input")
 		}

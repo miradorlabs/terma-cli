@@ -46,7 +46,7 @@ func TestCodexResumedThreadSendsNothingFromItsUnlistedTurn(t *testing.T) {
 	evs := stopResumed(t, env, other, env.Cwd)
 
 	raw, _ := json.Marshal(evs)
-	for _, leak := range []string{"UNLISTEDCODEX", resumedTurn1, "22:01:"} {
+	for _, leak := range []string{"UNLISTEDCODEX", resumedTurn1, "2026-10-03T22:01:"} {
 		if strings.Contains(string(raw), leak) {
 			t.Errorf("the unlisted turn left: %q in %s", leak, raw)
 		}

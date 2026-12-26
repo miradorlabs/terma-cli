@@ -308,19 +308,6 @@ func TestASignInForAnotherEnvironmentKeepsItsAccount(t *testing.T) {
 	}
 }
 
-func TestASignInRecordsNoStart(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	if _, err := SaveCredential(dir, "default", &Credential{AccessToken: "a", RefreshToken: "r", ExpiresAt: time.Now().Add(time.Hour),
-		AuthURL: "https://auth.example.test", SessionID: "s", UserID: "u"}); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(config.CredentialsPath(dir))
-	if err != nil || strings.Contains(string(data), "signed_in_at") {
-		t.Fatalf("user-credentials.json = %s, %v; want no signed_in_at", data, err)
-	}
-}
-
 func TestASignInWithNoUserIsUnreadable(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

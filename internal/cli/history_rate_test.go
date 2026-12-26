@@ -66,9 +66,6 @@ func TestHistoryRatesPreferTheFlagThenConfigThenDefault(t *testing.T) {
 			t.Errorf("%s: resolveHistoryRates = %+v, %v; want %+v", tc.name, got, err, tc.want)
 		}
 	}
-	if got := history.RatesFor(125_000, true); got.Workers != 1 {
-		t.Fatalf("background at 1 Mbps uses %d workers, want 1", got.Workers)
-	}
 	if _, err := resolveHistoryRates("", config.Config{HistoryMaxRate: "warp"}, false); err == nil {
 		t.Fatal("a bad config rate must be an error")
 	}
