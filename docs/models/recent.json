@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T18:14:24.409214794Z",
+  "generated_at": "2026-12-26T01:40:24.616206452Z",
   "events": [
+    {
+      "at": "2026-12-26T01:40:24.616206452Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 943,718 → 262,144"
+      ]
+    },
     {
       "at": "2026-12-25T18:14:24.409214794Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1891,17 +1902,6 @@
       "changes": 1,
       "highlights": [
         "Description: now High-end Claude for difficult coding, planning, and slower expert reasoning"
-      ]
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-opus-4-5-20251101",
-      "vendor": "anthropic",
-      "name": "Claude Opus 4.5",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Flagship Claude model for deep reasoning, coding, and long-horizon agents"
       ]
     }
   ]
