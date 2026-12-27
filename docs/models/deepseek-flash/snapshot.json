@@ -96,15 +96,15 @@
       "name": "DeepSeek Harness",
       "role": "default",
       "first": "0.2.1-rc.5",
-      "last": "0.3.0-rc.5",
-      "builds": 8,
+      "last": "0.4.0-rc.1",
+      "builds": 9,
       "current": true,
       "params": {
         "dsh_plugin_packages": {
           "packages": [
             {
               "name": "@deepseek-ai/cordis-plugin-timer",
-              "version": "1.3.1"
+              "version": "1.4.0"
             },
             {
               "name": "@deepseek-ai/dsh-agent",
@@ -140,6 +140,10 @@
             },
             {
               "name": "@deepseek-ai/dsh-attachment-local",
+              "version": "<version>"
+            },
+            {
+              "name": "@deepseek-ai/dsh-auxiliary-model",
               "version": "<version>"
             },
             {
@@ -279,6 +283,10 @@
               "version": "<version>"
             },
             {
+              "name": "@deepseek-ai/dsh-session-environment",
+              "version": "<version>"
+            },
+            {
               "name": "@deepseek-ai/dsh-session-log-deepseek",
               "version": "<version>"
             },
@@ -296,6 +304,10 @@
             },
             {
               "name": "@deepseek-ai/dsh-session-query-sqlite",
+              "version": "<version>"
+            },
+            {
+              "name": "@deepseek-ai/dsh-session-search-sqlite",
               "version": "<version>"
             },
             {
@@ -427,10 +439,6 @@
               "version": "<version>"
             },
             {
-              "name": "@deepseek-ai/dsh-tool-workflow",
-              "version": "<version>"
-            },
-            {
               "name": "@deepseek-ai/dsh-tools",
               "version": "<version>"
             },
@@ -471,10 +479,6 @@
               "version": "<version>"
             },
             {
-              "name": "@deepseek-ai/dsh-workflow-ptc",
-              "version": "<version>"
-            },
-            {
               "name": "@deepseek-ai/dsh-working-directory",
               "version": "<version>"
             },
@@ -498,8 +502,8 @@
       "name": "DeepSeek Harness",
       "role": "side_request",
       "first": "0.2.1-rc.5",
-      "last": "0.3.0-rc.5",
-      "builds": 8,
+      "last": "0.4.0-rc.1",
+      "builds": 9,
       "current": true
     }
   ]
