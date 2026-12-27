@@ -1,7 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T05:37:20.201878208Z",
+  "generated_at": "2026-12-27T10:10:51.637689731Z",
   "events": [
+    {
+      "at": "2026-12-27T10:10:51.637689731Z",
+      "model": "muse-spark-open",
+      "vendor": "meta",
+      "name": "Muse Spark Open",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Context window: 1M → 1,048,576",
+        "Max output: 262,144 → 943,718"
+      ]
+    },
     {
       "at": "2026-12-27T05:37:20.201878208Z",
       "model": "muse-glimmer-1.5",
@@ -1892,17 +1904,6 @@
       "changes": 1,
       "highlights": [
         "Description: now Strongest Claude Opus model for coding, agents, and professional work"
-      ]
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-opus-4-8",
-      "vendor": "anthropic",
-      "name": "Claude Opus 4.8",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Top Claude Opus tier for the hardest reasoning, coding, and long-horizon agents"
       ]
     }
   ]
