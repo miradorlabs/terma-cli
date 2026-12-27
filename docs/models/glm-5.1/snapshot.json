@@ -27,7 +27,7 @@
   "provenance": {
     "context_window": {
       "models.dev": 202752,
-      "openrouter": 200000
+      "openrouter": 202752
     },
     "description": {
       "models.dev": "Strong GLM coding model for agentic engineering, terminals, and repository generation"
@@ -42,7 +42,7 @@
     },
     "max_output": {
       "models.dev": 131072,
-      "openrouter": 128000
+      "openrouter": 65535
     },
     "name": {
       "models.dev": "GLM-5.1",
@@ -78,7 +78,8 @@
     }
   },
   "disagreements": [
-    "name"
+    "name",
+    "max_output"
   ],
   "sources": {
     "models.dev": "https://models.dev",
