@@ -3,6 +3,29 @@
   "id": "deepseek-v4.1-flash-1214",
   "steps": [
     {
+      "at": "2026-12-27T19:37:17.987577743Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/max_output",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "max_output"
+          ],
+          "title": "Max output: 393,216 → 943,718",
+          "impact": "notable",
+          "before": 393216,
+          "after": 943718,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-27T14:23:17.479029449Z",
       "event": "changed",
       "changes": [
@@ -587,54 +610,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-12-23T05:37:47.966479543Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "facts/context_window",
-          "category": "facts",
-          "op": "changed",
-          "path": [
-            "facts",
-            "context_window"
-          ],
-          "title": "Context window: 1,048,576 → 131,072",
-          "impact": "breaking",
-          "before": 1048576,
-          "after": 131072,
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "facts/max_output",
-          "category": "facts",
-          "op": "changed",
-          "path": [
-            "facts",
-            "max_output"
-          ],
-          "title": "Max output: 943,718 → 4,096",
-          "impact": "breaking",
-          "before": 943718,
-          "after": 4096,
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-12-22T17:10:49.826994687Z",
-      "last": "2026-12-23T01:52:08.845115392Z",
-      "steps": 2
+      "last": "2026-12-23T05:37:47.966479543Z",
+      "steps": 3
     }
   ]
 }
