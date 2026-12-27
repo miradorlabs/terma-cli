@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
@@ -56,6 +57,10 @@ func (o *otlpSender) send(ctx context.Context, events []spool.Event) error {
 	if err != nil {
 		return err
 	}
+	gzipped := false
+	if config.IsTermaOTLP(o.Endpoint) {
+		body, gzipped = sendas.GzipBody(body)
+	}
 	client := o.HTTP
 	if client == nil {
 		client = newHTTPClient()
@@ -68,6 +73,9 @@ func (o *otlpSender) send(ctx context.Context, events []spool.Event) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if gzipped {
+		req.Header.Set("Content-Encoding", "gzip")
+	}
 	req.Header.Set("Authorization", "Bearer "+o.APIKey)
 	if o.NameProject {
 		req.Header.Set(sendas.ProjectHeader, o.ProjectID)
