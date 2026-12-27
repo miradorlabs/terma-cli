@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T10:10:51.637689731Z",
+  "generated_at": "2026-12-27T14:23:17.479029449Z",
   "events": [
+    {
+      "at": "2026-12-27T14:23:17.479029449Z",
+      "model": "deepseek-v4.1-flash-1214",
+      "vendor": "deepseek",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "Max output: 943,718 → 393,216"
+      ]
+    },
     {
       "at": "2026-12-27T10:10:51.637689731Z",
       "model": "muse-spark-open",
@@ -1893,17 +1904,6 @@
       "changes": 1,
       "highlights": [
         "Description: now Claude model for long-running agentic coding and knowledge work"
-      ]
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-opus-5",
-      "vendor": "anthropic",
-      "name": "Claude Opus 5",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Strongest Claude Opus model for coding, agents, and professional work"
       ]
     }
   ]
