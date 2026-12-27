@@ -285,6 +285,35 @@ func TestARunningRelayOutlivesItsLostRecord(t *testing.T) {
 	}
 }
 
+func TestARelayBlockedFromItsRoutingLockTakesItOnceItCan(t *testing.T) {
+	t.Parallel()
+	stateDir, dir, _ := setUpRelay(t)
+	lock := filepath.Join(dir, RoutingLockFile)
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	relay := startRun(t, runConfig(stateDir, time.Hour, nil))
+	relay.await(t, "the relay")
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); !flock.Held(lock); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the relay never took its routing lock after the path recovered")
+		}
+	}
+	if err := os.Remove(filepath.Join(dir, RunFile)); err != nil {
+		t.Fatal(err)
+	}
+	if !PreRoutingGone(dir) {
+		t.Fatal("losing the record withholds claims from a routing relay whose lock path recovered")
+	}
+	relay.stop(t, "the relay")
+	if flock.Held(lock) {
+		t.Fatal("the stopped relay kept its routing lock")
+	}
+}
+
 func TestAStaleRunRecordIsNotARunningRelay(t *testing.T) {
 	t.Parallel()
 	_, dir, _ := setUpRelay(t)

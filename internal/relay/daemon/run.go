@@ -93,10 +93,18 @@ func Run(ctx context.Context, c Config) (Result, error) {
 	defer unlock()
 	_ = os.Remove(filepath.Join(dir, RunFile))
 	lockCtx, lockCancel := context.WithTimeout(ctx, routingLockWait)
-	unlockRouting, err := flock.Lock(lockCtx, filepath.Join(dir, RoutingLockFile))
+	routingLock := filepath.Join(dir, RoutingLockFile)
+	unlockRouting, _ := flock.Lock(lockCtx, routingLock)
 	lockCancel()
-	if err == nil {
-		defer unlockRouting()
+	defer func() {
+		if unlockRouting != nil {
+			unlockRouting()
+		}
+	}()
+	holdRouting := func() {
+		if unlockRouting == nil {
+			unlockRouting, _ = flock.TryLock(routingLock)
+		}
 	}
 	token, err := Token(c.StateDir)
 	if err != nil {
@@ -177,7 +185,7 @@ func Run(ctx context.Context, c Config) (Result, error) {
 		workers.Go(func() { u.Run(engineCtx, updated) })
 	}
 
-	why, installed, serveErr := watch(ctx, r, c.StateDir, record, c.Idle, idleBusy, served, updated)
+	why, installed, serveErr := watch(ctx, r, c.StateDir, record, holdRouting, c.Idle, idleBusy, served, updated)
 	stopCancel()
 	res.Replaced = why == stopReplaced
 	res.Updated = why == stopUpdated || why == stopUpdatedByAnother
@@ -309,7 +317,7 @@ func listen(dir, addr string) (net.Listener, error) {
 	return ln, nil
 }
 
-func watch(ctx context.Context, r *relay.Relay, stateDir string, record []byte, idle time.Duration, busy func() bool, served <-chan error, updated <-chan Pass) (stopReason, string, error) {
+func watch(ctx context.Context, r *relay.Relay, stateDir string, record []byte, holdRouting func(), idle time.Duration, busy func() bool, served <-chan error, updated <-chan Pass) (stopReason, string, error) {
 	dir := claim.Dir(stateDir)
 	var replacing time.Time
 	var upgraded time.Time
@@ -335,6 +343,7 @@ func watch(ctx context.Context, r *relay.Relay, stateDir string, record []byte, 
 		if !setUp(stateDir) {
 			return stopSetupGone, installed.Installed, nil
 		}
+		holdRouting()
 		_ = config.WriteFileAtomic(filepath.Join(dir, RunFile), record, 0o600)
 		if requested(dir, StopFile) {
 			return stopAsked, installed.Installed, nil
