@@ -1,7 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T02:16:16.81806643Z",
+  "generated_at": "2026-12-27T05:37:20.201878208Z",
   "events": [
+    {
+      "at": "2026-12-27T05:37:20.201878208Z",
+      "model": "muse-glimmer-1.5",
+      "vendor": "meta",
+      "name": "Muse Glimmer 1.5",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Context window: 1,048,576 → 262,144",
+        "Max output: 943,718 → 65,536"
+      ]
+    },
     {
       "at": "2026-12-26T02:16:16.81806643Z",
       "model": "deepseek-v4.1-flash-1214",
@@ -1891,17 +1903,6 @@
       "changes": 1,
       "highlights": [
         "Description: now Top Claude Opus tier for the hardest reasoning, coding, and long-horizon agents"
-      ]
-    },
-    {
-      "at": "2026-12-22T17:10:49.826994687Z",
-      "model": "claude-opus-4-7",
-      "vendor": "anthropic",
-      "name": "Claude Opus 4.7",
-      "event": "changed",
-      "changes": 1,
-      "highlights": [
-        "Description: now Stronger Opus tier for advanced software work and high-stakes reasoning"
       ]
     }
   ]
