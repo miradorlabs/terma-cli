@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -167,6 +168,28 @@ func TestARefusedTokenIsRotatedAndKeepsTheEvents(t *testing.T) {
 		if signIn.retired != tc.retired {
 			t.Fatalf("%d: retired = %v", tc.status, signIn.retired)
 		}
+	}
+}
+
+func TestAWebPageNeverSpendsTheSignInAndKeepsTheEvents(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, "<!DOCTYPE html><html><body>Sign in to use this network</body></html>")
+	}))
+	defer srv.Close()
+	signIn := &fakeSignIn{account: aliceLane, token: "token-a"}
+	m, r, enr := signInMachine(t, aliceLane, signIn, "p1")
+	m.queueRaw(eventFor(enr["p1"], "mine", aliceLane))
+	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, OTLPURL: srv.URL}, true, 0)
+	if len(res.Failures) != 1 || !errors.Is(res.Failures[0].Err, sendas.ErrWebPage) {
+		t.Fatalf("Flush = %+v, want one failure naming the web page", res)
+	}
+	if len(signIn.refused) != 0 {
+		t.Fatalf("a proxy's page had the sign-in's token rotated: %v", signIn.refused)
+	}
+	if n, _, _ := m.spool.Pending(); n != 1 {
+		t.Fatalf("%d events queued, want the event kept", n)
 	}
 }
 
